@@ -35,7 +35,7 @@ extension Handbook {
             ! findFlaws
             """),
         Article("group-shots", "Group shots", "person.3", "Who still needs a good photo?", step: "follow", words: "blink eyes closed team family faces everyone", """
-            Turn on **Follow everyone in group shots** in On Set, {onSet}. Clickstop follows each face through the photos of a group. While someone has no good one yet, because of closed eyes or a look away, the best photo so far has an orange triangle, and On Set says how many are missing.
+            Turn on **Follow everyone in group shots** in On Set, {onSet}. Clickstop follows each face through the photos of a group. As long as there is none in which everyone looks good, with open eyes and toward the camera, the best one so far has an orange triangle, and On Set says how many people are missing.
 
             **Compare Faces of the Group** opens a table with everyone in every photo. The best of each person has an outline, and faces with closed eyes are dimmed.
             Click a face to open its photo.

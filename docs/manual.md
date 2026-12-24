@@ -227,7 +227,7 @@ Know that everyone has a good photo before anyone leaves.
 
 #### While they stand
 
-An orange triangle in the filmstrip means that someone has no good photo yet, because of closed eyes or a look away. `⇧⌘O` says more. Go on until the triangle is gone.
+An orange triangle in the filmstrip means that there is no photo yet in which everyone looks good. `⇧⌘O` says more. Go on until the triangle is gone.
 
 #### Choosing afterward
 
@@ -800,7 +800,7 @@ It finds specks, hairs and lint, a label that is not straight, and a lens that m
 
 Who still needs a good photo?
 
-Turn on **Follow everyone in group shots** in On Set, `⇧⌘O`. Clickstop follows each face through the photos of a group. While someone has no good one yet, because of closed eyes or a look away, the best photo so far has an orange triangle, and On Set says how many are missing.
+Turn on **Follow everyone in group shots** in On Set, `⇧⌘O`. Clickstop follows each face through the photos of a group. As long as there is none in which everyone looks good, with open eyes and toward the camera, the best one so far has an orange triangle, and On Set says how many people are missing.
 
 **Compare Faces of the Group** opens a table with everyone in every photo. The best of each person has an outline, and faces with closed eyes are dimmed. Click a face to open its photo.
 
