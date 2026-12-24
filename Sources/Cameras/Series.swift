@@ -10,6 +10,9 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
     public var shot = Shot.single
     /// Always odd, so that the middle photo has the exposure on the dials.
     public var bracketCount = 3
+    /// What changes between the photos of a bracket. Nil takes the shutter speed where it can, because that leaves depth of
+    /// field and noise alone, and compensation where the camera chooses the shutter speed.
+    public var bracketSetting: CameraSetting?
     public var bracketStops = 1.0
     public var stackCount = 10
     public var stackStep = FocusStep.small
@@ -23,11 +26,33 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
     /// From the start of one round to the start of the next.
     public var interval = 5.0
     public var delay = 0.0
+    /// Starts at a time of day instead of right away.
+    public var schedule: SeriesSchedule?
 
     /// Which kinds of series file each round in a folder of its own.
     public var ownFolders: Set<Shot> = [.stack]
 
     public init() {}
+
+    /// A saved plan can come from an older version, which did not have everything yet.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys, _ standard: Value) -> Value { (try? values.decodeIfPresent(Value.self, forKey: key)) ?? standard }
+        shot = read(.shot, shot)
+        bracketCount = read(.bracketCount, bracketCount)
+        bracketSetting = read(.bracketSetting, bracketSetting)
+        bracketStops = read(.bracketStops, bracketStops)
+        stackCount = read(.stackCount, stackCount)
+        stackStep = read(.stackStep, stackStep)
+        stackSpacing = read(.stackSpacing, stackSpacing)
+        stackDirection = read(.stackDirection, stackDirection)
+        bulbSeconds = read(.bulbSeconds, bulbSeconds)
+        rounds = read(.rounds, rounds)
+        interval = read(.interval, interval)
+        delay = read(.delay, delay)
+        schedule = read(.schedule, schedule)
+        ownFolders = read(.ownFolders, ownFolders)
+    }
 
     public var photosInRound: Int {
         switch shot {
@@ -38,9 +63,9 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
     }
 
     /// Nil when it goes on until it is stopped.
-    public var photos: Int? { rounds == 0 ? nil : rounds * photosInRound }
+    public var photos: Int? { rounds == 0 || schedule?.days.isEmpty == false ? nil : rounds * photosInRound }
 
-    public var isJustOnePhoto: Bool { photos == 1 && shot == .single && delay == 0 }
+    public var isJustOnePhoto: Bool { photos == 1 && shot == .single && delay == 0 && schedule == nil }
 
     /// In stops from the dials: the middle one first, as cameras do, then darker and brighter.
     public var bracketOffsets: [Double] {
@@ -51,7 +76,7 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
 
     /// Roughly how long it takes, or nil without an end.
     public func duration(on status: CameraStatus) -> Double? {
-        guard rounds > 0 else { return nil }
+        guard rounds > 0, schedule == nil else { return nil }
         let round = roundDuration(on: status)
         return delay + Double(rounds - 1) * max(interval, round) + round
     }
@@ -67,6 +92,16 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
             guard let targets = try? bracket(on: status) else { return Double(bracketCount) * 0.7 }
             return targets.values.reduce(0) { $0 + (targets.setting == .shutterSpeed ? $1.amount ?? 0 : exposure) + 0.7 }
         }
+    }
+
+    /// What will go differently than planned, though it can start.
+    public func warning(on status: CameraStatus) -> String? {
+        guard rounds != 1 else { return nil }
+        let round = roundDuration(on: status)
+        guard round > interval else { return nil }
+        func time(_ seconds: Double) -> String { "\(seconds.formatted(.number.precision(.fractionLength(0...1)))) s" }
+        return "\(photosInRound == 1 ? "A photo" : "A round") takes about \(time(round)), longer than the \(time(interval)) between two starts. "
+            + "Each one will start right after the last."
     }
 
     /// Why this cannot start, in words for the photographer.
@@ -87,10 +122,9 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
 
     struct Problem: LocalizedError { let errorDescription: String? }
 
-    /// The values to go through. The shutter speed changes where it can, because it leaves
-    /// depth of field and noise alone.
+    /// The values to go through.
     func bracket(on status: CameraStatus) throws -> (setting: CameraSetting, values: [SettingValue]) {
-        for setting in [CameraSetting.shutterSpeed, .exposureCompensation] {
+        for setting in bracketSetting.map({ [$0] }) ?? [.shutterSpeed, .exposureCompensation] {
             // In manual exposure, compensation does nothing.
             if setting == .exposureCompensation, status.isManual { continue }
             guard let offered = status.choices[setting], offered.count > 1, let now = status.values[setting],
@@ -101,6 +135,12 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
                     .filter { $0.1 < 0.25 }.min { $0.1 < $1.1 }?.0
             }
             if values.count == bracketOffsets.count { return (setting, values) }
+        }
+        if let bracketSetting {
+            let name = [CameraSetting.aperture: "aperture", .iso: "ISO", .shutterSpeed: "shutter speed"][bracketSetting] ?? "value"
+            throw Problem(errorDescription: status.isAutomatic(bracketSetting)
+                ? "The camera chooses the \(name) itself in this shooting mode. Set it by hand first."
+                : "The bracket goes past what the camera and lens offer for the \(name).")
         }
         throw Problem(errorDescription: status.isManual
             ? "The bracket goes past the camera's fastest or slowest shutter speed."
@@ -144,12 +184,27 @@ public struct SeriesRunner: Sendable {
 
     public func run() async throws {
         var progress = SeriesProgress(total: plan.photos)
-        if plan.delay > 0 { try await wait(until: .now + .seconds(plan.delay), &progress) }
+        guard let schedule = plan.schedule else {
+            if plan.delay > 0 { try await wait(until: .now + .seconds(plan.delay), &progress) }
+            return try await rounds(until: nil, &progress)
+        }
+        var last: Date?
+        while let window = schedule.next(at: Date(), after: last) {
+            let left = window.start.timeIntervalSinceNow
+            if left > 0 { try await wait(until: .now + .seconds(left), &progress) }
+            try await rounds(until: window.end, &progress)
+            last = window.start
+            if schedule.days.isEmpty { return }
+        }
+    }
+
+    private func rounds(until end: Date?, _ progress: inout SeriesProgress) async throws {
         let began = ContinuousClock.now
         var round = 0
         while plan.rounds == 0 || round < plan.rounds {
             // Counted from the very start, so that small delays do not add up.
             let due = began + .seconds(plan.interval) * round
+            if let end, Date() + max(0, (due - .now) / .seconds(1)) >= end { return }
             if due > .now { try await wait(until: due, &progress) }
             try Task.checkCancellation()
             progress.phase = .shooting

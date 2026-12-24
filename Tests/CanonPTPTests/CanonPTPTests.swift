@@ -447,6 +447,27 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await camera.zoomCorner == CGPoint(x: 3276, y: 4371))
     }
 
+    @Test func showsDepthOfFieldAndOpensTheLensAgain() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        #expect(await session.status.abilities.contains(.depthPreview))
+        try await session.startLiveView()
+        try await session.previewDepth(true)
+        #expect(await camera.values[.depthPreview] == 1)
+        await session.stopLiveView()
+        #expect(await camera.values[.depthPreview] == 0)
+    }
+
+    @Test func aDownloadLetsOthersGoFirst() async throws {
+        let camera = makeCamera(photoSize: 3 << 20), session = try await openSession(camera)
+        try await session.takePhoto(autofocus: false)
+        try await session.pollEvents()
+        let object = try #require(await session.takePendingObjects().first)
+        let turns = Counter()
+        try await session.download(object, turn: { await turns.add() }) { _ in }
+        #expect(await turns.count == 3)
+    }
+
     @Test func recordsMovies() async throws {
         let camera = makeCamera(photoSize: 10), session = try await openSession(camera)
         #expect(await session.status.abilities.contains(.movie))
@@ -587,4 +608,9 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let head = big(1) + Data("mdat".utf8) + big(0, UInt32(records.count + 16))
         return movie(start: movie(start: 0).count + head.count) + head + records
     }
+}
+
+private actor Counter {
+    private(set) var count = 0
+    func add() { count += 1 }
 }

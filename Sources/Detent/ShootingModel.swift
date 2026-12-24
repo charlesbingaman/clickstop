@@ -35,7 +35,9 @@ final class LivePicture: ObservableObject {
 
 @MainActor
 final class ShootingModel: ObservableObject {
-    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself."
+    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself." {
+        didSet { if status != oldValue { log.add(.event, status) } }
+    }
     @Published private(set) var cameraName: String? { didSet { stayAwake() } }
     /// The picture changes 28 times a second, so only the views that draw it follow it.
     let live = LivePicture()
@@ -57,7 +59,12 @@ final class ShootingModel: ObservableObject {
     /// The newest photo, large enough to lay over the live view.
     @Published private(set) var lastPhotoImage: CGImage?
     @Published private(set) var isZoomed = false
-    static let zoomFactor = 5.0
+    /// What the cameras can do, one step after the other.
+    static let zoomFactors = [5.0, 10]
+    /// How much larger the magnified part is, or was the last time.
+    @Published private(set) var zoomFactor = zoomFactors[0]
+    /// Whether the lens is closed to the chosen aperture, to see what will be sharp.
+    @Published private(set) var showsDepth = false
     /// The middle of the magnified part, as fractions of the whole picture.
     @Published private(set) var zoomCenter = CGPoint(x: 0.5, y: 0.5)
     /// Whether the shutter is being held for a burst.
@@ -72,16 +79,20 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var recordingSince: Date? { didSet { stayAwake() } }
     @Published private(set) var isSwitchingMovie = false
     @Published private(set) var problem: String? {
-        didSet { canSkipFocus = false }
+        didSet {
+            canSkipFocus = false
+            if let problem { log.add(.problem, problem) }
+        }
     }
     /// True after a photo failed because the camera could not focus.
     @Published private(set) var canSkipFocus = false
-    @Published private(set) var link: (name: String, isFast: Bool)?
+    @Published private(set) var link: USBLink?
 
     /// Every photo the camera has ever taken, as written in the newest copied one.
     @Published private(set) var photoTotal: UInt32?
     @Published private(set) var isReadingShutterCount = false
 
+    let log = ActivityLog()
     let shoots = ShootBook()
     let lightroom = LightroomLink()
     let marks: MarkBook
@@ -123,6 +134,14 @@ final class ShootingModel: ObservableObject {
         }
     }
     private var copier: Task<Void, Never>?
+    private var movieCopier: Task<Void, Never>?
+    /// The movie on its way to the Mac.
+    @Published private(set) var moviePart: (name: String, percent: Int)? { didSet { if (moviePart == nil) != (oldValue == nil) { stayAwake() } } }
+    @Published var copiesMovies = Storage.defaults.object(forKey: "copiesMovies") as? Bool ?? true {
+        didSet { Storage.defaults.set(copiesMovies, forKey: "copiesMovies") }
+    }
+    /// Records what the live view shows.
+    let recorder = LiveRecorder()
     private var isCopying = false
     private var connectedAt = ContinuousClock.now
     /// How often the connection was started again since it last worked for a while.
@@ -155,6 +174,8 @@ final class ShootingModel: ObservableObject {
     private var hasWarnedOfBattery = false
 
     var isConnected: Bool { cameraName != nil }
+    /// Whether the connected model was never tried with this app.
+    @Published private(set) var isUntried = false
     /// The camera, for the parts of the app that talk to it themselves.
     var remote: (any RemoteCamera)? { isConnected ? session : nil }
 
@@ -288,6 +309,10 @@ final class ShootingModel: ObservableObject {
                 cameraName = name
                 link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
+                log.add(.event, "\(name): \(link.map { $0.name + ($0.isBehindHub ? " through a hub" : "") } ?? "no USB speed known")"
+                    + (camera.battery.map { ", battery about \($0)%" } ?? "") + (camera.photosLeft.map { ", room for \($0) photos on the card" } ?? ""))
+                isUntried = !driver.isDemo && !driver.brand.tried.contains(name)
+                if isUntried { tellUntried(name) }
                 space.warnAgain()
                 lookAtSpace()
                 lastFrame = nil
@@ -331,6 +356,7 @@ final class ShootingModel: ObservableObject {
                 live.count += 1
                 live.focus = turn == .none ? news.focus : news.focus.map { FocusFrame(area: turn.shown($0.area), state: $0.state) }
                 live.jpeg = news.jpeg
+                recorder.add(news.jpeg)
                 frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
@@ -395,9 +421,8 @@ final class ShootingModel: ObservableObject {
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
-        if let movie = objects.last(where: \.isMovie) {
-            problem = "\(movie.fileName) stays on the memory card. Detent copies photos only."
-        }
+        for object in objects { log.add(.photo, "The camera announced \(object.fileName), \(object.size / 1_000_000) MB") }
+        for movie in objects where movie.isMovie { copy(movie: movie, from: session) }
         let objects = objects.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
         if !series.isRunning { awake.used() }
@@ -407,6 +432,47 @@ final class ShootingModel: ObservableObject {
             queue(WaitingPhoto(object: object, place: place, camera: cameraName))
         }
         copyWaiting(from: session)
+    }
+
+    /// Movies are large, so they wait whenever a photo has to be copied. They stay on the card in any case.
+    private func copy(movie: CameraObject, from session: any RemoteCamera) {
+        guard copiesMovies else {
+            log.add(.event, "\(movie.fileName) stays on the memory card")
+            return
+        }
+        let place = shoots.place(for: movie.fileName, camera: cameraName)
+        let taken = CameraClock.now, camera = cameraName
+        let previous = movieCopier
+        movieCopier = Task {
+            await previous?.value
+            guard self.session === session else { return }
+            moviePart = (movie.fileName, 0)
+            defer { moviePart = nil }
+            do {
+                // A movie past 4 GB has more bytes than the camera can say here, and half a movie must not pass for a whole one.
+                guard movie.size < Int(UInt32.max), try await session.stillHas(movie) else { throw CameraError.tooLarge }
+                let count = Count()
+                let url = try await PhotoStore.save(movie, from: session, in: place.folder, turn: { [weak self] in
+                    try await self?.movieTurn(count.next(), of: movie, over: session)
+                }, namer: { [shoots] in await shoots.fileName(for: place, at: $0, taken: taken, camera: camera) })
+                log.add(.photo, "\(movie.fileName) is saved as \(url.lastPathComponent)")
+                importer.remember(movie, copy: url)
+                copies.add(url, of: place.shoot)
+                space.saved(url, size: movie.size)
+                if ["MP4", "MOV"].contains(url.pathExtension.uppercased()) { send(url, to: place.shoot) }
+            } catch {
+                problem = "\(movie.fileName) was not copied. It is still on the memory card, and Import from Camera or a card reader brings it over. \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// Lets waiting photos go first.
+    private func movieTurn(_ part: Int, of movie: CameraObject, over session: any RemoteCamera) async throws {
+        while isCopying, self.session === session { try await Task.sleep(for: .milliseconds(50)) }
+        guard self.session === session else { throw CameraError.disconnected }
+        // Each part is a megabyte. The screen needs to know only of whole percents.
+        let percent = min(100, part * 104_857_600 / max(movie.size, 1))
+        if moviePart?.percent != percent { moviePart = (movie.fileName, percent) }
     }
 
     /// Photos taken with the camera's own button while the cable was out follow in the order they were taken.
@@ -486,6 +552,7 @@ final class ShootingModel: ObservableObject {
                 timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
+                log.add(.photo, "\(object.fileName) is saved as \(url.lastPathComponent) after \(seconds.formatted(.number.precision(.fractionLength(1)))) seconds")
                 shotNames.insert(object.fileName)
                 space.saved(url, size: object.size)
                 importer.remember(object, copy: url)
@@ -681,6 +748,7 @@ final class ShootingModel: ObservableObject {
         problem = nil
         closeReview()
         let plan = series.plan
+        log.add(.event, "Series started: \(plan.photos.map { "\($0) photos" } ?? "without an end")")
         let kind = [SeriesPlan.Shot.stack: "Stack", .bracket: "Bracket"][plan.shot]
         seriesFolders = kind.flatMap {
             plan.ownFolders.contains(plan.shot) ? SeriesFolders(kind: $0, size: plan.photosInRound, in: shoots.folder) : nil
@@ -688,6 +756,7 @@ final class ShootingModel: ObservableObject {
         series.run(on: session, autofocus: autofocus ?? usesAutofocus) { [weak self] last, fault in
             guard let self else { return }
             seriesFolders?.limit = last.taken
+            log.add(.event, "Series ended after \(last.taken) photos")
             if self.session !== session {
                 if last.taken != plan.photos { problem = "The series stopped after \(last.taken) photos, because the connection was lost." }
             } else if let fault {
@@ -792,6 +861,33 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    func toggleLiveRecording() {
+        if recorder.since != nil { return stopLiveRecording() }
+        guard hasFrame else { return }
+        let time = Date().formatted(.verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
+                                              timeZone: .current, calendar: .current))
+        let place = shoots.place(for: "Live \(time).mov", camera: "Live view")
+        let name = place.slot == nil ? place.fileName : shoots.name(of: place, PhotoDetails(taken: Date(), camera: cameraName))
+        recorder.start(in: place.folder, as: name, turnedBy: turn.rawValue)
+        stayAwake()
+    }
+
+    private func stopLiveRecording() {
+        guard recorder.since != nil else { return }
+        let shoot = shoots.current
+        Task {
+            do {
+                if let url = try await recorder.stop() {
+                    log.add(.event, "The live view is saved as \(url.lastPathComponent)")
+                    copies.add(url, of: shoot)
+                }
+            } catch {
+                problem = "The recording of the live view was not saved. \(error.localizedDescription)"
+            }
+            stayAwake()
+        }
+    }
+
     /// What a control should show: the value on its way, or else the camera's own.
     func value(of setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.values[setting] }
 
@@ -831,17 +927,39 @@ final class ShootingModel: ObservableObject {
     /// Empty when only the camera's own dial can change the mode.
     var shootingModes: [SettingValue] { camera.choices[.mode] ?? [] }
 
-    func toggleZoom() { Task { await zoom(!isZoomed, at: focus.lastPlace) } }
+    /// Nil at the end of the steps.
+    var nextZoom: Double? { isZoomed ? Self.zoomFactors.first { $0 > zoomFactor } : Self.zoomFactors[0] }
+    var previousZoom: Double? { Self.zoomFactors.last { $0 < zoomFactor } }
 
-    /// - Parameter place: what to magnify, as fractions of the whole picture. Nil is the middle.
-    func zoom(_ zooms: Bool, at place: CGPoint?) async {
+    /// One step closer each time, and then back to the whole picture.
+    func toggleZoom() { Task { await zoom(to: nextZoom, at: isZoomed ? zoomCenter : focus.lastPlace) } }
+
+    /// Closes the lens to the aperture of the photo, as the button beside the lens does, or opens it again.
+    func toggleDepth() {
         guard let session, isConnected else { return }
-        let center = Self.zoomCenter(near: place ?? CGPoint(x: 0.5, y: 0.5))
+        let shows = !showsDepth
+        Task {
+            do {
+                try await session.previewDepth(shows)
+                showsDepth = shows
+                awake.used()
+            } catch {
+                problem = "The depth of field was not shown. \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// - Parameters:
+    ///   - factor: nil shows the whole picture.
+    ///   - place: what to magnify, as fractions of the whole picture. Nil is the middle.
+    func zoom(to factor: Double?, at place: CGPoint?) async {
+        guard let session, isConnected else { return }
+        let center = Self.zoomCenter(near: place ?? CGPoint(x: 0.5, y: 0.5), by: factor ?? 1)
         do {
-            try await session.zoom(zooms ? Int(Self.zoomFactor) : 1, center: zooms ? turn.sent(center) : nil)
+            try await session.zoom(Int(factor ?? 1), center: factor == nil ? nil : turn.sent(center))
             awake.used()
-            if zooms { zoomCenter = center }
-            isZoomed = zooms
+            if let factor { (zoomFactor, zoomCenter) = (factor, center) }
+            isZoomed = factor != nil
         } catch {
             problem = "This camera did not zoom its live view. \(error.localizedDescription)"
         }
@@ -850,21 +968,21 @@ final class ShootingModel: ObservableObject {
     /// Moves the magnified part. A fast drag sends only the newest place.
     func moveZoom(to place: CGPoint) {
         guard let session, isZoomed else { return }
-        zoomCenter = Self.zoomCenter(near: place)
+        zoomCenter = Self.zoomCenter(near: place, by: zoomFactor)
         guard zoomMove == nil else { return }
         zoomMove = Task {
             var sent: CGPoint?
             while isZoomed, sent != zoomCenter, self.session === session {
                 sent = zoomCenter
-                try? await session.zoom(Int(Self.zoomFactor), center: turn.sent(zoomCenter))
+                try? await session.zoom(Int(zoomFactor), center: turn.sent(zoomCenter))
             }
             zoomMove = nil
         }
     }
 
     /// The magnified part cannot go past the edge.
-    private static func zoomCenter(near place: CGPoint) -> CGPoint {
-        let edge = 0.5 / zoomFactor
+    private static func zoomCenter(near place: CGPoint, by factor: Double) -> CGPoint {
+        let edge = 0.5 / factor
         return CGPoint(x: min(max(place.x, edge), 1 - edge), y: min(max(place.y, edge), 1 - edge))
     }
 
@@ -946,6 +1064,31 @@ final class ShootingModel: ObservableObject {
         if let place = place(of: setting) { set(setting, to: camera.scale(of: setting)[place]) }
     }
 
+    /// Starts looking for the camera from the beginning, as unplugging it would.
+    func lookAgain() {
+        guard session == nil, demo == nil else { return }
+        reconnects = 0
+        problem = nil
+        status = "Looking for the camera…"
+        finder.lookAgain()
+    }
+
+    /// The camera speaks a known language, but nobody has tried it with this app. Said once for each model.
+    private func tellUntried(_ name: String) {
+        var told = Storage.defaults.stringArray(forKey: "untriedCameras") ?? []
+        guard !told.contains(name) else { return }
+        told.append(name)
+        Storage.defaults.set(told, forKey: "untriedCameras")
+        problem = "Detent has not been tried with the \(name) yet. You can go on: it offers what the camera says it can do, and every photo also stays on the memory card. Take a few test photos first."
+    }
+
+    /// For the top of a copied log.
+    var summary: String {
+        let system = ProcessInfo.processInfo.operatingSystemVersionString
+        let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unpackaged"
+        return "Detent \(app), macOS \(system), \(cameraName ?? "no camera"), \(link?.name ?? "no USB link")"
+    }
+
     func copyReport() {
         Task {
             if let session { notes = await session.notes }
@@ -967,7 +1110,7 @@ final class ShootingModel: ObservableObject {
     // MARK: Staying ready
 
     private func stayAwake() {
-        let isWorking = series.isRunning || recordingSince != nil || (isConnected && !toCopy.isEmpty)
+        let isWorking = series.isRunning || recordingSince != nil || recorder.since != nil || moviePart != nil || (isConnected && !toCopy.isEmpty)
         awake.keep(for: isWorking ? .work : isConnected ? .connection : .nothing)
         if isConnected, !series.isRunning { awake.used() }
     }
@@ -1012,6 +1155,7 @@ final class ShootingModel: ObservableObject {
     func shutDown() async {
         let session = self.session
         await importer.finish()
+        _ = try? await recorder.stop()
         client.stopSharing()
         cancelWork()
         awake.keep(for: .nothing)
@@ -1089,6 +1233,7 @@ final class ShootingModel: ObservableObject {
 
     private func reset(_ message: String) {
         cancelWork()
+        stopLiveRecording()
         importer.disconnect()
         cameraName = nil
         link = nil
@@ -1096,6 +1241,7 @@ final class ShootingModel: ObservableObject {
         photoTotal = nil
         isReadingShutterCount = false
         isZoomed = false
+        showsDepth = false
         camera = CameraStatus()
         isShooting = false
         recordingSince = nil
@@ -1160,6 +1306,12 @@ final class ShootingModel: ObservableObject {
         return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                          space: color, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
     }
+}
+
+/// Counts the parts of a movie, which come one after the other.
+private final class Count: @unchecked Sendable {
+    private var value = 0
+    func next() -> Int { defer { value += 1 }; return value }
 }
 
 /// A photo that the camera has announced and that is not on the Mac yet.

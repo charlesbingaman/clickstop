@@ -64,3 +64,42 @@ import Testing
         }
     }
 }
+
+@Suite struct NightModeTests {
+    @Test func staysReadable() {
+        var look = NightMode.Look()
+        (look.brightness, look.redness) = (0, 1)
+        #expect(look.levels == (NightMode.Look.darkest, 0, 0))
+        (look.brightness, look.redness) = (1, 0)
+        #expect(look.levels == (1, 1, 1))
+    }
+}
+
+/// What the app says when no camera is connected.
+@MainActor @Suite struct ConnectionTests {
+    @Test func tellsApartWhyThereIsNoCamera() {
+        #expect(CameraSearch(camera: nil, seconds: 60, apps: []).steps.count == 5)
+        #expect(CameraSearch(camera: "Canon EOS R5", seconds: 3, apps: []) == .opening("Canon EOS R5"))
+        let blocked = CameraSearch(camera: "Canon EOS R5", seconds: 30, apps: ["EOS Utility 3"])
+        #expect(blocked.steps.first?.title == "Quit EOS Utility 3")
+        #expect(CameraSearch.holds(camera: "EOS Utility 3") && !CameraSearch.holds(camera: "Finder"))
+    }
+
+    @Test func knowsAHub() {
+        #expect(!USBLink.isBehindHub(location: 0x0210_0000))
+        #expect(USBLink.isBehindHub(location: 0x0211_0000) && USBLink.isBehindHub(location: 0x0014_2300))
+    }
+
+    @Test func logComesBackAndSaysNothingTwice() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).log")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let log = ActivityLog(file: file)
+        log.add(.event, "Connected")
+        log.add(.problem, "The camera is busy.\nTry again.")
+        log.add(.problem, "The camera is busy.\nTry again.")
+        log.add(.photo, "a\tb")
+        let again = ActivityLog(file: file)
+        #expect(again.entries.map(\.text) == ["Connected", "The camera is busy. Try again.", "a\tb"])
+        #expect(again.entries.map(\.kind) == [.event, .problem, .photo])
+    }
+}

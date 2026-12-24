@@ -34,6 +34,12 @@ struct DetentApp: App {
         .windowStyle(.hiddenTitleBar)
         .commandsRemoved()
 
+        Window("Activity Log", id: "activity") {
+            ActivityView(log: delegate.model.log) { delegate.model.summary }
+        }
+        .defaultSize(width: 760, height: 520)
+        .commandsRemoved()
+
         Window("Keyboard Shortcuts", id: "shortcuts") {
             ShortcutList(settings: delegate.settings)
         }
@@ -57,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        settings.night.isOn = false
         Task {
             // Give the camera a moment to be released, but never hang on quit.
             await withTaskGroup(of: Void.self) { group in
