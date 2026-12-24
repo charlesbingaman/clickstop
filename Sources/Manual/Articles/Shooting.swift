@@ -120,7 +120,7 @@ extension Handbook {
             ## See what is sharp
             @ plus.magnifyingglass | Magnify | {zoom@live} shows 5 times, then 10 times. Drag to look around.
             @ sparkles | Peaking | {peaking} draws a colored line along sharp edges. Color and strength are in the grid line inspector, {inspector}.
-            @ viewfinder | Focus areas | {focusAreas@live} shows where the camera focuses, as in its own viewfinder.
+            @ dot.viewfinder | Focus points | {focusAreas@live} shows where the camera focuses, as in its own viewfinder.
             @ camera.aperture | Depth of field | {depth} closes the lens to the aperture of the photo, so that you see how much is sharp.
 
             ! focusControls focusNearer focusFarther focusMuchNearer focusMuchFarther peaking depth zoom

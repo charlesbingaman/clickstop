@@ -371,7 +371,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | False color | F |
 | Mono, in black and white | M |
 | Focus peaking | P |
-| Focus areas | Y |
+| Focus points | Y |
 | Grid lines | G while shooting, ⇧G while culling |
 | Next grid design | ⇧G while shooting |
 | Picture over the live view | O |

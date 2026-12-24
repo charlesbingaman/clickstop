@@ -215,7 +215,7 @@ struct PhotoAssistants: View {
         Menu("Histogram View") { ScopeItems(settings: settings) }
         Toggle(isOn: $settings.choices.cull.showsHighlights) { Label("Blown Highlights", systemImage: "square.lefthalf.filled") }
         Toggle(isOn: $settings.choices.cull.showsShadows) { Label("Blocked Shadows", systemImage: "square.righthalf.filled") }
-        Toggle(isOn: $settings.choices.cull.showsFocusPoints) { Label("Focus Points", systemImage: "viewfinder.rectangular") }
+        Toggle(isOn: $settings.choices.cull.showsFocusPoints) { Label("Focus Points", systemImage: ToolSymbol.focusPoint) }
         Toggle(isOn: $settings.choices.cull.showsDetails) { Label("Info", systemImage: ToolSymbol.info) }
         Divider()
         Toggle(isOn: $settings.choices.cull.showsGuides) { Label("Grid Lines", systemImage: ToolSymbol.grid) }

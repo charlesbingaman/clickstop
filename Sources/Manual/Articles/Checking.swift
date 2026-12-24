@@ -79,7 +79,7 @@ extension Handbook {
                 words: "portrait orientation upright autorotate rotate tall grip level overhead 9:16 filmstrip side", """
             Hold the camera vertically and the live view is upright a moment later. The filmstrip moves to the side opposite the controls, so the picture has the whole height of the window. Turn the camera back and everything is as before.
 
-            Focus areas, grid lines, crop, histogram and the client's display turn with it. A click still focuses where you click.
+            Focus points, grid lines, crop, histogram and the client's display turn with it. A click still focuses where you click.
 
             ## When the camera is not enough
             @ rotate.right | By hand | {rotateLeft} and {rotateRight} rotate the live view. That wins until you hold the camera another way.
@@ -108,7 +108,7 @@ extension Handbook {
             ## What you can do with it
             @ star | Mark it | {pick}, {reject} and {stars} work at once. See [Flags, stars and colors](marks).
             @ rectangle.split.2x1 | Compare | Command-click photos in the filmstrip, or press {compare}, to see them side by side.
-            @ viewfinder | Check the focus | {focusAreas@photo} shows where the camera focused.
+            @ dot.viewfinder | Check the focus | {focusAreas@photo} shows where the camera focused.
             @ hand.draw | Drag it out | Drag a photo from the filmstrip into Mail, Messages or the Finder. That makes a copy.
 
             If a new photo arrives while you look at one, yours stays on screen.

@@ -24,7 +24,7 @@ extension CameraSetting {
         case .focusMode: return ["One Shot": "scope", "Servo": "figure.run", "Manual": "hand.draw"][name] ?? "sparkles"
         case .focusArea:
             if name.contains("Zone") { return "rectangle.dashed" }
-            return ["Spot": "smallcircle.filled.circle", "1 Point": "dot.square", "Expand Cross": "plus", "Expand Around": "square.grid.3x3",
+            return ["Spot": "smallcircle.filled.circle", "1 Point": ToolSymbol.focusPoint, "Expand Cross": "plus", "Expand Around": "square.grid.3x3",
                     "Face and Tracking": "face.dashed"][name] ?? "viewfinder"
         case .pictureStyle: return "camera.filters"
         case .aspectRatio: return "aspectratio"
