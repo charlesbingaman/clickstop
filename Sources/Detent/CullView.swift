@@ -21,11 +21,11 @@ struct CullView: View {
                 PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .culling)
                 HStack(spacing: 10) {
                     if !settings.choices.markSets(in: .culling).isEmpty {
-                        MarkSwitches(desk: desk, settings: settings, place: .culling, height: 102)
+                        MarkSwitches(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling)
                     }
-                    Filmstrip(desk: desk, settings: settings, place: .culling, height: 102).equatable()
+                    Filmstrip(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling).equatable()
                 }
-                .frame(height: 102)
+                .frame(height: Filmstrip.culling)
             }
             if cull.showsCloseUps { CloseUps(desk: desk) }
         }

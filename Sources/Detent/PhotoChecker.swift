@@ -15,8 +15,8 @@ enum PhotoChecker {
         // The photo is usually in memory already, as those around the one on show are checked first.
         var picture = picture
         if picture == nil {
-            if let own = item.picture { picture = await own(pixels).flatMap(Picture.init) } else if !item.record.files.isEmpty {
-                picture = autoreleasepool { PhotoDecoder.surface(of: item.record.quickest, isPreview: false) }
+            if let own = item.picture { picture = await own(pixels).flatMap(Picture.init) } else if let file = item.record.shown {
+                picture = autoreleasepool { PhotoDecoder.surface(of: file, isPreview: false) }
             }
         }
         guard let picture, let gray = picture.gray(maxPixels: pixels) ?? slowGray(item), let small = picture.shrunk(to: facePixels) else { return nil }
@@ -29,8 +29,8 @@ enum PhotoChecker {
 
     /// For the few pictures that the video hardware did not open.
     private static func slowGray(_ item: CullItem) -> GrayPicture? {
-        guard !item.record.files.isEmpty else { return nil }
-        return autoreleasepool { PhotoDecoder.picture(of: item.record.quickest, maxPixels: pixels).flatMap(PhotoDecoder.gray) }
+        guard let file = item.record.shown else { return nil }
+        return autoreleasepool { PhotoDecoder.picture(of: file, maxPixels: pixels).flatMap(PhotoDecoder.gray) }
     }
 
     /// A little more than the focus points, as the subject seldom ends where they do.

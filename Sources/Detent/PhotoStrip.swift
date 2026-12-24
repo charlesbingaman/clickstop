@@ -53,6 +53,7 @@ struct PhotoStrip: View {
                         .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
                 }
+                .markingZones(desk, settings, above: nil)
             }
             .onChange(of: desk.current?.id) { _, id in if let id { scroller.scrollTo(id) } }
         }
@@ -76,6 +77,8 @@ struct Filmstrip: View, Equatable {
     nonisolated static func == (a: Filmstrip, b: Filmstrip) -> Bool { a.desk === b.desk && a.version == b.version && a.height == b.height }
 
     private static let label: CGFloat = 18
+    /// Beside a large photo. Half of a small one is then still large enough for a finger.
+    static let culling: CGFloat = 110
 
     var body: some View {
         let thumb = max(40, height - Self.label - 12)
@@ -87,6 +90,9 @@ struct Filmstrip: View, Equatable {
                             .modifier(StripTouch(desk: desk, settings: settings, item: item, place: place))
                     }
                 }
+                // With only one photo there is still room for its marking buttons.
+                .frame(minWidth: 320, alignment: .leading)
+                .markingZones(desk, settings, above: Self.label)
             }
             // Without an animation, which a key that is held down would have to wait for.
             .onReceive(desk.$current.map(\.?.id).removeDuplicates()) { id in if let id { scroller.scrollTo(id, anchor: .center) } }
@@ -156,6 +162,7 @@ struct StripThumb: View {
                 RoundedRectangle(cornerRadius: Theme.control).strokeBorder(look.isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.soft), lineWidth: 3)
             }
         }
+        .anchorPreference(key: CurrentPhotoFrame.self, value: .bounds) { [isCurrent = look.isCurrent] in isCurrent ? $0 : nil }
         .accessibilityElement()
         .accessibilityLabel(([item.name, look.marks.spoken] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(look.isCurrent ? [.isButton, .isSelected] : .isButton)

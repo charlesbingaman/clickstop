@@ -1,6 +1,6 @@
 import Foundation
 
-/// One thing that a button over the photo does. A button runs a list of them in order.
+/// One thing that a marking button does. A button runs a list of them in order.
 public enum MarkAction: Equatable, Hashable, Sendable {
     /// Nil takes the flag, stars or color away.
     case flag(PhotoMarks.Flag?), stars(Int), color(PhotoMarks.Color?)

@@ -20,6 +20,6 @@ struct CullItem: Identifiable {
     /// Opened away from the main thread.
     nonisolated func image(maxPixels: Int) async -> CGImage? {
         if let picture { return await picture(maxPixels) }
-        return PhotoDecoder.picture(of: record.quickest, maxPixels: maxPixels)
+        return record.shown.flatMap { PhotoDecoder.picture(of: $0, maxPixels: maxPixels) }
     }
 }
