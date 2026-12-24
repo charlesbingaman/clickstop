@@ -395,6 +395,31 @@ struct MarkTests {
         #expect(MarkStore(file: file)["/e"].stars == 1 && MarkStore(file: file)["/none"].isEmpty)
     }
 
+    @Test func losesNothingItCannotRead() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("marks.json")
+        func aside() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.contains("not read") } }
+        var store = MarkStore(file: file)
+        try store.set(["/a": PhotoMarks(stars: 4)])
+        try store.tidy()
+        // One entry as a later version might write it.
+        let good = try String(contentsOf: file, encoding: .utf8)
+        let later = good.dropLast() + #","/b":"new"}"#
+        try later.write(to: file, atomically: true, encoding: .utf8)
+        store = MarkStore(file: file)
+        #expect(store.all == ["/a": PhotoMarks(stars: 4)])
+        let kept = try aside()
+        #expect(kept.count == 1)
+        #expect(try String(contentsOf: root.appendingPathComponent(kept[0]), encoding: .utf8) == String(later))
+        // A file that is damaged as a whole.
+        try FileManager.default.removeItem(at: root.appendingPathComponent(kept[0]))
+        try "{".write(to: file, atomically: true, encoding: .utf8)
+        #expect(MarkStore(file: file).all.isEmpty)
+        #expect(try aside().count == 1)
+    }
+
     // MARK: Drawings
 
     @Test func keepsDrawings() throws {

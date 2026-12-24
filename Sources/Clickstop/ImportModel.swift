@@ -142,6 +142,9 @@ final class ImportModel: ObservableObject {
     var onCopied: (Shoot) -> Void = { _ in }
     /// Called with each photo as soon as its copy is safe.
     var onSaved: (URL, Shoot) -> Void = { _, _ in }
+    /// Called with the name and size of a file on a card whose copy is safe.
+    var onHere: (String, Int) -> Void = { _, _ in }
+    var isCopying: Bool { phase == .copying }
     /// Told the marks that a photo got on the card, once its copy is safe, and which it was given before.
     var onMarked: (_ marks: PhotoMarks, _ before: PhotoMarks?, _ copy: URL) -> Void = { _, _, _ in }
     let cull = CardCull()
@@ -470,6 +473,7 @@ final class ImportModel: ObservableObject {
     struct LeftRaw: Equatable { let name: String, size: Int }
     func staysOnCard(_ raw: CameraObject) { leftOnCard.append(LeftRaw(name: raw.fileName, size: raw.size)) }
     private func isOnMacNow(_ name: String, _ size: Int) {
+        onHere(name, size)
         if let index = leftOnCard.firstIndex(of: LeftRaw(name: name, size: size)) { leftOnCard.remove(at: index) }
     }
 
