@@ -96,8 +96,8 @@ Sets can be exported and shared.
 
 ## Lightroom Classic
 
-Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
-off, turn it on in File > Plug-in Manager. Each photo is then added to the open catalog
+Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. Library >
+Plug-in Extras > Detent Status in Lightroom says whether it works. Each photo is then added to the open catalog
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
 A shoot can have a develop preset, which each photo gets once, when it is added.
 Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
