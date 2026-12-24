@@ -1,9 +1,19 @@
 #!/bin/bash
-# Starts an app that was built with make-app.sh with the simulated camera, and controls it with AppleScript as a photographer would.
-# macOS asks once whether the terminal may control Clickstop. Quit other copies of Clickstop first: a script reaches only one.
+# Controls a copy of an app that was built with make-app.sh with AppleScript, as a photographer would, on the simulated camera.
+# macOS asks once whether the terminal may control "Clickstop Test".
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app=$(cd "${1:-dist/Clickstop.app}" && pwd)
+app=$PWD/dist/Clickstop\ Test.app
+rm -rf "$app"
+cp -R "${1:-dist/Clickstop.app}" "$app"
+# A script starts an app again that has quit, and then without --demo, which would take over a real camera. So the copy has an
+# identity of its own and cannot be started in any other way.
+mv "$app/Contents/MacOS/Clickstop" "$app/Contents/MacOS/Clickstop Demo"
+printf '#!/bin/sh\nexec "$(dirname "$0")/Clickstop Demo" --demo\n' > "$app/Contents/MacOS/Clickstop"
+chmod +x "$app/Contents/MacOS/Clickstop"
+/usr/libexec/PlistBuddy -c "Set CFBundleIdentifier app.opentether.AutomationTest" -c "Set CFBundleName Clickstop Test" "$app/Contents/Info.plist"
+codesign --force --deep --sign - "$app"
+process() { pgrep -f "$app/Contents/MacOS/Clickstop Demo --demo" || true; }
 faults=0
 tell() { osascript -e "tell application \"$app\"" -e "$1" -e "end tell" 2>&1; }
 # expect "what it is" "script" "pattern for its answer"
@@ -11,11 +21,14 @@ expect() {
     local answer; answer=$(tell "$2") || true
     # shellcheck disable=SC2053
     if [[ $answer == $3 ]]; then echo "✓ $1: ${answer:-done}"; else echo "✘ $1: \"$answer\" instead of \"$3\""; faults=$((faults + 1)); fi
+    [ -z "$3" ] || [ "$(process)" = "$began" ] || { echo "✘ The app stopped here" >&2; exit 1; }
 }
-open -n "$app" --args --demo
-for _ in $(seq 60); do pgrep -f "$app/Contents/MacOS/Clickstop --demo" > /dev/null && break; sleep 0.5; done
+open -n -g "$app"
+for _ in $(seq 60); do [ -n "$(process)" ] && break; sleep 0.5; done
+began=$(process)
+[ -n "$began" ] || { echo "The app did not start" >&2; exit 1; }
 name="Script $(date +%H%M%S)"
-expect "is there" 'name' 'Clickstop'
+expect "is there" 'name' 'Clickstop*'
 expect "waits for the camera" 'take photo without focusing
     camera connected' 'true'
 expect "camera" 'camera name' 'Demo*'
@@ -47,7 +60,7 @@ expect "finds photos" 'count (photos whose flag is picked)' '1'
 expect "finds photos by stars" 'name of (photos whose stars is 5)' '*'"$name"'*'
 expect "a photo by its id" 'set lastId to id of newest photo
     name of photo id lastId' '*'"$name"'*'
-expect "next set" 'next set' '?*'
+expect "next set" 'next set' 'Set*'
 expect "next set by name" 'next set "Blue"' 'Blue'
 expect "exposures as in the manual" 'repeat with speed in {"1/60", "1/125"}
         set shutter speed to speed

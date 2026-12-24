@@ -24,7 +24,10 @@ KEPT = {
 def read(path):
     try:
         with open(path, encoding="utf-8") as file:
-            return json.dumps(reduced(json.load(file)), indent=1, sort_keys=True, ensure_ascii=False).splitlines()
+            actions = reduced(json.load(file))
+            # The tool writes these in another order each time.
+            actions["enums"].sort(key=lambda item: item["identifier"])
+            return json.dumps(actions, indent=1, sort_keys=True, ensure_ascii=False).splitlines()
     except FileNotFoundError:
         return []
 

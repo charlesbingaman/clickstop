@@ -18,13 +18,23 @@ jobs:
       - name: Let the shell of this machine control Clickstop
         run: |
           for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
-            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) SELECT DISTINCT service, client, client_type, auth_value, auth_reason, auth_version, 0, 'app.opentether.OpenTether', flags FROM access WHERE service = 'kTCCServiceAppleEvents'; SELECT client, indirect_object_identifier, auth_value FROM access WHERE service = 'kTCCServiceAppleEvents'" || true
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) SELECT DISTINCT service, client, client_type, auth_value, auth_reason, auth_version, 0, 'app.opentether.AutomationTest', flags FROM access WHERE service = 'kTCCServiceAppleEvents'; SELECT client, indirect_object_identifier, auth_value FROM access WHERE service = 'kTCCServiceAppleEvents'" || true
           done
           sudo killall tccd || true
       - run: scripts/try-scripts.sh
       - if: ${{ !cancelled() }}
-        name: What macOS knows of the actions
+        name: Why it stopped
         run: |
-          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$PWD/dist/Clickstop.app"
           sleep 5
-          log show --last 5m --predicate '(process == "linkd" OR subsystem == "com.apple.appintents" OR subsystem == "com.apple.applinks") AND eventMessage CONTAINS[c] "opentether"' --style compact | cut -c1-400 | tail -40
+          for file in ~/Library/Logs/DiagnosticReports/Clickstop*.ips; do [ -e "$file" ] && python3 - "$file" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as file:
+              file.readline(); report = json.load(file)
+          print(report.get("exception"), report.get("termination"), report.get("asi"))
+          images = report["usedImages"]
+          def show(frames):
+              for frame in frames[:45]: print("  ", images[frame["imageIndex"]].get("name"), frame.get("symbol", hex(frame["imageOffset"])), frame.get("sourceFile", ""), frame.get("sourceLine", ""))
+          if "lastExceptionBacktrace" in report: print("Exception"); show(report["lastExceptionBacktrace"])
+          print("Thread"); show(next(thread for thread in report["threads"] if thread.get("triggered"))["frames"])
+          PY
+          done

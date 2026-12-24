@@ -71,7 +71,7 @@ private struct EventRow: View {
                 Button(events.chosen[event]?.name ?? "Choose\u{2026}") { isChoosing = true }
                     .lineLimit(1)
                     .frame(maxWidth: 260, alignment: .trailing)
-                    .popover(isPresented: $isChoosing, arrowEdge: .bottom) {
+                    .matchedPopover(isPresented: $isChoosing, arrowEdge: .bottom) {
                         AppleShortcutList(all: events.all, chosen: events.chosen[event]) {
                             events.choose($0, for: event)
                             isChoosing = false

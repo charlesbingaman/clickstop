@@ -18,7 +18,7 @@ public enum SettingName: String, CaseIterable, Sendable {
         case .whiteBalance: ["Auto", "Daylight", "Shade", "Cloudy", "Tungsten", "Flash", "Kelvin"]
         case .kelvin: ["2800 K", "3200 K", "4000 K", "5000 K", "5200 K", "5600 K", "6500 K", "8000 K"]
         case .quality: ["RAW", "cRAW", "RAW + Large Fine", "Large Fine JPEG"]
-        case .focusMode: ["One Shot", "Servo", "AI Focus"]
+        case .focusMode: ["One Shot", "Servo"]
         default: []
         }
     }
