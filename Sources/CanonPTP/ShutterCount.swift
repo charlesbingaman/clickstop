@@ -41,10 +41,10 @@ public enum ShutterCount: Sendable, Equatable {
             maker = main.flatMap { tiff.u32(0x8769, in: $0) }
                 .flatMap { tiff.offset(0x927C, in: Int($0)) }
                 .flatMap { tiff.value(0x000D, in: $0) }
-        } else if let boxes = canonBoxes(inCR3: data), let first = boxes["CMT1"], let third = boxes["CMT3"] {
-            let main = TIFF(first), notes = TIFF(third)
-            model = main.firstDirectory.flatMap { main.string(0x0110, in: $0) }
-            maker = notes.firstDirectory.flatMap { notes.value(0x000D, in: $0) }
+        } else if let movie = boxes(in: data).first(where: { $0.name == "moov" })?.body {
+            let main = child(["uuid"], of: movie).flatMap { child(["CMT1"], of: $0.dropFirst(16)) }.map(TIFF.init)
+            model = main.flatMap { tiff in tiff.firstDirectory.flatMap { tiff.string(0x0110, in: $0) } }
+            maker = cameraInfo(inCR3: data, movie: movie)
         } else {
             return nil
         }
@@ -66,22 +66,55 @@ public enum ShutterCount: Sendable, Equatable {
         return nil
     }
 
-    /// The camera information blocks at the start of a CR3 file, by name.
-    private static func canonBoxes(inCR3 data: Data) -> [String: Data]? {
-        guard let movie = boxes(in: data)["moov"], let canon = boxes(in: movie)["uuid"] else { return nil }
-        return boxes(in: canon.dropFirst(16))
+    /// A CR3 file is a small movie. Next to the picture it has a track of camera
+    /// records, and some of those hold the same notes as a JPEG.
+    private static func cameraInfo(inCR3 data: Data, movie: Data) -> Data? {
+        for track in boxes(in: movie) where track.name == "trak" {
+            guard let table = child(["mdia", "minf", "stbl"], of: track.body),
+                  let kind = child(["stsd"], of: table), ByteReader(kind).bytes(12, 4) == Data("CTMD".utf8),
+                  let sizes = child(["stsz"], of: table).map(ByteReader.init),
+                  let size = sizes.bigEndian(4, bytes: 4).flatMap({ $0 == 0 ? sizes.bigEndian(12, bytes: 4) : $0 }),
+                  let start = child(["co64"], of: table).flatMap({ ByteReader($0).bigEndian(8, bytes: 8) })
+                    ?? child(["stco"], of: table).flatMap({ ByteReader($0).bigEndian(8, bytes: 4) }),
+                  let records = ByteReader(data).bytes(start, size) else { continue }
+            let reader = ByteReader(records)
+            var offset = 0
+            while let length = reader.u32(offset).map(Int.init), let type = reader.u16(offset + 4), length >= 12 {
+                guard let record = reader.bytes(offset + 12, length - 12) else { break }
+                if (7...9).contains(type), let info = cameraInfo(inRecord: record) { return info }
+                offset += length
+            }
+        }
+        return nil
     }
 
-    private static func boxes(in data: Data) -> [String: Data] {
-        let reader = ByteReader(data)
-        var found: [String: Data] = [:]
+    /// The record is a list of blocks: a length, the tag it stands for, then a TIFF.
+    private static func cameraInfo(inRecord record: Data) -> Data? {
+        let reader = ByteReader(record)
         var offset = 0
-        while let header = reader.bytes(offset, 8).map([UInt8].init) {
-            let size = header[0..<4].reduce(0) { $0 << 8 | Int($1) }
-            // The large picture data uses another size format, and comes after what is needed.
-            guard size >= 8, let body = reader.bytes(offset + 8, size - 8) else { break }
-            let name = String(decoding: header[4...], as: UTF8.self)
-            if found[name] == nil { found[name] = body }
+        while let length = reader.u32(offset).map(Int.init), let tag = reader.u32(offset + 4), length >= 8 {
+            guard let block = reader.bytes(offset + 8, length - 8) else { return nil }
+            let tiff = TIFF(block)
+            if tag == 0x927C, let info = tiff.firstDirectory.flatMap({ tiff.value(0x000D, in: $0) }) { return info }
+            offset += length
+        }
+        return nil
+    }
+
+    private static func child(_ path: [String], of data: Data) -> Data? {
+        path.reduce(data as Data?) { parent, name in
+            parent.flatMap { boxes(in: $0).first { $0.name == name }?.body }
+        }
+    }
+
+    private static func boxes(in data: Data) -> [(name: String, body: Data)] {
+        let reader = ByteReader(data)
+        var found: [(name: String, body: Data)] = []
+        var offset = 0
+        // The picture data uses another size format, and comes after the boxes that are needed.
+        while let size = reader.bigEndian(offset, bytes: 4), size >= 8, let name = reader.bytes(offset + 4, 4),
+              let body = reader.bytes(offset + 8, size - 8) {
+            found.append((String(decoding: name, as: UTF8.self), body))
             offset += size
         }
         return found

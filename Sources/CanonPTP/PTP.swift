@@ -94,6 +94,11 @@ struct ByteReader {
         bytes(offset, MemoryLayout<T>.size)?.reversed().reduce(T.zero) { ($0 << 8) | T($1) }
     }
 
+    /// A big-endian number, as in the boxes of a CR3 file.
+    func bigEndian(_ offset: Int, bytes length: Int) -> Int? {
+        bytes(offset, length).flatMap { Int(exactly: $0.reduce(UInt64.zero) { $0 << 8 | UInt64($1) }) }
+    }
+
     /// An ASCII string that ends at a zero byte or at the end of the data.
     func cString(_ offset: Int) -> String? {
         guard offset < count, let rest = bytes(offset, count - offset) else { return nil }

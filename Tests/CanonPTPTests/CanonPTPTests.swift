@@ -255,8 +255,30 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
             let size = UInt32(body.count + 8)
             return Data([24, 16, 8, 0].map { UInt8(size >> $0 & 255) }) + Data(name.utf8) + body
         }
-        let main = tiffHeader + directory([(0x0110, 2, Data(model.utf8) + Data([0]))], base: 8)
+        func big(_ values: UInt32...) -> Data { values.reduce(into: Data()) { $0.append(le: $1.byteSwapped) } }
+        // The camera record track: an unrelated record, then exposure notes, then the maker notes.
+        func block(_ tag: UInt32, _ body: Data) -> Data {
+            var data = Data(); data.append(le: UInt32(body.count + 8)); data.append(le: tag); return data + body
+        }
+        func record(_ type: UInt16, _ body: Data) -> Data {
+            var data = Data(); data.append(le: UInt32(body.count + 12)); data.append(le: type)
+            return data + Data([1, 1, 0, 1, 255, 255]) + body
+        }
         let notes = tiffHeader + directory([(0x000D, 7, cameraInfo(count))], base: 8)
-        return box("ftyp", Data("crx ".utf8)) + box("moov", box("uuid", Data(count: 16) + box("CMT1", main) + box("CMT3", notes)))
+        let exposure = tiffHeader + directory([(0x9003, 2, Data("2026-12-24".utf8))], base: 8)
+        let records = record(1, Data(count: 12)) + record(7, block(0x8769, exposure) + block(0x927C, notes))
+        func movie(start: Int) -> Data {
+            let main = tiffHeader + directory([(0x0110, 2, Data(model.utf8) + Data([0]))], base: 8)
+            func track(_ kind: String) -> Data {
+                box("trak", box("mdia", box("minf", box("stbl",
+                    box("stsd", big(0, 1, 16) + Data(kind.utf8)) + box("stsz", big(0, 0, 1, UInt32(records.count)))
+                        + box("co64", big(0, 1, 0, UInt32(start)))))))
+            }
+            return box("ftyp", Data("crx ".utf8))
+                + box("moov", box("uuid", Data(count: 16) + box("CMT1", main)) + track("CRAW") + track("CTMD"))
+        }
+        // The real file gives this box its size in 64 bits.
+        let head = big(1) + Data("mdat".utf8) + big(0, UInt32(records.count + 16))
+        return movie(start: movie(start: 0).count + head.count) + head + records
     }
 }
