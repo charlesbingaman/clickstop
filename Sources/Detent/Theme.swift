@@ -20,8 +20,9 @@ enum Theme {
     static let accent = color(0x1A50FF, highContrast: 0x2F62FF)
     static let onAccent = Color.white
     static let alert = Color.orange
-    /// Neutral, because a tinted surround changes how a photo's color is judged.
-    static let photoGround = color(0x777777)
+    /// The color of the toolbar in full screen, as Charles wants it around the live view and photos. Neutral, because a
+    /// tinted surround changes how a photo's color is judged. A choice of others follows in Settings.
+    static let photoGround = color(0x1C1C1C)
 
     static let gap: CGFloat = 12
     static let notch: CGFloat = 3
