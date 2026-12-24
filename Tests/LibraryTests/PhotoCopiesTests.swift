@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 import Shoots
 import Testing
 @testable import Library
@@ -37,6 +40,23 @@ import Testing
         #expect(names() == ["P_1 2.CR3", "P_1 2.JPG", "P_1.CR3", "P_1.JPG", "P_1.xmp"])
         #expect(try text("P_1.CR3") == "raw" && text("P_1 2.CR3") == "another raw")
         #expect(result.summary == "2 photos copied, 1 was there already")
+    }
+
+    @Test func takesCaptionAndKeywordsAlong() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var result = PhotoCopies.Result()
+        let copies = PhotoCopies(folder: target), words = PhotoDescription(caption: "Pears & <plums>", keywords: ["pear", "still life"])
+        copies.copy(try photo("P_1", ["CR3": "raw"]), marks: PhotoMarks(stars: 2), words: words, into: &result)
+        copies.copy(try photo("P_2", ["CR3": "raw 2"]), marks: PhotoMarks(), words: words, into: &result)
+        copies.copy(try photo("P_3", ["CR3": "raw 3"]), marks: PhotoMarks(), words: PhotoDescription(caption: "", keywords: []), into: &result)
+        #expect(names() == ["P_1.CR3", "P_1.xmp", "P_2.CR3", "P_2.xmp", "P_3.CR3"])
+        for name in ["P_1.xmp", "P_2.xmp"] {
+            let notes = try text(name)
+            #expect(notes.contains("Pears &amp; &lt;plums&gt;</rdf:li>") && notes.contains("<rdf:li>still life</rdf:li>") && notes.contains(#"xmlns:dc="http://purl.org/dc/elements/1.1/""#))
+            let parser = XMLParser(data: Data(notes.utf8))
+            #expect(parser.parse(), "\(notes)")
+        }
+        #expect(try text("P_1.xmp").contains(#"xmp:Rating="2""#))
     }
 
     @Test func tellsPhotosOfEqualLengthApart() throws {
@@ -84,6 +104,6 @@ import Testing
         let gone = PhotoRecord(id: root.appendingPathComponent("Gone"), files: [root.appendingPathComponent("Gone.CR3")], size: 1, modified: Date())
         copies.copy(gone, marks: PhotoMarks(), into: &result)
         #expect(result.failed == ["Gone"] && names() == ["P_1.CR3", "P_1.xmp"], "No half file is left")
-        #expect(PhotoMarks(flag: .reject).xmp.contains(#"xmp:Rating="-1""#))
+        #expect(PhotoMarks(flag: .reject).xmp().contains(#"xmp:Rating="-1""#))
     }
 }

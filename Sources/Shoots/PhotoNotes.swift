@@ -47,14 +47,20 @@ public struct PhotoNotes: Codable, Equatable, Sendable {
         return sidecar
     }
 
+    /// The caption and keywords as they stand between the lines of an XMP file.
+    package var words: String {
+        Self.list("dc:description", "Alt", [caption], language: true) + Self.list("dc:subject", "Bag", keywordList)
+    }
+
+    private static func list(_ name: String, _ kind: String, _ items: [String], language: Bool = false) -> String {
+        let items = items.filter { !$0.isEmpty }
+        guard !items.isEmpty else { return "" }
+        let lines = items.map { "     <rdf:li\(language ? " xml:lang=\"x-default\"" : "")>\(escaped($0))</rdf:li>\n" }.joined()
+        return "   <\(name)>\n    <rdf:\(kind)>\n\(lines)    </rdf:\(kind)>\n   </\(name)>\n"
+    }
+
     var xmp: String {
-        func list(_ name: String, _ kind: String, _ items: [String], language: Bool = false) -> String {
-            let items = items.filter { !$0.isEmpty }
-            guard !items.isEmpty else { return "" }
-            let lines = items.map { "     <rdf:li\(language ? " xml:lang=\"x-default\"" : "")>\(Self.escaped($0))</rdf:li>\n" }.joined()
-            return "   <\(name)>\n    <rdf:\(kind)>\n\(lines)    </rdf:\(kind)>\n   </\(name)>\n"
-        }
-        return """
+        """
         <?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>
         <x:xmpmeta xmlns:x="adobe:ns:meta/">
          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -62,8 +68,7 @@ public struct PhotoNotes: Codable, Equatable, Sendable {
             xmlns:dc="http://purl.org/dc/elements/1.1/"
             xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"\(copyright.isEmpty ? "" : "\n    xmpRights:Marked=\"True\"")>
 
-        """ + list("dc:creator", "Seq", [creator]) + list("dc:rights", "Alt", [copyright], language: true)
-            + list("dc:description", "Alt", [caption], language: true) + list("dc:subject", "Bag", keywordList) + """
+        """ + Self.list("dc:creator", "Seq", [creator]) + Self.list("dc:rights", "Alt", [copyright], language: true) + words + """
           </rdf:Description>
          </rdf:RDF>
         </x:xmpmeta>

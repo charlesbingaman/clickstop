@@ -48,9 +48,13 @@ final class Describer: ObservableObject {
     private var working: Task<Void, Never>?
     private var saving: Task<Void, Never>?
     private var toSave: Set<ShootFolder> = []
+    /// Files are written one after another and away from the screen, so that the newest words are the last.
+    private let disk = DispatchQueue(label: "descriptions", qos: .utility)
     /// Photos that could not be opened. They are not tried again before the next launch.
     private var failed: Set<URL> = []
-    /// Someone wants it now, also on battery.
+    /// Photos that someone asked for one by one. What was known of them stays until there is something new.
+    @Published private var asked: Set<URL> = []
+    /// Someone wants all of them now, also on battery.
     private var isUrgent = false
 
     init(place: URL, isKept: Bool) {
@@ -62,6 +66,8 @@ final class Describer: ObservableObject {
     }
 
     subscript(photo: URL) -> PhotoDescription? { descriptions[photo] }
+    func isAsked(for photo: URL) -> Bool { asked.contains(photo) }
+    func hasFailed(on photo: URL) -> Bool { failed.contains(photo) }
 
     /// Call with the photos of a shoot whenever they are read. What is known already is read from disk once.
     func know(_ records: [PhotoRecord], of shoot: ShootFolder) async {
@@ -71,8 +77,7 @@ final class Describer: ObservableObject {
             let known = await Task.detached(priority: .utility) { () -> [URL: (PhotoDescription, SearchWords)] in
                 book.read(shoot).mapValues { ($0, SearchWords($0)) }
             }.value
-            for (photo, (description, words)) in known where descriptions[photo] == nil { (descriptions[photo], self.words[photo]) = (description, words) }
-            if !known.isEmpty { changed.send(Array(known.keys)) }
+            open(known)
         }
         let new = records.filter { descriptions[$0.id] == nil && !queued.contains($0.id) && !failed.contains($0.id) && !$0.files.isEmpty }
         guard !new.isEmpty else { return }
@@ -84,6 +89,11 @@ final class Describer: ObservableObject {
         work()
     }
 
+    private func open(_ known: [URL: (PhotoDescription, SearchWords)]) {
+        for (photo, (description, words)) in known where descriptions[photo] == nil { (descriptions[photo], self.words[photo]) = (description, words) }
+        if !known.isEmpty { changed.send(Array(known.keys)) }
+    }
+
     func startNow() {
         isUrgent = true
         choices.isOn = true
@@ -93,15 +103,21 @@ final class Describer: ObservableObject {
     private func stop() {
         working?.cancel()
         working = nil
+        asked = []
         isUrgent = false
         state = .resting
     }
 
+    /// One that was asked for goes first, also when nothing else is to be described.
+    private var next: (record: PhotoRecord, shoot: ShootFolder)? {
+        (asked.isEmpty ? nil : queue.last { asked.contains($0.record.id) }) ?? (choices.isOn ? queue.last : nil)
+    }
+
     private func work() {
-        guard choices.isOn, working == nil, !queue.isEmpty else { return }
+        guard working == nil, next != nil else { return }
         working = Task(priority: .background) {
-            while !Task.isCancelled, let next = queue.last {
-                if let reason = obstacle {
+            while !Task.isCancelled, let next {
+                if let reason = obstacle(isAsked: asked.contains(next.record.id)) {
                     if state != .waiting(reason) { state = .waiting(reason) }
                     try? await Task.sleep(for: .seconds(5))
                     continue
@@ -117,8 +133,14 @@ final class Describer: ObservableObject {
                     let new = try await Task.detached(priority: .background) { try await PhotoTeller.describe(next.record) }.value
                     guard !Task.isCancelled else { return }
                     done()
+                    let isAsked = asked.remove(next.record.id) != nil, old = descriptions[next.record.id]
                     // Someone may have written one while the Mac was at it.
-                    guard descriptions[next.record.id]?.isEdited != true else { continue }
+                    guard isAsked || old?.isEdited != true else { continue }
+                    // Keywords alone are no reason to throw a sentence away.
+                    if new.caption.isEmpty, old?.caption.isEmpty == false {
+                        failed.insert(next.record.id)
+                        continue
+                    }
                     keep(new, for: next.record.id, of: next.shoot)
                     onDescribed(next.record, new)
                 } catch PhotoTeller.Fault.notReady {
@@ -127,6 +149,7 @@ final class Describer: ObservableObject {
                 } catch {
                     guard !Task.isCancelled else { return }
                     failed.insert(next.record.id)
+                    asked.remove(next.record.id)
                     done()
                 }
             }
@@ -137,11 +160,11 @@ final class Describer: ObservableObject {
         }
     }
 
-    private var obstacle: String? {
+    private func obstacle(isAsked: Bool) -> String? {
         if let reason = reasonToWait() { return reason }
         let now = ProcessInfo.processInfo
         if now.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue { return "Waiting until the Mac has cooled down" }
-        if !isUrgent, now.isLowPowerModeEnabled || Self.isOnBattery { return "Waiting for the power adapter" }
+        if !isUrgent, !isAsked, now.isLowPowerModeEnabled || Self.isOnBattery { return "Waiting for the power adapter" }
         return nil
     }
 
@@ -154,19 +177,19 @@ final class Describer: ObservableObject {
 
     /// Written or corrected by someone. The Mac leaves it alone from then on.
     func write(caption: String, keywords: [String], for photo: URL, of shoot: ShootFolder) {
+        // The file is written as a whole, so what is in it has to be known first.
+        if opened.insert(shoot.folder).inserted { open(book.read(shoot).mapValues { ($0, SearchWords($0)) }) }
         var new = descriptions[photo] ?? PhotoDescription(caption: "", keywords: [])
         guard new.caption != caption || new.keywords != keywords else { return }
         (new.caption, new.keywords, new.isEdited) = (caption, keywords, true)
+        asked.remove(photo)
         keep(new, for: photo, of: shoot)
     }
 
-    /// Lets the Mac look again, also at a photo with words of one's own.
+    /// Lets the Mac look again, also at a photo with words of one's own. Those stay until there are new ones.
     func again(_ record: PhotoRecord, of shoot: ShootFolder) {
-        descriptions[record.id] = nil
-        words[record.id] = nil
         failed.remove(record.id)
-        changed.send([record.id])
-        isUrgent = true
+        asked.insert(record.id)
         queue.removeAll { $0.record.id == record.id }
         queue.append((record, shoot))
         queued.insert(record.id)
@@ -183,7 +206,9 @@ final class Describer: ObservableObject {
         // Many come in a row, and are written together.
         saving = Task {
             try? await Task.sleep(for: .seconds(4))
-            save()
+            guard !Task.isCancelled else { return }
+            saving = nil
+            disk.async(execute: unsaved())
         }
     }
 
@@ -191,7 +216,12 @@ final class Describer: ObservableObject {
     func save() {
         saving?.cancel()
         saving = nil
-        for shoot in toSave { try? book.write(descriptions, of: shoot) }
+        disk.sync(execute: unsaved())
+    }
+
+    private func unsaved() -> @Sendable () -> Void {
+        let book = book, descriptions = descriptions, shoots = toSave
         toSave = []
+        return { for shoot in shoots { try? book.write(descriptions, of: shoot) } }
     }
 }

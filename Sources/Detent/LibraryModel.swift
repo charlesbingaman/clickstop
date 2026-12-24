@@ -499,7 +499,8 @@ final class LibraryModel: ObservableObject {
         var answer = Answer()
         var found: [Part] = []
         var cameras: Set<String> = [], lenses: Set<String> = []
-        let filters = question.filters.filter { !$0.isEmpty }
+        // What was typed is read once and not for every photo.
+        let filters = question.filters.filter { !$0.isEmpty }.map { (filter: $0, text: SearchText($0.text)) }
         for shoot in question.shoots {
             let records = question.records[shoot.folder] ?? []
             answer.counts.shoots[shoot.folder] = records.count
@@ -518,8 +519,8 @@ final class LibraryModel: ObservableObject {
                 guard question.folder == nil || question.folder == shoot.folder, !question.isLastImport || isLast else { continue }
                 if let camera = record.facts?.camera { cameras.insert(camera) }
                 if let lens = record.facts?.lens { lenses.insert(lens) }
-                let remarks = filters.contains(where: \.onlyWithRemarks) ? question.checks[record.id]?.remarks() ?? [] : []
-                if filters.allSatisfy({ $0.matches(record, marks: marks, in: shoot, remarks: remarks, words: question.words[record.id]) }) { fitting.append(record) }
+                let remarks = filters.contains(where: \.filter.onlyWithRemarks) ? question.checks[record.id]?.remarks() ?? [] : []
+                if filters.allSatisfy({ $0.filter.matches(record, marks: marks, in: shoot, remarks: remarks, words: question.words[record.id], text: $0.text) }) { fitting.append(record) }
             }
             if question.folder == shoot.folder { answer.sets = Array(Set(records.map { shoot.set(of: $0.id) })).filter { !$0.isEmpty }.sorted() }
             guard !fitting.isEmpty else { continue }
@@ -770,7 +771,7 @@ final class LibraryModel: ObservableObject {
     /// Copies the selected photos to another folder. While culling, the picks go, or the photo on show if there are none.
     func copyPhotos() {
         let photos = isCulling ? (picks.isEmpty ? [desk.current].compactMap { $0 } : picks) : selectedItems
-        copier.copy(photos, marks: marks) { [weak self] in self?.shoot(of: $0)?.folder.lastPathComponent ?? "" }
+        copier.copy(photos, marks: marks, words: { describer[$0] }) { [weak self] in self?.shoot(of: $0)?.folder.lastPathComponent ?? "" }
     }
 
     // MARK: Suggestions
