@@ -7,6 +7,7 @@ var products: [Product] = [
 var targets: [Target] = [
     .target(name: "Cameras"),
     .target(name: "CanonPTP", dependencies: ["Cameras"]),
+    .target(name: "Wireless", dependencies: ["Cameras", "CanonPTP"]),
     .target(name: "LiveTools"),
     .target(name: "Looks"),
     .target(name: "Shoots"),
@@ -16,9 +17,10 @@ var targets: [Target] = [
     .target(name: "Ingest", dependencies: ["Cameras"]),
     .target(name: "Library", dependencies: ["Shoots"]),
     .target(name: "Assist", dependencies: ["Cameras", "Library", "Shoots"]),
-    .target(name: "CameraSimulator", dependencies: ["CanonPTP"]),
+    .target(name: "CameraSimulator", dependencies: ["CanonPTP", "Wireless"]),
     .testTarget(name: "CanonPTPTests", dependencies: ["CanonPTP", "CameraSimulator"]),
     .testTarget(name: "CamerasTests", dependencies: ["Cameras", "CanonPTP", "CameraSimulator"]),
+    .testTarget(name: "WirelessTests", dependencies: ["Wireless", "CanonPTP", "CameraSimulator"]),
     .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
     .testTarget(name: "LooksTests", dependencies: ["Looks"]),
     .testTarget(name: "ClientPageTests", dependencies: ["ClientPage"]),
@@ -37,11 +39,11 @@ products.append(.executable(name: "Clickstop", targets: ["Clickstop"]))
 targets.append(
     .executableTarget(
         name: "Clickstop",
-        dependencies: ["Cameras", "CanonPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual"],
+        dependencies: ["Cameras", "CanonPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Wireless"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
-targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "CameraSimulator", "Looks", "Shoots", "Shortcuts", "Manual"],
+targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "CameraSimulator", "Looks", "Shoots", "Shortcuts", "Manual", "Wireless"],
                            swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 

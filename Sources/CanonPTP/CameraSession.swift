@@ -80,7 +80,12 @@ public actor CameraSession: RemoteCamera {
             openSteps.append((step, ContinuousClock.now - mark))
             mark = .now
         }
-        try await run(CanonOperation.setRemoteMode, [1])
+        do {
+            try await run(CanonOperation.setRemoteMode, [1])
+        } catch CameraError.refused where transport.isWireless {
+            // Some newer bodies want this one over a network.
+            try await run(CanonOperation.setRemoteMode, [5])
+        }
         isOpen = true
         finish("take control")
         // Without this the camera still works, and is only asked for less.
@@ -107,7 +112,7 @@ public actor CameraSession: RemoteCamera {
 
     /// Puts back what was changed and returns control to the camera body.
     public func close() async {
-        guard isOpen else { return }
+        guard isOpen else { return await transport.end() }
         isOpen = false
         if isInMovieMode { try? await stopMovie() }
         await stopLiveView()
@@ -116,11 +121,17 @@ public actor CameraSession: RemoteCamera {
             try? await set(.captureDestination, to: destination)
         }
         try? await pollEvents()
+        if transport.isWireless {
+            // Over a network the steps below can leave the camera's own screen dark.
+            try? await set(.liveViewOutput, to: 1)
+            return await transport.end()
+        }
         for (operation, mode) in [(CanonOperation.setRemoteMode, UInt32(0)),
                                   (CanonOperation.setRemoteMode, 1),
                                   (CanonOperation.setEventMode, 0)] {
             _ = try? await run(operation, [mode])
         }
+        await transport.end()
     }
 
     /// Not every body has this operation, so a refusal is not a fault.
