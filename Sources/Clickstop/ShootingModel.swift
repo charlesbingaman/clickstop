@@ -509,7 +509,7 @@ final class ShootingModel: ObservableObject {
                 }
                 watch(session, since: began)
                 copyWaiting(from: session)
-                if session.showsCard { importer.connect(session, camera: name, isDemo: driver.isDemo) } else { importer.hidden = name }
+                if session.showsCard { importer.connect(session, camera: name, isDemo: driver.isDemo) } else { importer.cardlessCamera = name }
             } catch {
                 await recover(session, from: error)
             }
@@ -1853,7 +1853,7 @@ final class ShootingModel: ObservableObject {
         reconnects += 1
         let wait = min(pow(2, Double(reconnects - 1)), 8)
         if let demo {
-            wait("Reconnecting to the camera…")
+            goAway("Reconnecting to the camera…")
             Task {
                 try? await Task.sleep(for: .seconds(wait))
                 connect("Demo camera", demo)
@@ -1862,14 +1862,14 @@ final class ShootingModel: ObservableObject {
         }
         // Over Wi-Fi it can be away for as long as someone walks around with it.
         if (reconnects <= 6 || CameraError.isLinkLost(error)) && wireless.reopen(id, after: wait) || reconnects <= 6 && finder.reopen(id, after: wait) {
-            wait("Reconnecting to the camera…")
+            goAway("Reconnecting to the camera…")
             return
         }
         finder.release(id)
         wireless.release(id)
         shown = nil
         reconnects = 0
-        wait(isWireless ? "Connection lost. Turn the camera off and on, and choose Camera > Connect over Wi-Fi."
+        goAway(isWireless ? "Connection lost. Turn the camera off and on, and choose Camera > Connect over Wi-Fi."
             : "Connection lost. Unplug the camera and plug it in again.")
         problem = error.localizedDescription
     }
@@ -1922,7 +1922,7 @@ final class ShootingModel: ObservableObject {
         shown = nil
         let words = isWireless ? Self.ended : session?.showsCard == false ? Self.unpluggedWithoutCard : Self.unplugged
         guard let session else {
-            wait(words)
+            goAway(words)
             return
         }
         Task { await forget(session, words) }
@@ -1936,7 +1936,7 @@ final class ShootingModel: ObservableObject {
         losses += 1
         for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
         reset(message)
-        wait(message)
+        goAway(message)
         guard let camera else { return }
         lostAt = lostAt ?? CameraClock.now
         lostCamera = camera
@@ -1951,7 +1951,7 @@ final class ShootingModel: ObservableObject {
     var photosOnlyInCamera: Int { Set((toCopy + rawHold.items).filter { !isConnected || $0.camera != cameraName }.map(\.pair)).count }
 
     /// What is said while there is no camera, with the photos that wait for it.
-    private func wait(_ message: String) { (awayMessage, status) = (message, message + waitingNote) }
+    private func goAway(_ message: String) { (awayMessage, status) = (message, message + waitingNote) }
 
     private var waitingNote: String {
         switch toCopy.count {
@@ -1965,7 +1965,7 @@ final class ShootingModel: ObservableObject {
         cancelWork()
         stopLiveRecording()
         importer.disconnect()
-        importer.hidden = nil
+        importer.cardlessCamera = nil
         cameraName = nil
         link = nil
         isSilent = false

@@ -108,7 +108,8 @@ extension SonySession {
             }
         } else {
             guard let levels = entry(.compression), levels.state == .on else { return [] }
-            for level in levels.choices.sorted(by: >) {
+            // An A5100 lists 0x20 and 0x23 as well, which nobody has explained yet.
+            for level in levels.choices.sorted(by: >) where level < 0x20 {
                 // With a RAW, an older body always writes the large JPEG.
                 for size in level & 0x10 != 0 ? [1] : sizes { found.append(SonyQuality(compression: level, size: size)) }
             }

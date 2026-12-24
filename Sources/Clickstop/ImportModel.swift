@@ -83,7 +83,7 @@ final class ImportModel: ObservableObject {
     @Published private(set) var sources: [ImportSource] = []
     @Published private(set) var source: ImportSource?
     /// The camera that is connected and does not show its card.
-    @Published var hidden: String?
+    @Published var cardlessCamera: String?
     /// An import ended behind the shooting screen and left photos on the card.
     @Published private(set) var needsLook = false
     @Published private(set) var movies = 0

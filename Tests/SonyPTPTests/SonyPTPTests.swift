@@ -150,7 +150,8 @@ private final class Received: @unchecked Sendable {
         #expect(status.values[.shutterSpeed]?.name == "1/125")
         #expect(status.values[.quality]?.name == "Large Fine JPEG")
         #expect(status.choices[.quality]?.map(\.name) == ["RAW + Large Fine", "RAW", "Large Fine JPEG", "Medium Fine JPEG", "Small Fine JPEG",
-                                                         "Large Standard JPEG", "Medium Standard JPEG", "Small Standard JPEG"])
+                                                         "Large Standard JPEG", "Medium Standard JPEG", "Small Standard JPEG",
+                                                         "Large Light JPEG", "Medium Light JPEG", "Small Light JPEG"])
         #expect(status.choices[.shutterSpeed]?.first?.name == "Bulb" && status.choices[.shutterSpeed]?.last?.name == "1/4000")
         #expect(status.choices[.iso]?.first == .auto)
         #expect(status.choices[.exposureCompensation]?.first?.name == "-5.0")
@@ -160,6 +161,61 @@ private final class Received: @unchecked Sendable {
         #expect(status.battery == 67 && status.photosLeft == nil && !status.keepsPhotosOnCard)
         #expect(status.abilities == [.meter, .bulb, .movie])
         await session.close()
+    }
+
+    /// Word for word what an ILCE-5100 with firmware 3.0 answered, in Movie mode.
+    @Test func readsARealA5100() throws {
+        let report = try #require(SonyReport(SimulatedSony.realA5100))
+        #expect(SimulatedSony.realA5100.count == 1011 && report.isWhole && report.order.count == 36)
+        func now(_ property: SonyProperty) -> String? { report.entries[property.rawValue].flatMap { SonyValue.value($0.value, of: property)?.name } }
+        #expect(now(.aperture) == "f/4" && now(.shutterSpeed) == "1/25" && now(.iso) == "Auto" && now(.mode) == "Movie P")
+        #expect(now(.focusMode) == "AF-C" && now(.whiteBalance) == "Auto" && now(.exposureCompensation) == "0")
+        #expect(report.entries[SonyProperty.battery.rawValue]?.value == 0)
+        #expect(report.entries[SonyProperty.compression.rawValue]?.choices == [1, 2, 3, 0x10, 0x13, 0x20, 0x23])
+        // It has no place for photos but the computer.
+        #expect(report.entries[SonyProperty.destination.rawValue] == nil)
+    }
+
+    @Test func waitsUntilAnA5100KnowsItsOwnSettings() async throws {
+        let (_, session) = try await connected { await $0.setEmptyReports(5) }
+        #expect(await session.status.values[.iso]?.name == "400")
+        #expect(await session.status.battery == 67)
+    }
+
+    /// As the real A5100 did. The command after a stall never gets to the camera, whichever it is.
+    @Test func aStalledLiveViewSpoilsNothingElse() async throws {
+        let (camera, session) = try await connected { await $0.setStallsLiveView(true) }
+        try await session.startLiveView()
+        let watching = Task {
+            var refusals = 0
+            while !Task.isCancelled {
+                do { if try await session.liveFrame() != nil { return -1 } } catch CameraError.refused { refusals += 1 }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return refusals
+        }
+        for speed in ["1/250", "1/30", "1/125"] { try await session.setAndWait(.shutterSpeed, to: SettingValue(speed)) }
+        try await session.setAndWait(.whiteBalance, to: SettingValue("Daylight"))
+        try await session.takePhoto(autofocus: false)
+        #expect(try await photos(1, from: session).count == 1)
+        #expect(await camera.exposures.count == 1)
+        try await Task.sleep(for: .seconds(2))
+        watching.cancel()
+        // The app is told, so that it can say why there is no picture.
+        #expect(try await watching.value > 0)
+        #expect(await session.stalls < 12)
+
+        await camera.setStallsLiveView(false)
+        try await session.startLiveView()
+        #expect(try await session.liveFrame() != nil)
+    }
+
+    @Test func aStallBehindAnEarlierProgramDoesNotStopTheConnection() async throws {
+        let (camera, _) = try await connected { await $0.setStallsLiveView(true) }
+        _ = try? await camera.send(PTPOperation.getObject, [SonyObject.liveView], payload: nil)
+        let next = SonySession(transport: camera)
+        try await next.open()
+        #expect(await next.status.values[.mode]?.name == "M")
     }
 
     @Test func anEarlyEmptyAnswerIsAskedAgain() async throws {

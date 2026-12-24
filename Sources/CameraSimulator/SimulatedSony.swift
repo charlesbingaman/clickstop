@@ -1,8 +1,8 @@
 import Foundation
 import SonyPTP
 
-/// Stands in for a Sony camera on PC Remote. The older body is laid out as an ILCE-6000 describes itself, which is the
-/// sister of the ILCE-5100. How fast it answers, and what it does with a wrong command, is made up, or as others tell it.
+/// Stands in for a Sony camera on PC Remote. The older body describes itself with the words of a real ILCE-5100. How fast it
+/// answers, and what it does with a wrong command, is made up, or as others tell it.
 public actor SimulatedSony: PTPTransport {
     public enum Body: Sendable {
         /// Exposure values can only be turned in steps, and photos go to the computer alone.
@@ -44,6 +44,12 @@ public actor SimulatedSony: PTPTransport {
     /// Whether the picture can be made sharp.
     private var canFocus = true
     private var takesManySteps = true
+    /// Refuses live view by stalling the cable, as a real A5100 did while it was in Movie mode with an empty battery.
+    private var stallsLiveView = false
+    /// The command after a stall is lost on its way.
+    private var isStalled = false
+    /// How many more reports list zeros, as in the first moments after connecting.
+    private var emptyReports = 0
     private var turnTime = Duration.milliseconds(30)
     /// What the lens and the body really have. The camera's lists say more, or nothing.
     private var apertures: [Int64] = [350, 400, 450, 500, 560, 630, 710, 800, 900, 1000, 1100, 1300, 1400, 1600, 1800, 2000, 2200]
@@ -62,10 +68,16 @@ public actor SimulatedSony: PTPTransport {
 
     public init(_ body: Body = .a5100, photo: Data, frame: Data) {
         (self.body, self.photo, self.frame) = (body, photo, frame)
-        let list = body == .a5100 ? Self.olderBody : Self.newerBody
         controls = body == .a5100 ? [0xD2C1, 0xD2C2, 0xD2C3, 0xD2C8, 0xD2C5, 0xD2C7] : [0xD2C1, 0xD2C2, 0xD2C3, 0xD2C8, 0xD2C7, 0xD2CA, 0xD2D1, 0xD2DC]
-        order = list.map(\.key)
-        entries = Dictionary(uniqueKeysWithValues: list.map { ($0.key, $0.value) })
+        if body == .a5100, let real = SonyReport(Self.realA5100) {
+            (order, entries) = (real.order, real.entries)
+            // It was in Movie mode, with an empty battery. In M, more of it can be changed.
+            for (code, value) in Self.onM { entries[code]?.value = value }
+            for code: UInt16 in [0x5004, 0x5005, 0x5013, 0xD203] { entries[code]?.state = .on }
+        } else {
+            order = Self.newerBody.map(\.key)
+            entries = Dictionary(uniqueKeysWithValues: Self.newerBody.map { ($0.key, $0.value) })
+        }
         let (free, metered) = Self.follow(entries[0x500E]?.value ?? 1)
         for code in free { entries[code]?.state = .on }
         for (code, value) in metered {
@@ -82,6 +94,8 @@ public actor SimulatedSony: PTPTransport {
     /// Whether a dial turns by as many steps as it is told, or by one each time.
     public func setTakesManySteps(_ takes: Bool) { takesManySteps = takes }
     public func setTurnTime(_ time: Duration) { turnTime = time }
+    public func setStallsLiveView(_ stalls: Bool) { stallsLiveView = stalls }
+    public func setEmptyReports(_ count: Int) { emptyReports = count }
     public func fail(_ operation: UInt16, with codes: [UInt16]) { failures[operation] = codes }
     public func value(_ property: SonyProperty) -> Int64? { entries[property.rawValue]?.value }
 
@@ -108,6 +122,10 @@ public actor SimulatedSony: PTPTransport {
     public func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply {
         if isUnplugged { throw CameraError.disconnected }
         if hasCrashed { throw CameraError.noReply }
+        if isStalled {
+            isStalled = false
+            throw CameraError.malformedReply
+        }
         calls.append(operation)
         if let code = failures[operation]?.first {
             failures[operation]?.removeFirst()
@@ -132,7 +150,16 @@ public actor SimulatedSony: PTPTransport {
             return PTPReply(code: PTPResponse.ok, data: data)
         case SonyOperation.getProperties:
             guard step == 3 else { return unknown }
-            return PTPReply(code: PTPResponse.ok, data: report())
+            guard emptyReports > 0 else { return PTPReply(code: PTPResponse.ok, data: report()) }
+            emptyReports -= 1
+            let empty = order.compactMap { code in
+                entries[code].map { entry in
+                    var entry = entry
+                    if [0x5007, 0xD20D, 0xD21E, 0xD218].contains(code) { entry.value = 0 }
+                    return (code, entry)
+                }
+            }
+            return PTPReply(code: PTPResponse.ok, data: Self.report(empty))
         case SonyOperation.setProperty:
             guard step == 3, let payload, let code = UInt16(exactly: parameters[0]) else { return unknown }
             return PTPReply(code: set(code, payload))
@@ -151,6 +178,9 @@ public actor SimulatedSony: PTPTransport {
                 memory.removeFirst()
                 countPhotos()
                 return PTPReply(code: PTPResponse.ok, data: first.data)
+            case SonyObject.liveView where stallsLiveView:
+                isStalled = true
+                throw CameraError.malformedReply
             case SonyObject.liveView:
                 if isInfo { return PTPReply(code: PTPResponse.ok, data: ObjectInfo.data(format: 0x3801, size: frame.count, name: "")) }
                 guard .now - frameAt > .milliseconds(25) else { return PTPReply(code: PTPResponse.accessDenied) }
@@ -369,7 +399,6 @@ public actor SimulatedSony: PTPTransport {
         let above = compensations.filter { $0 >= 300 && $0 % 1000 != 500 }
         return above + [0] + above.reversed().map { -$0 }
     }()
-    private static let modes: [Int64] = [0x8000, 0x8001, 2, 3, 4, 1, 0x8050, 0x8051, 0x8052, 0x8053, 0x8041, 7, 0x8011, 0x8015, 0x8014, 0x8012, 0x8013, 0x8016, 0x8017, 0x8018]
 
     private static let usualSpeed: Int64 = 1 << 16 | 125
     private static let anyWord = SonyEntry.Range(low: 0, high: 0xFFFF, step: 1), anyNumber = SonyEntry.Range(low: 0, high: 0xFFFF_FFFF, step: 1)
@@ -377,28 +406,21 @@ public actor SimulatedSony: PTPTransport {
     private static let threeStates = SonyEntry.Range(low: 0, high: 2, step: 1)
 
     private typealias List = KeyValuePairs<UInt16, SonyEntry>
-    private static let olderBody: List = [
-        0x5004: SonyEntry(type: 2, value: 3, choices: [2, 3, 0x10, 0x13]),
-        0x5005: SonyEntry(type: 4, value: 2, choices: [1, 2, 4, 0x8011, 0x8010, 6, 0x8001, 0x8002, 0x8003, 0x8004, 7, 0x8012, 0x8023]),
-        0x5007: SonyEntry(type: 4, isDirect: false, state: .shown, value: 560, range: anyWord),
-        0x500A: SonyEntry(type: 4, isDirect: false, state: .shown, value: 2, choices: [1, 2, 3, 0x8004, 0x8005, 0x8008, 0x8006, 0x8007]),
-        0x500B: SonyEntry(type: 4, isDirect: false, state: .shown, value: 1, choices: [4, 1, 0x8002]),
-        0x500C: SonyEntry(type: 4, isDirect: false, state: .off, value: 0, choices: [2, 1, 4, 3, 5, 0x8001, 0x8003, 0x8004, 0x8031, 0x8032]),
-        0x500E: SonyEntry(type: 4, isDirect: false, state: .shown, value: 1, choices: modes),
-        0x5010: SonyEntry(type: 3, isDirect: false, state: .shown, value: 0, choices: compensations),
-        0x5013: SonyEntry(type: 4, value: 1, choices: [1, 2, 0x8015, 0x8012, 0x8005, 0x8004, 0x8008, 0x8009]),
-        0xD201: SonyEntry(type: 2, value: 0x1F, choices: [1, 0x1F, 0x11, 0x12, 0x13, 0x14, 0x15, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26]),
-        0xD203: SonyEntry(type: 2, value: 1, choices: [1, 2, 3]),
-        0xD20D: SonyEntry(type: 6, isDirect: false, state: .shown, value: usualSpeed, range: anyNumber),
-        0xD20E: SonyEntry(type: 2, isDirect: false, state: .shown, value: 6, choices: [1, 2, 3, 8, 9, 10, 4, 5, 6, 7]),
-        0xD20F: SonyEntry(type: 4, state: .off, value: 5500, range: kelvins),
-        0xD211: SonyEntry(type: 2, value: 1, choices: [1, 2]),
-        0xD213: SonyEntry(type: 2, isDirect: false, state: .shown, value: 1, choices: [1, 2, 3, 5, 6, 7]),
-        0xD21E: SonyEntry(type: 6, isDirect: false, state: .shown, value: 400, choices: listedISOs),
-        0xD21D: SonyEntry(type: 2, isDirect: false, state: .shown, value: 0, range: threeStates),
-        0xD218: SonyEntry(type: 1, isDirect: false, state: .shown, value: 67, range: percent),
-        0xD214: SonyEntry(type: 6, isDirect: false, value: 33_924_096, range: anyNumber),
-        0xD215: SonyEntry(type: 4, isDirect: false, value: 0, range: anyWord),
+    /// What a real ILCE-5100 with firmware 3.0 answered to 0x9209.
+    public static let realA5100 = Data(base64Encoded: """
+        JAAAAAAAAAAEUAIAAQACAwIHAAECAxATICMFUAQAAQECAAIAAgwAAgAEABGAEIAGAAGAAoADgASAMIASgCOAB1AEAAAC//+QAQEAAP//AQAKUAQAAAIBAASAAgcAAQACAAMABIAFgAaA\
+        B4ALUAQAAAIBAAEAAgMABAABAAKADFAEAAAAAQAAAAIJAAIAAQAEAAMABQABgAOAMYAygA5QBAAAAgEAUIACFQAAgAGAAgADAAQAAQBQgFGAUoBTgFSAQYAHABGAFYAUgBKAE4AWgBeA\
+        GIAQUAMAAAEAAAAAAisAAAABAAIAiBNcEpQRzBCgD3QOrA3kDLgLjArECfwI0AekBtwFFAXoA7wC9AEsAdT+DP5E/Rj87Pok+lz5MPgE9zz2dPVI9BzzVPKM8WDwNO9s7qTteOwTUAQA\
+        AQABAAEAAh0AAQACABKABYAEgAiACYA3gzeFV4NXhXeDd4URgyGDMYM2gzaFVoNWhXaDdoUQgyCDMIMYgCiAGYApgADSAwAAAQAAAAACGwAAAAEAAgC4C4wKxAn8CNAHpAbcBRQF6AO8\
+        AvQBLAHU/gz+RP0Y/Oz6JPpc+TD4BPc89nT1SPQB0gIAAQEBHwIHAAEfERITFBUD0gIAAQEEAQIDAAECAw3SBgAAAv////8ZAAEAAQAAAAD/////AQAAAA7SAgAAAgEDAgoAAQIDCAkK\
+        BAUGBw/SBAABAHwVAAABxAmsJmQAENICAAEBgIABeYcBHNICAAEBgIABeYcBEdICAAEBAQECAgABAhPSAgAAAgEBAgYAAQIDBQYHHtIGAAAB////AP///wACHQD///8AGQAAAGQAAAB9\
+        AAAAoAAAAMgAAAD6AAAAQAEAAJABAAD0AQAAgAIAACADAADoAwAA4gQAAEAGAADQBwAAxAkAAIAMAACgDwAAiBMAAAAZAABAHwAAECcAAAAyAACAPgAAIE4AAABkAAAAkAEAECcAARvS\
+        BAABAQCAAIACEAAAgAGAAoADgASABYAQgCCAIYAwgECAUIBRgFKAU4BggB3SAgAAAgAAAQACAR/SAgAAAgEAAgAAF9ICAAACAQECAgACARjSAQAAAv8AAf9kARnSAgAAAgECAgIAAgHB\
+        0gQAgQEBAAEAAgIAAQACAMLSBACBAQEAAQACAgABAAIAw9IEAIEBAQABAAICAAEAAgDI0gQAgQEBAAEAAgIAAQACABLSAgAAAQAAAQAPASHSAgABAQAAAgMAAAECFNIGAAAB////////\
+        //8BAAAAAP////8BAAAAFdIEAAABAAAAAAEAAP//AQDF0gQAgwEBAAEAAgIAAQACAMfSBACBAQEAAQACAgABAAIA
+        """) ?? Data()
+    private static let onM: [UInt16: Int64] = [
+        0x500E: 1, 0x5007: 560, 0xD20D: usualSpeed, 0xD21E: 400, 0x500A: 2, 0xD218: 67, 0xD20E: 6, 0xD221: 2,
     ]
 
     /// Not laid out after a real reply. The codes and values are those that libgphoto2 knows for bodies from 2020 on.

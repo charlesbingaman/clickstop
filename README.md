@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  A tethered camera app for Canon EOS and the Mac.<br>
+  A tethered camera app for Canon EOS, Sony and the Mac.<br>
   Exposure turns like a lens ring, the next photo is on screen in 5 ms, and a loose cable costs you nothing.
 </p>
 
@@ -19,7 +19,8 @@
 <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/hero.jpg" alt="Clickstop's shooting screen above a machined aluminum lens ring"></a>
 
 Clickstop controls a camera over USB, files every photo as it lands and makes choosing them fast. The target bodies are the
-EOS R5, EOS R5 C and EOS 5DS R. It uses macOS's own camera support, so it needs no Canon software or developer account.
+Canon EOS R5, EOS R5 C and EOS 5DS R, and the Sony A5100, A7R II and ILX-LR1. It uses macOS's own camera support, so it needs
+no software or developer account from Canon or Sony.
 
 **Status:** early. Connecting, live view, exposure settings, tap to focus and copying have been tried with
 a real EOS R5. The meter's values, other focus control, series, movies and image quality have only been tried with the simulated
@@ -33,7 +34,7 @@ Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
     open dist/Clickstop.app
 
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
-the app without a camera, run `open dist/Clickstop.app --args --demo`.
+the app without a camera, run `open dist/Clickstop.app --args --demo`, or `--demo-sony` for a simulated Sony A5100.
 
 ## Cameras
 
@@ -42,6 +43,8 @@ the app without a camera, run `open dist/Clickstop.app --args --demo`.
 | Canon EOS R5 | Tried: connection, live view, exposure settings, tap to focus, copying, shutter count |
 | Canon EOS R5 C, EOS 5DS R | Meant to work, not tried yet |
 | Other Canon EOS cameras with EOS Utility support | May work, not tried |
+| Sony A5100 (on PC Remote) | Being tried now, see [what is confirmed](docs/cameras/sony.md) |
+| Sony ILX-LR1, A7R II, other Sony cameras with PC Remote | Meant to work, not tried yet |
 | Other makers | Not supported |
 
 A model that was not tried can be used all the same. Clickstop says so once when it connects.
@@ -516,7 +519,10 @@ Drag the bars between panels to resize them, and double-click a bar to reset it.
 
 ## Code
 
-- `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
+- `Sources/PTP`: the part of the camera language that all makers share. Builds on Linux too.
+- `Sources/CanonPTP`: Canon's own commands, downloads and timings. Builds on Linux too.
+- `Sources/SonyPTP`: Sony's own commands, for cameras on PC Remote. Builds on Linux too. What each camera can do is in
+  [docs/cameras/sony.md](docs/cameras/sony.md), and `scripts/try-sony` tries it on a real one without the app.
 - `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
 - `Sources/ClientPage`: the pages for the client's phone or tablet and for controlling the camera from one. Builds on Linux too.
 - `Sources/LiveTools`: false color, peaking, the histogram's views and the other live view assistants. Builds on Linux too.

@@ -158,7 +158,7 @@ struct SonyQuality: Hashable, Sendable {
 
     /// From the one number that older bodies use for RAW and JPEG.
     init(compression: Int64, size: Int64) {
-        isRaw = compression & 0x10 != 0
+        isRaw = compression & 0xF0 != 0
         let level = compression & 0xF
         jpeg = level == 0 ? nil : level
         self.size = jpeg == nil ? 1 : size

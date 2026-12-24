@@ -56,6 +56,7 @@ public enum CameraError: Error, Equatable, LocalizedError {
     /// What a response code means, and what helps.
     private static func meaning(of response: UInt16) -> String {
         switch response {
+        case 0: "The camera refused without saying why. If this comes back, turn the camera off and on."
         case 0x2019: "The camera is busy. Close the menu on its screen or wait a moment, and try again."
         case 0x2005, 0x2006, 0x200A: "This camera does not have that function."
         case 0x200C: "The memory card is full. Change it, or make room on it."

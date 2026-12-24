@@ -39,6 +39,8 @@ public enum PTPOperation {
 }
 
 public enum PTPResponse {
+    /// Not a code of PTP: the camera refused without a word, by stalling the cable.
+    public static let none: UInt16 = 0
     public static let ok: UInt16 = 0x2001
     public static let sessionNotOpen: UInt16 = 0x2003
     public static let operationNotSupported: UInt16 = 0x2005

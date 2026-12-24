@@ -1,12 +1,14 @@
 // Tries the app's own Sony connection on a real camera, without the app. Every setting that it changes is put back.
 // It takes a few photos, which go to the folder given, and never lists, writes or erases a card.
 //   scripts/try-sony/build.sh && .build/try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie]
+// Three more only find out what a camera answers to: "wait" waits three seconds after connecting, "picture" asks for the
+// live view's picture and "about" for its description, each just once and as the first question.
 import Foundation
 import ImageCaptureCore
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = CommandLine.arguments
-guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie]"); exit(2) }
+guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie] [wait] [picture] [about]"); exit(2) }
 let folder = URL(fileURLWithPath: arguments[1], isDirectory: true)
 let steps = arguments.count > 2 ? Set(arguments.dropFirst(2)) : ["look", "settings", "photos"]
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -196,13 +198,26 @@ func run() async throws {
     await MainActor.run { camera.requestOpenSession() }
     for _ in 0..<100 where !finder.isOpen && finder.fault == nil { try await Task.sleep(nanoseconds: 100_000_000) }
     guard finder.isOpen else { return say("Not opened: \(finder.fault?.localizedDescription ?? "no answer")") }
-    let session = SonySession(transport: Link(camera))
+    let link = Link(camera), session = SonySession(transport: link)
     var began = Date()
     try await session.open()
     say("Connected in \(ms(began)) ms")
     await describe(session)
     let before = await session.status.values
 
+    if steps.contains("wait") {
+        for _ in 0..<15 { try await Task.sleep(nanoseconds: 200_000_000); try await session.pollEvents() }
+        say("Waited three seconds")
+    }
+    for (step, operation) in [("picture", PTPOperation.getObject), ("about", PTPOperation.getObjectInfo)] where steps.contains(step) {
+        for (name, operation, parameters) in [(step, operation, [SonyObject.liveView]), ("settings after it", SonyOperation.getProperties, [])] {
+            do {
+                let reply = try await link.send(operation, parameters, payload: nil)
+                say("\(name): \(String(reply.code, radix: 16)), \(reply.data.count) bytes, \(reply.data.prefix(48).map { String(format: "%02x", $0) }.joined(separator: " "))")
+                if operation == PTPOperation.getObject { try reply.data.write(to: folder.appendingPathComponent("live.bin")) }
+            } catch { say("\(name): \(error)") }
+        }
+    }
     if steps.contains("look") {
         try await session.startLiveView()
         var frames = 0, sizes = 0
@@ -288,6 +303,8 @@ func run() async throws {
             say("  recording: \(await session.status.isRecording)")
         } catch { say("  FAILED: \(error.localizedDescription)") }
     }
+    // One that was waiting in the camera is nowhere else.
+    _ = try await collect(1, from: session, seconds: 0.2, since: Date())
     // Everything as it was.
     let after = await session.status.values
     for (setting, value) in before where after[setting] != value && value.amount == nil || steps.contains("settings") && after[setting] != value {

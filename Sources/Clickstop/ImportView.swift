@@ -134,7 +134,7 @@ struct ImportView: View {
             ContentUnavailableView {
                 Label("No Camera or Card", systemImage: "camera")
             } description: {
-                Text(importer.hidden.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
+                Text(importer.cardlessCamera.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
                     ?? "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves.")
             } actions: {
                 Button("Choose Folder…", action: importer.chooseFolder)

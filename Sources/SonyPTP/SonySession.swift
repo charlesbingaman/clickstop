@@ -49,6 +49,12 @@ public actor SonySession: RemoteCamera {
     private var focusReturn: Task<Void, Never>?
     private var destinationBefore: Int64?
     private var liveViewNeedsIntroduction = true
+    private var liveViewRefusals = 0
+    private var liveViewRestsUntil = ContinuousClock.now
+
+    /// How often the camera has stalled the cable, and the work of getting it to answer again.
+    private(set) var stalls = 0
+    private var clearing: Task<Void, Never>?
 
     /// For the timing report.
     private(set) var openSteps: [(name: String, duration: Duration)] = []
@@ -369,47 +375,46 @@ public actor SonySession: RemoteCamera {
     // MARK: Live view
 
     /// It runs by itself for as long as the camera is on PC Remote.
-    public func startLiveView() async throws { liveViewNeedsIntroduction = true }
+    public func startLiveView() async throws { (liveViewNeedsIntroduction, liveViewRefusals, liveViewRestsUntil) = (true, 0, .now) }
     public func stopLiveView() async {}
 
     public func liveFrame() async throws -> LiveFrame? {
         // A photo goes first, because it takes the cable for longer than a frame.
         if let fetching { try await fetching.value }
-        if liveViewNeedsIntroduction {
-            guard let reply = try await answer(PTPOperation.getObjectInfo) else { return nil }
-            guard reply.code == PTPResponse.ok else { return try notYet(reply.code, PTPOperation.getObjectInfo) }
-            liveViewNeedsIntroduction = false
+        let operation = liveViewNeedsIntroduction ? PTPOperation.getObjectInfo : PTPOperation.getObject
+        // Until the third refusal it can be passing, as while the camera wakes up.
+        func refused() throws -> LiveFrame? {
+            if liveViewRefusals > 2 { throw CameraError.refused(operation: operation, response: PTPResponse.none) }
+            return nil
         }
-        guard let reply = try await answer(PTPOperation.getObject) else { return nil }
-        guard reply.code == PTPResponse.ok else {
-            liveViewNeedsIntroduction = reply.code == PTPResponse.invalidObject
-            return try notYet(reply.code, PTPOperation.getObject)
+        guard .now >= liveViewRestsUntil else { return try refused() }
+        let reply = try await send(operation, [SonyObject.liveView])
+        switch reply.code {
+        case PTPResponse.ok: break
+        case PTPResponse.none:
+            // Each refusal holds up the commands after it, so it is asked less and less often, and in the other way.
+            liveViewRefusals += 1
+            liveViewRestsUntil = .now + .milliseconds(min(250 << min(liveViewRefusals, 5), 4000))
+            liveViewNeedsIntroduction.toggle()
+            liveViewNote = "\(String(operation, radix: 16)) refused without a word, \(liveViewRefusals) times"
+            return try refused()
+        case PTPResponse.deviceBusy, PTPResponse.accessDenied, PTPResponse.invalidObject:
+            // It is asked faster than it has pictures, or is not ready.
+            if operation == PTPOperation.getObject { liveViewNeedsIntroduction = reply.code == PTPResponse.invalidObject }
+            return nil
+        default: throw CameraError.refused(operation: operation, response: reply.code)
+        }
+        guard operation == PTPOperation.getObject else {
+            liveViewNeedsIntroduction = false
+            return try await liveFrame()
         }
         guard let jpeg = SonyLiveView.picture(in: reply.data) else {
             liveViewNote = "unreadable, " + reply.data.prefix(64).map { String(format: "%02x", $0) }.joined(separator: " ")
             return nil
         }
+        liveViewRefusals = 0
         liveViewNote = "\(jpeg.count) bytes after " + reply.data.prefix(32).map { String(format: "%02x", $0) }.joined(separator: " ")
         return LiveFrame(jpeg: jpeg)
-    }
-
-    /// Nothing at all for the first moments after connecting, as an A5100 answers.
-    private func answer(_ operation: UInt16) async throws -> PTPReply? {
-        do {
-            return try await transport.send(operation, [SonyObject.liveView], payload: nil)
-        } catch CameraError.malformedReply {
-            liveViewNeedsIntroduction = true
-            liveViewNote = "empty answer to \(String(operation, radix: 16))"
-            return nil
-        }
-    }
-
-    /// The camera is asked faster than it has pictures, or is not ready.
-    private func notYet(_ code: UInt16, _ operation: UInt16) throws -> LiveFrame? {
-        guard [PTPResponse.deviceBusy, PTPResponse.accessDenied, PTPResponse.invalidObject].contains(code) else {
-            throw CameraError.refused(operation: operation, response: code)
-        }
-        return nil
     }
 
     // MARK: Not from the computer
@@ -593,14 +598,59 @@ public actor SonySession: RemoteCamera {
 
     @discardableResult
     func run(_ operation: UInt16, _ parameters: [UInt32] = [], payload: Data? = nil, busyRetries: Int = 0) async throws -> PTPReply {
-        var retries = busyRetries
+        var retries = busyRetries, again = Self.isHarmlessTwice(operation, parameters) ? 3 : 0
         while true {
-            let reply = try await transport.send(operation, parameters, payload: payload)
-            if reply.code == PTPResponse.ok { return reply }
-            guard reply.code == PTPResponse.deviceBusy, retries > 0 else { throw CameraError.refused(operation: operation, response: reply.code) }
-            retries -= 1
+            let reply = try await send(operation, parameters, payload)
+            switch reply.code {
+            case PTPResponse.ok: return reply
+            case PTPResponse.deviceBusy where retries > 0: retries -= 1
+            case PTPResponse.none where again > 0: again -= 1
+            default: throw CameraError.refused(operation: operation, response: reply.code)
+            }
             try await Task.sleep(for: .milliseconds(25))
         }
+    }
+
+    /// Without an answer nobody knows whether the camera did it. Asking or setting a value again does no harm, but a dial
+    /// would turn twice, and a photo that was fetched is gone.
+    private static func isHarmlessTwice(_ operation: UInt16, _ parameters: [UInt32]) -> Bool {
+        operation != SonyOperation.control && !(operation == PTPOperation.getObject && parameters == [SonyObject.photo])
+    }
+
+    /// Every command goes through here. An A5100 can refuse one without a reply, by stalling the cable. macOS then hands
+    /// over nothing, and loses the next command too, before the camera has heard it.
+    private func send(_ operation: UInt16, _ parameters: [UInt32], _ payload: Data? = nil) async throws -> PTPReply {
+        for _ in 0..<5 {
+            await clearing?.value
+            let stallsBefore = stalls
+            do {
+                return try await transport.send(operation, parameters, payload: payload)
+            } catch CameraError.malformedReply {
+                let wasFirst = stalls == stallsBefore
+                stalls += 1
+                if wasFirst {
+                    try await clear()
+                    return PTPReply(code: PTPResponse.none)
+                }
+                // This one was only in line behind the one that was refused, and never got to the camera.
+            }
+        }
+        throw CameraError.malformedReply
+    }
+
+    /// Asks for something harmless until there is an answer again.
+    private func clear() async throws {
+        let task = Task {
+            for _ in 0..<4 {
+                if let reply = try? await transport.send(PTPOperation.getDeviceInfo, [], payload: nil), reply.code == PTPResponse.ok { return true }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return false
+        }
+        clearing = Task { _ = await task.value }
+        let isClear = await task.value
+        clearing = nil
+        if !isClear { throw CameraError.malformedReply }
     }
 }
 
