@@ -140,6 +140,8 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
             Button("Image Settings", systemImage: "camera.filters") { showsImage.toggle() }
+                // This symbol is partly see-through on its own, and would look switched off beside the others.
+                .symbolRenderingMode(.monochrome)
                 .help("Color, file quality, metering and drive (X)")
                 .popover(isPresented: $showsImage, arrowEdge: .bottom) {
                     ImagePanel(model: model, neutral: model.neutral) { showsImage = false }
