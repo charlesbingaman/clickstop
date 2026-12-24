@@ -126,5 +126,6 @@ struct PlaceFinder: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) { place.view = view }
+    /// A view on its way out is updated once more, and must not take the place of the one that follows it.
+    func updateNSView(_ view: NSView, context: Context) {}
 }
