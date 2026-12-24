@@ -9,8 +9,14 @@ struct ShootingTool: Identifiable {
     let command: KeyCommand
     let symbol: String
     let isOn: Bool
+    var isAvailable = true
     let toggle: () -> Void
     var id: KeyCommand { command }
+}
+
+/// The symbols of what helps with a picture. Each is the same in every view and menu, so that it is found at a glance.
+enum ToolSymbol {
+    static let histogram = "chart.bar.fill", grid = "grid", info = "info.circle", assistants = "slider.horizontal.3"
 }
 
 extension ScreenSettings {
@@ -21,21 +27,39 @@ extension ScreenSettings {
         }
     }
 
+    // The live view and photos remember on their own what is shown.
+    func histogramTool(isPhoto: Bool) -> ShootingTool { tool("Histogram", .histogram, ToolSymbol.histogram, isPhoto ? \.cull.showsTones : \.showsHistogram) }
+    func gridTool(isPhoto: Bool) -> ShootingTool { tool("Grid Lines", .overlays, ToolSymbol.grid, isPhoto ? \.cull.showsGuides : \.showsGuides) }
+    func infoTool(isPhoto: Bool) -> ShootingTool { tool("Info", .photoInfo, ToolSymbol.info, isPhoto ? \.cull.showsDetails : \.showsExposure) }
+    var falseColorTool: ShootingTool { tool("False Color", .falseColor, "swatchpalette", \.tools.falseColor) }
+    var monoTool: ShootingTool { tool("Mono", .mono, "circle.lefthalf.filled", \.tools.mono) }
+    var closeUpsTool: ShootingTool { tool("Close-Ups", .closeUps, "person.crop.square", \.cull.showsCloseUps) }
+
     var exposureTools: [ShootingTool] {
-        [tool("False Color", .falseColor, "swatchpalette", \.tools.falseColor),
+        [histogramTool(isPhoto: false), infoTool(isPhoto: false), falseColorTool,
          tool("Highlights", .highlights, "square.lefthalf.filled", \.tools.highlights),
          tool("Shadows", .shadows, "square.righthalf.filled", \.tools.shadows),
-         tool("Histogram", .histogram, "chart.bar.fill", \.showsHistogram),
-         tool("Mono", .mono, "circle.lefthalf.filled", \.tools.mono)]
+         monoTool]
     }
 
     var framingTools: [ShootingTool] {
-        [tool("Peaking", .peaking, "scope", \.tools.peaking),
+        [gridTool(isPhoto: false),
+         tool("Focus Areas", .focusAreas, "viewfinder.rectangular", \.showsFocus),
+         tool("Peaking", .peaking, "scope", \.tools.peaking),
          tool("Picture", .pictureOverlay, "square.on.square", \.showsLastPhoto),
          tool("Mirror", .mirror, "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
-         tool("Grid Lines", .overlays, "grid", \.showsGuides),
-         tool("Focus Areas", .focusAreas, "viewfinder.rectangular", \.showsFocus),
          tool("Focus Before Shot", .focusBeforeShot, "camera.metering.center.weighted", \.usesAutofocus)]
+    }
+
+    /// The same for photos that have been taken.
+    var photoExposureTools: [ShootingTool] {
+        [histogramTool(isPhoto: true), infoTool(isPhoto: true),
+         tool("Highlights", .highlights, "square.lefthalf.filled", \.cull.showsHighlights),
+         tool("Shadows", .shadows, "square.righthalf.filled", \.cull.showsShadows)]
+    }
+
+    var photoFramingTools: [ShootingTool] {
+        [gridTool(isPhoto: true), tool("Focus Areas", .focusAreas, "viewfinder.rectangular", \.cull.showsFocusPoints)]
     }
 }
 
@@ -52,56 +76,12 @@ extension ShootingModel {
     }
 }
 
-/// The tools used most, always in reach of a finger. The histogram and the grid lines are second and third here and on an open photo.
-struct ToolRail: View {
-    @ObservedObject var model: ShootingModel
-    @ObservedObject var settings: ScreenSettings
-
-    var body: some View {
-        VStack(spacing: 2) {
-            button(model.zoomTool)
-            button(settings.exposureTools[3]).tourSpot(.histogram)
-            GridRailButton(settings: settings, isPhoto: false).tourSpot(.grid)
-            button(settings.exposureTools[0])
-            button(settings.exposureTools[4])
-        }
-        .padding(4)
-        .floatingGlass(in: Capsule(), isInteractive: true)
-    }
-
-    private func button(_ tool: ShootingTool) -> some View {
-        BarButton(name: tool.name, symbol: tool.symbol, command: tool.command, isOn: tool.isOn, action: tool.toggle)
-    }
-}
-
-/// Turns the grid lines on and off, and below it is a way to another design.
-struct GridRailButton: View {
-    @ObservedObject var settings: ScreenSettings
-    /// On a photo that has been taken, or on the live view.
-    let isPhoto: Bool
-    @ViewState private var isChoosing = false
-
-    var body: some View {
-        VStack(spacing: 0) {
-            BarButton(name: "Grid Lines", symbol: "grid", command: .overlays, isOn: isPhoto ? settings.choices.cull.showsGuides : settings.choices.showsGuides) {
-                if isPhoto { settings.choices.cull.showsGuides.toggle() } else { settings.choices.showsGuides.toggle() }
-            }
-            Button { isChoosing = true } label: {
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 44, height: 24).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .tip("Choose other grid lines. The next design", .nextGrid)
-            .accessibilityLabel("Choose other grid lines")
-            .matchedPopover(isPresented: $isChoosing, arrowEdge: .leading) { GridPanel(settings: settings, isPhoto: isPhoto) { isChoosing = false } }
-        }
-        .contextMenu { GridItems(settings: settings, isPhoto: isPhoto) }
-    }
-}
-
 /// Every design as a small picture. One click changes it.
-private struct GridPanel: View {
+struct GridPanel: View {
     @ObservedObject var settings: ScreenSettings
     let isPhoto: Bool
+    /// The inspector for lines is beside the live view.
+    let canCustomize: Bool
     let close: () -> Void
 
     var body: some View {
@@ -120,7 +100,7 @@ private struct GridPanel: View {
             HStack {
                 Text("Shift-click shows several at once.").font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
-                Button("Customize…") { settings.showsInspector = true; close() }.tip("Colors, thickness, sets and crops", .inspector)
+                if canCustomize { Button("Customize…") { settings.showsInspector = true; close() }.tip("Colors, thickness, sets and crops", .inspector) }
             }
         }
         .padding(16)
@@ -175,7 +155,7 @@ struct GridItems: View {
     }
 }
 
-/// Every assistant, with its key.
+/// Every assistant of the live view, with its key.
 struct ToolTray: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
@@ -184,12 +164,10 @@ struct ToolTray: View {
 
     var body: some View {
         Form {
-            Section("Exposure") { grid(settings.exposureTools) }
-            Section("Focus and Framing") { grid([model.zoomTool] + settings.framingTools + [model.depthTool].compactMap { $0 }) }
+            Section("Exposure") { ToolGrid(tools: settings.exposureTools, place: .live) }
+            Section("Focus and Framing") { ToolGrid(tools: [model.zoomTool] + settings.framingTools + [model.depthTool].compactMap { $0 }, place: .live) }
             Section("Live View") {
-                Picker("Grid line set", selection: overlaySet) {
-                    ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
-                }
+                GridSetPicker(settings: settings, isPhoto: false)
                 CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly)
                 Picker("Rotated", selection: Binding(get: { model.followsCamera ? nil : model.turn }, set: { settings.rotate(model, to: $0) })) {
                     Text("With the Camera").tag(LiveTurn?.none)
@@ -209,22 +187,74 @@ struct ToolTray: View {
             }
             Section { NightRows(night: settings.night) }
         }
-        .formStyle(.grouped)
-        .scrollIndicatorsFlash(onAppear: true)
-        .atMost(height: 640)
-        .frame(width: 460)
+        .modifier(TrayForm())
     }
+}
 
-    /// Nothing is chosen while grid lines are off.
-    private var overlaySet: Binding<Int?> {
-        Binding(get: { settings.choices.showsGuides ? settings.choices.overlayIndex : nil }, set: { new in
-            guard let new else { return }
-            settings.choices.overlayIndex = new
-            settings.choices.showsGuides = true
+/// The same for a photo that has been taken.
+struct PhotoTray: View {
+    @ObservedObject var settings: ScreenSettings
+    let desk: PhotoDesk
+    let place: KeyPlace
+    let zoom: ShootingTool
+    /// What only this photo can do.
+    let extras: [ShootingTool]
+
+    var body: some View {
+        Form {
+            Section("Exposure") { ToolGrid(tools: settings.photoExposureTools, place: place) }
+            Section("Focus and Framing") { ToolGrid(tools: [zoom] + settings.photoFramingTools + extras, place: place) }
+            Section("Photo") {
+                Picker("Histogram view", selection: $settings.choices.scopes.kind) { ForEach(ScopeKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                GridSetPicker(settings: settings, isPhoto: true)
+                CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly).disabled(!settings.choices.cull.showsGuides)
+                LabeledContent("Rotate") {
+                    HStack {
+                        Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }.tip("Rotate left", .rotateLeft)
+                        Button("Rotate Right", systemImage: "rotate.right") { desk.turn(by: 90) }.tip("Rotate right", .rotateRight)
+                    }
+                    .labelStyle(.iconOnly)
+                }
+                // A photo on a card has to be imported first.
+                .disabled(desk.isOnCard)
+            }
+        }
+        .modifier(TrayForm())
+    }
+}
+
+private struct TrayForm: ViewModifier {
+    func body(content: Content) -> some View {
+        content.formStyle(.grouped).scrollIndicatorsFlash(onAppear: true).atMost(height: 640).frame(width: 460)
+    }
+}
+
+/// Which set of grid lines is shown, or that they are off. Choosing one shows it.
+struct GridSetPicker: View {
+    @ObservedObject var settings: ScreenSettings
+    let isPhoto: Bool
+    var title = "Grid line set"
+
+    var body: some View {
+        let path: WritableKeyPath<ScreenChoices, Bool> = isPhoto ? \.cull.showsGuides : \.showsGuides
+        let chosen = Binding<Int?>(get: { settings.choices[keyPath: path] ? settings.choices.overlayIndex : nil }, set: { new in
+            if let new { settings.choices.overlayIndex = new }
+            settings.choices[keyPath: path] = new != nil
         })
+        Picker(title, selection: chosen) {
+            Text("Off").tag(Int?.none)
+            ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
+        }
     }
+}
 
-    private func grid(_ tools: [ShootingTool]) -> some View {
+/// Assistants with their names and keys, two in a row.
+private struct ToolGrid: View {
+    let tools: [ShootingTool]
+    let place: KeyPlace
+    @Environment(\.keys) private var keys
+
+    var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
             ForEach(tools) { tool in
                 Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) {
@@ -232,11 +262,12 @@ struct ToolTray: View {
                         Image(systemName: tool.symbol).frame(width: 22)
                         Text(tool.name).lineLimit(1)
                         Spacer(minLength: 0)
-                        Text(keys.shortcut(for: tool.command, in: .live)?.title ?? "").opacity(0.6).accessibilityHidden(true)
+                        Text(keys.shortcut(for: tool.command, in: place)?.title ?? "").opacity(0.6).accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 26)
                 }
                 .toggleStyle(.button)
+                .disabled(!tool.isAvailable)
             }
         }
         .controlSize(.large)

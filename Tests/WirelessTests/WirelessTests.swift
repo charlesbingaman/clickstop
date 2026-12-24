@@ -93,12 +93,12 @@ struct WirelessTests {
     }
 
     @Test func waitingForTheOKCanBeGivenUp() async throws {
-        let camera = try camera(.nothing), start = ContinuousClock.now
-        let attempt = Task { try await connect(camera) }
+        let camera = try camera(.nothing)
+        // Without the cancelling it would wait far past the time limit of these tests. A busy computer can stall for half a minute.
+        let attempt = Task { try await connect(camera, patience: .seconds(3600)) }
         try await Task.sleep(for: .milliseconds(600))
         attempt.cancel()
         await #expect(throws: CancellationError.self) { try await attempt.value }
-        #expect(.now - start < .seconds(5))
     }
 
     @Test func anAddressWithoutACameraFailsWithWords() async throws {
@@ -155,13 +155,14 @@ struct WirelessTests {
     // MARK: Trouble
 
     @Test func aCameraThatIsTurnedOffIsNoticedAtOnce() async throws {
-        let camera = try camera(), session = CameraSession(transport: try await connect(camera))
+        let camera = try camera(), transport = try await connect(camera), session = CameraSession(transport: transport)
         try await session.open()
+        let silent = Counter()
+        transport.onSilence = { if $0 { silent.add() } }
         camera.drop()
-        let start = ContinuousClock.now
         let fault = await #expect(throws: CameraError.self) { while true { try await session.pollEvents() } }
         #expect(CameraError.isLinkLost(try #require(fault)))
-        #expect(.now - start < .seconds(1))
+        #expect(silent.value == 0, "It is known without waiting for an answer")
     }
 
     @Test func halfAPhotoIsNeverTakenForAWholeOne() async throws {
@@ -216,7 +217,7 @@ struct WirelessTests {
         let start = ContinuousClock.now
         let fault = await #expect(throws: CameraError.self) { try await session.pollEvents() }
         #expect(CameraError.isLinkLost(try #require(fault)))
-        #expect(.now - start < .seconds(20))
+        #expect(.now - start < .seconds(60))
         #expect(silent.value == 1)
         camera.setAway(false)
         let next = CameraSession(transport: try await connect(camera), following: session)

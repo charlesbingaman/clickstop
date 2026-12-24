@@ -160,6 +160,8 @@ struct BarButton: View {
     let symbol: String
     /// The command whose key does the same.
     var command: KeyCommand?
+    /// The same command can have another key elsewhere.
+    var place: KeyPlace?
     var width: CGFloat = 44
     var isOn = false
     let action: () -> Void
@@ -174,7 +176,7 @@ struct BarButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(command.map { keys.tip(name, $0) } ?? name)
+        .help(command.map { keys.tip(name, $0, in: place) } ?? name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

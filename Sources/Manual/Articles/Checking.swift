@@ -2,7 +2,7 @@ extension Handbook {
     static let checking: [Article] = [
         Article("light", "Histogram and warnings", "chart.bar.xaxis", "See light and color as numbers, before the photo and after.", step: "histogram",
                 words: "exposure clipping blown highlights zebra blocked shadows waveform parade vectorscope zones scope false color rgb picker measure", """
-            {histogram@live} shows the histogram, over the live view and beside a photo you have taken. The button at the top right of the picture does the same.
+            {histogram@live} shows the histogram, over the live view and beside a photo you have taken. The second button at the top right of the picture does the same.
             Over the live view it is small. Click it for all numbers, or drag it to another corner.
 
             ## Five views
@@ -35,7 +35,7 @@ extension Handbook {
             """),
         Article("grid-lines", "Grid lines and crops", "grid", "Thirds, spirals, safe areas, a crop, or lines of your own.", step: "grid",
                 words: "overlay composition rule of thirds golden ratio spiral crop aspect ratio 4:5 square level horizon guides", """
-            {overlays@live} turns the lines on and off, as does the button at the top right of the picture. The **arrow below that button** opens the designs: click one to change,
+            {overlays@live} turns the lines on and off, as does the third button at the top right of the picture. The **arrow below that button** opens the designs: click one to change,
             or Shift-click to show several at once. {nextGrid@live} goes to the next design.
 
             ## Make them yours
@@ -99,10 +99,11 @@ extension Handbook {
             {switchView} opens the newest photo and goes back to the live view. Or click any photo in the filmstrip. {nextPhoto@photo} and {previousPhoto@photo} go through the set.
 
             ## Beside the photo
-            The histogram and the photo info take the place of the dials for as long as a photo is open, and nothing lies over the picture. The cross closes them.
-            {histogram@photo} or {photoInfo@photo} brings them back.
+            The histogram and the info take the place of the dials for as long as a photo is open, and nothing lies over the picture. The cross closes them.
+            {histogram@photo} or {photoInfo@photo} brings them back, as do the buttons beside the photo. They are where the live view has them.
 
-            **Photo info** is what the camera wrote: exposure, mode, metering, flash, white balance, lens and serial numbers.
+            **Info** is what the camera wrote: exposure, mode, metering, flash, white balance, lens and serial numbers. Over the live view, {photoInfo@live} shows what the
+            camera is set to now, with the exposure in large type, its battery, the room on the card, and the name of the next photo.
 
             ## What you can do with it
             @ star | Mark it | {pick}, {reject} and {stars} work at once. See [Flags, stars and colors](marks).

@@ -99,6 +99,18 @@ What is where, and what each part is for.
 - **Shutter button**: Takes the photo, or starts and stops a [series](#series).
 - **Filmstrip**: The photos of this set, the newest first. An orange triangle says that [something changed on the set](#set-watch). The two buttons beside it are for [marking](#marking-buttons).
 
+#### The buttons on every large picture
+
+They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order.
+
+- **Zoom**: Closer, and back to the whole picture. `Z` does the same.
+- **Histogram**: [Light and color](#light) as numbers. `H` shows or hides it.
+- **Grid lines**: `G`, or `⇧G` while you cull. The arrow below the button changes the [design](#grid-lines).
+- **Info**: What the camera is set to, or what it wrote into a photo. `⇧I` over the live view, `I` on photos.
+- **All assistants**: Everything that helps to judge the picture, with its keys. `T` opens it.
+
+Between info and the last button are those that only this picture has: [false color and mono](#light) on the live view, drawing and close-ups on photos.
+
 #### The toolbar
 
 - **Shoot and sets**: Start the next set or a new shoot. `N` opens it.
@@ -107,7 +119,6 @@ What is where, and what each part is for.
 - **Camera settings**: Everything the camera lets the Mac change. `X` opens it.
 - **Series**: Brackets, focus stacks and intervals. `Q` opens it.
 - **On Set**: The set watch, dust, groups and voice control. `⇧⌘O` opens it.
-- **Assistants**: Everything that helps to judge the picture. `T` opens it.
 - **Client**: A second display, and a page for the client’s phone.
 - **Setups**: Everything as you had it, with one key.
 
@@ -650,7 +661,7 @@ Their order in Settings decides which key each has. **Update to Current** saves 
 
 See light and color as numbers, before the photo and after.
 
-`H` shows the histogram, over the live view and beside a photo you have taken. The button at the top right of the picture does the same. Over the live view it is small. Click it for all numbers, or drag it to another corner.
+`H` shows the histogram, over the live view and beside a photo you have taken. The second button at the top right of the picture does the same. Over the live view it is small. Click it for all numbers, or drag it to another corner.
 
 #### Five views
 
@@ -696,7 +707,7 @@ While the histogram is on, point at anything in the picture to read its color. T
 
 Thirds, spirals, safe areas, a crop, or lines of your own.
 
-`G` turns the lines on and off, as does the button at the top right of the picture. The **arrow below that button** opens the designs: click one to change, or Shift-click to show several at once. `⇧G` goes to the next design.
+`G` turns the lines on and off, as does the third button at the top right of the picture. The **arrow below that button** opens the designs: click one to change, or Shift-click to show several at once. `⇧G` goes to the next design.
 
 #### Make them yours
 
@@ -797,9 +808,9 @@ Check it at full size without leaving the set.
 
 #### Beside the photo
 
-The histogram and the photo info take the place of the dials for as long as a photo is open, and nothing lies over the picture. The cross closes them. `H` or `I` brings them back.
+The histogram and the info take the place of the dials for as long as a photo is open, and nothing lies over the picture. The cross closes them. `H` or `I` brings them back, as do the buttons beside the photo. They are where the live view has them.
 
-**Photo info** is what the camera wrote: exposure, mode, metering, flash, white balance, lens and serial numbers.
+**Info** is what the camera wrote: exposure, mode, metering, flash, white balance, lens and serial numbers. Over the live view, `⇧I` shows what the camera is set to now, with the exposure in large type, its battery, the room on the card, and the name of the next photo.
 
 #### What you can do with it
 
@@ -815,7 +826,7 @@ If a new photo arrives while you look at one, yours stays on screen.
 | Open the newest photo, and go back to the live view | Tab |
 | Open the newest photo | ⌘↓ |
 | Back to the live view | ⌘↑ |
-| Photo info, as the camera wrote it | I |
+| Info: what the camera is set to, or wrote into the photo | I, ⇧I |
 | First photo | Home |
 | Last photo | End |
 
@@ -1035,7 +1046,7 @@ Choose a shoot in the library and press `Return`. The next photos are opened bef
 - **Keep one**: `K` keeps this photo and rejects the others of its group.
 - **Compare**: `C` puts up to four photos of the group side by side with one shared zoom. `Tab` goes around, and marks go to the chosen one.
 - **Check the focus**: `Z` zooms to 100% where the camera focused, and stays there from photo to photo.
-- **Faces**: `F` shows the faces large beside the photo.
+- **Faces**: `F`, or the button beside the photo, shows the faces large.
 - **What is left**: `N` goes to the next photo without a mark.
 
 `G` or `Esc` goes back to all photos.
@@ -1214,7 +1225,7 @@ Every photo you have, the newest day first.
 - **Sort**: Newest or oldest first, by name, by stars, or the suggested ones first.
 - **Filter**: By flag, stars, color, file type, set, camera or lens. See [Search and filter](#search).
 - **Size**: `⌘+` and `⌘-`.
-- **Photo info**: `I` opens the column with caption, keywords and what the camera wrote.
+- **Info**: `I` opens the column with caption, keywords and what the camera wrote.
 
 The arrow keys choose a photo, Shift chooses several, and `Return` opens it large to [cull](#culling). Marks work on all chosen photos at once.
 
@@ -1227,7 +1238,7 @@ The library only looks. It does not move, rename or delete photos, unless you as
 | Sidebar | ⌃⌘S |
 | Larger photos | ⌘+ |
 | Smaller photos | ⌘- |
-| Photo info, as the camera wrote it | I |
+| Info: what the camera is set to, or wrote into the photo | I, ⇧I |
 | Cull, or open the photo large | Return, Space |
 
 <a id="folders"></a>
