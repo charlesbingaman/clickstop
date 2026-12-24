@@ -99,6 +99,17 @@ extension ScreenSettings {
         let name = name.trimmingCharacters(in: .whitespaces)
         setups.append(Setup(name.isEmpty ? "Setup \(setups.count + 1)" : name, from: model, self))
     }
+
+    /// - Parameter undo: the manager of the window it was done in.
+    func changeSetups(_ name: String, undo: UndoManager?, _ body: (inout [Setup]) -> Void) {
+        let before = setups
+        body(&setups)
+        guard setups != before else { return }
+        undo?.registerUndo(withTarget: self) { settings in
+            MainActor.assumeIsolated { settings.changeSetups(name, undo: undo) { $0 = before } }
+        }
+        undo?.setActionName(name)
+    }
 }
 
 /// The saved setups as menu items.
@@ -149,6 +160,7 @@ struct SetupsPane: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     @ViewState private var chosen: UUID?
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         Form {
@@ -177,14 +189,14 @@ struct SetupsPane: View {
                 }
                 Section {
                     HStack {
-                        Button("Update to Current") { settings.setups[index].update(from: model, settings) }
+                        Button("Update to Current") { settings.changeSetups("Update Setup", undo: undoManager) { $0[index].update(from: model, settings) } }
                             .help("Replaces what is saved with how everything is set now")
                         Button("Move Up") { move(-1) }.disabled(index == 0)
                         Button("Move Down") { move(1) }.disabled(index == settings.setups.count - 1)
                         Spacer()
                         Button("New") { settings.saveSetup(named: "", from: model); chosen = settings.setups.last?.id }
                         Button("Delete", role: .destructive) {
-                            settings.setups.remove(at: index)
+                            settings.changeSetups("Delete Setup", undo: undoManager) { $0.remove(at: index) }
                             chosen = nil
                         }
                     }
@@ -206,7 +218,7 @@ struct SetupsPane: View {
     /// The order decides the keys.
     private func move(_ by: Int) {
         let id = current.id
-        settings.setups.swapAt(index, index + by)
+        settings.changeSetups("Move Setup", undo: undoManager) { $0.swapAt(index, index + by) }
         chosen = id
     }
 }
@@ -228,6 +240,7 @@ struct DialChooser: View {
                 .labelStyle(.titleOnly)
                 .buttonStyle(.borderless)
             }
+            .onMove { settings.choices.dials.move(fromOffsets: $0, toOffset: $1) }
             ForEach(CameraSetting.forDials.filter { !settings.choices.dials.contains($0) }, id: \.self) { dial in
                 Toggle(dial.title, isOn: shows(dial)).disabled(settings.choices.dials.count >= Self.most)
             }
