@@ -88,7 +88,13 @@ public struct FolderMove: Sendable {
 
     /// Puts the original into the Trash once its copy has taken its place. Nothing is ever deleted for good.
     /// - Returns: false if the original is still there, as on a drive without a Trash.
-    public func trashOriginal() -> Bool { (try? FileManager.default.trashItem(at: old, resultingItemURL: nil)) != nil }
+    public func trashOriginal() -> Bool {
+        #if os(macOS)
+        (try? FileManager.default.trashItem(at: old, resultingItemURL: nil)) != nil
+        #else
+        false
+        #endif
+    }
 
     private struct Item: Equatable {
         enum Kind { case file, folder, link }
