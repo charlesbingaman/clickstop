@@ -118,8 +118,24 @@ final class ImportModel: ObservableObject {
     private var offered: Shoot
     private func followLastShoot() {
         let new = book.draft(sendsToLightroom: lightroom.isInstalled)
-        if options == offered, phase != .copying { options = new }
+        if phase != .copying {
+            if options == offered {
+                options = new
+            } else if options.notes?.credit == offered.notes?.credit {
+                options.notes = (options.notes ?? PhotoNotes()).credited(to: new.notes)
+            }
+        }
         offered = new
+    }
+
+    /// The year in the copyright line that is shown. Each shoot gets the year of its own day.
+    var year: String { String((shoots.last?.day ?? Shoot.day(of: Date())).prefix(4)) }
+
+    /// Changes what is written into the photos. The photographer and copyright then stay for every shoot.
+    func describe(_ notes: PhotoNotes?) {
+        options.notes = notes
+        book.keepCredit(of: notes)
+        offered.notes = notes?.credit
     }
 
     var onOpen: (Bool) -> Void = { _ in }
@@ -575,10 +591,11 @@ final class ImportModel: ObservableObject {
         }
         let known = book.recent.first { $0.folder.standardizedFileURL.path == folder.path }
         let named = ShootFolder(folder: folder)
-        var shoot = known ?? Shoot(name: named.name, day: named.day ?? "", root: folder.deletingLastPathComponent(),
+        var shoot = known.map(book.credited) ?? Shoot(name: named.name, day: named.day ?? "", root: folder.deletingLastPathComponent(),
                                    separatesRaw: place != photo.deletingLastPathComponent().standardizedFileURL, sendsToLightroom: options.sendsToLightroom)
         if known == nil {
-            shoot.notes = options.notes
+            // A caption that was typed for this import belongs to its own shoots.
+            shoot.notes = options.notes?.credit
             shoot.preset = options.sendsToLightroom ? options.preset : nil
             guard shoot.folder.standardizedFileURL.path == folder.path else { return nil }
         }

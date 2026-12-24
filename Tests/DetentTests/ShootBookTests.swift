@@ -31,6 +31,64 @@ import Testing
         #expect(ShootBook().root == second, "The choice is there after a restart")
     }
 
+    @Test func thePhotographerIsTypedOnce() {
+        let before = Storage.defaults.data(forKey: "shoots")
+        defer { Storage.defaults.set(before, forKey: "shoots") }
+        Storage.defaults.removeObject(forKey: "shoots")
+        let root = Storage.photos, me = PhotoNotes(creator: "A Name")
+        func offered(_ book: ShootBook) -> PhotoNotes? { book.draft(sendsToLightroom: false).notes }
+
+        let book = ShootBook()
+        #expect(offered(book) == nil)
+        book.start(Shoot(name: "Plain", root: root))
+        book.describe(PhotoNotes(creator: "A Name", copyright: "© 2020 A Name", caption: "Pears"))
+        #expect(book.current?.notes?.caption == "Pears" && offered(book) == me)
+
+        // Shoots without a name of their own get it, also after a restart. One with its own keeps it.
+        book.start(Shoot(name: "Apples", root: root))
+        #expect(book.current?.notes == me && ShootBook().current?.notes == me && offered(ShootBook()) == me)
+        var other = Shoot(name: "Guest", root: root)
+        other.notes = PhotoNotes(creator: "A Guest", copyright: "Theirs")
+        book.start(other)
+        #expect(book.current?.notes == other.notes && offered(book) == me)
+
+        // Taken out means taken out.
+        book.describe(nil)
+        #expect(book.current?.notes == nil && offered(book) == nil && offered(ShootBook()) == nil)
+    }
+
+    /// A name that was typed before the app kept it.
+    @Test func thePhotographerOfEarlierShootsIsFound() throws {
+        let before = Storage.defaults.data(forKey: "shoots")
+        defer { Storage.defaults.set(before, forKey: "shoots") }
+        Storage.defaults.removeObject(forKey: "shoots")
+        let book = ShootBook()
+        var pears = Shoot(name: "Pears", root: Storage.photos)
+        pears.notes = PhotoNotes(creator: "A Name", copyright: "© {year} A Name", caption: "Pears")
+        book.start(pears)
+        book.start(Shoot(name: "Apples", root: Storage.photos))
+        let data = try #require(Storage.defaults.data(forKey: "shoots"))
+        var saved = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        saved["credit"] = nil
+        Storage.defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: "shoots")
+        #expect(ShootBook().credit == PhotoNotes(creator: "A Name") && ShootBook().current?.notes == PhotoNotes(creator: "A Name"))
+    }
+
+    @Test func importSharesThePhotographer() {
+        let before = Storage.defaults.data(forKey: "shoots")
+        defer { Storage.defaults.set(before, forKey: "shoots") }
+        Storage.defaults.removeObject(forKey: "shoots")
+        let book = ShootBook(), importer = ImportModel(shoots: book, lightroom: LightroomLink())
+        importer.options.separatesRaw.toggle()
+        importer.describe(PhotoNotes(creator: "A Name", caption: "Pears"))
+        #expect(book.credit == PhotoNotes(creator: "A Name") && importer.options.notes?.caption == "Pears")
+        // A name that is changed elsewhere is there the next time, and the caption stays.
+        book.keepCredit(of: PhotoNotes(creator: "Another"))
+        importer.isOpen = true
+        defer { importer.isOpen = false }
+        #expect(importer.options.notes == PhotoNotes(creator: "Another", caption: "Pears"))
+    }
+
     /// A test that opens the marks of the app in use could lose one.
     @Test func testsKeepAwayFromRealFiles() {
         let temporary = FileManager.default.temporaryDirectory.path
