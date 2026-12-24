@@ -17,6 +17,7 @@ jobs:
       - name: Look
         run: |
           clang -dynamiclib -arch arm64 -fobjc-arc -framework AppKit check/probe.m -o probe.dylib
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics check/screen.m -o screen && ./screen
           defaults write com.apple.dock autohide -bool true; killall Dock
           check/look.sh black-midnight '{"appearance":"Black","tint":{"midnight":{}}}'
           check/look.sh dark-plum '{"appearance":"Dark","tint":{"plum":{}},"strength":3}'

@@ -13,7 +13,11 @@ static NSWindow *mainWindow(void) {
 static void obey(NSString *line) {
     NSWindow *w = mainWindow();
     NSView *bar = [w standardWindowButton:NSWindowCloseButton].superview;
-    if ([line isEqual:@"full"]) [w toggleFullScreen:nil];
+    if ([line isEqual:@"full"]) {
+        w.contentMinSize = NSMakeSize(400, 300); w.minSize = NSMakeSize(400, 300);
+        w.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
+        [w toggleFullScreen:nil];
+    }
     else if ([line hasPrefix:@"ground"]) { for (NSView *s in bar.subviews) if ([s.className containsString:@"Ground"] && ![s.className hasPrefix:@"NS"]) s.hidden = [line hasSuffix:@"off"]; }
     else if ([line hasPrefix:@"mouse"]) {
         CGPoint p = CGPointMake(700, [line hasSuffix:@"top"] ? 0 : 600);
