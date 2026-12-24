@@ -84,6 +84,7 @@ struct ExposureDial: View {
     @ViewState private var dragStart: Int?
     @ViewState private var shift: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.keys) private var keys
 
     private var choices: [SettingValue] { model.camera.choices[setting] ?? [] }
     /// What the ring carries.
