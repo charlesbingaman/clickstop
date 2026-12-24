@@ -131,6 +131,28 @@ public struct MarkSet: Equatable, Sendable {
         (stored[a].key, stored[b].key) = (stored[b].key, stored[a].key)
     }
 
+    /// What to call the step from an older version to this one, and whether more of the same belongs to it,
+    /// as while typing or dragging.
+    public func change(from old: MarkSet) -> (name: String, goesOn: Bool) {
+        if layout != old.layout { return ("Change Layout", false) }
+        if splitX != old.splitX || splitY != old.splitY { return ("Resize Zones", true) }
+        if name != old.name { return ("Rename Button", true) }
+        if symbol != old.symbol { return ("Change Icon", false) }
+        if key != old.key { return ("Change Key", false) }
+        if look.outline != old.look.outline { return ("Change Outline", true) }
+        if look != old.look { return ("Change Look", false) }
+        let changed = stored.indices.filter { stored[$0] != old.stored[$0] }
+        guard changed.count < 2 else { return ("Swap Zones", false) }
+        guard let index = changed.first else { return ("Change Marking Button", false) }
+        let (new, old) = (stored[index], old.stored[index])
+        if new.label != old.label { return ("Rename Zone", true) }
+        if new.symbol != old.symbol { return ("Change Icon", false) }
+        if new.tint != old.tint { return ("Change Color", false) }
+        if new.key != old.key { return ("Change Key", false) }
+        let (now, before) = (new.actions.count + new.hold.count, old.actions.count + old.hold.count)
+        return (now > before ? "Add Action" : now < before ? "Remove Action" : "Change Actions", false)
+    }
+
     // MARK: Ready-made
 
     public static let standard = [rate, colors]
@@ -168,11 +190,15 @@ extension MarkSet: Codable {
 
     public init(from decoder: Decoder) throws {
         let saved = try decoder.container(keyedBy: CodingKeys.self)
+        // Outside of these the handle that moves it would be out of reach.
+        func split(_ key: CodingKeys) throws -> Double {
+            min(max(try saved.decodeIfPresent(Double.self, forKey: key) ?? 0.5, ZoneLayout.range.lowerBound), ZoneLayout.range.upperBound)
+        }
         self.init(name: try saved.decode(String.self, forKey: .name), symbol: try saved.decode(String.self, forKey: .symbol),
                   key: try saved.decode(String.self, forKey: .key),
                   layout: (try? saved.decodeIfPresent(ZoneLayout.self, forKey: .layout)) ?? .quarters,
-                  splitX: try saved.decodeIfPresent(Double.self, forKey: .splitX) ?? 0.5,
-                  splitY: try saved.decodeIfPresent(Double.self, forKey: .splitY) ?? 0.5,
+                  splitX: try split(.splitX),
+                  splitY: try split(.splitY),
                   look: try saved.decodeIfPresent(MarkLook.self, forKey: .look) ?? MarkLook(),
                   buttons: try saved.decode([MarkButton].self, forKey: .buttons))
     }

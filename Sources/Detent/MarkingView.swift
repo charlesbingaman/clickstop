@@ -27,39 +27,48 @@ struct MarkSwitches: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
     let place: MarkLook.Place
-    let isRow: Bool
+    /// How high the filmstrip beside them is. Nil above photos that run downwards.
+    let height: CGFloat?
+
+    /// A finger needs this much.
+    private static let side: CGFloat = 44, gap: CGFloat = 6
 
     var body: some View {
-        let sets = settings.choices.markSets(in: place)
+        let sets = settings.choices.markSets(in: place), columns = columns(sets.count)
         GlassGroup(spacing: 4) {
-            if isRow {
-                HStack(spacing: 6) { ForEach(sets, id: \.index) { button($0.index, $0.set) } }
-            } else {
-                // More than three would be too low for a finger, so they stand in two columns.
-                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-                    let columns = sets.count > 3 ? 2 : 1
-                    ForEach(Array(stride(from: 0, to: sets.count, by: columns)), id: \.self) { start in
-                        GridRow { ForEach(sets[start..<min(start + columns, sets.count)], id: \.index) { button($0.index, $0.set) } }
-                    }
+            Grid(horizontalSpacing: Self.gap, verticalSpacing: Self.gap) {
+                ForEach(Array(stride(from: 0, to: sets.count, by: columns)), id: \.self) { start in
+                    GridRow { ForEach(sets[start..<min(start + columns, sets.count)], id: \.index) { button($0.index, $0.set, hasName: columns < 3) } }
                 }
             }
         }
+        // With names as long as there are few.
+        .frame(width: height == nil ? nil : columns < 3 ? 128 : CGFloat(columns) * (columns == 3 ? 64 : Self.side) + CGFloat(columns - 1) * Self.gap)
     }
 
-    private func button(_ index: Int, _ set: MarkSet) -> some View {
+    /// As many rows as fit beside the filmstrip, or three in a row above the photos.
+    private func columns(_ count: Int) -> Int {
+        guard let height else { return min(max(count, 1), 3) }
+        let rows = max(Int((height + Self.gap) / (Self.side + Self.gap)), 1)
+        return max((count + rows - 1) / rows, 1)
+    }
+
+    private func button(_ index: Int, _ set: MarkSet, hasName: Bool) -> some View {
         let isOn = desk.markSet == index
         return Button { desk.toggleMarking(index) } label: {
             // In a narrow strip the icon stands alone. The name is in the tip.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { Image(systemName: set.symbol); Text(set.name).fixedSize(); KeyCap(key: set.key) }
-                HStack(spacing: 6) { Image(systemName: set.symbol); Text(set.name).fixedSize() }
+                if hasName {
+                    HStack(spacing: 6) { Image(systemName: set.symbol); Text(set.name).fixedSize(); KeyCap(key: set.key) }
+                    HStack(spacing: 6) { Image(systemName: set.symbol); Text(set.name).fixedSize() }
+                }
                 HStack(spacing: 6) { Image(systemName: set.symbol); KeyCap(key: set.key) }
                 Image(systemName: set.symbol)
             }
             .font(Theme.text(13, .medium))
             .lineLimit(1)
             .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: isRow ? 44 : .infinity)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: height == nil ? Self.side : .infinity)
             .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
             .contentShape(Rectangle())
             .floatingGlass(in: RoundedRectangle(cornerRadius: 14), tint: isOn ? .white.opacity(0.85) : nil, isInteractive: true)
@@ -110,15 +119,18 @@ struct MarkZones: View {
     private func zone(_ index: Int, _ zone: ZoneLayout.Zone) -> some View {
         let button = set.buttons[index], marks = desk.current.map { self.marks[$0.id] } ?? PhotoMarks()
         let isVisible = set.look.showing != .pointing || hovered == index || pressed == index
-        return ZoneOutline(strength: set.look.outline, isLit: hovered == index || pressed == index)
+        return ZoneOutline(strength: isVisible ? set.look.outline : 0, isLit: hovered == index || pressed == index)
             .overlay(alignment: zone.corner) {
-                MarkLabel(button: button, marks: marks, look: set.look)
-                    .padding(12)
-                    .padding(.top, zone.side == .middle && zone.isTop ? middleInset.top : 0)
-                    .padding(.bottom, zone.side == .middle && !zone.isTop ? middleInset.bottom : 0)
-                    .scaleEffect(pressed == index ? 0.96 : 1)
+                // Taken away and not just made clear, because glass shows even then.
+                if isVisible {
+                    MarkLabel(button: button, marks: marks, look: set.look)
+                        .padding(12)
+                        .padding(.top, zone.side == .middle && zone.isTop ? middleInset.top : 0)
+                        .padding(.bottom, zone.side == .middle && !zone.isTop ? middleInset.bottom : 0)
+                        .scaleEffect(pressed == index ? 0.96 : 1)
+                        .transition(.opacity)
+                }
             }
-            .opacity(isVisible ? 1 : 0)
             .animation(.easeOut(duration: 0.12), value: isVisible)
             .contentShape(Rectangle())
             .onHover { inside in
@@ -216,7 +228,7 @@ struct MarkLabel: View {
     var body: some View {
         let isOn = button.isOn(marks)
         HStack(spacing: 10) {
-            MarkSymbol(button: button, marks: marks).font(.system(size: height * 0.34, weight: .semibold))
+            MarkSymbol(button: button, marks: marks, hasNumbers: look.labels == .symbol).font(.system(size: height * 0.34, weight: .semibold))
             if look.labels != .symbol {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(button.title(for: marks)).font(Theme.text(look.size == .large ? 17 : 15, .semibold))
@@ -229,7 +241,7 @@ struct MarkLabel: View {
             if look.labels == .full, look.size == .compact { Text(button.key).font(Theme.text(11)).opacity(0.75) }
         }
         .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
-        .padding(.horizontal, look.labels == .symbol ? 0 : height * 0.34)
+        .padding(.horizontal, look.labels == .symbol ? height * 0.2 : height * 0.34)
         .frame(minWidth: height, minHeight: height, maxHeight: height)
         .floatingGlass(in: Capsule(), tint: isOn ? button.shade(for: marks)?.shade ?? .white.opacity(0.85) : nil, isInteractive: true)
         .accessibilityHidden(true)
@@ -246,6 +258,8 @@ struct MarkLabel: View {
 struct MarkSymbol: View {
     let button: MarkButton
     var marks = PhotoMarks()
+    /// Without a name beside it, 3 stars would look like 5.
+    var hasNumbers = false
 
     var body: some View {
         if let symbol = button.symbol {
@@ -254,7 +268,7 @@ struct MarkSymbol: View {
             HStack(spacing: 4) {
                 // What it marks matters more than where it goes next.
                 let shown = button.actions.filter { !$0.moves }
-                ForEach(Array((shown.isEmpty ? button.actions : shown).prefix(3).enumerated()), id: \.offset) { ActionSymbol(action: $1, marks: marks) }
+                ForEach(Array((shown.isEmpty ? button.actions : shown).prefix(3).enumerated()), id: \.offset) { ActionSymbol(action: $1, marks: marks, hasNumber: hasNumbers) }
                 if button.actions.isEmpty { Image(systemName: "circle.dotted") }
             }
         }
@@ -264,15 +278,21 @@ struct MarkSymbol: View {
 struct ActionSymbol: View {
     let action: MarkAction
     var marks = PhotoMarks()
+    var hasNumber = false
 
     var body: some View {
         switch action {
         case .color(let color?): dot(color)
         case .stepColor where marks.color != nil: dot(marks.color!)
         case .stepFlag where marks.flag != nil: Image(systemName: MarkAction.flag(marks.flag).symbol)
-        case .stepStars where marks.stars > 0: Image(systemName: "star.fill")
+        case .stars(let stars) where hasNumber && stars > 0: counted(stars)
+        case .stepStars where marks.stars > 0: if hasNumber { counted(marks.stars) } else { Image(systemName: "star.fill") }
         default: Image(systemName: action.symbol)
         }
+    }
+
+    private func counted(_ stars: Int) -> some View {
+        HStack(spacing: 2) { Text("\(stars)").monospacedDigit(); Image(systemName: "star.fill") }
     }
 
     private func dot(_ color: PhotoMarks.Color) -> some View {
