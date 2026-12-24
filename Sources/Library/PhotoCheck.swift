@@ -62,8 +62,10 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
     }
 
     /// "Sharp, eyes open"
-    public func words(for face: Face) -> String {
+    /// - Parameter isSofter: whether another photo of the group shows this face sharper.
+    public func words(for face: Face, isSofter: Bool = false) -> String {
         if face.hasClosedEyes { return "Eyes closed" }
+        if isSofter { return Remark.softer.rawValue }
         guard let sharpest, let sharpness = face.sharpness else { return face.eyes == nil ? "Face" : "Eyes open" }
         if sharpest < Self.soft || sharpest > Self.clearlySharp && sharpness < sharpest * 0.25 { return "Soft" }
         return face.eyes == nil ? "Sharp" : "Sharp, eyes open"

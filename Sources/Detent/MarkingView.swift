@@ -243,6 +243,8 @@ struct MarkLabel: View {
         .padding(.horizontal, look.labels == .symbol ? height * 0.2 : height * 0.34)
         .frame(minWidth: height, minHeight: height, maxHeight: height)
         .floatingGlass(in: Capsule(), tint: isOn ? button.shade(for: marks)?.shade ?? .white.opacity(0.85) : nil, isInteractive: true)
+        // The tip belongs to the whole label, not only to its words.
+        .contentShape(Capsule())
         .help(button.words)
         .accessibilityHidden(true)
     }

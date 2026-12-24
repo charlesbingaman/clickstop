@@ -21,7 +21,7 @@ struct PhotoStage: View {
         ZStack {
             Theme.photoGround
             if desk.isComparing {
-                CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints, topRoom: cornerRoom)
+                CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
             } else if let item = desk.current {
                 PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
                             focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], onSwipe: { desk.next($0) })
@@ -296,11 +296,14 @@ struct CloseUps: View {
         .accessibilityLabel("Close-ups")
     }
 
+    /// Said of the main face, as over the photo.
+    private var isSofter: Bool { desk.current.map { desk.remarks(on: $0.id).contains(.softer) } ?? false }
+
     @ViewBuilder private func face(_ face: PhotoCheck.Face, _ check: PhotoCheck?, side: CGFloat) -> some View {
         if let picture = desk.fullPicture ?? desk.picture {
             // A little more than the face, so that hair and chin are in it.
             let pixels = max(face.area.width * picture.size.width, face.area.height * picture.size.height) * 1.35
-            closeUp(picture, at: CGPoint(x: face.area.centerX, y: face.area.centerY), pixels, side, check?.words(for: face) ?? "")
+            closeUp(picture, at: CGPoint(x: face.area.centerX, y: face.area.centerY), pixels, side, check?.words(for: face, isSofter: face == check?.faces.first && isSofter) ?? "")
         }
     }
 
@@ -320,7 +323,7 @@ struct CloseUps: View {
             VStack(alignment: .leading, spacing: 6) {
                 PictureCrop(picture: picture, area: area).frame(width: side, height: side).clipShape(RoundedRectangle(cornerRadius: 10))
                 HStack(spacing: 5) {
-                    if words == "Eyes closed" || words == "Soft" { Image(systemName: "exclamationmark.triangle") }
+                    if ["Eyes closed", "Soft", PhotoCheck.Remark.softer.rawValue].contains(words) { Image(systemName: "exclamationmark.triangle") }
                     Text(words)
                 }
                 .font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1)

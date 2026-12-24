@@ -403,7 +403,9 @@ private struct ActionList: View {
     private func add(_ action: MarkAction) {
         func isSame(_ other: MarkAction) -> Bool {
             switch (action, other) {
-            case (.flag, .flag), (.stars, .stars), (.color, .color): return true
+            case (.flag, .flag), (.flag, .stepFlag), (.stepFlag, .flag), (.stepFlag, .stepFlag): return true
+            case (.stars, .stars), (.stars, .stepStars), (.stepStars, .stars), (.stepStars, .stepStars): return true
+            case (.color, .color), (.color, .stepColor), (.stepColor, .color), (.stepColor, .stepColor): return true
             default: return action.moves && other.moves
             }
         }
@@ -539,7 +541,8 @@ struct MarkingSettings: View {
                             Text(set.name)
                             Text(set.buttons.map { $0.title() }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         } icon: {
-                            Image(systemName: set.symbol)
+                            // Some icons are wider than others, and the names should still line up.
+                            Image(systemName: set.symbol).frame(width: 24)
                         }
                     }
                 }
