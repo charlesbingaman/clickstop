@@ -33,15 +33,38 @@ public struct PhotoStore<Kept: KeptForPhotos>: Sendable {
     /// - Parameter file: a JSON file. The journal is kept beside it.
     public init(file: URL) {
         self.file = file
-        all = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: Kept].self, from: $0) } ?? [:]
+        all = [:]
+        if let data = try? Data(contentsOf: file) {
+            let kept = try? JSONDecoder().decode([String: Readable].self, from: data)
+            all = (kept ?? [:]).compactMapValues(\.value)
+            // Written anew without what could not be read, as from a later version of the app. So that is kept beside it.
+            if all.count != kept?.count { Self.setAside(file) }
+        }
         guard let log = try? Data(contentsOf: journal), !log.isEmpty else { return }
-        for line in log.split(separator: 0x0A) {
-            // The last line can be cut short if the Mac lost power. The rest still counts.
-            guard let change = try? JSONDecoder().decode(Change.self, from: Data(line)) else { continue }
+        let lines = log.split(separator: 0x0A)
+        for (index, line) in lines.enumerated() {
+            guard let change = try? JSONDecoder().decode(Change.self, from: Data(line)) else {
+                // The last line can be cut short if the Mac lost power. The rest still counts.
+                if index < lines.count - 1 { Self.setAside(journal) }
+                continue
+            }
             all[change.photo] = change.marks.isEmpty ? nil : change.marks
         }
         waiting = 1
         try? tidy()
+    }
+
+    /// Nil for what cannot be read, so that one entry does not cost all the others.
+    private struct Readable: Decodable {
+        let value: Kept?
+
+        init(from decoder: Decoder) throws { value = try? Kept(from: decoder) }
+    }
+
+    /// Keeps a copy that is never written to again.
+    private static func setAside(_ file: URL) {
+        let name = "\(file.deletingPathExtension().lastPathComponent) not read \(Int(Date().timeIntervalSince1970)).\(file.pathExtension)"
+        try? FileManager.default.copyItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(name))
     }
 
     public subscript(photo: String) -> Kept { all[photo] ?? Kept() }

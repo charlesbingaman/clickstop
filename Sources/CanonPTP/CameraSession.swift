@@ -47,6 +47,9 @@ public actor CameraSession: RemoteCamera {
     private var isZoomed = false
     private var isDepthShown = false
     private var isInMovieMode = false
+    /// While a long exposure runs, how its shutter is held open.
+    private(set) var bulb: Bulb?
+    enum Bulb { case byCommand, byButton }
     private var focusFrames: [FocusFrame] = []
     public private(set) var isShuttingDown = false
     /// What the camera answered to the last press of the shutter, for the timing report.
@@ -73,7 +76,8 @@ public actor CameraSession: RemoteCamera {
     // MARK: Connection
 
     public func open() async throws {
-        if let previous { originals = await previous.originals }
+        var leftOpen: Bulb?
+        if let previous { (originals, leftOpen) = await (previous.originals, previous.bulb) }
         previous = nil
         var mark = ContinuousClock.now
         func finish(_ step: String) {
@@ -87,6 +91,12 @@ public actor CameraSession: RemoteCamera {
             try await run(CanonOperation.setRemoteMode, [5])
         }
         isOpen = true
+        // The connection was lost during a long exposure, and the shutter may still be open.
+        if let leftOpen {
+            bulb = leftOpen
+            try? await endBulb()
+            bulb = nil
+        }
         finish("take control")
         // Without this the camera still works, and is only asked for less.
         info = (try? await run(PTPOperation.getDeviceInfo).data).flatMap(DeviceInfo.init) ?? DeviceInfo()
@@ -114,6 +124,7 @@ public actor CameraSession: RemoteCamera {
     public func close() async {
         guard isOpen else { return await transport.end() }
         isOpen = false
+        if bulb != nil { try? await endBulb() }
         if isInMovieMode { try? await stopMovie() }
         await stopLiveView()
         if levels.isAsked { _ = try? await run(CanonOperation.reportLevel, [0]) }
@@ -372,10 +383,38 @@ public actor CameraSession: RemoteCamera {
         }
     }
 
-    public func startBulb() async throws { try await run(CanonOperation.startBulb, busyRetries: 40) }
+    /// An EOS R5 has no command for long exposures. On B, its shutter is open for as long as the button is held.
+    public func startBulb() async throws {
+        if info.operations.contains(CanonOperation.startBulb) {
+            bulb = .byCommand
+            do { try await run(CanonOperation.startBulb, busyRetries: 40) } catch {
+                // Without an answer it may have started all the same.
+                if CameraError.isLinkLost(error) { try? await endBulb() } else { bulb = nil }
+                throw error
+            }
+        } else {
+            // In any other mode, holding the button would take one photo after the other.
+            guard state.values[.exposureMode] == 4 else { throw CameraError.notSupported }
+            bulb = .byButton
+            do { try await holdShutter(autofocus: false) } catch {
+                // The button is up again, unless nothing arrived.
+                if !CameraError.isLinkLost(error) { bulb = nil }
+                throw error
+            }
+        }
+    }
 
     /// Tries for a while, because the shutter would stay open.
-    public func endBulb() async throws { try await run(CanonOperation.endBulb, busyRetries: 200) }
+    public func endBulb() async throws {
+        switch bulb {
+        case nil: return
+        case .byCommand: try await run(CanonOperation.endBulb, busyRetries: 200)
+        case .byButton:
+            try await run(CanonOperation.releaseOff, [2], busyRetries: 200)
+            await letGo()
+        }
+        bulb = nil
+    }
 
     // MARK: Movies
 

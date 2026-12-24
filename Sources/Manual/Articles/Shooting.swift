@@ -124,7 +124,7 @@ extension Handbook {
 
             @ plusminus | Bracket | 3 to 19 photos with different shutter speeds, apertures or ISO values. **Automatic** takes the shutter speed on M and the compensation where the camera sets the exposure.
             @ square.3.layers.3d | Focus stack | Photos from near to far, for a product that has to be sharp all the way.
-            @ timer | Bulb | Exposures as long as you like. The camera has to be on B.
+            @ timer | Bulb | Exposures as long as you like. Clickstop sets the camera to B and back. A camera with B on a mode dial needs the dial there first.
             @ repeat | Repeat | Any of these again, every few seconds or minutes, a number of times or until you stop it.
             @ calendar | Schedule | Starts and ends by the clock, also on chosen days of the week. Leave the Mac open and on power.
 

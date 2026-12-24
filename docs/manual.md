@@ -553,7 +553,7 @@ One press, many photos, and the camera as it was before when they are done.
 
 - **Bracket**: 3 to 19 photos with different shutter speeds, apertures or ISO values. **Automatic** takes the shutter speed on M and the compensation where the camera sets the exposure.
 - **Focus stack**: Photos from near to far, for a product that has to be sharp all the way.
-- **Bulb**: Exposures as long as you like. The camera has to be on B.
+- **Bulb**: Exposures as long as you like. Clickstop sets the camera to B and back. A camera with B on a mode dial needs the dial there first.
 - **Repeat**: Any of these again, every few seconds or minutes, a number of times or until you stop it.
 - **Schedule**: Starts and ends by the clock, also on chosen days of the week. Leave the Mac open and on power.
 

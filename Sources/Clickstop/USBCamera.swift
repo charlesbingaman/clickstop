@@ -178,12 +178,20 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
         let camera: ICCameraDevice
         var transport: USBTransport?
         var opening = 0
+        /// Whether macOS opens this camera in its usual way, which reads the list of all files on the card first.
+        var isPlain = CameraFinder.isQuickWayBad
+        /// When it was asked for, when it was open, and when macOS had read the card, for the timing report.
+        var asked = ContinuousClock.now
+        var opened: ContinuousClock.Instant?
+        var read: ContinuousClock.Instant?
 
         init(id: CameraID, camera: ICCameraDevice) { (self.id, self.camera) = (id, camera) }
     }
 
     private let browser = ICDeviceBrowser()
     private var links: [Link] = []
+    /// Once it failed, no camera has to wait for it again until the next start.
+    private static var isQuickWayBad = false
 
     func start() {
         browser.delegate = self
@@ -198,6 +206,9 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
         guard let link = links.first(where: { $0.id == id }) else { return false }
         link.transport?.close()
         link.transport = nil
+        // Something went wrong, so nothing out of the ordinary is tried again. Soon after opening, it can be the cause.
+        if !link.isPlain, link.asked.duration(to: .now) < .seconds(30) { Self.isQuickWayBad = true }
+        link.isPlain = true
         link.camera.requestCloseSession()
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.links.contains(where: { $0 === link }), link.transport == nil else { return }
@@ -216,14 +227,41 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
         browser.start()
     }
 
+    /// Asks macOS to let the first command through before it has read the whole card, which takes seconds when the card
+    /// holds many photos. This choice is not in Apple's documentation, so it is looked up when the app runs: without it,
+    /// or if it fails, the camera is opened in the usual way.
+    private static let tetheringFirst: [ICSessionOptions: Any]? = {
+        guard let library = dlopen("/System/Library/Frameworks/ImageCaptureCore.framework/ImageCaptureCore", RTLD_LAZY),
+              let place = dlsym(library, "ICEnumerationPrioritizeTethering"),
+              let name = place.assumingMemoryBound(to: NSString?.self).pointee else { return nil }
+        return [ICSessionOptions(rawValue: name as String): true]
+    }()
+
     private func open(_ link: Link) {
         link.opening += 1
+        (link.asked, link.opened, link.read) = (.now, nil, nil)
         let attempt = link.opening
-        link.camera.requestOpenSession()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
-            guard let self, link.opening == attempt, self.links.contains(where: { $0 === link }), link.transport == nil else { return }
-            self.onOpenFailed?(link.id, CameraError.noReply)
+        func isWaiting() -> Bool { link.opening == attempt && links.contains { $0 === link } && link.transport == nil }
+        guard !link.isPlain, let options = Self.tetheringFirst else {
+            link.isPlain = true
+            link.camera.requestOpenSession()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+                guard let self, isWaiting() else { return }
+                self.onOpenFailed?(link.id, CameraError.noReply)
+            }
+            return
         }
+        let openPlainly: () -> Void = { [weak self] in
+            guard let self, isWaiting() else { return }
+            _ = self.reopen(link.id, after: 0.5)
+        }
+        link.camera.requestOpenSession(options: options) { [weak self] error in
+            self?.onMain {
+                guard isWaiting() else { return }
+                if error == nil { self?.didOpen(link) } else { openPlainly() }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: openPlainly)
     }
 
     /// Gives up a connection. `lookAgain` or the cable starts a new one.
@@ -280,17 +318,22 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
 
     func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
         onMain { [self] in
-            guard let link = links.first(where: { $0.camera === device }), link.transport == nil,
-                  let brand = CameraBrand.all.first(where: { $0.vendorID == Int(link.camera.usbVendorID) }) else { return }
+            guard let link = links.first(where: { $0.camera === device }), link.transport == nil else { return }
+            guard let error else { return didOpen(link) }
+            // While the quick way is tried, `open` hears of it and goes on in the usual way.
+            guard link.isPlain else { return }
             link.opening += 1
-            if let error {
-                onOpenFailed?(link.id, error)
-                return
-            }
-            let transport = USBTransport(device: link.camera)
-            link.transport = transport
-            onConnect?(link.id, CameraDriver(brand: brand, transport: transport))
+            onOpenFailed?(link.id, error)
         }
+    }
+
+    private func didOpen(_ link: Link) {
+        guard let brand = CameraBrand.all.first(where: { $0.vendorID == Int(link.camera.usbVendorID) }) else { return }
+        link.opening += 1
+        link.opened = .now
+        let transport = USBTransport(device: link.camera)
+        link.transport = transport
+        onConnect?(link.id, CameraDriver(brand: brand, transport: transport))
     }
 
     // Required by the protocol. The app follows the camera through its own events.
@@ -304,7 +347,18 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
                       for item: ICCameraItem, error: (any Error)?) {}
     func cameraDeviceDidChangeCapability(_ camera: ICCameraDevice) {}
     func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {}
-    func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {}
+    func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {
+        onMain { [self] in links.first { $0.camera === device }?.read = .now }
+    }
+
+    /// How each camera was opened, for the timing report.
+    var notes: [String] {
+        links.map { link in
+            func after(_ time: ContinuousClock.Instant?) -> String { time.map { "after \(Int(link.asked.duration(to: $0) / .milliseconds(1))) ms" } ?? "not yet" }
+            return "Opening \(link.id): \(link.isPlain ? "the usual way" : "commands first"), open \(after(link.opened)), card read by macOS \(after(link.read))"
+        }
+    }
+
     func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {}
     func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) {}
 }

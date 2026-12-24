@@ -86,8 +86,8 @@ struct Viewer: View {
         }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
-                if model.isFinishing {
-                    strip("Saving the Last Photos", "Clickstop quits as soon as they are on the Mac.", "square.and.arrow.down", Theme.ink)
+                if let left = model.finishing {
+                    strip(left > 1 ? "Saving the Last \(left) Photos" : "Saving the Last Photo", "Clickstop quits as soon as \(left > 1 ? "they are" : "it is") on the Mac.", "square.and.arrow.down", Theme.ink)
                 } else if !model.isConnected, !model.isSwitchingCamera, model.lastFrame != nil, desk.current == nil {
                     strip("Camera Disconnected", model.status, model.isWireless ? "wifi.slash" : "cable.connector.slash", Theme.alert)
                 } else if model.isSilent, model.isConnected {
@@ -102,7 +102,7 @@ struct Viewer: View {
                     strip("Copying \(movie.name)", "\(movie.percent)%. Photos go first.", "film", Theme.ink)
                 }
                 if codes.isOn, model.hasFrame, desk.current == nil { codeHint }
-                if let problem = model.problem { notice(problem) }
+                if let problem = model.problem { notice(problem) } else if !model.notCopied.isEmpty { onlyOnCard }
                 if neutral.isPicking || neutral.isWorking { neutralHint }
             }
             .padding(16)
@@ -170,6 +170,30 @@ struct Viewer: View {
     }
 
     /// Something went wrong that needs no answer, so it does not stop the work as an alert would.
+    private var onlyOnCard: some View {
+        let names = model.notCopied.map(\.name)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "sdcard").foregroundStyle(Theme.alert)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(names.count == 1 ? "1 File Is Only on the Memory Card" : "\(names.count) Files Are Only on the Memory Card").fontWeight(.semibold)
+                    Text(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "") + ". Import before you format the card.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Close", systemImage: "xmark", action: model.dismissNotCopied)
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+            }
+            Button("Import…") { model.importer.isOpen = true }
+                .controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .font(Theme.text(13))
+        .padding(16)
+        .frame(maxWidth: 440)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .contain)
+    }
+
     private func notice(_ problem: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {

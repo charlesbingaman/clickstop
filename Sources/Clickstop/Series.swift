@@ -106,11 +106,24 @@ struct SeriesPanel: View {
         .onAppear { hasFocus = true }
     }
 
+    /// Without what the camera cannot do, unless it is chosen: then the panel says why it cannot start.
+    private var shots: [SeriesPlan.Shot] {
+        SeriesPlan.Shot.allCases.filter { shot in
+            guard model.isConnected, shot != series.plan.shot else { return true }
+            let needed: CameraAbility? = switch shot {
+            case .bulb: .bulb
+            case .stack: .focusSteps
+            case .single, .bracket: nil
+            }
+            return needed.map { model.camera.abilities.contains($0) } ?? true
+        }
+    }
+
     private var rows: some View {
         Form {
             Section {
                 Picker("Each time", selection: $series.plan.shot) {
-                    ForEach(SeriesPlan.Shot.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(shots, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
