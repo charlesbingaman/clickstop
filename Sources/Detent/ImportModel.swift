@@ -755,12 +755,16 @@ final class ImportModel: ObservableObject {
     }
 
     func start() {
+        // An import counts on the room there is now.
+        room = [:]
+        guard let source, canStart else {
+            // The drive can have filled up since the button was drawn. The side panel says so.
+            if isDiskTooFull { showsInspector = true }
+            return objectWillChange.send()
+        }
         safe = []
         // The copies tell their stars themselves.
         stopFindingStars()
-        // An import counts on the room there is now.
-        room = [:]
-        guard let source, canStart else { return }
         let jobs = shoots.flatMap { shoot in
             let target = target(of: shoot)
             return files(of: shoot).map { Job(file: $0, shoot: target) }
