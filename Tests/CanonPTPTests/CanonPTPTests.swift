@@ -406,6 +406,10 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
 
     /// Which code stands for Auto on Fv is not known for every camera, so the list it offers decides.
     @Test func findsAutoAmongWhatIsOffered() {
+        // From an EOS R5 on Fv. The same 4 is Bulb elsewhere.
+        #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [4, 0x10, 0x13, 0xA0]) == 4)
+        #expect(CanonValue.autoCode(of: .aperture, offered: [0xFF, 0x20, 0x50]) == 0xFF)
+        #expect(CanonValue.autoCode(of: .iso, offered: [0, 0x40, 0x48]) == 0)
         #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0, 0x70, 0x73]) == 0)
         #expect(CanonValue.autoCode(of: .aperture, offered: [0x30, 0xB0]) == 0xB0)
         #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0xFFFF, 0x70, 0x73]) == 0xFFFF)
