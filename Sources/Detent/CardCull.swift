@@ -196,7 +196,7 @@ struct CardCullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            CullColumn(desk: desk, settings: settings, hasCloseUps: canCheck)
+            if PhotoColumn.isShown(choices, hasCloseUps: canCheck) { PhotoColumn(desk: desk, settings: settings, hasCloseUps: canCheck).frame(width: PhotoColumn.width) }
         }
         .padding(Theme.gap)
         .onAppear(perform: follow)
@@ -211,34 +211,4 @@ struct CardCullView: View {
         desk.looksForFaces = canCheck && choices.showsCloseUps
         if let screen = NSScreen.main { desk.loader.screenPixels = Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor) }
     }
-}
-
-/// The same keys as in the library.
-@MainActor
-final class CardCullKeys {
-    private let zones = MarkKeys()
-
-    func press(_ event: NSEvent, _ desk: PhotoDesk, _ settings: ScreenSettings, close: () -> Void) -> Bool {
-        if zones.pressZone(event, desk, settings.choices) { return true }
-        switch event.keyCode {
-        case 123: desk.next(-1) // left
-        case 124: desk.next(1) // right
-        case 126: desk.nextGroup(-1) // up
-        case 125: desk.nextGroup(1) // down
-        case 49: if !event.isARepeat { desk.toggleZoom() } // space
-        case 53: if !desk.stepBack() { close() } // escape
-        default:
-            if zones.pressSwitch(event, desk, settings.choices, .culling) || CullKeys.judge(event, desk) { return true }
-            if CullKeys.assist(event, desk, settings, .culling) { return true }
-            switch MarkKeys.name(event) {
-            case "N": desk.nextUnrated()
-            case "G", "V": close()
-            case "F": if !event.isARepeat { settings.choices.cull.showsCloseUps.toggle() }
-            default: return false
-            }
-        }
-        return true
-    }
-
-    func release(_ event: NSEvent, _ desk: PhotoDesk) -> Bool { zones.release(event, desk) }
 }

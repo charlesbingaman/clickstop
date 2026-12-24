@@ -107,7 +107,7 @@ import UniformTypeIdentifiers
         undo.beginUndoGrouping()
         desk.turn(by: 90)
         undo.endUndoGrouping()
-        #expect(book.turn(of: item.id) == .right && desk.look(of: item.id).turn == .right && undo.undoActionName == "Turn Right")
+        #expect(book.turn(of: item.id) == .right && desk.look(of: item.id).turn == .right && undo.undoActionName == "Rotate Right")
         #expect(MarkBook(file: folder.appendingPathComponent("marks.json")).turn(of: item.id) == .right)
         #expect(item.record.shape(turned: .right) == CGSize(width: 600, height: 900))
         undo.undo()
@@ -144,6 +144,21 @@ import UniformTypeIdentifiers
         let all = [apps.usual].compactMap { $0 } + apps.others
         #expect(!all.isEmpty && Set(all.map(\.name)).count == all.count)
         #expect(!all.contains { Bundle(url: $0.url)?.bundleIdentifier == Bundle.main.bundleIdentifier })
+    }
+
+    @Test func closesTheColumnAndOpensItAgain() throws {
+        var choices = CullChoices()
+        #expect(choices.showsTones && choices.showsDetails, "Both are there from the start")
+        choices.showsColumn = false
+        #expect(!PhotoColumn.isShown(choices) && !choices.showsTones && !choices.showsDetails && !choices.showsCloseUps)
+        choices = try JSONDecoder().decode(CullChoices.self, from: JSONEncoder().encode(choices))
+        #expect(!PhotoColumn.isShown(choices), "It stays closed")
+        choices.showsTones = true
+        #expect(choices.showsTones && choices.showsDetails, "What was in it comes back")
+        (choices.showsTones, choices.showsDetails) = (false, false)
+        #expect(!PhotoColumn.isShown(choices, hasCloseUps: false) && PhotoColumn.isShown(choices))
+        // Off was only the usual choice of an older version.
+        #expect(try JSONDecoder().decode(CullChoices.self, from: Data(#"{"showsTones":false,"showsDetails":false}"#.utf8)).showsTones)
     }
 
     @Test func keepsTheChoices() throws {

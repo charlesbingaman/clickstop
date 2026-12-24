@@ -39,6 +39,7 @@ struct SettingsView: View {
                 Section("Safety") { SecondCopyStatus(copies: model.copies, importer: model.importer) }
             }
             MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
+            ShortcutsPane(model: model, settings: settings).tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag("Shortcuts")
             SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             SuggestionsPane(model: model, library: model.library).tabItem { Label("Suggestions", systemImage: "sparkles") }.tag("Suggestions")
             tab("Lightroom", "photo.stack") {
@@ -67,8 +68,9 @@ struct SettingsView: View {
                 .monospacedDigit()
             }
         }
-        .frame(width: 640)
+        .frame(width: 720)
         .fixedSize(horizontal: false, vertical: true)
+        .environment(\.keys, settings.keys)
     }
 
     /// A shoot that began now would get these names.

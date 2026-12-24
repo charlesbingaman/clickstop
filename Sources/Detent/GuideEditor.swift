@@ -171,7 +171,7 @@ struct GuideBar: View {
                     turnButton("minus", by: -0.1)
                     Text(String(format: "%.1f°", line.angle(in: settings.pictureSize)))
                         .monospacedDigit().frame(width: 54)
-                        .help("Scroll over the picture to turn the line.")
+                        .help("Scroll over the picture to rotate the line.")
                     turnButton("plus", by: 0.1)
                 }
             }
@@ -190,6 +190,6 @@ struct GuideBar: View {
             Image(systemName: symbol).frame(width: 36, height: 44).contentShape(Rectangle())
         }
         .buttonRepeatBehavior(.enabled)
-        .accessibilityLabel(degrees > 0 ? "Turn left a little" : "Turn right a little")
+        .accessibilityLabel(degrees > 0 ? "Rotate left a little" : "Rotate right a little")
     }
 }

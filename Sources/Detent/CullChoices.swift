@@ -12,20 +12,28 @@ struct CullChoices: Codable, Equatable {
     /// The longest pause inside a group, in seconds. Nil puts every photo on its own.
     var pause: Double? = 1
     var showsSuggestions = true
-    var showsCloseUps = true
+    /// The column beside the photo. Closing it keeps what is in it, and asking for one part opens it again.
+    var showsColumn = true
+    private var hasCloseUps = true, hasTones = true, hasDetails = true
+    var showsCloseUps: Bool { get { showsColumn && hasCloseUps } set { show(\.hasCloseUps, newValue) } }
+    var showsTones: Bool { get { showsColumn && hasTones } set { show(\.hasTones, newValue) } }
+    var showsDetails: Bool { get { showsColumn && hasDetails } set { show(\.hasDetails, newValue) } }
     var showsFocusPoints = false
     var showsBar = true
     var info = Info.exposure
-    /// What helps to judge a photo. All of it is off at first, and costs no time until it is asked for.
-    var showsTones = false
+    /// What is painted on the photo is off at first, and costs no time until it is asked for.
     var showsHighlights = false
     var showsShadows = false
     var limits = ToneLimits()
-    /// The overlay set of the live view, on photos that have been taken.
+    /// The grid lines of the live view, on photos that have been taken.
     var showsGuides = false
-    var showsDetails = false
 
     init() {}
+
+    private mutating func show(_ part: WritableKeyPath<CullChoices, Bool>, _ isOn: Bool) {
+        self[keyPath: part] = isOn
+        if isOn { showsColumn = true }
+    }
 
     /// Choices saved by an older version lack the newer ones, which then keep their defaults.
     init(from decoder: Decoder) throws {
@@ -37,16 +45,17 @@ struct CullChoices: Codable, Equatable {
         // Saved as null for "never", which is not the same as missing.
         if saved.contains(.pause) { pause = try? saved.decode(Double.self, forKey: .pause) }
         showsSuggestions = read(.showsSuggestions, showsSuggestions)
-        showsCloseUps = read(.showsCloseUps, showsCloseUps)
+        showsColumn = read(.showsColumn, showsColumn)
+        hasCloseUps = read(.hasCloseUps, hasCloseUps)
+        hasTones = read(.hasTones, hasTones)
+        hasDetails = read(.hasDetails, hasDetails)
         showsFocusPoints = read(.showsFocusPoints, showsFocusPoints)
         showsBar = read(.showsBar, showsBar)
         info = read(.info, info)
-        showsTones = read(.showsTones, showsTones)
         showsHighlights = read(.showsHighlights, showsHighlights)
         showsShadows = read(.showsShadows, showsShadows)
         limits = read(.limits, limits)
         showsGuides = read(.showsGuides, showsGuides)
-        showsDetails = read(.showsDetails, showsDetails)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -54,23 +63,25 @@ struct CullChoices: Codable, Equatable {
         try saved.encode(movesOn, forKey: .movesOn)
         try saved.encode(pause, forKey: .pause)
         try saved.encode(showsSuggestions, forKey: .showsSuggestions)
-        try saved.encode(showsCloseUps, forKey: .showsCloseUps)
+        try saved.encode(showsColumn, forKey: .showsColumn)
+        try saved.encode(hasCloseUps, forKey: .hasCloseUps)
+        try saved.encode(hasTones, forKey: .hasTones)
+        try saved.encode(hasDetails, forKey: .hasDetails)
         try saved.encode(showsFocusPoints, forKey: .showsFocusPoints)
         try saved.encode(showsBar, forKey: .showsBar)
         try saved.encode(info, forKey: .info)
-        try saved.encode(showsTones, forKey: .showsTones)
         try saved.encode(showsHighlights, forKey: .showsHighlights)
         try saved.encode(showsShadows, forKey: .showsShadows)
         try saved.encode(limits, forKey: .limits)
         try saved.encode(showsGuides, forKey: .showsGuides)
-        try saved.encode(showsDetails, forKey: .showsDetails)
     }
 
     private enum CodingKeys: String, CodingKey {
-        // Under a name of its own, because it was on at first, and older versions saved that without anyone choosing it.
-        case movesOn = "autoAdvances"
-        case pause, showsSuggestions, showsCloseUps, showsFocusPoints, showsBar, info
-        case showsTones, showsHighlights, showsShadows, limits, showsGuides, showsDetails
+        // Under names of their own, because they stood the other way at first, and older versions saved that without anyone choosing it.
+        case movesOn = "autoAdvances", hasTones = "histogram", hasDetails = "photoInfo"
+        case hasCloseUps = "showsCloseUps"
+        case pause, showsSuggestions, showsColumn, showsFocusPoints, showsBar, info
+        case showsHighlights, showsShadows, limits, showsGuides
     }
 
     /// Nothing to paint while both warnings are off.

@@ -65,7 +65,7 @@ struct OnSetLine: View {
                 if index > 0 { Divider().frame(height: 20) }
                 NoteButton(note: note, hasWords: !isShort || index == 0) { onSet.show(note.kind) }
                 if note.kind == .set, note.isAlert, index == 0 {
-                    Button(onSet.isFlipped ? "Show Photo" : "Show Reference", action: onSet.flip).help("Go back and forth between the two (\\)")
+                    Button(onSet.isFlipped ? "Show Photo" : "Show Reference", action: onSet.flip).tip("Go back and forth between the two", .flipReference)
                     Button("Use as Reference") { onSet.use(note.photo) }.help("Compare the next photos with this one")
                 }
                 if note.kind == .group, let cast = onSet.cast { FacesButton(cast: cast.people, photos: cast.photos, onSet: onSet) }
@@ -249,7 +249,7 @@ struct OnSetButton: View {
 
     var body: some View {
         Button("On Set", systemImage: onSet.choices.isOn || voice.isOn ? "binoculars.fill" : "binoculars") { onSet.isOpen.toggle() }
-            .help("Watch the set, look for dust, follow a group, and voice control (⇧⌘O)")
+            .tip("Watch the set, look for dust, follow a group, and voice control", .onSet)
             .popover(isPresented: $onSet.isOpen, arrowEdge: .bottom) { OnSetPanel(model: model, onSet: onSet, voice: voice, marks: model.marks) }
     }
 }

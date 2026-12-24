@@ -21,7 +21,7 @@ struct VoiceStatus: View {
                         .frame(width: OnSetLine.height, height: OnSetLine.height).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(voice.isOn ? "Stop listening (⇧⌘V)" : "Listen again (⇧⌘V)")
+                .tip(voice.isOn ? "Stop listening" : "Listen again", .voice)
                 .accessibilityLabel(voice.isOn ? "Stop listening" : "Listen again")
             }
             .fixedSize()

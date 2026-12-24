@@ -138,12 +138,13 @@ in the shoot.
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
 the live view. H shows the histogram for brightness and each color, and the color under the pointer in RGB, HSB
 and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
-they start. Shift-G lays the overlay set and the crop of the live view over the photo, and I shows what the camera
+they start. Shift-G lays the grid lines and the crop of the live view over the photo, and I shows what the camera
 wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
-RAW, and say so: the RAW often holds more. Nothing is measured while they are off.
+RAW, and say so: the RAW often holds more. Nothing is measured while they are off. While shooting, the histogram and
+the notes stand in place of the dials for as long as a photo is open. The cross closes them, and H or I brings them back.
 
-Command-L and Command-R turn a photo on this Mac's screens, and "Open With" hands it to another app. Turning never
-changes the file, so copies and the client's web page show it as it was taken.
+R then L and R then R, or Command-L and Command-R, rotate a photo on this Mac's screens, and "Open With" hands it
+to another app. Rotating never changes the file, so copies and the client's web page show it as it was taken.
 
 Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
 are kept apart from the photo, which never changes.
@@ -181,19 +182,20 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
   the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
 - **Night Mode** (Option-Cmd-N) darkens and reddens the display, for work in the dark. The Mac's own colors come back
   when Detent quits.
-- **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
-  shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
-  of overlays can be saved.
+- **Grid lines** (G): the button at the top right turns them on, and the arrow below it changes the design: thirds,
+  golden ratio, spirals, diagonals, grids, safe areas, frames, or your own lines at any angle. Colors, thickness and
+  opacity are yours, sets can be saved, and crops of any shape, a layout or an earlier photo can lie over the live
+  view too (Option-Cmd-I).
 - **Movies**: Camera > Record Movie records onto the card, and Detent copies the movie afterwards. Photos go first, and
   a movie over 4 GB stays on the card. Camera > Record Live View makes a movie of what the live view shows.
 - **Zoom** (Z) magnifies 5 and then 10 times. Depth of field preview (/) closes the lens to the aperture of the photo.
 - **Several cameras**: a second camera on USB is connected beside the first, and photos of all of them go into the
   shoot. The camera button in the toolbar and Option-Cmd-C change the one on screen. One press can fire them all,
   a moment apart. Series, bursts and movies use the camera on screen.
-- **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and how files are kept at once.
+- **Setups** (Option-1 to 9) bring back camera settings, grid lines, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.
-- **Turned live view** (Command-L, Command-R): for a camera that is upright or hangs over a table.
+- **Rotated live view** (R then L, R then R): for a camera that is upright or hangs over a table.
 - **Photo info**: photographer, copyright, caption and keywords go into a sidecar file beside each RAW and into
   Lightroom. Type your name once: it stays for every shoot and import until you change it, and the copyright line
   is made from it and the year, as in "© 2026 A Name". A line you type yourself stays as you typed it.
@@ -230,50 +232,180 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 
 ## Keys
 
-| Key | Action |
+These are the keys that the app comes with. Settings > Shortcuts finds them by name or by key and changes them:
+click one and press the new keys, one key or two one after the other. If the keys do something else already, it
+says what, and asks before it takes them away from there. Tips on buttons, the menu bar and Help > Keyboard
+Shortcuts always show the keys as they are now. Those marked "always" stay the same.
+
+- **The newest photo** opens from the live view with Tab, and Tab goes back. The key stands below the photo in the filmstrip.
+- **R then L** and **R then R** rotate the live view or the open photo. R alone still marks: its zones appear at once,
+  or in the live view after a third of a second, and are put back as they were when L or R follows within 0.8 seconds.
+  Command-L and Command-R do the same in one press.
+- **R** and **B**, then **1** to **4**, mark photos with the first or second set of zones. Everything about them can be
+  changed under Photo > Edit Marking Buttons.
+- **The mouse and the trackpad** have their own part of the page: whether scrolling changes a dial, in which direction
+  and how fast.
+
+<!-- keys: written by the app's own table, see Tests/ShortcutsTests -->
+
+**Taking Photos**
+
+| Action | Keys |
 |---|---|
-| Space | Take a photo, or start or stop a series. Hold it for a burst in a continuous drive mode |
-| Shift-Space | Take a photo without focusing first |
-| S, A, I, C | Choose shutter speed, aperture, ISO or exposure compensation |
-| Delete, Option-Delete | Set the chosen value to Auto, or all of them, where the camera allows it, as on Fv |
-| W, D | Open white balance or drive |
-| Arrow keys, Return | Change the chosen setting, or type its value |
-| 1 to 8 | Choose the shooting mode, in the order shown |
-| K; comma and period | Focus controls; focus nearer and farther, with Shift in large steps |
-| Q, X, T | Series, camera settings, all assistants |
-| Z, G, O, V, Y, U | Zoom, overlays, picture overlay, mirror, focus areas, focusing before each shot |
-| F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
-| L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
-| R, B, then 1 to 4 | Mark photos with the first or second set of zones. Everything about them can be changed under Photo > Edit Marking Buttons |
-| Cmd-1, Cmd-2 | Shoot, or library |
-| N, Cmd-N, Shift-Cmd-N | Change the set, new shoot, new set |
-| Option-1 to 9 | Bring back a setup |
-| Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
-| Shift-Cmd-D, Option-Cmd-I | Client display, inspector |
-| Shift-Cmd-O, Shift-Cmd-V | What is watched on set, voice control |
-| Option-Cmd-L, then Left, Right, Delete | Look for dust and hair, go from place to place, take one off the list |
-| Backslash | The new photo and the reference, back and forth |
-| Esc | Close what is open, or go back to live view |
+| Take a photo, or start and stop a series | Space |
+| Take a photo without focusing | ⇧Space |
+| Series: bracket, stack, interval, Bulb | Q |
+| Focus before each shot | U |
+| Show the next camera | ⌥⌘C |
+| Stop a series, or close what is open | Esc (always) |
 
-While a photo is on screen, in the library or beside the live view:
+**Live View**
 
-| Key | Action |
+| Action | Keys |
 |---|---|
-| Arrow keys | Next or previous photo; in the library, Up and Down go to the next group |
-| P, X, U | Pick, reject, clear all marks |
-| 1 to 5, 0; 6 to 9 | Stars; color label |
-| K | Keep this photo, reject the rest of its group |
-| Z, or Space in the library | Zoom in on the face or focus point, and back |
-| C, Tab | Compare side by side, go round them |
-| D, Shift-D | Draw on the photo, with Shift held for straight arrows and round circles; show or hide drawings |
-| H, E, J, Y, I | Histogram with the color under the pointer, blown highlights, blocked shadows, focus points, photo info |
-| Shift-G | The live view's overlays on the photo (beside the live view G does the same) |
-| Cmd-L, Cmd-R | Turn the photo on screen; the file stays as it is |
-| N, F, G (library) | Next unrated photo, close-ups of faces, back to all photos |
-| Cmd-Z | Undo |
+| Open the newest photo, and go back to the live view | Tab |
+| Open the newest photo | ⌘↓ |
+| Back to the live view | ⌘↑ |
+| All assistants | T |
+| Zoom in, and back | Z, Space while culling |
+| Focus controls | K |
+| Focus nearer | , |
+| Focus farther | . |
+| Focus nearer in large steps | ⇧, |
+| Focus farther in large steps | ⇧. |
+| Histogram, and the color under the pointer | H |
+| Blown highlights | E |
+| Blocked shadows | J |
+| False color | F |
+| Mono, in black and white | M |
+| Focus peaking | P |
+| Focus areas | Y |
+| Grid lines | G while shooting, ⇧G while culling |
+| Next grid design | ⇧G while shooting |
+| Picture over the live view | O |
+| Mirror | V |
+| Your own lines | L |
+| Depth of field preview | / |
+| Rotate left | R then L, ⌘L |
+| Rotate right | R then R, ⌘R |
+| Move one of your lines, or rotate it with Shift | ←, →, ↑, ↓ (always) |
+| Remove one of your lines | Delete (always) |
 
-Every command is in the menu bar too, and Help > Keyboard Shortcuts lists the keys. Settings also change when you scroll over them or drag them. Drag the bars between
-panels to resize them, and double-click a bar to reset it.
+**Camera Settings**
+
+| Action | Keys |
+|---|---|
+| Choose the shutter speed | S |
+| Choose the aperture | A |
+| Choose the ISO | I in the live view |
+| Choose the exposure compensation | C in the live view |
+| Raise the chosen value | →, ↑ |
+| Lower the chosen value | ←, ↓ |
+| Type the chosen value | Return |
+| Set the chosen value to Auto | Delete |
+| Set all values to Auto | ⌥Delete |
+| White balance | W |
+| Drive | D in the live view |
+| All camera settings | X in the live view |
+| Choose the shooting mode, in the order shown | 1 to 9 |
+| In an open grid of values | ←, →, ↑, ↓ (always) |
+
+**Looking at Photos**
+
+| Action | Keys |
+|---|---|
+| Cull, or open the photo large | Return, Space |
+| Next photo | →, ↓ beside the live view |
+| Previous photo | ←, ↑ beside the live view |
+| Next group | ↓ while culling |
+| Previous group | ↑ while culling |
+| First photo | Home |
+| Last photo | End |
+| Next unrated photo | N while culling |
+| Compare side by side | C |
+| Keep this one, reject the rest of its group | K |
+| Draw on the photo | D |
+| Show or hide drawings | ⇧D |
+| Close-ups of faces | F |
+| Photo info, as the camera wrote it | I |
+| Back to all photos | G |
+| Make a client preview | ⌥⌘P |
+| Choose a photo in the library, or several with Shift | ←, →, ↑, ↓, Home, End (always) |
+| Go round the photos side by side | Tab (always) |
+
+**Flags, Stars and Colors**
+
+| Action | Keys |
+|---|---|
+| Pick | P |
+| Reject | X |
+| Clear all marks | U |
+| No stars | 0 |
+| 1 to 5 stars | 1 to 5 |
+| Red, yellow, green or blue label | 6 to 9 |
+| Undo | ⌘Z (always) |
+
+**Shoots and Library**
+
+| Action | Keys |
+|---|---|
+| New shoot | ⌘N |
+| New set | ⇧⌘N |
+| Change the set | N |
+| Go to Shoot | ⌘1 |
+| Go to Library | ⌘2 |
+| Find photos | ⌘F |
+| Copy photos to a folder | ⇧⌘E |
+| Show in the Finder | ⇧⌘R |
+| Larger photos | ⌘+ |
+| Smaller photos | ⌘- |
+
+**Importing**
+
+| Action | Keys |
+|---|---|
+| Import photos | ⇧⌘I |
+| Import, also while typing a name | ⌘Return |
+| Stop importing | ⌘. |
+| Name the shoot | N |
+| Cull the photos of a shoot, and back | V |
+| Join or separate the day | D |
+| Cull the imported photos, also while more are copied | C |
+| Choose a shoot | ↑, ↓ (always) |
+| Select a shoot, or leave out the selected photos | Space (always) |
+| Next or previous photo, or change the break between shoots | ←, → (always) |
+| Import | Return (always) |
+
+**On Set**
+
+| Action | Keys |
+|---|---|
+| On Set: what is watched, and the microphone | ⇧⌘O |
+| Photo and reference, back and forth | \ |
+| Look for dust and hair now | ⌥⌘L |
+| Voice control | ⇧⌘V |
+| Next or previous place, while looking for dust | ←, → (always) |
+| It belongs there | Delete (always) |
+
+**Setups**
+
+| Action | Keys |
+|---|---|
+| Bring back a saved setup | ⌥1 to ⌥9 |
+
+**Windows and Display**
+
+| Action | Keys |
+|---|---|
+| Inspector | ⌥⌘I |
+| Second display for the client | ⇧⌘D |
+| Night Mode | ⌥⌘N |
+| List of keyboard shortcuts | ? |
+| Settings | ⌘, (always) |
+
+<!-- end of keys -->
+
+Drag the bars between panels to resize them, and double-click a bar to reset it.
 
 ## Code
 
@@ -284,6 +416,7 @@ panels to resize them, and double-click a bar to reset it.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
+- `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.

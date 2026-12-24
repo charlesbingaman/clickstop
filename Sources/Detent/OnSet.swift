@@ -409,14 +409,11 @@ final class OnSet: ObservableObject {
             }
             return true
         }
-        switch event.keyCode {
-        case 53: return stepBack() // escape
-        case 42 where notes.contains { $0.kind == .set && $0.isAlert }: // the key right of the quotes, a backslash on many keyboards
-            if !event.isARepeat { flip() }
-            return true
-        default: return false
-        }
+        return event.keyCode == 53 && stepBack() // escape
     }
+
+    /// Whether the set has changed, so that there is something to compare.
+    var canFlip: Bool { notes.contains { $0.kind == .set && $0.isAlert } }
 
     func dismiss(_ kind: Note.Kind) {
         notes.removeAll { $0.kind == kind }

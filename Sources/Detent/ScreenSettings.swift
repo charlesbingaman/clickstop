@@ -2,6 +2,7 @@ import Cameras
 import Foundation
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 struct ScreenChoices: Codable, Equatable {
@@ -103,6 +104,45 @@ struct ScreenChoices: Codable, Equatable {
     }
 }
 
+/// How the mouse, the trackpad and the keys behave.
+struct Controls: Codable, Equatable {
+    /// How far two fingers go on the trackpad for one step.
+    enum Reach: String, Codable, CaseIterable {
+        case short = "Short", medium = "Medium", long = "Long"
+
+        var points: CGFloat { [.short: 12, .medium: 24, .long: 48][self]! }
+    }
+
+    static let pauses = 0.3...1.5
+
+    /// Whether scrolling over a dial changes it.
+    var scrolls = true
+    /// Whether scrolling up lowers the value.
+    var isReversed = false
+    var reach = Reach.medium
+    /// The longest time between the two keys of one shortcut, in seconds.
+    var pause = 0.8
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        scrolls = (try? saved.decodeIfPresent(Bool.self, forKey: .scrolls)) ?? scrolls
+        isReversed = (try? saved.decodeIfPresent(Bool.self, forKey: .isReversed)) ?? isReversed
+        reach = (try? saved.decodeIfPresent(Reach.self, forKey: .reach)) ?? reach
+        let pause = (try? saved.decodeIfPresent(Double.self, forKey: .pause)) ?? pause
+        self.pause = min(max(pause, Self.pauses.lowerBound), Self.pauses.upperBound)
+    }
+}
+
+extension MarkLook.Place {
+    var keyPlaces: Set<KeyPlace> { self == .shooting ? [.live, .photo] : [.culling, .card] }
+}
+
+extension MarkSet {
+    var keyPlaces: Set<KeyPlace> { look.places.reduce(into: []) { $0.formUnion($1.keyPlaces) } }
+}
+
 /// How the shooting screen is arranged, kept between launches.
 @MainActor
 final class ScreenSettings: ObservableObject {
@@ -124,6 +164,15 @@ final class ScreenSettings: ObservableObject {
         didSet { if let data = try? JSONEncoder().encode(setups) { defaults.set(data, forKey: Self.setupsKey) } }
     }
     private static let setupsKey = "setups"
+    /// Which keys do what.
+    @Published private(set) var keys: KeyMap {
+        didSet { if keys != oldValue, let data = try? JSONEncoder().encode(keys) { defaults.set(data, forKey: Self.keysKey) } }
+    }
+    private static let keysKey = "shortcuts"
+    @Published var controls: Controls {
+        didSet { if controls != oldValue, let data = try? JSONEncoder().encode(controls) { defaults.set(data, forKey: Self.controlsKey) } }
+    }
+    private static let controlsKey = "controls"
     @Published var isNamingSetup = false
     @Published var isEditingLines = false
     /// The marking button that is being set up on a photo.
@@ -139,7 +188,36 @@ final class ScreenSettings: ObservableObject {
         choices = defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(ScreenChoices.self, from: $0) } ?? ScreenChoices()
         setups = defaults.data(forKey: Self.setupsKey).flatMap { try? JSONDecoder().decode([Setup].self, from: $0) } ?? []
+        keys = defaults.data(forKey: Self.keysKey).flatMap { try? JSONDecoder().decode(KeyMap.self, from: $0) } ?? KeyMap()
+        controls = defaults.data(forKey: Self.controlsKey).flatMap { try? JSONDecoder().decode(Controls.self, from: $0) } ?? Controls()
         picture.load(choices.picture)
+    }
+
+    // MARK: Keys
+
+    /// - Parameter undo: the manager of the window it was done in.
+    func changeKeys(_ name: String, undo: UndoManager?, _ body: (inout KeyMap) -> Void) {
+        let before = keys
+        body(&keys)
+        guard keys != before else { return }
+        undo?.registerUndo(withTarget: self) { settings in
+            MainActor.assumeIsolated { settings.changeKeys(name, undo: undo) { $0 = before } }
+        }
+        undo?.setActionName(name)
+    }
+
+    /// The keys of the marking buttons, with the places where each of them works.
+    /// - Parameter index: the button to leave out.
+    func markingKeys(except index: Int? = nil) -> [KeyMap.MarkingKey] {
+        choices.markSets.enumerated().filter { $0.offset != index }.map { KeyMap.MarkingKey(name: $0.element.name, key: $0.element.key, places: $0.element.keyPlaces) }
+    }
+
+    /// Keys that nothing else uses, on the shooting screen or while culling. The usual ones come first.
+    func freeMarkingKeys(for index: Int?) -> [String] {
+        let places: Set<KeyPlace> = MarkLook.Place.allCases.reduce(into: []) { $0.formUnion($1.keyPlaces) }
+        let taken = Set(markingKeys(except: index).map(\.key))
+        let all = ["R", "B", "[", "]", "-", "=", "\\", ";", "'"] + "ACDEFGHIJKLMNOPQSTUVWXYZ".map(String.init)
+        return all.filter { !taken.contains($0) && keys.conflicts(of: Shortcut(KeyStroke($0)), for: nil, in: places).isEmpty }
     }
 
     // MARK: Undo

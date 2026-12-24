@@ -3,11 +3,13 @@ import Combine
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// The two places of the app.
 struct PlacePicker: View {
     @ObservedObject var library: LibraryModel
+    @Environment(\.keys) private var keys
 
     var body: some View {
         Picker("Place", selection: $library.isOpen) {
@@ -15,7 +17,7 @@ struct PlacePicker: View {
             Text("Library").tag(true)
         }
         .pickerStyle(.segmented)
-        .help("Shoot (⌘1) or look through photos (⌘2)")
+        .help(keys.tip("Shoot", .shoot) + " or " + keys.tip("look through photos", .library))
     }
 }
 
@@ -28,13 +30,14 @@ struct LibraryView: View {
     let choice: LibraryChoice
     let input: InputMonitor
 
-    static let sizes = 120.0...340.0
+    static let sizes = 120.0...340.0, usualSize = 190.0
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
-    @AppStorage("gridSize", store: Storage.defaults) private var size = 190.0
+    @AppStorage("gridSize", store: Storage.defaults) private var size = usualSize
     @ViewState private var columns = 1
     @ViewState private var newName = ""
     @ViewState private var chosen = 0
+    @ViewState private var reader = KeyReader()
 
     var body: some View {
         if library.isCulling {
@@ -132,8 +135,8 @@ struct LibraryView: View {
 
     private var emptyWords: (title: String, symbol: String, advice: String) {
         switch library.source {
-        case .picks: return ("No Picks", "flag", "Press P on a photo to pick it.")
-        case .rejected: return ("Nothing Rejected", "xmark.circle", "Press X on a photo to reject it. Rejected photos stay on the Mac.")
+        case .picks: return ("No Picks", "flag", settings.keys.advice("on a photo to pick it.", .pick, else: "Photos that you pick appear here."))
+        case .rejected: return ("Nothing Rejected", "xmark.circle", settings.keys.advice("on a photo to reject it. Rejected photos stay on the Mac.", .reject, else: "Rejected photos appear here. They stay on the Mac."))
         case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
         case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
         default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
@@ -173,11 +176,11 @@ struct LibraryView: View {
         // Or it would share its glass with the next button.
         if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.help("What the camera wrote (I)")
+            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.tip("What the camera wrote", .photoInfo)
             Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.count == 0)
-                .help("Judge these photos one by one (Return)")
+                .tip("Judge these photos one by one", .openLarge)
         }
     }
 
@@ -205,27 +208,26 @@ struct LibraryView: View {
     }
 
     private func press(_ event: NSEvent) -> Bool {
+        let extends = event.modifierFlags.contains(.shift), key = event.plainKey
         // The sidebar has its own arrow keys while it is in use.
-        if event.window?.firstResponder is NSTableView, [123, 124, 125, 126, 115, 119, 49, 36].contains(event.keyCode) { return false }
-        let extends = event.modifierFlags.contains(.shift)
-        switch event.keyCode {
-        case 123: library.move(.left, columns: columns, extends: extends)
-        case 124: library.move(.right, columns: columns, extends: extends)
-        case 126: library.move(.up, columns: columns, extends: extends)
-        case 125: library.move(.down, columns: columns, extends: extends)
-        case 115: library.move(.first, columns: columns, extends: extends) // home
-        case 119: library.move(.last, columns: columns, extends: extends) // end
-        case 36, 49, 76: if !event.isARepeat { library.cull(from: library.selection.count > 1 ? nil : library.active) } // return, space, enter
-        case 53: // escape
+        if event.window?.firstResponder is NSTableView, let key, ["Left", "Right", "Up", "Down", "Home", "End", "Space", "Return"].contains(key) { return false }
+        switch key {
+        case "Left": library.move(.left, columns: columns, extends: extends)
+        case "Right": library.move(.right, columns: columns, extends: extends)
+        case "Up": library.move(.up, columns: columns, extends: extends)
+        case "Down": library.move(.down, columns: columns, extends: extends)
+        case "Home": library.move(.first, columns: columns, extends: extends)
+        case "End": library.move(.last, columns: columns, extends: extends)
+        case "Esc":
             guard !library.selection.isEmpty else { return false }
             library.select([])
         default:
-            if let action = CullKeys.action(event) {
-                if !event.isARepeat { library.run(action) }
-                return true
+            switch reader.read(event, in: .grid, nil, settings) {
+            case .used: return true
+            case .nothing: return false
+            case .command(.openLarge): library.cull(from: library.selection.count > 1 ? nil : library.active)
+            case .command(let command): return input.run(command)
             }
-            guard MarkKeys.name(event) == "I" else { return false }
-            if !event.isARepeat { showsInfo.toggle() }
         }
         return true
     }
@@ -310,6 +312,7 @@ private struct LibrarySidebar: View {
 private struct FilterBar: View {
     @ObservedObject var library: LibraryModel
     @Binding var size: Double
+    @Environment(\.keys) private var keys
 
     var body: some View {
         // With both side columns open there is less room. The rest is in the menus then.
@@ -395,7 +398,7 @@ private struct FilterBar: View {
         }
         .labelsHidden()
         .frame(width: 150)
-        .help("Size of the photos (⌘+ and ⌘−)")
+        .help("Size of the photos\(keys.shortcut(for: .largerPhotos).flatMap { larger in keys.shortcut(for: .smallerPhotos).map { " (\(larger.title) and \($0.title))" } } ?? "")")
     }
 
     private func flag(_ flag: PhotoFilter.Flag, _ symbol: String) -> some View {
@@ -471,7 +474,7 @@ private struct PhotoGrid: View, Equatable {
                         // A section without photos, so that the day goes away and only the name of the shoot stays at the top.
                         if !day.id.isEmpty { Section {} header: { header(day) } }
                         ForEach(day.shelves) { shelf in
-                            photos(of: shelf, isFirst: !day.id.isEmpty && shelf.id == day.shelves.first?.id)
+                            photos(of: shelf, isFirst: !day.id.isEmpty && shelf.id == day.shelves.first?.id, columns: count)
                         }
                     }
                 }
@@ -522,13 +525,13 @@ private struct PhotoGrid: View, Equatable {
     }
 
     /// - Parameter isFirst: whether the day stands above it.
-    private func photos(of shelf: LibraryModel.Shelf, isFirst: Bool) -> some View {
+    private func photos(of shelf: LibraryModel.Shelf, isFirst: Bool, columns: Int) -> some View {
         Section {
             ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                 let group = shelf.groups.group(of: index) ?? index..<index + 1
                 GridCell(library: library, marks: marks, settings: settings, inSight: inSight, item: item,
                          groupCount: index == group.lowerBound ? group.count : 1,
-                         roomAbove: Self.header + (isFirst && index == 0 ? Self.dayHeader + 2 * Self.spacing : 0)) { hasFocus = true }
+                         roomAbove: Self.header + (isFirst && index < columns ? Self.dayHeader + 2 * Self.spacing : 0)) { hasFocus = true }
             }
         } header: {
             header(shelf)
@@ -694,8 +697,8 @@ private struct PhotoItems: View {
         }
         Button("Clear Marks", systemImage: "eraser") { run(.clear) }
         Divider()
-        Button("Turn Left", systemImage: "rotate.left") { turn(by: -90) }
-        Button("Turn Right", systemImage: "rotate.right") { turn(by: 90) }
+        Button("Rotate Left", systemImage: "rotate.left") { turn(by: -90) }
+        Button("Rotate Right", systemImage: "rotate.right") { turn(by: 90) }
         Divider()
         Button("Send to Lightroom Classic", systemImage: "photo.stack") { run(.lightroom) }
         Button("Make Client Preview…", systemImage: "person.and.background.dotted") { library.makePreview(item) }
