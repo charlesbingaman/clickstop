@@ -49,16 +49,18 @@ public struct SettingValue: Codable, Sendable, Hashable {
 
 extension Array where Element == SettingValue {
     /// The value itself if the camera offers it, or else the nearest one.
-    public func closest(to wanted: SettingValue, in setting: CameraSetting) -> SettingValue? {
+    /// - Parameter limit: how far away the nearest one may be, in stops, or in kelvin.
+    public func closest(to wanted: SettingValue, in setting: CameraSetting, within limit: Double = .infinity) -> SettingValue? {
         if let same = first(where: { $0 == wanted }) { return same }
         guard let target = wanted.stops(in: setting) ?? wanted.amount else { return nil }
         let distances = compactMap { value in (value.stops(in: setting) ?? value.amount).map { (value, abs($0 - target)) } }
-        return distances.min { $0.1 < $1.1 }?.0
+        return distances.min { $0.1 < $1.1 }.flatMap { $0.1 <= limit ? $0.0 : nil }
     }
 
     /// What someone means who types into a dial: "1/250" or "250" for the speed, "2s" for two
     /// seconds, "f2.8" or "2.8", "-1.3", "5600K", or the start of a word.
-    public func typed(_ text: String, in setting: CameraSetting) -> SettingValue? {
+    /// - Parameter limit: how far the camera's nearest value may be from a number, in stops, or in kelvin.
+    public func typed(_ text: String, in setting: CameraSetting, within limit: Double = .infinity) -> SettingValue? {
         let text = text.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: ",", with: ".")
         guard !text.isEmpty else { return nil }
         if let same = first(where: { $0.name.lowercased() == text }) { return same }
@@ -75,9 +77,9 @@ extension Array where Element == SettingValue {
             } else if setting == .shutterSpeed, amount >= 2, !text.contains("s"), !text.contains("\"") {
                 amount = 1 / amount
             }
-            return closest(to: SettingValue(text, amount: amount), in: setting).flatMap { $0.amount == nil ? nil : $0 }
+            return closest(to: SettingValue(text, amount: amount), in: setting, within: limit).flatMap { $0.amount == nil ? nil : $0 }
         }
-        if setting == .aperture, parts.count == 2, let amount = parts[1] { return closest(to: SettingValue(text, amount: amount), in: setting) }
+        if setting == .aperture, parts.count == 2, let amount = parts[1] { return closest(to: SettingValue(text, amount: amount), in: setting, within: limit) }
         guard text.contains(where: \.isLetter) else { return nil }
         return first { $0.name.lowercased().hasPrefix(text) } ?? first { $0.name.lowercased().contains(text) }
     }

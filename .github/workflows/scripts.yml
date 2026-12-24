@@ -1,0 +1,37 @@
+# Controls the built app with AppleScript, on the simulated camera. Only when something of that has changed, or by hand.
+name: Try scripts
+on:
+  pull_request:
+    paths:
+      - Sources/Automation/**
+      - Sources/Clickstop/Automation*.swift
+      - Resources/Clickstop.sdef
+      - scripts/try-scripts.sh
+      - .github/workflows/scripts.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scripts-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scripts:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/make-app.sh
+      - name: Let the shell of this machine control the app
+        run: |
+          # On this throwaway machine nobody can answer the question of macOS. GitHub has allowed the same for System Events.
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) SELECT DISTINCT service, client, client_type, auth_value, auth_reason, auth_version, 0, 'app.opentether.AutomationTest', flags FROM access WHERE service = 'kTCCServiceAppleEvents'"
+          done
+          sudo killall tccd
+      - run: scripts/try-scripts.sh
+      - if: failure()
+        name: Why it stopped
+        run: |
+          for _ in $(seq 20); do ls ~/Library/Logs/DiagnosticReports | grep -q Clickstop && break; sleep 2; done
+          cat ~/Library/Logs/DiagnosticReports/Clickstop*.ips | cut -c1-300 | head -400 || true
+          log show --last 5m --predicate 'process == "Clickstop Demo" AND (messageType == error OR messageType == fault)' --style compact | cut -c1-400 | tail -30

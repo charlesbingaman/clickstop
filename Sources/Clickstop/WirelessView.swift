@@ -8,7 +8,7 @@ struct WirelessView: View {
 
     /// The names are those in the menus of an EOS R5.
     static let steps = [
-        CameraSearch.Step(symbol: "cable.connector.slash", title: "Unplug the USB cable",
+        CameraSearch.Step(symbol: "cable.connector", title: "Unplug the USB cable",
                           text: "While it is in, the camera cannot be controlled over Wi-Fi."),
         CameraSearch.Step(symbol: "wifi", title: "Turn on the camera\u{2019}s Wi-Fi",
                           text: "In its menu, open the wireless features. Under Wi-Fi settings, choose Enable."),
@@ -21,14 +21,15 @@ struct WirelessView: View {
     ]
 
     private var isConnected: Bool { wireless.cameras.contains { $0.stage == .connected || $0.stage == .ending } }
+    private var isAsking: Bool { wireless.cameras.contains { $0.stage == .asking } }
 
     private var title: String {
-        if wireless.cameras.contains(where: { $0.stage == .asking }) { return "Choose OK on the Camera" }
+        if isAsking { return "Choose OK on the Camera" }
         return isConnected ? "Connected over Wi-Fi" : "Connect over Wi-Fi"
     }
 
     private var text: String {
-        if wireless.cameras.contains(where: { $0.stage == .asking }) { return "It asks once whether to connect to Clickstop. After that, it knows this Mac." }
+        if isAsking { return "It asks once whether to connect to Clickstop. After that, it knows this Mac." }
         return isConnected
             ? "Everything works as on the cable, only slower. Every photo also stays on the memory card."
             : "For when a cable is in the way. The cable is faster and never out of reach."
@@ -41,7 +42,8 @@ struct WirelessView: View {
             Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
             if wireless.isDenied { denied }
             cameras.padding(.top, 6)
-            if !isConnected {
+            // While the camera asks, all steps before that are done.
+            if !isConnected, !isAsking {
                 ConnectionSteps(steps: Self.steps).padding(.top, 10)
                 byAddress.padding(.top, 10)
             }
