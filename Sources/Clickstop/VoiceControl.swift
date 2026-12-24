@@ -76,13 +76,10 @@ final class VoiceControl: ObservableObject {
     /// What the last sentence turned on the camera, and what it was before. For "undo that".
     private(set) var lastTurned: [CameraSetting: SettingValue] = [:]
     private var waiting: [Sentence] = []
-    private let mind = SpeechMind()
 
     private struct Sentence {
         var commands: [SpokenCommand]
         var unclear: [String]
-        /// For the language model, if the rules were not enough.
-        var question = ""
     }
 
     /// Where the sound goes, once the speech recognition is ready.
@@ -140,7 +137,6 @@ final class VoiceControl: ObservableObject {
                 try connect()
                 state = .listening
                 watch()
-                mind.warmUp()
                 for try await (words, isFinal) in words where run == mine { hear(words, isFinal) }
                 if run == mine { fail(VoiceFault.ended) }
             } catch {
@@ -336,9 +332,8 @@ final class VoiceControl: ObservableObject {
 
     private func obey(_ result: Conversation.Result) {
         if let stop = result.commands.first, stop.isStop { return obey(stop: stop) }
-        let question = mind.isReady && PlainWords.isWorthAsking(result.question) ? result.question : ""
-        guard !result.commands.isEmpty || !question.isEmpty || result.isNamed && !result.unclear.isEmpty else { return }
-        carryOut(Sentence(commands: result.commands, unclear: result.unclear, question: question))
+        guard !result.commands.isEmpty || result.isNamed && !result.unclear.isEmpty else { return }
+        carryOut(Sentence(commands: result.commands, unclear: result.unclear))
     }
 
     private func obey(stop: SpokenCommand) {
@@ -367,15 +362,9 @@ final class VoiceControl: ObservableObject {
         hearing = ""
         work = Task {
             while !Task.isCancelled, let model, !waiting.isEmpty {
-                var sentence = waiting.removeFirst()
-                if !sentence.question.isEmpty {
-                    if sentence.commands.isEmpty { answer = ("\u{201C}\(sentence.question)\u{201D}\u{2026}", true) }
-                    // What the rules did understand is certain, so an answer without it is wrong.
-                    if let better = await mind.read(sentence.question), !better.isEmpty, sentence.commands.allSatisfy(better.contains) { (sentence.commands, sentence.unclear) = (better, []) }
-                }
-                guard !Task.isCancelled else { return }
+                let sentence = waiting.removeFirst()
                 if sentence.commands.isEmpty {
-                    notUnderstood(sentence.unclear.first ?? sentence.question)
+                    notUnderstood(sentence.unclear.joined(separator: "\u{2026} "))
                     continue
                 }
                 let report = await VoiceOrders(model: model, voice: self).carryOut(sentence.commands)
