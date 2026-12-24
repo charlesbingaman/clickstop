@@ -17,11 +17,6 @@ final class LightroomLink: ObservableObject {
     /// Lightroom Classic looks here for plug-ins when it opens.
     private nonisolated static let modules = support.appendingPathComponent("Adobe/Lightroom/Modules", isDirectory: true)
     private static let plugin = modules.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
-    /// From when the app was called Detent, and OpenTether before that.
-    private static func olderPlugins(in modules: URL = LightroomLink.modules) -> [URL] {
-        ["Detent", "OpenTether"].map { modules.appendingPathComponent("\($0).lrplugin", isDirectory: true) }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
-    }
     private static var bundledPlugin: URL? { Bundle.main.url(forResource: "Clickstop", withExtension: "lrplugin") }
 
     @Published private(set) var state = State.notInstalled
@@ -40,14 +35,12 @@ final class LightroomLink: ObservableObject {
         // Made-up photos have no place in a real catalog, and the plug-in belongs to the app that is really used.
         guard watch == nil, !Storage.isTryout else { return }
         moveFromFirstName()
-        replaceOlderPlugins()
         // A newer app brings a newer plug-in, but only where the user has set it up before.
         if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
         refresh()
         watch = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
-                self?.replaceOlderPlugins()
                 self?.refresh()
             }
         }
@@ -57,11 +50,6 @@ final class LightroomLink: ObservableObject {
 
     func setUp() {
         guard !Storage.isTryout else { return }
-        // The plug-in looks for photos under the app's new name.
-        guard Storage.hasNewName else {
-            problem = "Another copy of the app is open. Quit both, open Clickstop again, and set up Lightroom Classic then."
-            return
-        }
         problem = nil
         do {
             guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
@@ -138,21 +126,6 @@ final class LightroomLink: ObservableObject {
         for job in jobs { try? files.moveItem(at: job, to: inbox.folder.appendingPathComponent(job.lastPathComponent)) }
     }
 
-    /// An open Lightroom keeps the older plug-in until it quits: it goes on working, and Lightroom still needs its files then.
-    private func replaceOlderPlugins() {
-        guard Storage.hasNewName, NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).isEmpty,
-              let source = Self.bundledPlugin else { return }
-        Self.replaceOlderPlugins(in: Self.modules, with: source)
-    }
-
-    /// Two plug-ins would look after the same photos, so the older one goes once the new one is there.
-    /// Someone who never set up Lightroom gets no plug-in.
-    static func replaceOlderPlugins(in modules: URL, with source: URL) {
-        let older = olderPlugins(in: modules)
-        guard !older.isEmpty, (try? add(source, to: modules)) != nil else { return }
-        for plugin in older { try? FileManager.default.removeItem(at: plugin) }
-    }
-
     private var isPluginCurrent: Bool {
         guard let bundled = Self.bundledPlugin else { return true }
         return FileManager.default.contentsEqual(atPath: bundled.path, andPath: Self.plugin.path)
@@ -172,7 +145,7 @@ final class LightroomLink: ObservableObject {
             now = .ready
         } else if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
             now = .notInstalled
-        } else if !FileManager.default.fileExists(atPath: Self.plugin.path), Self.olderPlugins().isEmpty {
+        } else if !FileManager.default.fileExists(atPath: Self.plugin.path) {
             now = .needsSetup
         } else if let lightroom = NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).first {
             now = inbox.isPluginRunning() ? .ready : whyNotRunning(since: lightroom.launchDate)
