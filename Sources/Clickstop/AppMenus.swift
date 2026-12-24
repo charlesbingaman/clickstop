@@ -152,7 +152,7 @@ struct AppMenus: Commands {
         item(.recordMovie, model.camera.isRecording ? "Stop Recording" : "Record Movie", model.camera.isRecording ? "stop.circle" : "record.circle")
         Toggle("Copy Movies to This Mac", isOn: $model.copiesMovies)
         item(.recordLiveView, recorder.since == nil ? "Record Live View" : "Stop Recording Live View", "inset.filled.rectangle.badge.record")
-        item(.phoneRemote, "Control from iPhone or iPad…", "iphone")
+        item(.phoneRemote, "Control from Phone or Tablet…", "av.remote")
         Divider()
         ToolItem(tool: model.zoomTool, keys: settings.keys).disabled(!model.isConnected)
         item(.depth, "Depth of Field Preview", isOn: model.showsDepth)

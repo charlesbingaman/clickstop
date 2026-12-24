@@ -93,7 +93,7 @@ final class ClientReview: ObservableObject {
 
     // MARK: Page
 
-    func share() { page.start(ClientPageServer(code: PageCode.new(), source: ClientDesk(review: self))) }
+    func share() { page.start(ClientPageServer(source: ClientDesk(review: self)), isOneTime: false) }
 
     // MARK: Answers for the page
 
@@ -308,7 +308,7 @@ struct ClientPanel: View {
             } header: {
                 Text("Phones and Tablets")
             } footer: {
-                Text("Everyone on this network who has the link sees the photos of this shoot and can add hearts and notes. The photos stay on this Mac.")
+                Text("Everyone with the code sees the photos of this shoot and can add hearts and notes, until you remove them here or turn this off. Everything is encrypted, and the photos stay on this Mac.")
                     .formFooter()
             }
             let said = model.desk.items.filter { client[$0] != ClientReview.Feedback() }

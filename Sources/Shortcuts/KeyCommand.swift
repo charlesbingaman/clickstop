@@ -285,7 +285,7 @@ extension KeyCommand {
         row(.sidebar, "Sidebar", .app, at: KeyPlace.everywhere, ["⌃⌘S"], menu: true),
         row(.clientDisplay, "Second display for the client", .app, at: KeyPlace.everywhere, ["⇧⌘D"], menu: true),
         row(.shareWithClient, "Share with the client", .app, at: KeyPlace.everywhere, menu: true),
-        row(.phoneRemote, "Control from iPhone or iPad", .app, at: KeyPlace.everywhere, menu: true),
+        row(.phoneRemote, "Control from Phone or Tablet", .app, at: KeyPlace.everywhere, menu: true),
         row(.nightMode, "Night Mode", .app, at: KeyPlace.everywhere, ["⌥⌘N"], menu: true),
         row(.help, "List of keyboard shortcuts", .app, at: KeyPlace.everywhere, ["?"], menu: true),
         row(.activityLog, "Activity log", .app, at: KeyPlace.everywhere, menu: true),

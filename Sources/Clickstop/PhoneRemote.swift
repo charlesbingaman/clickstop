@@ -2,16 +2,16 @@ import Cameras
 import ClientPage
 import SwiftUI
 
-/// Controls the camera from the browser of an iPhone or iPad, through this Mac.
+/// Controls the camera from the browser of any phone or tablet, through this Mac.
 @MainActor
 final class PhoneRemote: ObservableObject {
     static let window = "remote"
 
     /// Another port and another code than the client's page, so that one link never opens the other.
-    let page = PageShare(port: 8322)
+    let page = PageShare(port: 8322, shortPort: 80)
     weak var model: ShootingModel?
 
-    func share() { page.start(RemotePageServer(code: PageCode.new(), source: RemoteDesk(remote: self))) }
+    func share() { page.start(RemotePageServer(source: RemoteDesk(remote: self)), isOneTime: true) }
 
     // MARK: What the phone shows
 
@@ -126,9 +126,9 @@ struct PhoneRemoteView: View {
     var body: some View {
         Form {
             Section {
-                PageShareRows(page: remote.page, title: "Control from iPhone or iPad", share: remote.share)
+                PageShareRows(page: remote.page, title: "Control from phone or tablet", share: remote.share)
             } footer: {
-                Text("Opens in the browser of any phone or tablet on the same network, without an app. Everyone who has the link can take photos and change settings until you turn this off. The link is not encrypted, so use a network you trust.")
+                Text("Works in the browser of any phone or tablet on the same network, without an app. A code lets in one device and is then used up. Whoever is in can take photos and change settings until you remove them here or turn this off. Everything is encrypted.")
                     .formFooter()
             }
         }

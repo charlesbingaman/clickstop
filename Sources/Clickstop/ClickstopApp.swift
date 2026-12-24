@@ -35,7 +35,7 @@ struct ClickstopApp: App {
         .windowStyle(.hiddenTitleBar)
         .commandsRemoved()
 
-        Window("Control from iPhone or iPad", id: PhoneRemote.window) {
+        Window("Control from Phone or Tablet", id: PhoneRemote.window) {
             PhoneRemoteView(remote: delegate.model.phone)
         }
         .windowResizability(.contentSize)
