@@ -49,6 +49,8 @@ public actor SimulatedCamera: PTPTransport {
     /// Whether it says so only after it was asked.
     private var levelWaits = false
     private static let sensor = CGSize(width: 8192, height: 5464)
+    /// An EOS R5 has none, and holds the shutter open while the button is held on B.
+    private let hasBulbCommand: Bool
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
@@ -80,8 +82,9 @@ public actor SimulatedCamera: PTPTransport {
     private var card: [StoredFile] = []
     private var readDelay = Duration.zero
 
-    public init(photo: Data, frame: Data, offersShutterCount: Bool = true) {
+    public init(photo: Data, frame: Data, offersShutterCount: Bool = true, hasBulbCommand: Bool = true) {
         self.offersShutterCount = offersShutterCount
+        self.hasBulbCommand = hasBulbCommand
         self.photo = photo
         self.frame = frame
     }
@@ -222,6 +225,8 @@ public actor SimulatedCamera: PTPTransport {
             announceShutterCount()
         case CanonOperation.releaseOn where values[.captureDestination] == 4 && held.count >= Self.memoryRoom:
             return PTPReply(code: PTPResponse.deviceBusy)
+        case CanonOperation.releaseOn where parameters[0] == 2 && values[.exposureMode] == 4:
+            bulbBegan = bulbBegan ?? .now
         case CanonOperation.releaseOn where parameters[0] == 2:
             shoot()
             // In a continuous drive mode it goes on until the button comes up.
@@ -231,6 +236,11 @@ public actor SimulatedCamera: PTPTransport {
                 while (try? await Task.sleep(for: .milliseconds(100))) != nil { shoot() }
             }
         case CanonOperation.releaseOff:
+            if parameters[0] == 2, let bulbBegan {
+                lastBulb = .now - bulbBegan
+                self.bulbBegan = nil
+                shoot()
+            }
             burst?.cancel()
         case CanonOperation.getLiveView:
             guard values[.liveViewOutput] == 2 else { return PTPReply(code: PTPResponse.canonNotReady) }
@@ -273,7 +283,7 @@ public actor SimulatedCamera: PTPTransport {
             let end = min(start + Int(parameters[2]), photo.count)
             return PTPReply(code: PTPResponse.ok, data: photo.subdata(in: start..<end))
         case PTPOperation.getDeviceInfo:
-            return PTPReply(code: PTPResponse.ok, data: Self.deviceInfo)
+            return PTPReply(code: PTPResponse.ok, data: Self.deviceInfo(hasBulbCommand))
         case CanonOperation.focusPoint:
             focusPoint = CGPoint(x: Double(parameters[1]) / Self.sensor.width, y: Double(parameters[2]) / Self.sensor.height)
             focusState = 0
@@ -295,7 +305,7 @@ public actor SimulatedCamera: PTPTransport {
         case CanonOperation.movieModeOn: isInMovieMode = true
         case CanonOperation.movieModeOff: isInMovieMode = false
         case CanonOperation.startBulb:
-            guard values[.exposureMode] == 4, bulbBegan == nil else { return PTPReply(code: 0x2002) }
+            guard hasBulbCommand, values[.exposureMode] == 4, bulbBegan == nil else { return PTPReply(code: 0x2002) }
             bulbBegan = .now
         case CanonOperation.endBulb:
             guard let bulbBegan else { return PTPReply(code: 0x2002) }
@@ -488,7 +498,8 @@ public actor SimulatedCamera: PTPTransport {
         }
     }
 
-    private static let deviceInfo: Data = {
+    private static func deviceInfo(_ hasBulbCommand: Bool) -> Data {
+        let operations = Self.operations.filter { hasBulbCommand || ![CanonOperation.startBulb, CanonOperation.endBulb].contains($0) }
         func text(_ text: String) -> Data {
             var data = Data([UInt8(text.utf16.count + 1)])
             for unit in Array(text.utf16) + [0] { data.append(le: unit) }
@@ -501,7 +512,7 @@ public actor SimulatedCamera: PTPTransport {
         operations.forEach { data.append(le: $0) }
         for _ in 0..<4 { data.append(le: UInt32(0)) }
         return data + text("Canon.Inc") + text("Canon EOS R5")
-    }()
+    }
 
     private func shoot() {
         exposures.append((values, lens, .now))

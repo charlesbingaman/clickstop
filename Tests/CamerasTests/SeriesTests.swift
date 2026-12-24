@@ -4,8 +4,8 @@ import Foundation
 import Testing
 @testable import Cameras
 
-private func connect() async throws -> (SimulatedCamera, CameraSession) {
-    let camera = SimulatedCamera(photo: Data([1]), frame: Data([2]))
+private func connect(hasBulbCommand: Bool = true) async throws -> (SimulatedCamera, CameraSession) {
+    let camera = SimulatedCamera(photo: Data([1]), frame: Data([2]), hasBulbCommand: hasBulbCommand)
     let session = CameraSession(transport: camera)
     try await session.open()
     return (camera, session)
@@ -81,8 +81,9 @@ private func punctually(_ run: () async throws -> Bool) async throws {
         #expect(await camera.lens == 100)
     }
 
-    @Test func bulbStaysOpenAsLongAsAsked() async throws {
-        let (camera, session) = try await connect()
+    /// Without the command for it, as on an EOS R5, the button is held.
+    @Test(arguments: [true, false]) func bulbStaysOpenAsLongAsAsked(hasCommand: Bool) async throws {
+        let (camera, session) = try await connect(hasBulbCommand: hasCommand)
         var plan = SeriesPlan()
         plan.shot = .bulb
         plan.bulbSeconds = 0.4
@@ -104,6 +105,35 @@ private func punctually(_ run: () async throws -> Bool) async throws {
         #expect(await camera.isBulbOpen == false)
         #expect(await camera.exposures.count == taken + 1)
         #expect(await camera.values[.exposureMode] == 3)
+    }
+
+    @Test(arguments: [true, false]) func aLongExposureNeverStaysOpen(hasCommand: Bool) async throws {
+        // Closed when the app leaves the camera.
+        let (camera, session) = try await connect(hasBulbCommand: hasCommand)
+        try await session.setAndWait(.mode, to: SettingValue("Bulb"))
+        try await session.startBulb()
+        #expect(await camera.isBulbOpen)
+        await session.close()
+        #expect(await camera.isBulbOpen == false)
+
+        // Closed when the camera is back after the connection was lost.
+        let lost = CameraSession(transport: camera)
+        try await lost.open()
+        try await lost.setAndWait(.mode, to: SettingValue("Bulb"))
+        try await lost.startBulb()
+        let next = CameraSession(transport: camera, following: lost)
+        try await next.open()
+        #expect(await camera.isBulbOpen == false)
+        #expect(await camera.exposures.count == 2)
+    }
+
+    /// The button must not be held in another mode: the camera would fire on and on.
+    @Test func holdsTheButtonOnlyOnB() async throws {
+        let (camera, session) = try await connect(hasBulbCommand: false)
+        #expect(await session.status.abilities.contains(.bulb))
+        await #expect(throws: CameraError.notSupported) { try await session.startBulb() }
+        #expect(await camera.exposures.isEmpty)
+        #expect(await camera.isBulbOpen == false)
     }
 
     @Test func intervalKeepsTime() async throws {

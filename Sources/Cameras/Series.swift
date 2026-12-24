@@ -299,11 +299,17 @@ public struct SeriesRunner: Sendable {
 
     private func bulb(_ progress: inout SeriesProgress) async throws {
         let mode = await camera.status.values[.mode]
-        try await camera.setAndWait(.mode, to: SettingValue("Bulb"))
+        do { try await camera.setAndWait(.mode, to: SettingValue("Bulb")) } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
+            // It may have changed late, and only said so.
+            if let mode, mode.name != "Bulb" { try? await camera.set(.mode, to: mode) }
+            throw SeriesPlan.Problem(errorDescription: "The camera did not go to B. Set it to B on the camera itself, and start again.")
+        }
         try await restoring {
             progress.started += 1
             await report(progress)
-            try await camera.startBulb()
+            do { try await camera.startBulb() } catch CameraError.notSupported {
+                throw SeriesPlan.Problem(errorDescription: "This camera cannot hold the shutter open from the computer.")
+            }
             let end = ContinuousClock.now + .seconds(plan.bulbSeconds)
             progress.phase = .exposing(until: Date(timeIntervalSinceNow: plan.bulbSeconds))
             await report(progress)
