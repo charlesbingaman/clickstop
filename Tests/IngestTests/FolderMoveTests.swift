@@ -67,6 +67,7 @@ import Testing
         #expect(files(in: new.deletingLastPathComponent()).isEmpty && files(in: old) == (before + ["New.jpg"]).sorted())
     }
 
+    #if os(macOS)
     /// A photo that is locked in the Finder stays locked, and must not keep a copy that failed from being taken away.
     @Test func copesWithLockedPhotos() throws {
         let locked = old.appendingPathComponent("IMG_1.CR3")
@@ -82,6 +83,7 @@ import Testing
         try move.place(try move.copy { _ in })
         #expect(try Data(contentsOf: new.appendingPathComponent("IMG_1.CR3")) == Data(contentsOf: locked))
     }
+    #endif
 
     @Test func stopsWithoutATrace() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
