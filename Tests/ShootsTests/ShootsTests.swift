@@ -9,8 +9,8 @@ struct ShootsTests {
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
 
     private func shoot(_ name: String = "Winter still life", set: String = "Pears",
-                       parts: [Shoot.NamePart] = [.shoot, .set], separatesRaw: Bool = false) -> Shoot {
-        Shoot(name: name, set: set, day: "2026-12-24", root: root, nameParts: parts, separatesRaw: separatesRaw)
+                       separatesRaw: Bool = false) -> Shoot {
+        Shoot(name: name, set: set, day: "2026-12-24", root: root, separatesRaw: separatesRaw)
     }
 
     private func write(_ place: Place) throws {
@@ -22,42 +22,51 @@ struct ShootsTests {
         place.folder.appendingPathComponent(place.fileName).path.replacingOccurrences(of: root.path + "/", with: "")
     }
 
-    @Test func filesPhotosByShootAndSet() {
-        var numbers = PhotoNumbers()
-        #expect(path(numbers.place(for: "IMG_0412.CR3", in: shoot(), camera: "Canon EOS R5"))
-            == "2026.12.24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3")
-        #expect(path(numbers.place(for: "IMG_0413.CR3", in: shoot(set: ""), camera: "Canon EOS R5"))
-            == "2026.12.24 Winter still life/Winter-still-life_0001.CR3")
-        let all = shoot(parts: [.camera, .set, .date, .shoot])
-        #expect(numbers.nextName(in: all, camera: "Canon EOS R5 C") == "20261224_Winter-still-life_Pears_R5C_0001")
-        #expect(numbers.nextName(in: shoot(parts: []), camera: "") == "0001")
+    @Test func namesFilesLikeTheFolder() {
+        var names = PhotoNames()
+        #expect(path(names.place(for: "IMG_0412.CR3", in: shoot(), source: "R5"))
+            == "2026.12.24 Winter still life/Pears/2026.12.24_Winter still life_0412.CR3")
+        #expect(path(names.place(for: "IMG_0413.CR3", in: shoot(set: ""), source: "R5"))
+            == "2026.12.24 Winter still life/2026.12.24_Winter still life_0413.CR3")
+        #expect(names.place(for: "IMG_0414.CR3", in: shoot("a/b"), source: "R5").fileName == "2026.12.24_a-b_0414.CR3")
+        #expect(names.place(for: "IMG_0415.CR3", in: shoot(" "), source: "R5").fileName == "2026.12.24_0415.CR3")
+        let day = root.appendingPathComponent("2026.12.24", isDirectory: true)
+        #expect(path(names.place(for: "IMG_0416.JPG", day: "2026-12-24", in: day, source: "R5")) == "2026.12.24/2026.12.24_0416.JPG")
+        #expect(shoot().exampleName == "2026.12.24_Winter still life_0156")
+        #expect(["IMG_0156", "5D3A0156", "12345678", "DSC00123", "IMG_12345", "x_001"].map(PhotoNames.number) == ["0156", "0156", "5678", "0123", "12345", "0001"])
+        #expect(["harbor", "IMG_0156-2", "..", "a:1"].map(PhotoNames.number) == ["harbor", "IMG_0156-2", "0000", "a-1"])
     }
 
-    @Test func rawAndJPEGShareANumber() {
-        var numbers = PhotoNumbers()
+    @Test func rawAndJPEGShareAName() {
+        var names = PhotoNames()
         let split = shoot(separatesRaw: true)
-        let jpeg = numbers.place(for: "IMG_0001.JPG", in: split, camera: "R5")
+        let jpeg = names.place(for: "IMG_0001.JPG", in: split, source: "R5")
         // The set changes while the RAW is still on its way.
-        let raw = numbers.place(for: "IMG_0001.CR3", in: shoot(set: "Plums", separatesRaw: true), camera: "R5")
-        #expect(jpeg.fileName == "Winter-still-life_Pears_0001.JPG" && raw.fileName == "Winter-still-life_Pears_0001.CR3")
+        let raw = names.place(for: "IMG_0001.CR3", in: shoot(set: "Plums", separatesRaw: true), source: "R5")
+        #expect(jpeg.fileName == "2026.12.24_Winter still life_0001.JPG" && raw.fileName == "2026.12.24_Winter still life_0001.CR3")
         #expect(jpeg.folder.lastPathComponent == "JPEG" && raw.folder.lastPathComponent == "RAW")
         #expect(jpeg.folder.deletingLastPathComponent() == raw.folder.deletingLastPathComponent())
-        // The same camera name again is a new photo.
-        #expect(numbers.place(for: "IMG_0001.JPG", in: split, camera: "R5").fileName == "Winter-still-life_Pears_0002.JPG")
     }
 
-    @Test func continuesAfterFilesAlreadyThere() throws {
+    @Test func aRepeatedNumberKeepsThePairTogether() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var before = PhotoNumbers()
-        for name in ["A.JPG", "B.JPG", "C.JPG"] { try write(before.place(for: name, in: shoot(), camera: "")) }
-        try write(Place(folder: shoot().setFolder, fileName: "Winter-still-life_Pears_0007-2.JPG", shoot: nil))
-        try write(Place(folder: shoot().setFolder, fileName: "Winter-still-life_Pears_99 edit.JPG", shoot: nil))
-        #expect(PhotoNumbers().nextNumber(in: shoot(), camera: "") == 8)
-        #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums"), camera: "") == 1)
-        // Without the set in the name, numbers run on through the whole shoot.
-        var plain = PhotoNumbers()
-        try write(plain.place(for: "D.JPG", in: shoot(parts: [.shoot]), camera: ""))
-        #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums", parts: [.shoot]), camera: "") == 2)
+        // Only a JPEG with this number is there, in another set and from an earlier start of the app.
+        try write(Place(folder: shoot(set: "Plums").setFolder, fileName: "2026.12.24_Winter still life_0001.jpg", shoot: nil))
+        var names = PhotoNames()
+        func name(_ file: String, _ source: String, _ photo: String? = nil) -> String {
+            String(names.place(for: file, in: shoot(), source: source, photo: photo).fileName.dropFirst("2026.12.24_Winter still life_".count))
+        }
+        #expect([name("IMG_0001.CR3", "R5"), name("IMG_0001.JPG", "R5")] == ["0001-2.CR3", "0001-2.JPG"])
+        // A second camera, whose RAW has another ending.
+        #expect([name("IMG_0001.CR2", "5DS R"), name("IMG_0001.JPG", "5DS R")] == ["0001-3.CR2", "0001-3.JPG"])
+        // After 9999 the camera gives the same name again.
+        #expect(name("IMG_0001.JPG", "R5") == "0001-4.JPG")
+        // Two folders on one card.
+        #expect([name("IMG_0009.CR3", "Card", "1"), name("IMG_0009.JPG", "Card", "2"), name("IMG_0009.JPG", "Card", "1")] == ["0009.CR3", "0009-2.JPG", "0009.JPG"])
+        // Once files are gone from the disk, their names are free.
+        try FileManager.default.removeItem(at: root)
+        names.reread()
+        #expect(name("IMG_0001.JPG", "Card") == "0001.JPG")
     }
 
     @Test func notesGoBesideTheRaw() throws {
@@ -81,16 +90,16 @@ struct ShootsTests {
 
     @Test func stacksGetTheirOwnFolders() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var numbers = PhotoNumbers()
+        var photos = PhotoNames()
         var folders = SeriesFolders(kind: "Stack", size: 2, in: shoot().setFolder)
-        for name in ["1.JPG", "1.CR3", "2.JPG", "3.JPG"] {
-            try write(numbers.place(for: name, in: shoot(separatesRaw: name.hasPrefix("1")), camera: "", group: folders.folder(for: name)))
+        for name in ["IMG_0001.JPG", "IMG_0001.CR3", "IMG_0002.JPG", "IMG_0003.JPG"] {
+            try write(photos.place(for: name, in: shoot(separatesRaw: name.contains("0001")), source: "", group: folders.folder(for: name)))
         }
         folders.limit = 3
-        #expect(folders.folder(for: "4.JPG") == nil && folders.folder(for: "2.CR3") == "Stack 01")
+        #expect(folders.folder(for: "IMG_0004.JPG") == nil && folders.folder(for: "IMG_0002.CR3") == "Stack 01")
         let files = try FileManager.default.subpathsOfDirectory(atPath: shoot().setFolder.path).filter { $0.contains(".") }.sorted()
-        #expect(files == ["Stack 01/JPEG/Winter-still-life_Pears_0001.JPG", "Stack 01/RAW/Winter-still-life_Pears_0001.CR3",
-                          "Stack 01/Winter-still-life_Pears_0002.JPG", "Stack 02/Winter-still-life_Pears_0003.JPG"])
+        #expect(files == ["Stack 01/2026.12.24_Winter still life_0002.JPG", "Stack 01/JPEG/2026.12.24_Winter still life_0001.JPG",
+                          "Stack 01/RAW/2026.12.24_Winter still life_0001.CR3", "Stack 02/2026.12.24_Winter still life_0003.JPG"])
         // The next series goes on counting.
         var next = SeriesFolders(kind: "Stack", size: 2, in: shoot().setFolder)
         #expect(next.folder(for: "9.JPG") == "Stack 03")
@@ -100,9 +109,12 @@ struct ShootsTests {
     @Test func olderShootsKeepTheirFolder() throws {
         // As saved before the date was written with dots.
         var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(shoot())) as? [String: Any])
+        #expect(saved["nameParts"] as? [String] == ["Shoot", "Set"], "Earlier versions need it")
         saved["dateStyle"] = nil
+        saved["nameParts"] = ["Date", "Camera"]
         let older = try JSONDecoder().decode(Shoot.self, from: JSONSerialization.data(withJSONObject: saved))
         #expect(older.folder.path == root.path + "/2026/2026-12-24 Winter still life")
+        #expect(older.exampleName == shoot().exampleName)
         #expect(shoot().folder.path == root.path + "/2026.12.24 Winter still life")
     }
 
@@ -136,9 +148,8 @@ struct ShootsTests {
         #expect(shoot("..").title == "Untitled shoot")
         #expect(shoot("a\nb").folderTitle == "2026.12.24 a-b")
         #expect(shoot(set: "/").setFolder.deletingLastPathComponent().path == shoot().folder.path)
-        #expect(Shoot.fileWord("Été à la plage, nº 2") == "Été-à-la-plage-nº-2")
-        let long = shoot(String(repeating: "雪", count: 200), set: String(repeating: "é", count: 200), parts: Shoot.NamePart.allCases)
-        #expect(long.folderTitle.utf8.count < 255 && long.prefix(camera: "Canon EOS R5").utf8.count < 240)
+        let long = shoot(String(repeating: "雪", count: 200), set: String(repeating: "é", count: 200))
+        #expect(long.folderTitle.utf8.count < 255 && long.exampleName.utf8.count < 240)
     }
 
     @Test func lightroomNotesWaitOnDisk() throws {

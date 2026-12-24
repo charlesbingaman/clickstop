@@ -24,12 +24,14 @@ the app without a camera, run `open dist/Detent.app --args --demo`.
 ## Shoots and folders
 
 Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and
-each photo is filed and numbered as it arrives:
+each photo is filed and named as it arrives:
 
-    ~/Pictures/Detent/2026.12.24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3
+    ~/Pictures/Detent/2026.12.24 Winter still life/Pears/2026.12.24_Winter still life_0156.CR3
 
-A RAW and its JPEG get the same number. An existing file is never replaced. Without a
-shoot, photos go to `~/Pictures/Detent/<date>/` under the camera's own names.
+Files are named like the folder, with the camera's own number. A RAW and its JPEG get the
+same name. If another photo in the shoot has that number, the new one gets "-2"; an existing
+file is never replaced. Without a shoot, photos go to `~/Pictures/Detent/2026.12.24/` as
+`2026.12.24_0156.CR3`. Imported photos and movies are named the same way.
 
 If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
 
@@ -116,7 +118,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
   of overlays can be saved.
 - **Movies**: Camera > Record Movie records onto the card. Movies stay there, because copying one would hold up
   the photos.
-- **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and file names at once.
+- **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.
 - **Turned live view** (Command-L, Command-R): for a camera that is upright or hangs over a table.

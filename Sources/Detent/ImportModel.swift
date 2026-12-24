@@ -693,7 +693,7 @@ final class ImportModel: ObservableObject {
     func target(of shoot: CardShoot) -> Shoot {
         let typed = (choices.names[shoot.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var target = Shoot(name: typed.isEmpty ? suggestedName(of: shoot) : typed, day: shoot.day, root: options.root,
-                           nameParts: options.nameParts, separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
+                           separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
         target.notes = options.notes
         target.preset = options.sendsToLightroom ? options.preset : nil
         return target
@@ -785,6 +785,7 @@ final class ImportModel: ObservableObject {
             return objectWillChange.send()
         }
         safe = []
+        book.rereadNames()
         // The copies tell their stars themselves.
         stopFindingStars()
         let jobs = shoots.flatMap { shoot in
@@ -1001,7 +1002,7 @@ final class ImportModel: ObservableObject {
 
     private func destination(of file: CardFile, in shot: CardShot?, for shoot: Shoot, isAgain: Bool) -> Place {
         let fileExtension = (file.name as NSString).pathExtension
-        // An import that ended between a RAW and its JPEG goes on with the same number.
+        // An import that ended between a RAW and its JPEG goes on with the same name.
         if !isAgain, let partner = shot?.files.first(where: { $0.id != file.id }).flatMap({ log.copy(of: $0) }) {
             let folder = partner.deletingLastPathComponent()
             let kind = ["CR3", "CR2", "CRW"].contains(fileExtension.uppercased()) ? "RAW" : "JPEG"
@@ -1009,8 +1010,7 @@ final class ImportModel: ObservableObject {
             return Place(folder: isApart ? folder.deletingLastPathComponent().appendingPathComponent(kind, isDirectory: true) : folder,
                          fileName: "\(partner.deletingPathExtension().lastPathComponent).\(fileExtension)", shoot: shoot)
         }
-        // The camera's number for the shot, because file names come back after 9999 photos.
-        return book.place(importing: "\(shot?.id ?? file.id).\(fileExtension)", in: shoot, camera: source?.kind == .camera ? source?.name : nil)
+        return book.place(importing: file.name, in: shoot, source: source?.id ?? "", photo: "\(shot?.id ?? file.id)")
     }
 
     func showInFinder() {
