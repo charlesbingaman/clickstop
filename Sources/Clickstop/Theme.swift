@@ -151,7 +151,7 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
             content.background(Theme.panel, in: shape).overlay { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
         } else if #available(macOS 26, *) {
             content
-                .background { if losesTint { shape.fill(looked.isDark ? Theme.raised.opacity(0.65) : Theme.panel.opacity(0.7)) } }
+                .background { if losesTint { shape.fill(tintInBackground) } }
                 // Dark glass has a bright rim of its own. White glass on white has none. Below the effect, because glass that
                 // is drawn together covers what lies on it from outside.
                 .overlay { if looked.tones.hasEdges, !looked.onGlass.isDark { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) } }
@@ -164,6 +164,13 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
     /// While another app is in front, the Mac takes the tint away from all but clear glass, and white words over a white
     /// photo could not be read. Clickstop often stands beside Lightroom then, so a layer of the same color takes its place.
     private var losesTint: Bool { state == .inactive && looked.glass != .clear }
+
+    /// Measured over a black, a gray and a white photo: as bright as the tint it replaces, so that nothing jumps when another
+    /// app comes to the front. White words have at least 4.5 to 1 on it.
+    private var tintInBackground: Color {
+        let tones = looked.tones, isTinted = looked.glass == .tinted
+        return looked.isDark ? Color(tones[.raised]).opacity(isTinted ? 0.77 : 0.6) : Color(tones[.panel]).opacity(isTinted ? 0.47 : 0.84)
+    }
 
     @available(macOS 26, *) private var glass: Glass {
         // A layer in the color of the chosen look keeps the words readable over a picture of the same brightness. Not black, or
