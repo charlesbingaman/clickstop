@@ -264,8 +264,13 @@ struct ScopeDrawing {
                 context.fill(Path(CGRect(x: plot.minX, y: room.maxY, width: plot.width, height: 1)), with: .color(Self.faint))
             }
         }
+        // Points of about the same brightness stand above each other.
+        var taken: [CGPoint] = []
         for (point, patch) in points {
-            mark(point, at: CGPoint(x: min(max(plot.minX + plot.width * patch.level / 255, 6), plot.maxX - 18), y: plot.maxY - 6), context)
+            var place = CGPoint(x: min(max(plot.minX + plot.width * patch.level / 255, 6), plot.maxX - 18), y: plot.maxY - 6)
+            while taken.contains(where: { abs($0.x - place.x) < 20 && abs($0.y - place.y) < 14 }) { place.y -= 15 }
+            taken.append(place)
+            mark(point, at: place, context)
         }
     }
 
@@ -364,7 +369,9 @@ struct ScopeDrawing {
 
     private func zones(_ context: GraphicsContext, _ plot: CGRect) {
         let width = plot.width / CGFloat(PhotoTones.zones), shares = reading?.tones.zoneShares, most = max(shares?.max() ?? 1, 0.001)
-        let hasNumbers = plot.height >= 80, foot: CGFloat = hasNumbers ? 28 : 12, room = plot.height - foot - (hasNumbers ? 13 : 0)
+        let hasNumbers = plot.height >= 80, foot: CGFloat = hasNumbers ? 28 : 12
+        // The letters of the points have a row of their own above the bars.
+        let points = points, head: CGFloat = points.isEmpty ? 0 : 14, room = plot.height - foot - head - (hasNumbers ? 13 : 0)
         for zone in 0..<PhotoTones.zones {
             let bar = CGRect(x: plot.minX + CGFloat(zone) * width + 1, y: 0, width: width - 2, height: 0), isMarked = scopes.zone == zone
             // The zone's own gray, as it is in the picture.
@@ -372,18 +379,14 @@ struct ScopeDrawing {
             context.fill(gray, with: .color(Color(white: Double(zone) / 10)))
             context.stroke(gray, with: .color(.white.opacity(0.25)), lineWidth: 1)
             if hasNumbers { write("\(zone)", isMarked ? Color(hex: TonePaint.zoneColor) : zone == 5 ? .white : Self.words, 10, at: CGPoint(x: bar.midX, y: plot.maxY - 6), .center, context) }
+            let letters = points.filter { PhotoTones.levels(of: zone).contains(Int($0.patch.level)) }.map(\.point.letter).joined()
+            if !letters.isEmpty { write(letters, .white, letters.count > 2 ? 7.5 : 11, .bold, at: CGPoint(x: bar.midX, y: plot.minY + 5), .center, context) }
             guard let share = shares?[zone] else { continue }
             // What is there at all has a bar.
             let height = share > 0 ? max(room * share / most, 1.5) : 0, top = plot.maxY - foot - height
             context.fill(Path(roundedRect: CGRect(x: bar.minX, y: top, width: bar.width, height: height), cornerRadius: min(3, height / 2)),
                          with: .color(isMarked ? Color(hex: TonePaint.zoneColor) : .white.opacity(0.78)))
             if hasNumbers, share >= 0.005 { write("\(Int((share * 100).rounded()))", at: CGPoint(x: bar.midX, y: top - 6), .center, context) }
-        }
-        for (point, patch) in points {
-            guard let zone = (0..<PhotoTones.zones).first(where: { PhotoTones.levels(of: $0).contains(Int(patch.level)) }) else { continue }
-            // Two points in one zone stand above each other.
-            let below = points.prefix { $0.point.id != point.id }.filter { PhotoTones.levels(of: zone).contains(Int($0.patch.level)) }.count
-            mark(point, at: CGPoint(x: plot.minX + (CGFloat(zone) + 0.35) * width, y: plot.maxY - foot - 8 - CGFloat(below) * 14), context)
         }
     }
 }

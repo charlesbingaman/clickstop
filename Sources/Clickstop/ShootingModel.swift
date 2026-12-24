@@ -512,22 +512,33 @@ final class ShootingModel: ObservableObject {
 
     private func watchLiveView(_ session: any RemoteCamera, since began: ContinuousClock.Instant) async {
         var previous: ContinuousClock.Instant?
+        /// Came while the one before was drawn.
+        var ahead: LiveFrame?
         var faults = 0
         while !Task.isCancelled {
             do {
                 if isLiveViewResting {
-                    previous = nil
+                    (previous, ahead) = (nil, nil)
                     try await Task.sleep(for: .milliseconds(100))
                     continue
                 }
-                guard let news = try await session.liveFrame() else {
+                var next = ahead
+                ahead = nil
+                if next == nil { next = try await session.liveFrame() }
+                guard let news = next else {
                     try await Task.sleep(for: .milliseconds(5))
                     continue
                 }
                 faults = 0
+                // The camera sends the next one while this one is measured and drawn. Photos on their way to the Mac go first.
+                let asks = !isCopying
+                async let coming = asks ? session.liveFrame() : nil
                 let probe = live.probe
                 let turn = turn
-                guard let shown = await Self.draw(news.jpeg, turn, with: tools, zone: scopes?.choices.markedLevels, probe: probe, wish: scopeWish) else { continue }
+                guard let shown = await Self.draw(news.jpeg, turn, with: tools, zone: scopes?.choices.markedLevels, probe: probe, wish: scopeWish) else {
+                    ahead = try await coming
+                    continue
+                }
                 live.show(scopes == nil ? nil : shown.reading)
                 live.patch = shown.patch
                 live.count += 1
@@ -537,6 +548,7 @@ final class ShootingModel: ObservableObject {
                 frame = shown.image
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
+                ahead = try await coming
             } catch {
                 if CameraError.isLinkLost(error) { return await recover(session, from: error) }
                 // A camera that shows a menu or records a movie can refuse for a while.
