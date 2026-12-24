@@ -11,7 +11,7 @@ enum CanonValue {
             return aperture[code].map { SettingValue("f/" + $0, amount: Double($0)) } ?? ([0, 0xB0, 0xFFFF].contains(code) ? .auto : unknown(code))
         case .iso: return iso[code].map { SettingValue($0, amount: Double($0)) } ?? unknown(code)
         case .exposureCompensation: return compensation(code)
-        case .whiteBalance: return SettingValue(whiteBalance[code] ?? "Custom \(code)")
+        case .whiteBalance: return SettingValue(whiteBalance[code] ?? "White Balance \(code)")
         case .kelvin: return SettingValue("\(code) K", amount: Double(code))
         case .exposureMode: return SettingValue(mode[code] ?? "Mode \(code)")
         case .drive: return SettingValue(drive[code] ?? "Drive \(code)")
@@ -31,6 +31,13 @@ enum CanonValue {
         case .autoPowerOff: return powerOff(code)
         default: return SettingValue(String(code), amount: Double(code))
         }
+    }
+
+    /// Whether a value has a name here. One without shows its number, such as "Type 2".
+    static func isNamed(_ code: UInt32, of property: CanonProperty) -> Bool {
+        if property == .quality { return !ImageQuality(code: code).name.contains("Size ") }
+        if property == .autoLighting { return autoLighting[code & 0xFF] != nil }
+        return tables[property].map { $0[code] != nil || property == .aperture && [0, 0xB0, 0xFFFF].contains(code) } ?? true
     }
 
     /// The meter counts more finely than the values that can be set, so the nearest one is taken.
@@ -80,7 +87,7 @@ enum CanonValue {
     }
 
     static let drive: [UInt32: String] = [
-        0: "Single", 1: "Continuous", 4: "Continuous High", 5: "Continuous Low", 6: "Single Silent", 7: "Continuous After Timer",
+        0: "Single", 1: "Continuous", 2: "Movie", 4: "Continuous High", 5: "Continuous Low", 6: "Single Silent", 7: "Continuous After Timer",
         0x10: "Timer 10 s", 0x11: "Timer 2 s", 0x12: "Continuous High+", 0x13: "Single Silent", 0x14: "Continuous Silent",
         0x15: "Continuous High Silent", 0x16: "Continuous Low Silent",
     ]
@@ -88,7 +95,8 @@ enum CanonValue {
     static let aspectRatio: [UInt32: String] = [0: "3:2", 1: "1:1", 2: "4:3", 7: "16:9", 0xD: "1.6x Crop"]
     static let noiseReduction: [UInt32: String] = [0: "Off", 1: "Low", 2: "Standard", 3: "High", 4: "Multi Shot"]
     static let autoLighting: [UInt32: String] = [0: "Standard", 1: "Low", 2: "High", 3: "Off"]
-    static let shutterType: [UInt32: String] = [0: "Elec. 1st Curtain", 3: "Electronic"]
+    /// 2 is not in libgphoto2. It was seen on an EOS R5 with its mechanical shutter on.
+    static let shutterType: [UInt32: String] = [0: "Elec. 1st Curtain", 2: "Mechanical", 3: "Electronic"]
     static let metering: [UInt32: String] = [
         0: "Center-Weighted", 1: "Spot", 2: "Average", 3: "Evaluative", 4: "Partial", 5: "Center-Weighted Average",
     ]
@@ -104,10 +112,13 @@ enum CanonValue {
     ]
     static let whiteBalance: [UInt32: String] = [
         0: "Auto", 1: "Daylight", 2: "Cloudy", 3: "Tungsten", 4: "Fluorescent", 5: "Flash", 6: "Custom",
-        8: "Shade", 9: "Kelvin", 23: "White Priority",
+        8: "Shade", 9: "Kelvin", 10: "PC 1", 11: "PC 2", 12: "PC 3", 15: "Custom 2", 16: "Custom 3", 18: "Custom 4", 19: "Custom 5",
+        20: "PC 4", 21: "PC 5", 23: "White Priority",
     ]
     static let mode: [UInt32: String] = [
-        0: "P", 1: "Tv", 2: "Av", 3: "M", 4: "Bulb", 7: "C1", 0x10: "C2", 0x11: "C3", 0x14: "Movie", 0x16: "A+", 0x37: "Fv",
+        0: "P", 1: "Tv", 2: "Av", 3: "M", 4: "Bulb", 7: "C1", 9: "Full Auto", 0xA: "Night Portrait", 0xB: "Sports", 0xC: "Portrait",
+        0xD: "Landscape", 0xE: "Close-up", 0xF: "Flash Off", 0x10: "C2", 0x11: "C3", 0x13: "CA", 0x14: "Movie", 0x16: "A+", 0x19: "SCN",
+        0x37: "Fv",
     ]
     static let shutter: [UInt32: String] = [
         0x00: "Auto",

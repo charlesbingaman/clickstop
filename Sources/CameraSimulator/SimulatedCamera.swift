@@ -166,7 +166,7 @@ public actor SimulatedCamera: PTPTransport {
             announceChoices(.aspectRatio, [0, 0xD, 1, 2, 7])
             announceChoices(.noiseReduction, [0, 1, 2, 3])
             announceChoices(.autoLighting, [0x10303, 0x10101, 0x10000, 0x10202])
-            announceChoices(.shutterType, [0, 3])
+            announceChoices(.shutterType, [3, 0, 2])
             announceChoices(.silentShutter, [0, 1])
             announceChoices(.continuousFocus, [0, 1])
             announceChoices(.reviewTime, [0, 2, 4, 8, 0xFF])

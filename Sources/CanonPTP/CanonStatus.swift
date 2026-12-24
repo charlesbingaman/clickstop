@@ -72,7 +72,20 @@ extension CameraSession {
              let hex = { (code: UInt32) in String(code, radix: 16) }
              return "\(property) \(state.values[property].map(hex) ?? "none") of [\((state.choices[property] ?? []).map(hex).joined(separator: " "))]"
          }.joined(separator: ", "),
+         "Without a name: " + (nameless.isEmpty ? "none" : nameless.joined(separator: ", ")),
          "Model: \(info.model.isEmpty ? "not given" : info.model), \(info.operations.count) operations"]
+    }
+
+    /// Values this camera has that are shown as a number, for the report.
+    var nameless: [String] {
+        Self.properties.values.compactMap { property -> String? in
+            // The list of modes names many that the app leaves out.
+            let offered = property == .exposureMode ? [] : state.choices[property] ?? []
+            let codes = Set(offered + (state.values[property].map { [$0] } ?? []))
+            let unknown = codes.filter { !CanonValue.isNamed($0, of: property) }.sorted()
+            guard !unknown.isEmpty else { return nil }
+            return "\(property) " + unknown.map { String($0, radix: 16) }.joined(separator: " ")
+        }.sorted()
     }
 
     /// The size of a full photo, which is also what the camera counts focus places in.
