@@ -567,8 +567,10 @@ final class ImportModel: ObservableObject {
     /// The shoot, with its folder, that photos of a group go to.
     func target(of shoot: CardShoot) -> Shoot {
         let typed = (choices.names[shoot.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return Shoot(name: typed.isEmpty ? suggestedName(of: shoot) : typed, day: shoot.day, root: options.root,
-                     nameParts: options.nameParts, separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
+        var target = Shoot(name: typed.isEmpty ? suggestedName(of: shoot) : typed, day: shoot.day, root: options.root,
+                           nameParts: options.nameParts, separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
+        target.notes = options.notes
+        return target
     }
 
     var canStart: Bool { phase == .ready && chosenCount > 0 && !isDiskTooFull }
@@ -638,6 +640,7 @@ final class ImportModel: ObservableObject {
         var hasSecondCopy = false
         var error: (any Error)?
         var secondError: (any Error)?
+        var notesError: (any Error)?
     }
 
     func start() {
@@ -696,7 +699,7 @@ final class ImportModel: ObservableObject {
                 let place = old ?? destination(of: job.file, in: partners[job.file.id], for: job.shoot, isAgain: again.contains(job.file.id))
                 promised[source.id, default: [:]][job.file.id] = place
                 group.addTask {
-                    await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, root: job.shoot.root, turns: turns, count: count)
+                    await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, shoot: job.shoot, turns: turns, count: count)
                 }
             }
             // One more than can be read at once: while a photo is written out and checked, the next is on its way.
@@ -713,6 +716,9 @@ final class ImportModel: ObservableObject {
                     if outcome.hasSecondCopy { result.secondCopies += 1 }
                     if let error = outcome.secondError {
                         result.problems.append("\(url.lastPathComponent) is copied, but has no second copy. \(error.localizedDescription)")
+                    }
+                    if let error = outcome.notesError {
+                        result.problems.append("\(url.lastPathComponent) is copied, but its copyright and caption are not saved. \(error.localizedDescription)")
                     }
                     touched[job.shoot.folder] = job.shoot
                     if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
@@ -787,7 +793,7 @@ final class ImportModel: ObservableObject {
         if isInLightroom { lightroom.mark([copy: marks]) }
     }
 
-    nonisolated private static func copy(_ file: CardFile, number: Int, from source: any PhotoSource, to place: Place, second: URL?, root: URL,
+    nonisolated private static func copy(_ file: CardFile, number: Int, from source: any PhotoSource, to place: Place, second: URL?, shoot: Shoot,
                                          turns: Turns, count: @escaping @Sendable (Int) -> Void) async -> Outcome {
         var outcome = Outcome(index: number)
         do {
@@ -802,10 +808,12 @@ final class ImportModel: ObservableObject {
             let taken = CameraClock.local(file.taken)
             try? FileManager.default.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: url.path)
             outcome.url = url
+            var sidecar: URL?
+            do { sidecar = try shoot.notes?.write(beside: url, in: shoot) } catch { outcome.notesError = error }
             if let second {
                 do {
-                    let path = place.folder.path.dropFirst(root.path.count)
-                    _ = try await PhotoStore.duplicate(url, in: second.appendingPathComponent(String(path), isDirectory: true))
+                    let folder = second.appendingPathComponent(String(place.folder.path.dropFirst(shoot.root.path.count)), isDirectory: true)
+                    for file in [url, sidecar].compactMap({ $0 }) { _ = try await PhotoStore.duplicate(file, in: folder) }
                     outcome.hasSecondCopy = true
                 } catch { outcome.secondError = error }
             }

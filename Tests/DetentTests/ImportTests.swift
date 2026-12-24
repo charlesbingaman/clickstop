@@ -201,12 +201,13 @@ import Testing
         let card = root.appendingPathComponent("card"), folder = card.appendingPathComponent("DCIM/100EOSR5")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for number in 1...5 {
-            try Data(repeating: UInt8(number), count: 5000 + number).write(to: folder.appendingPathComponent("IMG_000\(number).JPG"))
+            try Data(repeating: UInt8(number), count: 5000 + number).write(to: folder.appendingPathComponent("IMG_000\(number).\(number == 5 ? "CR3" : "JPG")"))
         }
         let importer = ImportModel(shoots: ShootBook(), lightroom: LightroomLink())
         importer.options = Shoot(name: "", root: root.appendingPathComponent("one"))
         importer.openFolder(card, isDemo: true)
         importer.options.root = root.appendingPathComponent("one")
+        importer.options.notes = PhotoNotes(creator: "A Name")
         let second = root.appendingPathComponent("two")
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
         importer.secondRoot = second
@@ -219,10 +220,13 @@ import Testing
             && importer.summary?.problems == [])
         let all = files()
         let names = all.filter { $0.hasPrefix("one/") }.map { String($0.dropFirst(4)) }
-        #expect(names.count == 5 && all.filter { $0.hasPrefix("two/") }.map { String($0.dropFirst(4)) } == names)
+        // The RAW has its notes beside it, in both places.
+        #expect(names.filter { $0.hasSuffix(".xmp") }.count == 1)
+        #expect(names.count == 6 && all.filter { $0.hasPrefix("two/") }.map { String($0.dropFirst(4)) } == names)
         for name in names {
             let copy = try Data(contentsOf: root.appendingPathComponent("one/" + name))
             #expect(try Data(contentsOf: second.appendingPathComponent(name)) == copy)
+            if name.hasSuffix(".xmp") { continue }
             #expect(copy.count == 5000 + Int(copy[0]))
         }
         #expect(all.filter { $0.hasPrefix("card/") }.count == 5)
