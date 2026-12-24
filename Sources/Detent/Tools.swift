@@ -33,7 +33,7 @@ extension ScreenSettings {
          tool("Mirror", "V", "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
          tool("Overlays", "G", "grid", \.showsGuides),
          tool("Focus Areas", "Y", "viewfinder.rectangular", \.showsFocus),
-         tool("Autofocus", "U", "viewfinder", \.usesAutofocus)]
+         tool("Focus Before Shot", "U", "camera.metering.center.weighted", \.usesAutofocus)]
     }
 }
 
@@ -79,28 +79,30 @@ struct ToolTray: View {
     let close: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            group("Exposure", settings.exposureTools)
-            group("Focus and Framing", [model.zoomTool] + settings.framingTools)
-            Picker("Overlay Set", selection: overlaySet) {
-                ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
-            }
-            CropPicker(settings: settings)
-            Picker("Live View", selection: $settings.choices.turn) { ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag($0) } }
-                .help("For a camera that is held upright or hangs over a table (Command-L, Command-R)")
-            HStack {
-                Button(settings.choices.lines.isEmpty ? "Place Your Own Lines" : "Edit Your Own Lines", systemImage: "line.diagonal",
-                       action: settings.editLines)
-                    .disabled(!model.hasFrame)
-                    .help("Press L")
-                Spacer()
-                Button("Customize…") { settings.showsInspector = true; close() }
-                    .help("Colors, grids, crops, pictures and limits (Command-Option-I)")
+        Form {
+            Section("Exposure") { grid(settings.exposureTools) }
+            Section("Focus and Framing") { grid([model.zoomTool] + settings.framingTools) }
+            Section("Live View") {
+                Picker("Overlay set", selection: overlaySet) {
+                    ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
+                }
+                CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly)
+                Picker("Turned", selection: $settings.choices.turn) { ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag($0) } }
+                    .help("For a camera that is held upright or hangs over a table (Command-L, Command-R)")
+                HStack {
+                    Button(settings.choices.lines.isEmpty ? "Place Your Own Lines" : "Edit Your Own Lines", systemImage: "line.diagonal",
+                           action: settings.editLines)
+                        .disabled(!model.hasFrame)
+                        .help("Press L")
+                    Spacer()
+                    Button("Customize…") { settings.showsInspector = true; close() }
+                        .help("Colors, grids, crops, pictures and limits (Command-Option-I)")
+                }
             }
         }
-        .controlSize(.large)
-        .padding(20)
-        .frame(width: 420)
+        .formStyle(.grouped)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Nothing is chosen while overlays are off.
@@ -112,23 +114,21 @@ struct ToolTray: View {
         })
     }
 
-    private func group(_ name: String, _ tools: [ShootingTool]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.headline)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                ForEach(tools) { tool in
-                    Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) {
-                        HStack(spacing: 8) {
-                            Image(systemName: tool.symbol).frame(width: 22)
-                            Text(tool.name).lineLimit(1)
-                            Spacer(minLength: 0)
-                            Text(tool.key).opacity(0.6).accessibilityHidden(true)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 26)
+    private func grid(_ tools: [ShootingTool]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+            ForEach(tools) { tool in
+                Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) {
+                    HStack(spacing: 8) {
+                        Image(systemName: tool.symbol).frame(width: 22)
+                        Text(tool.name).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(tool.key).opacity(0.6).accessibilityHidden(true)
                     }
-                    .toggleStyle(.button)
+                    .frame(maxWidth: .infinity, minHeight: 26)
                 }
+                .toggleStyle(.button)
             }
         }
+        .controlSize(.large)
     }
 }

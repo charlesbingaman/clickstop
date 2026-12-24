@@ -46,8 +46,8 @@ struct NewShootView: View {
         Form {
             ImportRow(importer: model.importer) { shoots.isChoosing = false }
             Section {
-                TextField("Shoot name", text: $draft.name, prompt: Text("Untitled shoot")).focused($isNaming)
-                TextField("First set", text: $draft.set, prompt: Text("Optional: a look, a product, a scene"))
+                TextField("Shoot name", text: $draft.name, prompt: .hint("Untitled shoot")).focused($isNaming)
+                TextField("First set", text: $draft.set, prompt: .hint("Optional: a look, a product, a scene"))
             }
             Section("Files") {
                 LabeledContent("Name files by") {
@@ -104,13 +104,7 @@ struct NewShootView: View {
     }
 
     private func chooseRoot() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.directoryURL = draft.root
-        panel.prompt = "Choose"
-        if panel.runModal() == .OK, let folder = panel.url { draft.root = folder }
+        if let folder = ImportModel.pickFolder(from: draft.root, message: "Choose where shoots are kept.") { draft.root = folder }
     }
 
     // MARK: Result
@@ -164,6 +158,11 @@ struct NewShootView: View {
     }
 }
 
+extension Text {
+    /// What an empty field asks for. Without a color of its own it can look like something typed.
+    static func hint(_ text: String) -> Text { Text(text).foregroundStyle(Color(nsColor: .placeholderTextColor)) }
+}
+
 /// What is written into every photo of the shoot.
 struct PhotoNotesFields: View {
     @Binding var notes: PhotoNotes?
@@ -180,7 +179,7 @@ struct PhotoNotesFields: View {
             var new = notes ?? PhotoNotes()
             new[keyPath: path] = text
             notes = new.isEmpty ? nil : new
-        }), prompt: Text(prompt))
+        }), prompt: .hint(prompt))
     }
 }
 

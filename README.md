@@ -142,7 +142,7 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 | 1 to 8 | Choose the shooting mode, in the order shown |
 | K; comma and period | Focus controls; focus nearer and farther, with Shift in large steps |
 | Q, X, T | Series, image settings, all assistants |
-| Z, G, O, V, Y, U | Zoom, overlays, picture overlay, mirror, focus areas, autofocus |
+| Z, G, O, V, Y, U | Zoom, overlays, picture overlay, mirror, focus areas, focusing before each shot |
 | F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
 | L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
 | R, B, then 1 to 4 | Mark photos with the first or second set of zones. Everything about them can be changed under Photo > Edit Marking Buttons |

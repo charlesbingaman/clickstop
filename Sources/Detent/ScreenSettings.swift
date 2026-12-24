@@ -5,7 +5,7 @@ import Shoots
 import SwiftUI
 
 struct ScreenChoices: Codable, Equatable {
-    var layout = PanelLayout.photosLeft
+    var layout = PanelLayout.controlsRight
     var sizes = PanelSizes()
     var tools = ImageTools()
     var showsHistogram = true

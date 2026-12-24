@@ -286,8 +286,8 @@ struct FocusBar: View {
             stackButton
             Menu("More", systemImage: "ellipsis.circle") {
                 Toggle("Magnify While Focusing", isOn: Binding(get: { focus.magnifies }, set: { focus.objectWillChange.send(); focus.magnifies = $0 }))
-                SettingPicker(model: model, setting: .focusArea)
-                SettingPicker(model: model, setting: .focusMode)
+                SettingPicker(model: model, setting: .focusArea, isInMenu: true)
+                SettingPicker(model: model, setting: .focusMode, isInMenu: true)
             }
             .menuStyle(.button).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
             Button("Done") { focus.isOpen = false }.buttonStyle(.borderedProminent)
@@ -362,13 +362,15 @@ private struct FocusRing: View {
 struct SettingPicker: View {
     @ObservedObject var model: ShootingModel
     let setting: CameraSetting
+    var isInMenu = false
 
     var body: some View {
         let choices = model.camera.choices[setting] ?? []
+        let title = isInMenu ? setting.title : setting.rowTitle
         if choices.isEmpty {
-            if let value = model.value(of: setting) { LabeledContent(setting.title, value: value.name) }
+            if let value = model.value(of: setting) { LabeledContent(title, value: value.name) }
         } else {
-            Picker(setting.title, selection: model.choice(of: setting)) {
+            Picker(title, selection: model.choice(of: setting)) {
                 ForEach(choices, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
             }
         }

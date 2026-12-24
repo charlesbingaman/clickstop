@@ -25,6 +25,12 @@ extension CameraSetting {
         }
     }
 
+    /// For a row of a form, where only the first word has a capital letter.
+    var rowTitle: String {
+        let words = title.split(separator: " ", maxSplits: 1)
+        return words.count == 2 ? "\(words[0]) \(words[1].lowercased())" : title
+    }
+
     /// Chooses the dial, where a letter was left for it.
     var key: String? {
         switch self {

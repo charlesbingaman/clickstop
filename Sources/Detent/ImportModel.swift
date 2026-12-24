@@ -747,7 +747,7 @@ final class ImportModel: ObservableObject {
         return one == other
     }
 
-    private static func pickFolder(from start: URL?, message: String) -> URL? {
+    static func pickFolder(from start: URL?, message: String) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

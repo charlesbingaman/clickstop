@@ -387,17 +387,20 @@ struct ClientPanel: View {
     var body: some View {
         Form {
             Section("Second Display") {
-                Toggle("Show Client Display", isOn: Binding(get: { client.isDisplaying }, set: { isOn in
+                Toggle("Show client display", isOn: Binding(get: { client.isDisplaying }, set: { isOn in
                     client.display(isOn, open: openWindow)
                 }))
-                Picker("Shows", selection: choice(\.source)) { ForEach(ClientReview.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented)
-                Toggle("File name", isOn: choice(\.showsNames))
-                Toggle("Crop preview", isOn: choice(\.showsCrop))
-                Toggle("Overlays on the live view", isOn: choice(\.showsOverlays))
+                Group {
+                    Picker("Shows", selection: choice(\.source)) { ForEach(ClientReview.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                        .pickerStyle(.segmented)
+                    Toggle("File name", isOn: choice(\.showsNames))
+                    Toggle("Crop preview", isOn: choice(\.showsCrop))
+                    Toggle("Overlays on the live view", isOn: choice(\.showsOverlays))
+                }
+                .disabled(!client.isDisplaying)
             }
             Section {
-                Toggle("Share on This Network", isOn: Binding(get: { client.isShared }, set: { isOn in
+                Toggle("Share on this network", isOn: Binding(get: { client.isShared }, set: { isOn in
                     client.objectWillChange.send()
                     if isOn { client.share() } else { client.stopSharing() }
                 }))
