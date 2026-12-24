@@ -1,4 +1,4 @@
--- Adds the photos that OpenTether has saved to the open catalog, where they are.
+-- Adds the photos that Detent has saved to the open catalog, where they are.
 -- Each .job file in the inbox names one photo with its shoot and set, or with its marks.
 
 local LrApplication = import 'LrApplication'
@@ -10,7 +10,7 @@ local LrTasks = import 'LrTasks'
 local Inbox = {}
 
 local home = LrPathUtils.getStandardFilePath('home')
-local folder = home .. '/Library/Application Support/OpenTether/Lightroom'
+local folder = home .. '/Library/Application Support/Detent/Lightroom'
 local failedFolder = folder .. '/failed'
 local signOfLife = folder .. '/plugin.txt'
 local maxAttempts = 3
@@ -54,14 +54,14 @@ end
 local function collection(catalog, job)
 	local parent = named(job.shoot, catalog:getChildCollectionSets())
 	if not parent then
-		change(catalog, 'New OpenTether shoot', function()
+		change(catalog, 'New Detent shoot', function()
 			parent = catalog:createCollectionSet(job.shoot, nil, true)
 		end)
 	end
 	local name = job.set ~= '' and job.set or 'All photos'
 	local found = named(name, parent:getChildCollections())
 	if not found then
-		change(catalog, 'New OpenTether set', function()
+		change(catalog, 'New Detent set', function()
 			found = catalog:createCollection(name, parent, true)
 		end)
 	end
@@ -83,7 +83,7 @@ local function add(catalog, job)
 	-- A job that was cut short is safe to repeat.
 	local photo = catalog:findPhotoByPath(job.photo)
 	if not photo then
-		change(catalog, 'Add photo from OpenTether', function()
+		change(catalog, 'Add photo from Detent', function()
 			local other, position = partner(catalog, job.photo)
 			if other then
 				photo = catalog:addPhoto(job.photo, other, position)
@@ -94,7 +94,7 @@ local function add(catalog, job)
 	end
 	if not photo then error('Lightroom did not add the photo.') end
 	local target = collection(catalog, job)
-	change(catalog, 'Add to OpenTether set', function() target:addPhotos({ photo }) end)
+	change(catalog, 'Add to Detent set', function() target:addPhotos({ photo }) end)
 end
 
 -- Flag, stars and color. A photo that is no longer in the catalog stays out of it.
@@ -102,7 +102,7 @@ local function mark(catalog, job)
 	local photo = catalog:findPhotoByPath(job.photo)
 	if not photo then return end
 	local rating = tonumber(job.rating)
-	change(catalog, 'Marks from OpenTether', function()
+	change(catalog, 'Marks from Detent', function()
 		photo:setRawMetadata('rating', rating > 0 and rating or nil)
 		photo:setRawMetadata('colorNameForLabel', job.color)
 		photo:setRawMetadata('pickStatus', tonumber(job.pick))

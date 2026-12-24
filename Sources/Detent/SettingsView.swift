@@ -9,7 +9,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             tab("Layout", "rectangle.split.2x1") {
-            Section("Layout") {
+                Section("Layout") {
                     LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {
                         ForEach(PanelLayout.allCases, id: \.self, content: layoutButton)
                     }
@@ -17,10 +17,10 @@ struct SettingsView: View {
                         .buttonStyle(WideButton())
                 }
             }
-            tab("Marking", "flag") { MarkSettings(settings: settings) }
+            MarkEditor(model: model, settings: settings).tabItem { Label("Marking", systemImage: "flag") }
             tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
             tab("Camera", "camera") {
-            Section("Shutter count") {
+                Section("Shutter count") {
                     switch model.state.shutterCount {
                     case .exact(let count):
                         LabeledContent("Shutter count", value: count.formatted())
@@ -41,12 +41,13 @@ struct SettingsView: View {
                 .monospacedDigit()
             }
         }
-        .frame(width: 520)
+        .frame(width: 640)
         .fixedSize(horizontal: false, vertical: true)
     }
 
     private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
         Form(content: content)
+            .font(Theme.text(14))
             .formStyle(.grouped)
             .tabItem { Label(name, systemImage: symbol) }
     }
@@ -60,12 +61,12 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 12) {
                 LayoutPicture(layout: layout).frame(width: 84, height: 54)
-                Text(layout.title).font(.system(size: 13)).multilineTextAlignment(.leading)
+                Text(layout.title).font(Theme.text(13)).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .background(Theme.ground, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(isOn ? Theme.ink : .clear, lineWidth: 2))
+            .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(isOn ? Theme.ink : .clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -83,9 +84,9 @@ private struct LayoutPicture: View {
     let layout: PanelLayout
 
     var body: some View {
-        let photos = RoundedRectangle(cornerRadius: 2).fill(Theme.soft)
-        let controls = RoundedRectangle(cornerRadius: 2).fill(Theme.accent)
-        let view = RoundedRectangle(cornerRadius: 2).fill(Theme.key)
+        let photos = RoundedRectangle(cornerRadius: Theme.notch).fill(Theme.soft)
+        let controls = RoundedRectangle(cornerRadius: Theme.notch).fill(Theme.accent)
+        let view = RoundedRectangle(cornerRadius: Theme.notch).fill(Theme.key)
         switch layout {
         case .photosLeft:
             VStack(spacing: 4) { HStack(spacing: 4) { photos.frame(width: 12); view }; controls.frame(height: 16) }

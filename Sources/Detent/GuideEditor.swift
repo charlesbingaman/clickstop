@@ -172,19 +172,19 @@ struct GuideBar: View {
                         .help("Scroll over the picture to turn the line.")
                     turnButton("plus", by: 0.1)
                 }
-                .background(Theme.key, in: RoundedRectangle(cornerRadius: 12))
+                .background(Theme.key, in: RoundedRectangle(cornerRadius: Theme.control))
             }
             Button(action: settings.stopEditingLines) {
                 Text("Done").fontWeight(.semibold).foregroundStyle(Theme.ground).padding(.horizontal, 18).frame(height: 44)
-                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: Theme.control))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
-        .font(.system(size: 15))
+        .font(Theme.text(15))
         .foregroundStyle(Theme.ink)
         .padding(8)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
     }
 

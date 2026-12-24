@@ -51,7 +51,6 @@ struct ScreenChoices: Codable, Equatable {
     var usesAutofocus = true
     var lines: [GuideLine] = []
     var markSets = MarkSet.standard
-    var advancesAfterMarking = false
 
     init() {}
 
@@ -73,8 +72,7 @@ struct ScreenChoices: Codable, Equatable {
         usesAutofocus = read(.usesAutofocus, usesAutofocus)
         lines = read(.lines, lines)
         let sets = read(.markSets, markSets)
-        if sets.count == 2, sets.allSatisfy({ $0.actions.count == 4 }) { markSets = sets }
-        advancesAfterMarking = read(.advancesAfterMarking, advancesAfterMarking)
+        if sets.count == 2, sets.allSatisfy({ $0.buttons.count == 4 }) { markSets = sets }
     }
 }
 

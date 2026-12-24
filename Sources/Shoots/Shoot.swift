@@ -16,6 +16,8 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public var nameParts: [NamePart]
     public var separatesRaw: Bool
     public var sendsToLightroom: Bool
+    /// Nil for a shoot from before the date was written with dots, whose folder stays where it is.
+    private var dateStyle: String?
 
     public init(name: String, set: String = "", day: String = Shoot.day(of: Date()), root: URL,
                 nameParts: [NamePart] = [.shoot, .set], separatesRaw: Bool = false, sendsToLightroom: Bool = false) {
@@ -26,6 +28,7 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
         self.nameParts = nameParts
         self.separatesRaw = separatesRaw
         self.sendsToLightroom = sendsToLightroom
+        dateStyle = "dots"
     }
 
     public var id: URL { folder }
@@ -34,11 +37,12 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
         return name.isEmpty ? "Untitled shoot" : name
     }
     public var setTitle: String { Self.folderName(set) }
-    public var folderTitle: String { "\(day) \(title)" }
-    public var year: String { String(day.prefix(4)) }
+    /// Every folder the app makes starts with the date, as in "2026.12.24 Winter still life".
+    public var folderTitle: String { "\(dateStyle == nil ? day : Self.folderDate(day)) \(title)" }
 
     public var folder: URL {
-        root.appendingPathComponent(year, isDirectory: true).appendingPathComponent(folderTitle, isDirectory: true)
+        let place = dateStyle == nil ? root.appendingPathComponent(String(day.prefix(4)), isDirectory: true) : root
+        return place.appendingPathComponent(folderTitle, isDirectory: true)
     }
     public var setFolder: URL {
         setTitle.isEmpty ? folder : folder.appendingPathComponent(setTitle, isDirectory: true)
@@ -48,6 +52,8 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
         let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
+
+    public static func folderDate(_ day: String) -> String { day.replacingOccurrences(of: "-", with: ".") }
 
     // MARK: File names
 

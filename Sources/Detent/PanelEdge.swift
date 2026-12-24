@@ -16,7 +16,7 @@ struct PanelEdge: View {
     private var isFlat: Bool { edge == .top || edge == .bottom }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 3)
+        RoundedRectangle(cornerRadius: Theme.notch)
             .fill(startSize != nil || isHovered ? Theme.ink : Theme.line)
             .frame(width: isFlat ? 56 : 5, height: isFlat ? 5 : 56)
             .frame(maxWidth: isFlat ? .infinity : Theme.gap, maxHeight: isFlat ? Theme.gap : .infinity)

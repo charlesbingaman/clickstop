@@ -27,7 +27,7 @@ struct NewShootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Theme.panel)
         }
-        .font(.system(size: 15))
+        .font(Theme.text(15))
         .scrollBounceBehavior(.basedOnSize)
         .onAppear { isNaming = true }
     }
@@ -36,7 +36,8 @@ struct NewShootView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("New shoot").font(.system(size: 40, weight: .semibold)).tracking(-0.8)
+            BrandPicture(name: "detent-wordmark-white").frame(height: 24)
+            Text("New shoot").font(Theme.display(44))
             field("Shoot name", text: $draft.name, prompt: "Untitled shoot").focused($isNaming)
             field("First set (optional)", text: $draft.set, prompt: "A look, a product, a scene")
             VStack(alignment: .leading, spacing: 8) {
@@ -54,7 +55,7 @@ struct NewShootView: View {
                 line
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Keep shoots in").font(.system(size: 17))
+                        Text("Keep shoots in").font(Theme.text(17))
                         Text((draft.root.path as NSString).abbreviatingWithTildeInPath)
                             .foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                     }
@@ -72,11 +73,11 @@ struct NewShootView: View {
                             HStack {
                                 Text(shoot.title).lineLimit(1)
                                 Spacer()
-                                Text(shoot.day).foregroundStyle(Theme.soft).monospacedDigit()
+                                Text(Shoot.folderDate(shoot.day)).foregroundStyle(Theme.soft).monospacedDigit()
                             }
                             .padding(.horizontal, 16)
                             .frame(minHeight: 48)
-                            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+                            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -90,18 +91,18 @@ struct NewShootView: View {
         HStack(spacing: 12) {
             Button { model.startShoot(draft) } label: {
                 Text("Start shooting")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Theme.ground)
+                    .font(Theme.text(17, .semibold))
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 32)
                     .frame(height: 60)
-                    .background(Theme.accent, in: Capsule())
-                    .contentShape(Capsule())
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.control))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
             Button { shoots.isChoosing = false } label: {
                 Text(shoots.current == nil ? "Skip" : "Cancel")
-                    .font(.system(size: 17)).padding(.horizontal, 24).frame(height: 60).contentShape(Rectangle())
+                    .font(Theme.text(17)).padding(.horizontal, 24).frame(height: 60).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
@@ -125,7 +126,7 @@ struct NewShootView: View {
     private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 16) {
             // Only the words take a tap here. The switch handles its own, so one click is one change.
-            Text(title).font(.system(size: 17))
+            Text(title).font(Theme.text(17))
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture { isOn.wrappedValue.toggle() }
@@ -143,9 +144,9 @@ struct NewShootView: View {
                 .padding(.horizontal, 18)
                 .frame(minHeight: 48)
                 .foregroundStyle(isOn ? Theme.ground : Theme.ink)
-                .background(isOn ? Theme.ink : .clear, in: Capsule())
-                .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line, lineWidth: 1))
-                .contentShape(Capsule())
+                .background(isOn ? Theme.ink : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
+                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(isOn ? .clear : Theme.line, lineWidth: 1))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -168,15 +169,14 @@ struct NewShootView: View {
         return VStack(alignment: .leading, spacing: 32) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Your next photo will be").foregroundStyle(Theme.soft)
-                Text(name + ".CR3").font(.system(size: 30, weight: .semibold)).tracking(-0.6)
+                Text(name + ".CR3").font(Theme.display(32))
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 0) {
                 folder(draft.root.lastPathComponent, level: 0)
-                folder(draft.year, level: 1)
-                folder(draft.folderTitle, level: 2, isNew: true)
-                let level = draft.setTitle.isEmpty ? 2 : 3
-                if level == 3 { folder(draft.setTitle, level: 3, isNew: true) }
+                folder(draft.folderTitle, level: 1, isNew: true)
+                let level = draft.setTitle.isEmpty ? 1 : 2
+                if level == 2 { folder(draft.setTitle, level: 2, isNew: true) }
                 if draft.separatesRaw {
                     folder("RAW", level: level + 1)
                     file(name + ".CR3", level: level + 2)
@@ -187,13 +187,13 @@ struct NewShootView: View {
                     file(name + ".JPG", level: level + 1)
                 }
             }
-            .font(.system(size: 17))
+            .font(Theme.text(17))
             if draft.sendsToLightroom {
                 Theme.line.frame(height: 1)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("In Lightroom Classic").foregroundStyle(Theme.soft)
                     Text("\(draft.folderTitle) / \(draft.setTitle.isEmpty ? "All photos" : draft.setTitle)")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(Theme.text(17, .semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     LightroomStatus(lightroom: lightroom).foregroundStyle(Theme.soft)
                 }
@@ -232,8 +232,8 @@ struct ShootMenu: View {
         Button { isOpen = true } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(shoots.current?.title ?? "No shoot").font(.system(size: 15, weight: .semibold))
-                    if let set = shoots.current?.setTitle, !set.isEmpty { Text(set).font(.system(size: 13)).foregroundStyle(Theme.soft) }
+                    Text(shoots.current?.title ?? "No shoot").font(Theme.text(15, .semibold))
+                    if let set = shoots.current?.setTitle, !set.isEmpty { Text(set).font(Theme.text(13)).foregroundStyle(Theme.soft) }
                 }
                 .lineLimit(1)
                 .foregroundStyle(Theme.ink)
@@ -273,7 +273,7 @@ struct ShootMenu: View {
                 LightroomStatus(lightroom: lightroom).foregroundStyle(Theme.soft)
             }
         }
-        .font(.system(size: 15))
+        .font(Theme.text(15))
         .foregroundStyle(Theme.ink)
         .padding(20)
         .frame(width: 360)
@@ -316,11 +316,11 @@ struct LargeField: View {
         TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.faint))
             .textFieldStyle(.plain)
             .labelsHidden()
-            .font(.system(size: 17))
+            .font(Theme.text(17))
             .padding(.horizontal, 16)
             .frame(height: 52)
-            .background(Theme.ground, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line, lineWidth: 1))
+            .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.line, lineWidth: 1))
     }
 }
 
@@ -329,7 +329,7 @@ struct SmallButton: ButtonStyle {
         configuration.label
             .padding(.horizontal, 18)
             .frame(minHeight: 48)
-            .background(configuration.isPressed ? Theme.line : Theme.key, in: Capsule())
-            .contentShape(Capsule())
+            .background(configuration.isPressed ? Theme.line : Theme.key, in: RoundedRectangle(cornerRadius: Theme.control))
+            .contentShape(Rectangle())
     }
 }

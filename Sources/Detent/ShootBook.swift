@@ -10,8 +10,12 @@ final class ShootBook: ObservableObject {
     }
 
     private static let key = "shoots"
-    private static let defaultRoot = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("OpenTether", isDirectory: true)
+    private static let defaultRoot: URL = {
+        let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
+        // The app's first name. Photos that are already there stay together with new ones.
+        let older = pictures.appendingPathComponent("OpenTether", isDirectory: true)
+        return FileManager.default.fileExists(atPath: older.path) ? older : pictures.appendingPathComponent("Detent", isDirectory: true)
+    }()
 
     /// Nil until a shoot is started. Photos then go to a folder for the day.
     @Published private(set) var current: Shoot?
@@ -66,7 +70,7 @@ final class ShootBook: ObservableObject {
 
     func place(for fileName: String, camera: String?) -> Place {
         guard let current else {
-            let folder = root.appendingPathComponent(Shoot.day(of: Date()), isDirectory: true)
+            let folder = root.appendingPathComponent(Shoot.folderDate(Shoot.day(of: Date())), isDirectory: true)
             return Place(folder: folder, fileName: fileName, shoot: nil)
         }
         save()

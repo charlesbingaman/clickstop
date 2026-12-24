@@ -1,8 +1,8 @@
 return {
 	LrSdkVersion = 10.0,
 	LrSdkMinimumVersion = 6.0,
-	LrToolkitIdentifier = 'app.opentether.lightroom',
-	LrPluginName = 'OpenTether',
+	LrToolkitIdentifier = 'app.detent.lightroom',
+	LrPluginName = 'Detent',
 	LrPluginInfoUrl = 'https://github.com/charlesbingaman/open-tether',
 	-- Starts with Lightroom, not only when a menu item is chosen.
 	LrInitPlugin = 'Start.lua',

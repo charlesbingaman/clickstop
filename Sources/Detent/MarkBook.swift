@@ -5,7 +5,7 @@ import Shoots
 @MainActor
 final class MarkBook: ObservableObject {
     private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("OpenTether/marks.json")
+        .appendingPathComponent("Detent/marks.json")
 
     @Published private var marks: [String: PhotoMarks]
 

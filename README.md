@@ -1,4 +1,6 @@
-# OpenTether
+# Detent
+
+<!-- The repository keeps its first name, open-tether. -->
 
 A tethered shooting app for Canon EOS cameras on the Mac, controlled over USB.
 The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
@@ -13,20 +15,22 @@ The EOS R5 C and 5DS R have not been tried yet.
 Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
 
     scripts/make-app.sh
-    open dist/OpenTether.app
+    open dist/Detent.app
 
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
-the app without a camera, run `open dist/OpenTether.app --args --demo`.
+the app without a camera, run `open dist/Detent.app --args --demo`.
 
 ## Shoots and folders
 
 Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and
 each photo is filed and numbered as it arrives:
 
-    ~/Pictures/OpenTether/2026/2026-12-24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3
+    ~/Pictures/Detent/2026.12.24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3
 
 A RAW and its JPEG get the same number. An existing file is never replaced. Without a
-shoot, photos go to `~/Pictures/OpenTether/<date>/` under the camera's own names.
+shoot, photos go to `~/Pictures/Detent/<date>/` under the camera's own names.
+
+If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
 
 ## Lightroom Classic
 
@@ -45,7 +49,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 | L | Place your own guide lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
 | S, A, I, C, W | Choose shutter speed, aperture, ISO, exposure compensation or white balance |
 | R, B | Mark photos with the first or second set of four buttons |
-| 1 to 4 while marking | Press one of the four buttons |
+| 1 to 4 while marking | Press one of the four buttons. Their keys, names and actions can be changed in Settings |
 | Arrow keys while looking at a photo | Next or previous photo |
 | 1 to 8 | Choose the shooting mode, in the order shown |
 | Arrow keys | Change the chosen setting |
@@ -67,6 +71,9 @@ panels to resize them, and double-click a bar to reset it.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
-- `Sources/OpenTether`: the Mac app.
+- `Sources/Detent`: the Mac app.
 
 Run the tests with `swift test`.
+
+The Barlow fonts in `Resources/Fonts` are under the SIL Open Font License.
+An independent app, not affiliated with Canon or Adobe.

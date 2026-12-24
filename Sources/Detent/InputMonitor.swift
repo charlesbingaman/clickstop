@@ -4,7 +4,7 @@ import AppKit
 /// hear a scroll over a plain view, or a bare arrow key without giving something focus.
 @MainActor
 final class InputMonitor {
-    static let windowTitle = "OpenTether"
+    static let windowTitle = "Detent"
 
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }

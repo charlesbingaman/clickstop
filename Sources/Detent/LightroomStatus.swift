@@ -11,7 +11,7 @@ struct LightroomStatus: View {
                 Text("\(lightroom.waiting) waiting").monospacedDigit()
             }
             if let problem = lightroom.problem {
-                Text(problem).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(problem).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true)
             }
             switch lightroom.state {
             case .needsSetup:
@@ -22,7 +22,7 @@ struct LightroomStatus: View {
                 EmptyView()
             }
             if lightroom.failed > 0 {
-                Text("\(lightroom.failed) could not be added. The files are safe in their folder.").foregroundStyle(.orange)
+                Text("\(lightroom.failed) could not be added. The files are safe in their folder.").foregroundStyle(Theme.alert)
                 Button("Try again", action: lightroom.retryFailed).buttonStyle(WideButton())
             }
         }
@@ -33,11 +33,11 @@ struct LightroomStatus: View {
         case .notInstalled:
             return "Lightroom Classic is not on this Mac."
         case .needsSetup:
-            return "Lightroom Classic needs a small plug-in from OpenTether, once."
+            return "Lightroom Classic needs a small plug-in from Detent, once."
         case .closed:
             return "Photos wait here and are added when Lightroom Classic opens."
         case .needsPlugin:
-            return "Quit and reopen Lightroom Classic. If this message stays, choose File > Plug-in Manager, select OpenTether and click Enable."
+            return "Quit and reopen Lightroom Classic. If this message stays, choose File > Plug-in Manager, select Detent and click Enable."
         case .ready:
             return "Connected. Photos stay in their folder and Lightroom adds them where they are, with no second copy."
         }
@@ -50,8 +50,8 @@ struct WideButton: ButtonStyle {
         configuration.label
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(configuration.isPressed ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1))
+            .background(configuration.isPressed ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.line, lineWidth: 1))
             .contentShape(Rectangle())
     }
 }

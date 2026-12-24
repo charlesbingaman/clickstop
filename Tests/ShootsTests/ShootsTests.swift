@@ -22,9 +22,9 @@ struct ShootsTests {
     @Test func filesPhotosByShootAndSet() {
         var numbers = PhotoNumbers()
         #expect(path(numbers.place(for: "IMG_0412.CR3", in: shoot(), camera: "Canon EOS R5"))
-            == "2026/2026-12-24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3")
+            == "2026.12.24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3")
         #expect(path(numbers.place(for: "IMG_0413.CR3", in: shoot(set: ""), camera: "Canon EOS R5"))
-            == "2026/2026-12-24 Winter still life/Winter-still-life_0001.CR3")
+            == "2026.12.24 Winter still life/Winter-still-life_0001.CR3")
         let all = shoot(parts: [.camera, .set, .date, .shoot])
         #expect(numbers.nextName(in: all, camera: "Canon EOS R5 C") == "20261224_Winter-still-life_Pears_R5C_0001")
         #expect(numbers.nextName(in: shoot(parts: []), camera: "") == "0001")
@@ -57,11 +57,20 @@ struct ShootsTests {
         #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums", parts: [.shoot]), camera: "") == 2)
     }
 
+    @Test func olderShootsKeepTheirFolder() throws {
+        // As saved before the date was written with dots.
+        var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(shoot())) as? [String: Any])
+        saved["dateStyle"] = nil
+        let older = try JSONDecoder().decode(Shoot.self, from: JSONSerialization.data(withJSONObject: saved))
+        #expect(older.folder.path == root.path + "/2026/2026-12-24 Winter still life")
+        #expect(shoot().folder.path == root.path + "/2026.12.24 Winter still life")
+    }
+
     @Test func namesAreSafe() {
         #expect(shoot("../a/b: c").title == "-a-b- c")
         #expect(shoot("  ").title == "Untitled shoot")
         #expect(shoot("..").title == "Untitled shoot")
-        #expect(shoot("a\nb").folderTitle == "2026-12-24 a-b")
+        #expect(shoot("a\nb").folderTitle == "2026.12.24 a-b")
         #expect(shoot(set: "/").setFolder.deletingLastPathComponent().path == shoot().folder.path)
         #expect(Shoot.fileWord("Été à la plage, nº 2") == "Été-à-la-plage-nº-2")
         let long = shoot(String(repeating: "雪", count: 200), set: String(repeating: "é", count: 200), parts: Shoot.NamePart.allCases)
@@ -77,7 +86,7 @@ struct ShootsTests {
         try inbox.add(photo: URL(fileURLWithPath: "/p/a.JPG"), to: shoot(), date: start)
         let names = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
         #expect(try String(contentsOf: root.appendingPathComponent(names[0]), encoding: .utf8)
-            == "photo=/p/a.JPG\nshoot=2026-12-24 Winter still life\nset=Pears\n")
+            == "photo=/p/a.JPG\nshoot=2026.12.24 Winter still life\nset=Pears\n")
 
         let failed = root.appendingPathComponent("failed")
         try FileManager.default.createDirectory(at: failed, withIntermediateDirectories: true)
@@ -95,18 +104,38 @@ struct ShootsTests {
 }
 
 struct MarkTests {
-    @Test func buttonsToggle() {
+    @Test func buttonsStepAndToggle() {
         var marks = PhotoMarks()
-        let flags = (0..<3).map { _ in marks = MarkAction.pickOrReject.apply(to: marks); return marks.flag }
+        let flag = MarkButton(.stepFlag, key: "1")
+        let flags: [PhotoMarks.Flag?] = (0..<3).map { _ in marks = flag.apply(to: marks); return marks.flag }
         #expect(flags == [.pick, .reject, nil])
-        marks = MarkAction.star3.apply(to: marks)
-        marks = MarkAction.green.apply(to: marks)
-        #expect(marks == PhotoMarks(stars: 3, color: .green) && MarkAction.star3.isOn(marks) && !MarkAction.star4.isOn(marks))
-        marks = MarkAction.star4.apply(to: marks)
-        marks = MarkAction.green.apply(to: marks)
-        #expect(marks == PhotoMarks(stars: 4))
-        #expect(MarkAction.star4.apply(to: marks).isEmpty && MarkAction.clear.apply(to: marks).isEmpty)
-        #expect(MarkAction.allCases.map(\.title).contains("5 stars"))
+        let stars = MarkButton(.stepStars, key: "1")
+        let counts: [Int] = (0..<6).map { _ in marks = stars.apply(to: marks); return marks.stars }
+        #expect(counts == [1, 2, 3, 4, 5, 0])
+        let color = MarkButton(.stepColor, key: "1")
+        let colors: [PhotoMarks.Color?] = (0..<6).map { _ in marks = color.apply(to: marks); return marks.color }
+        #expect(colors == [.red, .yellow, .green, .blue, .purple, nil])
+
+        // A mix is given and taken away as one, and leaves the rest alone.
+        let yes = MarkButton(flag: .pick, stars: 5, key: "1")
+        let blue = PhotoMarks(stars: 2, color: .blue)
+        #expect(!yes.isOn(blue) && yes.apply(to: blue) == PhotoMarks(flag: .pick, stars: 5, color: .blue))
+        #expect(yes.apply(to: yes.apply(to: blue)) == PhotoMarks(color: .blue))
+        #expect(MarkButton(.clear, key: "1").apply(to: blue).isEmpty && MarkButton(.next, key: "1").apply(to: blue) == blue)
+        #expect(!MarkButton(key: "1").isOn(PhotoMarks()))
+    }
+
+    @Test func buttonNames() throws {
+        #expect(MarkButton(flag: .reject, stars: 1, color: .red, key: "1").title() == "Reject, 1 star, red")
+        #expect(MarkButton(color: .green, key: "1").title() == "Green" && MarkButton(flag: .pick, label: "Yes", key: "1").title() == "Yes")
+        #expect(MarkButton(.stepStars, key: "1").title(for: PhotoMarks(stars: 2)) == "2 stars")
+        for set in MarkSet.library {
+            #expect(set.buttons.count == 4 && !(0..<4).contains(where: set.repeatsKey))
+            #expect(try JSONDecoder().decode(MarkSet.self, from: JSONEncoder().encode(set)) == set)
+        }
+        var twice = MarkSet.standard[0]
+        twice.buttons[2].key = "1"
+        #expect(twice.repeatsKey(of: 0) && twice.repeatsKey(of: 2) && !twice.repeatsKey(of: 1))
     }
 
     @Test func findsPhotosOfAShoot() throws {

@@ -281,15 +281,20 @@ final class ShootingModel: ObservableObject {
         if reviewed == nil { review(photo) }
     }
 
-    func mark(_ action: MarkAction, thenNext: Bool) {
+    func press(_ button: MarkButton) {
         guard let photo = reviewed else { return }
+        switch button.kind {
+        case .next: return reviewNext(1)
+        case .previous: return reviewNext(-1)
+        default: break
+        }
         do {
-            try marks.set(action.apply(to: marks[photo]), for: photo)
+            try marks.set(button.apply(to: marks[photo]), for: photo)
         } catch {
             problem = "The mark is not saved. \(error.localizedDescription)"
         }
         sendMarks(of: photos.first { $0.id == photo.id } ?? photo)
-        if thenNext { reviewNext(1) }
+        if button.movesOn { reviewNext(1) }
     }
 
     private func sendMarks(of photo: Photo) {

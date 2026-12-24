@@ -34,7 +34,7 @@ struct PhotoStrip: View {
         .overlay {
             if model.photos.isEmpty {
                 Text("Your photos appear here")
-                    .font(.system(size: 13))
+                    .font(Theme.text(13))
                     .foregroundStyle(Theme.faint)
                     .multilineTextAlignment(.center)
             }
@@ -53,14 +53,14 @@ struct PhotoStrip: View {
                         }
                     }
                     .aspectRatio(1.5, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.notch))
                     .overlay(alignment: .bottomLeading) { MarkBadge(marks: marks[photo]).padding(5) }
                     .overlay {
                         if model.reviewed?.id == photo.id {
-                            RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.ink, lineWidth: 3)
+                            RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.ink, lineWidth: 3)
                         }
                     }
-                    Text(photo.name).font(.system(size: 13)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
+                    Text(photo.name).font(Theme.text(13)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
                         .frame(height: 18)
                 }
                 .contentShape(Rectangle())

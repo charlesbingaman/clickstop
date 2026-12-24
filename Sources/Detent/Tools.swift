@@ -55,7 +55,7 @@ private struct ToolButton: View {
                     Text(tool.name)
                     if showsKey { Text(tool.key).opacity(0.7) }
                 }
-                .font(.system(size: 13))
+                .font(Theme.text(13))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             }
@@ -63,7 +63,7 @@ private struct ToolButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: 74)
             .foregroundStyle(tool.isOn ? Theme.ground : Theme.ink)
-            .background(tool.isOn ? Theme.ink : rest, in: RoundedRectangle(cornerRadius: 15))
+            .background(tool.isOn ? Theme.ink : rest, in: RoundedRectangle(cornerRadius: Theme.control))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -88,7 +88,7 @@ struct ToolRail: View {
         }
         .frame(width: 76)
         .padding(6)
-        .background(Theme.glass, in: RoundedRectangle(cornerRadius: 21))
+        .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
     }
 }
 
@@ -103,7 +103,7 @@ struct ToolTray: View {
             ScrollView(showsIndicators: false) { content }
         }
         .frame(width: 384)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 22))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .shadow(color: .black.opacity(0.4), radius: 20, y: 12)
     }
 
@@ -138,7 +138,7 @@ struct ToolTray: View {
 
     private func group(_ name: String, _ tools: [ShootingTool]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.system(size: 15)).foregroundStyle(Theme.soft)
+            Text(name).font(Theme.text(15)).foregroundStyle(Theme.soft)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
                 ForEach(tools) { ToolButton(tool: $0, showsKey: true) }
             }
@@ -147,20 +147,20 @@ struct ToolTray: View {
 
     private func row<Content: View>(_ name: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 12) {
-            Text(name).font(.system(size: 15)).foregroundStyle(Theme.soft).frame(width: 44, alignment: .leading)
+            Text(name).font(Theme.text(15)).foregroundStyle(Theme.soft).frame(width: 44, alignment: .leading)
             HStack(spacing: 4) { content() }
                 .padding(4)
-                .background(Theme.ground, in: RoundedRectangle(cornerRadius: 12))
+                .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
         }
     }
 
     private func segment(_ name: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(name)
-                .font(.system(size: 14))
+                .font(Theme.text(14))
                 .foregroundStyle(isOn ? Theme.ink : Theme.soft)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isOn ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .background(isOn ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

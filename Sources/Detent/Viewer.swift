@@ -11,11 +11,12 @@ struct Viewer: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            // Photos sit on a neutral gray, so that nothing colored touches them.
+            if model.frame != nil || model.reviewed != nil { Theme.photoGround } else { Theme.panel }
             picture
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.control))
         .overlay(alignment: .bottomLeading) { if !settings.isEditingLines { readouts.padding(16) } }
         .overlay(alignment: .bottom) { if settings.isEditingLines { GuideBar(settings: settings).padding(16) } }
         .overlay(alignment: .topTrailing) {
@@ -29,17 +30,15 @@ struct Viewer: View {
         }
         .overlay {
             if let photo = model.reviewed, let set = model.markSet {
-                MarkOverlay(model: model, marks: model.marks, photo: photo, set: settings.choices.markSets[set]) {
-                    model.mark($0, thenNext: settings.choices.advancesAfterMarking)
-                }
+                MarkOverlay(model: model, marks: model.marks, photo: photo, set: settings.choices.markSets[set])
             }
         }
         .overlay(alignment: .bottom) {
             if let photo = model.reviewed, let place = model.photos.firstIndex(where: { $0.id == photo.id }) {
                 Text("\(photo.name), \(place + 1) of \(model.photos.count)")
-                    .font(.system(size: 14)).monospacedDigit().lineLimit(1).truncationMode(.middle)
+                    .font(Theme.text(14)).monospacedDigit().lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal, 14).frame(height: 36)
-                    .background(Theme.glass, in: Capsule())
+                    .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.control))
                     .padding(16)
                     // Leaves the corners to the marking buttons.
                     .padding(.horizontal, model.markSet == nil ? 0 : 190)
@@ -50,16 +49,17 @@ struct Viewer: View {
             VStack(spacing: 10) {
                 if model.reviewed != nil {
                     Button("Back to live view", action: model.closeReview)
-                        .buttonStyle(PillButton())
+                        .buttonStyle(BarButton())
                 }
                 if let problem = model.problem {
                     Button { model.dismissProblem() } label: {
-                        Text(problem).multilineTextAlignment(.leading).frame(maxWidth: 460)
+                        Label { Text(problem).multilineTextAlignment(.leading) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                            .frame(maxWidth: 460)
                     }
-                    .buttonStyle(PillButton(fill: Theme.accent, ink: Theme.ground))
+                    .buttonStyle(BarButton(fill: Theme.raised, ink: Theme.alert))
                     .help("Click to hide")
                     if model.canSkipFocus {
-                        Button("Take it without focusing") { model.takePhoto(autofocus: false) }.buttonStyle(PillButton())
+                        Button("Take it without focusing") { model.takePhoto(autofocus: false) }.buttonStyle(BarButton())
                     }
                 }
             }
@@ -107,22 +107,22 @@ struct Viewer: View {
                     HistogramView(heights: model.histogram.heights)
                         .frame(width: 184, height: 56)
                         .padding(12)
-                        .background(Theme.glass, in: RoundedRectangle(cornerRadius: 12))
+                        .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.control))
                 }
                 if choices.tools.falseColor {
                     HStack(spacing: 14) {
                         ForEach(FalseColor.legend, id: \.name) { entry in
                             HStack(spacing: 7) {
-                                RoundedRectangle(cornerRadius: 4)
+                                RoundedRectangle(cornerRadius: Theme.notch)
                                     .fill(Color(red: Double(entry.color.0) / 255, green: Double(entry.color.1) / 255,
                                                 blue: Double(entry.color.2) / 255))
                                     .frame(width: 14, height: 14)
-                                Text(entry.name).font(.system(size: 13)).fixedSize()
+                                Text(entry.name).font(Theme.text(13)).fixedSize()
                             }
                         }
                     }
                     .padding(12)
-                    .background(Theme.glass, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.control))
                 }
             }
             .allowsHitTesting(false)
@@ -130,18 +130,18 @@ struct Viewer: View {
     }
 }
 
-struct PillButton: ButtonStyle {
+struct BarButton: ButtonStyle {
     var fill = Theme.ink
     var ink = Theme.ground
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(Theme.text(15, .semibold))
             .foregroundStyle(ink)
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
             .frame(minHeight: 44)
-            .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 22))
+            .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: Theme.panelCorner))
     }
 }
 

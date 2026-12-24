@@ -11,21 +11,22 @@ final class LightroomLink: ObservableObject {
     private static let lightroomID = "com.adobe.LightroomClassicCC7"
     private static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     /// Lightroom Classic looks here for plug-ins when it opens.
-    private static let plugin = support.appendingPathComponent("Adobe/Lightroom/Modules/OpenTether.lrplugin", isDirectory: true)
-    private static var bundledPlugin: URL? { Bundle.main.url(forResource: "OpenTether", withExtension: "lrplugin") }
+    private static let plugin = support.appendingPathComponent("Adobe/Lightroom/Modules/Detent.lrplugin", isDirectory: true)
+    private static var bundledPlugin: URL? { Bundle.main.url(forResource: "Detent", withExtension: "lrplugin") }
 
     @Published private(set) var state = State.notInstalled
     @Published private(set) var waiting = 0
     @Published private(set) var failed = 0
     @Published private(set) var problem: String?
 
-    private let inbox = LightroomInbox(folder: support.appendingPathComponent("OpenTether/Lightroom", isDirectory: true))
+    private let inbox = LightroomInbox(folder: support.appendingPathComponent("Detent/Lightroom", isDirectory: true))
     private var watch: Task<Void, Never>?
 
     init() { refresh() }
 
     func start() {
         guard watch == nil else { return }
+        moveFromFirstName()
         // A newer app brings a newer plug-in, but only where the user has set it up before.
         if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
         refresh()
@@ -71,6 +72,21 @@ final class LightroomLink: ObservableObject {
     func retryFailed() {
         do { try inbox.retryFailed() } catch { problem = error.localizedDescription }
         refresh()
+    }
+
+    /// The app was called OpenTether at first. Photos that wait from then must still arrive.
+    private func moveFromFirstName() {
+        let files = FileManager.default
+        let older = Self.support.appendingPathComponent("OpenTether/Lightroom", isDirectory: true)
+        let jobs = ((try? files.contentsOfDirectory(at: older, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "job" }
+        if !jobs.isEmpty { try? files.createDirectory(at: inbox.folder, withIntermediateDirectories: true) }
+        for job in jobs { try? files.moveItem(at: job, to: inbox.folder.appendingPathComponent(job.lastPathComponent)) }
+        // Two plug-ins would look after the same photos.
+        let plugin = Self.plugin.deletingLastPathComponent().appendingPathComponent("OpenTether.lrplugin")
+        if files.fileExists(atPath: plugin.path) {
+            setUp()
+            if problem == nil { try? files.removeItem(at: plugin) }
+        }
     }
 
     private var isPluginCurrent: Bool {

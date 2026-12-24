@@ -66,25 +66,25 @@ struct ShootingView: View {
                     Text("\(lightroom.waiting) waiting for Lightroom").monospacedDigit().frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.alert)
             }
             if let link = model.link, !link.isFast {
                 Label("Slow cable: \(link.name)", systemImage: "cable.connector")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.alert)
                     .help("A USB 3 cable and port copy photos faster.")
             }
             Text(model.cameraName ?? "No camera")
             if let left = model.state.values[.availableShots] { Text("\(left) shots left").monospacedDigit() }
             SettingsLink {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 18))
+                    .font(Theme.text(18))
                     .frame(width: 44, height: 44)
-                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
         }
-        .font(.system(size: 15))
+        .font(Theme.text(15))
         .foregroundStyle(Theme.soft)
         // Leaves room for the window's own buttons.
         .padding(.leading, 92)
@@ -144,10 +144,9 @@ struct ShootingView: View {
     private var controls: some View {
         let isRow = layout.controlsBelow
         let arrangement = isRow ? AnyLayout(HStackLayout(spacing: Theme.gap)) : AnyLayout(VStackLayout(spacing: Theme.gap))
-        let textSize = min(max(isRow ? size(.controls) / 5.3 : size(.controls) / 9.8, 26), 36)
         return arrangement {
             ForEach(dials, id: \.self) { property in
-                ExposureDial(model: model, property: property, isActive: active == property, textSize: textSize) {
+                ExposureDial(model: model, property: property, isActive: active == property) {
                     active = property
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[property] = $0 }
@@ -172,7 +171,7 @@ struct ShootingView: View {
             .disabled(!model.isConnected || model.isShooting)
             .accessibilityLabel("Take photo")
             HStack(spacing: 8) {
-                Text(model.isShooting ? "Shooting" : "Take photo").font(.system(size: 14)).foregroundStyle(Theme.soft)
+                Text(model.isShooting ? "Shooting" : "Take photo").font(Theme.text(14)).foregroundStyle(Theme.soft)
                 KeyCap(key: "Space")
             }
             .fixedSize()
@@ -223,19 +222,22 @@ struct ShootingView: View {
         return true
     }
 
-    /// 1 to 8 in the row above the letters.
-    private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28]
+    /// 1 to 9 in the row above the letters.
+    private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 
     private func press(_ event: NSEvent) -> Bool {
         guard !shoots.isChoosing else { return false }
         if settings.isEditingLines, pressForLines(event) { return true }
         // Counted from the key's place, because some keyboards need Shift for a digit.
         let number = Self.numberKeys.firstIndex(of: event.keyCode)
-        if let number, let set = model.markSet {
-            if number < 4, !event.isARepeat {
-                model.mark(settings.choices.markSets[set].actions[number], thenNext: settings.choices.advancesAfterMarking)
+        if let set = model.markSet {
+            let typed = number.map { "\($0 + 1)" } ?? event.charactersIgnoringModifiers?.uppercased()
+            if let button = settings.choices.markSets[set].buttons.first(where: { $0.key == typed }) {
+                if !event.isARepeat { model.press(button) }
+                return true
             }
-            return true
+            // A digit without a button must not change the shooting mode here.
+            if number != nil { return true }
         }
         switch event.keyCode {
         case 123...126 where model.reviewed != nil:
@@ -262,7 +264,7 @@ struct ShootingView: View {
         if let number {
             guard model.shootingModes.indices.contains(number) else { return false }
             model.set(.exposureMode, to: model.shootingModes[number])
-        } else if let set = MarkSwitches.keys.firstIndex(of: key) {
+        } else if let set = settings.choices.markSets.firstIndex(where: { $0.key == key }) {
             if !event.isARepeat, !settings.isEditingLines { model.toggleMarking(set) }
         } else if let property = dials.first(where: { $0.key == key }) {
             active = property
@@ -301,7 +303,7 @@ private struct ModePicker: View {
                             .font(.system(size: 15, weight: mode == current ? .semibold : .regular))
                             .foregroundStyle(mode == current ? Theme.ink : Theme.soft)
                             .frame(minWidth: 46, minHeight: 44)
-                            .background(mode == current ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 9))
+                            .background(mode == current ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -310,7 +312,7 @@ private struct ModePicker: View {
                 }
             }
             .padding(3)
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
         }
     }
 
