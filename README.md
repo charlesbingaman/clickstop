@@ -173,7 +173,8 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 
 - **Numbers** are dials: scroll over one, drag it, use the arrow keys, or double-click it to type a value.
   Where the camera chooses, as the shutter speed on Av, the dial follows its meter and says Auto.
-  On Fv, turn a dial to lock its value, and press Delete or click Auto to give it back to the camera.
+  On Fv, turn a dial to lock its value, and press Delete or click Auto to give it back to the camera. Auto is
+  blue while the camera chooses. Exposure compensation is always there on Fv, and is what the keys change first.
 - **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
   Everything else the camera lets the computer change is in Camera Settings (X).
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
@@ -273,10 +274,11 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Blown highlights | E |
 | Blocked shadows | J |
 | False color | F |
-| Black and white | M |
+| Mono, in black and white | M |
 | Focus peaking | P |
 | Focus areas | Y |
-| Overlays | G while shooting, ⇧G with a photo open |
+| Grid lines | G while shooting, ⇧G while culling |
+| Next grid design | ⇧G while shooting |
 | Picture over the live view | O |
 | Mirror | V |
 | Your own lines | L |
@@ -309,7 +311,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 | Action | Keys |
 |---|---|
-| Open the photo large | Return, Space |
+| Cull, or open the photo large | Return, Space |
 | Next photo | →, ↓ beside the live view |
 | Previous photo | ←, ↑ beside the live view |
 | Next group | ↓ while culling |
@@ -322,7 +324,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Draw on the photo | D |
 | Show or hide drawings | ⇧D |
 | Close-ups of faces | F |
-| What the camera wrote | I |
+| Photo info, as the camera wrote it | I |
 | Back to all photos | G |
 | Make a client preview | ⌥⌘P |
 | Choose a photo in the library, or several with Shift | ←, →, ↑, ↓, Home, End (always) |
@@ -363,9 +365,9 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Import, also while typing a name | ⌘Return |
 | Stop importing | ⌘. |
 | Name the shoot | N |
-| Look at its photos and judge them, and back | V |
+| Cull the photos of a shoot, and back | V |
 | Join or separate the day | D |
-| Judge the imported photos, also while more are copied | C |
+| Cull the imported photos, also while more are copied | C |
 | Choose a shoot | ↑, ↓ (always) |
 | Select a shoot, or leave out the selected photos | Space (always) |
 | Next or previous photo, or change the break between shoots | ←, → (always) |
@@ -375,7 +377,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 | Action | Keys |
 |---|---|
-| What is watched, and the microphone | ⇧⌘O |
+| On Set: what is watched, and the microphone | ⇧⌘O |
 | Photo and reference, back and forth | \ |
 | Look for dust and hair now | ⌥⌘L |
 | Voice control | ⇧⌘V |
@@ -393,6 +395,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Action | Keys |
 |---|---|
 | Inspector | ⌥⌘I |
+| Sidebar | ⌃⌘S |
 | Second display for the client | ⇧⌘D |
 | Night Mode | ⌥⌘N |
 | List of keyboard shortcuts | ? |

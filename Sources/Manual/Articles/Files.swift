@@ -42,7 +42,7 @@ extension Handbook {
         Article("library", "The library", "photo.on.rectangle.angled", "Every photo you have, the newest day first.", step: "library", words: "browse grid thumbnails sort days catalog all photos sidebar", """
             {library} opens the library, and {shoot} goes back to shooting. Photos stand by day, and by shoot inside each day.
 
-            @ sidebar.left | Sidebar | All photos, picks, rejected, unrated, the last import, each shoot with its sets, and searches you have saved.
+            @ sidebar.left | Sidebar | All photos, picks, rejected, unrated, the last import, each shoot with its sets, and searches you have saved. {sidebar} hides it.
             @ arrow.up.arrow.down | Sort | Newest or oldest first, by name, by stars, or the suggested ones first.
             @ line.3.horizontal.decrease | Filter | By flag, stars, color, file type, set, camera or lens. See [Search and filter](search).
             @ plus.magnifyingglass | Size | {largerPhotos} and {smallerPhotos}.
@@ -52,7 +52,7 @@ extension Handbook {
 
             The library only looks. It does not move, rename or delete photos.
 
-            ! library shoot largerPhotos smallerPhotos photoInfo openLarge
+            ! library shoot sidebar largerPhotos smallerPhotos photoInfo openLarge
             """),
         Article("folders", "Add a folder", "folder.badge.plus", "Look through any folder of photos, wherever it is.", words: "external drive import existing archive old photos open", """
             Choose **File > Add Folder to Library**, or drag a folder to the sidebar. It appears there, and you can look through it, cull it and rate it like any shoot. The photos stay where they are.

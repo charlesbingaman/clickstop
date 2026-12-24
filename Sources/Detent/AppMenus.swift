@@ -26,6 +26,8 @@ struct AppMenus: Commands {
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
+    @AppStorage(SidebarPlace.library.shows, store: Storage.defaults) private var showsShoots = true
+    @AppStorage(SidebarPlace.marks.shows, store: Storage.defaults) private var showsMarkSets = true
     @Environment(\.openWindow) private var openWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
@@ -71,7 +73,10 @@ struct AppMenus: Commands {
         }
         CommandGroup(after: .newItem) { item(.showInFinder, "Show in Finder", "finder") }
         CommandGroup(after: .textEditing) { item(.findPhotos, "Find Photos…", "magnifyingglass") }
-        SidebarCommands()
+        CommandGroup(replacing: .sidebar) {
+            let sidebar = actions.sidebar
+            item(.sidebar, (sidebar == .marks ? showsMarkSets : showsShoots) || sidebar == nil ? "Hide Sidebar" : "Show Sidebar", "sidebar.left")
+        }
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
         CommandMenu("Camera") { camera }
@@ -110,7 +115,7 @@ struct AppMenus: Commands {
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }
         item(.rotateLeft, "Rotate Left", "rotate.left")
         item(.rotateRight, "Rotate Right", "rotate.right")
-        Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: shown.current != nil) }
+        Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: actions.shown.current != nil) }
         item(.nextGrid, "Next Grid Design")
         Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }

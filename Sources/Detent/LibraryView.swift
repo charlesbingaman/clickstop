@@ -43,9 +43,9 @@ struct LibraryView: View {
         if library.isCulling {
             CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
         } else {
-            NavigationSplitView {
-                LibrarySidebar(library: library).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
-            } detail: {
+            SidebarSplit(.library) {
+                LibrarySidebar(library: library)
+            } content: {
                 VStack(spacing: 0) {
                     FilterBar(library: library, size: $size)
                     Divider()
@@ -53,15 +53,15 @@ struct LibraryView: View {
                     photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
                 }
                 .background(Theme.ground)
-                .navigationTitle(library.title)
-                .navigationSubtitle(subtitle)
-                .toolbar { toolbar }
-                .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
-                // The arrow keys go to the photos that were found.
-                .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
-                .inspector(isPresented: $showsInfo) {
-                    PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
-                }
+            }
+            .navigationTitle(library.title)
+            .navigationSubtitle(subtitle)
+            .toolbar { toolbar }
+            .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
+            // The arrow keys go to the photos that were found.
+            .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
+            .inspector(isPresented: $showsInfo) {
+                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
             .onAppear {
                 library.follow(settings.choices.cull)
@@ -150,7 +150,9 @@ struct LibraryView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Both where they are while shooting too.
+        // The same places as while shooting, where the shoot's button is the second.
+        MarkItem()
+        ToolbarItem(placement: .navigation) { SidebarButton(.library) }
         ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
         ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
         ToolbarItem(placement: .primaryAction) {
