@@ -530,7 +530,8 @@ private struct ModePicker: View {
 
     private static func segments(for names: [String]) -> Segments {
         if let kept, kept.names == names { return kept.segments }
-        let segments = Segments("Shooting Mode", names, room: 16)
+        // It lies in the toolbar's glass, which cuts off what gets higher than itself.
+        let segments = Segments("Shooting Mode", names, room: 16, lift: 7)
         kept = (names, segments)
         return segments
     }

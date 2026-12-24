@@ -28,12 +28,14 @@ private struct PlacePicker: View {
     @ObservedObject var library: LibraryModel
     @Environment(\.keys) private var keys
 
-    private static let segments = Segments("Place", ["Shoot", "Library"], room: 20)
+    private static let segments = Segments("Place", ["Shoot", "Library"], room: 20, lift: 13)
 
     var body: some View {
         let chosen = Binding<Int>(get: { library.isOpen ? 1 : 0 }, set: { library.isOpen = $0 == 1 })
         KeptPicker(segments: Self.segments, chosen: chosen, tip: keys.tip("Shoot", .shoot) + " or " + keys.tip("look through photos", .library))
             .ownGlass()
+            // Both views are large. Building one takes longer than the glass needs to the other word.
+            .onAppear { library.beforeOpening = { Self.segments.slide(to: $0 ? 1 : 0) } }
     }
 }
 
