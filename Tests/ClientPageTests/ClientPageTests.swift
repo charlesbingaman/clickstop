@@ -47,7 +47,7 @@ struct ClientPageTests {
         let state = await page.answer(try #require(request("GET", "/secret/state")))
         #expect(try JSONDecoder().decode(ClientState.self, from: state.body) == (await studio.state()))
         #expect(await page.answer(try #require(request("GET", "/secret/photo/a1?size=99999"))).body == Data("2400".utf8))
-        #expect(Set((0..<50).map { _ in ClientPageServer.newCode() }).count == 50)
+        #expect(Set((0..<50).map { _ in PageCode.new() }).count == 50)
     }
 
     @Test func takesHeartsAndNotes() async throws {

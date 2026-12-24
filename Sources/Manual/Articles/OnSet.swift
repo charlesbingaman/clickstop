@@ -83,6 +83,23 @@ extension Handbook {
 
             ! clientDisplay shareWithClient
             """),
+        Article("phone", "Control from iPhone or iPad", "iphone", "Stand beside the subject and shoot from your phone.", words: "remote control tablet wireless browser qr code trigger self portrait assistant", """
+            **Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone's camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera
+            stays on its cable.
+            @ viewfinder | Live view | Tap the picture to focus there. The frame turns green when it is sharp.
+            @ dial.low | Dials | Choose shutter, aperture, ISO or compensation, then drag the dial. **Auto** gives a value back to the camera.
+            @ camera.circle | Shutter | One photo, or the series that is set up on the Mac. **Timer** waits 2, 5 or 10 seconds, so that you can step into the picture.
+            @ slider.horizontal.3 | More | White balance, file format, drive and the other settings, a movie, or a photo without focusing.
+            @ star | Photos | Tap the small picture to see the last photos large, give stars, pick or reject. The marks are the same as on the Mac.
+
+            Photos are copied to this Mac and filed as always. The Mac stays awake while the switch is on and a camera is connected.
+
+            ## Who can use it
+            Everyone with the link can take photos and change settings until you turn the switch off. The link is new each time and has nothing to do with the client's page. It is not encrypted, so use a network
+            you trust. From the phone nobody can delete a photo or change a file.
+
+            ! phoneRemote
+            """),
         Article("night", "Night Mode", "moon", "A display that does not blind you or light the set.", words: "dark red astronomy night concert dim screen brightness", """
             {nightMode} darkens and reddens the whole display, for stars, fireworks or a dark set. Choose how dark and how red in the panel of its button, which waits in
             **View > Customize Toolbar**.
