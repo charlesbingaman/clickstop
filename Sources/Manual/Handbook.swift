@@ -55,10 +55,12 @@ public enum Handbook {
 
     /// The page that says the most about a command.
     public static func article(about command: KeyCommand) -> Article? {
-        articles.filter { $0.commands.contains(command) }.max { a, b in
-            // A page that lists it beside many others says little about it.
-            Double(a.commands.filter { $0 == command }.count) / Double(a.commands.count) < Double(b.commands.filter { $0 == command }.count) / Double(b.commands.count)
+        // A page that lists it beside many others says little about it.
+        func share(_ article: Article) -> Double {
+            let own = article.commands.count { $0 == command }
+            return Double(own) / Double(article.commands.count)
         }
+        return articles.filter { $0.commands.contains(command) }.max { share($0) < share($1) }
     }
 
     // MARK: Searching

@@ -33,7 +33,7 @@ extension Handbook {
             ## Fv in practice
             1. Everything begins on Auto. The dials show what the camera would take right now.
             2. **Turn a dial to lock its value.** The other values go on following the light.
-            3. **{resetValue} or a click on Auto** gives the value back to the camera. {resetExposure} gives back all of them.
+            3. **Give it back.** {resetValue}, or a click on Auto, lets the camera choose the value again. {resetExposure} gives back all of them.
             4. Exposure compensation is always there on Fv. It makes the camera's own choices brighter or darker.
 
             Example for food by a window: lock f/4 and 1/200, leave ISO on Auto, and correct the look with compensation as clouds pass.

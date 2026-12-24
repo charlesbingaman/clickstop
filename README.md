@@ -443,6 +443,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Second display for the client | ⇧⌘D |
 | Night Mode | ⌥⌘N |
 | List of keyboard shortcuts | ? |
+| Clickstop Help | ⇧⌘/ |
 | Settings | ⌘, (always) |
 
 <!-- end of keys -->
