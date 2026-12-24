@@ -246,13 +246,16 @@ public enum SpokenCommand: Equatable, Sendable {
 
     /// Lower case, without marks between sentences. "f/2.8" and "1/250" stay whole.
     private static func words(in text: String) -> [String] {
-        text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2013}", with: "-")
+        let plain = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2013}", with: "-")
             .replacingOccurrences(of: "½", with: " 1/2").replacingOccurrences(of: "⅓", with: " 1/3").replacingOccurrences(of: "⅔", with: " 2/3")
-            .split(whereSeparator: \.isWhitespace)
+        let words: [String] = plain.split(whereSeparator: \.isWhitespace)
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'()-\u{2026}")) }
             .filter { !$0.isEmpty }
+        return words.flatMap { word -> [String] in
+            if let apart = run[word] { return apart }
             // "two-stop" and "f-stop" are two words here; numbers such as "twenty-five" stay one.
-            .flatMap { word in run[word] ?? (word.contains("-") && word.contains("stop") ? word.split(separator: "-").map(String.init) : [word]) }
+            return word.contains("-") && word.contains("stop") ? word.split(separator: "-").map(String.init) : [word]
+        }
     }
 
     // MARK: What it says back
