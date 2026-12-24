@@ -56,11 +56,14 @@ struct ShootingView: View {
     /// How many characters fit beside the toolbar, below the name of the shoot.
     @ViewState private var titleRoom = 24
 
-    /// The end of the name is what changes from photo to photo, so a narrow window cuts the start.
-    private var shortNextName: String {
-        let name = model.nextName, set = shoots.current?.setTitle ?? ""
-        let room = max(titleRoom - 6 - (set.isEmpty ? 0 : set.count + 2), 10)
-        return name.count > room ? "…" + name.suffix(room - 1) : name
+    /// The set and the next photo. The end of the name is what changes from photo to photo, so a narrow window cuts its start.
+    static func subtitle(set: String, next: String, room: Int) -> String {
+        func cut(_ text: String, to length: Int) -> String { text.count > length ? String(text.prefix(length - 1)) + "…" : text }
+        let label = "Next: ", shortest = min(next.count, 10)
+        let forSet = room - label.count - shortest - 2
+        let set = forSet < 4 ? "" : cut(set, to: forSet)
+        let left = max(room - label.count - (set.isEmpty ? 0 : set.count + 2), shortest)
+        return (set.isEmpty ? "" : set + "  ") + label + (next.count > left ? "…" + next.suffix(left - 1) : next)
     }
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -85,13 +88,13 @@ struct ShootingView: View {
                 panels
                     .padding(Theme.gap)
                     .navigationTitle(shoots.current?.title ?? "No Shoot")
-                    .navigationSubtitle([shoots.current?.setTitle ?? "", "Next: \(shortNextName)"].filter { !$0.isEmpty }.joined(separator: "  "))
+                    .navigationSubtitle(Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: titleRoom))
                     .toolbar(id: "shooting") { toolbar }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // In steps, so that it does not draw everything anew for each point.
-        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 4 } action: { titleRoom = $0 }
+        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
         .background(WindowFinder {

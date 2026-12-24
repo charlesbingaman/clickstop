@@ -208,6 +208,8 @@ final class PatternTextView: NSTextView {
     fileprivate var isFirst = false
     private var isTidying = false
     private static let lineHeight: CGFloat = 24
+    /// A capsule reaches a little below the letters, and makes its line that much higher.
+    private static let fullLineHeight: CGFloat = 25.5
 
     private static let look: [NSAttributedString.Key: Any] = {
         let line = NSMutableParagraphStyle()
@@ -215,8 +217,8 @@ final class PatternTextView: NSTextView {
         return [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor, .paragraphStyle: line]
     }()
 
-    fileprivate convenience init() {
-        self.init(frame: CGRect(x: 0, y: 0, width: 300, height: Self.lineHeight))
+    convenience init() {
+        self.init(frame: CGRect(x: 0, y: 0, width: 300, height: Self.fullLineHeight))
         isRichText = true
         importsGraphics = false
         // The text view's own Undo loses its place when a pasted "{shoot}" turns into a capsule. See noteChange().
@@ -243,7 +245,7 @@ final class PatternTextView: NSTextView {
 
     // MARK: Pattern
 
-    fileprivate var pattern: String { pattern(in: NSRange(location: 0, length: textStorage?.length ?? 0)) }
+    var pattern: String { pattern(in: NSRange(location: 0, length: textStorage?.length ?? 0)) }
 
     private func pattern(in range: NSRange) -> String {
         guard let textStorage else { return "" }
@@ -258,7 +260,7 @@ final class PatternTextView: NSTextView {
 
     /// Shows a name that was changed elsewhere, so what was typed before cannot be undone here any more.
     fileprivate func show(_ pattern: String) {
-        undoManager?.removeAllActions(withTarget: self)
+        undoer?.removeAllActions(withTarget: self)
         replaceAll(with: pattern)
     }
 
@@ -287,6 +289,8 @@ final class PatternTextView: NSTextView {
 
     // MARK: Undo
 
+    /// Asked of the window, because a text view that leaves Undo to others says it has none.
+    private var undoer: UndoManager? { window?.undoManager }
     /// The name as Undo last knew it.
     private var noted = ""
     /// Where the cursor was after a typed letter. Letters typed in a row are undone together.
@@ -296,7 +300,7 @@ final class PatternTextView: NSTextView {
         let now = pattern
         guard now != noted else { return }
         let cursor = selectedRange(), length = textStorage?.length ?? 0
-        let isTyped = !wasTidied && length == before + 1 && cursor.length == 0
+        let isTyped = !wasTidied && length == before + 1 && cursor.length == 0 && inserted != "\u{FFFC}"
         if !(isTyped && typedTo == cursor.location - 1) { canUndo(to: noted) }
         typedTo = isTyped ? cursor.location : nil
         noted = now
@@ -304,19 +308,19 @@ final class PatternTextView: NSTextView {
     }
 
     private func canUndo(to before: String) {
-        undoManager?.registerUndo(withTarget: self) { view in
+        undoer?.registerUndo(withTarget: self) { view in
             MainActor.assumeIsolated {
                 view.canUndo(to: view.noted)
                 view.replaceAll(with: before)
                 view.onChange(before)
             }
         }
-        undoManager?.setActionName("Change \(title)")
+        undoer?.setActionName("Change \(title)")
     }
 
     override func viewWillMove(toWindow new: NSWindow?) {
         super.viewWillMove(toWindow: new)
-        if new == nil { undoManager?.removeAllActions(withTarget: self) }
+        if new == nil { undoer?.removeAllActions(withTarget: self) }
     }
 
     private static func drawn(_ pattern: String) -> NSAttributedString {
@@ -339,12 +343,12 @@ final class PatternTextView: NSTextView {
     fileprivate func height(for width: CGFloat) -> CGFloat {
         let text = textStorage.map { $0.length > 0 ? NSAttributedString(attributedString: $0) : NSAttributedString(string: " ", attributes: Self.look) }
         let size = text?.boundingRect(with: CGSize(width: width, height: 1000), options: [.usesLineFragmentOrigin]).height ?? Self.lineHeight
-        // A capsule can make a line a little higher than it should be, and that is not another line.
-        return max(1, ((size - 4) / Self.lineHeight).rounded(.up)) * Self.lineHeight
+        let lines = max(1, ((size - 1) / Self.fullLineHeight).rounded(.up))
+        return (lines * Self.fullLineHeight).rounded(.up)
     }
 
     /// Puts a part where the cursor is, or at the end if there never was one.
-    fileprivate func add(_ token: NameToken) {
+    func add(_ token: NameToken) {
         guard tokens.contains(token), let textStorage else { return }
         let range = hasCursor ? selectedRange() : NSRange(location: textStorage.length, length: 0)
         guard shouldChangeText(in: range, replacementString: "\u{FFFC}") else { return }
@@ -383,8 +387,9 @@ final class PatternTextView: NSTextView {
     }
 
     private var lengthBefore = 0
+    private var inserted: String?
     override func shouldChangeText(in range: NSRange, replacementString: String?) -> Bool {
-        if !isTidying { lengthBefore = textStorage?.length ?? 0 }
+        if !isTidying { (lengthBefore, inserted) = (textStorage?.length ?? 0, replacementString) }
         return super.shouldChangeText(in: range, replacementString: replacementString)
     }
 

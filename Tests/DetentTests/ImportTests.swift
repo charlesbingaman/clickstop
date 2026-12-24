@@ -149,6 +149,30 @@ import Testing
         #expect(files() == all)
     }
 
+    /// The JPEGs were copied while shooting, and the RAWs stayed on the card.
+    @Test func aRawJoinsTheShootOfItsJPEG() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8, kinds: ["CR3", "JPG"])))
+        let look = root.appendingPathComponent("2026.12.23 Pears/Look 1", isDirectory: true)
+        try FileManager.default.createDirectory(at: look, withIntermediateDirectories: true)
+        for (index, shot) in importer.shoots[0].shots.prefix(2).enumerated() {
+            let copy = look.appendingPathComponent("2026.12.23_Pears_000\(index + 1).JPG")
+            try Data([1]).write(to: copy)
+            for file in shot.files {
+                if file.name.hasSuffix("JPG") { importer.remember(file.object, copy: copy) } else { importer.staysOnCard(file.object) }
+            }
+        }
+        #expect(importer.rawsOnCard(of: importer.shoots[0]) == 2 && importer.leftOnCard.count == 2)
+        #expect(importer.unlistedRaws == 0, "They are in the list already")
+        #expect(importer.destinations.map(\.title) == ["2026.12.23 Pears", "2026.12.23 Morning"] && importer.destinations.map(\.count) == [2, 1])
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(files() == ["2026.12.23 Morning/2026.12.23_Morning_0003.CR3", "2026.12.23 Morning/2026.12.23_Morning_0003.JPG"]
+            + ["0001.CR3", "0001.JPG", "0002.CR3", "0002.JPG"].map { "2026.12.23 Pears/Look 1/2026.12.23_Pears_" + $0 })
+        #expect(importer.summary?.folders.map(\.lastPathComponent).sorted() == ["2026.12.23 Morning", "2026.12.23 Pears"])
+        #expect(importer.leftOnCard.isEmpty)
+    }
+
     @Test func goesOnAfterAStop() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let camera = await camera(Self.photos(20, from: 8, kinds: ["CR3", "JPG"]))

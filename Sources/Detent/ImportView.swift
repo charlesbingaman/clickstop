@@ -546,15 +546,15 @@ private struct ImportPlan: View {
                     Text((importer.options.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
                         .help(importer.options.root.path)
                 }
-                ForEach(importer.chosenShoots) { shoot in
+                let folders = importer.destinations
+                ForEach(folders, id: \.folder) { folder in
                     LabeledContent {
-                        Text(importer.count(in: shoot).formatted()).monospacedDigit()
+                        Text(folder.count.formatted()).monospacedDigit()
                     } label: {
-                        let title = importer.target(of: shoot).folderTitle
-                        Label(title, systemImage: "folder").lineLimit(1).truncationMode(.middle).help(title)
+                        Label(folder.title, systemImage: "folder").lineLimit(1).truncationMode(.middle).help(folder.title)
                     }
                 }
-                if importer.chosenShoots.isEmpty { Text("Select a shoot to see its folder.").foregroundStyle(.secondary) }
+                if folders.isEmpty { Text("Select a shoot to see its folder.").foregroundStyle(.secondary) }
                 if importer.isDiskTooFull, importer.chosenCount > 0 {
                     warning("There is not enough room on this disk. Choose another folder or fewer shoots.")
                 }
@@ -876,8 +876,8 @@ struct ImportButton: View {
 
     var body: some View {
         let isCopying = importer.phase == .copying
-        let waiting = isCopying ? importer.progress.allFiles - importer.progress.files : importer.suggestedCount + importer.leftOnCard.count
-        let raws = importer.leftOnCard.count
+        let waiting = isCopying ? importer.progress.allFiles - importer.progress.files : importer.suggestedCount + importer.unlistedRaws
+        let raws = importer.unlistedRaws
         let left = importer.progress.secondsLeft.map { ". " + ClockText.wait($0) } ?? ""
         let symbol = importer.needsLook ? "exclamationmark.triangle" : "square.and.arrow.down"
         let button = Button("Import Photos", systemImage: symbol) { importer.isOpen = true }

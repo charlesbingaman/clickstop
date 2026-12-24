@@ -117,7 +117,6 @@ final class ShootingModel: ObservableObject {
     private var work: [Task<Void, Never>] = []
     private var shutterTimes: [ContinuousClock.Instant] = []
     private var hasStarted = false
-    /// Photos the camera has announced that are not on the Mac yet. They outlive a lost connection.
     /// Whether the RAW of a RAW and JPEG pair stays on the memory card.
     @Published var copiesOnlyJPEG = Storage.defaults.bool(forKey: "copiesOnlyJPEG") {
         didSet {
@@ -126,6 +125,9 @@ final class ShootingModel: ObservableObject {
         }
     }
     private var rawHold = RawHold<WaitingPhoto>()
+    /// How often the connection was lost. After that, the camera is asked whether it still knows a file.
+    private var losses = 0
+    /// Photos the camera has announced that are not on the Mac yet. They outlive a lost connection.
     private var toCopy: [WaitingPhoto] = [] {
         didSet {
             let count = toCopy.count { $0.isCollected }
@@ -479,7 +481,7 @@ final class ShootingModel: ObservableObject {
     private func collectMissed(from card: [CardFile]) {
         guard let since = lostAt, let session, lost?.camera == cameraName else { return }
         lostAt = nil
-        let waiting = Set(toCopy.map(\.object.fileName))
+        let waiting = Set((toCopy + rawHold.items).map(\.object.fileName))
         let missed = MissedPhotos.find(on: card, shot: shotNames, lostAt: since) { waiting.contains($0.name) || importer.isKnown($0) }
         guard !missed.isEmpty else { return }
         // After a long break they may belong to another shoot, and that is for the photographer to say.
@@ -515,7 +517,11 @@ final class ShootingModel: ObservableObject {
 
     private func copyHeld(_ raws: [WaitingPhoto]) {
         guard !raws.isEmpty else { return }
-        toCopy += raws
+        toCopy += raws.map { raw in
+            var raw = raw
+            raw.isFromLostConnection = losses > 0
+            return raw
+        }
         if let session { copyWaiting(from: session) }
     }
 
@@ -1216,7 +1222,8 @@ final class ShootingModel: ObservableObject {
     private func forget(_ session: any RemoteCamera, _ message: String) async {
         let camera = cameraName
         lastFrame = frame ?? lastFrame
-        toCopy += rawHold.releaseAll()
+        // A RAW that waits for its JPEG goes on waiting: both come back together.
+        losses += 1
         for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
         reset(message + waitingNote)
         guard let camera else { return }

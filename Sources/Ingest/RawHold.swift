@@ -10,6 +10,7 @@ public struct RawHold<Item> {
     public init() {}
 
     public var isEmpty: Bool { held.isEmpty }
+    public var items: [Item] { held.map(\.item) }
 
     public static func isRaw(_ fileName: String) -> Bool { ["CR3", "CR2", "CRW"].contains((fileName as NSString).pathExtension.uppercased()) }
 
