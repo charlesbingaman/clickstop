@@ -4,6 +4,7 @@ import Foundation
 /// them, as Adobe's programs do, so the photo itself is never changed.
 public struct PhotoNotes: Codable, Equatable, Sendable {
     public var creator = ""
+    /// Empty for the usual line, which is made from the name and the year.
     public var copyright = ""
     /// May contain {shoot}, {set} and {year}.
     public var caption = ""
@@ -24,6 +25,36 @@ public struct PhotoNotes: Codable, Equatable, Sendable {
         return keywords.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 
+    /// The usual line, such as "© 2026 A Name". Empty without a name.
+    public static func copyrightLine(creator: String, year: String) -> String {
+        let name = creator.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "" : "© \(year) \(name)"
+    }
+
+    /// Whether the line is the usual one, for any year. It then keeps up with the name and the year.
+    private var hasUsualCopyright: Bool {
+        let line = copyright.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return true }
+        let parts = line.split(separator: " ", omittingEmptySubsequences: true)
+        guard parts.count > 1 else { return false }
+        let year = String(parts[1])
+        guard year == "{year}" || (year.count == 4 && year.allSatisfy(\.isNumber)) else { return false }
+        return line == Self.copyrightLine(creator: creator, year: year)
+    }
+
+    /// The part that stays the same from one shoot to the next: the photographer and the copyright. Nil without either.
+    public var credit: PhotoNotes? {
+        let new = PhotoNotes(creator: creator.trimmingCharacters(in: .whitespacesAndNewlines),
+                             copyright: hasUsualCopyright ? "" : copyright.trimmingCharacters(in: .whitespacesAndNewlines))
+        return new.isEmpty ? nil : new
+    }
+
+    /// The same caption and keywords with another photographer and copyright. Nil when nothing is left.
+    public func credited(to credit: PhotoNotes?) -> PhotoNotes? {
+        let new = PhotoNotes(creator: credit?.creator ?? "", copyright: credit?.copyright ?? "", caption: caption, keywords: keywords)
+        return new.isEmpty ? nil : new
+    }
+
     /// With the names of the shoot put in, and on one line each.
     public func filled(for shoot: Shoot) -> PhotoNotes {
         func fill(_ text: String) -> String {
@@ -31,7 +62,9 @@ public struct PhotoNotes: Codable, Equatable, Sendable {
                 .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
                 .components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         }
-        return PhotoNotes(creator: fill(creator), copyright: fill(copyright), caption: fill(caption), keywords: fill(keywords))
+        let creator = fill(creator), typed = fill(copyright)
+        let copyright = typed.isEmpty ? Self.copyrightLine(creator: creator, year: String(shoot.day.prefix(4))) : typed
+        return PhotoNotes(creator: creator, copyright: copyright, caption: fill(caption), keywords: fill(keywords))
     }
 
     // MARK: Beside a RAW

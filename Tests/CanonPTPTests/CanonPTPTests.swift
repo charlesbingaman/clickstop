@@ -67,6 +67,8 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
     @Test func values() {
         func name(_ code: UInt32, _ property: CanonProperty) -> String { CanonValue.value(code, of: property).name }
         #expect(name(0x70, .shutterSpeed) == "1/125")
+        #expect([3, 0, 2].map { name($0, .shutterType) } == ["Electronic", "Elec. 1st Curtain", "Mechanical"] && name(1, .shutterType) == "Type 1")
+        #expect(CanonValue.isNamed(2, of: .shutterType) && !CanonValue.isNamed(1, of: .shutterType) && CanonValue.isNamed(0x10303, of: .autoLighting))
         #expect(CanonValue.value(0x70, of: .shutterSpeed).amount == 1.0 / 125)
         #expect(CanonValue.value(0x38, of: .shutterSpeed) == SettingValue("1\""))
         #expect(CanonValue.value(0x35, of: .shutterSpeed).amount == 1.3)

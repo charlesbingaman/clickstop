@@ -38,7 +38,7 @@ struct NewShootView: View {
                     .help(shoots.current == nil ? "Photos go to a folder for today, named by the date and the camera's number." : "")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Start Shooting") { model.startShoot(named) }.buttonStyle(.borderedProminent)
+                Button("Start Shooting", action: start).buttonStyle(.borderedProminent)
             }
         }
         .onAppear { isNaming = true }
@@ -64,7 +64,7 @@ struct NewShootView: View {
                 }
             }
             Section { PhotoNotesFields(notes: $draft.notes, isInForm: true) } header: { Text("Photo Info") } footer: {
-                Text("Written beside RAW files, and into Lightroom for every photo. A JPEG without Lightroom gets none. {shoot}, {set} and {year} are filled in.")
+                Text("The photographer and copyright stay for every shoot until you change them. They are written beside RAW files, and into Lightroom for every photo. A JPEG without Lightroom gets none. {shoot}, {set} and {year} are filled in.")
                     .formFooter()
             }
             Section("Lightroom Classic") {
@@ -92,6 +92,11 @@ struct NewShootView: View {
         var shoot = draft
         shoot.nameFolder(by: shoots.naming, began: began, camera: model.cameraName)
         return shoot
+    }
+
+    private func start() {
+        shoots.keepCredit(of: draft.notes)
+        model.startShoot(named)
     }
 
     private func chooseRoot() {
@@ -192,11 +197,18 @@ private struct HintField: View {
 /// What is written into every photo of the shoot.
 struct PhotoNotesFields: View {
     @Binding var notes: PhotoNotes?
+    /// For the copyright line that is made from the name.
+    var year = String(Shoot.day(of: Date()).prefix(4))
     var isInForm = false
+
+    private var usualCopyright: String {
+        let line = PhotoNotes.copyrightLine(creator: notes?.creator ?? "", year: year)
+        return line.isEmpty ? "Made from name and year" : line
+    }
 
     var body: some View {
         field("Photographer", \.creator, "Name")
-        field("Copyright", \.copyright, "© {year} Name")
+        field("Copyright", \.copyright, usualCopyright)
         field("Caption", \.caption, "Optional: {set} for {shoot}")
         field("Keywords", \.keywords, "Optional: fruit, still life")
     }
@@ -244,10 +256,12 @@ struct ShootMenu: View {
                 Divider()
                 DisclosureGroup("Photo Info", isExpanded: $showsNotes) {
                     VStack(spacing: 8) {
-                        PhotoNotesFields(notes: Binding(get: { shoots.current?.notes }, set: { new in shoots.change { $0.notes = new } }))
+                        PhotoNotesFields(notes: Binding(get: { shoots.current?.notes }, set: { shoots.describe($0) }), year: String(shoots.current?.day.prefix(4) ?? ""))
                             .textFieldStyle(.roundedBorder)
                     }
                     .padding(.top, 8)
+                    // Otherwise the group cuts off the lower edge of the last field.
+                    .padding(.bottom, 2)
                 }
                 .help("Copyright, caption and keywords for the next photos")
                 Divider()

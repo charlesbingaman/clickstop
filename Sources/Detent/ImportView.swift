@@ -603,7 +603,7 @@ private struct ImportPlan: View {
                 if importer.source?.kind == .card { Toggle("Eject the card when everything is copied", isOn: $importer.ejects) }
             }
             .disabled(isCopying)
-            Section("Photo Info") { PhotoNotesFields(notes: $importer.options.notes) }
+            Section("Photo Info") { PhotoNotesFields(notes: Binding(get: { importer.options.notes }, set: { importer.describe($0) }), year: importer.year) }
                 .disabled(isCopying)
         }
         .formStyle(.grouped)
