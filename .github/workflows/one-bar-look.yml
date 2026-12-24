@@ -1,0 +1,32 @@
+name: One bar, seen once
+on:
+  push:
+    branches: [one-bar-look]
+permissions:
+  contents: write
+concurrency:
+  group: one-bar-look
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p shots
+          set -o pipefail
+          scripts/make-app.sh 2>&1 | tee /tmp/build.txt | grep -E "error|warning: var|Built|Compiling|Build" || true
+          grep -E "error:|warning:" /tmp/build.txt | sort -u > shots/build.txt || true
+          tail -15 /tmp/build.txt >> shots/build.txt
+          test -d dist/Clickstop.app
+      - name: Look
+        run: |
+          defaults write com.apple.dock autohide -bool true; killall Dock
+          check/look.sh shots live cull card
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir out && cp -R shots out/ && cd out && git init -q -b one-bar-pictures && git add -A
+          git -c user.name=look -c user.email=look@localhost commit -qm "Pictures, to be deleted"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" one-bar-pictures
