@@ -120,7 +120,7 @@ final class VoiceControl: ObservableObject {
             await microphones.look()
             let reader = SpeechReader(names: [choices.ownName])
             do {
-                let (speech, words) = try await reader.open { [weak self] share in if self?.run == mine { self?.state = .fetching(share) } }
+                let (speech, words) = try await reader.open { share in if self.run == mine { self.state = .fetching(share) } }
                 guard run == mine, !Task.isCancelled else { return await reader.close() }
                 self.speech = speech
                 didTryAgain = false
@@ -200,14 +200,22 @@ final class VoiceControl: ObservableObject {
     /// Looks twice a second whether sound and words still come.
     private func watch() {
         watching = Task {
+            var looked = Self.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled, state == .listening else { return }
+                // If the app itself was held up, the sound of that time is still on its way here.
+                let isLate = Self.now - looked > 1.5
+                looked = Self.now
+                if isLate { continue }
                 let found = ears.trouble(at: Self.now)
                 if found == nil, Self.now - connected > 20 { didTryAgain = false }
                 if found == .nothing {
                     meter.show(0)
-                    if !didTryAgain { lose("No sound came from it.", connection) }
+                    if !didTryAgain {
+                        lose("No sound came from it.", connection)
+                        continue
+                    }
                 }
                 guard found != trouble else { continue }
                 trouble = found
@@ -521,7 +529,8 @@ private final class SpeechReader {
         let words = AsyncThrowingStream<(String, Bool), any Error> { words in
             let reading = Task {
                 do {
-                    for try await result in transcriber.results { words.yield((String(result.text.characters), result.isFinal)) }
+                    // Every sentence after the first begins with a space.
+                    for try await result in transcriber.results { words.yield((String(result.text.characters).trimmingCharacters(in: .whitespaces), result.isFinal)) }
                     words.finish()
                 } catch {
                     words.finish(throwing: error)
