@@ -235,7 +235,7 @@ private final class PageConnection: @unchecked Sendable {
             switch PageRequest.read(received) {
             case .incomplete: if isComplete || error != nil { connection.cancel() } else { read() }
             case .bad: send(.bad)
-            case .whole(let request): Task { [self] in send(await server.answer(request)) }
+            case .whole(let request): Task { self.send(await self.server.answer(request)) }
             }
         }
     }
