@@ -60,8 +60,8 @@ struct ToolRail: View {
     var body: some View {
         VStack(spacing: 2) {
             button(model.zoomTool)
-            button(settings.exposureTools[3])
-            GridRailButton(settings: settings, isPhoto: false)
+            button(settings.exposureTools[3]).tourSpot(.histogram)
+            GridRailButton(settings: settings, isPhoto: false).tourSpot(.grid)
             button(settings.exposureTools[0])
             button(settings.exposureTools[4])
         }

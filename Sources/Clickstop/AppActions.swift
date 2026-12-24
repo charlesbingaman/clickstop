@@ -152,6 +152,9 @@ struct AppActions {
         case .nightMode: return { settings.night.isOn.toggle() }
         case .help: return { openWindow(id: "shortcuts") }
         case .activityLog: return { openWindow(id: "activity") }
+        case .manual: return { settings.help.show(settings.help.page) }
+        case .tour: return { settings.help.show(.start) }
+        case .practiceKeys: return { settings.help.show(.practice) }
 
         default: return nil
         }

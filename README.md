@@ -267,6 +267,17 @@ its own.
 - **Contrast**, **color** and **Liquid Glass** each have a control. The Mac's own Increase Contrast and Reduce
   Transparency count more than what is chosen here.
 
+## Help
+
+**The manual** is in the app, under Help > Clickstop Help (Shift-Command-?), and here as [docs/manual.md](docs/manual.md):
+58 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
+
+- **Guided Tour** walks through the real screen, with a ring around the control it talks about, and goes on by itself when
+  a step is done. It fits what you mostly do: products, food, portraits, groups, artwork, or importing and choosing.
+  It can be started again at any time, from any chapter, in your own window or in a practice copy with a simulated camera
+  and photos, which leaves nothing behind.
+- **Practice Shortcuts** names a command and waits for its key. Keys that were missed come back first next time.
+
 ## Keys
 
 These are the keys that the app comes with. Settings > Shortcuts finds them by name or by key and changes them:
@@ -442,6 +453,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Second display for the client | ⇧⌘D |
 | Night Mode | ⌥⌘N |
 | List of keyboard shortcuts | ? |
+| Clickstop Help | ⇧⌘/ |
 | Settings | ⌘, (always) |
 
 <!-- end of keys -->
@@ -458,6 +470,8 @@ Drag the bars between panels to resize them, and double-click a bar to reset it.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
 - `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
+- `Sources/Manual`: the pages of the manual, the steps of the tour and the shortcut practice, written with commands instead
+  of keys. A test fails when a command is not explained anywhere. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
