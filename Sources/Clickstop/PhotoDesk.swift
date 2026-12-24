@@ -246,11 +246,11 @@ final class PhotoDesk: ObservableObject {
     /// Turns the photo on screen. Its file stays as it is.
     func turn(by degrees: Int) {
         guard let current else { return }
-        guard !isOnCard else { return say("Import the photo first, then you can turn it", canUndo: false) }
+        guard !isOnCard else { return say("Import the photo first, then you can rotate it", canUndo: false) }
         guard marks.turn([current.id], by: degrees) else { return }
         // Up close, the same spot stays in the middle.
         if zoom.isZoomed { zoom.look(at: LiveTurn.none.turned(by: degrees).shown(zoom.center)) }
-        say(degrees < 0 ? "Turned left" : "Turned right")
+        say(degrees < 0 ? "Rotated left" : "Rotated right")
     }
 
     func next(_ offset: Int) {

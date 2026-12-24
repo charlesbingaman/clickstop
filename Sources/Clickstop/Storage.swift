@@ -16,7 +16,11 @@ enum Storage {
     static let folder = isTryout || isTest ? demo : ownPlace(.applicationSupportDirectory)
     /// May be deleted at any time.
     static let caches = isTryout || isTest ? demo : ownPlace(.cachesDirectory)
-    static let defaults = isTryout ? UserDefaults(suiteName: "app.opentether.tryout") ?? .standard : .standard
+    static let defaults: UserDefaults = {
+        guard isTryout || isTest, let own = UserDefaults(suiteName: isTest ? "app.opentether.tests" : "app.opentether.tryout") else { return .standard }
+        if isTest { own.removePersistentDomain(forName: "app.opentether.tests") }
+        return own
+    }()
     /// Holds the shoots.
     static let photos: URL = {
         if isTryout || isTest { return library ?? demo.appendingPathComponent("Photos", isDirectory: true) }

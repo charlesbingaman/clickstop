@@ -20,8 +20,6 @@ struct MarkEditor: View {
     @ViewState private var latest: [MarkSet] = []
     @ViewState private var showsInspector = true
 
-    /// Keys that no other control uses, on the shooting screen or while culling.
-    private static let freeKeys = ["R", "B", "[", "]", "\\", "-", "="]
     static let symbols = ["star", "tag", "flag", "bolt", "person.2", "heart", "checkmark.seal", "eye", "square.stack.3d.down.right",
                           "circle.grid.2x2", "square.grid.2x2", "hand.thumbsup", "hand.thumbsdown", "bookmark", "paintpalette", "tray.full",
                           "star.leadinghalf.filled", "xmark", "checkmark", "questionmark", "photo.stack", "sparkles", "person", "camera", "crown", "scissors",
@@ -80,7 +78,7 @@ struct MarkEditor: View {
         .navigationTitle("Marking Buttons")
         .navigationSubtitle(set.wrappedValue.name)
         .toolbar { toolbar }
-        .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
+        .inspector(isPresented: $showsInspector) { inspector.matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
         .onAppear {
             (before, latest) = (sets, sets)
             listen()
@@ -158,7 +156,7 @@ struct MarkEditor: View {
                 Button("Reset to the First Two") { change("Reset Marking Buttons") { $0 = MarkSet.standard }; settings.editedMarkSet = 0 }
             }
             Button(showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { showsInspector.toggle() }.help("What the chosen zone does")
-            Button("Done", action: close).buttonStyle(.borderedProminent).help("Back to the photos (Esc)")
+            Button(action: close) { Text("Done").toolbarWords() }.prominentInToolbar().help("Back to the photos (Esc)")
         }
     }
 
@@ -210,9 +208,9 @@ struct MarkEditor: View {
     }
 
     private func freeKey(for wanted: String, except index: Int? = nil) -> String {
-        let taken = Set(sets.enumerated().filter { $0.offset != index }.map(\.element.key))
         // A file from somewhere else may ask for a key that does something else here.
-        return ((Self.freeKeys.contains(wanted) ? [wanted] : []) + Self.freeKeys).first { !taken.contains($0) } ?? wanted
+        let free = settings.freeMarkingKeys(for: index)
+        return free.contains(wanted) ? wanted : free.first ?? wanted
     }
 
     private func insert(_ ready: MarkSet) {
@@ -286,8 +284,7 @@ struct MarkEditor: View {
                 TextField("Name", text: set.name).id("name \(index)")
                 LabeledContent("Icon") { SymbolButton(current: set.wrappedValue.symbol, hasAutomatic: false) { if let new = $0 { set.wrappedValue.symbol = new } } }
                 Picker("Key", selection: set.key) {
-                    let taken = Set(sets.enumerated().filter { $0.offset != index }.map(\.element.key))
-                    ForEach(([set.wrappedValue.key] + Self.freeKeys).reduced().filter { !taken.contains($0) }, id: \.self) { Text($0).tag($0) }
+                    ForEach(([set.wrappedValue.key] + settings.freeMarkingKeys(for: index)).reduced(), id: \.self) { Text($0).tag($0) }
                 }
                 ForEach(MarkLook.Place.allCases, id: \.self) { place in
                     Toggle(place == .shooting ? "Show while shooting" : "Show while culling", isOn: Binding(

@@ -81,6 +81,14 @@ import Testing
         #expect(SpokenCommand.order(in: "Hey Lens, shoot", after: "hey lens") == "shoot")
     }
 
+    /// How the Mac may write the name down.
+    @Test func forgivesTheNameOneLetter() {
+        for heard in ["Cameras, next set", "Kamera next set", "camera's next set", "Camra, next set", "Hey Camara next set"] { #expect(SpokenCommand.order(in: heard, after: "Camera") == "next set", "\(heard)") }
+        for heard in ["Cam next set", "Pamela next set", "Cameraman next set", "came next set"] { #expect(SpokenCommand.order(in: heard, after: "Camera") == nil, "\(heard)") }
+        // A short name has too many neighbors.
+        #expect(SpokenCommand.order(in: "Ben, next set", after: "Ken") == nil)
+    }
+
     @Test func saysWhatItDid() {
         #expect(SpokenCommand.stops(.aperture, -2).words == "Aperture 2 stops darker")
         #expect(SpokenCommand.change(.aperture, "5.6").words == "Aperture f/5.6")

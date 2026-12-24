@@ -133,6 +133,7 @@ import Testing
         #expect(ControlRow(width: 1488, dials: 3, tiles: 6).shown == 6)
         #expect(ControlRow(width: 1076, dials: 3, tiles: 6).shown == 6)
         #expect(ControlRow(width: 1488, dials: 5, tiles: 9).shown == 9)
+        #expect(ControlRow(width: 1076, dials: 4, tiles: 6).shown == 6, "The standard set in the smallest window")
     }
 
     @Test func aLowColumnKeepsItsDials() {
@@ -143,7 +144,7 @@ import Testing
 
     @Test(arguments: [1076.0, 1100, 1280, 1488, 1728], 0...5)
     func neverSqueezesADial(width: Double, dials: Int) {
-        for tiles in 1...9 {
+        for tiles in 1...CameraSetting.forTiles.count {
             let row = ControlRow(width: width, dials: dials, tiles: tiles)
             #expect(row.shown == tiles || row.shown == row.columns * 2 - 1)
             #expect(width - row.shutter - row.tiles - Double(dials + 1) * Theme.gap >= Double(dials) * 112)

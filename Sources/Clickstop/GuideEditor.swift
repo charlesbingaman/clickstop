@@ -130,6 +130,8 @@ struct GuideDrawing: View {
     let lines: [GuideLine]
     var selected: UUID?
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         Canvas { context, size in
             for line in lines {
@@ -139,7 +141,7 @@ struct GuideDrawing: View {
                 path.addLine(to: end)
                 // A dark edge keeps a white line visible on a white wall.
                 context.stroke(path, with: .color(.black.opacity(0.35)), lineWidth: line.id == selected ? 4 : 2.5)
-                context.stroke(path, with: .color(line.id == selected ? Theme.accent : .white.opacity(0.7)),
+                context.stroke(path, with: .color(line.id == selected ? looked[.accent] : .white.opacity(0.7)),
                                lineWidth: line.id == selected ? 2 : 1)
             }
         }
@@ -171,7 +173,7 @@ struct GuideBar: View {
                     turnButton("minus", by: -0.1)
                     Text(String(format: "%.1f°", line.angle(in: settings.pictureSize)))
                         .monospacedDigit().frame(width: 54)
-                        .help("Scroll over the picture to turn the line.")
+                        .help("Scroll over the picture to rotate the line.")
                     turnButton("plus", by: 0.1)
                 }
             }
@@ -190,6 +192,6 @@ struct GuideBar: View {
             Image(systemName: symbol).frame(width: 36, height: 44).contentShape(Rectangle())
         }
         .buttonRepeatBehavior(.enabled)
-        .accessibilityLabel(degrees > 0 ? "Turn left a little" : "Turn right a little")
+        .accessibilityLabel(degrees > 0 ? "Rotate left a little" : "Rotate right a little")
     }
 }

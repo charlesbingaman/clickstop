@@ -104,13 +104,13 @@ struct CopyStatus: View {
 
     var body: some View {
         if let progress = copier.progress {
-            strip {
+            StatusStrip {
                 ProgressView(value: Double(progress.done), total: Double(progress.all)).frame(width: 120)
                 Text("Copying \(min(progress.done + 1, progress.all)) of \(progress.all)").monospacedDigit()
                 Button("Stop") { Task { await copier.stop() } }.buttonStyle(.borderless)
             }
         } else if let result = copier.result {
-            strip {
+            StatusStrip {
                 Image(systemName: result.failed.isEmpty ? "checkmark.circle" : "exclamationmark.triangle")
                 Text(result.summary).help(result.failed.joined(separator: ", "))
                 if !result.newest.isEmpty {
@@ -120,9 +120,14 @@ struct CopyStatus: View {
             }
         }
     }
+}
 
-    private func strip(@ViewBuilder _ content: () -> some View) -> some View {
-        HStack(spacing: 12, content: content)
+/// A line over the lower edge of the photos that says how something goes.
+struct StatusStrip<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 12) { content }
             .font(Theme.text(13))
             .padding(.horizontal, 16).frame(height: 44)
             .floatingGlass(in: Capsule())

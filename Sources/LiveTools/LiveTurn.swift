@@ -8,9 +8,9 @@ public enum LiveTurn: Int, Codable, CaseIterable, Sendable {
     public var name: String {
         switch self {
         case .none: "As the Camera Sends It"
-        case .right: "Turned Right"
+        case .right: "Rotated Right"
         case .half: "Upside Down"
-        case .left: "Turned Left"
+        case .left: "Rotated Left"
         }
     }
 
@@ -38,6 +38,8 @@ public enum LiveTurn: Int, Codable, CaseIterable, Sendable {
         let a = shown(CGPoint(x: area.minX, y: area.minY)), b = shown(CGPoint(x: area.maxX, y: area.maxY))
         return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
     }
+
+    public func sent(_ area: CGRect) -> CGRect { opposite.shown(area) }
 
     /// The same JPEG with a note that says how to turn it, which every browser follows.
     public func noted(in jpeg: Data) -> Data {

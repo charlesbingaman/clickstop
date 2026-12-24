@@ -2,6 +2,7 @@ import Cameras
 import Foundation
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 struct ScreenChoices: Codable, Equatable {
@@ -15,7 +16,10 @@ struct ScreenChoices: Codable, Equatable {
     /// Whether the picture overlay is on. The name is from when it could only be the last photo.
     var showsLastPhoto = false
     var picture = PictureOverlay()
-    var histogramHasColors = false
+    /// How the histogram is drawn and what it measures, for the live view and for photos.
+    var scopes = ScopeChoices()
+    /// Over the live view it is small until someone wants all the numbers.
+    var showsScopeDetails = false
     /// The exposure in words over the live view, for a screen that is seen from across the room.
     var showsExposure = false
     var histogramCorner = Corner.bottomLeft
@@ -85,7 +89,8 @@ struct ScreenChoices: Codable, Equatable {
         if overlays.isEmpty { readOldOverlays(from: decoder) } else { overlaySets = overlays }
         overlayIndex = min(max(read(.overlayIndex, 0), 0), overlaySets.count - 1)
         picture = read(.picture, picture)
-        histogramHasColors = read(.histogramHasColors, histogramHasColors)
+        scopes = read(.scopes, scopes)
+        showsScopeDetails = read(.showsScopeDetails, showsScopeDetails)
         showsExposure = read(.showsExposure, showsExposure)
         histogramCorner = read(.histogramCorner, histogramCorner)
         showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
@@ -101,6 +106,45 @@ struct ScreenChoices: Codable, Equatable {
         if !sets.isEmpty { markSets = Array(sets.prefix(MarkSet.most)) }
         cull = read(.cull, cull)
     }
+}
+
+/// How the mouse, the trackpad and the keys behave.
+struct Controls: Codable, Equatable {
+    /// How far two fingers go on the trackpad for one step.
+    enum Reach: String, Codable, CaseIterable {
+        case short = "Short", medium = "Medium", long = "Long"
+
+        var points: CGFloat { [.short: 12, .medium: 24, .long: 48][self]! }
+    }
+
+    static let pauses = 0.3...1.5
+
+    /// Whether scrolling over a dial changes it.
+    var scrolls = true
+    /// Whether scrolling up lowers the value.
+    var isReversed = false
+    var reach = Reach.medium
+    /// The longest time between the two keys of one shortcut, in seconds.
+    var pause = 0.8
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        scrolls = (try? saved.decodeIfPresent(Bool.self, forKey: .scrolls)) ?? scrolls
+        isReversed = (try? saved.decodeIfPresent(Bool.self, forKey: .isReversed)) ?? isReversed
+        reach = (try? saved.decodeIfPresent(Reach.self, forKey: .reach)) ?? reach
+        let pause = (try? saved.decodeIfPresent(Double.self, forKey: .pause)) ?? pause
+        self.pause = min(max(pause, Self.pauses.lowerBound), Self.pauses.upperBound)
+    }
+}
+
+extension MarkLook.Place {
+    var keyPlaces: Set<KeyPlace> { self == .shooting ? [.live, .photo] : [.culling, .card] }
+}
+
+extension MarkSet {
+    var keyPlaces: Set<KeyPlace> { look.places.reduce(into: []) { $0.formUnion($1.keyPlaces) } }
 }
 
 /// How the shooting screen is arranged, kept between launches.
@@ -124,12 +168,28 @@ final class ScreenSettings: ObservableObject {
         didSet { if let data = try? JSONEncoder().encode(setups) { defaults.set(data, forKey: Self.setupsKey) } }
     }
     private static let setupsKey = "setups"
+    /// Which keys do what.
+    @Published private(set) var keys: KeyMap {
+        didSet { if keys != oldValue, let data = try? JSONEncoder().encode(keys) { defaults.set(data, forKey: Self.keysKey) } }
+    }
+    private static let keysKey = "shortcuts"
+    @Published var controls: Controls {
+        didSet { if controls != oldValue, let data = try? JSONEncoder().encode(controls) { defaults.set(data, forKey: Self.controlsKey) } }
+    }
+    private static let controlsKey = "controls"
     @Published var isNamingSetup = false
+    /// Whether the choice of dials and buttons is open.
+    @Published var isChoosingControls = false
     @Published var isEditingLines = false
     /// The marking button that is being set up on a photo.
     @Published var editedMarkSet: Int?
     @Published var selectedLine: UUID?
+    /// Whether the next click on the picture places a measuring point.
+    @Published var isPlacingPoint = false
+    /// Where the histogram is over the live view, because scrolling there is for it.
+    let scopePlace = PlaceFinder.Place()
     let night = NightMode()
+    let looks = LookBook()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()
     /// How large the live view is drawn, for angles.
@@ -139,7 +199,52 @@ final class ScreenSettings: ObservableObject {
         choices = defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(ScreenChoices.self, from: $0) } ?? ScreenChoices()
         setups = defaults.data(forKey: Self.setupsKey).flatMap { try? JSONDecoder().decode([Setup].self, from: $0) } ?? []
+        keys = defaults.data(forKey: Self.keysKey).flatMap { try? JSONDecoder().decode(KeyMap.self, from: $0) } ?? KeyMap()
+        controls = defaults.data(forKey: Self.controlsKey).flatMap { try? JSONDecoder().decode(Controls.self, from: $0) } ?? Controls()
         picture.load(choices.picture)
+    }
+
+    // MARK: Keys
+
+    /// - Parameter undo: the manager of the window it was done in.
+    func changeKeys(_ name: String, undo: UndoManager?, _ body: (inout KeyMap) -> Void) {
+        let before = keys
+        body(&keys)
+        guard keys != before else { return }
+        undo?.registerUndo(withTarget: self) { settings in
+            MainActor.assumeIsolated { settings.changeKeys(name, undo: undo) { $0 = before } }
+        }
+        undo?.setActionName(name)
+    }
+
+    /// Gives a marking button or one of its zones a key, and takes it away from the commands that had it, as one step.
+    /// - Parameter new: what the other keys do from then on.
+    func changeMarkingKey(of index: Int, zone: Int?, to key: String, _ new: KeyMap, undo: UndoManager?) {
+        // When this is undone, the button may be gone.
+        guard choices.markSets.indices.contains(index), zone.map(choices.markSets[index].buttons.indices.contains) ?? true else { return }
+        let path: WritableKeyPath<MarkSet, String> = zone.map { \MarkSet.buttons[$0].key } ?? \MarkSet.key
+        let before = (key: choices.markSets[index][keyPath: path], keys: keys)
+        guard before.key != key || before.keys != new else { return }
+        choices.markSets[index][keyPath: path] = key
+        keys = new
+        undo?.registerUndo(withTarget: self) { settings in
+            MainActor.assumeIsolated { settings.changeMarkingKey(of: index, zone: zone, to: before.key, before.keys, undo: undo) }
+        }
+        undo?.setActionName("Change Key")
+    }
+
+    /// The keys of the marking buttons, with the places where each of them works.
+    /// - Parameter index: the button to leave out.
+    func markingKeys(except index: Int? = nil) -> [KeyMap.MarkingKey] {
+        choices.markSets.enumerated().filter { $0.offset != index }.map { KeyMap.MarkingKey(name: $0.element.name, key: $0.element.key, places: $0.element.keyPlaces) }
+    }
+
+    /// Keys that nothing else uses, on the shooting screen or while culling. The usual ones come first.
+    func freeMarkingKeys(for index: Int?) -> [String] {
+        let places: Set<KeyPlace> = MarkLook.Place.allCases.reduce(into: []) { $0.formUnion($1.keyPlaces) }
+        let taken = Set(markingKeys(except: index).map(\.key))
+        let all = ["R", "B", "[", "]", "-", "=", "\\", ";", "'"] + "ACDEFGHIJKLMNOPQSTUVWXYZ".map(String.init)
+        return all.filter { !taken.contains($0) && keys.conflicts(of: Shortcut(KeyStroke($0)), for: nil, in: places).isEmpty }
     }
 
     // MARK: Undo

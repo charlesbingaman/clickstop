@@ -13,14 +13,30 @@ import SwiftUI
 @MainActor
 final class LivePicture: ObservableObject {
     @Published fileprivate(set) var frame: CGImage?
-    fileprivate(set) var histogram = Histogram()
+    /// What is measured: for the drawing with every picture, and for the numbers a few times a second, so that they can be read.
+    let chart = ScopeFeed()
+    let numbers = ScopeFeed()
+    private var lastNumbers = ContinuousClock.now
     fileprivate(set) var focus: [FocusFrame] = []
+    /// Where the camera focuses, as parts of the picture on screen.
+    var focusAreas: [CGRect] { focus.filter { $0.state != .idle }.map(\.area) }
     /// The newest picture as the camera sent it, without assistants.
     fileprivate(set) var jpeg: Data?
     /// Where to measure the color, as fractions of the picture on screen.
     var probe: CGPoint?
     fileprivate(set) var patch: Patch?
     fileprivate(set) var count = 0
+
+    fileprivate func show(_ reading: ScopeReading?) {
+        guard let reading else {
+            if chart.reading != nil { (chart.reading, numbers.reading) = (nil, nil) }
+            return
+        }
+        chart.reading = reading
+        // At once where something else is measured now.
+        guard numbers.reading?.wish != reading.wish || ContinuousClock.now - lastNumbers > .milliseconds(250) else { return }
+        (numbers.reading, lastNumbers) = (reading, .now)
+    }
 
     /// The color at the probe once this many new pictures have come in, or nil if they do not.
     func patch(after frames: Int) async -> Patch? {
@@ -182,6 +198,8 @@ final class ShootingModel: ObservableObject {
     private var zoomMove: Task<Void, Never>?
     /// The assistants that are drawn into the live view.
     var tools = ImageTools()
+    /// What the histogram shows, or nil while no one sees it. Then nothing is measured.
+    var scopes: LiveScopes? { didSet { if scopes == nil { live.show(nil) } } }
     var usesAutofocus = true
     /// How far the live view is turned on screen. All places in this class count in the turned picture.
     var turn = LiveTurn.none {
@@ -494,31 +512,43 @@ final class ShootingModel: ObservableObject {
 
     private func watchLiveView(_ session: any RemoteCamera, since began: ContinuousClock.Instant) async {
         var previous: ContinuousClock.Instant?
+        /// Came while the one before was drawn.
+        var ahead: LiveFrame?
         var faults = 0
         while !Task.isCancelled {
             do {
                 if isLiveViewResting {
-                    previous = nil
+                    (previous, ahead) = (nil, nil)
                     try await Task.sleep(for: .milliseconds(100))
                     continue
                 }
-                guard let news = try await session.liveFrame() else {
+                var next = ahead
+                ahead = nil
+                if next == nil { next = try await session.liveFrame() }
+                guard let news = next else {
                     try await Task.sleep(for: .milliseconds(5))
                     continue
                 }
                 faults = 0
+                // The camera sends the next one while this one is measured and drawn. Photos on their way to the Mac go first.
+                let asks = !isCopying
+                async let coming = asks ? session.liveFrame() : nil
                 let probe = live.probe
                 let turn = turn
-                guard let shown = await Self.draw(news.jpeg, turn, with: tools, probe: probe) else { continue }
-                live.histogram = shown.1
-                live.patch = shown.2
+                guard let shown = await Self.draw(news.jpeg, turn, with: tools, zone: scopes?.choices.markedLevels, probe: probe, wish: scopeWish) else {
+                    ahead = try await coming
+                    continue
+                }
+                live.show(scopes == nil ? nil : shown.reading)
+                live.patch = shown.patch
                 live.count += 1
                 live.focus = turn == .none ? news.focus : news.focus.map { FocusFrame(area: turn.shown($0.area), state: $0.state) }
                 live.jpeg = news.jpeg
                 recorder.add(news.jpeg)
-                frame = shown.0
+                frame = shown.image
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
+                ahead = try await coming
             } catch {
                 if CameraError.isLinkLost(error) { return await recover(session, from: error) }
                 // A camera that shows a menu or records a movie can refuse for a while.
@@ -531,6 +561,17 @@ final class ShootingModel: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(faults < 10 ? 200 : 1000))
             }
         }
+    }
+
+    /// Areas and points are places in the whole picture. While it is magnified, all that is on screen is measured.
+    private var scopeWish: ScopeWish? {
+        guard var choices = scopes?.choices else { return nil }
+        if isZoomed {
+            choices.removePoints()
+            return ScopeWish(choices)
+        }
+        let size = live.frame.map { CGSize(width: $0.width, height: $0.height) } ?? CGSize(width: 3, height: 2)
+        return ScopeWish(choices, area: choices.area.part(of: size, crop: scopes?.crop, focus: live.focusAreas))
     }
 
     /// The cable carries either live view or photos, so importing goes faster without it. Behind the library it would only
@@ -1261,7 +1302,7 @@ final class ShootingModel: ObservableObject {
     /// Moves a setting along the list of values the camera offers.
     func step(_ setting: CameraSetting, by offset: Int) {
         let scale = camera.scale(of: setting)
-        guard let index = place(of: setting) else { return }
+        guard camera.canTurn(setting), let index = place(of: setting) else { return }
         let target = min(max(index + offset, 0), scale.count - 1)
         // On Auto, the first step locks a value even where the scale ends.
         if target != index || isAutomatic(setting) { set(setting, to: scale[target]) }
@@ -1416,6 +1457,7 @@ final class ShootingModel: ObservableObject {
         client.stopSharing()
         cancelWork()
         voice.stop()
+        await library.mover.stop()
         library.describer.save()
         awake.keep(for: .nothing)
         marks.tidy()
@@ -1561,8 +1603,9 @@ final class ShootingModel: ObservableObject {
 
     nonisolated private static func picture(of file: URL) async -> CGImage? { PhotoDecoder.picture(of: file, maxPixels: 1620) }
 
-    /// Unpacks a live view picture and draws the assistants into it.
-    nonisolated private static func draw(_ jpeg: Data, _ turn: LiveTurn, with tools: ImageTools, probe: CGPoint?) async -> (CGImage, Histogram, Patch?)? {
+    /// Unpacks a live view picture, measures it and draws the assistants into it.
+    nonisolated private static func draw(_ jpeg: Data, _ turn: LiveTurn, with tools: ImageTools, zone: ClosedRange<Int>?, probe: CGPoint?,
+                                         wish: ScopeWish?) async -> (image: CGImage, patch: Patch?, reading: ScopeReading?)? {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let context = canvas(width: turn.isSideways ? image.height : image.width,
@@ -1577,8 +1620,9 @@ final class ShootingModel: ObservableObject {
         let pixels = UnsafeMutableBufferPointer(start: memory.bindMemory(to: UInt8.self, capacity: count), count: count)
         // Measured before the assistants change the colors.
         let patch = probe.map { LiveImage.patch(at: ($0.x, $0.y), in: pixels, width: width, height: height) }
-        let histogram = LiveImage.apply(tools, to: pixels, width: width, height: height)
-        return context.makeImage().map { ($0, histogram, patch) }
+        let reading = wish.map { ScopeReading(of: PhotoPixels(rgba: UnsafePointer(pixels.baseAddress!), row: width * 4, width: width, height: height), $0) }
+        LiveImage.apply(tools, zone: zone, to: pixels, width: width, height: height)
+        return context.makeImage().map { ($0, patch, reading) }
     }
 
     /// Red, green, blue and an unused byte. Falls back to sRGB for a grayscale or unknown picture.

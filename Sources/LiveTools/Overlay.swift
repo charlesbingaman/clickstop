@@ -177,8 +177,8 @@ public struct Overlay: Codable, Equatable, Identifiable, Sendable {
                 (from, to) = (CGPoint(x: 0, y: 1), CGPoint(x: -1, y: 0))
                 rest = CGRect(x: area.minX, y: area.minY, width: area.width, height: area.height - side)
             }
-            for step in (points.isEmpty ? 0 : 1)...16 {
-                let angle = Double(step) / 16 * .pi / 2
+            for step in (points.isEmpty ? 0 : 1)...48 {
+                let angle = Double(step) / 48 * .pi / 2
                 points.append(CGPoint(x: (center.x + side * (cos(angle) * from.x + sin(angle) * to.x)) / phi,
                                       y: center.y + side * (cos(angle) * from.y + sin(angle) * to.y)))
             }
@@ -209,6 +209,26 @@ public struct OverlaySet: Codable, Equatable, Identifiable, Sendable {
         self.name = name
         self.overlays = overlays
         self.crop = crop
+    }
+
+    /// The designs that show.
+    public var shown: Set<Overlay.Kind> { Set(overlays.filter(\.isOn).map(\.kind)) }
+
+    /// Shows one design alone, in the look it had before. The others are only switched off.
+    /// - Parameter adds: puts it beside those that show, or takes it away again.
+    public mutating func show(_ kind: Overlay.Kind, adds: Bool = false) {
+        let isOn = !adds || !shown.contains(kind)
+        if !overlays.contains(where: { $0.kind == kind }) { overlays.append(Overlay(kind)) }
+        for index in overlays.indices {
+            if overlays[index].kind == kind { overlays[index].isOn = isOn } else if !adds { overlays[index].isOn = false }
+        }
+    }
+
+    /// The design after the one that shows. Lines of one's own only count if there are some.
+    public mutating func showNext() {
+        let all = Overlay.Kind.allCases.filter { kind in kind != .lines || overlays.contains { $0.kind == .lines && !$0.lines.isEmpty } }
+        let now = all.lastIndex(where: shown.contains) ?? all.count - 1
+        show(all[(now + 1) % all.count])
     }
 
     public func copy(named name: String) -> OverlaySet { OverlaySet(name, overlays.map { $0.copy() }, crop: crop) }

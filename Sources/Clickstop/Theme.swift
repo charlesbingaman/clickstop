@@ -1,30 +1,28 @@
 import AppKit
+import Looks
 import SwiftUI
 
 /// In the macOS 27 SDK `@State` is a macro whose plugin ships only with Xcode. Naming
 /// the type picks the property wrapper, so Apple's Command Line Tools are enough.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-/// The Clickstop look in one place: black first and one blue. Structure and behavior follow Apple's
+/// The Clickstop look in one place: one blue, and backgrounds that match. Structure and behavior follow Apple's
 /// Human Interface Guidelines, so controls are the system's own. The brand is in the color,
 /// the dials and the few large words.
 /// https://claude.ai/artifact/1X5Rg2gJdkb56zvCfsqhEw
+///
+/// The colors are worked out in `Tones` from what was chosen in Settings, for the part of the app that they are used in.
 enum Theme {
-    static let ground = color(0x101215, highContrast: 0x000000)
-    static let panel = color(0x1A1D22, highContrast: 0x101215)
-    static let raised = color(0x262A31)
-    static let line = color(0x7A828D, highContrast: 0xB4BAC2)
-    static let soft = color(0xA9B0B9, highContrast: 0xD3D7DB)
-    static let ink = color(0xF4F5F6, highContrast: 0xFFFFFF)
-    /// Marks where to read and what to press next, and nothing else.
-    static let accent = color(0x1A50FF, highContrast: 0x2F62FF)
-    static let onAccent = Color.white
-    static let alert = Color.orange
-    /// Behind the toolbar. The color that macOS itself puts there in full screen, so a window looks the same.
-    static let bar = color(0x1C1C1C)
-    /// Around the live view and photos, like the toolbar. Neutral, because a tinted surround changes how a photo's
-    /// color is judged. A choice of others follows in Settings.
-    static let photoGround = bar
+    static let ground = Tone(.ground), bar = Tone(.bar), panel = Tone(.panel), raised = Tone(.raised)
+    static let edge = Tone(.edge), line = Tone(.line), soft = Tone(.soft), ink = Tone(.ink)
+    /// The dot on a dial and the shutter, with a ring around them. It marks where to read and what to press next, and nothing else.
+    static let accent = Tone(.accent)
+    /// The same blue where there is no ring, light enough to stand out from any panel.
+    static let mark = Tone(.mark)
+    static let onAccent = Tone(.onAccent)
+    static let alert = Tone.alert
+    /// Around photos and around the live view: like the toolbar, unless something else was chosen.
+    static let photoGround = Tone(.aroundPhoto), onPhotoGround = Tone(.onAroundPhoto), liveGround = Tone(.aroundLive)
 
     static let gap: CGFloat = 12
     static let notch: CGFloat = 3
@@ -36,23 +34,41 @@ enum Theme {
 
     /// Barlow, for headings and the values on the dials.
     static func display(_ size: CGFloat) -> Font { .custom("BarlowSemiCondensed-SemiBold", fixedSize: size) }
+}
 
-    private static func color(_ hex: Int) -> Color {
-        Color(nsColor: solid(hex))
+/// A color by its role. Which color that is depends on where it is used, so it is only looked up when it is drawn.
+struct Tone: ShapeStyle {
+    private enum Source: Hashable, Sendable { case role(Tones.Role), alert, clear }
+
+    private let source: Source
+    private var strength = 1.0
+
+    init(_ role: Tones.Role) { source = .role(role) }
+    private init(_ source: Source) { self.source = source }
+
+    /// The Mac's own orange.
+    static let alert = Tone(Source.alert)
+    static let clear = Tone(Source.clear)
+
+    func opacity(_ part: Double) -> Tone {
+        var tone = self
+        tone.strength *= part
+        return tone
     }
 
-    /// Follows Increase Contrast in the Mac's accessibility settings.
-    private static func color(_ hex: Int, highContrast: Int) -> Color {
-        let normal = solid(hex), strong = solid(highContrast)
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
-            return match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua ? strong : normal
-        })
+    func resolve(in environment: EnvironmentValues) -> Color.Resolved {
+        var color = switch source {
+        case .role(let role): Color(environment.looked.tones[role]).resolve(in: environment)
+        case .alert: Color.orange.resolve(in: environment)
+        case .clear: Color.clear.resolve(in: environment)
+        }
+        color.opacity *= Float(strength)
+        return color
     }
+}
 
-    private static func solid(_ hex: Int) -> NSColor {
-        NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-    }
+extension Tone: View {
+    var body: some View { Rectangle().fill(self) }
 }
 
 /// The small label that shows which key does the same thing.
@@ -73,17 +89,85 @@ struct KeyCap: View {
 
 /// Glass is for controls that float over the picture, and for nothing else. Toolbars, sheets,
 /// popovers and menus bring their own. Before macOS 26 a standard material takes its place.
-/// A tint marks what is switched on, as a solid fill.
+/// How clear it is can be chosen in Settings > Appearance.
 extension View {
-    @ViewBuilder func floatingGlass<Outline: Shape>(in shape: Outline, tint: Color? = nil, isInteractive: Bool = false) -> some View {
-        if let tint {
+    /// - Parameter fill: Marks what is switched on, as a solid fill.
+    func floatingGlass<Outline: Shape>(in shape: Outline, fill: AnyShapeStyle? = nil, isInteractive: Bool = false) -> some View {
+        modifier(FloatingGlass(shape: shape, fill: fill, isInteractive: isInteractive))
+    }
+
+    /// Below words over a photo, which are read and not pressed.
+    func captionGround<Outline: Shape>(in shape: Outline) -> some View { modifier(CaptionGround(shape: shape)) }
+
+    /// A list or a form at the side of the window, which would otherwise be gray in every look. The boxes of a form
+    /// are a little darker than what they lie on, so it needs the brighter tone.
+    func matchedPane(_ tone: Tone = Theme.bar) -> some View { scrollContentBackground(.hidden).background(tone) }
+
+    /// A border where a panel would melt into the background: on black, and with strong contrast.
+    func edged(_ corner: CGFloat = Theme.panelCorner) -> some View { modifier(Edged(corner: corner)) }
+}
+
+private struct FloatingGlass<Outline: Shape>: ViewModifier {
+    let shape: Outline
+    let fill: AnyShapeStyle?
+    let isInteractive: Bool
+
+    @Environment(\.looked) private var looked
+
+    func body(content: Content) -> some View {
+        surface(content)
+            // Clear glass lies on a dark layer, so what is on it is light in every appearance.
+            .environment(\.colorScheme, looked.onGlass.isDark ? .dark : .light)
+            .environment(\.looked, looked.onGlass)
+    }
+
+    @ViewBuilder private func surface(_ content: Content) -> some View {
+        if let fill {
             // Glass dims its tint when another app is in front, and dark text would vanish on it.
-            background(tint, in: shape)
+            content.background(fill, in: shape)
+        } else if looked.glass == .solid {
+            content.background(Theme.panel, in: shape).overlay { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
         } else if #available(macOS 26, *) {
-            // A touch of black keeps white text readable over a white picture.
-            glassEffect(.regular.tint(.black.opacity(0.35)).interactive(isInteractive), in: shape)
+            content.glassEffect(glass.interactive(isInteractive), in: shape)
         } else {
-            background(.regularMaterial, in: shape)
+            content.background(.regularMaterial, in: shape)
+        }
+    }
+
+    @available(macOS 26, *) private var glass: Glass {
+        // A touch of black or white keeps the words readable over a picture of the same brightness. White takes more of it:
+        // over a dark photo the glass would be gray, and what is on it would look switched off.
+        let veil = looked.isDark ? Color.black.opacity(0.35) : .white.opacity(0.7)
+        switch looked.glass {
+        // Apple's advice for clear glass over bright pictures.
+        case .clear: return .clear.tint(.black.opacity(0.35))
+        case .tinted: return .regular.tint(Color(looked.tones[.ground]).opacity(0.75))
+        case .standard, .solid: return .regular.tint(veil)
+        }
+    }
+}
+
+private struct CaptionGround<Outline: Shape>: ViewModifier {
+    let shape: Outline
+    @Environment(\.looked) private var looked
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if looked.glass == .solid {
+            content.background(Theme.panel, in: shape)
+        } else {
+            // As bright as the glass beside it.
+            content.background(Theme.panel.opacity(looked.isDark ? 0 : 0.7), in: shape).background(.regularMaterial, in: shape)
+        }
+    }
+}
+
+private struct Edged: ViewModifier {
+    let corner: CGFloat
+    @Environment(\.looked) private var looked
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if looked.tones.hasEdges { RoundedRectangle(cornerRadius: corner).strokeBorder(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
         }
     }
 }
@@ -93,6 +177,21 @@ extension View {
     /// for symbols and leaves words 6 points. Belongs on the label, so that the whole capsule can be clicked.
     @ViewBuilder func toolbarWords() -> some View {
         if #available(macOS 26, *) { padding(.horizontal, 6) } else { self }
+    }
+}
+
+extension View {
+    /// The one button in a toolbar that goes on. Toolbars take over the window's text color, which is dark in the light appearance.
+    func prominentInToolbar() -> some View { modifier(ProminentInToolbar()) }
+}
+
+private struct ProminentInToolbar: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlActiveState) private var state
+
+    func body(content: Content) -> some View {
+        // The Mac takes the blue away while another app is in front.
+        content.buttonStyle(.borderedProminent).foregroundStyle(!isEnabled ? Theme.soft : state == .inactive ? Theme.ink : Theme.onAccent)
     }
 }
 
@@ -115,5 +214,12 @@ extension View {
     /// The remark below a group in a form, which would otherwise hang at the right edge.
     func formFooter() -> some View {
         foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
+    }
+}
+
+extension View {
+    /// A sheet keeps the app from quitting. This is for those that hold nothing that could be lost.
+    @ViewBuilder func allowsQuitting() -> some View {
+        if #available(macOS 15.4, *) { presentationPreventsAppTermination(false) } else { self }
     }
 }

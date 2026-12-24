@@ -1,6 +1,7 @@
 import AppKit
 import Cameras
 import LiveTools
+import Shortcuts
 import SwiftUI
 
 /// The shooting screen: live view in the middle, photos and camera controls around it.
@@ -32,8 +33,11 @@ struct ShootingView: View {
     @ViewState private var viewerPlace = PlaceFinder.Place()
     @ViewState private var controlsPlace = PlaceFinder.Place()
     private var viewerFrame: CGRect { viewerPlace.frame }
-    @ViewState private var markKeys = MarkKeys()
+    @ViewState private var reader = KeyReader()
+    /// The key that holds the shutter down for a burst.
+    @ViewState private var held: UInt16?
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.openWindow) private var openWindow
     /// A sheet that opens together with its window never gets the cursor, so the first one waits a moment.
     @ViewState private var hasWindow = false
 
@@ -68,16 +72,10 @@ struct ShootingView: View {
 
     private var layout: PanelLayout { settings.choices.layout }
 
-    /// In manual exposure the camera ignores compensation, so it makes room for the other dials. On Fv it is the main
-    /// control and stays, also while all three values are locked for a moment.
-    private var dials: [CameraSetting] {
-        var dials = settings.choices.dials.filter { !(model.camera.isManual && !isFlexible && $0 == .exposureCompensation) }
-        // The temperature appears while the white balance uses it.
-        if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin) { dials.append(.kelvin) }
-        // It is how the light is changed wherever the camera chooses, so it is there also when it was left out.
-        if ["P", "Tv", "Av", "Fv"].contains(model.value(of: .mode)?.name), !dials.contains(.exposureCompensation) { dials.append(.exposureCompensation) }
-        return dials
-    }
+    private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
+
+    /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
+    private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
 
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
@@ -101,7 +99,8 @@ struct ShootingView: View {
         // In steps, so that it does not draw everything anew for each point.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
         .background(Theme.ground)
-        .foregroundStyle(Theme.ink)
+        // The second is for quieter text. The Mac's own gray has too little contrast on a light tint.
+        .foregroundStyle(Theme.ink, Theme.soft)
         .background(WindowFinder {
             input.window = $0
             if let window = $0 { client.close(with: window) }
@@ -110,7 +109,7 @@ struct ShootingView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
@@ -123,6 +122,8 @@ struct ShootingView: View {
         }
         .onAppear {
             useUndo(undoManager)
+            let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
+            input.run = { actions.run($0) }
             desk.follow(settings.choices.cull)
             listen()
         }
@@ -134,9 +135,12 @@ struct ShootingView: View {
         .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
         .onChange(of: settings.choices.turn) { _, turn in model.turn = turn }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+        .dressed(settings.looks, in: library.isOpen || importer.isOpen ? .library : .shooting)
+        // Last, so that the toolbar and what it opens know them too.
+        .environment(\.keys, settings.keys)
     }
 
-    /// Overlays belong to the live view. The library and the marking editor bring inspectors of their own.
+    /// Grid lines belong to the live view. The library and the marking editor bring inspectors of their own.
     private var showsInspector: Binding<Bool> {
         let isHere = !importer.isOpen && !library.isOpen && settings.editedMarkSet == nil
         return Binding(get: { settings.showsInspector && isHere }, set: { if isHere { settings.showsInspector = $0 } })
@@ -156,7 +160,7 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "setups", placement: .primaryAction) {
             Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
-                .help("Bring back saved camera settings, overlays, layout and how files are kept")
+                .help("Bring back saved camera settings, grid lines, layout and how files are kept")
         }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
@@ -172,14 +176,14 @@ struct ShootingView: View {
             Button("Camera Settings", systemImage: "camera.aperture") { model.showsCameraSettings.toggle() }
                 // This symbol is partly see-through on its own, and would look switched off beside the others.
                 .symbolRenderingMode(.monochrome)
-                .help("RAW and JPEG, color, drive, focus and all other camera settings (X)")
+                .tip("RAW and JPEG, color, drive, focus and all other camera settings", .cameraSettings)
                 .popover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
                     CameraSettingsPanel(model: model, neutral: model.neutral) { model.showsCameraSettings = false }
                 }
         }
         ToolbarItem(id: "series", placement: .primaryAction) {
             Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
-                .help("Bracketing, focus stacking, interval, timer and Bulb (Q)")
+                .tip("Bracketing, focus stacking, interval, timer and Bulb", .series)
                 .popover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
         }
         helpItems
@@ -190,7 +194,7 @@ struct ShootingView: View {
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
         ToolbarItem(id: "assistants", placement: .primaryAction) {
             Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
-                .help("Exposure, focus and framing assistants (T)")
+                .tip("Exposure, focus and framing assistants", .assistants)
                 .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
         }
     }
@@ -199,7 +203,7 @@ struct ShootingView: View {
         MarkItem()
         ToolbarItem(id: "shoot", placement: .navigation) {
             LeadingButton("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
-                .help("Change the set or start a new shoot (N)")
+                .tip("Change the set or start a new shoot", .changeSet)
                 .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
@@ -211,7 +215,7 @@ struct ShootingView: View {
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) {
             Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
-                .help("Darken and redden the display (Command-Option-N)")
+                .tip("Darken and redden the display", .nightMode)
                 .popover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
         }
         .defaultCustomization(.hidden)
@@ -289,20 +293,31 @@ struct ShootingView: View {
         return GeometryReader { area in
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
-                ForEach(dials, id: \.self) { setting in
-                    ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
-                        active = setting
+                if showsPhotoColumn {
+                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
+                } else {
+                    ForEach(dials, id: \.self) { setting in
+                        ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
+                            active = setting
+                        }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
                     }
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
+                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize) }
                 }
-                if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)) }
-                ShutterButton(model: model, series: series).frame(width: row?.shutter, height: isRow ? nil : 164)
+                ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), canCustomize: !showsPhotoColumn)
+                    .frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
         }
         .background(PlaceFinder(place: controlsPlace))
+        .onChange(of: showsPhotoColumn) { _, shows in
+            // What was open on a dial or a button would take the keys without being seen.
+            if shows { (typing, openTile, settings.isChoosingControls) = (nil, nil, false) }
+        }
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
     }
+
+    private func customize() { settings.isChoosingControls = true }
 
     private func controlRow(width: CGFloat) -> ControlRow {
         ControlRow(width: width, dials: dials.count, tiles: settings.choices.tiles.count)
@@ -312,10 +327,10 @@ struct ShootingView: View {
     private func shownCount(_ size: CGSize) -> Int {
         let tiles = settings.choices.tiles
         return layout.controlsBelow ? controlRow(width: size.width).shown
-            : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.contains(.quality)).shown
+            : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.hasWideTile).shown
     }
 
-    private var shownTiles: ArraySlice<CameraSetting> { settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
+    private var shownTiles: ArraySlice<CameraSetting> { showsPhotoColumn ? [] : settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
 
     // MARK: Keys and scrolling
 
@@ -351,8 +366,9 @@ struct ShootingView: View {
         }
         input.onKey = press
         input.onKeyUp = { event in
-            if markKeys.release(event, desk) { return true }
-            guard event.keyCode == 49, model.isHolding else { return false }
+            if reader.release(event, desk) { return true }
+            guard event.keyCode == held, model.isHolding else { return false }
+            held = nil
             model.shutterLetGo()
             return true
         }
@@ -360,7 +376,7 @@ struct ShootingView: View {
     }
 
     private func dial(at place: CGPoint) -> CameraSetting? {
-        shoots.isChoosing ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
+        shoots.isChoosing || showsPhotoColumn ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
     }
 
     private func turnsLine(at place: CGPoint) -> Bool {
@@ -369,7 +385,7 @@ struct ShootingView: View {
 
     private func fadesPicture(at place: CGPoint) -> Bool {
         settings.choices.showsLastPhoto && !settings.isEditingLines && !focus.isOpen && !model.isZoomed && desk.current == nil
-            && !shoots.isChoosing && viewerFrame.contains(place)
+            && !shoots.isChoosing && viewerFrame.contains(place) && !(settings.choices.showsHistogram && settings.scopePlace.frame.contains(place))
     }
 
     private func movesLens(at place: CGPoint) -> Bool {
@@ -391,107 +407,105 @@ struct ShootingView: View {
         return true
     }
 
-    /// 1 to 9 in the row above the letters.
-    private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
-
-    /// The live view's assistants.
-    private var tools: [ShootingTool] { [model.zoomTool] + settings.exposureTools + settings.framingTools + [model.depthTool].compactMap { $0 } }
-
     private func press(_ event: NSEvent) -> Bool {
         guard !shoots.isChoosing, !model.isChoosingSet, model.previewed == nil, typing == nil else { return false }
-        if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
-        // Counted from the key's place, because some keyboards need Shift for a digit.
-        let number = Self.numberKeys.firstIndex(of: event.keyCode)
-        if model.onSet.press(event) { return true }
-        if desk.current != nil {
-            if markKeys.pressZone(event, desk, settings.choices) { return true }
-            // The same keys as in the library. They must not change the camera while a photo is being judged.
-            if !settings.isEditingLines, CullKeys.judge(event, desk) || CullKeys.assist(event, desk, settings, .shooting) { return true }
+        if settings.isEditingLines, !model.isZoomed, desk.current == nil, pressForLines(event) { return true }
+        if model.onSet.press(event) || pressFixed(event) { return true }
+        let place: KeyPlace = desk.current == nil ? .live : .photo
+        // While lines are placed, a marking button must not open a photo over them.
+        switch reader.read(event, in: place, settings.isEditingLines && place == .live ? nil : desk, settings) {
+        case .used: return true
+        case .nothing: return false
+        case .command(let command): return perform(command, event)
         }
-        switch event.keyCode {
-        case 123...126 where desk.current != nil:
-            // Right and down go on along the filmstrip.
-            desk.next([124, 125].contains(event.keyCode) ? 1 : -1)
+    }
+
+    /// Keys that always do the same here: the way out, and those that point into something that is open.
+    private func pressFixed(_ event: NSEvent) -> Bool {
+        guard let key = event.plainKey else { return false }
+        if key == "Tab", desk.isComparing {
+            desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)
             return true
-        case 49: // space
-            guard !event.isARepeat else { return true }
-            let autofocus = event.modifierFlags.contains(.shift) ? false : nil
-            if !model.shutterHeld(autofocus: autofocus) { model.pressShutter(autofocus: autofocus) }
-            return true
-        case 36 where openTile != nil, 76 where openTile != nil: // return, enter
-            openTile = nil
-            return true
-        case 51, 117: // backspace, delete: like the trash button on the camera
-            guard desk.current == nil else { return false }
-            if event.isARepeat { return true }
-            if event.modifierFlags.contains(.option) { model.resetExposure() } else { model.reset(active) }
-            return true
-        case 36, 76: // return, enter
-            guard dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
-            typing = active
-            return true
-        case 43, 47: // comma, period
-            focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)
-            return true
-        case 123...126 where openTile != nil:
+        }
+        if let openTile, desk.current == nil || key == "Return" {
             // In a grid the arrows go where they point.
-            let across = [123: -1, 124: 1][event.keyCode] ?? 0, down = [126: -1, 125: 1][event.keyCode] ?? 0
-            if openTile == .quality {
-                model.stepFormat(raw: down, jpeg: across)
-            } else if let setting = openTile, let choices = model.camera.choices[setting], let value = model.value(of: setting),
-                      let index = choices.firstIndex(of: value), choices.indices.contains(index + across + down * ChoiceButton.columns.count) {
-                model.set(setting, to: choices[index + across + down * ChoiceButton.columns.count])
-            }
-            return true
-        case 124, 126: // right, up
-            model.step(active, by: 1)
-            return true
-        case 123, 125: // left, down
-            model.step(active, by: -1)
-            return true
-        case 53: // escape
-            if series.isRunning { series.stop(); return true }
-            if openTile != nil { openTile = nil; return true }
-            if model.neutral.isPicking { model.neutral.isPicking = false; return true }
-            if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen {
-                (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen) = (false, false, false, false)
+            let across = ["Left": -1, "Right": 1][key] ?? 0, down = ["Up": -1, "Down": 1][key] ?? 0
+            if key == "Return" {
+                self.openTile = nil
                 return true
             }
-            if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
-            guard showsTools || desk.current != nil else { return false }
-            if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
-            return true
-        default:
-            break
+            if across != 0 || down != 0 {
+                step(openTile, across: across, down: down)
+                return true
+            }
         }
-        guard let key = event.charactersIgnoringModifiers?.uppercased() else { return false }
-        if let number {
-            guard model.shootingModes.indices.contains(number) else { return false }
-            model.set(.mode, to: model.shootingModes[number])
-        } else if !settings.isEditingLines, markKeys.pressSwitch(event, desk, settings.choices, .shooting) {
+        return key == "Esc" && stepBack(from: event.window)
+    }
+
+    private func step(_ setting: CameraSetting, across: Int, down: Int) {
+        if setting == .quality { return model.stepFormat(raw: down, jpeg: across) }
+        guard let choices = model.camera.choices[setting], let value = model.value(of: setting), let index = choices.firstIndex(of: value) else { return }
+        let new = index + across + down * ChoiceButton.columns.count
+        if choices.indices.contains(new) { model.set(setting, to: choices[new]) }
+    }
+
+    /// Escape leaves one thing after the other. False when nothing was left.
+    private func stepBack(from window: NSWindow?) -> Bool {
+        if series.isRunning { series.stop(); return true }
+        if openTile != nil { openTile = nil; return true }
+        if settings.isPlacingPoint { settings.isPlacingPoint = false; return true }
+        if model.neutral.isPicking { model.neutral.isPicking = false; return true }
+        if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen || settings.isChoosingControls {
+            (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen, settings.isChoosingControls) = (false, false, false, false, false)
             return true
-        } else if let setting = dials.first(where: { $0.key == key }) {
+        }
+        if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
+        if showsTools { showsTools = false; return true }
+        // Any other panel closes by itself, and the photo behind it stays open.
+        guard desk.current != nil, window?.parent == nil else { return false }
+        if !desk.stepBack() { model.closeReview() }
+        return true
+    }
+
+    /// Does what only this screen can. The rest is done as from the menu bar.
+    private func perform(_ command: KeyCommand, _ event: NSEvent) -> Bool {
+        if let mode = KeyCommand.modes.firstIndex(of: command) {
+            guard model.shootingModes.indices.contains(mode) else { return false }
+            model.set(.mode, to: model.shootingModes[mode])
+            return true
+        }
+        if let setting = command.setting { return choose(setting) }
+        switch command {
+        case .takePhoto, .takeWithoutFocus:
+            let autofocus = command == .takeWithoutFocus ? false : nil
+            // With Command held, the Mac does not say when a key is let go, so there is no burst.
+            if event.isPlain, model.shutterHeld(autofocus: autofocus) { held = event.keyCode } else { model.pressShutter(autofocus: autofocus) }
+        case .valueUp: model.step(active, by: 1)
+        case .valueDown: model.step(active, by: -1)
+        case .resetValue: model.reset(active)
+        case .typeValue:
+            guard !showsPhotoColumn, dials.contains(active), model.camera.canTurn(active) else { return false }
+            typing = active
+        case .assistants: showsTools.toggle()
+        case .series: series.isOpen.toggle()
+        case .cameraSettings: model.showsCameraSettings.toggle()
+        case .ownLines:
+            showsTools = false
+            return input.run(command)
+        default: return input.run(command)
+        }
+        return true
+    }
+
+    /// Makes its dial the one that the arrow keys turn, or opens its values.
+    private func choose(_ setting: CameraSetting) -> Bool {
+        // While a photo is open, what is known about it can stand in the place of the dials and buttons.
+        guard !showsPhotoColumn else { return false }
+        if dials.contains(setting) {
             active = setting
-        } else if let setting = CameraSetting.forTiles.first(where: { $0.key == key }) {
+        } else if CameraSetting.forTiles.contains(setting) {
             // Without its button, the grid has no place to open from.
             if shownTiles.contains(setting) { openTile = openTile == setting ? nil : setting } else { model.showsCameraSettings = true }
-        } else if key == "N", shoots.current != nil {
-            model.isChoosingSet = true
-        } else if desk.current != nil, key == "L" || tools.contains(where: { $0.key == key }) {
-            // They would change the live view behind the photo, where no one sees it.
-            return false
-        } else if key == "L" {
-            if settings.isEditingLines { settings.stopEditingLines() } else { showsTools = false; settings.editLines() }
-        } else if key == "K" {
-            if !event.isARepeat, focus.canMove { focus.isOpen.toggle() }
-        } else if key == "Q" {
-            if !event.isARepeat { series.isOpen.toggle() }
-        } else if key == "X" {
-            if !event.isARepeat { model.showsCameraSettings.toggle() }
-        } else if key == "T" {
-            showsTools.toggle()
-        } else if let tool = tools.first(where: { $0.key == key }) {
-            if !event.isARepeat { tool.toggle() }
         } else {
             return false
         }
@@ -503,6 +517,14 @@ struct ShootingView: View {
 /// the dial decides, so the mode is only shown.
 private struct ModePicker: View {
     @ObservedObject var model: ShootingModel
+    @Environment(\.keys) private var keys
+
+    /// "Shooting mode. Press 1 to 8."
+    private var tip: String {
+        let all = KeyCommand.modes.prefix(model.shootingModes.count).compactMap { keys.shortcut(for: $0)?.title }
+        guard let first = all.first, let last = all.last else { return "Shooting mode" }
+        return "Shooting mode. Press \(first) to \(last)."
+    }
 
     var body: some View {
         let modes = model.shootingModes
@@ -520,7 +542,7 @@ private struct ModePicker: View {
             .controlSize(.large)
             // The toolbar's capsule is only as wide as its content, and rounder than the chosen mode.
             .padding(.horizontal, 4)
-            .help("Shooting mode. Press 1 to \(modes.count).")
+            .help(tip)
         }
     }
 }

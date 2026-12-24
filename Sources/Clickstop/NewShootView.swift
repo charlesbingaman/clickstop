@@ -160,13 +160,6 @@ struct NewShootView: View {
     }
 }
 
-private extension View {
-    /// A sheet keeps the app from quitting. This one opens by itself at the start and holds nothing that could be lost.
-    @ViewBuilder func allowsQuitting() -> some View {
-        if #available(macOS 15.4, *) { presentationPreventsAppTermination(false) } else { self }
-    }
-}
-
 /// A row of a form with a text field. The form itself draws the prompt of an empty field like typed text,
 /// so this one draws its own in gray.
 private struct HintField: View {

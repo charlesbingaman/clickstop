@@ -1,4 +1,5 @@
 import AppKit
+import Shortcuts
 import SwiftUI
 
 /// Passes on key presses and scrolling in the shooting window. SwiftUI has no way to
@@ -7,6 +8,10 @@ import SwiftUI
 final class InputMonitor {
     /// The shooting window. Its popovers count too, so that a key can close what it opened.
     weak var window: NSWindow?
+    /// Which keys someone has chosen, and how scrolling behaves.
+    var settings: ScreenSettings?
+    /// Does what a command says that is not about the screen itself. False if it cannot be done now.
+    var run: (KeyCommand) -> Bool = { _ in false }
 
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
@@ -39,9 +44,12 @@ final class InputMonitor {
         for case let menu? in NSApp.mainMenu?.items.map(\.submenu) ?? [] { menu.delegate?.menuNeedsUpdate?(menu) }
     }
 
-    /// No menu shortcut, because in a text field these keys delete a word.
-    private static func isOptionDelete(_ event: NSEvent) -> Bool {
-        [51, 117].contains(event.keyCode) && event.modifierFlags.intersection([.command, .control, .option]) == .option
+    /// Keys with Command and the like belong to the menu bar, except those that no item there listens for.
+    private func isForScreen(_ event: NSEvent) -> Bool {
+        guard !event.isPlain else { return true }
+        guard let keys = settings?.keys else { return false }
+        let strokes = KeyStroke.readings(of: event)
+        return strokes.contains(where: keys.isUsed) && !strokes.contains(where: keys.isInMenu)
     }
 
     private func handle(_ event: NSEvent) -> Bool {
@@ -50,16 +58,15 @@ final class InputMonitor {
         if event.type == .keyDown, event.modifierFlags.contains(.command) { Self.refreshMenus() }
         guard let window, let source = event.window, window.attachedSheet == nil else { return false }
         if event.type == .keyDown {
-            guard source === window || source.parent === window,
-                  event.modifierFlags.intersection([.command, .control, .option]).isEmpty || Self.isOptionDelete(event),
-                  !(source.firstResponder is NSText) else { return false }
+            guard source === window || source.parent === window, !(source.firstResponder is NSText), isForScreen(event) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
             if NSApp.isFullKeyboardAccessEnabled, source.firstResponder !== source, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
                 return false
             }
             return onKey(event)
         }
-        guard source === window else { return false }
+        let controls = settings?.controls ?? Controls()
+        guard source === window, controls.scrolls else { return false }
         let height = event.window?.contentView?.bounds.height ?? 0
         let place = CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)
         // Someone who scrolls through a list must not change a control that comes under the pointer.
@@ -75,11 +82,11 @@ final class InputMonitor {
         // The glide after a trackpad swipe would run past the wanted value.
         guard event.momentumPhase.isEmpty else { return true }
         if event.phase == .began { travel = 0 }
-        let delta = abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) ? event.scrollingDeltaY : -event.scrollingDeltaX
+        let delta = (abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) ? event.scrollingDeltaY : -event.scrollingDeltaX) * (controls.isReversed ? -1 : 1)
         if event.hasPreciseScrollingDeltas {
             travel += delta
-            let steps = (travel / 24).rounded(.towardZero)
-            travel -= steps * 24
+            let reach = controls.reach.points, steps = (travel / reach).rounded(.towardZero)
+            travel -= steps * reach
             return steps == 0 || onScroll(Int(steps), place)
         }
         // One notch of a mouse wheel is one step, however fast it turns.
