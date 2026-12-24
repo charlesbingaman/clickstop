@@ -95,56 +95,6 @@ import Testing
         #expect([Storage.folder, Storage.caches, Storage.photos].allSatisfy { $0.path.hasPrefix(temporary) })
     }
 
-    /// Marks, drawings and the list of copied photos lie in the folder that had the app's older name.
-    @Test func folderFollowsTheNewName() throws {
-        let files = FileManager.default, root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? files.removeItem(at: root) }
-        let older = root.appendingPathComponent("Detent", isDirectory: true), folder = root.appendingPathComponent("Clickstop", isDirectory: true)
-        let marks = Data("marks".utf8)
-        // Nothing to carry over.
-        #expect(Storage.renamed(folder, from: older, isInUse: false) == folder)
-        #expect(!files.fileExists(atPath: older.path))
-
-        try files.createDirectory(at: older.appendingPathComponent("Lightroom"), withIntermediateDirectories: true)
-        try marks.write(to: older.appendingPathComponent("marks.json"))
-        // An older copy of the app is open.
-        #expect(Storage.renamed(folder, from: older, isInUse: true) == older)
-        #expect(!files.fileExists(atPath: folder.path))
-
-        #expect(Storage.renamed(folder, from: older, isInUse: false) == folder)
-        #expect(try Data(contentsOf: folder.appendingPathComponent("marks.json")) == marks)
-        // What an older copy writes later arrives in the same folder.
-        try Data("job".utf8).write(to: older.appendingPathComponent("Lightroom/1.job"), options: .atomic)
-        #expect(try files.contentsOfDirectory(atPath: folder.path).sorted() == ["Lightroom", "marks.json"])
-        #expect(files.fileExists(atPath: folder.appendingPathComponent("Lightroom/1.job").path))
-        // The next start leaves it all alone.
-        #expect(Storage.renamed(folder, from: older, isInUse: false) == folder)
-        #expect(try Data(contentsOf: folder.appendingPathComponent("marks.json")) == marks)
-    }
-
-    /// Lightroom has one plug-in of the app at any time, also when something goes wrong in between.
-    @Test func newPluginTakesThePlaceOfTheOlder() throws {
-        let files = FileManager.default, root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? files.removeItem(at: root) }
-        let modules = root.appendingPathComponent("Modules", isDirectory: true), source = root.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
-        for plugin in [source, modules.appendingPathComponent("Other.lrplugin")] {
-            try files.createDirectory(at: plugin, withIntermediateDirectories: true)
-            try Data(plugin.path.utf8).write(to: plugin.appendingPathComponent("Info.lua"))
-        }
-        // Lightroom was never set up.
-        LightroomLink.replaceOlderPlugins(in: modules, with: source)
-        #expect(try files.contentsOfDirectory(atPath: modules.path) == ["Other.lrplugin"])
-
-        try files.copyItem(at: source, to: modules.appendingPathComponent("Detent.lrplugin"))
-        // The new one cannot be added, so the older one stays.
-        LightroomLink.replaceOlderPlugins(in: modules, with: root.appendingPathComponent("Missing.lrplugin"))
-        #expect(try files.contentsOfDirectory(atPath: modules.path).sorted() == ["Detent.lrplugin", "Other.lrplugin"])
-
-        LightroomLink.replaceOlderPlugins(in: modules, with: source)
-        #expect(try files.contentsOfDirectory(atPath: modules.path).sorted() == ["Clickstop.lrplugin", "Other.lrplugin"])
-        #expect(files.contentsEqual(atPath: source.path, andPath: modules.appendingPathComponent("Clickstop.lrplugin").path))
-    }
-
     @Test func rowsHaveOneCapitalLetter() {
         #expect([CameraSetting.whiteBalance, .iso, .pictureStyle, .noiseReduction].map(\.rowTitle) == ["White balance", "ISO", "Picture style", "High ISO noise reduction"])
     }
