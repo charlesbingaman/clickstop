@@ -128,7 +128,7 @@ The Mac also describes each photo, so that a search finds what is in it: `red dr
 Captions and keywords can be corrected in the info column (I) and sent to Lightroom Classic, where a caption
 that is already there stays. Captions need macOS 27 with Apple Intelligence; older versions get keywords only.
 
-"Make Client Preview" (Shift-Cmd-P) puts another background behind a copy of a photo: its own, cleaned up or
+"Make Client Preview" (Option-Cmd-P) puts another background behind a copy of a photo: its own, cleaned up or
 blurred, a color, or a picture. It is meant for agreeing on a direction, and is saved under "Client Previews"
 in the shoot.
 
@@ -242,7 +242,7 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 | Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
 | Shift-Cmd-D, Option-Cmd-I | Client display, inspector |
 | Shift-Cmd-O, Shift-Cmd-V | What is watched on set, voice control |
-| Option-Cmd-F, then Left, Right, Delete | Look for dust and hair, go from place to place, take one off the list |
+| Option-Cmd-L, then Left, Right, Delete | Look for dust and hair, go from place to place, take one off the list |
 | Backslash | The new photo and the reference, back and forth |
 | Esc | Close what is open, or go back to live view |
 

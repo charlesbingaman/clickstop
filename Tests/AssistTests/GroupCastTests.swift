@@ -11,13 +11,13 @@ import Testing
 
     @Test func namesWhoIsMissing() {
         let shots = [[face(0.2, shut: true), face(0.45), face(0.7)], [face(0.21, shut: true), face(0.46), face(0.71, turn: 60)], [face(0.19, sharpness: 4, quality: 0.2), face(0.45), face(0.7)]]
-        #expect(words(Array(shots.prefix(2))) == "Everyone has a good photo except the person on the left. Take one more")
+        #expect(words(Array(shots.prefix(2))) == "The person on the left may have closed eyes or look away in every photo")
         #expect(words(shots + [[face(0.2), face(0.45), face(0.7)]]) == "Everyone looks good in photo 4")
     }
 
     @Test func saysWhenNoPhotoHasThemAll() {
         let cast = GroupCast([[face(0.2, shut: true), face(0.6)], [face(0.2), face(0.6, shut: true)]])
-        #expect(cast.words { "\($0)" } == "Everyone has a good photo, but not in the same one. Take one more")
+        #expect(cast.words { "\($0)" } == "Everyone has a good photo, but not in the same one")
         #expect(cast.people.map(\.best) == [1, 0] && !cast.isDone)
     }
 

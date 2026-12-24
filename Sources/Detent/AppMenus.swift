@@ -292,7 +292,7 @@ struct AppMenus: Commands {
         Button("Send Description to Lightroom Classic") { describe(isGrid ? library.selectedItems : [shown.current].compactMap { $0 }) }
             .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
         Button("Make Client Preview…", systemImage: "person.and.background.dotted") { model.previewed = shown.current ?? library.activeItem }
-            .keyboardShortcut("p", modifiers: [.command, .shift])
+            .keyboardShortcut("p", modifiers: [.command, .option])
             .disabled(hasSheet || shown.isOnCard || (!isLarge && (!isGrid || library.activeItem == nil)))
         OpenWithMenu(records: isGrid ? library.selectedItems.map(\.record) : [shown.current?.record].compactMap { $0 })
         Divider()
@@ -316,14 +316,14 @@ private struct OnSetItems: View {
     @ObservedObject var voice: VoiceControl
 
     var body: some View {
-        Menu("On Set", systemImage: "eye") {
+        Menu("On Set", systemImage: "binoculars") {
             Button("Show On Set") { library.isOpen = false; onSet.isOpen = true }.keyboardShortcut("o", modifiers: [.command, .shift])
             Divider()
             Toggle("Watch the Set", isOn: $onSet.choices.watchesSet)
             Button("Use Photo as Reference") { onSet.useShown() }.disabled(library.isOpen)
             Divider()
             Toggle("Look for Dust and Hair in New Photos", isOn: $onSet.choices.findsFlaws)
-            Button("Look for Flaws Now", action: onSet.findFlaws).keyboardShortcut("f", modifiers: [.command, .option]).disabled(library.isOpen)
+            Button("Look for Flaws Now", action: onSet.findFlaws).keyboardShortcut("l", modifiers: [.command, .option]).disabled(library.isOpen)
             Divider()
             Toggle("Follow Everyone in Group Shots", isOn: $onSet.choices.followsGroups)
             Divider()
@@ -375,7 +375,7 @@ struct ShortcutList: View {
             }
             Section("On Set") {
                 row("What is watched, and the microphone", "⇧⌘O")
-                row("Look for dust and hair now", "⌥⌘F")
+                row("Look for dust and hair now", "⌥⌘L")
                 row("Next or previous place, while looking", "Left", "Right")
                 row("It belongs there", "Delete")
                 row("Photo and reference, back and forth", "\\")

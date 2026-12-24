@@ -143,17 +143,17 @@ public struct GroupCast: Equatable, Sendable {
 
     // MARK: Words
 
-    /// "Everyone looks good except the person on the left. Take one more." Nil if it is no group.
+    /// "The person on the left may have closed eyes or look away in every photo". A guess, and said as one. Nil if it is no group.
     /// - Parameter name: gives the name of a photo.
     public func words(name: (Int) -> String) -> String? {
         guard people.count > 1, photos > 0, let best else { return nil }
         if isDone { return "Everyone looks good in \(name(best))" }
         let missing = people.filter { !$0.hasGoodPhoto }
         switch missing.count {
-        case 0: return "Everyone has a good photo, but not in the same one. Take one more"
-        case 1: return "Everyone has a good photo except the person \(missing[0].place). Take one more"
-        case people.count: return "Nobody has a good photo yet. Take one more"
-        default: return "\(missing.count) of \(people.count) people have no good photo yet. Take one more"
+        case 0: return "Everyone has a good photo, but not in the same one"
+        case 1: return "The person \(missing[0].place) may have closed eyes or look away\(photos > 1 ? " in every photo" : "")"
+        case people.count: return "Nobody seems to have a good photo yet"
+        default: return "\(missing.count) of \(people.count) people seem to have no good photo yet"
         }
     }
 }
