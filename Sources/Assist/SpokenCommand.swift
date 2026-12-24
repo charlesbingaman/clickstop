@@ -72,7 +72,11 @@ public enum SpokenCommand: Equatable, Sendable {
     static func calls(in words: [SpokenGrammar.Word], _ name: String) -> [[SpokenGrammar.Word]]? {
         let name = SpokenGrammar.words(in: name).map(\.text)
         guard !name.isEmpty, words.count >= name.count else { return nil }
-        let calls = (0...(words.count - name.count)).filter { zip(words[$0...], name).allSatisfy { sounds($0.text, like: $1) } }
+        let calls = (0...(words.count - name.count)).filter { place in
+            if zip(words[place...], name).allSatisfy({ sounds($0.text, like: $1) }) { return true }
+            // The Mac often writes the name of a person instead, who may also be in the room.
+            return name == ["camera"] && words[place].text == "cameron" && SpokenGrammar(Array(words[(place + 1)...]), isAddressed: true).parse().isWhole
+        }
         // The last time counts: "the camera is here. Camera, shoot."
         guard let last = calls.last else { return nil }
         var orders = [Array(words[(last + name.count)...])]

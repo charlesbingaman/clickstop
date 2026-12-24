@@ -78,6 +78,68 @@ import Testing
         #expect(SpokenCommand.read(text, isAddressed: true) == Self.sentences[text]!, "\(SpokenCommand.order(text))")
     }
 
+    /// How macOS 27 wrote down spoken sentences: 60 of them, in five voices. It turns "one one-hundredth" into "1100".
+    private static let written: [String: [SpokenCommand]] = {
+        let three: [SpokenCommand] = [.change(.aperture, "2.8"), .change(.iso, "400"), .change(.shutterSpeed, "1/100")]
+        return [
+            "F 2.8, ISO 400, 1100 of a second.": three,
+            "F2.8, ISO 400, one 100th of a second.": three,
+            "F 2.8, ISO 400, one 100 of a second.": three,
+            "F2.8 ISO 40100th of a second.": three,
+            "F 2.8 iso 40100s of a second.": three,
+            "F 2.8. ISO 400100th of a second.": three,
+            "F28, ISO 400, 100th of a second.": three,
+            "F2H, ISO 400, 100th of a second.": three,
+            "F28, ISO 400, 100s of a second.": three,
+            "2.8, 400, one over 100.": three,
+            "set the aperture to 2.8, the ISO to 400 and the shutter to 1100.": [.change(.aperture, "2.8"), .change(.iso, "400"), .change(.shutterSpeed, "100")],
+            "F8 at 1125, ISO 100.": [.change(.aperture, "8"), .change(.shutterSpeed, "125"), .change(.iso, "100")],
+            "FH at 1125th, ISO 100.": [.change(.aperture, "8"), .change(.shutterSpeed, "1/125"), .change(.iso, "100")],
+            "F8, 1200, ISO 100 and take a photo.": [.change(.aperture, "8"), .change(.shutterSpeed, "200"), .change(.iso, "100"), .shoot],
+            "FAs, 1200, ISO 100 and take a photo.": [.change(.aperture, "8"), .change(.shutterSpeed, "200"), .change(.iso, "100"), .shoot],
+            "F5.6, 1 to 50th, ISO 800.": [.change(.aperture, "5.6"), .change(.shutterSpeed, "1/250"), .change(.iso, "800")],
+            "F5.6, 1250th, ISO 800.": [.change(.aperture, "5.6"), .change(.shutterSpeed, "1/250"), .change(.iso, "800")],
+            "at 5.61250 is ISO 800.": [.change(.aperture, "5.6"), .change(.shutterSpeed, "1/250"), .change(.iso, "800")],
+            "F5.6, 1250, ISO 800.": [.change(.aperture, "5.6"), .change(.shutterSpeed, "250"), .change(.iso, "800")],
+            "F4, 160th, ISO 1600.": [.change(.aperture, "4"), .change(.shutterSpeed, "1/60"), .change(.iso, "1600")],
+            "F1.4, 18000th, ISO 100.": [.change(.aperture, "1.4"), .change(.shutterSpeed, "1/8000"), .change(.iso, "100")],
+            "F 11, 1160th, ISO 200, then take 3 photos.": [.change(.aperture, "11"), .change(.shutterSpeed, "1/160"), .change(.iso, "200"), .shoot, .shoot, .shoot],
+            "manual modes, F 16, 1200, ISO 100.": [.change(.mode, "M"), .change(.aperture, "16"), .change(.shutterSpeed, "200"), .change(.iso, "100")],
+            "ISO 12,800.": [.change(.iso, "12800")],
+            "raised the ISO to 800.": [.change(.iso, "800")],
+            "open up to 28, bump the ISO to 800 and take the shot.": [.change(.aperture, "2.8"), .change(.iso, "800"), .shoot],
+            "open up to 2 8, bump the ISO to 800 and take the shot.": [.change(.aperture, "2.8"), .change(.iso, "800"), .shoot],
+            "make it a stop writer.": [.stops(nil, 1)],
+            "make it a stop rider.": [.stops(nil, 1)],
+            "make it a stopbridger.": [.stops(nil, 1)],
+            "half a stop up, and a big warmer.": [.stops(nil, 0.5), .warmth(200)],
+            "half a stopup, and a bit warmer.": [.stops(nil, 0.5), .warmth(200)],
+            "half a stock up and a bit warmer.": [.stops(nil, 0.5), .warmth(200)],
+            "shutter speed 1500th.": [.change(.shutterSpeed, "1/500")],
+            "shutter speed 1500.": [.change(.shutterSpeed, "500")],
+            "shutter 11000th, aperture 4.": [.change(.shutterSpeed, "1/1000"), .change(.aperture, "4")],
+            "half a 2nd at F16.": [.change(.shutterSpeed, "1/2"), .change(.aperture, "16")],
+            "ISOAuto.": [.change(.iso, "Auto")],
+            "isolato.": [.change(.iso, "Auto")],
+            "aperture priority, F2.8, exposure compensation +one.": [.change(.mode, "Av"), .change(.aperture, "2.8"), .change(.exposureCompensation, "1")],
+            "wide balance 5600 Kelvin.": [.change(.kelvin, "5600")],
+            "why balance 5,600 Kelvin?": [.change(.kelvin, "5600")],
+            "wide balanced, daylight, NISO 200.": [.change(.whiteBalance, "Daylight"), .change(.iso, "200")],
+            "marked the one and go to the next.": [.act(.flag(.pick)), .act(.next)],
+            "go back to one and check it for dust.": [.act(.previous), .findFlaws],
+            "ISO 320, F3.2,1320.": [.change(.iso, "320"), .change(.aperture, "3.2"), .change(.shutterSpeed, "320")],
+            "one 50th.": [.change(.shutterSpeed, "1/50")],
+            "150th.": [.change(.shutterSpeed, "1/50")],
+            "shutter one slash 100.": [.change(.shutterSpeed, "1/100")],
+            "F 9, F 7.one, F6.3.": [.change(.aperture, "6.3")],
+            "bring the exposure down a 3rd and take another one.": [.stops(nil, -1.0 / 3), .shoot],
+        ]
+    }()
+
+    @Test(arguments: written.keys.sorted()) func understandsWhatTheMacWrites(_ text: String) {
+        #expect(SpokenCommand.read(text, isAddressed: true) == Self.written[text]!, "\(SpokenCommand.order(text))")
+    }
+
     /// One part is not clear, and the rest is done. But a sentence that only contains a command is talk.
     @Test func doesWhatIsClear() {
         let order = SpokenCommand.order("f8, ISO banana, 1/100")

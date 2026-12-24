@@ -63,13 +63,13 @@ struct SpokenGrammar {
                 place += match.count
             case .unknown:
                 // "f 2.8, no, f 4", "take a photo, no, stop"
-                if words[place] == "no", known > 0, unknown.isEmpty {
+                if words[place] == "no", unknown.isEmpty {
                     let better = SpokenGrammar(zip(words[(place + 1)...], ends[(place + 1)...]).map { Word(text: $0, endsClause: $1) }, isAddressed: isAddressed).parse()
-                    if better.isWhole {
+                    if better.isWhole, known > 0 || better.commands.allSatisfy(\.isSetting) {
                         order.commands += late
                         if order.commands.last?.isSetting == false { order.commands.removeLast() }
                         order.commands = Self.tidy(order.commands + better.commands)
-                        order.share = 1
+                        (order.share, order.beginsWell) = (1, true)
                         return order
                     }
                 }
@@ -144,7 +144,7 @@ struct SpokenGrammar {
     private func matches(at place: Int) -> [Match] {
         let rest = words[place...]
         var all = Self.phrases.filter { rest.starts(with: $0.words) }.map { Match(commands: [$0.command], count: $0.words.count) }
-        all += sets(place) + stars(place) + photos(place) + values(place) + changes(place) + warmth(place)
+        all += glued(place) + sets(place) + stars(place) + photos(place) + values(place) + changes(place) + warmth(place)
         // "One more stop" is no photo.
         if words[place] == "one", skip(place, [["one", "more", "stop"], ["one", "more", "stops"]]) != nil { all.removeAll { $0.commands == [.shoot] } }
         return all.filter { $0.count > 0 && place + $0.count <= words.count }
@@ -179,7 +179,7 @@ struct SpokenGrammar {
             (.act(.color(nil)), ["no color", "no label", "remove the color", "remove the label"]),
             (.act(.stars(0)), ["no stars", "zero stars", "remove the stars"]),
             (.act(.next), ["next", "next photo", "next picture", "next one", "forward"]),
-            (.act(.previous), ["previous", "previous photo", "previous picture", "previous one", "back", "go back", "last one", "one back", "go back one", "the one before"]),
+            (.act(.previous), ["previous", "previous photo", "previous picture", "previous one", "back", "go back", "last one", "one back", "go back one", "go back to one", "the one before"]),
             (.act(.nextGroup), ["next group", "next burst"]),
             (.act(.previousGroup), ["previous group", "previous burst"]),
             (.act(.zoom), ["zoom", "zoom in", "zoom in on it", "magnify", "magnify it", "show focus", "check focus", "check the focus", "is it sharp"]),
@@ -203,7 +203,7 @@ struct SpokenGrammar {
             (.stops(.aperture, 1), ["open up", "open the aperture", "less depth of field", "shallower depth of field", "more background blur"]),
             // Further than any lens goes, so it ends at the widest that this one has.
             (.stops(.aperture, 20), ["wide open", "all the way open", "open all the way", "widest aperture", "open it all the way"]),
-            (.change(.mode, "M"), ["manual mode", "manual", "manual exposure", "full manual"]),
+            (.change(.mode, "M"), ["manual mode", "manual modes", "manual", "manual exposure", "full manual"]),
             (.change(.mode, "Av"), ["aperture priority", "aperture priority mode", "av mode", "a v mode"]),
             (.change(.mode, "Tv"), ["shutter priority", "shutter priority mode", "tv mode", "t v mode"]),
             (.change(.mode, "P"), ["program mode", "program auto", "p mode"]),
@@ -289,7 +289,7 @@ struct SpokenGrammar {
         for (setting, count) in setting(at: place) {
             // "ISO up to 800"
             let isWay = skip(place + count, [["up", "to"], ["down", "to"]]) != nil
-            let start = pass(place + count, isWay ? ["up", "down", "to"] : ["to", "at", "of", "is", "on", "a", "value"])
+            let start = pass(place + count, isWay ? ["up", "down", "to"] : ["to", "at", "of", "is", "on", "a", "the", "value"])
             if let auto = skip(start, [["auto"], ["automatic"], ["automatically"]]), CameraStatus.exposure.contains(setting) {
                 all.append(Match(commands: [.change(setting, "Auto")], count: start + auto - place))
             }
@@ -341,7 +341,8 @@ struct SpokenGrammar {
         case .shutterSpeed:
             let whole = SpokenNumber.readings(words[place...]).filter { !$0.isPart && $0.value >= 2 }.map { number in
                 // Without a word for it, the number is a part of a second, as on the dial.
-                Match(commands: [.change(setting, Self.text(number.value))], count: number.words, cost: Self.isUsual(number.value, setting) ? 1.2 : 3)
+                let under = Self.under(number.value, isFraction: false)
+                return Match(commands: [.change(setting, Self.text(under))], count: number.words, cost: Self.isUsual(under, setting) ? 1.2 : 3)
             }
             return times(at: place) + whole
         default:
@@ -434,17 +435,18 @@ struct SpokenGrammar {
         for number in SpokenNumber.readings(spoken) {
             let count = number.words - extra, unit = skip(place + count, units)
             if number.isPart {
-                guard number.value > 0, number.value <= 1, number.value >= 1.0 / 16_000 else { continue }
+                guard number.value > 0, number.value <= 1, number.value >= 1.0 / 200_000 else { continue }
                 // "a third" alone is no time, "1/250" is.
                 guard unit != nil || number.value < 0.12 && extra == 0 else { continue }
-                let under = (1 / number.value).rounded()
+                // Only "1/125" was surely meant like that. "1125th" is one more way to write it.
+                let isWritten = spoken.first?.contains("/") == true || number.words > 1 || extra > 0, under = isWritten ? (1 / number.value).rounded() : Self.under((1 / number.value).rounded(), isFraction: true)
                 all.append(Match(commands: [.change(.shutterSpeed, number.value == 1 ? "1s" : "1/\(Int(under))")], count: count + (unit ?? 0), cost: Self.isUsual(under, .shutterSpeed) ? 1 : 3))
             } else if let unit = skip(place + count, full), number.value > 0, number.value <= 900, isAddressed || place > 0 {
                 // "One second!" is said to people, too.
                 all.append(Match(commands: [.change(.shutterSpeed, Self.text(number.value) + "s")], count: count + unit, cost: number.value <= 60 ? 1 : 3))
             } else if number.value >= 2, let unit = skip(place + count, [["of", "a", "second"], ["of", "second"]]) {
                 // "one hundredth of a second", heard as "100 of a second"
-                all.append(Match(commands: [.change(.shutterSpeed, "1/\(Int(number.value))")], count: count + unit, cost: 1.5))
+                all.append(Match(commands: [.change(.shutterSpeed, "1/\(Int(Self.under(number.value, isFraction: true)))")], count: count + unit, cost: 1.5))
             }
         }
         if let half = skip(place, [["half", "a", "second"], ["half", "second"], ["a", "half", "second"]]) { all.append(Match(commands: [.change(.shutterSpeed, "1/2")], count: half)) }
@@ -458,13 +460,53 @@ struct SpokenGrammar {
         if let number = SpokenNumber.readings(words[place...]).last, !number.isPart, number.value != number.value.rounded(), Self.isUsual(number.value, .aperture) {
             return [Match(commands: [.change(.aperture, Self.text(number.value))], count: number.words, cost: 3)]
         }
-        guard words.contains(where: { ["iso", "f", "second", "aperture", "shutter"].contains($0) || $0.hasPrefix("1/") || $0.hasPrefix("f") && $0.dropFirst().first?.isNumber == true }) else { return [] }
+        guard words.contains(where: { ["iso", "f", "second", "aperture", "shutter"].contains($0) || $0.hasPrefix("1/") || $0.contains(".") && Double($0).map { Self.isUsual($0, .aperture) } == true || $0.hasPrefix("f") && $0.dropFirst().first?.isNumber == true }) else { return [] }
         return SpokenNumber.readings(words[place...]).compactMap { number in
             guard !number.isPart else { return nil }
-            // "f 2.8, ISO 400, 125"
-            if words.contains("iso") { return number.value >= 30 && Self.isUsual(number.value, .shutterSpeed) ? Match(commands: [.change(.shutterSpeed, Self.text(number.value))], count: number.words, cost: 4) : nil }
+            // "f 2.8, ISO 400, 125", and "f 8, 1200", which nobody says for an ISO
+            let under = Self.under(number.value, isFraction: false)
+            if words.contains("iso") || !Self.isUsual(number.value, .iso) && under != number.value {
+                return number.value >= 30 && Self.isUsual(under, .shutterSpeed) ? Match(commands: [.change(.shutterSpeed, Self.text(under))], count: number.words, cost: 4) : nil
+            }
             return number.value >= 100 && Self.isUsual(number.value, .iso) ? Match(commands: [.change(.iso, Self.text(number.value))], count: number.words, cost: 4) : nil
         }
+    }
+
+    /// The Mac hears "one one-hundredth" and writes "1100", and "1250th" for "one two-fiftieth". The first digit is the one part then.
+    /// - Parameter isFraction: whether it was written as a part of a second: "160th" is the sixtieth, but "160" is what one would type.
+    private static func under(_ value: Double, isFraction: Bool) -> Double {
+        let digits = text(value)
+        guard digits.count >= 3, digits.first == "1", let rest = Double(digits.dropFirst()), text(rest) == digits.dropFirst(), rest >= 8, isUsual(rest, .shutterSpeed) else { return value }
+        // "One twenty-fifth" is said for 1/125 far more often than for 1/25.
+        if value == 125 { return value }
+        // 1/1250 is rare, and 1/250 is what most people work with.
+        if value == 1250 { return rest }
+        return !isFraction && (value < 1000 ? isUsual(value, .shutterSpeed) : value == 1600) ? value : rest
+    }
+
+    /// "f4160" and "ISO 400100th" are two numbers without a pause between them.
+    private func glued(_ place: Int) -> [Match] {
+        let isISO = words[place] == "iso", at = place + (isISO || ["f", "aperture"].contains(words[place]) ? 1 : 0)
+        guard at < words.count else { return [] }
+        let digits = words[at].hasPrefix("f") ? String(words[at].dropFirst()) : words[at], second = skip(at + 1, [["of", "a", "second"]]) ?? 0
+        guard digits.first?.isNumber == true, digits.count >= 4 else { return [] }
+        let isPart = digits.hasSuffix("th") || second > 0, plain = digits.hasSuffix("th") ? String(digits.dropLast(2)) : digits
+        guard plain.allSatisfy({ $0.isNumber || $0 == "." }) else { return [] }
+        let count = at - place + 1 + second, isLens = !isISO && (at > place || words[at].hasPrefix("f") || plain.contains("."))
+        var all: [Match] = []
+        for cut in 1..<max(plain.count - 1, 1) {
+            let first = String(plain.prefix(cut)), second = String(plain.dropFirst(cut))
+            guard second.first != "0", !second.contains("."), let value = Double(second), let one = Double(first), !first.hasSuffix(".") else { continue }
+            let under = Self.under(value, isFraction: isPart)
+            guard under >= 30, Self.isUsual(under, .shutterSpeed) else { continue }
+            let time = SpokenCommand.change(.shutterSpeed, "1/\(Int(under))")
+            if isLens, one > 1, Self.isUsual(one, .aperture), !Self.isUsual(Double(plain) ?? 0, .aperture) { all.append(Match(commands: [.change(.aperture, Self.text(one)), time], count: count, cost: 3 + Double(cut) * 0.01)) }
+            if isISO, isPart {
+                // "40100th" lost one of the zeros.
+                for iso in [one, one * 10] where Self.isUsual(iso, .iso) { all.append(Match(commands: [.change(.iso, Self.text(iso)), time], count: count, cost: iso == one ? 2 : 2.5)) }
+            }
+        }
+        return all
     }
 
     private func compensation(at place: Int) -> [Match] {
@@ -486,7 +528,7 @@ struct SpokenGrammar {
         let spoken = Self.heard(words[place...]).map { ["3rd": "third", "3rds": "thirds", "stock": "stop", "stocks": "stops", "ev": "stop"][$0] ?? $0 }
         func has(_ at: Int, _ phrase: [String]) -> Bool { at <= spoken.count && spoken[at...].starts(with: phrase) }
         let parts: [([String], Double)] = [
-            (["a", "half"], 0.5), (["half", "a"], 0.5), (["half"], 0.5), (["one", "half"], 0.5), (["1/2"], 0.5), (["a", "third"], 1.0 / 3), (["one", "third"], 1.0 / 3), (["1", "third"], 1.0 / 3), (["third"], 1.0 / 3),
+            (["a", "half"], 0.5), (["half", "a"], 0.5), (["half"], 0.5), (["one", "half"], 0.5), (["1/2"], 0.5), (["a", "third"], 1.0 / 3), (["the", "third"], 1.0 / 3), (["one", "third"], 1.0 / 3), (["1", "third"], 1.0 / 3), (["third"], 1.0 / 3),
             (["1/3"], 1.0 / 3), (["two", "thirds"], 2.0 / 3), (["2", "thirds"], 2.0 / 3), (["2/3"], 2.0 / 3),
         ]
         var starts: [(Double, Int)] = parts.filter { has(0, $0.0) }.map { ($0.1, $0.0.count) }
@@ -682,10 +724,19 @@ struct SpokenGrammar {
 
     /// How numbers and units are written, brought into one form.
     private static let forms: [(String, String)] = [
+        // How the Mac writes down what it did not quite hear.
+        (#"\b(wide|why|white|light|right|wife) balanced?\b"#, "white balance"), (#"\b(niso|dyso|isot|isos)\b"#, "iso"), (#"\bi saw (?=\d)"#, "iso "), (#"\biso ?(lato|auto)\b"#, "iso auto"),
+        (#"\bstop(s?) ?(writer|rider|bridger|righter)\b"#, "stop$1 brighter"), (#"\bstop(s?) ?(marker|barker)\b"#, "stop$1 darker"), (#"\ba big (?=warmer|cooler|brighter|darker)"#, "a bit "),
+        (#"\b(raise|open|mark|lower|increase|reduce)e?d (?=the|up|it|that)"#, "$1 "),
+        (#"\bf ?2h\b"#, "f2.8"), (#"\bf(h|a|as)\b"#, "f8"), (#"\b2nd\b"#, "second"), (#"\bone\.(?=\d)"#, "1."), (#"(?<=\d)\.one\b"#, ".1"), (#"\+\s?(?=[a-z])"#, "plus "),
+        (#"\b(up|down) to (\d+\.?\d*)s\b"#, "$1 to $2"),
+        // "one two-fiftieth" and "one 100 of a second"
+        (#"\b(?:1|one) (?:to|2|two) 50(?=th|\b)"#, "1 250"), (#"\b(?:one|1) (\d{2,5})(?:th|s)?(?= of a)"#, "1/$1"), (#"\bone (?=\d+(?:th|rd|nd|st)\b)"#, "1 "),
+        (#"\b(\d{2,})s(?= of a)"#, "$1th"), (#"\b(\d{3,})s\b"#, "$1th"),
         ("[\u{2018}\u{2019}]", "'"), ("[\u{2212}\u{2013}\u{2014}]", "-"), ("½", " 1/2"), ("⅓", " 1/3"), ("⅔", " 2/3"),
         // "1,600", but not "f2.8,400" and "400,100th"
         (#"(?<![\d.])(\d{1,3}),(\d{3})(?![\da-z])"#, "$1$2"),
-        (#"(\d)\s*/\s*(\d)"#, "$1/$2"), (#"\bf\s*/\s*(\d)"#, "f$1"), (#"\bf-(?=\d)"#, "f"),
+        (#"(?<=\d),(?=\d)"#, ", "), (#"(\d)\s*/\s*(\d)"#, "$1/$2"), (#"\bf\s*/\s*(\d)"#, "f$1"), (#"\bf-(?=\d)"#, "f"),
         (#"\bi\.?\s?s\.?\s?o\b\.?[-\s]*"#, "iso "), (#"\biso(?=\d)"#, "iso "), (#"(\d)(?=iso\b)"#, "$1 "),
         // "ISO 4001/100" and "f2.81/100": the one belongs to the time.
         (#"\b(iso [1-9]\d*00)1/(\d)"#, "$1 1/$2"), (#"\b(f ?\d\.\d)1/(\d)"#, "$1 1/$2"),

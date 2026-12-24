@@ -50,7 +50,7 @@ public struct Conversation: Sendable {
     }
 
     /// The room goes on sounding for a moment, and wireless speakers play later.
-    static let echo = 0.7
+    static let echo = 0.4
     /// After a command, the next one needs no name for so long.
     static let pause = 5.0
     /// But not without an end: talk that happens to sound like commands must not keep it going.
@@ -64,6 +64,8 @@ public struct Conversation: Sendable {
     private var finished = -1.0
     private var named = -100.0
     private var awakeUntil = -100.0
+    /// Until then it is more of the same sentence, and as surely meant for the app.
+    private var continuesUntil = -100.0
     /// "Camera, aperture", and then a pause to think.
     private var open: (words: [SpokenGrammar.Word], end: Double)?
 
@@ -85,10 +87,9 @@ public struct Conversation: Sendable {
         if awakeUntil >= last.start { awakeUntil = max(awakeUntil, min(time + Self.pause, named + Self.longest)) }
     }
 
-    private func speech(during word: HeardWord) -> Speech? {
-        let middle = (word.start + word.end) / 2
-        return speeches.last { middle >= $0.start - 0.1 && middle <= $0.last + Self.echo }
-    }
+    /// A word lasts until the next one begins, pauses included, and before the end of a sentence the times are only rough.
+    /// So it is the Mac's own as soon as the two overlap.
+    private func speech(during word: HeardWord) -> Speech? { speeches.last { word.end > $0.start + 0.1 && word.start < $0.last + Self.echo } }
 
     /// Leaves out what came from the Mac itself. Someone may talk over it: with the name, or to stop it.
     private func withoutEcho(_ words: [HeardWord]) -> [HeardWord] {
@@ -146,17 +147,19 @@ public struct Conversation: Sendable {
                 let before = SpokenGrammar(Array(words.dropLast(SpokenGrammar.words(in: name).count)), isAddressed: false).parse()
                 if before.isWhole { orders = [before] }
             }
-        } else if let open, first.start - open.end < 3 {
+        } else if let open, first.end - open.end < 4 {
             words = open.words + words
             result.isMeant = true
             orders = [SpokenGrammar(words, isAddressed: true).parse()]
             result.shown = Self.text(words)
         } else {
-            let order = SpokenGrammar(words, isAddressed: false).parse(), isStop = order.isWhole && order.commands.allSatisfy(\.isStop)
-            let goesOn = first.start <= awakeUntil, isRecent = first.start <= named + Self.longest
+            // The Mac may end the sentence after the name, or in the middle: "Camera." "It's too dark."
+            let order = SpokenGrammar(words, isAddressed: first.end < continuesUntil).parse(), isStop = order.isWhole && order.commands.allSatisfy(\.isStop)
+            // The end of a word is certain. Its beginning may lie right behind the last sentence, however long ago that was.
+            let goesOn = first.end <= awakeUntil + 0.6, isRecent = first.end <= named + Self.longest
             // What sounds like the last answer is its echo, late or misjudged.
-            let isEcho = speeches.last.map { speech in first.start < speech.last + 4 && words.allSatisfy { speech.words.contains($0.text) } } ?? false
-            if order.isWhole, !isEcho || isStop, !needsName || goesOn || isStop && (isBusy || isRecent || speeches.last.map { first.start < $0.last + 1 } == true) || order.commands == [.stopListening] {
+            let isEcho = speeches.last.map { speech in first.end < speech.last + 5 && words.allSatisfy { speech.words.contains($0.text) } } ?? false
+            if order.isWhole, !isEcho || isStop, !needsName || goesOn || isStop && (isBusy || isRecent || speeches.last.map { first.end < $0.last + 2 } == true) || order.commands == [.stopListening] {
                 result.isMeant = true
                 orders = [order]
                 result.shown = Self.text(words)
@@ -165,14 +168,17 @@ public struct Conversation: Sendable {
             }
         }
         guard result.isMeant else { return result }
-        if result.isNamed { (named, awakeUntil) = (end, max(awakeUntil, end + Self.pause + 1)) }
+        if result.isNamed {
+            (named, awakeUntil) = (end, max(awakeUntil, end + Self.pause + 1))
+            continuesUntil = end + (orders.last?.commands.isEmpty == false ? 2 : Self.pause + 1)
+        }
 
         let commands = orders.dropLast().flatMap(\.commands) + (orders.last.map { $0.isWorthDoing ? $0.commands : [] } ?? [])
         // Nothing that was said before "stop" is wanted any more.
         if let stop = commands.last(where: \.isStop), moment != .growing || commands.count == 1 && (isBusy || stop != .halt) {
             result.commands = done.contains(stop) ? [] : [stop]
             done.append(stop)
-            if stop == .halt { (awakeUntil, open) = (end, nil) }
+            if stop == .halt { (awakeUntil, continuesUntil, open) = (end - 1, end, nil) }
             return result
         }
         guard moment != .growing else {

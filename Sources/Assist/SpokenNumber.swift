@@ -38,7 +38,7 @@ struct SpokenNumber: Equatable {
         }
         guard var whole = Self.whole(all) else { return nil }
         let rest = all.dropFirst(whole.words)
-        if ["over", "by", "slash"].contains(rest.first ?? "") {
+        if ["over", "by", "slash", "stroke"].contains(rest.first ?? "") {
             // "one over two hundred", "one over a hundred"
             let after = rest.dropFirst(), article = after.first == "a" ? 1 : 0
             if let under = Self.whole(after.dropFirst(article)), under.value > 0 {
