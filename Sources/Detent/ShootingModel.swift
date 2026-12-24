@@ -1147,7 +1147,12 @@ final class ShootingModel: ObservableObject {
                           ContinuousClock.now - began < .milliseconds(500) {
                         try await Task.sleep(for: .milliseconds(10))
                     }
-                    if wanted[setting] == next { break }
+                    guard wanted[setting] == next else { continue }
+                    // Said without a message on screen, because some values follow a moment later.
+                    if camera.values[setting] != next {
+                        log.add(.problem, "\(setting.title) was set to \(next.name), but the camera says \(camera.values[setting]?.name ?? "nothing") in \(camera.values[.mode]?.name ?? "an unknown mode").")
+                    }
+                    break
                 }
             } catch is CancellationError {
             } catch {

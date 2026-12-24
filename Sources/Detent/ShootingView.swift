@@ -216,9 +216,10 @@ struct ShootingView: View {
 
     private var sends: Bool { shoots.current?.sendsToLightroom == true }
 
-    /// What the photographer should know about, but not be interrupted for. A slower cable works, so it is only named in the details.
+    /// What the photographer should know about, but not be interrupted for. A slower cable works, so it is only named in the
+    /// details. Photos that wait for Lightroom to be opened are fine too.
     private var needsAttention: Bool {
-        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || (sends && lightroom.state != .ready && lightroom.waiting > 0)
+        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || (sends && ![.ready, .closed, .starting].contains(lightroom.state) && lightroom.waiting > 0)
     }
 
     private var cameraTitle: String {
