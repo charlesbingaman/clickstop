@@ -160,6 +160,8 @@ public enum Light {
     /// The level between 0 and 255 that lies so many stops from middle gray.
     public static func level(at stops: Double) -> Double {
         let part = min(0.18 * pow(2, stops), 1)
+        // The rule below misses white by a hair, because 1.055 - 0.055 is not quite 1 here.
+        if part == 1 { return 255 }
         return 255 * (part <= 0.0031308 ? part * 12.92 : 1.055 * pow(part, 1 / 2.4) - 0.055)
     }
 
