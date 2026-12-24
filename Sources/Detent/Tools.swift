@@ -46,6 +46,7 @@ private struct ToolButton: View {
     let tool: ShootingTool
     let showsKey: Bool
     var rest = Theme.raised
+    var height: CGFloat = 74
 
     var body: some View {
         Button(action: tool.toggle) {
@@ -61,7 +62,7 @@ private struct ToolButton: View {
             }
             .padding(.horizontal, 3)
             .frame(maxWidth: .infinity)
-            .frame(height: 74)
+            .frame(height: height)
             .foregroundStyle(tool.isOn ? Theme.ground : Theme.ink)
             .background(tool.isOn ? Theme.ink : rest, in: RoundedRectangle(cornerRadius: Theme.control))
             .contentShape(Rectangle())
@@ -81,9 +82,13 @@ struct ToolRail: View {
         let more = ShootingTool(name: "More", key: "T", symbol: "slider.horizontal.3", isOn: showsTools) {
             showsTools.toggle()
         }
-        VStack(spacing: 6) {
-            ForEach([model.zoomTool, settings.framingTools[3], settings.exposureTools[0], settings.exposureTools[3], more]) {
-                ToolButton(tool: $0, showsKey: false, rest: .clear)
+        let tools = [model.zoomTool, settings.framingTools[3], settings.exposureTools[0], settings.exposureTools[3], more]
+        // Lower buttons when the panel below is dragged high and the picture gets short.
+        ViewThatFits(in: .vertical) {
+            ForEach([74, 58] as [CGFloat], id: \.self) { height in
+                VStack(spacing: 6) {
+                    ForEach(tools) { ToolButton(tool: $0, showsKey: false, rest: .clear, height: height) }
+                }
             }
         }
         .frame(width: 76)

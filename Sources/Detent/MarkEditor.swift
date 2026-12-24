@@ -103,7 +103,7 @@ struct MarkEditor: View {
                     .accessibilityAction { quarter = index }
             }
         }
-        .frame(height: 290)
+        .frame(height: 220)
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
     }
 
@@ -156,14 +156,13 @@ struct MarkEditor: View {
                         }
                     }
                 }
-                colors("Color label", \.color)
             }
-            HStack(alignment: .bottom, spacing: 20) {
+            HStack(spacing: 20) {
+                if button.wrappedValue.kind == .marks { colors("Color label", \.color) }
                 if ![.next, .previous, .clear].contains(button.wrappedValue.kind) { colors("Button color when on", \.tint) }
-                Spacer(minLength: 0)
-                if ![.next, .previous].contains(button.wrappedValue.kind) {
-                    Toggle("Then go to the next photo", isOn: button.movesOn).toggleStyle(.switch).frame(minHeight: 40)
-                }
+            }
+            if ![.next, .previous].contains(button.wrappedValue.kind) {
+                Toggle("Then go to the next photo", isOn: button.movesOn).toggleStyle(.switch)
             }
         }
         .padding(16)

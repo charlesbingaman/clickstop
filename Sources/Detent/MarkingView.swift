@@ -50,7 +50,6 @@ struct MarkSwitches: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .opacity(model.photos.isEmpty ? 0.45 : 1)
     }
 }
 
