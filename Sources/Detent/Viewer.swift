@@ -45,9 +45,15 @@ struct Viewer: View {
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
                 if model.reviewed != nil {
-                    Button("Back to Live View", systemImage: "camera.viewfinder", action: model.closeReview)
-                        .floatingButton()
-                        .controlSize(.large)
+                    Button(action: model.closeReview) {
+                        Label("Back to Live View", systemImage: "camera.viewfinder")
+                            .font(Theme.text(13, .medium))
+                            .padding(.horizontal, 16)
+                            .frame(height: 44)
+                            .contentShape(Capsule())
+                            .floatingGlass(in: Capsule(), isInteractive: true)
+                    }
+                    .buttonStyle(.plain)
                 }
                 if let problem = model.problem { notice(problem) }
             }

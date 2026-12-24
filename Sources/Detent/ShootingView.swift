@@ -70,6 +70,8 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
         ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        // Keeps the last two at the window's right edge.
+        if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
                 Label(cameraTitle, systemImage: needsAttention ? "exclamationmark.triangle" : "camera")
@@ -233,7 +235,7 @@ struct ShootingView: View {
     private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 
     private func press(_ event: NSEvent) -> Bool {
-        guard !shoots.isChoosing else { return false }
+        guard !shoots.isChoosing, !model.isChoosingSet else { return false }
         if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
         // Counted from the key's place, because some keyboards need Shift for a digit.
         let number = Self.numberKeys.firstIndex(of: event.keyCode)

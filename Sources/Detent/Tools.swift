@@ -54,8 +54,8 @@ struct ToolRail: View {
                     Image(systemName: tool.symbol)
                         .font(.system(size: 17, weight: .medium))
                         .frame(width: 44, height: 44)
-                        .foregroundStyle(tool.isOn ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-                        .background(tool.isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear), in: Circle())
+                        .foregroundStyle(tool.isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+                        .background(tool.isOn ? AnyShapeStyle(.white.opacity(0.9)) : AnyShapeStyle(.clear), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)

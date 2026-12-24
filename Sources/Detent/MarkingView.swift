@@ -95,9 +95,11 @@ struct MarkQuarters<Quarter: View>: View {
         }
         .background {
             ZStack {
-                Color.white.opacity(0.3).frame(width: 1)
-                Color.white.opacity(0.3).frame(height: 1)
+                Color.white.opacity(0.5).frame(width: 1)
+                Color.white.opacity(0.5).frame(height: 1)
             }
+            // Keeps the lines visible on a white picture.
+            .shadow(color: .black.opacity(0.7), radius: 1)
         }
     }
 }

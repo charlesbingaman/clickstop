@@ -10,6 +10,7 @@ struct AppMenus: Commands {
     @ObservedObject var settings: ScreenSettings
     @ObservedObject private var shoots: ShootBook
     @ObservedObject private var importer: ImportModel
+    @ObservedObject private var marks: MarkBook
 
     @Environment(\.openWindow) private var openWindow
 
@@ -18,6 +19,7 @@ struct AppMenus: Commands {
         self.settings = settings
         shoots = model.shoots
         importer = model.importer
+        marks = model.marks
     }
 
     var body: some Commands {
@@ -96,7 +98,7 @@ struct AppMenus: Commands {
     // MARK: Photo
 
     @ViewBuilder private var photo: some View {
-        let marks = model.reviewed.map { model.marks[$0] } ?? PhotoMarks()
+        let marks = model.reviewed.map { self.marks[$0] } ?? PhotoMarks()
         Button("Open Newest Photo", systemImage: "photo") { model.photos.first.map(model.review) }.disabled(model.photos.isEmpty)
         Button("Next Photo", systemImage: "arrow.right") { model.reviewNext(1) }.disabled(model.reviewed == nil)
         Button("Previous Photo", systemImage: "arrow.left") { model.reviewNext(-1) }.disabled(model.reviewed == nil)
