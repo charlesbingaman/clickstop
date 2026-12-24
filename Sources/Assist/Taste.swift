@@ -1,4 +1,5 @@
 import Foundation
+import Library
 
 /// Something about a photo that can be measured and also said in words.
 public enum Trait: String, Codable, CaseIterable, Sendable {
@@ -264,5 +265,33 @@ extension Trait {
         case .size: 0.08
         case .look: 0.12
         }
+    }
+}
+
+extension Traits {
+    /// - Parameter order: where in its group the photo was taken, from 0 for the first to 1 for the last.
+    public init(_ check: PhotoCheck, order: Double?) {
+        self.init()
+        // Twice as sharp counts the same, whatever the lens and the light.
+        self[.sharpness] = check.sharpness.map { log2(max($0, 0.5)) }
+        self[.order] = order
+        self[.brightness] = check.tone?.brightness
+        self[.contrast] = check.tone?.contrast
+        self[.warmth] = check.tone?.warmth
+        self[.look] = check.look
+        guard !check.faces.isEmpty else { return }
+        func mean(_ values: [Double]) -> Double? { values.isEmpty ? nil : values.reduce(0, +) / Double(values.count) }
+        // One pair of shut eyes spoils a photo of several people.
+        self[.eyes] = check.faces.compactMap(\.eyes).min()
+        self[.gaze] = mean(check.faces.compactMap(\.turn).map { -abs($0) / 45 })
+        self[.smile] = mean(check.faces.compactMap(\.smile))
+        self[.face] = mean(check.faces.compactMap(\.quality))
+        self[.size] = check.faces.first.map { log2(max($0.area.height, 0.01)) }
+    }
+}
+
+extension GroupCast.Face {
+    public init(_ face: PhotoCheck.Face) {
+        self.init(area: face.area, hasClosedEyes: face.hasClosedEyes, sharpness: face.sharpness, turn: face.turn, quality: face.quality)
     }
 }

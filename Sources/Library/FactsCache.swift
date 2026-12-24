@@ -17,7 +17,7 @@ public struct FactsCache: Sendable {
 
     private struct Contents: Codable {
         /// Raised when the way photos are read changes, so that older notes are read again.
-        static let current = 2
+        static let current = 3
         var version = current
         var folder: String
         var photos: [String: Entry]
