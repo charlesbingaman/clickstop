@@ -8,10 +8,12 @@ var targets: [Target] = [
     .target(name: "CanonPTP"),
     .target(name: "LiveTools"),
     .target(name: "Shoots"),
+    .target(name: "Ingest", dependencies: ["CanonPTP"]),
     .target(name: "CameraSimulator", dependencies: ["CanonPTP"]),
     .testTarget(name: "CanonPTPTests", dependencies: ["CanonPTP", "CameraSimulator"]),
     .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
     .testTarget(name: "ShootsTests", dependencies: ["Shoots"]),
+    .testTarget(name: "IngestTests", dependencies: ["Ingest", "CanonPTP", "CameraSimulator"]),
 ]
 
 // The app needs SwiftUI and ImageCaptureCore. The camera protocol does not,
@@ -21,10 +23,12 @@ products.append(.executable(name: "Detent", targets: ["Detent"]))
 targets.append(
     .executableTarget(
         name: "Detent",
-        dependencies: ["CanonPTP", "CameraSimulator", "LiveTools", "Shoots"],
+        dependencies: ["CanonPTP", "CameraSimulator", "LiveTools", "Shoots", "Ingest"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
+targets.append(.testTarget(name: "DetentTests", dependencies: ["Detent", "CanonPTP", "CameraSimulator", "Shoots"],
+                           swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 
 let package = Package(

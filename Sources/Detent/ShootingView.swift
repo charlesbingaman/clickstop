@@ -10,6 +10,7 @@ struct ShootingView: View {
     let input: InputMonitor
     @ObservedObject private var shoots: ShootBook
     @ObservedObject private var lightroom: LightroomLink
+    @ObservedObject private var importer: ImportModel
 
     @ViewState private var active = CanonProperty.shutterSpeed
     /// Where each dial is, so that scrolling changes the one under the pointer.
@@ -24,6 +25,7 @@ struct ShootingView: View {
         self.input = input
         shoots = model.shoots
         lightroom = model.lightroom
+        importer = model.importer
     }
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -35,19 +37,26 @@ struct ShootingView: View {
     }
 
     var body: some View {
-        panels
-            .padding(Theme.gap)
-            .background(Theme.ground)
-            .foregroundStyle(Theme.ink)
-            .background(WindowFinder { input.window = $0 })
-            .navigationTitle(shoots.current?.title ?? "No Shoot")
-            .navigationSubtitle(shoots.current?.setTitle ?? "")
-            .toolbar(id: "shooting") { toolbar }
-            .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
-            .onAppear(perform: listen)
-            .onDisappear(perform: input.stop)
-            .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
-            .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+        ZStack {
+            if importer.isOpen {
+                ImportView(importer: importer, input: input).onDisappear(perform: listen)
+            } else {
+                panels
+                    .padding(Theme.gap)
+                    .navigationTitle(shoots.current?.title ?? "No Shoot")
+                    .navigationSubtitle(shoots.current?.setTitle ?? "")
+                    .toolbar(id: "shooting") { toolbar }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.ground)
+        .foregroundStyle(Theme.ink)
+        .background(WindowFinder { input.window = $0 })
+        .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
+        .onAppear(perform: listen)
+        .onDisappear(perform: input.stop)
+        .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
+        .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
     }
 
     // MARK: Toolbar
@@ -60,6 +69,7 @@ struct ShootingView: View {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom)
                 }
         }
+        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
         ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
