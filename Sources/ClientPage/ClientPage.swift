@@ -62,7 +62,7 @@ public protocol ClientPageSource: Sendable {
 
 /// Answers the browser. Everything lies behind a code in the address, and nothing here can
 /// change or delete a photo.
-public struct ClientPageServer: Sendable {
+public struct ClientPageServer: PageServer {
     public let code: String
     let source: any ClientPageSource
 
@@ -71,16 +71,10 @@ public struct ClientPageServer: Sendable {
         self.source = source
     }
 
-    /// Long enough that guessing takes years, without letters that look alike.
-    public static func newCode() -> String {
-        var random = SystemRandomNumberGenerator()
-        return String((0..<10).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement(using: &random)! })
-    }
-
     private struct Love: Decodable { let isLoved: Bool }
 
     public func answer(_ request: PageRequest) async -> PageReply {
-        guard let first = request.path.first, Self.isSame(first, code) else { return .missing }
+        guard let first = request.path.first, PageCode.isSame(first, code) else { return .missing }
         let path = Array(request.path.dropFirst())
         switch (request.method, path.first, path.count) {
         case ("GET", nil, _): return .html(ClientPageHTML.text)
@@ -101,9 +95,24 @@ public struct ClientPageServer: Sendable {
         default: return .missing
         }
     }
+}
+
+/// Answers a browser.
+public protocol PageServer: Sendable {
+    var code: String { get }
+    func answer(_ request: PageRequest) async -> PageReply
+}
+
+/// The part of the address that lets someone in.
+public enum PageCode {
+    /// Long enough that guessing takes years, without letters that look alike.
+    public static func new() -> String {
+        var random = SystemRandomNumberGenerator()
+        return String((0..<10).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement(using: &random)! })
+    }
 
     /// Takes the same time however much of the code is right.
-    private static func isSame(_ a: String, _ b: String) -> Bool {
+    static func isSame(_ a: String, _ b: String) -> Bool {
         let a = Array(a.utf8), b = Array(b.utf8)
         guard a.count == b.count else { return false }
         return zip(a, b).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0

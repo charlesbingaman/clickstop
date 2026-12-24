@@ -119,7 +119,8 @@ final class Segments: NSView {
         (self.name, self.words, self.room) = (name, words, room)
         control = NSSegmentedControl(labels: words, trackingMode: .selectOne, target: nil, action: nil)
         control.controlSize = .large
-        control.setAccessibilityLabel(name)
+        // VoiceOver reads the cell and not the control around it.
+        control.cell?.setAccessibilityLabel(name)
         if #available(macOS 26, *) {
             // As the system's own picker in a toolbar, which is as high as the buttons beside it.
             control.controlSize = .extraLarge

@@ -39,16 +39,21 @@ struct PhotoStage: View {
             // Side by side, each photo has its own words.
             if let item = desk.current, !desk.isComparing {
                 GeometryReader { space in
-                    // Beside an upright photo, where a face may be right at the top. Otherwise between the buttons in the corners if
-                    // there is room for it in the middle, and else below the left one.
-                    let margin = Readouts.margin(of: item.record.shape(turned: marks.turn(of: item.id)), in: space.size) ?? 0
-                    let beside: CGFloat? = margin < 180 ? nil : min(margin - 28, 320)
-                    let hasCorners = cornerRoom > 0, isBelow = beside != nil || hasCorners && space.size.width < 980
-                    PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note, width: beside)
-                        .padding(.top, isBelow ? 16 + cornerRoom : 16)
-                        .padding(.leading, hasCorners && !isBelow ? 234 : 16)
-                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 234) : 16)
-                        .frame(maxWidth: .infinity, alignment: isBelow ? .leading : .center)
+                    // Beside an upright photo, because a face may be right at the top of it, or low on it if there is too little
+                    // room. For other photos between the buttons in the corners, or below the left one.
+                    let margin = Readouts.margin(of: item.record.shape(turned: marks.turn(of: item.id)), in: space.size)
+                    let hasCorners = cornerRoom > 0, isBeside = (margin ?? 0) >= 180, isLow = margin != nil && !isBeside && hasCorners
+                    let isBelow = isBeside || hasCorners && space.size.width < 980
+                    let width: CGFloat? = isBeside ? min((margin ?? 0) - 28, 320) : isLow ? 200 : nil
+                    // The bar for drawing is down there too.
+                    if !isLow || !desk.isDrawing {
+                        PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note, width: width)
+                            .padding(.top, isBelow ? 16 + cornerRoom : 16)
+                            .padding(.leading, hasCorners && !isBelow && !isLow ? 234 : 16)
+                            .padding(.trailing, hasCorners ? (isBelow || isLow ? 76 : 234) : 16)
+                            .padding(.bottom, 16)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isLow ? .bottomLeading : isBelow ? .topLeading : .top)
+                    }
                 }
             }
         }
@@ -174,7 +179,7 @@ private struct PhotoCaption: View {
     @ObservedObject var marks: MarkBook
     let info: CullChoices.Info
     let note: String?
-    /// Of the room beside an upright photo, if it is there.
+    /// With an upright photo, where the words stand below each other.
     let width: CGFloat?
 
     var body: some View {
@@ -217,10 +222,9 @@ private struct PhotoCaption: View {
     private func lines(_ hint: (symbol: String, words: String)?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if info != .none {
-                HStack(spacing: 8) {
-                    MarkBadge(marks: marks[item.id], hasGround: false)
-                    Text(item.name).truncationMode(.middle).fontWeight(.semibold).lineLimit(2)
-                }
+                // A long name goes on in the next line after one of its parts.
+                Text(item.name.replacingOccurrences(of: "_", with: "_\u{200B}")).truncationMode(.middle).fontWeight(.semibold).lineLimit(2)
+                MarkBadge(marks: marks[item.id], hasGround: false)
                 let place = desk.currentPlace.map { "\($0 + 1) of \(desk.items.count)" }, percent = zoom.percent.map { "\($0)%" }
                 let kind = info == .exposure && !item.record.files.isEmpty ? item.record.kind : nil
                 let facts: [String?] = [place, kind, note, percent]
@@ -462,21 +466,31 @@ struct PhotoColumn: View {
                     VStack(spacing: Theme.gap) {
                         // First what it needs, and the rest is for what goes on below.
                         if cull.showsTones { tones(item).layoutPriority(1) }
-                        if (hasCloseUps && cull.showsCloseUps) || cull.showsDetails {
+                        if hasNotes {
                             scroller {
                                 VStack(spacing: 16) {
                                     if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
                                     if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
                                 }
                             }
+                            // The card lies on its foot and takes no room from the histogram, so nothing moves when it comes.
+                            .safeAreaInset(edge: .bottom, spacing: 0) { onSetCard(item) }
                             .frame(minHeight: 120)
+                        } else {
+                            Spacer(minLength: 0)
+                            onSetCard(item).layoutPriority(2)
                         }
-                        Spacer(minLength: 0)
-                        if let onSet { OnSetCard(onSet: onSet, photo: item.id).layoutPriority(2) }
                     }
                 }
             }
         }
+    }
+
+    /// Whether anything stands below the histogram.
+    private var hasNotes: Bool { (hasCloseUps && cull.showsCloseUps) || cull.showsDetails }
+
+    @ViewBuilder private func onSetCard(_ item: CullItem) -> some View {
+        if let onSet { OnSetCard(onSet: onSet, photo: item.id) }
     }
 
     private func tones(_ item: CullItem) -> some View {

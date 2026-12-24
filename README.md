@@ -276,6 +276,14 @@ panel opens a page for phones and tablets, with hearts and notes that arrive in 
 it on. The page is reached only with the link, which has a new random code each time. It uses plain HTTP, so use
 it on a network you trust. Nothing is uploaded, and the page cannot change or delete a photo.
 
+## Control from an iPhone or iPad
+
+Camera > Control from iPhone or iPad shows a code. A phone or tablet on the same network that scans it gets the
+controls in its browser, without an app: the live view with tap to focus, dials for shutter, aperture, ISO and
+compensation, the other camera settings in lists, the shutter with a timer, movies, and the last photos with stars, pick
+and reject. The camera stays on its cable and photos are filed on the Mac as always. The page is off until you turn it
+on, has another random code each time, and cannot delete a photo. It uses plain HTTP, so use it on a network you trust.
+
 ## Appearance
 
 Settings > Appearance changes the colors of live shooting, of the large photo and of the library, together or each on
@@ -292,7 +300,7 @@ its own.
 ## Help
 
 **The manual** is in the app, under Help > Clickstop Help (Shift-Command-?), and here as [docs/manual.md](docs/manual.md):
-58 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
+59 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
 
 - **Guided Tour** walks through the real screen, with a ring around the control it talks about, and goes on by itself when
   a step is done. It fits what you mostly do: products, food, portraits, groups, artwork, or importing and choosing.
@@ -487,7 +495,7 @@ Drag the bars between panels to resize them, and double-click a bar to reset it.
 
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
 - `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
-- `Sources/ClientPage`: the page for the client's phone or tablet. Builds on Linux too.
+- `Sources/ClientPage`: the pages for the client's phone or tablet and for controlling the camera from one. Builds on Linux too.
 - `Sources/LiveTools`: false color, peaking, the histogram's views and the other live view assistants. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.

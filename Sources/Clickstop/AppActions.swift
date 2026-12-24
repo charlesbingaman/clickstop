@@ -150,6 +150,7 @@ struct AppActions {
         case .sidebar: return sidebar.map { place in { Self.flipDefault(place.shows, usual: true) } }
         case .clientDisplay: return { model.client.display(!model.client.isDisplaying, open: openWindow) }
         case .shareWithClient: return { model.client.isOpen = true }
+        case .phoneRemote: return { openWindow(id: PhoneRemote.window) }
         case .nightMode: return { settings.night.isOn.toggle() }
         case .help: return { openWindow(id: "shortcuts") }
         case .activityLog: return { openWindow(id: "activity") }

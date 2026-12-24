@@ -49,7 +49,7 @@ struct PhotoStrip: View {
                 let columns = max(Int((size + 10) / (min(size, 140) + 10)), 1)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: columns), spacing: 0) {
                     ForEach(Array(desk.items.enumerated()), id: \.element.id) { index, item in
-                        cell(index, item, isAlone: columns == 1)
+                        cell(index, item, columns)
                             .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
                 }
@@ -61,17 +61,16 @@ struct PhotoStrip: View {
     }
 
     /// Photos of one moment lie on a common ground, as they do in the row, also where it goes on in the next line.
-    private func cell(_ index: Int, _ item: CullItem, isAlone: Bool) -> some View {
+    private func cell(_ index: Int, _ item: CullItem, _ columns: Int) -> some View {
         let group = desk.groups.group(of: index) ?? index..<index + 1
-        let (isFirst, isLast, isGroup) = (index == group.lowerBound, index == group.upperBound - 1, group.count > 1)
-        let (start, end): (CGFloat, CGFloat) = (isFirst ? 10 : 0, isLast ? 10 : 0)
+        let isGroup = group.count > 1, ground = GroupGround(index, in: group, columns)
         return VStack(alignment: .leading, spacing: 4) {
             StripThumb(desk: desk, item: item, isShaped: true)
-            if isFirst {
+            if index == group.lowerBound {
                 StripCaption(desk: desk, settings: settings, item: item,
                              name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0)
                     .font(Theme.text(12)).frame(height: 18)
-            } else if !isAlone {
+            } else if columns > 1 {
                 // Beside a photo with a caption, the ground is as high as there.
                 Color.clear.frame(height: 18)
             }
@@ -79,12 +78,54 @@ struct PhotoStrip: View {
         .padding(4)
         .background {
             if isGroup {
-                UnevenRoundedRectangle(topLeadingRadius: start, bottomLeadingRadius: isAlone ? end : start,
-                                       bottomTrailingRadius: end, topTrailingRadius: isAlone ? start : end)
-                    .fill(Theme.raised)
+                ground.shape.fill(Theme.raised)
+                    .padding(.leading, ground.gaps.leading).padding(.trailing, ground.gaps.trailing)
             }
         }
-        .padding(.bottom, isLast ? 6 : 0)
+        .background(alignment: .bottom) {
+            if let bridge = ground.bridge {
+                // A little under both pieces, so that no line shows between them.
+                Rectangle().fill(Theme.raised).frame(height: GroupGround.space + 2)
+                    .padding(.leading, bridge.leading).padding(.trailing, bridge.trailing)
+                    .offset(y: GroupGround.space + 1)
+            }
+        }
+        .padding(.bottom, ground.below ? 0 : GroupGround.space)
+    }
+}
+
+/// The piece of a group's ground under one photo in the column. Together the pieces are one shape, whatever lines the group takes up.
+struct GroupGround {
+    /// Whether the group goes on there.
+    let left: Bool, right: Bool, above: Bool, below: Bool
+    /// To another group in the same line.
+    let gaps: (leading: CGFloat, trailing: CGFloat)
+    /// Over the space that others in its line leave below them, down to the next piece: the gaps beside it. Nil if there is none.
+    let bridge: (leading: CGFloat, trailing: CGFloat)?
+
+    /// Below a group.
+    static let space: CGFloat = 6
+
+    init(_ index: Int, in group: Range<Int>, _ columns: Int) {
+        let column = index % columns, line = index - column
+        left = column > 0 && group.contains(index - 1)
+        right = column < columns - 1 && group.contains(index + 1)
+        above = group.contains(index - columns)
+        below = group.contains(index + columns)
+        /// Beside this piece, or beside two that lie below each other.
+        func gaps(_ goesLeft: Bool, _ goesRight: Bool) -> (leading: CGFloat, trailing: CGFloat) {
+            (column > 0 && !goesLeft ? 2 : 0, column < columns - 1 && !goesRight ? 2 : 0)
+        }
+        self.gaps = gaps(left, right)
+        let hasSpace = group.lowerBound > line || group.upperBound < line + 2 * columns
+        bridge = below && hasSpace ? gaps(left && group.contains(index + columns - 1), right && group.contains(index + columns + 1)) : nil
+    }
+
+    /// Round only where the group ends on both sides of a corner.
+    var shape: UnevenRoundedRectangle {
+        func corner(_ goesOn: Bool) -> CGFloat { goesOn ? 0 : 10 }
+        return UnevenRoundedRectangle(topLeadingRadius: corner(left || above), bottomLeadingRadius: corner(left || below),
+                                      bottomTrailingRadius: corner(right || below), topTrailingRadius: corner(right || above))
     }
 }
 

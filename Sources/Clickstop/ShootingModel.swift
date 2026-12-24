@@ -122,6 +122,7 @@ final class ShootingModel: ObservableObject {
     let series = SeriesControl()
     let neutral = NeutralPicker()
     let client = ClientReview()
+    let phone = PhoneRemote()
     let codes = CodeReader()
     let copies = SecondCopies()
     let space = DriveSpace()
@@ -250,6 +251,8 @@ final class ShootingModel: ObservableObject {
         hasStarted = true
         focus.model = self
         client.model = self
+        phone.model = self
+        phone.page.onChange = { [weak self] in self?.stayAwake() }
         codes.model = self
         onSet.model = self
         voice.model = self
@@ -1503,7 +1506,7 @@ final class ShootingModel: ObservableObject {
     // MARK: Staying ready
 
     private func stayAwake() {
-        let isWorking = series.isRunning || recordingSince != nil || recorder.since != nil || moviePart != nil || (isConnected && hasOwn(toCopy))
+        let isWorking = series.isRunning || recordingSince != nil || recorder.since != nil || moviePart != nil || (isConnected && (hasOwn(toCopy) || phone.page.isOn))
         awake.keep(for: isWorking ? .work : isConnected ? .connection : .nothing)
         if isConnected, !series.isRunning { awake.used() }
     }
@@ -1569,7 +1572,8 @@ final class ShootingModel: ObservableObject {
         let session = self.session
         await importer.finish()
         _ = try? await recorder.stop()
-        client.stopSharing()
+        client.page.stop()
+        phone.page.stop()
         cancelWork()
         voice.stop()
         await library.mover.stop()

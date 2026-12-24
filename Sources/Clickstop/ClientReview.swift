@@ -1,9 +1,7 @@
 import AppKit
 import ClientPage
-import CoreImage.CIFilterBuiltins
 import ImageIO
 import LiveTools
-import Network
 import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
@@ -26,7 +24,6 @@ final class ClientReview: ObservableObject {
     @Published var isOpen = false
     /// By the photo's place on disk, without its file extension.
     @Published private(set) var feedback: [String: Feedback] = [:]
-    @Published private(set) var address: URL?
     @Published private(set) var problem: String?
     @Published private(set) var isDisplaying = false
     /// The window for the client's display. SwiftUI keeps a closed window, and does not say that it closed.
@@ -40,7 +37,7 @@ final class ClientReview: ObservableObject {
     @AppStorage("clientShowsOverlays", store: Storage.defaults) var showsOverlays = false
 
     weak var model: ShootingModel?
-    private var listener: NWListener?
+    let page = PageShare(port: 8321)
     private var pictures = NSCache<NSString, NSData>()
     private static let file = Storage.folder.appendingPathComponent("client.json")
 
@@ -96,79 +93,16 @@ final class ClientReview: ObservableObject {
 
     // MARK: Page
 
-    var isShared: Bool { listener != nil }
-
-    func share() {
-        guard listener == nil else { return }
-        problem = nil
-        let server = ClientPageServer(code: ClientPageServer.newCode(), source: ClientDesk(review: self))
-        let settings = NWParameters.tcp
-        // For checks on one Mac, without opening it to the network.
-        let isLocal = ProcessInfo.processInfo.arguments.contains("--client-page-local")
-        if isLocal { settings.requiredInterfaceType = .loopback }
-        do {
-            // The same port each time where it is free, so that a firewall rule stays valid.
-            let listener = try (try? NWListener(using: settings, on: 8321)) ?? NWListener(using: settings)
-            listener.stateUpdateHandler = { [weak self] state in
-                Task { @MainActor in self?.changed(to: state, server.code, isLocal) }
-            }
-            listener.newConnectionHandler = { PageConnection($0, server).start() }
-            listener.start(queue: .global(qos: .userInitiated))
-            self.listener = listener
-        } catch {
-            problem = "The page could not be shared. \(error.localizedDescription)"
-        }
-    }
-
-    private func changed(to state: NWListener.State, _ code: String, _ isLocal: Bool) {
-        guard let listener else { return }
-        switch state {
-        case .ready:
-            guard let port = listener.port, let host = isLocal ? "127.0.0.1" : Self.networkAddress() else {
-                stopSharing()
-                problem = "This Mac is not on a network. Join the studio Wi-Fi first."
-                return
-            }
-            address = URL(string: "http://\(host):\(port.rawValue)/\(code)/")
-        case .failed(let error):
-            stopSharing()
-            problem = "The page is no longer shared. \(error.localizedDescription)"
-        default: break
-        }
-    }
-
-    /// The link stops working at once, and the next one has another code.
-    func stopSharing() {
-        listener?.cancel()
-        listener = nil
-        address = nil
-    }
-
-    /// The Mac's own address on Wi-Fi or a cable.
-    private static func networkAddress() -> String? {
-        var first: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&first) == 0 else { return nil }
-        defer { freeifaddrs(first) }
-        var found: [(name: String, host: String)] = []
-        var next = first
-        while let item = next?.pointee {
-            next = item.ifa_next
-            guard let address = item.ifa_addr, address.pointee.sa_family == UInt8(AF_INET), item.ifa_flags & UInt32(IFF_LOOPBACK) == 0 else { continue }
-            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
-            found.append((String(cString: item.ifa_name), String(cString: host)))
-        }
-        return found.filter { $0.name.hasPrefix("en") && !$0.host.hasPrefix("169.254") }.min { $0.name < $1.name }?.host
-    }
+    func share() { page.start(ClientPageServer(code: PageCode.new(), source: ClientDesk(review: self))) }
 
     // MARK: Answers for the page
 
     /// Short, and says nothing about folders on the Mac.
-    private static func id(of photo: CullItem) -> String {
+    static func id(of photo: CullItem) -> String {
         String(photo.id.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }, radix: 36)
     }
 
-    private func photo(_ id: String) -> CullItem? { model?.desk.items.first { Self.id(of: $0) == id } }
+    func photo(_ id: String) -> CullItem? { model?.desk.items.first { Self.id(of: $0) == id } }
 
     fileprivate func state() -> ClientState {
         guard let model else { return ClientState(title: "", photos: [], hasLiveView: false, shown: nil) }
@@ -179,7 +113,7 @@ final class ClientReview: ObservableObject {
                            shown: model.desk.current.map(Self.id))
     }
 
-    fileprivate func picture(of id: String, size: Int) async -> Data? {
+    func picture(of id: String, size: Int) async -> Data? {
         let key = "\(id)-\(size)" as NSString
         if let ready = pictures.object(forKey: key) { return ready as Data }
         guard let file = photo(id)?.record.finished, let data = await Self.shrink(file, to: size) else { return nil }
@@ -239,44 +173,6 @@ private struct ClientDesk: ClientPageSource {
     func liveView() async -> Data? { await review?.liveView() }
     func love(_ id: String, _ isLoved: Bool) async -> Bool { await review?.love(id, isLoved) ?? false }
     func note(_ note: ClientNote, on id: String) async -> Bool { await review?.note(note, on: id) ?? false }
-}
-
-/// One question from a browser and its answer. It keeps itself alive until then.
-private final class PageConnection: @unchecked Sendable {
-    private let connection: NWConnection
-    private let server: ClientPageServer
-    /// Used on the connection's own queue only.
-    private var received = Data()
-
-    init(_ connection: NWConnection, _ server: ClientPageServer) {
-        self.connection = connection
-        self.server = server
-    }
-
-    func start() {
-        let queue = DispatchQueue(label: "client page")
-        connection.start(queue: queue)
-        // A browser that says nothing must not hold a connection for ever.
-        queue.asyncAfter(deadline: .now() + 20) { [connection] in connection.cancel() }
-        read()
-    }
-
-    private func read() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 32_768) { [self] data, _, isComplete, error in
-            received.append(data ?? Data())
-            switch PageRequest.read(received) {
-            case .incomplete: if isComplete || error != nil { connection.cancel() } else { read() }
-            case .bad: send(.bad)
-            case .whole(let request): Task { self.send(await self.server.answer(request)) }
-            }
-        }
-    }
-
-    private func send(_ reply: PageReply) {
-        connection.send(content: reply.data, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [connection] _ in
-            connection.cancel()
-        })
-    }
 }
 
 // MARK: Second display
@@ -406,23 +302,7 @@ struct ClientPanel: View {
                 .foregroundStyle(client.isDisplaying ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.soft.opacity(0.6)))
             }
             Section {
-                Toggle("Share on this network", isOn: Binding(get: { client.isShared }, set: { isOn in
-                    client.objectWillChange.send()
-                    if isOn { client.share() } else { client.stopSharing() }
-                }))
-                if let address = client.address {
-                    HStack(alignment: .top, spacing: 16) {
-                        QRCode(text: address.absoluteString).frame(width: 132, height: 132)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Point the phone's camera at the code.")
-                            Text(address.absoluteString).font(Theme.text(11).monospaced()).textSelection(.enabled).foregroundStyle(.secondary)
-                            Button("Copy Link") {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(address.absoluteString, forType: .string)
-                            }
-                        }
-                    }
-                }
+                PageShareRows(page: client.page, title: "Share on this network", share: client.share)
                 if let problem = client.problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) }
                 Picker("A heart gives", selection: choice(\.loveMark)) { ForEach(ClientReview.LoveMark.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             } header: {
@@ -461,23 +341,5 @@ struct ClientPanel: View {
             client.objectWillChange.send()
             client[keyPath: path] = new
         })
-    }
-}
-
-private struct QRCode: View {
-    let text: String
-
-    var body: some View {
-        if let image {
-            Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
-                .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 8))
-                .accessibilityLabel("Code for the client's phone")
-        }
-    }
-
-    private var image: CGImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(text.utf8)
-        return filter.outputImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
     }
 }
