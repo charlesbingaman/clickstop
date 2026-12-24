@@ -139,6 +139,14 @@ final class ShootingModel: ObservableObject {
     /// How often the connection was started again since it last worked for a while.
     private var reconnects = 0
     private var lost: (camera: String, session: any RemoteCamera)?
+    /// The camera on screen, also while its connection is being made again.
+    private var shown: (name: CameraID, driver: CameraDriver)?
+    /// The other cameras that are connected.
+    @Published private(set) var others: [SideCamera] = []
+    @Published private(set) var isSwitchingCamera = false
+    /// Whether one press of the shutter is for all cameras.
+    @Published var firesAll = false
+    private var sideFaults: [CameraID: Int] = [:]
     /// Set until the photos that were taken without the cable are found.
     private var lostAt: Date?
     private var isLiveViewResting = false
@@ -206,14 +214,15 @@ final class ShootingModel: ObservableObject {
             if marks[photo] != new, marks[photo].isEmpty || marks[photo] == before { marks.set(new, for: photo) }
         }
         importer.onCull = { [weak self] in self?.library.cullLastImport() }
-        finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
-        finder.onConnect = { [weak self] name, driver in
-            MainActor.assumeIsolated { self?.connect(name, driver) }
+        finder.onStatus = { [weak self] id, text in MainActor.assumeIsolated { if self?.isOnScreen(id) == true { self?.status = text } } }
+        finder.onConnect = { [weak self] id, driver in MainActor.assumeIsolated { self?.found(id, driver) } }
+        finder.onDisconnect = { [weak self] id in MainActor.assumeIsolated { self?.disconnected(id) } }
+        finder.onOpenFailed = { [weak self] id, error in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.isOnScreen(id) { self.reconnect(id, after: error) } else { self.reopen(side: id, after: error) }
+            }
         }
-        finder.onDisconnect = { [weak self] in
-            MainActor.assumeIsolated { self?.disconnected() }
-        }
-        finder.onOpenFailed = { [weak self] error in MainActor.assumeIsolated { self?.reconnect(after: error) } }
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--demo") {
             startDemo()
@@ -258,6 +267,11 @@ final class ShootingModel: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
+        // A second camera, with a drawing of its own.
+        if ProcessInfo.processInfo.arguments.contains("--demo-two") {
+            let second = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 2), frame: DemoPicture.jpeg(width: 960, phase: 2))
+            found("Second demo camera", .demo(second))
+        }
         // To check by eye what a camera that runs out of power looks like.
         if ProcessInfo.processInfo.arguments.contains("--demo-battery") {
             Task.detached {
@@ -283,18 +297,20 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    private func connect(_ name: String, _ driver: CameraDriver) {
+    /// - Parameter open: the session, if the camera was already connected beside another one.
+    private func connect(_ name: String, _ driver: CameraDriver, open: (any RemoteCamera)? = nil) {
         guard session == nil else { return }
         // The camera may still have settings that were changed over the lost connection.
-        let session = driver.connect(lost?.camera == name ? lost?.session : nil)
+        let session = open ?? driver.connect(lost?.camera == name ? lost?.session : nil)
         self.session = session
+        shown = (name, driver)
         connectedAt = .now
         status = "Starting \(name)…"
         problem = nil
         let began = ContinuousClock.now
         work.append(Task {
             do {
-                try await session.open()
+                if open == nil { try await session.open() }
                 timings.add(.connect, since: began)
                 camera = await session.status
                 notes = await session.notes
@@ -321,6 +337,107 @@ final class ShootingModel: ObservableObject {
                 await recover(session, from: error)
             }
         })
+    }
+
+    // MARK: Several cameras
+
+    /// Whether this camera is the one on screen, or will be.
+    private func isOnScreen(_ id: CameraID) -> Bool { shown?.name == id || (session == nil && shown == nil) }
+
+    /// The first camera comes on screen, and others beside it.
+    private func found(_ id: CameraID, _ driver: CameraDriver) {
+        // While the camera on screen is away, another one takes its place, as after a change of the body.
+        guard session != nil, shown?.name != id else { return connect(id, driver) }
+        sideFaults[id] = nil
+        add(SideCamera(id: id, name: id, driver: driver, session: driver.connect(nil), isOpen: false))
+    }
+
+    private func add(_ side: SideCamera) {
+        side.place = { [weak self] object, side in
+            self?.shoots.place(for: object.fileName, camera: side.name) ?? Place(folder: Storage.photos, fileName: object.fileName, shoot: nil)
+        }
+        side.onPhoto = { [weak self] side, object, place in try await self?.copy(object, to: place, from: side) }
+        side.onLost = { [weak self] side, error in
+            guard let self else { return }
+            others.removeAll { $0 === side }
+            if side.camera.photosLeft != nil { problem = "\(side.name) is not connected any more. Photos that were not copied are on its card. \(error.localizedDescription)" }
+            Task { await side.pause(isLost: true) }
+            if side.driver.isDemo { return }
+            reopen(side: side.id, after: error)
+        }
+        others.append(side)
+        side.start()
+        log.add(.event, "\(side.name) is connected beside \(cameraName ?? "another camera")")
+    }
+
+    private func reopen(side id: CameraID, after error: any Error) {
+        let faults = sideFaults[id, default: 0] + 1
+        sideFaults[id] = faults
+        if faults > 6 || !finder.reopen(id, after: min(pow(2, Double(faults - 1)), 8)) {
+            log.add(.problem, "\(id) could not be connected again. \(error.localizedDescription)")
+        }
+    }
+
+    private func copy(_ object: CameraObject, to place: Place, from side: SideCamera) async throws {
+        for attempt in 1... {
+            do {
+                let url = try await PhotoStore.save(object, from: side.session, in: place.folder, as: place.fileName)
+                describe(url, in: place.shoot)
+                try? await side.session.confirmStored(object)
+                await finish(object, savedAs: url, in: place, from: side.name)
+                return
+            } catch {
+                if CameraError.isLinkLost(error) || attempt == 3 {
+                    problem = "\(object.fileName) of \(side.name) was not copied. It is still on the memory card. \(error.localizedDescription)"
+                    throw error
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+        }
+    }
+
+    /// Everything that follows once a photo is safely on the Mac.
+    private func finish(_ object: CameraObject, savedAs url: URL, in place: Place, from camera: String?) async {
+        log.add(.photo, "\(object.fileName) of \(camera ?? "the camera") is saved as \(url.lastPathComponent)")
+        space.saved(url, size: object.size)
+        importer.remember(object, copy: url)
+        send(url, to: place.shoot)
+        copies.add(url, of: place.shoot)
+        await show(url, in: place)
+    }
+
+    var canSwitchCamera: Bool {
+        !isSwitchingCamera && !series.isRunning && !isShooting && !camera.isRecording && !isSwitchingMovie && moviePart == nil && (session == nil || isConnected)
+    }
+
+    /// Goes round the cameras that are ready.
+    func showNextCamera() {
+        if let next = others.first(where: \.isReady) { use(next) }
+    }
+
+    /// Brings another camera on screen. The one that was there goes on beside it.
+    func use(_ side: SideCamera) {
+        guard canSwitchCamera, side.isReady else { return }
+        isSwitchingCamera = true
+        Task {
+            defer { isSwitchingCamera = false }
+            // The photos that were just taken are copied first.
+            while isCopying { try? await Task.sleep(for: .milliseconds(50)) }
+            await side.pause()
+            guard others.contains(where: { $0 === side }) else { return }
+            others.removeAll { $0 === side }
+            if let session, let shown {
+                reset("Changing to \(side.name)…")
+                lastFrame = nil
+                self.shown = nil
+                await session.stopLiveView()
+                add(SideCamera(id: shown.name, name: shown.name, driver: shown.driver, session: session, isOpen: true))
+            }
+            // The names of the other camera's photos say nothing about this one's.
+            shotNames = []
+            connect(side.name, side.driver, open: side.session)
+            while !isConnected, session != nil { try? await Task.sleep(for: .milliseconds(20)) }
+        }
     }
 
     // MARK: Loops
@@ -518,13 +635,8 @@ final class ShootingModel: ObservableObject {
                 timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
-                log.add(.photo, "\(object.fileName) is saved as \(url.lastPathComponent) after \(seconds.formatted(.number.precision(.fractionLength(1)))) seconds")
                 shotNames.insert(object.fileName)
-                space.saved(url, size: object.size)
-                importer.remember(object, copy: url)
-                send(url, to: place.shoot)
-                copies.add(url, of: place.shoot)
-                await show(url, in: place)
+                await finish(object, savedAs: url, in: place, from: waiting.camera)
                 return true
             } catch {
                 guard self.session === session else { return false }
@@ -781,6 +893,15 @@ final class ShootingModel: ObservableObject {
         closeReview()
         let began = ContinuousClock.now
         shutterTimes = [began]
+        if firesAll {
+            for side in others where side.isReady {
+                Task {
+                    do { try await side.takePhoto(autofocus: autofocus ?? usesAutofocus) } catch {
+                        report("\(side.name) took no photo. \(error.localizedDescription)")
+                    }
+                }
+            }
+        }
         Task {
             do {
                 try await session.takePhoto(autofocus: autofocus ?? usesAutofocus)
@@ -1118,7 +1239,11 @@ final class ShootingModel: ObservableObject {
         await lightroom.finish()
         await copies.finish()
         await session?.close()
-        finder.closeCamera()
+        for side in others {
+            await side.pause()
+            await side.session.close()
+        }
+        finder.closeAll()
     }
 
     /// Starts the connection again after a fault, without anyone touching the cable.
@@ -1132,8 +1257,10 @@ final class ShootingModel: ObservableObject {
         reconnect(after: error)
     }
 
-    private func reconnect(after error: any Error) {
+    /// - Parameter id: the camera, if it never came on screen.
+    private func reconnect(_ id: CameraID? = nil, after error: any Error) {
         guard session == nil else { return }
+        let id = shown?.name ?? id
         reconnects += 1
         let wait = min(pow(2, Double(reconnects - 1)), 8)
         if let demo {
@@ -1144,11 +1271,12 @@ final class ShootingModel: ObservableObject {
             }
             return
         }
-        if reconnects <= 6, finder.reopen(after: wait) {
+        if reconnects <= 6, finder.reopen(id, after: wait) {
             status = "Reconnecting to the camera…" + waitingNote
             return
         }
-        finder.closeCamera()
+        finder.release(id)
+        shown = nil
         reconnects = 0
         status = "Connection lost. Unplug the camera and plug it in again." + waitingNote
         problem = error.localizedDescription
@@ -1156,8 +1284,16 @@ final class ShootingModel: ObservableObject {
 
     private static let unplugged = "Check the cable. You can go on shooting onto the card, and Detent copies those photos later."
 
-    private func disconnected() {
+    private func disconnected(_ id: CameraID) {
+        if let side = others.first(where: { $0.id == id }) {
+            others.removeAll { $0 === side }
+            problem = "\(side.name) was unplugged."
+            Task { await side.pause(isLost: true) }
+            return
+        }
+        guard isOnScreen(id) else { return }
         reconnects = 0
+        shown = nil
         guard let session else {
             status = Self.unplugged + waitingNote
             return

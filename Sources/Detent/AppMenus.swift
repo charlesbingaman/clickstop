@@ -190,6 +190,10 @@ struct AppMenus: Commands {
         Divider()
         Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings, hasKeys: true) }
         Divider()
+        Button("Show Next Camera", systemImage: "arrow.triangle.2.circlepath.camera", action: model.showNextCamera)
+            .keyboardShortcut("c", modifiers: [.command, .option])
+            .disabled(!model.canSwitchCamera || model.others.isEmpty)
+        Toggle("Take Photos with All Cameras", isOn: $model.firesAll).disabled(model.others.isEmpty)
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
         Button("Copy Timing Report", action: model.copyReport)
         Button("Use Demo Camera", action: model.startDemo).disabled(model.isConnected)

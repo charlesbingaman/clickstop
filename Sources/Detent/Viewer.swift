@@ -77,7 +77,7 @@ struct Viewer: View {
         }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
-                if !model.isConnected, model.lastFrame != nil, desk.current == nil {
+                if !model.isConnected, !model.isSwitchingCamera, model.lastFrame != nil, desk.current == nil {
                     strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
                 } else if model.collecting > 0 {
                     strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
@@ -206,6 +206,8 @@ struct Viewer: View {
             Image(decorative: last, scale: 1).resizable().scaledToFit()
                 .scaleEffect(x: choices.isMirrored ? -1 : 1)
                 .saturation(0).opacity(0.35)
+        } else if model.isSwitchingCamera {
+            ContentUnavailableView("Changing Cameras", systemImage: "arrow.triangle.2.circlepath.camera", description: Text(model.status))
         } else if model.isConnected {
             ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {
