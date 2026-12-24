@@ -3,201 +3,9 @@ import ImageIO
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
-
-// MARK: Histogram
-
-/// How bright the photo is, how much of it is blown or blocked, and the color under the pointer.
-struct TonesCard: View {
-    @ObservedObject var meter: PhotoMeter
-    let pointed: PointedColor
-    @ObservedObject var settings: ScreenSettings
-    let item: CullItem
-    /// Along the bottom there is little height.
-    var isLow = false
-
-    private var cull: CullChoices { settings.choices.cull }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ToneChart(tones: meter.tones, choices: $settings.choices.cull).frame(height: isLow ? nil : 96).help(isLow ? source : "")
-            HStack {
-                warning("Shadows", meter.tones?.blocked(at: cull.limits), $settings.choices.cull.showsShadows, TonePaint.shadowColor,
-                        "Paint blocked shadows blue (J). All three colors are at \(Int(cull.limits.shadows))% or below there.")
-                Spacer()
-                warning("Highlights", meter.tones?.blown(at: cull.limits), $settings.choices.cull.showsHighlights, TonePaint.highlightColor,
-                        "Paint blown highlights red (E). At least one color is at \(Int(cull.limits.highlights))% or above there.")
-            }
-            ColorLine(pointed: pointed)
-            if !isLow { Text(source).font(Theme.text(11)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
-        }
-        .padding(12)
-    }
-
-    /// What was measured. A RAW often holds more in its highlights and shadows than the picture that stands for it.
-    private var source: String {
-        guard let file = item.record.shown else { return "Measured on the camera's preview." }
-        if PhotoKinds.isRaw(file) { return "Measured on the JPEG inside the RAW. The RAW itself often holds more." }
-        return ["jpg", "jpeg"].contains(file.pathExtension.lowercased()) ? "Measured on the JPEG." : "Measured on the \(file.pathExtension.uppercased()) file."
-    }
-
-    private func warning(_ name: String, _ part: Double?, _ isOn: Binding<Bool>, _ color: Int, _ help: String) -> some View {
-        // The color is the one on the photo. A blue button for "on" would hide it.
-        Button { isOn.wrappedValue.toggle() } label: {
-            HStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: Theme.notch).fill(isOn.wrappedValue ? Color(hex: color) : .clear)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Color(hex: color), lineWidth: 1.5))
-                    .frame(width: 12, height: 12)
-                Text("\(name) \(part.map(PhotoTones.text) ?? "")").monospacedDigit().lineLimit(1)
-            }
-        }
-        .buttonStyle(.bordered)
-        .help(help)
-        .accessibilityLabel(name)
-        .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: " percent")) \(name == "Shadows" ? "blocked" : "blown")" },
-                             isOn.wrappedValue ? "shown on the photo" : "not shown on the photo"].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-    }
-}
-
-/// From black on the left to white on the right. While a warning is on, its limit is a line that can be dragged.
-private struct ToneChart: View {
-    let tones: PhotoTones?
-    @Binding var choices: CullChoices
-
-    private enum Limit { case shadows, highlights }
-    @ViewState private var held: Limit?
-    @ViewState private var hasCursor = false
-
-    var body: some View {
-        GeometryReader { space in
-            let width = space.size.width
-            ZStack(alignment: .topLeading) {
-                // Dark in every appearance, because its colors add up to white.
-                RoundedRectangle(cornerRadius: Theme.control).fill(Color(hex: 0x111316))
-                Canvas { context, size in draw(context, size) }.clipShape(RoundedRectangle(cornerRadius: Theme.control))
-                if choices.showsShadows { line(TonePaint.shadowColor, "Limit for shadows", choices.limits.shadows, width) { change(.shadows, to: $0) } }
-                if choices.showsHighlights { line(TonePaint.highlightColor, "Limit for highlights", choices.limits.highlights, width) { change(.highlights, to: $0) } }
-            }
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                let limit = held ?? nearest(to: drag.startLocation.x, width)
-                guard let limit else { return }
-                held = limit
-                change(limit, to: Double(drag.location.x / width) * 100)
-            }.onEnded { _ in held = nil })
-            .onContinuousHover { phase in
-                if case .active(let place) = phase { point(nearest(to: place.x, width) != nil) } else { point(false) }
-            }
-            .onDisappear { point(false) }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Histogram")
-        .help(choices.showsShadows || choices.showsHighlights ? "Drag a line to change where the warning starts" : "From black on the left to white on the right")
-    }
-
-    private func draw(_ context: GraphicsContext, _ size: CGSize) {
-        for part in 1..<4 {
-            let x = (size.width * CGFloat(part) / 4).rounded()
-            context.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(.white.opacity(0.12)))
-        }
-        guard let tones else { return }
-        let heights = tones.heights()
-        func outline(_ list: [Double]) -> Path {
-            var path = Path()
-            for (index, height) in list.enumerated() {
-                let point = CGPoint(x: size.width * CGFloat(index) / CGFloat(list.count - 1), y: size.height - (size.height - 4) * height)
-                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-            }
-            return path
-        }
-        func area(_ list: [Double]) -> Path {
-            var path = outline(list)
-            path.addLine(to: CGPoint(x: size.width, y: size.height))
-            path.addLine(to: CGPoint(x: 0, y: size.height))
-            path.closeSubpath()
-            return path
-        }
-        // Light adds up: where all three colors are, it is a light gray.
-        context.drawLayer { layer in
-            layer.blendMode = .plusLighter
-            layer.fill(area(heights.red), with: .color(Color(hex: 0x8A2620)))
-            layer.fill(area(heights.green), with: .color(Color(hex: 0x1D6A35)))
-            layer.fill(area(heights.blue), with: .color(Color(hex: 0x1F3C8C)))
-        }
-        // Brightness as a line. Its dark edge keeps it apart from the gray.
-        let brightness = outline(heights.brightness)
-        context.stroke(brightness, with: .color(.black.opacity(0.6)), lineWidth: 3.5)
-        context.stroke(brightness, with: .color(.white), lineWidth: 1.5)
-    }
-
-    private func line(_ color: Int, _ name: String, _ percent: Double, _ width: CGFloat, _ change: @escaping (Double) -> Void) -> some View {
-        Rectangle().fill(Color(hex: color)).frame(width: 2)
-            .overlay(alignment: .top) { RoundedRectangle(cornerRadius: Theme.notch).fill(Color(hex: color)).frame(width: 10, height: 14) }
-            .offset(x: min(max(width * percent / 100 - 1, 4), width - 6))
-            .allowsHitTesting(false)
-            .accessibilityElement()
-            .accessibilityLabel(name)
-            .accessibilityValue("\(Int(percent.rounded())) percent")
-            .accessibilityAdjustableAction { change(percent + ($0 == .increment ? 1 : -1)) }
-    }
-
-    /// The line within reach of a finger, if its warning is on.
-    private func nearest(to x: CGFloat, _ width: CGFloat) -> Limit? {
-        var found: [(Limit, CGFloat)] = []
-        if choices.showsShadows { found.append((.shadows, abs(x - width * choices.limits.shadows / 100))) }
-        if choices.showsHighlights { found.append((.highlights, abs(x - width * choices.limits.highlights / 100))) }
-        return found.filter { $0.1 < 22 }.min { $0.1 < $1.1 }?.0
-    }
-
-    private func change(_ limit: Limit, to percent: Double) {
-        func limited(_ range: ClosedRange<Double>) -> Double { min(max(percent.rounded(), range.lowerBound), range.upperBound) }
-        switch limit {
-        case .shadows: choices.limits.shadows = limited(ToneLimits.shadowRange)
-        case .highlights: choices.limits.highlights = limited(ToneLimits.highlightRange)
-        }
-    }
-
-    private func point(_ isNear: Bool) {
-        guard isNear != hasCursor else { return }
-        hasCursor = isNear
-        if isNear { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
-    }
-}
-
-/// The color under the pointer in three ways. It keeps its place while the pointer is elsewhere.
-private struct ColorLine: View {
-    @ObservedObject var pointed: PointedColor
-
-    var body: some View {
-        let reading = pointed.reading
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: Theme.control).fill(reading.map { Color(cgColor: $0.color) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.white.opacity(0.35)))
-                .frame(width: 30, height: 30)
-            column(reading?.spaceName ?? "RGB", reading.map { [$0.patch.red, $0.patch.green, $0.patch.blue] })
-            column("HSB", reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] })
-            column("Lab", reading?.lab)
-        }
-        .opacity(reading == nil ? 0 : 1)
-        .overlay(alignment: .leading) { if reading == nil { Text("Point at the photo to read a color").font(Theme.text(12)).foregroundStyle(Theme.soft) } }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .help("The color under the pointer, averaged over 5 by 5 pixels of the photo")
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Color under the pointer")
-    }
-
-    private func column(_ name: String, _ values: [Double]?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(Theme.text(11)).foregroundStyle(Theme.soft)
-            // Without a minus before a zero.
-            Text(values?.map { "\(Int($0.rounded()))" }.joined(separator: " ") ?? "–").font(Theme.text(12, .medium)).monospacedDigit()
-        }
-        .lineLimit(1).minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
 
 // MARK: Notes
 
@@ -343,7 +151,7 @@ extension PhotoRecord {
 
 /// Puts groups below each other in as many columns as there is room for, each into the shortest one.
 private struct GroupFlow: Layout {
-    private static let least: CGFloat = 240, across: CGFloat = 24, down: CGFloat = 14
+    private static let least: CGFloat = 216, across: CGFloat = 24, down: CGFloat = 14
 
     private func places(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
         let count = max(1, Int((width + Self.across) / (Self.least + Self.across)))
@@ -379,8 +187,8 @@ struct PhotoRail: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing).dimmed(desk.isComparing)
-            BarButton(name: "Histogram", symbol: "chart.bar.fill", key: "H", isOn: settings.choices.cull.showsTones) { settings.choices.cull.showsTones.toggle() }
+            BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing).dimmed(desk.isComparing)
+            BarButton(name: "Histogram", symbol: "chart.bar.fill", command: .histogram, isOn: settings.choices.cull.showsTones) { settings.choices.cull.showsTones.toggle() }
             GridRailButton(settings: settings, isPhoto: true)
             Menu { PhotoAssistants(settings: settings, desk: desk) } label: {
                 Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).contentShape(Circle())
@@ -401,6 +209,7 @@ struct PhotoAssistants: View {
 
     var body: some View {
         Toggle(isOn: $settings.choices.cull.showsTones) { Label("Histogram and Color", systemImage: "chart.bar.fill") }
+        Menu("Histogram View") { ScopeItems(settings: settings) }
         Toggle(isOn: $settings.choices.cull.showsHighlights) { Label("Blown Highlights", systemImage: "square.lefthalf.filled") }
         Toggle(isOn: $settings.choices.cull.showsShadows) { Label("Blocked Shadows", systemImage: "square.righthalf.filled") }
         Toggle(isOn: $settings.choices.cull.showsFocusPoints) { Label("Focus Points", systemImage: "viewfinder.rectangular") }
@@ -413,8 +222,8 @@ struct PhotoAssistants: View {
         }
         CropPicker(settings: settings).disabled(!settings.choices.cull.showsGuides)
         Divider()
-        Button("Turn Left", systemImage: "rotate.left") { desk.turn(by: -90) }
-        Button("Turn Right", systemImage: "rotate.right") { desk.turn(by: 90) }
+        Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }
+        Button("Rotate Right", systemImage: "rotate.right") { desk.turn(by: 90) }
     }
 
     /// Nothing is chosen while grid lines are off, and choosing one shows it.
@@ -424,31 +233,6 @@ struct PhotoAssistants: View {
             settings.choices.overlayIndex = new
             settings.choices.cull.showsGuides = true
         })
-    }
-}
-
-extension CullKeys {
-    /// The keys of the live view's assistants, for the photo on show. They stay on from photo to photo.
-    static func assist(_ event: NSEvent, _ desk: PhotoDesk, _ settings: ScreenSettings, _ place: MarkLook.Place) -> Bool {
-        let hasShift = event.modifierFlags.contains(.shift)
-        func toggle(_ choice: WritableKeyPath<CullChoices, Bool>, _ words: String? = nil) {
-            guard !event.isARepeat else { return }
-            settings.choices.cull[keyPath: choice].toggle()
-            // On a photo without any there would be nothing to see.
-            if let words, settings.choices.cull[keyPath: choice] { desk.say(words, canUndo: false) }
-        }
-        let limits = settings.choices.cull.limits
-        switch MarkKeys.name(event) {
-        case "H": toggle(\.showsTones)
-        case "E": toggle(\.showsHighlights, "Highlights from \(Int(limits.highlights))% are red")
-        case "J": toggle(\.showsShadows, "Shadows up to \(Int(limits.shadows))% are blue")
-        case "I": toggle(\.showsDetails)
-        case "Y": toggle(\.showsFocusPoints)
-        // In the library G alone goes back to all photos, as in Lightroom.
-        case "G" where hasShift || place == .shooting: toggle(\.showsGuides)
-        default: return false
-        }
-        return true
     }
 }
 

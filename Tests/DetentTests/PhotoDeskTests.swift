@@ -397,6 +397,66 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(library.shelves.map(\.start) == [0, 1, 4])
     }
 
+    /// Uses the folder for shoots that all tests share, so it looks only at folders of its own.
+    @Test func opensAnyFolderAndMovesItWithItsMarks() async throws {
+        let name = "Trip \(UUID().uuidString.prefix(8))", old = root.appendingPathComponent(name, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for index in 1...3 { try write("\(name)/IMG_\(index).jpg", taken: "2026:12:20 10:0\(index):00") }
+        try write("\(name)/Second day/IMG_4.jpg", taken: "2026:12:21 10:00:00")
+        let undo = UndoManager()
+        marks.undo = undo
+        let library = LibraryModel(shoots: ShootBook(), marks: marks, loader: PhotoLoader())
+        library.describer.reasonToWait = { "A test" }
+        library.add([old])
+        try await until { library.count == 4 }
+        let shown = try #require(library.extraRoots.last)
+        defer { library.removeFolder(shown) }
+        #expect(library.isOpen && library.source == .shoot(shown) && library.title == name && library.sets == ["Second day"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: old.path).count == 4, "Nothing is written into it")
+
+        let second = try #require(library.shelves.flatMap(\.items).first { $0.name == "IMG_2" })
+        library.select([second.id])
+        library.run(.stars(4))
+        await library.askToMove([ShootFolder(folder: shown)])
+        var moves = try #require(library.toMove)
+        #expect(moves.place(of: moves.items[0]).lastPathComponent == "2026.12.20 \(name)" && moves.items[0].photos == 4 && moves.staying.isEmpty)
+        #expect(moves.problem(with: moves.items[0]) == nil)
+        moves.items[0].name = " "
+        #expect(moves.problem(with: moves.items[0]) != nil)
+        moves.items[0].name = name + " B"
+        let new = moves.place(of: moves.items[0])
+        defer { try? FileManager.default.removeItem(at: new) }
+        library.move(moves)
+        let hasArrived = { library.shoots.contains { $0.title == name + " B" && $0.day == "2026-12-20" } }
+        try await until { library.mover.report != nil && hasArrived() && library.shelves.flatMap(\.items).first?.id.path.contains(name + " B") == true }
+        #expect(library.count == 4 && library.title == name + " B")
+        #expect(library.mover.report?.problems == [] && !FileManager.default.fileExists(atPath: old.path) && !library.extraRoots.contains(shown))
+        let moved = try #require(library.shelves.flatMap(\.items).first { $0.name == "IMG_2" })
+        #expect(marks[moved.id].stars == 4 && marks[second.id].isEmpty)
+
+        undo.undo()
+        try await until { library.mover.report?.isUndo == true && !hasArrived() && library.shelves.flatMap(\.items).first?.id.path.contains(name + " B") == false }
+        #expect(library.count == 4 && library.title == name)
+        #expect(marks[second.id].stars == 4 && FileManager.default.fileExists(atPath: old.path) && !FileManager.default.fileExists(atPath: new.path))
+        #expect(library.extraRoots.contains(shown))
+    }
+
+    @Test func leavesFoldersThatMustNotMove() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appendingPathComponent("Shoots"), trip = root.appendingPathComponent("Trip")
+        for folder in [home, trip] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        func reason(_ folder: URL, current: URL? = nil) -> String? { FolderMoves.reasonToStay(folder, root: home, current: current) }
+        #expect(reason(trip) == nil && reason(root) != nil && reason(home) != nil && reason(trip, current: trip) != nil)
+        #expect(reason(FileManager.default.homeDirectoryForCurrentUser) != nil && reason(URL(fileURLWithPath: "/")) != nil)
+        // A name that is taken gets a number, and is never written into.
+        var moves = FolderMoves(root: home)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("2026.12.20 Trip"), withIntermediateDirectories: true)
+        moves.add(ShootFolder(folder: trip), day: "2026-12-20", photos: 1)
+        #expect(moves.items[0].name == "Trip 2")
+        moves.items[0].name = "Trip"
+        #expect(moves.problem(with: moves.items[0]) != nil)
+    }
+
     @Test func searchesAndFilters() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let library = try await library()

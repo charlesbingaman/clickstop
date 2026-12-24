@@ -65,6 +65,11 @@ struct PhotoCanvas: NSViewRepresentable {
     var guides: PhotoGuides?
     /// Told the color under the pointer. Nil asks for nothing.
     var pointed: PointedColor?
+    /// Where the light is read all the time. Nil while no one looks at the numbers.
+    var spots: MeterSpots?
+    /// A new measuring point. Tells which one it became, to be moved on with the same drag.
+    var onPlace: (CGPoint) -> Int? = { _ in nil }
+    var onMove: (Int, CGPoint) -> Void = { _, _ in }
     var sketch = Sketch()
     /// Draws instead of zooming and moving. Pinching and scrolling go on as before.
     var pen: Pen?
@@ -84,11 +89,14 @@ struct PhotoCanvas: NSViewRepresentable {
         view.onClick = onClick
         view.onSwipe = onSwipe
         view.onDraw = onDraw
+        view.onPlace = onPlace
+        view.onMove = onMove
         view.show(picture, full, size, focusAreas, turn)
         view.outline(outlined)
         view.show(sketch, pen)
         view.lay(paint, guides)
         view.watch(pointed)
+        view.mark(spots)
     }
 }
 
@@ -96,6 +104,8 @@ final class PhotoCanvasView: NSView {
     fileprivate var onClick: (() -> Void)?
     fileprivate var onSwipe: (Int) -> Void = { _ in }
     fileprivate var onDraw: (Sketch.Line) -> Bool = { _ in false }
+    fileprivate var onPlace: (CGPoint) -> Int? = { _ in nil }
+    fileprivate var onMove: (Int, CGPoint) -> Void = { _, _ in }
 
     private let zoom: ZoomState
     private let photo = CALayer()
@@ -113,6 +123,10 @@ final class PhotoCanvasView: NSView {
     private let painted = CALayer()
     private let lines = CALayer()
     private var guides: PhotoGuides?
+    private let spotted = CALayer()
+    private var spots: MeterSpots?
+    /// The measuring point that is being dragged.
+    private var heldSpot: Int?
     private var pointed: PointedColor?
     private var tracking: NSTrackingArea?
     private var pointer: NSPoint?
@@ -156,6 +170,7 @@ final class PhotoCanvasView: NSView {
         }
         layer?.addSublayer(ink)
         layer?.addSublayer(wet)
+        layer?.addSublayer(spotted)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
     }
@@ -183,6 +198,15 @@ final class PhotoCanvasView: NSView {
             quietly(drawLines)
         }
     }
+
+    fileprivate func mark(_ new: MeterSpots?) {
+        guard new != spots else { return }
+        if new?.isPlacing != spots?.isPlacing { window?.invalidateCursorRects(for: self) }
+        spots = new
+        quietly(drawSpots)
+    }
+
+    private func drawSpots() { spotted.sublayers = spots?.layers(in: spotted.bounds.size, scale: window?.backingScaleFactor ?? 2) }
 
     private func drawLines() { lines.sublayers = guides?.layers(in: lines.bounds.size) }
 
@@ -274,7 +298,8 @@ final class PhotoCanvasView: NSView {
         ink.frame = frame
         wet.frame = frame
         lines.frame = frame
-        if isResized { dryInk(); wetInk(); drawLines() }
+        spotted.frame = frame
+        if isResized { dryInk(); wetInk(); drawLines(); drawSpots() }
         for layer in [focusEdge, focus] {
             layer.frame = bounds
             layer.path = path
@@ -356,13 +381,17 @@ final class PhotoCanvasView: NSView {
             isStroking = true
             return
         }
+        if let spots, size.width > 0 {
+            heldSpot = spots.isPlacing ? onPlace(spot(point)) : spots.point(near: point, in: place)
+            if heldSpot != nil || spots.isPlacing { return }
+        }
         pressed = point
         last = pressed
     }
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        if pen != nil { addCursorRect(bounds, cursor: .crosshair) }
+        if pen != nil || spots?.isPlacing == true { addCursorRect(bounds, cursor: .crosshair) }
     }
 
     /// A pen follows the pointer. An arrow and a circle go from where it was pressed to where it is now;
@@ -393,6 +422,7 @@ final class PhotoCanvasView: NSView {
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         if isStroking { return draw(to: point, isEven: event.modifierFlags.contains(.shift)) }
+        if let heldSpot { return onMove(heldSpot, spot(point)) }
         guard let last else { return }
         if zoom.level != nil { move(by: CGSize(width: point.x - last.x, height: point.y - last.y)) }
         self.last = point
@@ -406,6 +436,10 @@ final class PhotoCanvasView: NSView {
             if let stroke, stroke.isLarge(width: place.width, height: place.height), onDraw(stroke.moved(turn.sent)) { return }
             stroke = nil
             quietly(wetInk)
+            return
+        }
+        if heldSpot != nil {
+            heldSpot = nil
             return
         }
         guard let pressed else { return }

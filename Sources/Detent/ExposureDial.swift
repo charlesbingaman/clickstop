@@ -1,4 +1,5 @@
 import Cameras
+import Shortcuts
 import SwiftUI
 
 extension CameraSetting {
@@ -38,6 +39,8 @@ extension CameraSetting {
         switch self {
         case .quality: "File Format"
         case .pictureStyle: "Style"
+        case .noiseReduction: "Noise Reduction"
+        case .autoLighting: "Auto Lighting"
         default: title
         }
     }
@@ -59,18 +62,6 @@ extension CameraSetting {
         }
     }
 
-    /// Chooses the dial, where a letter was left for it.
-    var key: String? {
-        switch self {
-        case .shutterSpeed: "S"
-        case .aperture: "A"
-        case .iso: "I"
-        case .exposureCompensation: "C"
-        case .whiteBalance: "W"
-        case .drive: "D"
-        default: nil
-        }
-    }
 }
 
 /// One camera setting on a lens ring. The ring turns and the blue dot stays: it marks where
@@ -81,6 +72,8 @@ struct ExposureDial: View {
     let isActive: Bool
     /// Set while a value is being typed, by a double-click or the Return key.
     @Binding var typing: CameraSetting?
+    /// Opens the choice of what is beside the live view.
+    let customize: () -> Void
     let activate: () -> Void
 
     @ViewState private var typed = ""
@@ -103,9 +96,13 @@ struct ExposureDial: View {
     private var name: String { isAutomatic && !hasAuto && model.inUse(setting)?.isAuto == false ? "Auto \(setting.title)" : setting.title }
     /// Whether the large value is what a photo would be taken with now.
     private var isCurrent: Bool {
-        guard isAutomatic, model.camera.abilities.contains(.meter) else { return !choices.isEmpty }
+        guard isAutomatic, model.camera.abilities.contains(.meter) else { return canTurn }
         return model.camera.metered[setting]?.isLive ?? !choices.isEmpty
     }
+    private var canTurn: Bool { model.camera.canTurn(setting) }
+    /// Compensation while everything is set by hand. The dial keeps its place, and says that it does nothing.
+    private var isIdle: Bool { setting == .exposureCompensation && model.camera.ignoresCompensation }
+    private var mode: String { model.camera.values[.mode]?.name ?? "" }
     private var pitch: CGFloat { setting == .kelvin ? 30 : 44 }
 
     var body: some View {
@@ -115,7 +112,7 @@ struct ExposureDial: View {
             let shape = DialShape(height: area.size.height)
             if shape.hasMarks {
                 DialRing(position: position, marks: marks, value: shown, pitch: pitch, size: area.size, shape: shape,
-                         isLive: !choices.isEmpty, isActive: isActive)
+                         isLive: canTurn, isActive: isActive && !isIdle)
                     .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
             }
             VStack(spacing: 0) {
@@ -145,27 +142,30 @@ struct ExposureDial: View {
                         // The large value is not a step, so only it waits for the second click.
                         if steps != 0 { model.step(setting, by: steps) }
                     }
-                    .simultaneousGesture(TapGesture(count: 2).onEnded { if !choices.isEmpty { typing = setting } })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { if canTurn { typing = setting } })
             }
         }
         .overlay(alignment: .bottom) { label }
         .popover(isPresented: Binding(get: { typing == setting }, set: { if !$0, typing == setting { typing = nil } }), arrowEdge: .leading) { entry }
         .simultaneousGesture(drag)
         .onHover { if $0 { activate() } }
-        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : hasAuto ? "Scroll, drag, or double-click to type a value. Delete sets it to Auto."
+        .help(isIdle ? idleHelp : choices.isEmpty ? "The camera sets this itself in this shooting mode." : hasAuto ? "Scroll, drag, or double-click to type a value. Delete sets it to Auto."
             : "Scroll, drag, or double-click to type a value.")
         .contextMenu {
-            ForEach(menuValues, id: \.self) { value in Button(value.name) { model.set(setting, to: value) } }
-            if !choices.isEmpty {
+            if canTurn {
+                ForEach(menuValues, id: \.self) { value in Button(value.name) { model.set(setting, to: value) } }
                 Divider()
                 Button("Type a Value…") { typing = setting }
             }
             if hasAuto, isAutomatic { Button("Lock This Value") { model.lock(setting) } }
             if CameraStatus.exposure.contains(where: model.camera.canBeAuto) { Button("Set All to Auto", action: model.resetExposure) }
+            Divider()
+            Button("Customize Dials and Buttons…", action: customize)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue(text(model.inUse(setting)))
+        .accessibilityHint(isIdle ? idleHelp : "")
         .accessibilityAdjustableAction { direction in
             model.step(setting, by: direction == .increment ? 1 : -1)
         }
@@ -174,15 +174,28 @@ struct ExposureDial: View {
 
     private var label: some View {
         // A narrow dial leaves out the key first, then part of the name.
-        ViewThatFits(in: .horizontal) {
-            label(name, showsKey: true)
-            label(name, showsKey: false)
-            label(setting.narrowTitle, showsKey: false)
+        Group {
+            if isIdle {
+                ViewThatFits(in: .horizontal) {
+                    label("\(setting.title) has no effect in \(mode)", showsKey: false)
+                    label("No effect in \(mode)", showsKey: false)
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    label(name, showsKey: true)
+                    label(name, showsKey: false)
+                    label(setting.narrowTitle, showsKey: false)
+                }
+            }
         }
         .frame(height: DialShape.label)
         .padding(.horizontal, 5)
         .padding(.bottom, 6)
         .accessibilityHidden(true)
+    }
+
+    private var idleHelp: String {
+        mode == "M" ? "Everything is set by hand. Set the ISO to Auto, or choose another mode, to use compensation." : "The camera does not use compensation in this mode."
     }
 
     private func label(_ name: String, showsKey: Bool) -> some View {
@@ -202,9 +215,9 @@ struct ExposureDial: View {
                         .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
-                .help(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : "Let the camera choose again (Delete)")
+                .tip(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : "Let the camera choose again", .resetValue)
             }
-            if showsKey, let key = setting.key { KeyCap(key: key).allowsHitTesting(false) }
+            if showsKey, let command = KeyCommand(setting) { CommandKey(command: command) }
         }
     }
 
@@ -246,7 +259,7 @@ struct ExposureDial: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { move in
-                guard let start = dragStart ?? index else { return }
+                guard canTurn, let start = dragStart ?? index else { return }
                 if dragStart == nil {
                     dragStart = start
                     activate()

@@ -170,6 +170,8 @@ struct LiveTouch: View {
     @ObservedObject var focus: FocusControl
     @ObservedObject var neutral: NeutralPicker
     let showsFrames: Bool
+    /// Takes the next tap instead of the focus.
+    var onPlace: ((CGPoint) -> Void)?
 
     @ViewState private var panStart: CGPoint?
 
@@ -187,7 +189,7 @@ struct LiveTouch: View {
                         if pinch.magnification > 1.15, let more = model.nextZoom { Task { await model.zoom(to: more, at: place) } }
                         if pinch.magnification < 0.85, model.isZoomed { Task { await model.zoom(to: model.previousZoom, at: model.zoomCenter) } }
                     })
-                    .pointerCross(neutral.isPicking)
+                    .pointerCross(neutral.isPicking || onPlace != nil)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -203,7 +205,7 @@ struct LiveTouch: View {
     }
 
     private func touch(_ place: CGPoint) {
-        if neutral.isPicking { neutral.pick(at: place, on: model) } else { focus.focus(at: whole(place)) }
+        if let onPlace { onPlace(place) } else if neutral.isPicking { neutral.pick(at: place, on: model) } else { focus.focus(at: whole(place)) }
     }
 
     private func pan(in size: CGSize) -> some Gesture {

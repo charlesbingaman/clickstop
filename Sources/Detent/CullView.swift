@@ -1,6 +1,8 @@
 import AppKit
 import Library
+import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// Judging photos one after another: the photo large, its neighbors below, and its faces beside it.
@@ -55,7 +57,7 @@ struct CullView: View {
 
     private func listen() {
         input.wantsScroll = { _ in false }
-        input.onKey = { keys.press($0, library, settings) }
+        input.onKey = { keys.press($0, in: .culling, desk, settings, close: library.stopCulling, otherwise: input.run) }
         input.onKeyUp = { keys.release($0, desk) }
     }
 
@@ -72,7 +74,7 @@ struct CullView: View {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
-                .help("Copy the picked photos, or this one if none is picked, to another folder (⇧⌘E)")
+                .tip("Copy the picked photos, or this one if none is picked, to another folder", .copyToFolder)
             Button(action: send) {
                 Text(desk.tally.picked == 0 ? "Send Picks" : desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks").toolbarWords()
             }
@@ -98,7 +100,7 @@ struct CloseUpsButton: View {
         Button(isOn ? "Hide Close-Ups" : "Show Close-Ups", systemImage: isOn ? "person.crop.square.fill" : "person.crop.square") {
             settings.choices.cull.showsCloseUps.toggle()
         }
-        .help("Faces and the focus point, large (F)")
+        .tip("Faces and the focus point, large", .closeUps)
     }
 }
 
@@ -109,15 +111,18 @@ struct HistogramButton: View {
     var body: some View {
         let isOn = settings.choices.cull.showsTones
         Button(isOn ? "Hide Histogram" : "Show Histogram", systemImage: isOn ? "chart.bar.fill" : "chart.bar") { settings.choices.cull.showsTones.toggle() }
-            .help("Histogram, and the color under the pointer (H)")
+            .tip("Histogram, and the color under the pointer", .histogram, in: .culling)
     }
 }
 
 struct GridLinesButton: View {
     @ObservedObject var settings: ScreenSettings
+    @Environment(\.keys) private var keys
 
     var body: some View {
         let isOn = settings.choices.cull.showsGuides
+        let shown: Set<Overlay.Kind> = isOn ? settings.choices.overlaySet.shown : []
+        let unplaced: Set<Overlay.Kind> = settings.choices.lines.isEmpty ? [.lines] : []
         Menu {
             GridItems(settings: settings, isPhoto: true)
         } label: {
@@ -125,7 +130,9 @@ struct GridLinesButton: View {
         } primaryAction: {
             settings.choices.cull.showsGuides.toggle()
         }
-        .help("Grid lines on the photo (⇧G). The arrow lists other designs.")
+        .help(keys.tip("Grid lines on the photo", .overlays, in: .culling) + ". The arrow lists other designs.")
+        // Without this, the list keeps the check marks it had when it was made.
+        .id([shown, unplaced])
     }
 }
 
@@ -133,10 +140,17 @@ struct GridLinesButton: View {
 struct AssistantsMenu: View {
     @ObservedObject var settings: ScreenSettings
     let desk: PhotoDesk
+    @Environment(\.keys) private var keys
+
+    /// "Histogram (H), highlights (E), shadows (J), grid lines (⇧G) and photo info (I)"
+    private var tip: String {
+        [keys.tip("Histogram", .histogram, in: .culling), keys.tip("highlights", .highlights, in: .culling), keys.tip("shadows", .shadows, in: .culling),
+         keys.tip("grid lines", .overlays, in: .culling)].joined(separator: ", ") + " and " + keys.tip("photo info", .photoInfo, in: .culling)
+    }
 
     var body: some View {
         Menu("Assistants", systemImage: "slider.horizontal.3") { PhotoAssistants(settings: settings, desk: desk) }
-            .help("Histogram (H), warnings (E, J), grid lines (⇧G) and photo info (I)")
+            .help(tip)
     }
 }
 
@@ -169,73 +183,33 @@ struct CullOptions: View {
     }
 }
 
-/// The keys for judging photos, one hand on the arrows and the other on the marks.
+/// The keys for judging photos one after the other, in the library or on a card.
 @MainActor
 final class CullKeys {
-    private let zones = MarkKeys()
+    private let reader = KeyReader()
 
-    func press(_ event: NSEvent, _ library: LibraryModel, _ settings: ScreenSettings) -> Bool {
-        let desk = library.desk
-        if zones.pressZone(event, desk, settings.choices) { return true }
-        switch event.keyCode {
-        case 123: desk.next(-1) // left
-        case 124: desk.next(1) // right
-        case 126: desk.nextGroup(-1) // up
-        case 125: desk.nextGroup(1) // down
-        case 115: desk.showEnd(isLast: false) // home
-        case 119: desk.showEnd(isLast: true) // end
-        case 49: if !event.isARepeat { desk.toggleZoom() } // space
-        case 53: // escape
-            if !desk.stepBack() { library.stopCulling() }
-        case 51, 117: return false
-        default:
-            if zones.pressSwitch(event, desk, settings.choices, .culling) { return true }
-            if Self.judge(event, desk) || Self.assist(event, desk, settings, .culling) { return true }
-            switch MarkKeys.name(event) {
-            case "N": desk.nextUnrated()
-            case "G": library.stopCulling()
-            case "F": if !event.isARepeat { settings.choices.cull.showsCloseUps.toggle() }
-            default: return false
-            }
-        }
-        return true
-    }
-
-    /// The keys that mark the photo or look at it closely, in the library and beside the live view.
-    static func judge(_ event: NSEvent, _ desk: PhotoDesk) -> Bool {
-        let isZone = desk.markSet != nil && MarkKeys.digit(event) != nil
-        // Zones have the digits while they are up, and one without a zone does nothing.
-        if isZone { return true }
-        if let action = action(event) {
-            if !event.isARepeat { desk.run(action) }
+    /// - Parameters:
+    ///   - close: goes back to all photos.
+    ///   - otherwise: does what is not about these photos.
+    func press(_ event: NSEvent, in place: KeyPlace, _ desk: PhotoDesk, _ settings: ScreenSettings, close: () -> Void, otherwise: (KeyCommand) -> Bool) -> Bool {
+        switch event.plainKey {
+        case "Esc":
+            if settings.isPlacingPoint { settings.isPlacingPoint = false } else if !desk.stepBack() { close() }
             return true
-        }
-        if event.keyCode == 48, desk.isComparing { // tab
+        case "Tab" where desk.isComparing:
             desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)
             return true
+        default: break
         }
-        switch MarkKeys.name(event) {
-        case "Z": if !event.isARepeat { desk.toggleZoom() }
-        case "C": if !event.isARepeat { desk.toggleCompare() }
-        case "K": if !event.isARepeat { desk.keepOnly() }
-        case "D" where event.modifierFlags.contains(.shift): if !event.isARepeat { Pen.toggleShown(desk) }
-        case "D": if !event.isARepeat { desk.toggleDrawing() }
-        default: return false
-        }
-        return true
-    }
-
-    func release(_ event: NSEvent, _ desk: PhotoDesk) -> Bool { zones.release(event, desk) }
-
-    /// The keys Lightroom uses too, so that nothing has to be learned again.
-    static func action(_ event: NSEvent) -> MarkAction? {
-        if event.keyCode == 29 { return .stars(0) } // 0
-        if let digit = MarkKeys.digit(event) { return digit <= 5 ? .stars(digit) : .color(PhotoMarks.Color.allCases[digit - 6]) }
-        switch event.charactersIgnoringModifiers?.uppercased() {
-        case "P": return .flag(.pick)
-        case "X": return .flag(.reject)
-        case "U": return .clear
-        default: return nil
+        switch reader.read(event, in: place, desk, settings) {
+        case .used: return true
+        case .nothing: return false
+        case .command(.backToLibrary), .command(.judgeCard):
+            close()
+            return true
+        case .command(let command): return desk.perform(command, settings) || otherwise(command)
         }
     }
+
+    func release(_ event: NSEvent, _ desk: PhotoDesk) -> Bool { reader.release(event, desk) }
 }

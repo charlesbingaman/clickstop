@@ -30,6 +30,28 @@ import Testing
         }
     }
 
+    @Test func opensAnyFolder() throws {
+        try withFolder { root in
+            func picked(_ folder: String) -> [String] { ShootFolder.picked(root.appendingPathComponent(folder)).map(\.title) }
+            for path in ["Trip/IMG_1.JPG", "Trip/Day 2/IMG_2.JPG", "Card/100CANON/a.CR3", "Card/101CANON/b.CR3", "2026.12.24 Pears/Bowl/c.jpg",
+                         "Work/2026.12.20 Cups/d.jpg", "Work/2025/2025.01.02 Plates/e.jpg", "Work/notes.txt",
+                         "Mixed/2026.12.20 Cups/f.jpg", "Mixed/loose.jpg", "Mixed/Phone/g.jpg"] {
+                try write(path, in: root)
+            }
+            // Photos of any name, right in the folder or deeper, are one folder with sets.
+            #expect(picked("Trip") == ["Trip"] && picked("Card") == ["Card"] && picked("2026.12.24 Pears") == ["Pears"])
+            #expect(ShootFolder(folder: root.appendingPathComponent("Card")).photos().count == 2)
+            // A folder of shoots shows these, and itself only if there is more in it.
+            #expect(picked("Work") == ["Cups", "Plates"] && picked("Mixed") == ["Cups", "Mixed"])
+            let mixed = ShootFolder.picked(root.appendingPathComponent("Mixed"))
+            #expect(mixed[1].inside(mixed) == [mixed[0]])
+            #expect(mixed[1].photos(outside: [mixed[0]]).map(\.name).sorted() == ["g", "loose"], "No photo is listed twice")
+            // Also if there is nothing in it, so that it can say so.
+            try FileManager.default.createDirectory(at: root.appendingPathComponent("Empty"), withIntermediateDirectories: true)
+            #expect(picked("Empty") == ["Empty"] && !ShootFolder(folder: root.appendingPathComponent("Empty")).hasPhotos())
+        }
+    }
+
     @Test func standsByDayAndThenByShoot() {
         func shoot(_ name: String) -> ShootFolder { ShootFolder(folder: URL(fileURLWithPath: "/p/\(name)")) }
         func photo(_ name: String, _ time: String) -> PhotoRecord {

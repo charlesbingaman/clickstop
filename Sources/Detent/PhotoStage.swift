@@ -2,6 +2,7 @@ import AppKit
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// The photo being judged, as large as it gets, or several side by side. The marking buttons are on the filmstrip, so that nothing is in the way here.
@@ -27,7 +28,7 @@ struct PhotoStage: View {
             if desk.isComparing {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
             } else if let item = desk.current {
-                StagePhoto(desk: desk, meter: desk.meter, marks: marks, choices: settings.choices, item: item, outlined: desk.outlined,
+                StagePhoto(desk: desk, meter: desk.meter, marks: marks, settings: settings, item: item, outlined: desk.outlined,
                            sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
                            pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
                     .accessibilityLabel(spoken(item))
@@ -39,11 +40,11 @@ struct PhotoStage: View {
             if let item = desk.current, !desk.isComparing {
                 GeometryReader { space in
                     // Between the buttons in the corners if there is room for it in the middle, and else below the left one.
-                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 900
+                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 980
                     PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
                         .padding(.top, isBelow ? 16 + cornerRoom : 16)
-                        .padding(.leading, hasCorners && !isBelow ? 194 : 16)
-                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 194) : 16)
+                        .padding(.leading, hasCorners && !isBelow ? 234 : 16)
+                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 234) : 16)
                         .frame(maxWidth: .infinity, alignment: isBelow ? .leading : .center)
                 }
             }
@@ -71,9 +72,16 @@ struct PhotoStage: View {
 
     /// Every pixel if they are there. Nothing is measured that no one has asked for.
     private var wish: PhotoMeter.Wish {
-        let paint = desk.isComparing ? nil : cull.paint
+        let paint = desk.isComparing ? nil : settings.choices.photoPaint
         guard cull.showsTones || paint != nil else { return PhotoMeter.Wish() }
-        return PhotoMeter.Wish(photo: desk.current?.id, picture: desk.fullPicture ?? desk.picture, hasTones: cull.showsTones, paint: paint)
+        return PhotoMeter.Wish(photo: desk.current?.id, picture: desk.fullPicture ?? desk.picture, scope: cull.showsTones ? scope : nil, paint: paint)
+    }
+
+    /// Areas and points count in the photo as it is turned on screen.
+    private var scope: ScopeWish? {
+        guard let item = desk.current else { return nil }
+        let turn = marks.turn(of: item.id)
+        return ScopeWish(settings.choices.scopes, area: settings.choices.meterArea(of: item, turned: turn), turn: turn)
     }
 
     private func spoken(_ item: CullItem) -> String {
@@ -93,7 +101,7 @@ private struct StagePhoto: View {
     let desk: PhotoDesk
     @ObservedObject var meter: PhotoMeter
     let marks: MarkBook
-    let choices: ScreenChoices
+    @ObservedObject var settings: ScreenSettings
     let item: CullItem
     let outlined: [PhotoFacts.Area]
     let sketch: Sketch
@@ -101,15 +109,31 @@ private struct StagePhoto: View {
     let draw: (Sketch.Line) -> Bool
 
     var body: some View {
+        let choices = settings.choices
         PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
                     focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
                     paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: choices.photoGuides,
                     pointed: choices.cull.showsTones ? desk.pointed : nil,
+                    spots: choices.cull.showsTones ? spots : nil, onPlace: { settings.placePoint(at: $0) }, onMove: { settings.choices.scopes.movePoint($0, to: $1) },
                     sketch: sketch, pen: pen, onDraw: draw, onSwipe: { desk.next($0) })
+    }
+
+    private var spots: MeterSpots? {
+        let scopes = settings.choices.scopes
+        // A crop shows by itself while grid lines are on.
+        let area = scopes.area == .whole || (scopes.area == .crop && settings.choices.cull.showsGuides) ? nil
+            : settings.choices.meterArea(of: item, turned: marks.turn(of: item.id))
+        return MeterSpots(points: scopes.points, area: area, isPlacing: settings.isPlacingPoint)
     }
 }
 
 extension ScreenChoices {
+    /// The part of a photo that is measured, as it is turned on screen. Nil for all of it.
+    func meterArea(of item: CullItem, turned turn: LiveTurn) -> CGRect? {
+        let focus = (item.record.facts?.focusAreas ?? []).map { turn.shown(CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height)) }
+        return scopes.area.part(of: item.record.shape(turned: turn), crop: overlaySet.crop.ratio, focus: focus)
+    }
+
     /// The grid lines of the live view, for photos that have been taken.
     var photoGuides: PhotoGuides? { cull.showsGuides ? PhotoGuides(overlays: overlaySet.overlays, crop: overlaySet.crop) : nil }
 }
@@ -264,7 +288,7 @@ private struct ComparedPhoto: View {
     var body: some View {
         let isCurrent = desk.current?.id == item.id
         let every = full ?? desk.loader.ready(item, .full)
-        let wish = choices.cull.paint.map { PhotoMeter.Wish(photo: item.id, picture: every ?? picture, paint: $0) } ?? PhotoMeter.Wish()
+        let wish = choices.photoPaint.map { PhotoMeter.Wish(photo: item.id, picture: every ?? picture, paint: $0) } ?? PhotoMeter.Wish()
         PhotoCanvas(picture: picture ?? desk.loader.best(item), full: every, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
                     focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
                     paint: meter.paint?.picture, guides: choices.photoGuides, pointed: choices.cull.showsTones ? desk.pointed : nil,
@@ -306,16 +330,23 @@ private struct CullBar: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var zoom: ZoomState
     @ObservedObject var marks: MarkBook
+    @Environment(\.keys) private var keys
+
+    /// "Color label (6, 7, 8, 9)"
+    private var colorTip: String {
+        let all = [KeyCommand.red, .yellow, .green, .blue, .purple].compactMap { keys.shortcut(for: $0)?.title }
+        return all.isEmpty ? "Color label" : "Color label (\(all.joined(separator: ", ")))"
+    }
 
     var body: some View {
         if let current = desk.current {
             let marks = marks[current.id]
             HStack(spacing: 2) {
-                BarButton(name: "Reject", symbol: "xmark", key: "X", isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
-                BarButton(name: "Pick", symbol: "flag.fill", key: "P", isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
+                BarButton(name: "Reject", symbol: "xmark", command: .reject, isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
+                BarButton(name: "Pick", symbol: "flag.fill", command: .pick, isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
                 BarDivider()
                 ForEach(1...5, id: \.self) { star in
-                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", key: "\(star)", width: 34) { desk.run(.stars(star)) }
+                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", command: KeyCommand.stars[star], width: 34) { desk.run(.stars(star)) }
                 }
                 BarDivider()
                 Menu {
@@ -327,17 +358,17 @@ private struct CullBar: View {
                         .frame(width: 18, height: 18).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                .help("Color label (6 to 9)")
+                .help(colorTip)
                 .accessibilityLabel("Color label")
                 BarDivider()
                 if desk.group(of: current.id).count > 1 {
-                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", key: "K") { desk.keepOnly() }
+                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
                 }
-                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", key: "C", isOn: desk.isComparing) { desk.toggleCompare() }
-                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", key: "Z") {
+                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", command: .compare, isOn: desk.isComparing) { desk.toggleCompare() }
+                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", command: .zoom) {
                     desk.toggleZoom()
                 }
-                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing) }
+                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing) }
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
@@ -359,6 +390,7 @@ struct PhotoColumn: View {
     var flaws: FlawFinder?
     /// Along the bottom of the window, where the dials can be too.
     var isRow = false
+    @Environment(\.keys) private var keys
 
     /// Where nothing else decides it.
     static let width: CGFloat = 320
@@ -389,7 +421,8 @@ struct PhotoColumn: View {
                     }
                     .padding(.leading, 12)
                     VStack(spacing: Theme.gap) {
-                        if cull.showsTones { tones(item) }
+                        // First what it needs, and the rest is for what goes on below.
+                        if cull.showsTones { tones(item).layoutPriority(1) }
                         if (hasCloseUps && cull.showsCloseUps) || cull.showsDetails {
                             scroller {
                                 VStack(spacing: 16) {
@@ -397,6 +430,7 @@ struct PhotoColumn: View {
                                     if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
                                 }
                             }
+                            .frame(minHeight: 120)
                         }
                         Spacer(minLength: 0)
                     }
@@ -421,13 +455,19 @@ struct PhotoColumn: View {
             }
     }
 
+    /// "Close. H or I brings it back."
+    private var closeTip: String {
+        let back = [KeyCommand.histogram, .photoInfo].compactMap { keys.shortcut(for: $0, in: desk.isOnCard ? .card : .photo)?.title }
+        return back.isEmpty ? "Close" : "Close. \(back.joined(separator: " or ")) brings it back."
+    }
+
     private var close: some View {
         Button { settings.choices.cull.showsColumn = false } label: {
             Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
                 .frame(width: 32, height: 32).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Close. H or I brings it back.")
+        .help(closeTip)
         .accessibilityLabel("Close the column beside the photo")
     }
 }

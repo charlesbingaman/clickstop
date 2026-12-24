@@ -3,11 +3,13 @@ import Combine
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// The two places of the app.
 struct PlacePicker: View {
     @ObservedObject var library: LibraryModel
+    @Environment(\.keys) private var keys
 
     var body: some View {
         Picker("Place", selection: $library.isOpen) {
@@ -15,7 +17,7 @@ struct PlacePicker: View {
             Text("Library").tag(true)
         }
         .pickerStyle(.segmented)
-        .help("Shoot (⌘1) or look through photos (⌘2)")
+        .help(keys.tip("Shoot", .shoot) + " or " + keys.tip("look through photos", .library))
     }
 }
 
@@ -28,13 +30,14 @@ struct LibraryView: View {
     let choice: LibraryChoice
     let input: InputMonitor
 
-    static let sizes = 120.0...340.0
+    static let sizes = 120.0...340.0, usualSize = 190.0
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
-    @AppStorage("gridSize", store: Storage.defaults) private var size = 190.0
+    @AppStorage("gridSize", store: Storage.defaults) private var size = usualSize
     @ViewState private var columns = 1
     @ViewState private var newName = ""
     @ViewState private var chosen = 0
+    @ViewState private var reader = KeyReader()
 
     var body: some View {
         if library.isCulling {
@@ -47,7 +50,12 @@ struct LibraryView: View {
                     FilterBar(library: library, size: $size)
                     Divider()
                     if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
-                    photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
+                    photos.overlay(alignment: .bottom) {
+                        VStack(spacing: -16) {
+                            MoveStatus(mover: library.mover)
+                            CopyStatus(copier: library.copier)
+                        }
+                    }
                 }
                 .background(Theme.ground)
             }
@@ -110,9 +118,18 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("No Photos Yet", systemImage: "photo.on.rectangle.angled")
             } description: {
-                Text("Photos you take or import appear here, by shoot. You can also add a folder of shoots you have already.")
+                Text("Photos you take or import appear here, by shoot. You can also add any folder of photos you have already.")
             } actions: {
                 Button("Add Folder…", action: library.addFolder)
+            }
+        } else if case .shoot(let folder) = library.source, !FileManager.default.fileExists(atPath: folder.path) {
+            ContentUnavailableView {
+                Label("Folder Not Found", systemImage: "questionmark.folder")
+            } description: {
+                Text("\u{201C}\(folder.lastPathComponent)\u{201D} was moved, renamed or deleted, or its drive is not connected.")
+            } actions: {
+                Button("Look Again", action: library.refresh)
+                if library.extraRoots.contains(folder) { Button("Stop Showing") { library.removeFolder(folder) } }
             }
         } else {
             let words = emptyWords
@@ -132,10 +149,12 @@ struct LibraryView: View {
 
     private var emptyWords: (title: String, symbol: String, advice: String) {
         switch library.source {
-        case .picks: return ("No Picks", "flag", "Press P on a photo to pick it.")
-        case .rejected: return ("Nothing Rejected", "xmark.circle", "Press X on a photo to reject it. Rejected photos stay on the Mac.")
+        case .picks: return ("No Picks", "flag", settings.keys.advice("on a photo to pick it.", .pick, else: "Photos that you pick appear here."))
+        case .rejected: return ("Nothing Rejected", "xmark.circle", settings.keys.advice("on a photo to reject it. Rejected photos stay on the Mac.", .reject, else: "Rejected photos appear here. They stay on the Mac."))
         case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
         case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
+        case .shoot(let folder) where library.extraRoots.contains(folder):
+            return ("No Photos in This Folder", "photo.on.rectangle.angled", "Detent shows RAW, JPEG, HEIF, TIFF and PNG files, also in folders inside this one.")
         default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
         }
     }
@@ -173,11 +192,11 @@ struct LibraryView: View {
         // Or it would share its glass with the next button.
         if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.help("What the camera wrote (I)")
+            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.tip("What the camera wrote", .photoInfo)
             Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
                 .prominentInToolbar()
                 .disabled(library.count == 0)
-                .help("Judge these photos one by one (Return)")
+                .tip("Judge these photos one by one", .openLarge)
         }
     }
 
@@ -205,27 +224,26 @@ struct LibraryView: View {
     }
 
     private func press(_ event: NSEvent) -> Bool {
+        let extends = event.modifierFlags.contains(.shift), key = event.plainKey
         // The sidebar has its own arrow keys while it is in use.
-        if event.window?.firstResponder is NSTableView, [123, 124, 125, 126, 115, 119, 49, 36].contains(event.keyCode) { return false }
-        let extends = event.modifierFlags.contains(.shift)
-        switch event.keyCode {
-        case 123: library.move(.left, columns: columns, extends: extends)
-        case 124: library.move(.right, columns: columns, extends: extends)
-        case 126: library.move(.up, columns: columns, extends: extends)
-        case 125: library.move(.down, columns: columns, extends: extends)
-        case 115: library.move(.first, columns: columns, extends: extends) // home
-        case 119: library.move(.last, columns: columns, extends: extends) // end
-        case 36, 49, 76: if !event.isARepeat { library.cull(from: library.selection.count > 1 ? nil : library.active) } // return, space, enter
-        case 53: // escape
+        if event.window?.firstResponder is NSTableView, let key, ["Left", "Right", "Up", "Down", "Home", "End", "Space", "Return"].contains(key) { return false }
+        switch key {
+        case "Left": library.move(.left, columns: columns, extends: extends)
+        case "Right": library.move(.right, columns: columns, extends: extends)
+        case "Up": library.move(.up, columns: columns, extends: extends)
+        case "Down": library.move(.down, columns: columns, extends: extends)
+        case "Home": library.move(.first, columns: columns, extends: extends)
+        case "End": library.move(.last, columns: columns, extends: extends)
+        case "Esc":
             guard !library.selection.isEmpty else { return false }
             library.select([])
         default:
-            if let action = CullKeys.action(event) {
-                if !event.isARepeat { library.run(action) }
-                return true
+            switch reader.read(event, in: .grid, nil, settings) {
+            case .used: return true
+            case .nothing: return false
+            case .command(.openLarge): library.cull(from: library.selection.count > 1 ? nil : library.active)
+            case .command(let command): return input.run(command)
             }
-            guard MarkKeys.name(event) == "I" else { return false }
-            if !event.isARepeat { showsInfo.toggle() }
         }
         return true
     }
@@ -254,22 +272,11 @@ private struct LibrarySidebar: View {
                     }
                 }
             }
+            if !folders.isEmpty {
+                Section("Folders") { ForEach(folders) { row($0) } }
+            }
             ForEach(years, id: \.year) { year, shoots in
-                Section(year) {
-                    ForEach(shoots) { shoot in
-                        Label {
-                            VStack(alignment: .leading, spacing: 1) {
-                                name(shoot.title, .shoot(shoot.folder)).lineLimit(1)
-                                if let day = shoot.day { Text(LibraryModel.title(ofDay: day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
-                            }
-                        } icon: {
-                            Image(systemName: "folder")
-                        }
-                        .badge(library.counts.shoots[shoot.folder] ?? 0)
-                        .tag(LibraryModel.Source.shoot(shoot.folder))
-                        .contextMenu { menu(shoot) }
-                    }
-                }
+                Section(year) { ForEach(shoots) { row($0) } }
             }
         }
         .listStyle(.sidebar)
@@ -277,8 +284,29 @@ private struct LibrarySidebar: View {
             Button("Add Folder…", systemImage: "plus", action: library.addFolder)
                 .buttonStyle(.borderless)
                 .padding(12)
-                .help("Show shoots from another folder or drive too. They stay where they are.")
+                .help("Look through, cull and rate any folder of photos (⌘O). You can also drag one here.")
         }
+        .dropDestination(for: URL.self) { files, _ in
+            let folders = files.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+            library.add(folders)
+            return !folders.isEmpty
+        }
+        .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
+    }
+
+    private func row(_ shoot: ShootFolder) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 1) {
+                name(shoot.title, .shoot(shoot.folder)).lineLimit(1)
+                if let day = shoot.day { Text(LibraryModel.title(ofDay: day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
+            }
+        } icon: {
+            Image(systemName: "folder")
+        }
+        .badge(library.counts.shoots[shoot.folder] ?? 0)
+        .tag(LibraryModel.Source.shoot(shoot.folder))
+        .contextMenu { menu(shoot) }
+        .help((shoot.folder.path as NSString).abbreviatingWithTildeInPath)
     }
 
     private func row(_ source: LibraryModel.Source, _ name: String, _ symbol: String, _ count: Int) -> some View {
@@ -294,14 +322,23 @@ private struct LibrarySidebar: View {
         Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) }
         Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting([shoot.folder]) }
         if let root = library.extraRoots.first(where: { shoot.folder == $0 || shoot.folder.path.hasPrefix($0.path + "/") }) {
+            if library.isElsewhere(shoot) {
+                Button("Move to Detent Folder…", systemImage: "folder.badge.gearshape") { Task { await library.askToMove([shoot]) } }
+                    .disabled(library.mover.fraction != nil)
+            }
             Divider()
             Button("Stop Showing \u{201C}\(root.lastPathComponent)\u{201D}", systemImage: "minus.circle") { library.removeFolder(root) }
         }
     }
 
+    /// Those that were picked, and those without a date in their name.
+    private var folders: [ShootFolder] {
+        library.shoots.filter { $0.day == nil || library.extraRoots.contains($0.folder) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
     private var years: [(year: String, shoots: [ShootFolder])] {
-        Dictionary(grouping: library.shoots, by: \.year).sorted { ($0.key.first?.isNumber == true ? 1 : 0, $0.key) > ($1.key.first?.isNumber == true ? 1 : 0, $1.key) }
-            .map { ($0.key, $0.value) }
+        Dictionary(grouping: library.shoots.filter { $0.day != nil && !library.extraRoots.contains($0.folder) }, by: \.year)
+            .sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
     }
 }
 
@@ -310,6 +347,7 @@ private struct LibrarySidebar: View {
 private struct FilterBar: View {
     @ObservedObject var library: LibraryModel
     @Binding var size: Double
+    @Environment(\.keys) private var keys
 
     var body: some View {
         // With both side columns open there is less room. The rest is in the menus then.
@@ -395,7 +433,7 @@ private struct FilterBar: View {
         }
         .labelsHidden()
         .frame(width: 150)
-        .help("Size of the photos (⌘+ and ⌘−)")
+        .help("Size of the photos\(keys.shortcut(for: .largerPhotos).flatMap { larger in keys.shortcut(for: .smallerPhotos).map { " (\(larger.title) and \($0.title))" } } ?? "")")
     }
 
     private func flag(_ flag: PhotoFilter.Flag, _ symbol: String) -> some View {
@@ -694,8 +732,8 @@ private struct PhotoItems: View {
         }
         Button("Clear Marks", systemImage: "eraser") { run(.clear) }
         Divider()
-        Button("Turn Left", systemImage: "rotate.left") { turn(by: -90) }
-        Button("Turn Right", systemImage: "rotate.right") { turn(by: 90) }
+        Button("Rotate Left", systemImage: "rotate.left") { turn(by: -90) }
+        Button("Rotate Right", systemImage: "rotate.right") { turn(by: 90) }
         Divider()
         Button("Send to Lightroom Classic", systemImage: "photo.stack") { run(.lightroom) }
         Button("Make Client Preview…", systemImage: "person.and.background.dotted") { library.makePreview(item) }
