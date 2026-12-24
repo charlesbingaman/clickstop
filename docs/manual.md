@@ -341,11 +341,19 @@ There are five ways to change a value, and they all do the same:
 
 The ring turns and the blue dot stays. The dot marks where to read.
 
-#### More dials
+#### Your own dials and buttons
 
-The **color temperature** gets a dial by itself while the white balance is on Kelvin, and **compensation** whenever the camera chooses a value: on P, Tv, Av and Fv, and on M with the ISO on Auto.
+`⇧X`, or the round button beside the shutter button, opens the choice. So does a right click on any dial or button.
 
-`⇧X`, or the button beside the shutter button, chooses which dials and buttons there are, and in which order. A [setup](#setups) brings your choice back.
+- **On and off**: A check mark shows a dial or a button. Fewer dials are larger.
+- **Order**: Drag a line up or down.
+- **Reset**: Brings back shutter speed, aperture, ISO and compensation, and the six buttons the app comes with.
+
+The same choice is in **Settings > Layout**, and a [setup](#setups) keeps it with everything else.
+
+#### Dials that come by themselves
+
+**Compensation** is there whenever the camera chooses a value, also when you have switched it off: on P, Tv, Av and Fv, and on M with the ISO on Auto. On M with a fixed ISO it has no effect, so it turns gray and says so. The **color temperature** comes while the white balance is on Kelvin.
 
 | Action | Keys |
 |---|---|

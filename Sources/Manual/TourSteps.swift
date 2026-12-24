@@ -3,10 +3,10 @@ extension Tour {
 
     static let essentials = TourChapter("essentials", "The essentials", "camera", "One photo from the cable to a pick.",
                                         ["place", "name", "dial", "focus", "shoot", "look", "mark", "back", "set"])
-    static let checking = TourChapter("checking", "Check the picture", "chart.bar.xaxis", "Zoom, histogram, warnings and grid lines.", ["zoom", "histogram", "warnings", "grid", "grid-design"])
+    static let checking = TourChapter("checking", "Check the picture", "chart.bar.xaxis", "Zoom, histogram, warnings and grid lines.", ["zoom", "histogram", "histogram-view", "warnings", "grid", "grid-design"])
     static let choosing = TourChapter("choosing", "Choose", "rectangle.stack", "From all photos to the few good ones.",
                                       ["library", "cull", "next", "cull-mark", "undo", "compare", "keep", "zones", "search"])
-    static let camera = TourChapter("camera", "The camera in detail", "camera.aperture", "Formats, automatic values and setups.", ["format", "auto", "lock", "series", "setups"])
+    static let camera = TourChapter("camera", "The camera in detail", "camera.aperture", "Formats, automatic values and setups.", ["format", "own-dials", "auto", "lock", "series", "setups"])
     static let watching = TourChapter("watching", "Let the Mac watch", "eye", "What it can look after while you look at the subject.", ["watch", "dust", "follow", "voice"])
     static let handingOn = TourChapter("handing-on", "Hand photos on", "paperplane", "To Lightroom, to a folder, to the client.", ["lightroom", "copies", "client", "shortcuts"])
     static let importing = TourChapter("importing", "Import a card", "square.and.arrow.down", "From a full card to named shoots.", ["import", "import-look", "import-close"])
@@ -64,6 +64,7 @@ extension Tour {
         // Checking
         TourStep("zoom", "Look closely", "Press {zoom@live} to magnify, again for more, and once again to go back.", .change([.zoom]), at: .picture, needs: .connected, more: "zoom"),
         TourStep("histogram", "Histogram", "{histogram@live} shows or hides it. While it is there, point at the picture to read a color.", .change([.histogram]), at: .histogram, needs: .connected, more: "light"),
+        TourStep("histogram-view", "Five views of the light", "{nextScope} goes from the histogram to waveform, parade, vectorscope and zones, and around again.", .change([.scope]), at: .histogram, needs: .connected, more: "light"),
         TourStep("warnings", "Lost highlights", "{highlights@live} paints red what is too bright to hold any detail. The same key takes it away.", .change([.highlights]), at: .picture, needs: .connected, more: "light"),
         TourStep("grid", "Grid lines", "{overlays@live} shows or hides them, as does this button.", .change([.grid]), at: .grid, needs: .connected, more: "grid-lines"),
         TourStep("grid-design", "Another design", "{nextGrid@live} goes from thirds to spirals and on. The arrow below the button lists all of them.", .change([.gridDesign]), at: .grid, needs: .connected, more: "grid-lines"),
@@ -81,6 +82,7 @@ extension Tour {
 
         // The camera
         TourStep("format", "RAW, JPEG and size", "Click the first button below the dials, and choose another format in the grid.", .change([.format]), at: .tiles, needs: .connected, more: "camera-settings"),
+        TourStep("own-dials", "Only what you use", "Press {customizeControls}, or the small button beside the round one, and choose the dials and buttons that stand here. Fewer dials are larger.", .on(.choosesControls), at: .shutter, needs: .connected, more: "layout"),
         TourStep("auto", "Let the camera help", "Choose **Fv** or **Av** here. The dials show what the camera would take right now.", .change([.mode]), at: .mode, needs: .connected, more: "modes"),
         TourStep("lock", "Take a value back", "On Fv, turn a dial to lock it. {resetValue} gives it back to the camera.", .change([.exposure]), at: .dials, needs: .connected, more: "modes"),
         TourStep("series", "One press, many photos", "{series} opens brackets, focus stacks, intervals and Bulb. Have a look, and close it with {=Esc}.", at: .series, needs: .connected, more: "series"),

@@ -4,12 +4,12 @@ import Shortcuts
 /// has to know whether it is another one than before.
 public struct TourState: Equatable, Sendable {
     public enum Fact: String, CaseIterable, Sendable {
-        case connected, shoot, set, exposure, mode, format, continuous, focus, focusBar, stackStart, series, onePhoto, cameraSettings, setups
+        case connected, shoot, set, exposure, mode, format, continuous, focus, focusBar, stackStart, series, onePhoto, cameraSettings, choosesControls, setups
         /// How many there are in this set.
         case photos
         /// The photo that is large, beside the live view or in the library, and what was given to it.
         case photoOpen, photo, marks, zones, compared
-        case histogram, highlights, grid, gridDesign, zoom, rotation, pictureOverlay, pictureFade, editingLines
+        case histogram, scope, highlights, grid, gridDesign, zoom, rotation, pictureOverlay, pictureFade, editingLines
         case onSet, watchesSet, looksForDust, followsGroup, voice, clientPanel
         case library, culling, search, importing
     }

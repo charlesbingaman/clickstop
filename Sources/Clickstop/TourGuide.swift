@@ -237,6 +237,7 @@ final class TourGuide: ObservableObject {
         now[.series] = model.series.plan.isJustOnePhoto ? "" : "\(model.series.plan)"
         now[has: .onePhoto] = model.series.plan.isJustOnePhoto
         now[has: .cameraSettings] = model.showsCameraSettings
+        now[has: .choosesControls] = settings.isChoosingControls
         now[.setups] = settings.setups.map(\.name).joined(separator: "\n")
         now[.photos] = model.desk.items.isEmpty ? "" : "\(model.desk.items.count)"
         now[has: .photoOpen] = !library.isOpen && model.desk.current != nil
@@ -245,6 +246,7 @@ final class TourGuide: ObservableObject {
         now[.zones] = shown.markSet.map { "\($0)" } ?? ""
         now[.compared] = "\(shown.compared.count)"
         now[has: .histogram] = choices.showsHistogram
+        now[.scope] = choices.scopes.kind.rawValue
         now[has: .highlights] = choices.tools.highlights
         now[has: .grid] = choices.showsGuides
         now[.gridDesign] = "\(choices.overlayIndex) " + choices.overlaySet.shown.map(\.rawValue).sorted().joined(separator: " ")
