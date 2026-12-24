@@ -69,9 +69,9 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
         let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey],
                                                                   options: .skipsHiddenFiles)) ?? []
         return items.filter {
+            guard (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { return false }
             // A package, such as the library of Apple's Photos, looks like a file to everyone else.
-            let values = try? $0.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
-            return values?.isDirectory == true && values?.isPackage != true
+            return (try? $0.resourceValues(forKeys: [.isPackageKey]))?.isPackage != true
         }
     }
 

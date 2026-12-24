@@ -439,6 +439,40 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(library.count == 4 && library.title == name)
         #expect(marks[second.id].stars == 4 && FileManager.default.fileExists(atPath: old.path) && !FileManager.default.fileExists(atPath: new.path))
         #expect(library.extraRoots.contains(shown))
+
+        // Again, and back while something else has the old name. That can be tried once more.
+        undo.redo()
+        try await until { !library.isMoving && library.source == .shoot(library.shoots.first { $0.title == name + " B" }?.folder ?? old) }
+        #expect(!FileManager.default.fileExists(atPath: old.path) && marks[moved.id].stars == 4)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        undo.undo()
+        try await until { !library.isMoving && library.mover.report?.problems.count == 1 }
+        #expect(marks[moved.id].stars == 4 && FileManager.default.fileExists(atPath: new.path))
+        try FileManager.default.removeItem(at: old)
+        undo.undo()
+        try await until { !library.isMoving && library.source == .shoot(shown) }
+        #expect(marks[second.id].stars == 4 && FileManager.default.fileExists(atPath: old.path))
+    }
+
+    @Test func aFolderOfShootsShowsAllOfThem() async throws {
+        let folder = root.appendingPathComponent("Old \(UUID().uuidString.prefix(8))", isDirectory: true), name = folder.lastPathComponent
+        defer { try? FileManager.default.removeItem(at: root) }
+        for path in ["2026.12.20 Cups/a.jpg", "2026.12.21 Bread/b.jpg", "2026.12.21 Bread/c.jpg", "loose.jpg"] { try write("\(name)/\(path)", taken: "2026:12:21 10:00:00") }
+        let library = LibraryModel(shoots: ShootBook(), marks: marks, loader: PhotoLoader())
+        library.describer.reasonToWait = { "A test" }
+        library.add([folder])
+        try await until { library.count == 4 }
+        let shown = try #require(library.extraRoots.last)
+        #expect(library.source == .folder(shown) && library.title == name && Set(library.shelves.map(\.title)) == ["Cups", "Bread", name])
+        #expect(library.shoots(in: shown).count == 3)
+
+        // Renamed in the Finder. Choosing it again notices.
+        try FileManager.default.moveItem(at: folder, to: root.appendingPathComponent("Elsewhere"))
+        library.source = .all
+        library.source = .folder(shown)
+        try await until { library.count == 0 }
+        library.removeFolder(shown)
+        #expect(library.source == .all && !library.extraRoots.contains(shown))
     }
 
     @Test func leavesFoldersThatMustNotMove() throws {

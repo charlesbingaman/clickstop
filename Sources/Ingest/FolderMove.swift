@@ -81,13 +81,13 @@ public struct FolderMove: Sendable {
             Self.copyDates(from: old, to: partial)
             return partial
         } catch {
-            try? files.removeItem(at: partial)
+            PhotoStore.discard(partial)
             throw error
         }
     }
 
     /// Puts the original into the Trash once its copy has taken its place. Nothing is ever deleted for good.
-    /// - Returns: false if the original is still there, as on a drive without a Trash.
+    /// - Returns: false if the original is still there, as on a drive without a Trash or if it is locked.
     public func trashOriginal() -> Bool { (try? FileManager.default.trashItem(at: old, resultingItemURL: nil)) != nil }
 
     private struct Item: Equatable {
@@ -102,7 +102,7 @@ public struct FolderMove: Sendable {
     private func contents() throws -> [Item] {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         var fault: Error?
-        let all = FileManager.default.enumerator(at: old, includingPropertiesForKeys: Array(keys), options: .producesRelativePathURLs) {
+        let all = FileManager.default.enumerator(at: old, includingPropertiesForKeys: Array(keys)) {
             fault = $1
             return false
         }
@@ -112,7 +112,9 @@ public struct FolderMove: Sendable {
             if file.lastPathComponent == ".DS_Store" { continue }
             let values = try file.resourceValues(forKeys: keys)
             let kind: Item.Kind = values.isSymbolicLink == true ? .link : values.isDirectory == true ? .folder : .file
-            items.append(Item(path: file.relativePath, kind: kind, size: kind == .file ? values.fileSize ?? 0 : 0, modified: kind == .folder ? nil : values.contentModificationDate))
+            // By how deep it is, because the folder and what is inside can be written in two ways, as with /tmp.
+            let path = file.pathComponents.suffix(all?.level ?? 1).joined(separator: "/")
+            items.append(Item(path: path, kind: kind, size: kind == .file ? values.fileSize ?? 0 : 0, modified: kind == .folder ? nil : values.contentModificationDate))
         }
         // What cannot be read cannot be copied either.
         if let fault { throw fault }

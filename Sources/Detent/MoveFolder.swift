@@ -83,7 +83,7 @@ final class MoveProgress: ObservableObject {
             let moved = places.count == 1 ? "\u{201C}\(places[0].lastPathComponent)\u{201D}" : "\(places.count) folders"
             if !problems.isEmpty { return places.isEmpty ? problems[0] : "\(moved) moved. \(problems[0])" }
             if places.isEmpty { return "Stopped. Nothing was moved." }
-            if !leftovers.isEmpty { return "\(moved) copied. The original is still there, as its drive has no Trash." }
+            if !leftovers.isEmpty { return "\(moved) copied. The original is still there too, as it could not go to the Trash." }
             return isUndo ? "\(moved) moved back" : "\(moved) moved"
         }
     }
