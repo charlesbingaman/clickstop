@@ -419,7 +419,7 @@ final class ShootingModel: ObservableObject {
                 try? await Task.sleep(for: .seconds(25))
                 guard let network else { return }
                 network.setAway(true)
-                try? await Task.sleep(for: .seconds(14))
+                try? await Task.sleep(for: .seconds(22))
                 round += 1
                 await network.camera.shootUnplugged(name: String(format: "ALONE%03d.JPG", round), taken: CameraClock.now)
                 network.setAway(false)

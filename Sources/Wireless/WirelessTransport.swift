@@ -125,8 +125,9 @@ public final class WirelessTransport: PTPTransport, @unchecked Sendable {
     /// photo has all the time it needs over a weak connection.
     private static func patience(for operation: UInt16) -> Duration {
         switch operation {
-        // Asked all the time and answered at once, so they notice first that the camera is gone.
-        case CanonOperation.getEvents, CanonOperation.getLiveView, CanonOperation.keepDeviceOn: .seconds(8)
+        // Asked all the time and answered at once, so they notice first that the camera is gone. As long as on the cable: a
+        // connection that only pauses goes on by itself, but after one that was given up some cameras want to be set up again.
+        case CanonOperation.getEvents, CanonOperation.getLiveView, CanonOperation.keepDeviceOn: .seconds(15)
         case PTPOperation.closeSession: .seconds(1)
         // Focusing, a long exposure, or the list of a full card.
         default: .seconds(20)

@@ -216,7 +216,7 @@ struct WirelessTests {
         let start = ContinuousClock.now
         let fault = await #expect(throws: CameraError.self) { try await session.pollEvents() }
         #expect(CameraError.isLinkLost(try #require(fault)))
-        #expect(.now - start < .seconds(9))
+        #expect(.now - start < .seconds(20))
         #expect(silent.value == 1)
         camera.setAway(false)
         let next = CameraSession(transport: try await connect(camera), following: session)
