@@ -7,8 +7,8 @@ The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
 It uses macOS's own camera support, so it needs no Canon software or developer
 account.
 
-**Status:** early. Connecting, live view, exposure settings and copying have been tried with a real
-EOS R5. Focus control, series, movies and image quality have only been tried with the simulated
+**Status:** early. Connecting, live view, exposure settings, tap to focus and copying have been tried with
+a real EOS R5. The meter's values, other focus control, series, movies and image quality have only been tried with the simulated
 camera, and the EOS R5 C and 5DS R not at all.
 
 ## Run it
@@ -105,6 +105,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 ## Shooting
 
 - **Settings** are dials: scroll over one, drag it, use the arrow keys, or double-click it to type a value.
+  Where the camera chooses, as the shutter speed on Av, the dial follows its meter and says Auto.
   Mode, drive, quality, metering, picture style and color temperature can be changed too.
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
 - **Series** (Q): brackets, focus stacks between two points set on the live view, intervals, a timer and Bulb.

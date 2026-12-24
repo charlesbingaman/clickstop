@@ -24,6 +24,15 @@ enum CanonValue {
         }
     }
 
+    /// The meter counts more finely than the values that can be set, so the nearest one is taken.
+    static func metered(_ code: UInt32, of property: CanonProperty) -> SettingValue? {
+        guard code != 0, let table = tables[property] else { return nil }
+        let known = table.keys.filter { value($0, of: property).amount != nil }
+        guard let nearest = known.min(by: { (abs(Int($0) - Int(code)), $0) < (abs(Int($1) - Int(code)), $1) }),
+              abs(Int(nearest) - Int(code)) <= 2 else { return nil }
+        return value(nearest, of: property)
+    }
+
     /// The code for a value, from what the camera offers if it said so.
     static func code(for value: SettingValue, of property: CanonProperty, offered: [UInt32]) -> UInt32? {
         if let code = offered.first(where: { self.value($0, of: property) == value }) { return code }
@@ -73,7 +82,7 @@ enum CanonValue {
     ]
     static let whiteBalance: [UInt32: String] = [
         0: "Auto", 1: "Daylight", 2: "Cloudy", 3: "Tungsten", 4: "Fluorescent", 5: "Flash", 6: "Custom",
-        8: "Shade", 9: "Kelvin", 23: "Auto white",
+        8: "Shade", 9: "Kelvin", 23: "White Priority",
     ]
     static let mode: [UInt32: String] = [
         0: "P", 1: "Tv", 2: "Av", 3: "M", 4: "Bulb", 7: "C1", 0x10: "C2", 0x11: "C3", 0x14: "Movie", 0x16: "A+", 0x37: "Fv",

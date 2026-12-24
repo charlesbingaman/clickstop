@@ -17,6 +17,8 @@ public enum CanonOperation {
     public static let releaseOff: UInt16 = 0x9129
     public static let startBulb: UInt16 = 0x9125
     public static let endBulb: UInt16 = 0x9126
+    /// Asks for reports of what the camera shows on its displays.
+    public static let reportDisplay: UInt16 = 0x913D
     public static let movieModeOn: UInt16 = 0x9133
     public static let movieModeOff: UInt16 = 0x9134
     public static let getLiveView: UInt16 = 0x9153
@@ -50,6 +52,8 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case liveViewMode = 0xD1B1
     /// 4 while a movie goes to the card, 0 otherwise.
     case recording = 0xD1B8
+    /// How reports of the camera's displays are laid out.
+    case displayVersion = 0xD199
 
     /// The shooting modes to offer, in the order photographers know them. Bulb, movie and
     /// the automatic scenes are left out because the app cannot run them properly yet.
@@ -64,7 +68,7 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
 
     var valueSize: Int {
         switch self {
-        case .availableShots, .captureDestination, .liveViewOutput, .kelvin, .focusArea: return 4
+        case .availableShots, .captureDestination, .liveViewOutput, .kelvin, .focusArea, .displayVersion: return 4
         default: return 2
         }
     }
@@ -74,6 +78,8 @@ public enum CanonEvent: Sendable, Equatable {
     case propertyChanged(UInt32, Data)
     case choicesChanged(UInt32, [UInt32])
     case objectReady(CameraObject)
+    /// The camera's displays show something else. How to read it depends on the camera.
+    case displayChanged(Data)
     case shuttingDown
     case other(UInt32)
 
@@ -117,6 +123,8 @@ public enum CanonEvent: Sendable, Equatable {
             return object(r, format: 0x0C, size: r.u32(0x14).map(Int.init), name: r.cString(0x1C), held: true)
         case 0xC1B8:
             return object(r, format: 0x0C, size: r.u32(0x14).map(Int.init), name: nil, held: true)
+        case 0xC1A5:
+            return r.bytes(8, r.count - 8).map { .displayChanged(Data($0)) }
         case 0xC18D:
             return .shuttingDown
         default:

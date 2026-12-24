@@ -45,7 +45,7 @@ enum DemoPicture {
                 .shutterSpeed: SettingValue("1/125", amount: 1 / 125), .aperture: SettingValue("f/5.6", amount: 5.6), .iso: SettingValue("100", amount: 100),
             ]
             for (setting, value) in start {
-                if let now = status.values[setting]?.stops(in: setting), let then = value.stops(in: setting) { exposure += now - then }
+                if let now = status.inUse(setting)?.stops(in: setting), let then = value.stops(in: setting) { exposure += now - then }
             }
             // The light of the demo is 5200 kelvin.
             if status.values[.whiteBalance]?.name == "Kelvin", let kelvin = status.values[.kelvin]?.amount { warmth = log2(kelvin / 5200) }

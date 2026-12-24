@@ -18,6 +18,10 @@ extension CameraSession {
             if property == .exposureMode { offered = CanonProperty.shootingModes(offered: offered, camera: info.model) }
             status.choices[setting] = offered.map { CanonValue.value($0, of: property) }
         }
+        for (setting, property) in Self.properties {
+            guard let reading = state.readings[property], let value = CanonValue.metered(reading.code, of: property) else { continue }
+            status.metered[setting] = CameraStatus.Metered(value: value, isLive: reading.isLit)
+        }
         status.photosLeft = state.values[.availableShots].map(Int.init)
         status.battery = state.values[.battery].flatMap { [0: 10, 1: 50, 2: 100, 4: 75, 5: 25][$0] }
         status.shutterCount = state.shutterCount
@@ -25,6 +29,7 @@ extension CameraSession {
         if operations.isEmpty || operations.contains(CanonOperation.zoom) { status.abilities.insert(.zoom) }
         if sensor != nil, operations.contains(CanonOperation.focus) { status.abilities.insert(.focusPoint) }
         if operations.contains(CanonOperation.moveFocus) { status.abilities.insert(.focusSteps) }
+        if operations.contains(CanonOperation.reportDisplay) { status.abilities.insert(.meter) }
         if operations.contains(CanonOperation.startBulb) { status.abilities.insert(.bulb) }
         if operations.contains(CanonOperation.movieModeOn) { status.abilities.insert(.movie) }
         status.isRecording = state.values[.recording] == 4
@@ -47,6 +52,8 @@ extension CameraSession {
     public var notes: [String] {
         ["Connecting: " + openSteps.map { "\($0.name) \(Int($0.duration / .milliseconds(1))) ms" }.joined(separator: ", "),
          "Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")",
+         "Display: version \(state.values[.displayVersion].map { String($0, radix: 16) } ?? "not given"), last report "
+             + (lastDisplay.isEmpty ? "none" : lastDisplay.map { String(format: "%02x", $0) }.joined(separator: " ")),
          "Model: \(info.model.isEmpty ? "not given" : info.model), \(info.operations.count) operations"]
     }
 

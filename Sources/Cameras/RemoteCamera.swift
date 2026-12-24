@@ -17,6 +17,8 @@ public enum CameraAbility: Sendable, Hashable, CaseIterable {
     case movie
     /// Gives its shutter count when asked.
     case shutterCount
+    /// Says what it has chosen itself, such as the shutter speed in aperture priority.
+    case meter
 }
 
 /// Everything known about a connected camera.
@@ -24,6 +26,8 @@ public struct CameraStatus: Sendable, Equatable {
     public var values: [CameraSetting: SettingValue] = [:]
     /// What can be chosen now. A setting that the camera controls itself has none.
     public var choices: [CameraSetting: [SettingValue]] = [:]
+    /// What the camera would use for a photo now, by its meter.
+    public var metered: [CameraSetting: Metered] = [:]
     public var abilities: Set<CameraAbility> = []
     public var photosLeft: Int?
     /// In percent, as roughly as the camera gives it.
@@ -32,6 +36,31 @@ public struct CameraStatus: Sendable, Equatable {
     public var isRecording = false
 
     public init() {}
+
+    public struct Metered: Sendable, Equatable {
+        public let value: SettingValue
+        /// False when the meter rests, so that the value can be an old one.
+        public let isLive: Bool
+
+        public init(value: SettingValue, isLive: Bool) {
+            self.value = value
+            self.isLive = isLive
+        }
+    }
+
+    /// Whether the camera chooses this itself now, in its shooting mode or because it is set to Auto.
+    public func isAutomatic(_ setting: CameraSetting) -> Bool {
+        guard [.shutterSpeed, .aperture, .iso].contains(setting), let value = values[setting], value.name != "Bulb" else { return false }
+        // In manual exposure a setting without choices is one that cannot be changed, such as a lens without contacts.
+        return value.name == "Auto" || (!isManual && choices[setting]?.isEmpty != false)
+    }
+
+    /// What a photo would be taken with. Without a word from the meter, a camera that has one says "Auto",
+    /// because the value that was last set by hand would be wrong.
+    public func inUse(_ setting: CameraSetting) -> SettingValue? {
+        guard isAutomatic(setting) else { return values[setting] }
+        return metered[setting]?.value ?? (abilities.contains(.meter) ? SettingValue("Auto") : values[setting])
+    }
 
     public var isManual: Bool { values[.mode]?.name == "M" }
     public var isContinuous: Bool { values[.drive]?.name.localizedCaseInsensitiveContains("continuous") == true }

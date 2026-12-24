@@ -69,27 +69,38 @@ struct ExposureDial: View {
 
     private var choices: [SettingValue] { model.camera.choices[setting] ?? [] }
     private var index: Int? { model.value(of: setting).flatMap { choices.firstIndex(of: $0) } }
+    /// Nothing is asked of the camera while a new value is on its way to it.
+    private var isAutomatic: Bool { model.camera.isAutomatic(setting) && model.value(of: setting) == model.camera.values[setting] }
+    /// Where the camera's choice shows large, the name says that it was the camera.
+    private var name: String { isAutomatic && model.inUse(setting)?.name != "Auto" ? "Auto \(setting.title)" : setting.title }
+    /// Whether the large value is what a photo would be taken with now.
+    private var isCurrent: Bool {
+        guard isAutomatic, model.camera.abilities.contains(.meter) else { return !choices.isEmpty }
+        return model.camera.metered[setting]?.isLive ?? !choices.isEmpty
+    }
     private var pitch: CGFloat {
-        if setting.hasWords { return choices.contains { $0.name.count > 12 } ? 140 : 96 }
+        if setting.hasWords { return choices.contains { $0.name.count > 14 } ? 140 : 96 }
         return setting == .kelvin ? 30 : 44
     }
 
     var body: some View {
         let position = Double(index ?? 0) - shift / stride
+        let shown = text(model.inUse(setting))
         GeometryReader { area in
             let shape = DialShape(height: area.size.height)
-            DialRing(position: position, marks: marks, value: text(model.value(of: setting)), pitch: pitch, size: area.size, shape: shape,
+            DialRing(position: position, marks: marks, value: shown, pitch: pitch, size: area.size, shape: shape,
                      isLive: !choices.isEmpty, isActive: isActive)
                 .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
             VStack(spacing: 0) {
-                Text(text(model.value(of: setting)))
+                Text(shown)
                     .font(Theme.display(shape.valueSize))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .foregroundStyle(choices.isEmpty ? Theme.soft : Theme.ink)
+                    .foregroundStyle(isCurrent ? Theme.ink : Theme.soft)
                 HStack(spacing: 7) {
-                    Text(setting.title).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft)
+                    Text(name)
+                        .font(Theme.text(13, .medium)).foregroundStyle(Theme.soft).lineLimit(1)
                     if let key = setting.key { KeyCap(key: key) }
                 }
                 .frame(height: DialShape.label)
@@ -125,8 +136,8 @@ struct ExposureDial: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(setting.title)
-        .accessibilityValue(text(model.value(of: setting)))
+        .accessibilityLabel(name)
+        .accessibilityValue(text(model.inUse(setting)))
         .accessibilityAdjustableAction { direction in
             model.step(setting, by: direction == .increment ? 1 : -1)
         }

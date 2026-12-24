@@ -21,7 +21,7 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var values: [CanonProperty: UInt32] = [
         .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3, .whiteBalance: 0,
         .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
-        .drive: 0, .metering: 3, .pictureStyle: 0x81, .kelvin: 5200, .focusMode: 0, .focusArea: 1, .battery: 2, .quality: 0x8003,
+        .drive: 0, .metering: 3, .pictureStyle: 0x81, .kelvin: 5200, .focusMode: 0, .focusArea: 1, .battery: 2, .quality: 0x8003, .displayVersion: 0x13,
     ]
     /// Where the lens is focused, in small steps from the nearest point. Large steps are ten small ones.
     public private(set) var lens = 100
@@ -30,6 +30,9 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var zoomFactor = 1
     public private(set) var zoomCorner = CGPoint.zero
     private var focusState: UInt32 = 0
+    private var reportsDisplay = false
+    /// Shutter speed, aperture and ISO by the meter, in the camera's codes.
+    private var metered: [UInt32] = []
     private var bulbBegan: ContinuousClock.Instant?
     /// How long the last bulb photo was open.
     public private(set) var lastBulb: Duration?
@@ -39,7 +42,7 @@ public actor SimulatedCamera: PTPTransport {
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
-        CanonOperation.endFocus, CanonOperation.movieModeOn, CanonOperation.movieModeOff,
+        CanonOperation.endFocus, CanonOperation.movieModeOn, CanonOperation.movieModeOff, CanonOperation.reportDisplay,
     ]
     public private(set) var photo: Data
     public private(set) var remoteMode: UInt32 = 0
@@ -105,6 +108,8 @@ public actor SimulatedCamera: PTPTransport {
     public func change(_ property: CanonProperty, to value: UInt32) {
         values[property] = value
         announce(property, value)
+        if property == .exposureMode { followMode() }
+        meter()
     }
 
     public func setCanFocus(_ canFocus: Bool) { self.canFocus = canFocus }
@@ -169,6 +174,11 @@ public actor SimulatedCamera: PTPTransport {
             }
             announce(property, values[property]!)
             if property == .exposureMode { followMode() }
+            meter()
+        case CanonOperation.reportDisplay:
+            reportsDisplay = parameters[0] == 0x000E
+            metered = []
+            meter()
         case CanonOperation.requestProperty:
             announceShutterCount()
         case CanonOperation.releaseOn where parameters[0] == 2:
@@ -228,6 +238,7 @@ public actor SimulatedCamera: PTPTransport {
                 focusState = 1
                 lens = 100
             }
+            meter()
         case CanonOperation.moveFocus:
             guard let step = [1: 1, 2: 4, 3: 10][Int(parameters[0] & 0xF)] else { return PTPReply(code: 0x2002) }
             lens += parameters[0] & 0x8000 == 0 ? -step : step
@@ -343,6 +354,34 @@ public actor SimulatedCamera: PTPTransport {
         let mode = values[.exposureMode]
         announceChoices(.shutterSpeed, [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
         announceChoices(.aperture, [0, 1].contains(mode) ? [] : Self.apertures)
+    }
+
+    /// Chooses what the mode leaves to the camera. The scene is four stops brighter at the right edge than at
+    /// the left, and 1/125, f/5.6 and ISO 100 suit its middle.
+    private func meter() {
+        guard reportsDisplay else { return }
+        let mode = values[.exposureMode], light = Int((focusPoint.x - 0.5) * 4 * 8)
+        var shutter = Int(values[.shutterSpeed] ?? 0x70), aperture = Int(values[.aperture] ?? 0x30), iso = Int(values[.iso] ?? 0x48)
+        let wanted = 0x70 + 0x30 - 0x48 + light - Int(Int8(truncatingIfNeeded: values[.exposureCompensation] ?? 0))
+        let hasAutoISO = iso == 0
+        if hasAutoISO { iso = 0x58 }
+        switch mode {
+        case 0: (aperture, shutter) = (0x30, wanted + iso - 0x30)
+        case 1: aperture = wanted + iso - shutter
+        case 2: shutter = wanted + iso - aperture
+        default: if hasAutoISO { iso = shutter + aperture - wanted }
+        }
+        let now = [UInt32(min(max(shutter, 0x10), 0xA0)), UInt32(min(max(aperture, 0x20), 0x50)), UInt32(min(max(iso, 0x48), 0x90))]
+        guard now != metered else { return }
+        metered = now
+        var body = Data()
+        body.append(le: UInt32(8 + 7 + 9 + 7))
+        body.append(le: UInt16(0x000E))
+        body.append(le: UInt16(0))
+        body.append(Data([1, 1, 0xA0, 0x10, 0, UInt8(now[0]), 0]))
+        body.append(Data([1, 1, 0, 0x50, 0, 0x20, 0, UInt8(now[1]), 0]))
+        body.append(Data([1, 1, 0, UInt8(now[2]), UInt8(now[2]), 0x28, 0]))
+        record(0xC1A5, body)
     }
 
     private func announceShutterCount() {

@@ -737,6 +737,9 @@ final class ShootingModel: ObservableObject {
     /// What a control should show: the value on its way, or else the camera's own.
     func value(of setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.values[setting] }
 
+    /// What a photo would be taken with, also where the camera chooses.
+    func inUse(_ setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.inUse(setting) }
+
     /// A fast drag asks for many values. Only the newest is sent once the camera has taken the last.
     func set(_ setting: CameraSetting, to value: SettingValue) {
         guard let session, isConnected else { return }
@@ -851,11 +854,19 @@ final class ShootingModel: ObservableObject {
     }
 
     func copyReport() {
+        Task {
+            if let session { notes = await session.notes }
+            writeReport()
+        }
+    }
+
+    private func writeReport() {
         NSPasteboard.general.clearContents()
         var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + notes
         lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
         lines += CameraSetting.allCases.map { setting in
             "\(setting.title): \(camera.values[setting]?.name ?? "not given"), \(camera.choices[setting]?.count ?? 0) choices"
+                + (camera.metered[setting].map { ", metered \($0.value.name)\($0.isLive ? "" : " (resting)")" } ?? "")
         }
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
     }
