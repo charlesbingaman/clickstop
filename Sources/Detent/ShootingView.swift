@@ -61,9 +61,6 @@ struct ShootingView: View {
                     .navigationTitle(shoots.current?.title ?? "No Shoot")
                     .navigationSubtitle(shoots.current?.setTitle ?? "")
                     .toolbar(id: "shooting") { toolbar }
-                    .inspector(isPresented: $settings.showsInspector) {
-                        OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
-                    }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -73,6 +70,11 @@ struct ShootingView: View {
             input.window = $0
             if let window = $0 { client.close(with: window) }
         })
+        // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .inspector(isPresented: showsInspector) {
+            OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+        }
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear(perform: listen)
@@ -80,6 +82,11 @@ struct ShootingView: View {
         .onChange(of: undoManager) { _, manager in settings.undo = manager }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+    }
+
+    /// Overlays have no use while photos are imported.
+    private var showsInspector: Binding<Bool> {
+        Binding(get: { settings.showsInspector && !importer.isOpen }, set: { if !importer.isOpen { settings.showsInspector = $0 } })
     }
 
     // MARK: Toolbar
