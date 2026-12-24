@@ -1,0 +1,245 @@
+import Foundation
+
+public struct CameraState: Sendable, Equatable {
+    public var values: [CanonProperty: UInt32] = [:]
+    public var choices: [CanonProperty: [UInt32]] = [:]
+
+    public init() {}
+    public var isManualFocus: Bool { values[.focusMode] == 3 }
+}
+
+/// Where the camera puts a new photo.
+public enum CaptureDestination: Sendable {
+    /// On the memory card. The photo stays there after it is copied.
+    case card
+    /// In the camera's memory only, until the computer has it.
+    case computer
+}
+
+/// Remote control of one Canon EOS camera.
+///
+/// Every operation is its own transaction, so live view, event polling, downloads
+/// and the shutter can all be driven from separate tasks and take turns on the cable.
+public actor CameraSession {
+    /// Larger reads are reported to upset recent EOS bodies.
+    static let chunkSize = 1 << 20
+
+    private let transport: any PTPTransport
+    public private(set) var state = CameraState()
+    private var pendingObjects: [CameraObject] = []
+    private var focusReports = 0
+    private var originalOutput: UInt32?
+    private var originalDestination: UInt32?
+    private var isOpen = false
+    public private(set) var isShuttingDown = false
+
+    public init(transport: any PTPTransport) {
+        self.transport = transport
+    }
+
+    // MARK: Connection
+
+    public func open() async throws {
+        try await run(CanonOperation.setRemoteMode, [1])
+        isOpen = true
+        try await run(CanonOperation.setEventMode, [1])
+        // The camera describes all its settings in the first events, sometimes a moment late.
+        for _ in 0..<20 {
+            try await pollEvents()
+            if state.values[.liveViewOutput] != nil && state.values[.shutterSpeed] != nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// Puts back what was changed and returns control to the camera body.
+    public func close() async {
+        guard isOpen else { return }
+        isOpen = false
+        await stopLiveView()
+        if let originalDestination {
+            try? await set(.captureDestination, to: originalDestination)
+        }
+        try? await pollEvents()
+        for (operation, mode) in [(CanonOperation.setRemoteMode, UInt32(0)),
+                                  (CanonOperation.setRemoteMode, 1),
+                                  (CanonOperation.setEventMode, 0)] {
+            _ = try? await run(operation, [mode])
+        }
+    }
+
+    public func keepAwake() async throws {
+        try await run(CanonOperation.keepDeviceOn)
+    }
+
+    // MARK: Events
+
+    /// Reads everything the camera has to report and updates `state`.
+    public func pollEvents() async throws {
+        // A camera that never runs dry must not hold the caller here.
+        for _ in 0..<50 {
+            let events = CanonEvent.parse(try await run(CanonOperation.getEvents).data)
+            if events.isEmpty { return }
+            events.forEach(apply)
+        }
+    }
+
+    /// Hands over the photos that have appeared since the last call.
+    public func takePendingObjects() -> [CameraObject] {
+        defer { pendingObjects.removeAll() }
+        return pendingObjects
+    }
+
+    private func apply(_ event: CanonEvent) {
+        switch event {
+        case .propertyChanged(let id, let data):
+            guard let property = CanonProperty(rawValue: id) else { return }
+            if property == .focusInfo {
+                focusReports += 1
+                return
+            }
+            let reader = ByteReader(data)
+            let value = property.valueSize == 4 ? reader.u32(0) : reader.u16(0).map(UInt32.init)
+            if let value { state.values[property] = value }
+        case .choicesChanged(let id, let choices):
+            guard let property = CanonProperty(rawValue: id) else { return }
+            state.choices[property] = choices
+        case .objectReady(let object):
+            pendingObjects.append(object)
+        case .shuttingDown:
+            isShuttingDown = true
+        case .other:
+            break
+        }
+    }
+
+    // MARK: Settings
+
+    public func set(_ property: CanonProperty, to value: UInt32) async throws {
+        var payload = Data()
+        payload.append(le: UInt32(12))
+        payload.append(le: property.rawValue)
+        payload.append(le: value)
+        try await run(CanonOperation.setProperty, payload: payload, busyRetries: 20)
+    }
+
+    public func setDestination(_ destination: CaptureDestination) async throws {
+        guard let current = state.values[.captureDestination] else { return }
+        if originalDestination == nil { originalDestination = current }
+        let hostMemory: UInt32 = 4
+        switch destination {
+        case .computer:
+            try await set(.captureDestination, to: hostMemory)
+            // The camera only shoots to the computer if it believes there is room.
+            try await run(CanonOperation.hostCapacity, [0x0FFF_FFFF, 0x1000, 1], busyRetries: 20)
+        case .card:
+            let card = originalDestination == hostMemory ? 2 : (originalDestination ?? 2)
+            try await set(.captureDestination, to: card)
+        }
+        try await pollEvents()
+    }
+
+    // MARK: Live view
+
+    public func startLiveView() async throws {
+        if state.values[.liveViewMode] == 0 {
+            try await set(.liveViewMode, to: 1)
+        }
+        let output = state.values[.liveViewOutput] ?? 0
+        if output & ~1 == 0 {
+            originalOutput = output
+            try await set(.liveViewOutput, to: 2)
+        }
+    }
+
+    public func stopLiveView() async {
+        guard let output = originalOutput else { return }
+        originalOutput = nil
+        try? await set(.liveViewOutput, to: output)
+    }
+
+    /// The newest live view JPEG, or nil when the camera has none ready.
+    public func liveViewFrame() async throws -> Data? {
+        let reply = try await transport.send(CanonOperation.getLiveView, [0x0020_0000, 0, 0], payload: nil)
+        switch reply.code {
+        case PTPResponse.ok: return LiveView.jpeg(in: reply.data)
+        case PTPResponse.deviceBusy, PTPResponse.canonNotReady: return nil
+        default: throw CameraError.refused(operation: CanonOperation.getLiveView, response: reply.code)
+        }
+    }
+
+    // MARK: Shooting
+
+    /// Focuses if asked, then takes one photo. The button is always let go again.
+    public func takePhoto(autofocus: Bool = true) async throws {
+        let withoutFocus: UInt32 = autofocus ? 0 : 1
+        let reportsBefore = focusReports
+        try await run(CanonOperation.releaseOn, [1, withoutFocus], busyRetries: 5)
+        do {
+            if autofocus && !state.isManualFocus {
+                let deadline = ContinuousClock.now + .milliseconds(500)
+                while focusReports == reportsBefore && ContinuousClock.now < deadline {
+                    try await pollEvents()
+                    if focusReports == reportsBefore { try await Task.sleep(for: .milliseconds(10)) }
+                }
+            }
+            try await run(CanonOperation.releaseOn, [2, withoutFocus])
+        } catch {
+            await letGo()
+            throw error
+        }
+        await letGo()
+    }
+
+    private func letGo() async {
+        // Not cancelled with the caller: a held shutter would keep the camera firing.
+        await Task { [transport] in
+            for button: UInt32 in [2, 1] {
+                for _ in 0..<5 {
+                    let reply = try? await transport.send(CanonOperation.releaseOff, [button], payload: nil)
+                    guard reply?.code == PTPResponse.deviceBusy else { break }
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+            }
+        }.value
+    }
+
+    // MARK: Downloads
+
+    /// Reads a photo from the camera in order, passing each part on as it arrives.
+    public func download(_ object: CameraObject, receive: @Sendable (Data) throws -> Void) async throws {
+        var offset = 0
+        while offset < object.size {
+            let length = min(Self.chunkSize, object.size - offset)
+            let reply = try await run(CanonOperation.getPartialObject,
+                                      [object.handle, UInt32(offset), UInt32(length)], busyRetries: 20)
+            guard !reply.data.isEmpty, reply.data.count <= length else {
+                throw CameraError.shortTransfer(expected: object.size, received: offset)
+            }
+            try receive(reply.data)
+            offset += reply.data.count
+        }
+    }
+
+    /// Tells the camera that a photo held in its memory is safely stored.
+    public func confirmStored(_ object: CameraObject) async throws {
+        guard object.isHeldForHost else { return }
+        try await run(CanonOperation.transferComplete, [object.handle])
+    }
+
+    // MARK: Transactions
+
+    @discardableResult
+    private func run(_ operation: UInt16, _ parameters: [UInt32] = [], payload: Data? = nil,
+                     busyRetries: Int = 0) async throws -> PTPReply {
+        var retries = busyRetries
+        while true {
+            let reply = try await transport.send(operation, parameters, payload: payload)
+            if reply.code == PTPResponse.ok { return reply }
+            guard reply.code == PTPResponse.deviceBusy, retries > 0 else {
+                throw CameraError.refused(operation: operation, response: reply.code)
+            }
+            retries -= 1
+            try await Task.sleep(for: .milliseconds(25))
+        }
+    }
+}

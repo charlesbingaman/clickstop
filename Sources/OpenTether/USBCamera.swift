@@ -1,0 +1,182 @@
+import CanonPTP
+import Foundation
+@preconcurrency import ImageCaptureCore
+
+/// Sends PTP commands through macOS's own camera support, so no driver or
+/// Canon software is needed.
+final class USBTransport: PTPTransport, @unchecked Sendable {
+    private let device: ICCameraDevice
+    private let gate = TurnGate()
+    private let lock = NSLock()
+    private var transaction: UInt32 = 0
+    private var isClosed = false
+
+    init(device: ICCameraDevice) {
+        self.device = device
+    }
+
+    func close() {
+        lock.withLock { isClosed = true }
+    }
+
+    func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply {
+        await gate.enter()
+        do {
+            let reply = try await exchange(operation, parameters, payload)
+            await gate.leave()
+            return reply
+        } catch {
+            await gate.leave()
+            throw error
+        }
+    }
+
+    private func exchange(_ operation: UInt16, _ parameters: [UInt32], _ payload: Data?) async throws -> PTPReply {
+        let command: Data = try lock.withLock {
+            if isClosed { throw CameraError.disconnected }
+            transaction &+= 1
+            return PTPContainer.command(operation, transaction: transaction, parameters)
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            let once = Once(continuation)
+            // A focus attempt can legitimately hold the camera for several seconds.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
+                once.finish(.failure(CameraError.noReply))
+            }
+            DispatchQueue.main.async { [device] in
+                device.requestSendPTPCommand(command, outData: payload) { first, second, error in
+                    if let error { return once.finish(.failure(error)) }
+                    // Apple's header and documentation disagree on the order of these
+                    // two, so recognise the response by its exact layout.
+                    if let response = PTPContainer.response(second) {
+                        once.finish(.success(PTPReply(code: response.code, parameters: response.parameters, data: first)))
+                    } else if let response = PTPContainer.response(first) {
+                        once.finish(.success(PTPReply(code: response.code, parameters: response.parameters, data: second)))
+                    } else {
+                        once.finish(.failure(CameraError.malformedReply))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Resumes a continuation exactly once, whichever of reply and timeout comes first.
+private final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<PTPReply, Error>?
+
+    init(_ continuation: CheckedContinuation<PTPReply, Error>) {
+        self.continuation = continuation
+    }
+
+    func finish(_ result: Result<PTPReply, Error>) {
+        let waiting = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+        }
+        waiting?.resume(with: result)
+    }
+}
+
+/// Lets one caller through at a time, in the order they arrived.
+private actor TurnGate {
+    private var isBusy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func enter() async {
+        if !isBusy {
+            isBusy = true
+            return
+        }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func leave() {
+        if waiting.isEmpty { isBusy = false } else { waiting.removeFirst().resume() }
+    }
+}
+
+/// Finds a Canon camera on USB and opens it.
+final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
+    var onStatus: ((String) -> Void)?
+    var onConnect: ((String, USBTransport) -> Void)?
+    var onDisconnect: (() -> Void)?
+
+    private static let canonVendorID = 0x04A9
+    private let browser = ICDeviceBrowser()
+    private var camera: ICCameraDevice?
+    private var transport: USBTransport?
+
+    func start() {
+        browser.delegate = self
+        browser.browsedDeviceTypeMask = ICDeviceTypeMask(
+            rawValue: ICDeviceTypeMask.camera.rawValue | ICDeviceLocationTypeMask.local.rawValue)!
+        browser.start()
+    }
+
+    func closeCamera() {
+        transport?.close()
+        transport = nil
+        camera?.requestCloseSession()
+        camera = nil
+    }
+
+    private func onMain(_ work: @escaping () -> Void) {
+        if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
+    }
+
+    func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
+        onMain { [self] in
+            guard camera == nil, let found = device as? ICCameraDevice,
+                  Int(found.usbVendorID) == Self.canonVendorID else { return }
+            camera = found
+            found.delegate = self
+            onStatus?("Opening \(found.name ?? "camera")…")
+            found.requestOpenSession()
+        }
+    }
+
+    func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
+        didRemove(device)
+    }
+
+    func didRemove(_ device: ICDevice) {
+        onMain { [self] in
+            guard device === camera else { return }
+            transport?.close()
+            transport = nil
+            camera = nil
+            onDisconnect?()
+        }
+    }
+
+    func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
+        onMain { [self] in
+            guard let camera, device === camera else { return }
+            if let error {
+                self.camera = nil
+                onStatus?("Could not open the camera: \(error.localizedDescription)")
+                return
+            }
+            let transport = USBTransport(device: camera)
+            self.transport = transport
+            onConnect?(camera.name ?? "Canon camera", transport)
+        }
+    }
+
+    // Required by the protocol. The app follows the camera through its own events.
+    func device(_ device: ICDevice, didCloseSessionWithError error: (any Error)?) {}
+    func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {}
+    func cameraDevice(_ camera: ICCameraDevice, didRemove items: [ICCameraItem]) {}
+    func cameraDevice(_ camera: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
+    func cameraDevice(_ camera: ICCameraDevice, didReceiveThumbnail thumbnail: CGImage?, for item: ICCameraItem,
+                      error: (any Error)?) {}
+    func cameraDevice(_ camera: ICCameraDevice, didReceiveMetadata metadata: [AnyHashable: Any]?,
+                      for item: ICCameraItem, error: (any Error)?) {}
+    func cameraDeviceDidChangeCapability(_ camera: ICCameraDevice) {}
+    func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {}
+    func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {}
+    func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {}
+    func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) {}
+}
