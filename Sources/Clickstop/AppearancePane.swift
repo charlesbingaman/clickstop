@@ -487,13 +487,18 @@ struct SurroundItems: View {
     private var surround: Binding<Look.Surround> { Binding(get: { looks.look[surroundOf: place] }, set: { looks.look[surroundOf: place] = $0 }) }
 
     var body: some View {
-        Picker(hasTitle ? "Around the Picture" : "", selection: surround) {
+        // An empty title would still take up a line.
+        if hasTitle { picker } else { picker.labelsHidden() }
+        Divider()
+        Button("Appearance Settings\u{2026}") { pane = "Appearance"; openSettings() }
+    }
+
+    private var picker: some View {
+        Picker("Around the Picture", selection: surround) {
             ForEach(Look.Surround.all, id: \.self) { Text($0.name).tag($0) }
             // Chosen in Settings, and not to be lost sight of here.
             if case .own = surround.wrappedValue { Text(surround.wrappedValue.name).tag(surround.wrappedValue) }
         }
         .pickerStyle(.inline)
-        Divider()
-        Button("Appearance Settings\u{2026}") { pane = "Appearance"; openSettings() }
     }
 }

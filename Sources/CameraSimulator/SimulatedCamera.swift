@@ -192,6 +192,9 @@ public actor SimulatedCamera: PTPTransport {
                 guard payload.count == 12 + 16 * Int(word(8)) else { return PTPReply(code: 0x2002) }
                 values[property] = Self.quality((0..<Int(word(8))).map { file in (1..<4).map { word(12 + file * 16 + $0 * 4) } })
             } else {
+                // On Fv, the wrong code for Auto must not pass unnoticed.
+                let offered = values[.exposureMode] == 0x37 ? [.shutterSpeed: Self.shutterSpeeds, .aperture: Self.apertures][property] : nil
+                if let offered, !offered.contains(word(8)), word(8) != Self.auto[property] { return PTPReply(code: 0x201C) }
                 values[property] = word(8)
             }
             announce(property, values[property]!)
@@ -373,20 +376,23 @@ public actor SimulatedCamera: PTPTransport {
         record(0xC189, body)
     }
 
+    /// What leaves each of them to the camera on Fv, as an EOS R5 has it.
+    private static let auto: [CanonProperty: UInt32] = [.shutterSpeed: 4, .aperture: 0xFF, .iso: 0]
+
     /// The camera chooses the shutter speed or aperture itself in some modes, and then offers no values for it.
     private func followMode() {
         let mode = values[.exposureMode], isFlexible = mode == 0x37
         if isFlexible != (beforeFv != nil) {
             // On Fv everything starts on Auto, and what was set by hand comes back afterwards.
-            let new = isFlexible ? [.shutterSpeed: 0, .aperture: 0, .iso: 0] : beforeFv ?? [:]
+            let new = isFlexible ? Self.auto : beforeFv ?? [:]
             beforeFv = isFlexible ? values.filter { new.keys.contains($0.key) } : nil
             for (property, value) in new {
                 values[property] = value
                 announce(property, value)
             }
         }
-        announceChoices(.shutterSpeed, isFlexible ? [0] + Self.shutterSpeeds : [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
-        announceChoices(.aperture, isFlexible ? [0] + Self.apertures : [0, 1].contains(mode) ? [] : Self.apertures)
+        announceChoices(.shutterSpeed, isFlexible ? [4] + Self.shutterSpeeds : [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
+        announceChoices(.aperture, isFlexible ? [0xFF] + Self.apertures : [0, 1].contains(mode) ? [] : Self.apertures)
     }
 
     /// Chooses what the mode leaves to the camera. The scene is four stops brighter at the right edge than at
@@ -401,7 +407,7 @@ public actor SimulatedCamera: PTPTransport {
         switch mode {
         case 0x37:
             // The aperture stays in the middle if the shutter speed can follow the light, and ISO comes last.
-            let isShutterAuto = shutter == 0, isApertureAuto = aperture == 0
+            let isShutterAuto = shutter == 4, isApertureAuto = aperture == 0xFF
             if isApertureAuto { aperture = isShutterAuto ? 0x30 : wanted + iso - shutter }
             aperture = isApertureAuto ? min(max(aperture, 0x20), 0x50) : aperture
             if isShutterAuto { shutter = wanted + iso - aperture } else if hasAutoISO { iso = shutter + aperture - wanted }

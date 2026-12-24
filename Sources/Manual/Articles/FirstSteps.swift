@@ -1,0 +1,71 @@
+extension Handbook {
+    static let firstSteps: [Article] = [
+        Article("first-shoot", "Your first shoot", "camera", "From the cable to finished picks in seven steps.", step: "name", words: "begin start getting started quick basics workflow", """
+            1. **Connect the camera** with a USB cable and turn it on. The live view appears by itself. If it does not, see
+            [Connect a camera](connect).
+            2. **Name the shoot.** Press {newShoot} and type a name. A first set is optional. Every photo is filed and named from this.
+            3. **Set the exposure.** Point at a dial and scroll, drag it, or press its key and then the arrow keys.
+            4. **Focus.** Click the place in the live view that should be sharp.
+            5. **Take the photo** with {takePhoto}, the round button, or the camera's own shutter button. It arrives in the filmstrip below.
+            6. **Look and mark.** {switchView} opens the newest photo, and {pick} marks it as a pick. {switchView} goes back.
+            7. **Start the next set** with {changeSet} whenever the product, dish or look changes.
+
+            When you are done, {library} opens the library. {openLarge@grid} starts choosing there, and the picks go on to
+            [Lightroom Classic](lightroom) or [a folder](copies).
+
+            > Photos stay on the memory card as well. Clickstop copies them and never deletes one from the card.
+            """),
+        Article("connect", "Connect a camera", "cable.connector", "One USB cable, and no Canon software or account.", words: "usb cable tether plug r5 r5c 5ds r5 c wifi adapter hub", """
+            Clickstop connects by itself as soon as it finds a camera, and again after the cable was out. If nothing happens, go through these:
+
+            @ power | Wake the camera | Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO.
+            @ cable.connector | Use a cable that carries data | Some USB-C cables only charge. The one that came with the camera works.
+            @ laptopcomputer | Plug it into the Mac itself | Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow.
+            @ wifi.slash | Turn off Wi-Fi on the camera | While it is on, some EOS cameras ignore the cable.
+            @ gearshape | Check the camera's USB setting | If its Set-up menu has "Choose USB connection app", choose "Photo Import/Remote Control".
+            @ xmark.app | Quit other camera apps | Only one app at a time can control the camera: EOS Utility, Lightroom's tethering, Capture One and Photos each hold on to it.
+
+            ## Which cameras
+            The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have not been tried yet, and other Canon EOS cameras that work with
+            EOS Utility may. You can use a camera that was not tried. Clickstop says so once when it connects.
+
+            ## A fast cable
+            Click the camera's name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is
+            often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
+            """),
+        Article("screen", "The shooting screen", "macwindow", "What is where, and what each part is for.", step: "place", words: "window toolbar layout interface buttons overview parts", """
+            @ photo | Live view | The picture from the camera. Click to focus, pinch or press {zoom@live} to magnify.
+            @ dial.medium | Dials | Shutter speed, aperture, ISO and exposure compensation. While a photo is open, its histogram and notes stand here.
+            @ square.grid.2x2 | Buttons below the dials | File format, white balance, drive, metering and focus. Each opens a grid of values.
+            @ button.programmable | Shutter button | Takes the photo, or starts and stops a [series](series).
+            @ film | Filmstrip | The photos of this set, the newest first. An orange triangle says that [something changed on the set](set-watch). The two buttons beside it are for [marking](marking-buttons).
+
+            ## The toolbar
+            @ folder | Shoot and sets | Start the next set or a new shoot. {changeSet} opens it.
+            @ rectangle.2.swap | Shoot and Library | {shoot} and {library} change between the two places of the app.
+            @ square.and.arrow.down | Import | Photos that are already on a card. See [Import](import).
+            @ camera.aperture | Camera settings | Everything the camera lets the Mac change. {cameraSettings@live} opens it.
+            @ square.stack | Series | Brackets, focus stacks and intervals. {series} opens it.
+            @ eye | On Set | The set watch, dust, groups and voice control. {onSet} opens it.
+            @ slider.horizontal.3 | Assistants | Everything that helps to judge the picture. {assistants} opens it.
+            @ person.2 | Client | A second display, and a page for the client's phone.
+            @ bookmark | Setups | Everything as you had it, with one key.
+
+            Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to
+            go back. Four arrangements of the panels are in [Settings > Layout](layout).
+            """),
+        Article("learn", "Learn at your own pace", "graduationcap", "A tour that you can start again at any time, and practice for your fingers.",
+                words: "tutorial walkthrough onboarding refresher training teach", """
+            @ figure.walk | Guided tour | A small card walks beside your work, points at the real control, and moves on when you have done it. The first chapter takes about three minutes. Leave whenever you like: it goes on where you stopped.
+            @ camera.badge.ellipsis | Practice camera | The tour can run in a second window with a simulated camera and sample photos. Your own photos, marks, settings and camera are not touched.
+            @ keyboard | Practice the shortcuts | Clickstop says what to do, and you press the key. Nothing happens to your photos. Keys that you miss come back sooner.
+            @ hand.point.up.left | Tips | Rest the pointer on any button to read what it does and which key does the same.
+
+            The tour and the practice follow the kind of work you do most, which you choose on the first page of this window. You can change it at any time.
+
+            ! manual tour practiceKeys help
+
+            > All of them show **your** keys. If you change a shortcut in Settings, the manual, the tour and the practice change with it.
+            """),
+    ]
+}

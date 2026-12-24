@@ -1,5 +1,6 @@
 import AppKit
 import Cameras
+import Combine
 import LiveTools
 import Shortcuts
 import SwiftUI
@@ -29,6 +30,8 @@ struct ShootingView: View {
     /// The setting whose values are open in a grid.
     @ViewState private var showsNight = false
     @ViewState private var openTile: CameraSetting?
+    /// Going from flaw to flaw, which has its buttons in the column beside the photo.
+    @ViewState private var isTouring = false
     /// Asked for its place when something happens there, because a reported one can be out of date.
     @ViewState private var viewerPlace = PlaceFinder.Place()
     @ViewState private var controlsPlace = PlaceFinder.Place()
@@ -75,7 +78,7 @@ struct ShootingView: View {
     private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
-    private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
+    private var showsPhotoColumn: Bool { desk.current != nil && (isTouring || PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false)) }
 
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
@@ -90,8 +93,8 @@ struct ShootingView: View {
             } else {
                 panels
                     .padding(Theme.gap)
-                    .navigationTitle(shoots.current?.title ?? "No Shoot")
-                    .navigationSubtitle(Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: titleRoom))
+                    .modifier(ShootTitle(voice: model.voice, title: shoots.current?.title ?? "No Shoot",
+                                         subtitle: Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: titleRoom), room: titleRoom))
                     .toolbar(id: "shooting") { toolbar }
             }
         }
@@ -99,8 +102,7 @@ struct ShootingView: View {
         // In steps, so that it does not draw everything anew for each point.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
         .background(Theme.ground)
-        // The second is for quieter text. The Mac's own gray has too little contrast on a light tint.
-        .foregroundStyle(Theme.ink, Theme.soft)
+        .inked()
         .background(WindowFinder {
             input.window = $0
             if let window = $0 { client.close(with: window) }
@@ -109,7 +111,7 @@ struct ShootingView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
@@ -124,6 +126,7 @@ struct ShootingView: View {
             useUndo(undoManager)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
+            settings.help.openWindow = openWindow
             desk.follow(settings.choices.cull)
             listen()
         }
@@ -273,16 +276,15 @@ struct ShootingView: View {
     }
 
     private var viewer: some View {
-        VStack(spacing: 0) {
-            Viewer(model: model, settings: settings)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(PlaceFinder(place: viewerPlace))
-            OnSetLine(onSet: model.onSet, voice: model.voice)
-        }
+        Viewer(model: model, settings: settings)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(PlaceFinder(place: viewerPlace))
+            .tourSpot(.picture)
     }
 
     private var photos: some View {
         PhotoStrip(model: model, desk: desk, settings: settings, shoots: shoots, isVertical: layout.controlsBelow, size: size(.photos))
+            .tourSpot(.strip)
             .frame(width: layout.controlsBelow ? size(.photos) : nil,
                    height: layout.controlsBelow ? nil : size(.photos))
     }
@@ -294,22 +296,25 @@ struct ShootingView: View {
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
                 if showsPhotoColumn {
-                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
+                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, onSet: model.onSet, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
                 } else {
                     ForEach(dials, id: \.self) { setting in
                         ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
                             active = setting
                         }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
+                        .tourSpot(.dials)
                     }
-                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize) }
+                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize).tourSpot(.tiles) }
                 }
                 ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), canCustomize: !showsPhotoColumn)
+                    .tourSpot(.shutter)
                     .frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
         }
         .background(PlaceFinder(place: controlsPlace))
+        .onReceive(model.onSet.$stop.map { $0 != nil }.removeDuplicates()) { isTouring = $0 }
         .onChange(of: showsPhotoColumn) { _, shows in
             // What was open on a dial or a button would take the keys without being seen.
             if shows { (typing, openTile, settings.isChoosingControls) = (nil, nil, false) }

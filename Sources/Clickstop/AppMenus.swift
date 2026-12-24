@@ -82,7 +82,13 @@ struct AppMenus: Commands {
         CommandMenu("Camera") { camera }
         CommandMenu("Photo") { photo }
         CommandGroup(replacing: .help) {
+            item(.manual, "Clickstop Help", "questionmark.circle")
+            item(.tour, "Guided Tour", "signpost.right")
+            TourItems(tour: settings.help.tour)
+            Divider()
             item(.help, "Keyboard Shortcuts", "keyboard")
+            item(.practiceKeys, "Practice Shortcuts", "keyboard.badge.eye")
+            Divider()
             item(.activityLog, "Activity Log", "list.bullet.rectangle")
         }
     }
@@ -259,6 +265,16 @@ private struct CodeReaderItem: View {
 
     var body: some View {
         CommandItem(command: .barcodes, title: "Name Sets from Barcodes", symbol: "barcode.viewfinder", isOn: codes.isOn, keys: keys, action: action)
+    }
+}
+
+/// The card of the tour never takes the keyboard, so its buttons are here too.
+private struct TourItems: View {
+    @ObservedObject var tour: TourGuide
+
+    var body: some View {
+        Button("Next Step of the Tour", action: tour.next).disabled(!tour.isRunning)
+        Button("End the Tour", action: tour.end).disabled(!tour.isRunning)
     }
 }
 

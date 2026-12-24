@@ -47,6 +47,30 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
     private func name(_ desk: PhotoDesk) -> String? { desk.current?.name }
     private func flags(_ desk: PhotoDesk) -> [PhotoMarks.Flag?] { desk.items.map { marks[$0.id].flag } }
 
+    /// A warning belongs to its photo, and only that photo and the one that had it before draw anew.
+    @Test func showsWhatChangedOnThePhotoItself() {
+        let desk = desk(), (new, old) = (desk.items[0].id, desk.items[1].id)
+        desk.alerts = [old: "Something moved"]
+        var told: [[String]?] = []
+        let watch = desk.touched.sink { told.append($0?.map(\.lastPathComponent).sorted()) }
+        defer { watch.cancel() }
+        desk.alerts = [new: "Camera moved slightly"]
+        #expect(told == [["P0", "P1"]])
+        #expect(desk.look(of: new).alert == "Camera moved slightly" && desk.look(of: old).alert == nil)
+        desk.alerts = [new: "Camera moved slightly"]
+        #expect(told.count == 1)
+    }
+
+    /// Below the name of the shoot there is room for a few words only.
+    @Test func cutsWhatWasHeard() {
+        #expect(VoiceControl.fit("Aperture f/8", in: 24) == "Aperture f/8")
+        #expect(VoiceControl.fit("Sound comes in, but no words. Speak closer to it", or: "Speak closer to it", in: 24) == "Speak closer to it")
+        #expect(VoiceControl.fit("Say Camera first: Camera, next set", in: 24) == "Say Camera first: Camer\u{2026}")
+        #expect(VoiceControl.quote("next set", in: 24) == "\u{201C}next set\u{201D}")
+        let long = VoiceControl.quote("next set, two stops down, mark that one", in: 24)
+        #expect(long.count == 24 && long.hasSuffix("mark that one\u{201D}"))
+    }
+
     /// A row keeps every photo that was in view once. If all of them drew anew with each step, long shoots would get slow.
     @Test func tellsOnlyThePhotosThatLookDifferent() {
         let desk = desk()
@@ -439,6 +463,40 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(library.count == 4 && library.title == name)
         #expect(marks[second.id].stars == 4 && FileManager.default.fileExists(atPath: old.path) && !FileManager.default.fileExists(atPath: new.path))
         #expect(library.extraRoots.contains(shown))
+
+        // Again, and back while something else has the old name. That can be tried once more.
+        undo.redo()
+        try await until { !library.isMoving && library.source == .shoot(library.shoots.first { $0.title == name + " B" }?.folder ?? old) }
+        #expect(!FileManager.default.fileExists(atPath: old.path) && marks[moved.id].stars == 4)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        undo.undo()
+        try await until { !library.isMoving && library.mover.report?.problems.count == 1 }
+        #expect(marks[moved.id].stars == 4 && FileManager.default.fileExists(atPath: new.path))
+        try FileManager.default.removeItem(at: old)
+        undo.undo()
+        try await until { !library.isMoving && library.source == .shoot(shown) }
+        #expect(marks[second.id].stars == 4 && FileManager.default.fileExists(atPath: old.path))
+    }
+
+    @Test func aFolderOfShootsShowsAllOfThem() async throws {
+        let folder = root.appendingPathComponent("Old \(UUID().uuidString.prefix(8))", isDirectory: true), name = folder.lastPathComponent
+        defer { try? FileManager.default.removeItem(at: root) }
+        for path in ["2026.12.20 Cups/a.jpg", "2026.12.21 Bread/b.jpg", "2026.12.21 Bread/c.jpg", "loose.jpg"] { try write("\(name)/\(path)", taken: "2026:12:21 10:00:00") }
+        let library = LibraryModel(shoots: ShootBook(), marks: marks, loader: PhotoLoader())
+        library.describer.reasonToWait = { "A test" }
+        library.add([folder])
+        try await until { library.count == 4 }
+        let shown = try #require(library.extraRoots.last)
+        #expect(library.source == .folder(shown) && library.title == name && Set(library.shelves.map(\.title)) == ["Cups", "Bread", name])
+        #expect(library.shoots(in: shown).count == 3 && library.shoots(in: shown).allSatisfy(library.isAdded))
+
+        // Renamed in the Finder. Choosing it again notices.
+        try FileManager.default.moveItem(at: folder, to: root.appendingPathComponent("Elsewhere"))
+        library.source = .all
+        library.source = .folder(shown)
+        try await until { library.count == 0 }
+        library.removeFolder(shown)
+        #expect(library.source == .all && !library.extraRoots.contains(shown))
     }
 
     @Test func leavesFoldersThatMustNotMove() throws {

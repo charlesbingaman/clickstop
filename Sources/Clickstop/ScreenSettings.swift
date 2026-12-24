@@ -190,6 +190,7 @@ final class ScreenSettings: ObservableObject {
     let scopePlace = PlaceFinder.Place()
     let night = NightMode()
     let looks = LookBook()
+    let help = HelpDesk()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()
     /// How large the live view is drawn, for angles.

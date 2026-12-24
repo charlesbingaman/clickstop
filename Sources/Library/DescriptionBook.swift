@@ -29,6 +29,9 @@ public struct DescriptionBook: Sendable {
         try encoder.encode(Contents(folder: shoot.folder.path, photos: Dictionary(photos) { $1 })).write(to: file(of: shoot), options: .atomic)
     }
 
+    /// For a folder that is no longer there, because it moved with its photos.
+    public func remove(_ shoot: ShootFolder) { try? FileManager.default.removeItem(at: file(of: shoot)) }
+
     private func file(of shoot: ShootFolder) -> URL {
         // Stable from one launch to the next, unlike Swift's own hash.
         let name = shoot.folder.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }

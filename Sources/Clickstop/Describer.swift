@@ -235,6 +235,12 @@ final class Describer: ObservableObject {
         save()
     }
 
+    /// After a move, once the photos are no longer at the old place.
+    func forget(_ shoot: ShootFolder) {
+        let book = book
+        disk.async { book.remove(shoot) }
+    }
+
     /// Call before the app quits.
     func save() {
         saving?.cancel()

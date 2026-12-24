@@ -54,8 +54,17 @@ public enum PhotoStore {
             guard UUID(uuidString: String(name.dropFirst().dropLast(8))) != nil else { continue }
             let file = folder.appendingPathComponent(name)
             guard let changed = (try? files.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date, changed < before else { continue }
-            try? files.removeItem(at: file)
+            discard(file)
         }
+    }
+
+    /// Takes away an unfinished copy, also one of photos that are locked in the Finder. Only for what the app made itself.
+    public static func discard(_ copy: URL) {
+        let files = FileManager.default
+        if (try? files.removeItem(at: copy)) != nil { return }
+        let inside = files.enumerator(atPath: copy.path)?.compactMap { $0 as? String } ?? []
+        for place in [copy.path] + inside.map({ copy.path + "/" + $0 }) { try? files.setAttributes([.immutable: false], ofItemAtPath: place) }
+        try? files.removeItem(at: copy)
     }
 
     private static func save(in folder: URL, namer: PhotoNamer,

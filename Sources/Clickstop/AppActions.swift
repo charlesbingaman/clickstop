@@ -124,11 +124,7 @@ struct AppActions {
         case .smallerPhotos: return when(isGrid) { Self.changeGrid(by: -40) }
         case .copyToFolder: return when(library.isOpen && (library.isCulling || !library.choice.photos.isEmpty), library.copyPhotos)
         case .showInFinder: return model.showFolder
-        case .addFolder:
-            return when(!importer.isOpen && !shoots.isChoosing) {
-                library.isOpen = true
-                library.addFolder()
-            }
+        case .addFolder: return when(!importer.isOpen && !shoots.isChoosing, library.addFolder)
 
         // Importing
         case .importPhotos: return when(!importer.isOpen && !shoots.isChoosing) { importer.isOpen = true }
@@ -156,6 +152,9 @@ struct AppActions {
         case .nightMode: return { settings.night.isOn.toggle() }
         case .help: return { openWindow(id: "shortcuts") }
         case .activityLog: return { openWindow(id: "activity") }
+        case .manual: return { settings.help.show(settings.help.page) }
+        case .tour: return { settings.help.show(.start) }
+        case .practiceKeys: return { settings.help.show(.practice) }
 
         default: return nil
         }

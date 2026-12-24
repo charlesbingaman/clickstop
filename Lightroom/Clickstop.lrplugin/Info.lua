@@ -3,7 +3,7 @@ return {
 	LrSdkMinimumVersion = 6.0,
 	LrToolkitIdentifier = 'app.detent.lightroom',
 	LrPluginName = 'Clickstop',
-	LrPluginInfoUrl = 'https://github.com/charlesbingaman/open-tether',
+	LrPluginInfoUrl = 'https://github.com/charlesbingaman/clickstop',
 	-- Starts with Lightroom, not only when a menu item is chosen. Lightroom does this only for a plug-in that has one.
 	LrInitPlugin = 'Start.lua',
 	LrForceInitPlugin = true,

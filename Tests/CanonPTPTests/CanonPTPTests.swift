@@ -406,11 +406,37 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
 
     /// Which code stands for Auto on Fv is not known for every camera, so the list it offers decides.
     @Test func findsAutoAmongWhatIsOffered() {
+        // From an EOS R5 on Fv. The same 4 is Bulb elsewhere.
+        #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [4, 0x10, 0x13, 0xA0]) == 4)
+        #expect(CanonValue.autoCode(of: .aperture, offered: [0xFF, 0x20, 0x50]) == 0xFF)
+        #expect(CanonValue.autoCode(of: .iso, offered: [0, 0x40, 0x48]) == 0)
         #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0, 0x70, 0x73]) == 0)
         #expect(CanonValue.autoCode(of: .aperture, offered: [0x30, 0xB0]) == 0xB0)
         #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0xFFFF, 0x70, 0x73]) == 0xFFFF)
         #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0x70, 0x73]) == 0)
         #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0xFE, 0xFF, 0x70]) == 0, "Two unknown codes say nothing")
+    }
+
+    /// The display report of an EOS R5 on Fv with everything on Auto and the meter at rest. It repeats the codes for Auto.
+    @Test func doesNotTakeAutoForAValue() {
+        let body = Data([0x23, 0, 0, 0, 0x0E, 0, 0, 0, 1, 1, 0xA0, 0x10, 0, 4, 0, 1, 1, 0, 0x50, 0, 0x20, 0, 0xFF, 0,
+                         1, 3, 0, 0, 0x60, 0x20, 0])
+        let readings = CanonDisplay.read(body, version: 0x13)
+        #expect(readings[.shutterSpeed]?.code == 4 && readings[.aperture]?.code == 0xFF && readings[.iso]?.code == 0)
+        for (property, reading) in readings { #expect(CanonValue.metered(reading.code, of: property) == nil) }
+    }
+
+    @Test func reportsHowTheDisplaysChanged() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.setAndWait(.mode, to: SettingValue("Fv"))
+        try await session.pollEvents()
+        _ = try await session.liveFrame()
+        let notes = await session.notes
+        #expect(await session.displays.count > 1)
+        #expect(notes.contains { $0.hasPrefix("Displays: ") && $0.contains(" s 01 01 a0 10") })
+        #expect(notes.contains { $0.hasPrefix("Live view: ") })
+        #expect(LiveView.parts(of: Data([9, 0, 0, 0, 1, 0, 0, 0, 7, 10, 0, 0, 0, 3, 0, 0, 0, 5, 6])).map(\.body) == [Data([5, 6])])
     }
 
     @Test(arguments: [CaptureDestination.card, .computer])

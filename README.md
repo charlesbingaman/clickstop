@@ -231,8 +231,9 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 
 ## On set
 
-The eye button watches while you work. What it finds stands in one line under the picture, never on it.
-Everything runs on this Mac, and nothing is marked, moved or changed for you.
+The button with the binoculars watches while you work. It takes no room from the picture: when something changed, the
+button gets a red number, and the photo in the filmstrip a warning with a few words below it. The panel of the button and
+the column beside the open photo say the rest. Everything runs on this Mac, and nothing is marked, moved or changed for you.
 
 - **Watch the set** compares each new photo with the approved one: a bumped camera, a light that did not fire,
   a color shift, something that moved. Your newest pick is the reference, or any photo you choose. The backslash
@@ -242,8 +243,9 @@ Everything runs on this Mac, and nothing is marked, moved or changed for you.
   stone. It does not find fingerprints, or a hair that lies dead straight.
 - **Group shots**: follows everyone through the photos and says who has no good one yet.
 - **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
-  you can say, lets you choose the microphone, and shows how loud it is and what was heard. If nothing is heard, the
-  line under the picture says why: no permission, a microphone that is muted or unplugged, or sound without words.
+  you can say, lets you choose the microphone, and shows how loud it is and what was heard. While it listens, the button
+  moves with the sound, and the line below the name of the shoot says what was understood and done. If nothing is heard, it
+  says why: no permission, a microphone that is muted or unplugged, or sound without words.
   It needs macOS 26, English commands, and your permission to use the microphone. To try it without speaking,
   `--demo --demo-voice <sound file>` plays a file into a simulated microphone.
 
@@ -266,6 +268,17 @@ its own.
   picture changes it too. Middle gray is one click away, for judging exposure and color.
 - **Contrast**, **color** and **Liquid Glass** each have a control. The Mac's own Increase Contrast and Reduce
   Transparency count more than what is chosen here.
+
+## Help
+
+**The manual** is in the app, under Help > Clickstop Help (Shift-Command-?), and here as [docs/manual.md](docs/manual.md):
+58 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
+
+- **Guided Tour** walks through the real screen, with a ring around the control it talks about, and goes on by itself when
+  a step is done. It fits what you mostly do: products, food, portraits, groups, artwork, or importing and choosing.
+  It can be started again at any time, from any chapter, in your own window or in a practice copy with a simulated camera
+  and photos, which leaves nothing behind.
+- **Practice Shortcuts** names a command and waits for its key. Keys that were missed come back first next time.
 
 ## Keys
 
@@ -442,6 +455,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Second display for the client | ⇧⌘D |
 | Night Mode | ⌥⌘N |
 | List of keyboard shortcuts | ? |
+| Clickstop Help | ⇧⌘/ |
 | Settings | ⌘, (always) |
 
 <!-- end of keys -->
@@ -458,6 +472,8 @@ Drag the bars between panels to resize them, and double-click a bar to reset it.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
 - `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
+- `Sources/Manual`: the pages of the manual, the steps of the tour and the shortcut practice, written with commands instead
+  of keys. A test fails when a command is not explained anywhere. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.

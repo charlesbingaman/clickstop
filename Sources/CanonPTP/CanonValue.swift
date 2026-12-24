@@ -8,7 +8,7 @@ enum CanonValue {
         case .shutterSpeed:
             return shutter[code].map { SettingValue($0, amount: seconds($0)) } ?? unknown(code)
         case .aperture:
-            return aperture[code].map { SettingValue("f/" + $0, amount: Double($0)) } ?? ([0, 0xB0, 0xFFFF].contains(code) ? .auto : unknown(code))
+            return aperture[code].map { SettingValue("f/" + $0, amount: Double($0)) } ?? (autoApertures.contains(code) ? .auto : unknown(code))
         case .iso: return iso[code].map { SettingValue($0, amount: Double($0)) } ?? unknown(code)
         case .exposureCompensation: return compensation(code)
         case .whiteBalance: return SettingValue(whiteBalance[code] ?? "White Balance \(code)")
@@ -33,9 +33,15 @@ enum CanonValue {
         }
     }
 
-    /// The code that leaves a setting to the camera on Fv. No list of Canon's names it for the shutter speed, so a
-    /// single code without a name among the offered ones is taken for it.
+    /// An EOS R5 offers FF, but only on Fv.
+    private static let autoApertures: Set<UInt32> = [0, 0xB0, 0xFF, 0xFFFF]
+
+    /// The code that leaves a setting to the camera on Fv. An EOS R5 has another one for each: its lists begin with 4 for
+    /// the shutter speed, with FF for the aperture and with 0 for the ISO. Where no known one is offered, a single code
+    /// without a name is taken for it.
     static func autoCode(of property: CanonProperty, offered: [UInt32]) -> UInt32 {
+        // In other modes this one is Bulb, which Fv does not have.
+        if property == .shutterSpeed, offered.contains(4) { return 4 }
         if let known = offered.first(where: { value($0, of: property).isAuto }) { return known }
         let nameless = offered.filter { !isNamed($0, of: property) }
         return nameless.count == 1 ? nameless[0] : 0
@@ -45,7 +51,7 @@ enum CanonValue {
     static func isNamed(_ code: UInt32, of property: CanonProperty) -> Bool {
         if property == .quality { return !ImageQuality(code: code).name.contains("Size ") }
         if property == .autoLighting { return autoLighting[code & 0xFF] != nil }
-        return tables[property].map { $0[code] != nil || property == .aperture && [0, 0xB0, 0xFFFF].contains(code) } ?? true
+        return tables[property].map { $0[code] != nil || property == .aperture && autoApertures.contains(code) } ?? true
     }
 
     /// The meter counts more finely than the values that can be set, so the nearest one is taken.

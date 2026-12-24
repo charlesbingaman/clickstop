@@ -5,11 +5,12 @@ import Foundation
 /// copied, read back and compared, and the original stays until all copies are found to be good.
 public struct FolderMove: Sendable {
     public enum Problem: Error, LocalizedError, Equatable {
-        case taken, changed, damaged(String)
+        case taken, changed, damaged(String), disconnected(String)
 
         public var errorDescription: String? {
             switch self {
             case .taken: "There is a folder with this name already."
+            case .disconnected(let drive): "Connect the drive \u{201C}\(drive)\u{201D} and try again."
             case .changed: "Something in the folder changed while it was copied."
             case .damaged(let name): "The copy of \u{201C}\(name)\u{201D} differs from the original. The drive may be faulty."
             }
@@ -28,6 +29,15 @@ public struct FolderMove: Sendable {
         while !FileManager.default.fileExists(atPath: home.path), home.pathComponents.count > 1 { home.deleteLastPathComponent() }
         guard let from = drive(old), let to = drive(home) else { return false }
         return from.isEqual(to)
+    }
+
+    /// Whether it can begin: both drives are there, and the name is free.
+    public func check() throws {
+        for place in [old, new] where place.pathComponents.starts(with: ["/", "Volumes"]) && place.pathComponents.count > 2 {
+            let drive = place.pathComponents[2]
+            guard FileManager.default.fileExists(atPath: "/Volumes/" + drive) else { throw Problem.disconnected(drive) }
+        }
+        guard !Self.isTaken(new) else { throw Problem.taken }
     }
 
     /// Anything of this name counts, also a link that leads nowhere.
@@ -65,6 +75,7 @@ public struct FolderMove: Sendable {
                 case .link: try files.copyItem(at: original, to: copy)
                 case .file:
                     try files.copyItem(at: original, to: copy)
+                    Self.copyDates(from: original, to: copy)
                     if let handle = try? FileHandle(forReadingFrom: copy) {
                         try? handle.synchronize()
                         try? handle.close()
@@ -81,13 +92,13 @@ public struct FolderMove: Sendable {
             Self.copyDates(from: old, to: partial)
             return partial
         } catch {
-            try? files.removeItem(at: partial)
+            PhotoStore.discard(partial)
             throw error
         }
     }
 
     /// Puts the original into the Trash once its copy has taken its place. Nothing is ever deleted for good.
-    /// - Returns: false if the original is still there, as on a drive without a Trash.
+    /// - Returns: false if the original is still there, as on a drive without a Trash or if it is locked.
     public func trashOriginal() -> Bool {
         #if os(macOS)
         (try? FileManager.default.trashItem(at: old, resultingItemURL: nil)) != nil
@@ -108,7 +119,7 @@ public struct FolderMove: Sendable {
     private func contents() throws -> [Item] {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         var fault: Error?
-        let all = FileManager.default.enumerator(at: old, includingPropertiesForKeys: Array(keys), options: .producesRelativePathURLs) {
+        let all = FileManager.default.enumerator(at: old, includingPropertiesForKeys: Array(keys)) {
             fault = $1
             return false
         }
@@ -118,7 +129,9 @@ public struct FolderMove: Sendable {
             if file.lastPathComponent == ".DS_Store" { continue }
             let values = try file.resourceValues(forKeys: keys)
             let kind: Item.Kind = values.isSymbolicLink == true ? .link : values.isDirectory == true ? .folder : .file
-            items.append(Item(path: file.relativePath, kind: kind, size: kind == .file ? values.fileSize ?? 0 : 0, modified: kind == .folder ? nil : values.contentModificationDate))
+            // By how deep it is, because the folder and what is inside can be written in two ways, as with /tmp.
+            let path = file.pathComponents.suffix(all?.level ?? 1).joined(separator: "/")
+            items.append(Item(path: path, kind: kind, size: kind == .file ? values.fileSize ?? 0 : 0, modified: kind == .folder ? nil : values.contentModificationDate))
         }
         // What cannot be read cannot be copied either.
         if let fault { throw fault }
@@ -128,7 +141,10 @@ public struct FolderMove: Sendable {
 
     private static func copyDates(from original: URL, to copy: URL) {
         let files = FileManager.default
-        guard let dates = try? files.attributesOfItem(atPath: original.path).filter({ [.creationDate, .modificationDate].contains($0.key) }) else { return }
-        try? files.setAttributes(dates, ofItemAtPath: copy.path)
+        guard let dates = try? files.attributesOfItem(atPath: original.path) else { return }
+        // In this order, because an older change also makes a file older.
+        for date in [FileAttributeKey.modificationDate, .creationDate] {
+            if let value = dates[date] { try? files.setAttributes([date: value], ofItemAtPath: copy.path) }
+        }
     }
 }

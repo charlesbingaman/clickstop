@@ -41,6 +41,7 @@ extension CameraSetting {
         case .pictureStyle: "Style"
         case .noiseReduction: "Noise Reduction"
         case .autoLighting: "Auto Lighting"
+        case .continuousFocus: "Continuous AF"
         default: title
         }
     }
