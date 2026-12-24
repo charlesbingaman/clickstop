@@ -23,7 +23,8 @@ struct LibraryView: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var library: LibraryModel
     @ObservedObject var settings: ScreenSettings
-    @ObservedObject var choice: LibraryChoice
+    /// Not watched. Only how many photos are selected matters here, and drawing the window anew with each arrow key takes time.
+    let choice: LibraryChoice
     let input: InputMonitor
 
     static let sizes = 120.0...340.0
@@ -32,6 +33,7 @@ struct LibraryView: View {
     @AppStorage("gridSize", store: Storage.defaults) private var size = 190.0
     @ViewState private var columns = 1
     @ViewState private var newName = ""
+    @ViewState private var chosen = 0
 
     var body: some View {
         if library.isCulling {
@@ -60,6 +62,7 @@ struct LibraryView: View {
                 library.follow(settings.choices.cull)
                 listen()
             }
+            .onReceive(choice.$photos.map(\.count).removeDuplicates()) { chosen = $0 }
             .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
             .onChange(of: library.isSearching, initial: true) { if library.isSearching { search() } }
             .alert("Save This Search", isPresented: $library.isNamingSearch) {
@@ -68,7 +71,7 @@ struct LibraryView: View {
                     library.save(library.filter, as: newName.isEmpty ? "Search" : newName)
                     newName = ""
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { newName = "" }
             } message: {
                 Text("It stays in the sidebar and always shows the photos that fit.")
             }
@@ -95,7 +98,9 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("No Photos Match", systemImage: "line.3.horizontal.decrease.circle")
             } description: {
-                Text("Other photos may be hidden by the filters or the search.")
+                Text(library.filter.onlyWithRemarks
+                    ? "Soft photos and closed eyes are found while you cull. Photos you have not culled yet are missing here."
+                    : "Other photos may be hidden by the filters or the search.")
             } actions: {
                 Button("Clear Filters") { library.filter = PhotoFilter() }
             }
@@ -147,7 +152,6 @@ struct LibraryView: View {
 
     private var subtitle: String {
         if let reading = library.reading { return "Reading \(reading.done.formatted()) of \(reading.all.formatted()) new photos" }
-        let chosen = library.selection.count
         let all = library.count == 1 ? "1 photo" : "\(library.count.formatted()) photos"
         return chosen > 1 ? "\(chosen.formatted()) of \(all) selected" : all
     }
@@ -163,7 +167,7 @@ struct LibraryView: View {
             .pickerStyle(.menu)
             .help("Order of the photos in each shoot")
             Toggle("Photo Info", systemImage: "info.circle", isOn: $showsInfo).help("What the camera wrote (I)")
-            Button(library.selection.count > 1 ? "Cull \(library.selection.count)" : "Cull") { library.cull() }
+            Button(chosen > 1 ? "Cull \(chosen)" : "Cull") { library.cull() }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.count == 0)
                 .help("Judge these photos one by one (Return)")
@@ -195,13 +199,15 @@ struct LibraryView: View {
 
     private func press(_ event: NSEvent) -> Bool {
         // The sidebar has its own arrow keys while it is in use.
-        if event.window?.firstResponder is NSTableView, [123, 124, 125, 126, 49, 36].contains(event.keyCode) { return false }
+        if event.window?.firstResponder is NSTableView, [123, 124, 125, 126, 115, 119, 49, 36].contains(event.keyCode) { return false }
         let extends = event.modifierFlags.contains(.shift)
         switch event.keyCode {
         case 123: library.move(.left, columns: columns, extends: extends)
         case 124: library.move(.right, columns: columns, extends: extends)
         case 126: library.move(.up, columns: columns, extends: extends)
         case 125: library.move(.down, columns: columns, extends: extends)
+        case 115: library.move(.first, columns: columns, extends: extends) // home
+        case 119: library.move(.last, columns: columns, extends: extends) // end
         case 36, 49, 76: if !event.isARepeat { library.cull(from: library.selection.count > 1 ? nil : library.active) } // return, space, enter
         case 53: // escape
             guard !library.selection.isEmpty else { return false }
@@ -417,6 +423,8 @@ private struct PhotoGrid: View, Equatable {
     /// Only told, for the arrow keys. A change of it alone would not draw the grid anew.
     @Binding var columns: Int
 
+    static let header: CGFloat = 36
+
     nonisolated static func == (a: PhotoGrid, b: PhotoGrid) -> Bool { a.version == b.version && a.size == b.size }
 
     @FocusState private var hasFocus: Bool
@@ -430,7 +438,7 @@ private struct PhotoGrid: View, Equatable {
                         Section {
                             ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                                 let group = shelf.groups.group(of: index) ?? index..<index + 1
-                                GridCell(library: library, choice: library.choice, marks: marks, settings: settings, item: item,
+                                GridCell(library: library, marks: marks, settings: settings, inSight: inSight, item: item,
                                          groupCount: index == group.lowerBound ? group.count : 1) { hasFocus = true }
                             }
                         } header: {
@@ -452,7 +460,18 @@ private struct PhotoGrid: View, Equatable {
                 // The photo at hand stays in sight, however the others move.
                 if let id = library.active { scroller.scrollTo(id, anchor: .center) }
             }
-            .onReceive(library.choice.$active) { id in if let id { scroller.scrollTo(id) } }
+            .onReceive(library.choice.$active) { id in
+                guard let id else { return }
+                let place = library.place(of: id) ?? 0, isBefore = place < inSight.last
+                inSight.last = place
+                if inSight.photos.contains(id) {
+                    scroller.scrollTo(GridCell.Whole(id: id))
+                } else {
+                    scroller.scrollTo(id)
+                    // Further up it stops under the name of the shoot, and is only made with this step.
+                    if isBefore { Task { scroller.scrollTo(GridCell.Whole(id: id)) } }
+                }
+            }
         }
         // Lets Select All and Copy in the Edit menu find the photos.
         .focusable()
@@ -465,6 +484,13 @@ private struct PhotoGrid: View, Equatable {
     }
 
     @ViewState private var width: CGFloat = 800
+    @ViewState private var inSight = InSight()
+
+    /// Which photos the grid has made just now. Nothing is drawn anew when this changes.
+    final class InSight {
+        var photos: Set<URL> = []
+        var last = 0
+    }
 
     private func header(_ shelf: LibraryModel.Shelf) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -476,24 +502,41 @@ private struct PhotoGrid: View, Equatable {
         .font(.subheadline)
         .lineLimit(1)
         .padding(.horizontal, 7)
-        .frame(height: 36)
+        .frame(height: Self.header)
         .background(Theme.ground)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
+/// One photo in the grid. It draws anew only when its own marks or selection change, because after some scrolling
+/// there are hundreds of them.
 private struct GridCell: View {
     let library: LibraryModel
-    @ObservedObject var choice: LibraryChoice
-    @ObservedObject var marks: MarkBook
+    let marks: MarkBook
     let settings: ScreenSettings
+    let inSight: PhotoGrid.InSight
     let item: CullItem
     let groupCount: Int
     /// A click also takes the focus from the list of shoots, or Select All would go there.
     let takeFocus: () -> Void
 
+    /// The photo with room above it for the name of the shoot, which stays at the top and would cover it.
+    struct Whole: Hashable { let id: URL }
+
+    private struct Look: Equatable {
+        var marks = PhotoMarks()
+        var isSelected = false
+    }
+
+    @ViewState private var look = Look()
+
+    private func update() {
+        let new = Look(marks: marks[item.id], isSelected: library.selection.contains(item.id))
+        if new != look { look = new }
+    }
+
     var body: some View {
-        let marks = marks[item.id], isSelected = choice.photos.contains(item.id)
+        let marks = look.marks, isSelected = look.isSelected
         VStack(spacing: 5) {
             // A box of the same shape for every photo keeps the rows and the names in line.
             Color.clear
@@ -538,7 +581,28 @@ private struct GridCell: View {
         .accessibilityAddTraits(isSelected ? [.isImage, .isSelected] : .isImage)
         .accessibilityAction { library.click(item.id, []) }
         .accessibilityAction(named: "Open") { library.cull(from: item.id) }
+        .background { Color.clear.id(Whole(id: item.id)).padding(.top, -PhotoGrid.header) }
+        .modifier(Follow(photo: item.id, choice: library.choice, marks: self.marks, inSight: inSight, update: update))
         .id(item.id)
+    }
+
+    private struct Follow: ViewModifier {
+        let photo: URL
+        let choice: LibraryChoice
+        let marks: MarkBook
+        let inSight: PhotoGrid.InSight
+        let update: () -> Void
+
+        func body(content: Content) -> some View {
+            content
+                .onAppear {
+                    inSight.photos.insert(photo)
+                    update()
+                }
+                .onDisappear { inSight.photos.remove(photo) }
+                .onReceive(choice.changed) { if $0.contains(photo) { update() } }
+                .onReceive(marks.changed) { if $0.contains(photo) { update() } }
+        }
     }
 
     /// Dragging one of several selected photos takes them all along.

@@ -84,6 +84,8 @@ final class ShootBook: ObservableObject {
 
     /// Where photos go without a shoot.
     private var dayFolder: URL { root.appendingPathComponent(Shoot.folderDate(Shoot.day(of: Date())), isDirectory: true) }
+    /// The folder of the shoot with all its sets, or the one of today.
+    var mainFolder: URL { current?.folder ?? dayFolder }
     /// Where the next photo goes.
     var folder: URL { current?.setFolder ?? dayFolder }
 

@@ -1,11 +1,19 @@
 import AppKit
+import Combine
 import Library
 import Shoots
 
 /// Which photos of the grid are selected. Apart from the library, so that selecting one draws only the photos in view again.
 @MainActor
 final class LibraryChoice: ObservableObject {
-    @Published fileprivate(set) var photos: Set<URL> = []
+    @Published fileprivate(set) var photos: Set<URL> = [] {
+        didSet {
+            let new = photos.symmetricDifference(oldValue)
+            if !new.isEmpty { changed.send(new) }
+        }
+    }
+    /// The photos that were just selected or no longer are, for views that show only one of them.
+    let changed = PassthroughSubject<Set<URL>, Never>()
     /// The photo that the arrow keys go on from.
     @Published fileprivate(set) var active: URL?
 }
@@ -106,7 +114,7 @@ final class LibraryModel: ObservableObject {
     private let onlyRoot: URL?
     private let cache: FactsCache
     private var records: [URL: [PhotoRecord]] = [:]
-    private var checks: [URL: PhotoCheck] = [:]
+    private(set) var checks: [URL: PhotoCheck] = [:]
     private var lastImport: Set<URL> = []
     private var lastImportTime = Date.distantPast
     /// Files that an import has saved and that are not in the list yet.
@@ -176,6 +184,14 @@ final class LibraryModel: ObservableObject {
             }
             reading = nil
         }
+    }
+
+    /// The last photo of the newest shoot, also before the library was opened for the first time.
+    func newest() async -> CullItem? {
+        for shoot in shoots.isEmpty ? await Self.shoots(in: roots) : shoots {
+            if let last = await Self.list(shoot, cache, records[shoot.folder] ?? []).records.last { return CullItem(last) }
+        }
+        return nil
     }
 
     /// The photos of one shoot, in the order they were taken.
@@ -523,6 +539,7 @@ final class LibraryModel: ObservableObject {
     // MARK: Selecting
 
     var selectedItems: [CullItem] { selection.compactMap { places[$0] }.sorted().map { items[$0] } }
+    func place(of photo: URL) -> Int? { places[photo] }
     var activeItem: CullItem? { (active ?? selection.first).flatMap { places[$0] }.map { items[$0] } }
 
     func select(_ photos: Set<URL>) {
@@ -562,11 +579,13 @@ final class LibraryModel: ObservableObject {
         if extends { click(photo, .shift) } else { click(photo, []) }
     }
 
-    enum Direction { case left, right, up, down }
+    enum Direction { case left, right, up, down, first, last }
 
     /// Up and down stay in the same column, also from one shoot to the next.
     private func target(from place: Int, _ direction: Direction, _ columns: Int) -> Int? {
         switch direction {
+        case .first: return 0
+        case .last: return items.count - 1
         case .left: return place > 0 ? place - 1 : nil
         case .right: return place + 1 < items.count ? place + 1 : nil
         case .up, .down:
@@ -685,7 +704,7 @@ final class LibraryModel: ObservableObject {
 
     // MARK: Suggestions
 
-    private func learned(_ check: PhotoCheck, of item: CullItem) {
+    func learned(_ check: PhotoCheck, of item: CullItem) {
         checks[item.id] = check
         guard let shoot = shoot(of: item.id) else { return }
         // Many come in a row, and are written together.

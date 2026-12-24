@@ -49,16 +49,22 @@ public struct PhotoFilter: Codable, Equatable, Sendable {
 }
 
 /// What was typed in the search field. Plain words are looked for in names, shoots, sets, cameras and lenses.
-/// "iso>800", "f<4", "mm:35-85", "stars>=3", "is:pick", "color:red", "type:raw", "date:2026.12" and "-word" narrow it down.
+/// "iso>800", "f<4", "mm:35-85", "stars>=3", "is:pick", "color:red", "type:raw", "date:2026.12", "lens:50", "camera:r5", "name:0012"
+/// and "-word" narrow it down.
 public struct SearchText: Sendable {
     private enum Term: Sendable {
         case word(String)
+        case detail(Detail, String)
         case number(Quantity, ClosedRange<Double>)
         case flag(PhotoMarks.Flag?)
         case unrated
         case color(PhotoMarks.Color)
         case type(String)
         case date(String)
+    }
+
+    private enum Detail: String, Sendable {
+        case name, camera, lens, shoot, set
     }
 
     private enum Quantity: String, Sendable {
@@ -71,6 +77,8 @@ public struct SearchText: Sendable {
         for piece in Self.pieces(text) {
             let isWanted = !piece.hasPrefix("-") || piece.count == 1
             let word = isWanted ? piece : String(piece.dropFirst())
+            // "iso>" is on its way to "iso>800". Until then it hides nothing.
+            if Self.isUnfinished(word) { continue }
             terms.append((Self.term(word) ?? .word(word), isWanted))
         }
     }
@@ -79,19 +87,32 @@ public struct SearchText: Sendable {
         terms.contains { term, _ in
             switch term {
             case .word, .date: return true
+            case .detail(let detail, _): return detail == .camera || detail == .lens
             case .number(let quantity, _): return quantity != .stars
             default: return false
             }
         }
     }
 
-    /// Words apart, except in quotation marks.
+    /// Words apart, except in quotation marks, also in the middle as in lens:"RF 50".
     private static func pieces(_ text: String) -> [String] {
-        text.replacingOccurrences(of: "\u{201C}", with: "\"").replacingOccurrences(of: "\u{201D}", with: "\"")
-            .split(separator: "\"", omittingEmptySubsequences: false).enumerated().flatMap { index, part in
-                index % 2 == 1 ? [String(part)] : part.split(separator: " ").map(String.init)
+        var pieces = [""], isQuoted = false
+        for character in text {
+            if "\"\u{201C}\u{201D}".contains(character) {
+                isQuoted.toggle()
+            } else if character.isWhitespace, !isQuoted {
+                pieces.append("")
+            } else {
+                pieces[pieces.count - 1].append(character)
             }
-            .filter { !$0.isEmpty }
+        }
+        return pieces.filter { !$0.isEmpty }
+    }
+
+    private static func isUnfinished(_ word: String) -> Bool {
+        guard let sign = word.firstIndex(where: { ":<>=".contains($0) }), word[sign...].allSatisfy({ ":<>=".contains($0) }) else { return false }
+        let name = word[..<sign].lowercased()
+        return ["is", "color", "label", "type", "date", "day", "star"].contains(name) || Quantity(rawValue: name) != nil || Detail(rawValue: name) != nil
     }
 
     private static func term(_ word: String) -> Term? {
@@ -113,6 +134,7 @@ public struct SearchText: Sendable {
         case "type": return .type(value)
         case "date", "day": return .date(value.replacingOccurrences(of: ".", with: "-"))
         case "star": return Self.quantity(.stars, String(mark), value)
+        case _ where Detail(rawValue: name) != nil: return mark == ":" || mark == "=" ? Detail(rawValue: name).map { .detail($0, value) } : nil
         default: return Quantity(rawValue: name).flatMap { Self.quantity($0, String(mark), value) }
         }
     }
@@ -140,10 +162,21 @@ public struct SearchText: Sendable {
     }
 
     private static func fits(_ term: Term, _ photo: PhotoRecord, _ marks: PhotoMarks, _ shoot: ShootFolder?) -> Bool {
+        func text(_ detail: Detail) -> String? {
+            switch detail {
+            case .name: photo.name
+            case .camera: photo.facts?.camera
+            case .lens: photo.facts?.lens
+            case .shoot: shoot?.name
+            case .set: shoot?.set(of: photo.id)
+            }
+        }
+        func has(_ detail: Detail, _ word: String) -> Bool {
+            text(detail)?.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
         switch term {
-        case .word(let word):
-            return [photo.name, shoot?.name, shoot?.set(of: photo.id), photo.facts?.camera, photo.facts?.lens]
-                .contains { $0?.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        case .word(let word): return [Detail.name, .shoot, .set, .camera, .lens].contains { has($0, word) }
+        case .detail(let detail, let word): return has(detail, word)
         case .number(let quantity, let range):
             let value: Double?
             switch quantity {

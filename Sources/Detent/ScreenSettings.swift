@@ -140,13 +140,13 @@ final class ScreenSettings: ObservableObject {
     weak var undo: UndoManager?
     private var lastChange: (name: String, time: ContinuousClock.Instant)?
 
-    /// Changes something that can be undone. One drag of a slider is one change.
-    func change(_ name: String, _ body: (inout ScreenChoices) -> Void) {
+    /// Changes something that can be undone. One drag of a slider is one change, unless each is a step of its own.
+    func change(_ name: String, isStep: Bool = false, _ body: (inout ScreenChoices) -> Void) {
         let before = choices
         body(&choices)
         guard choices != before else { return }
         defer { lastChange = (name, .now) }
-        if let lastChange, lastChange.name == name, ContinuousClock.now - lastChange.time < .seconds(1) { return }
+        if !isStep, let lastChange, lastChange.name == name, ContinuousClock.now - lastChange.time < .seconds(1) { return }
         canUndo(to: before, name)
     }
 

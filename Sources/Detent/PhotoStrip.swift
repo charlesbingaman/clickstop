@@ -17,7 +17,7 @@ struct PhotoStrip: View {
         let arrangement = isVertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         arrangement {
             if !settings.choices.markSets(in: .shooting).isEmpty {
-                MarkSwitches(desk: desk, settings: settings, place: .shooting, isRow: isVertical).frame(width: isVertical ? nil : 104)
+                MarkSwitches(desk: desk, settings: settings, place: .shooting, height: isVertical ? nil : size)
             }
             Group {
                 if isVertical { column } else { Filmstrip(desk: desk, settings: settings, place: .shooting, height: size).equatable() }

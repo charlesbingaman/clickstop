@@ -11,27 +11,44 @@ struct MarkEditor: View {
 
     @ViewState private var zone = 0
     @ViewState private var picture: Picture?
-    @ViewState private var isImporting = false
     @ViewState private var isExporting = false
-    @ViewState private var problem: String?
+    @ViewState private var problem: (title: String, text: String)?
     /// What it was like before, for Reset.
     @ViewState private var before: [MarkSet] = []
+    /// What the last change here made of the buttons. Anything else came from Undo.
+    @ViewState private var latest: [MarkSet] = []
     @ViewState private var showsInspector = true
 
     /// Keys that no other control uses, on the shooting screen or while culling.
     private static let freeKeys = ["R", "B", "[", "]", "\\", "-", "="]
     static let symbols = ["star", "tag", "flag", "bolt", "person.2", "heart", "checkmark.seal", "eye", "square.stack.3d.down.right",
                           "circle.grid.2x2", "square.grid.2x2", "hand.thumbsup", "hand.thumbsdown", "bookmark", "paintpalette", "tray.full",
-                          "star.leadinghalf.filled", "xmark", "checkmark", "questionmark", "photo.stack", "sparkles", "person", "camera", "crown", "scissors"]
+                          "star.leadinghalf.filled", "xmark", "checkmark", "questionmark", "photo.stack", "sparkles", "person", "camera", "crown", "scissors",
+                          "camera.aperture", "wand.and.stars", "face.smiling", "paperplane"]
 
     private var sets: [MarkSet] { settings.choices.markSets }
     private var index: Int { min(settings.editedMarkSet ?? 0, sets.count - 1) }
+    /// Stays with its button, so that what is typed never ends up in the next one.
     private var set: Binding<MarkSet> {
-        Binding(get: { sets[index] }, set: { new in change("Change Marking Button") { $0[index] = new } })
+        let index = index
+        return Binding(get: { sets[min(index, sets.count - 1)] }, set: { new in
+            // A text field also writes what is there already, as soon as it is clicked.
+            guard sets.indices.contains(index), new != sets[index] else { return }
+            let (name, goesOn) = new.change(from: sets[index])
+            change(name, goesOn: goesOn) { $0[index] = new }
+        })
     }
-    private func change(_ name: String, _ body: (inout [MarkSet]) -> Void) { settings.change(name) { body(&$0.markSets) } }
+    private func change(_ name: String, goesOn: Bool = false, _ body: (inout [MarkSet]) -> Void) {
+        settings.change(name, isStep: !goesOn) { body(&$0.markSets) }
+        latest = sets
+        if !goesOn { stopTyping() }
+    }
+    /// With the cursor still in a name, Command-Z would take back letters and not the last change.
+    private func stopTyping() {
+        Task { if let window = input.window, window.firstResponder is NSText { window.makeFirstResponder(nil) } }
+    }
     private var button: Binding<MarkButton> {
-        let zone = min(zone, set.wrappedValue.buttons.count - 1)
+        let set = set, zone = min(zone, set.wrappedValue.buttons.count - 1)
         return Binding(get: { set.wrappedValue.buttons[zone] }, set: { set.wrappedValue.buttons[zone] = $0 })
     }
 
@@ -58,16 +75,16 @@ struct MarkEditor: View {
             .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
         }
         .onAppear {
-            before = sets
+            (before, latest) = (sets, sets)
             listen()
         }
         .onChange(of: set.wrappedValue.layout) { zone = min(zone, set.wrappedValue.buttons.count - 1) }
+        .onChange(of: sets) { old, new in if new != latest { show(from: old, to: new) } }
         .task { await open() }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json], onCompletion: add)
         .fileExporter(isPresented: $isExporting, document: MarkSetFile(set: set.wrappedValue), contentType: .json, defaultFilename: "\(set.wrappedValue.name) marking buttons") {
-            if case .failure(let error) = $0 { problem = error.localizedDescription }
+            if case .failure(let error) = $0 { problem = ("The Marking Button Could Not Be Exported", error.localizedDescription) }
         }
-        .alert("The Marking Buttons Could Not Be Opened", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {} message: { Text(problem ?? "") }
+        .alert(problem?.title ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {} message: { Text(problem?.text ?? "") }
     }
 
     private var layouts: some View {
@@ -81,8 +98,17 @@ struct MarkEditor: View {
     private func open() async {
         let desk = model.library.desk.current == nil ? model.desk : model.library.desk
         if let ready = desk.picture { picture = ready; return }
-        guard let item = desk.current ?? model.desk.items.first ?? model.library.shelves.first?.items.first else { return }
-        picture = await desk.loader.load(item, .screen)
+        var item = desk.current ?? model.desk.items.first ?? model.library.shelves.first?.items.first
+        if item == nil { item = await model.library.newest() }
+        if let item { picture = await desk.loader.load(item, .screen) }
+    }
+
+    /// Goes to the button and the zone that Undo or Redo has changed.
+    private func show(from old: [MarkSet], to new: [MarkSet]) {
+        latest = new
+        guard old.count == new.count, let place = new.indices.first(where: { new[$0] != old[$0] }) else { return }
+        if place != index { settings.editedMarkSet = place }
+        if let changed = new[place].buttons.indices.first(where: { !old[place].buttons.indices.contains($0) || new[place].buttons[$0] != old[place].buttons[$0] }) { zone = changed }
     }
 
     private func close() { settings.editedMarkSet = nil }
@@ -105,7 +131,7 @@ struct MarkEditor: View {
             }
             .help("Start from a set that is ready to use")
             Menu("More", systemImage: "ellipsis.circle") {
-                Button("Import…", systemImage: "square.and.arrow.down") { isImporting = true }.disabled(sets.count >= MarkSet.most)
+                Button("Import…", systemImage: "square.and.arrow.down") { importFile() }.disabled(sets.count >= MarkSet.most)
                 Button("Export \(set.wrappedValue.name)…", systemImage: "square.and.arrow.up") { isExporting = true }
                 Divider()
                 Button("Go Back to How It Was") { change("Go Back") { $0 = before } }.disabled(sets == before)
@@ -138,7 +164,14 @@ struct MarkEditor: View {
                         Button("Remove", systemImage: "minus.circle") { remove(index) }.disabled(sets.count == 1)
                     }
                 }
-                .onMove { from, to in change("Move Marking Button") { $0.move(fromOffsets: from, toOffset: to) } }
+                .onMove { from, to in
+                    var order = Array(sets.indices)
+                    order.move(fromOffsets: from, toOffset: to)
+                    let chosen = order.firstIndex(of: index)
+                    stopMarking()
+                    change("Move Marking Button") { $0.move(fromOffsets: from, toOffset: to) }
+                    settings.editedMarkSet = chosen
+                }
             }
         }
         .listStyle(.sidebar)
@@ -156,7 +189,8 @@ struct MarkEditor: View {
 
     private func freeKey(for wanted: String, except index: Int? = nil) -> String {
         let taken = Set(sets.enumerated().filter { $0.offset != index }.map(\.element.key))
-        return ([wanted] + Self.freeKeys).first { !taken.contains($0) } ?? wanted
+        // A file from somewhere else may ask for a key that does something else here.
+        return ((Self.freeKeys.contains(wanted) ? [wanted] : []) + Self.freeKeys).first { !taken.contains($0) } ?? wanted
     }
 
     private func insert(_ ready: MarkSet) {
@@ -170,49 +204,65 @@ struct MarkEditor: View {
 
     private func remove(_ index: Int) {
         guard sets.count > 1 else { return }
-        model.desk.stopMarking()
-        model.library.desk.stopMarking()
+        stopMarking()
         change("Remove Marking Button") { $0.remove(at: index) }
         settings.editedMarkSet = min(self.index, sets.count - 1)
+    }
+
+    /// The zones over the photo belong to a place in the list, which is about to change.
+    private func stopMarking() {
+        model.desk.stopMarking()
+        model.library.desk.stopMarking()
     }
 
     /// The name, icon and zones change. The key stays, as another button may use the new one.
     private func use(_ ready: MarkSet) {
         var new = ready
-        new.key = set.wrappedValue.key
-        set.wrappedValue = new
+        let index = index
+        new.key = sets[index].key
+        change("Use \(ready.name)") { $0[index] = new }
         zone = 0
     }
 
-    private func add(_ result: Result<URL, Error>) {
+    private func importFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.prompt = "Import"
+        panel.message = "Choose a marking button that was exported from Detent."
+        guard panel.runModal() == .OK, let file = panel.url else { return }
         do {
-            let file = try result.get()
-            let isOpen = file.startAccessingSecurityScopedResource()
-            defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
-            insert(try JSONDecoder().decode(MarkSet.self, from: Data(contentsOf: file)))
+            var new = try JSONDecoder().decode(MarkSet.self, from: Data(contentsOf: file))
+            // An icon that this Mac does not have would leave an empty place.
+            func exists(_ symbol: String) -> Bool { NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil }
+            if !exists(new.symbol) { new.symbol = "tag" }
+            for place in new.buttons.indices { if let symbol = new.buttons[place].symbol, !exists(symbol) { new.buttons[place].symbol = nil } }
+            insert(new)
         } catch {
-            problem = "Choose a file that was exported from Detent. \(error.localizedDescription)"
+            problem = ("The Marking Button Could Not Be Imported", "\(file.lastPathComponent) was not exported from Detent.")
         }
     }
 
     // MARK: Inspector
 
     private var inspector: some View {
-        Form {
+        let button = button, set = set, index = index
+        return Form {
             Section("Zone \(min(zone, set.wrappedValue.buttons.count - 1) + 1)") {
-                TextField("Name", text: button.label, prompt: Text(automaticName))
-                LabeledContent("Icon") { symbolMenu(button.wrappedValue.symbol) { button.wrappedValue.symbol = $0 } }
-                TextField("Key", text: Binding(get: { button.wrappedValue.key }, set: setKey))
+                TextField("Name", text: button.label, prompt: Text(automaticName)).id("name \(index) \(zone)")
+                LabeledContent("Icon") { SymbolButton(current: button.wrappedValue.symbol, hasAutomatic: true) { button.wrappedValue.symbol = $0 } }
+                TextField("Key", text: Binding(get: { button.wrappedValue.key }, set: { setKey($0, of: button) })).id("key \(index) \(zone)")
                 if set.wrappedValue.repeatsKey(of: min(zone, set.wrappedValue.buttons.count - 1)) {
                     Label("Another zone has the same key, so only the first one will answer.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+                } else if let other = sets.first(where: { $0.key == button.wrappedValue.key }) {
+                    Label("\(other.key) also shows and hides \(other.name). While the zones are up, it will mark.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
                 }
                 LabeledContent("Color when on") { swatches }
             }
             ActionList(title: "When Tapped", actions: button.actions)
             ActionList(title: "Press and Hold", actions: button.hold)
             Section("Button Beside the Photos") {
-                TextField("Name", text: set.name)
-                LabeledContent("Icon") { symbolMenu(set.wrappedValue.symbol) { if let new = $0 { set.wrappedValue.symbol = new } } }
+                TextField("Name", text: set.name).id("name \(index)")
+                LabeledContent("Icon") { SymbolButton(current: set.wrappedValue.symbol, hasAutomatic: false) { if let new = $0 { set.wrappedValue.symbol = new } } }
                 Picker("Key", selection: set.key) {
                     let taken = Set(sets.enumerated().filter { $0.offset != index }.map(\.element.key))
                     ForEach(([set.wrappedValue.key] + Self.freeKeys).reduced().filter { !taken.contains($0) }, id: \.self) { Text($0).tag($0) }
@@ -244,14 +294,12 @@ struct MarkEditor: View {
         return plain.title()
     }
 
-    private func setKey(_ text: String) {
-        // The newest character counts, so typing over the old key works.
-        guard let last = text.uppercased().last(where: { $0.isLetter || $0.isNumber }) else { return }
+    /// The new character counts, whether it was typed before or after the old one.
+    private func setKey(_ text: String, of button: Binding<MarkButton>) {
+        var new = text.uppercased()
+        if let old = new.range(of: button.wrappedValue.key) { new.removeSubrange(old) }
+        guard let last = new.last(where: { $0.isLetter || $0.isNumber }) else { return }
         button.wrappedValue.key = String(last)
-    }
-
-    private func symbolMenu(_ current: String?, _ choose: @escaping (String?) -> Void) -> some View {
-        SymbolButton(current: current, choose: choose)
     }
 
     /// As for tags in the Finder. A second click takes the choice away.
@@ -287,6 +335,8 @@ private extension Array where Element: Hashable {
 /// Opens a small grid of icons.
 private struct SymbolButton: View {
     let current: String?
+    /// Whether the icon can follow what the zone does.
+    let hasAutomatic: Bool
     let choose: (String?) -> Void
 
     @ViewState private var isOpen = false
@@ -306,8 +356,9 @@ private struct SymbolButton: View {
                         .accessibilityLabel(symbol.replacingOccurrences(of: ".", with: " "))
                     }
                 }
-                Button("Automatic") { choose(nil); isOpen = false }
+                if hasAutomatic { Button("Automatic") { choose(nil); isOpen = false }.disabled(current == nil) }
             }
+            .frame(width: 246)
             .padding(16)
         }
     }

@@ -101,7 +101,7 @@ extension MarkButton: Codable {
         let saved = try decoder.container(keyedBy: CodingKeys.self)
         self.init(label: try saved.decodeIfPresent(String.self, forKey: .label) ?? "",
                   symbol: try saved.decodeIfPresent(String.self, forKey: .symbol),
-                  tint: try saved.decodeIfPresent(PhotoMarks.Color.self, forKey: .tint),
+                  tint: (try? saved.decodeIfPresent(PhotoMarks.Color.self, forKey: .tint)) ?? nil,
                   key: try saved.decodeIfPresent(String.self, forKey: .key) ?? "")
         func words(_ key: CodingKeys) throws -> [MarkAction]? {
             // An action from a newer version is left out, and the rest still works.

@@ -117,7 +117,7 @@ private struct SaidLabel: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(said.text).lineLimit(1)
-            if said.canUndo { Button("Undo", action: undo).buttonStyle(.plain).foregroundStyle(.tint).fontWeight(.semibold).help("Undo (⌘Z)") }
+            if said.canUndo { Button("Undo", action: undo).buttonStyle(.plain).foregroundStyle(.primary).underline().fontWeight(.semibold).help("Undo (⌘Z)") }
         }
         .font(Theme.text(13))
         .padding(.horizontal, 16).frame(height: 36)

@@ -21,7 +21,7 @@ struct CullView: View {
                 PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .culling)
                 HStack(spacing: 10) {
                     if !settings.choices.markSets(in: .culling).isEmpty {
-                        MarkSwitches(desk: desk, settings: settings, place: .culling, isRow: false).frame(width: 128)
+                        MarkSwitches(desk: desk, settings: settings, place: .culling, height: 102)
                     }
                     Filmstrip(desk: desk, settings: settings, place: .culling, height: 102).equatable()
                 }
@@ -115,6 +115,8 @@ final class CullKeys {
         case 124: desk.next(1) // right
         case 126: desk.nextGroup(-1) // up
         case 125: desk.nextGroup(1) // down
+        case 115: desk.showEnd(isLast: false) // home
+        case 119: desk.showEnd(isLast: true) // end
         case 49: if !event.isARepeat { desk.toggleZoom() } // space
         case 53: // escape
             if !desk.stepBack() { library.stopCulling() }
