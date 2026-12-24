@@ -153,6 +153,10 @@ import UniformTypeIdentifiers
         #expect(try JSONDecoder().decode(CullChoices.self, from: JSONEncoder().encode(choices)) == choices)
         #expect(choices.paint == PhotoMeter.Paint(limits: ToneLimits(highlights: 91), highlights: false, shadows: true))
         // Saved before there were any of these.
-        #expect(try JSONDecoder().decode(CullChoices.self, from: Data(#"{"movesOn":false}"#.utf8)).limits == ToneLimits())
+        #expect(try JSONDecoder().decode(CullChoices.self, from: Data(#"{"showsBar":false}"#.utf8)).limits == ToneLimits())
+        // Older versions went on to the next photo unless told otherwise. That was nobody's choice.
+        #expect(try !JSONDecoder().decode(CullChoices.self, from: Data(#"{"movesOn":true}"#.utf8)).movesOn)
+        choices.movesOn = true
+        #expect(try JSONDecoder().decode(CullChoices.self, from: JSONEncoder().encode(choices)).movesOn)
     }
 }

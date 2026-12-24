@@ -96,6 +96,16 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(desk.current == nil && desk.picture == nil)
     }
 
+    @Test func aPhotoGetsStarsAndAColor() {
+        let desk = desk()
+        desk.movesOn = CullChoices().movesOn
+        desk.show(at: 0)
+        step { desk.run(.stars(5)) }
+        step { desk.run(.color(.green)) }
+        step { desk.run(.flag(.pick)) }
+        #expect(marks[desk.items[0].id] == PhotoMarks(flag: .pick, stars: 5, color: .green) && name(desk) == "P0")
+    }
+
     @Test func marksGoOnAndComeBack() throws {
         let desk = desk()
         desk.movesOn = true

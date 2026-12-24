@@ -116,7 +116,8 @@ one at full size at once. Home and End go to the first and the last.
 Photos taken in one go are grouped: Up and Down jump from group to group,
 K keeps the photo on screen and rejects the rest of its group, and C puts them side by side with one
 shared zoom. The zoom stays on the same spot from photo to photo. Every mark can be undone, and
-rejecting only marks.
+rejecting only marks. A photo stays on screen when you mark it, so it can get stars and a color; turn on
+Settings > Marking > Auto-advance on rating to see the next one at once.
 
 Detent can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
 on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
