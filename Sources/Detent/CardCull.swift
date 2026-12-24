@@ -177,7 +177,7 @@ struct CardCullView: View {
                 PhotoStage(desk: desk, marks: cull.marks, settings: settings, place: .culling, note: isOut ? "Left out" : nil)
                 HStack(spacing: 10) {
                     if !settings.choices.markSets(in: .culling).isEmpty {
-                        MarkSwitches(desk: desk, settings: settings, place: .culling, isRow: false).frame(width: 128)
+                        MarkSwitches(desk: desk, settings: settings, place: .culling, height: 102)
                     }
                     Filmstrip(desk: desk, settings: settings, place: .culling, height: 102).equatable()
                 }
