@@ -788,6 +788,8 @@ final class ShootingModel: ObservableObject {
             guard let self else { return }
             for desk in [desk, library.desk] { desk.taste = library.taste.isLearned ? library.taste.taste : nil }
         }
+        // What was learned before may have been read already.
+        library.taste.onChange()
         library.describer.reasonToWait = { [weak self] in
             guard let self, isConnected else { return nil }
             if series.isRunning || isShooting || isHolding || ContinuousClock.now - lastArrival < .seconds(20) { return "Waiting while you shoot" }
