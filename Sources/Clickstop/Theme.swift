@@ -166,9 +166,10 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
         let tones = looked.onGlass.tones
         switch looked.glass {
         // Apple's advice is a dark layer of 35 percent. White words on it have too little contrast over a white picture.
-        case .clear: return .clear.tint(Color(tones[.raised]).opacity(0.68))
+        // Clear glass darkens its layer, so a little of the text color goes into it, or it would be darker than the panels.
+        case .clear: return .clear.tint(Color(Perceived(tones[.raised]).mixed(with: Perceived(tones[.ink]), by: 0.08).shade).opacity(0.74))
         case .tinted: return .regular.tint(Color(tones[looked.isDark ? .raised : .ground]).opacity(0.75))
-        case .standard, .solid: return .regular.tint(looked.isDark ? Color(tones[.raised]).opacity(0.5) : .white.opacity(0.7))
+        case .standard, .solid: return .regular.tint(looked.isDark ? Color(tones[.raised]).opacity(0.55) : .white.opacity(0.7))
         }
     }
 }
@@ -181,8 +182,8 @@ private struct CaptionGround<Outline: Shape>: ViewModifier {
         if looked.glass == .solid {
             content.background(Theme.panel, in: shape)
         } else {
-            // As bright as the glass beside it.
-            content.background(Theme.panel.opacity(looked.isDark ? 0 : 0.7), in: shape).background(.regularMaterial, in: shape)
+            // As bright as the glass beside it. In the dark the material alone is too gray below white words over a white picture.
+            content.background(looked.isDark ? Theme.raised.opacity(0.35) : Theme.panel.opacity(0.7), in: shape).background(.regularMaterial, in: shape)
         }
     }
 }
@@ -243,7 +244,8 @@ private struct ProminentInToolbar: ViewModifier {
 }
 
 /// A button that lies on the background of the window and not over a picture. Glass has nothing to show there and turns
-/// black on black, so it has the color of the panels, and always their border.
+/// black on black, so it has the color of the panels. That is close to the background in every look, so the border is
+/// brighter than theirs, and always there.
 struct PanelButton: ButtonStyle {
     var isOn = false
 
@@ -266,7 +268,7 @@ struct PanelButton: ButtonStyle {
                 .foregroundStyle(isOn ? Theme.ground : Theme.ink)
                 .opacity(isEnabled ? 1 : 0.5)
                 .background(ground, in: shape)
-                .overlay { shape.strokeBorder(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
+                .overlay { shape.strokeBorder(Theme.line.opacity(0.75), lineWidth: 1).allowsHitTesting(false) }
                 .onHover { isPointedAt = $0 }
         }
     }
