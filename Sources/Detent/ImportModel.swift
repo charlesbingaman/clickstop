@@ -534,10 +534,14 @@ final class ImportModel: ObservableObject {
         shoots = CardShoot.shoots(from: shots, pause: pause, joined: choices.joined, split: choices.split)
         parts = Dictionary(grouping: CardShoot.shoots(from: shots, pause: pause, split: choices.split), by: \.day).mapValues { $0.map(\.id) }
         suggestedNames = CardShoot.suggestedNames(for: shoots)
-        let lastDay = shoots.last?.day ?? ""
+        let lastDay = shoots.last?.day ?? "", before = advice
         advice = Dictionary(uniqueKeysWithValues: shoots.map {
             ($0.id, Advice.on($0, copied: copied, newest: log.newest(for: $0), lastDay: lastDay))
         })
+        // A shoot that was selected for its new photos must not be copied a second time once those are on the Mac.
+        for shoot in shoots where advice[shoot.id] == .copied && choices.chosen[shoot.id] == true {
+            if let old = before[shoot.id], old != .copied { choices.chosen[shoot.id] = nil }
+        }
         findExisting()
     }
 
@@ -897,6 +901,51 @@ final class ImportModel: ObservableObject {
         var notesError: (any Error)?
         /// Given on the camera.
         var stars: Int?
+    }
+
+    // MARK: Photos that are on the Mac already
+
+    /// Whether the question is open.
+    @Published var asksAboutDuplicates = false
+    /// What it is about. It stays the same while the question closes.
+    private(set) var question = Question()
+    struct Question {
+        var twice: [CardShot] = []
+        var folders: [String] = []
+        var new = 0
+    }
+
+    /// The photos an import would copy although they are on the Mac.
+    func duplicates(in shoot: CardShoot) -> [CardShot] {
+        guard advice[shoot.id] == .copied else { return [] }
+        let ids = Set(files(of: shoot).map(\.id)).intersection(copied).subtracting(gone)
+        return ids.isEmpty ? [] : shoot.shots.filter { $0.files.contains { ids.contains($0.id) } }
+    }
+    var duplicates: [CardShot] { shoots.flatMap(duplicates) }
+
+    /// The names of the folders they are in.
+    var duplicateFolders: [String] {
+        var names: [String] = []
+        for file in duplicates.compactMap(\.files.first) {
+            guard let copy = log.copy(of: file) else { continue }
+            let name = shoot(of: copy)?.folderTitle ?? ShootFiles.setFolder(of: copy).lastPathComponent
+            if !names.contains(name) { names.append(name) }
+        }
+        return names
+    }
+
+    /// Starts the import, but asks first if photos would be on the Mac twice.
+    func startOrAsk() {
+        let twice = duplicates
+        guard canStart, !twice.isEmpty else { return start() }
+        question = Question(twice: twice, folders: duplicateFolders, new: chosenCount - twice.count)
+        asksAboutDuplicates = true
+    }
+
+    /// Imports what is new, and leaves alone what is on the Mac.
+    func startWithoutDuplicates() {
+        for shoot in shoots where !duplicates(in: shoot).isEmpty { choices.chosen[shoot.id] = nil }
+        start()
     }
 
     func start() {
