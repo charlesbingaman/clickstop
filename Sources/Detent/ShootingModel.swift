@@ -106,7 +106,17 @@ final class ShootingModel: ObservableObject {
         finder.onDisconnect = { [weak self] in
             MainActor.assumeIsolated { self?.reset("The camera was disconnected.") }
         }
-        if ProcessInfo.processInfo.arguments.contains("--demo") { startDemo() } else { finder.start() }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--demo") {
+            startDemo()
+        } else {
+            finder.start()
+            importer.watchCards()
+        }
+        // A folder that stands in for a memory card, for trying the import without one.
+        if let index = arguments.firstIndex(of: "--card"), arguments.indices.contains(index + 1) {
+            importer.openFolder(URL(fileURLWithPath: arguments[index + 1], isDirectory: true))
+        }
     }
 
     func startDemo() {

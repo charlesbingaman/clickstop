@@ -35,6 +35,7 @@ public struct CardShot: Identifiable, Equatable, Sendable {
     public var id: UInt32 { files[0].id }
     public var taken: Date { files[0].taken }
     public var size: Int { files.reduce(0) { $0 + $1.size } }
+    public var isMovie: Bool { files[0].isMovie }
     public var name: String { (files[0].name as NSString).deletingPathExtension }
 
     /// - Parameter files: oldest first, as `CardContents` gives them.

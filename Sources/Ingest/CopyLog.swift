@@ -58,7 +58,10 @@ public struct CopyLog: Sendable {
     }
 
     private func matches(_ photo: CardFile) -> [Entry] {
-        (entries[Self.key(photo.name, photo.size)] ?? []).filter { $0.taken == nil || $0.taken == photo.taken }
+        (entries[Self.key(photo.name, photo.size)] ?? []).filter { entry in
+            // A card reader and the camera can give times that differ by the two seconds a card counts in.
+            entry.taken.map { abs($0.timeIntervalSince(photo.taken)) <= 3 } ?? true
+        }
     }
 
     private mutating func remember(_ entry: Entry) {

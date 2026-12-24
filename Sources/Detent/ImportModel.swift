@@ -1,15 +1,37 @@
 import AppKit
+import AVFoundation
 import CanonPTP
 import CoreImage
 import ImageIO
 import Ingest
 import Shoots
 
-/// Copies photos that are already on the memory card into shoots. It only ever reads the card.
+/// Where photos can be imported from.
+struct ImportSource: Identifiable {
+    enum Kind { case camera, card, folder }
+
+    let id: String
+    let name: String
+    let kind: Kind
+    let photos: any PhotoSource
+    /// The demo camera's photos must not count as copied from a real one.
+    var isDemo = false
+
+    var symbol: String {
+        switch kind {
+        case .camera: return "camera"
+        case .card: return "sdcard"
+        case .folder: return "folder"
+        }
+    }
+}
+
+/// Copies photos that are already on a camera, a memory card or in a folder into shoots. It
+/// only ever reads from there.
 @MainActor
 final class ImportModel: ObservableObject {
     enum Phase: Equatable {
-        case noCamera, reading, ready, copying
+        case noSource, reading, ready, copying
         case failed(String)
     }
 
@@ -24,31 +46,49 @@ final class ImportModel: ObservableObject {
     /// What the last import did, kept until the next one.
     struct Summary {
         var photos = 0
+        var movies = 0
+        /// Photos and movies that are on the second drive too.
+        var secondCopies = 0
         var folders: [URL] = []
+        var seconds = 0.0
+        var bytes = 0
         var problems: [String] = []
         /// Photos that were chosen but not reached, because it was stopped or the camera left.
         var left = 0
     }
 
+    /// What was chosen for one card. Kept while the cable is out, so that the import can go on.
+    struct Choices: Equatable {
+        /// Typed names, by shoot.
+        var names: [UInt32: String] = [:]
+        /// Single photos that were clicked away.
+        var excluded: Set<UInt32> = []
+        var chosen: [UInt32: Bool] = [:]
+        var joined: Set<UInt32> = []
+        var split: Set<UInt32> = []
+    }
+
     /// How long a break has to be to start a new shoot. The last choice looks at the day only.
     static let pauses: [TimeInterval?] = [900, 1800, 3600, 7200, 3 * 3600, 4 * 3600, 6 * 3600, nil]
 
-    @Published private(set) var phase = Phase.noCamera
+    @Published private(set) var phase = Phase.noSource
     @Published private(set) var progress = Progress()
     @Published private(set) var summary: Summary?
-    @Published private(set) var cameraName = "the camera"
+    @Published private(set) var sources: [ImportSource] = []
+    @Published private(set) var source: ImportSource?
     @Published private(set) var movies = 0
     /// Oldest first.
     @Published private(set) var shoots: [CardShoot] = []
     @Published private(set) var advice: [UInt32: Advice] = [:]
     @Published private(set) var pauseIndex: Int
-    /// Typed names, by shoot.
-    @Published var names: [UInt32: String] = [:]
+    @Published var choices = Choices()
     /// Where photos go and how they are named. Its name and day are not used.
     @Published var options: Shoot
-    /// Single photos that were clicked away.
-    @Published private(set) var excluded: Set<UInt32> = []
-    @Published private var chosen: [UInt32: Bool] = [:]
+    @Published var includesMovies: Bool { didSet { UserDefaults.standard.set(includesMovies, forKey: Self.moviesKey); list() } }
+    /// A folder on another drive that gets a copy of everything.
+    @Published private(set) var secondRoot: URL? { didSet { UserDefaults.standard.set(secondRoot?.path, forKey: Self.secondKey) } }
+    @Published var ejects: Bool { didSet { UserDefaults.standard.set(ejects, forKey: Self.ejectKey) } }
+    @Published private(set) var problem: String?
     @Published var isOpen = false {
         didSet {
             guard isOpen != oldValue else { return }
@@ -57,6 +97,7 @@ final class ImportModel: ObservableObject {
                 options = book.draft(sendsToLightroom: lightroom.isInstalled)
                 read()
             }
+            updateDock()
             onOpen(isOpen)
         }
     }
@@ -66,23 +107,31 @@ final class ImportModel: ObservableObject {
 
     let lightroom: LightroomLink
     private let book: ShootBook
-    private var session: CameraSession?
     private var log = CopyLog(file: ImportModel.logFile)
+    /// Everything on the card, and the part of it that is offered.
+    private var files: [CardFile] = []
     private var shots: [CardShot] = []
+    private var kept: [String: (choices: Choices, shots: [CardShot])] = [:]
+    /// The source whose import was cut off and goes on by itself when it is back.
+    private var interrupted: String?
+    private var lastToggled: UInt32?
+    private var volumes: [NSObjectProtocol] = []
     /// Files that were copied before.
     private var copied: Set<UInt32> = []
-    private var joined: Set<UInt32> = []
-    private var split: Set<UInt32> = []
     private var suggestedNames: [UInt32: String] = [:]
     /// Shoots that already have a folder on the Mac, by day.
     private var existing: [String: [String]] = [:]
     /// The shoots of each day before any were joined.
     private var parts: [String: [UInt32]] = [:]
     private var thumbnails: [UInt32: CGImage] = [:]
+    private var previews: [UInt32: CGImage] = [:]
     private var reading: Task<Void, Never>?
     private var copying: Task<Void, Never>?
 
     private static let pauseKey = "importPause"
+    private static let moviesKey = "importMovies"
+    private static let secondKey = "importSecondRoot"
+    private static let ejectKey = "importEjects"
     private static let logFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Detent/Copied photos.txt")
 
@@ -92,50 +141,148 @@ final class ImportModel: ObservableObject {
         options = shoots.draft(sendsToLightroom: lightroom.isInstalled)
         let saved = UserDefaults.standard.object(forKey: Self.pauseKey) as? Int
         pauseIndex = saved.flatMap { Self.pauses.indices.contains($0) ? $0 : nil } ?? 3
+        includesMovies = UserDefaults.standard.object(forKey: Self.moviesKey) as? Bool ?? true
+        ejects = UserDefaults.standard.bool(forKey: Self.ejectKey)
+        secondRoot = UserDefaults.standard.string(forKey: Self.secondKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
+    var sourceName: String { source?.name ?? "No Camera or Card" }
+
+    // MARK: Where from
+
+    /// Notices memory cards in a reader.
+    func watchCards() {
+        guard volumes.isEmpty else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        volumes = [
+            center.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] note in
+                guard let volume = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+                MainActor.assumeIsolated { self?.addCard(volume, isNew: true) }
+            },
+            center.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) { [weak self] note in
+                guard let volume = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+                MainActor.assumeIsolated { self?.remove("card:" + volume.path) }
+            },
+        ]
+        for volume in FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: .skipHiddenVolumes) ?? [] {
+            addCard(volume, isNew: false)
+        }
+    }
+
+    private func addCard(_ volume: URL, isNew: Bool) {
+        // Only drives that can be taken out are looked into.
+        let keys: Set<URLResourceKey> = [.volumeIsRemovableKey, .volumeIsEjectableKey, .volumeIsInternalKey, .volumeLocalizedNameKey]
+        guard volume.path != "/", let values = try? volume.resourceValues(forKeys: keys),
+              values.volumeIsRemovable == true || values.volumeIsEjectable == true || values.volumeIsInternal == false,
+              CardFolder.isCard(volume) else { return }
+        add(ImportSource(id: "card:" + volume.path, name: values.volumeLocalizedName ?? volume.lastPathComponent, kind: .card,
+                         photos: CardFolder(root: volume)))
+        // Someone who puts a card into the Mac wants its photos.
+        if isNew, phase != .copying, !book.isChoosing { isOpen = true }
+    }
+
+    func connect(_ session: CameraSession, camera: String, isDemo: Bool) {
+        add(ImportSource(id: "camera:" + camera, name: camera, kind: .camera, photos: session, isDemo: isDemo))
+    }
+
+    func disconnect() {
+        if let camera = sources.first(where: { $0.kind == .camera }) { remove(camera.id) }
+    }
+
+    func chooseFolder() {
+        guard let folder = Self.pickFolder(from: nil, message: "Choose a folder with photos from a camera.") else { return }
+        openFolder(folder)
+    }
+
+    func openFolder(_ folder: URL) {
+        add(ImportSource(id: "folder:" + folder.path, name: folder.lastPathComponent, kind: .folder, photos: CardFolder(root: folder)))
+        isOpen = true
+    }
+
+    private func add(_ new: ImportSource) {
+        sources.removeAll { $0.id == new.id }
+        sources.append(new)
+        // A camera that wakes up must not push aside the card that is being looked at.
+        let isBusy = phase == .copying || (isOpen && new.kind == .camera && source != nil && source?.id != new.id)
+        if !isBusy { choose(new.id) }
+    }
+
+    private func remove(_ id: String) {
+        sources.removeAll { $0.id == id }
+        guard source?.id == id else { return }
+        // The copying notices by itself that nothing arrives any more, and then ends.
+        if phase == .copying { source = nil; copying?.cancel() } else { choose(sources.last?.id) }
+    }
+
+    func choose(_ id: String?) {
+        guard phase != .copying else { return }
+        reading?.cancel()
+        keep()
+        source = sources.first { $0.id == id }
+        (files, shots, thumbnails, previews, choices) = ([], [], [:], [:], Choices())
+        undo?.removeAllActions(withTarget: self)
+        phase = .noSource
+        log = CopyLog(file: source?.isDemo == true
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt") : Self.logFile)
+        list()
+        read()
+    }
+
+    private func keep() {
+        if let source, !shots.isEmpty { kept[source.id] = (choices, shots) }
+    }
+
+    /// Another card can hold other photos under the same numbers. Photos that were deleted in the
+    /// camera meanwhile are no reason to start over.
+    private func restoreChoices() {
+        guard let source, let before = kept.removeValue(forKey: source.id) else { return }
+        let now = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
+        let known = before.shots.flatMap(\.files).compactMap { old in now[old.id].map { (old: old, new: $0) } }
+        if !known.isEmpty, known.allSatisfy({ $0.old.name == $0.new.name && $0.old.size == $0.new.size && $0.old.taken == $0.new.taken }) {
+            choices = before.choices
+        } else {
+            (interrupted, lastToggled, choices) = (nil, nil, Choices())
+            (thumbnails, previews) = ([:], [:])
+        }
     }
 
     // MARK: Reading the card
 
-    func connect(_ session: CameraSession, camera: String, isDemo: Bool) {
-        self.session = session
-        cameraName = camera
-        // The demo camera's photos must not count as copied from a real one.
-        log = CopyLog(file: isDemo ? FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt") : Self.logFile)
-        read()
-    }
-
-    func disconnect() {
-        reading?.cancel()
-        copying?.cancel()
-        session = nil
-        // Another card may be in the camera next time, with the same numbers for other photos.
-        shots = []
-        thumbnails = [:]
-        (joined, split, excluded, chosen, names) = ([], [], [], [:], [:])
-        movies = 0
-        if phase != .copying { phase = .noCamera }
-        regroup()
-    }
-
     func read() {
-        guard let session, phase != .copying else { return }
+        guard let source, phase != .copying else { return }
         reading?.cancel()
-        if shots.isEmpty { phase = .reading }
+        if files.isEmpty { phase = .reading }
         reading = Task {
             do {
-                let contents = try await session.cardContents()
+                let contents = try await Self.contents(of: source.photos)
                 guard !Task.isCancelled, phase != .copying else { return }
-                movies = contents.movies
-                shots = CardShot.shots(from: contents.photos)
+                keep()
+                files = contents.files
+                movies = contents.movies.count
                 phase = .ready
-                findCopied()
-                regroup()
+                restoreChoices()
+                list()
+                if interrupted == source.id {
+                    interrupted = nil
+                    start()
+                }
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled, phase != .copying else { return }
                 phase = .failed(error.localizedDescription)
             }
         }
+    }
+
+    /// Looking through a card in a reader would otherwise hold up the screen.
+    nonisolated private static func contents(of source: any PhotoSource) async throws -> CardContents { try await source.contents() }
+
+    /// Pairs the files and groups them again.
+    private func list() {
+        shots = CardShot.shots(from: includesMovies ? files : files.filter { !$0.isMovie })
+        if files.isEmpty { movies = 0 }
+        findCopied()
+        regroup()
     }
 
     /// Notes a photo that was copied while shooting, so that it is not offered again.
@@ -146,21 +293,62 @@ final class ImportModel: ObservableObject {
 
     func thumbnail(of shot: CardShot) async -> CGImage? {
         if let ready = thumbnails[shot.id] { return ready }
-        guard let session else { return nil }
-        let file = shot.files[0]
-        guard let data = try? await session.thumbnail(of: file), !Task.isCancelled else { return nil }
-        let orientation = (try? await session.orientation(of: file)) ?? 1
-        guard let picture = Self.picture(data, orientation: orientation) else { return nil }
-        thumbnails[shot.id] = picture
+        guard let source else { return nil }
+        let picture = await Self.thumbnail(of: shot.files[0], from: source.photos)
+        if let picture, self.source?.id == source.id { thumbnails[shot.id] = picture }
         return picture
+    }
+
+    /// The photo at 1600 pixels or more, read from the card before anything is copied.
+    func preview(of shot: CardShot) async -> CGImage? {
+        if let ready = previews[shot.id] { return ready }
+        guard let source, !shot.isMovie else { return nil }
+        let picture = await Self.preview(of: shot.files[0], from: source.photos, maxPixels: 2400)
+        if let picture, self.source?.id == source.id {
+            // Enough to go back and forth, without filling the memory.
+            if previews.count > 12 { previews.removeAll() }
+            previews[shot.id] = picture
+        }
+        return picture
+    }
+
+    func shot(after shot: CardShot, by step: Int, in shoot: CardShoot) -> CardShot? {
+        guard let index = shoot.shots.firstIndex(where: { $0.id == shot.id }), shoot.shots.indices.contains(index + step) else { return nil }
+        return shoot.shots[index + step]
+    }
+
+    nonisolated private static func thumbnail(of file: CardFile, from source: any PhotoSource) async -> CGImage? {
+        if source.isFast { return file.isMovie ? await frame(of: file) : await preview(of: file, from: source, maxPixels: 300) }
+        guard let data = try? await source.thumbnail(of: file), !Task.isCancelled else { return nil }
+        let start = file.isMovie ? nil : try? await source.orientation(of: file)
+        return picture(data, orientation: start ?? 1)
+    }
+
+    nonisolated private static func preview(of file: CardFile, from source: any PhotoSource, maxPixels: Int) async -> CGImage? {
+        guard let (jpeg, orientation) = try? await source.preview(of: file), !Task.isCancelled,
+              let image = CGImageSourceCreateWithData(jpeg as CFData, nil),
+              let picture = CGImageSourceCreateThumbnailAtIndex(image, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: orientation == nil,
+                  kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+              ] as CFDictionary) else { return nil }
+        return upright(picture, orientation ?? 1)
+    }
+
+    nonisolated private static func frame(of file: CardFile) async -> CGImage? {
+        guard let url = file.url else { return nil }
+        let maker = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        maker.appliesPreferredTrackTransform = true
+        maker.maximumSize = CGSize(width: 300, height: 300)
+        return try? await maker.image(at: .zero).image
     }
 
     // MARK: Grouping
 
     private func regroup() {
         let pause = Self.pauses[pauseIndex]
-        shoots = CardShoot.shoots(from: shots, pause: pause, joined: joined, split: split)
-        parts = Dictionary(grouping: CardShoot.shoots(from: shots, pause: pause, split: split), by: \.day).mapValues { $0.map(\.id) }
+        shoots = CardShoot.shoots(from: shots, pause: pause, joined: choices.joined, split: choices.split)
+        parts = Dictionary(grouping: CardShoot.shoots(from: shots, pause: pause, split: choices.split), by: \.day).mapValues { $0.map(\.id) }
         suggestedNames = CardShoot.suggestedNames(for: shoots)
         let lastDay = shoots.last?.day ?? ""
         advice = Dictionary(uniqueKeysWithValues: shoots.map {
@@ -187,7 +375,7 @@ final class ImportModel: ObservableObject {
         guard index != pauseIndex, phase != .copying else { return }
         pauseIndex = index
         UserDefaults.standard.set(index, forKey: Self.pauseKey)
-        joined = []
+        choices.joined = []
         regroup()
     }
 
@@ -200,36 +388,64 @@ final class ImportModel: ObservableObject {
     func setWhole(_ day: String, _ isWhole: Bool) {
         guard phase != .copying, let later = parts[day]?.dropFirst() else { return }
         // A shoot that was split by hand is joined by forgetting the split.
-        if isWhole { joined.formUnion(later); split.subtract(later) } else { joined.subtract(later) }
-        regroup()
+        change {
+            if isWhole { $0.joined.formUnion(later); $0.split.subtract(later) } else { $0.joined.subtract(later) }
+        }
     }
 
     func join(_ shoot: CardShoot) {
         guard phase != .copying else { return }
-        split.remove(shoot.id)
-        joined.insert(shoot.id)
-        regroup()
+        change { $0.split.remove(shoot.id); $0.joined.insert(shoot.id) }
     }
 
     func startShoot(at shot: CardShot) {
         guard phase != .copying else { return }
-        joined.remove(shot.id)
-        split.insert(shot.id)
-        regroup()
+        change { $0.joined.remove(shot.id); $0.split.insert(shot.id) }
     }
 
     // MARK: Choosing
 
-    func isChosen(_ shoot: CardShoot) -> Bool { chosen[shoot.id] ?? advice[shoot.id]?.isSuggested ?? false }
+    func isChosen(_ shoot: CardShoot) -> Bool { choices.chosen[shoot.id] ?? advice[shoot.id]?.isSuggested ?? false }
 
     func toggle(_ shoot: CardShoot) {
         guard phase != .copying else { return }
-        chosen[shoot.id] = !isChosen(shoot)
+        let isChosen = isChosen(shoot)
+        change { $0.chosen[shoot.id] = !isChosen }
     }
 
-    func toggle(_ shot: CardShot) {
+    /// Leaves a photo out, or takes it back in.
+    /// - Parameter shoot: extends this from the last photo that was toggled to this one, if given.
+    func toggle(_ shot: CardShot, throughIn shoot: CardShoot? = nil) {
         guard phase != .copying else { return }
-        if excluded.remove(shot.id) == nil { excluded.insert(shot.id) }
+        let isOut = choices.excluded.contains(shot.id)
+        var ids = [shot.id]
+        if let all = shoot?.shots.map(\.id), let last = lastToggled.flatMap({ all.firstIndex(of: $0) }), let this = all.firstIndex(of: shot.id) {
+            ids = Array(all[min(last, this)...max(last, this)])
+            // The whole run becomes what its first photo was made.
+            let leavesOut = choices.excluded.contains(all[last])
+            change { if leavesOut { $0.excluded.formUnion(ids) } else { $0.excluded.subtract(ids) } }
+        } else {
+            change { if isOut { $0.excluded.subtract(ids) } else { $0.excluded.formUnion(ids) } }
+        }
+        lastToggled = shot.id
+    }
+
+    /// The window's own, so that Undo in the Edit menu works.
+    weak var undo: UndoManager?
+
+    private func change(_ edit: (inout Choices) -> Void) {
+        var new = choices
+        edit(&new)
+        set(new)
+    }
+
+    private func set(_ new: Choices) {
+        let old = choices
+        guard new != old, phase != .copying else { return }
+        choices = new
+        undo?.registerUndo(withTarget: self) { model in MainActor.assumeIsolated { model.set(old) } }
+        undo?.setActionName("Change of Selection")
+        regroup()
     }
 
     func wasCopied(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) } }
@@ -243,7 +459,7 @@ final class ImportModel: ObservableObject {
     private func files(of shoot: CardShoot) -> [CardFile] {
         guard isChosen(shoot) else { return [] }
         let again = advice[shoot.id] == .copied
-        return shoot.shots.filter { !excluded.contains($0.id) }.flatMap(\.files).filter { again || !copied.contains($0.id) }
+        return shoot.shots.filter { !choices.excluded.contains($0.id) }.flatMap(\.files).filter { again || !copied.contains($0.id) }
     }
 
     func count(in shoot: CardShoot) -> Int {
@@ -253,58 +469,105 @@ final class ImportModel: ObservableObject {
 
     var chosenShoots: [CardShoot] { shoots.filter { count(in: $0) > 0 } }
     var chosenCount: Int { shoots.reduce(0) { $0 + count(in: $1) } }
+    var chosenMovies: Int { chosenShoots.reduce(0) { sum, shoot in
+        let ids = Set(files(of: shoot).map(\.id))
+        return sum + shoot.shots.filter { $0.isMovie && ids.contains($0.id) }.count
+    } }
     var chosenBytes: Int { shoots.flatMap(files).reduce(0) { $0 + $1.size } }
     /// Photos the app suggests to copy, whatever was chosen since.
     var suggestedCount: Int {
         shoots.filter { advice[$0.id]?.isSuggested == true }
-            .reduce(0) { $0 + $1.shots.filter { !wasCopied($0) && !excluded.contains($0.id) }.count }
+            .reduce(0) { $0 + $1.shots.filter { !wasCopied($0) && !choices.excluded.contains($0.id) }.count }
     }
 
     /// The shoot, with its folder, that photos of a group go to.
     func target(of shoot: CardShoot) -> Shoot {
-        let typed = (names[shoot.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = (choices.names[shoot.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return Shoot(name: typed.isEmpty ? suggestedName(of: shoot) : typed, day: shoot.day, root: options.root,
                      nameParts: options.nameParts, separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
     }
 
     /// True when the disk would be left with less than 1 GB.
-    var isDiskTooFull: Bool {
-        var folder = options.root
-        while !FileManager.default.fileExists(atPath: folder.path), folder.path != "/" { folder.deleteLastPathComponent() }
-        guard let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            .volumeAvailableCapacityForImportantUsage else { return false }
-        return free < Int64(chosenBytes) + 1_000_000_000
+    var isDiskTooFull: Bool { !hasRoom(on: options.root) }
+    var isSecondDiskTooFull: Bool { secondRoot.map { isThere($0) && !hasRoom(on: $0) } ?? false }
+    /// The second drive is not connected.
+    var isSecondDriveMissing: Bool { secondRoot.map { !isThere($0) } ?? false }
+
+    private func isThere(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.path) }
+
+    private func hasRoom(on root: URL) -> Bool {
+        var folder = root
+        while !isThere(folder), folder.path != "/" { folder.deleteLastPathComponent() }
+        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return true }
+        // The first is zero on drives that the Mac does not tidy by itself.
+        let free = max(values.volumeAvailableCapacityForImportantUsage ?? 0, Int64(values.volumeAvailableCapacity ?? 0))
+        return free >= Int64(chosenBytes) + 1_000_000_000
     }
 
     func chooseRoot() {
+        guard let folder = Self.pickFolder(from: options.root, message: "Choose where shoots are kept.") else { return }
+        options.root = folder
+        findExisting()
+    }
+
+    func chooseSecondRoot() {
+        guard let folder = Self.pickFolder(from: secondRoot, message: "Choose a folder on another drive for a second copy.") else { return }
+        secondRoot = folder
+    }
+
+    func stopSecondCopies() { secondRoot = nil }
+
+    /// A copy on the same drive is lost together with the first.
+    var isSecondOnSameDrive: Bool {
+        func volume(_ folder: URL) -> NSObject? {
+            var folder = folder
+            while !isThere(folder), folder.path != "/" { folder.deleteLastPathComponent() }
+            return (try? folder.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
+        }
+        guard let secondRoot, isThere(secondRoot), let one = volume(options.root), let other = volume(secondRoot) else { return false }
+        return one == other
+    }
+
+    private static func pickFolder(from start: URL?, message: String) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.directoryURL = options.root
+        panel.directoryURL = start
+        panel.message = message
         panel.prompt = "Choose"
-        if panel.runModal() == .OK, let folder = panel.url {
-            options.root = folder
-            findExisting()
-        }
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     // MARK: Copying
 
+    private struct Job {
+        let file: CardFile
+        let shoot: Shoot
+    }
+
+    private struct Outcome: Sendable {
+        let index: Int
+        var url: URL?
+        var hasSecondCopy = false
+        var error: (any Error)?
+        var secondError: (any Error)?
+    }
+
     func start() {
-        guard let session, phase == .ready, chosenCount > 0, !isDiskTooFull else { return }
+        guard let source, phase == .ready, chosenCount > 0, !isDiskTooFull else { return }
         let jobs = shoots.flatMap { shoot in
             let target = target(of: shoot)
-            return files(of: shoot).map { (file: $0, shoot: target) }
+            return files(of: shoot).map { Job(file: $0, shoot: target) }
         }
         reading?.cancel()
         phase = .copying
         progress = Progress(allFiles: jobs.count, allBytes: jobs.reduce(0) { $0 + $1.file.size })
         summary = Summary()
-        copying = Task { await copy(jobs, from: session) }
+        copying = Task { await copy(jobs, from: source) }
     }
 
-    /// Ends after the photo that is on its way, so that no half photo is left.
+    /// The file on its way is given up. It stays on the card, and no half file is left behind.
     func stop() { copying?.cancel() }
 
     func finish() async {
@@ -312,63 +575,154 @@ final class ImportModel: ObservableObject {
         await copying?.value
     }
 
-    private func copy(_ jobs: [(file: CardFile, shoot: Shoot)], from session: CameraSession) async {
+    private func copy(_ jobs: [Job], from source: ImportSource) async {
         let partners = Dictionary(shots.flatMap { shot in shot.files.map { ($0.id, shot) } }, uniquingKeysWith: { first, _ in first })
         let again = Set(jobs.map(\.file.id)).intersection(copied)
+        let second = secondRoot.flatMap { isThere($0) && hasRoom(on: $0) ? $0 : nil }
         var result = Summary()
+        if secondRoot != nil, second == nil {
+            result.problems.append(isSecondDriveMissing ? "The drive for second copies is not connected, so there is only one copy."
+                : "The drive for second copies is full, so there is only one copy.")
+        }
         var stems: Set<UInt32> = []
         var touched: [URL: Shoot] = [:]
+        var next = 0, isEnding = false
         let began = ContinuousClock.now
-        for (index, job) in jobs.enumerated() {
-            if Task.isCancelled {
-                result.left = jobs.count - index
-                break
-            }
-            let shot = partners[job.file.id]
-            do {
-                let place = destination(of: job.file, in: shot, for: job.shoot, isAgain: again.contains(job.file.id))
-                let url = try await PhotoStore.save(job.file.object, from: session, in: place.folder, as: place.fileName)
-                // Finder then shows when a photo was taken, not when it was copied. Not worth failing for.
-                let taken = CameraClock.local(job.file.taken)
-                try? FileManager.default.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: url.path)
-                if stems.insert(shot?.id ?? job.file.id).inserted { result.photos += 1 }
-                touched[job.shoot.folder] = job.shoot
-                if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
-                do {
-                    try log.add(name: job.file.name, size: job.file.size, taken: job.file.taken, copy: url)
-                } catch {
-                    result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
+        // Awake until the last photo is safe, also with the screen locked.
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Importing photos")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        let turns = Turns(source.photos.width)
+        let count: @Sendable (Int) -> Void = { bytes in Task { @MainActor [weak self] in self?.arrived(bytes, since: began) } }
+
+        await withTaskGroup(of: Outcome.self) { group in
+            func add() {
+                guard next < jobs.count, !isEnding, !Task.isCancelled else { return }
+                let (index, job) = (next, jobs[next])
+                next += 1
+                let place = destination(of: job.file, in: partners[job.file.id], for: job.shoot, isAgain: again.contains(job.file.id))
+                group.addTask {
+                    await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, root: job.shoot.root, turns: turns, count: count)
                 }
-                if job.shoot.sendsToLightroom {
-                    do { try lightroom.send(url, to: job.shoot) } catch {
-                        result.problems.append("\(url.lastPathComponent) is copied, but was not sent to Lightroom. \(error.localizedDescription)")
+            }
+            // One more than can be read at once: while a photo is written out and checked, the next is on its way.
+            for _ in 0...source.photos.width { add() }
+            while let outcome = await group.next() {
+                let job = jobs[outcome.index]
+                if let url = outcome.url {
+                    if stems.insert(partners[job.file.id]?.id ?? job.file.id).inserted {
+                        if job.file.isMovie { result.movies += 1 } else { result.photos += 1 }
+                    }
+                    result.bytes += job.file.size
+                    if outcome.hasSecondCopy { result.secondCopies += 1 }
+                    if let error = outcome.secondError {
+                        result.problems.append("\(url.lastPathComponent) is copied, but has no second copy. \(error.localizedDescription)")
+                    }
+                    touched[job.shoot.folder] = job.shoot
+                    if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
+                    note(url, of: job, in: &result)
+                } else if let error = outcome.error {
+                    result.left += 1
+                    // Given up on purpose, or together with the camera.
+                    let isGone = self.source == nil || [.disconnected, .noReply].contains(error as? CameraError)
+                    if isGone { isEnding = true } else if !(error is CancellationError) {
+                        result.problems.append("\(job.file.name) was not copied and is still on the card. \(error.localizedDescription)")
+                        // A full disk will not take the next photo either.
+                        if (error as? CocoaError)?.code == .fileWriteOutOfSpace { isEnding = true }
                     }
                 }
-            } catch {
-                if self.session == nil || [.disconnected, .noReply].contains(error as? CameraError) {
-                    result.problems.append("The camera is no longer connected.")
-                    result.left = jobs.count - index
-                    break
-                }
-                result.problems.append("\(job.file.name) was not copied and is still on the card. \(error.localizedDescription)")
-                // A full disk will not take the next photo either.
-                if (error as? CocoaError)?.code == .fileWriteOutOfSpace {
-                    result.left = jobs.count - index - 1
-                    break
-                }
+                progress.files += 1
+                updateDock()
+                add()
             }
-            progress.files += 1
-            progress.bytes += job.file.size
-            progress.speed = Double(progress.bytes) / ((ContinuousClock.now - began) / .seconds(1))
+        }
+        result.left += jobs.count - next
+        result.seconds = (ContinuousClock.now - began) / .seconds(1)
+        let isGone = self.source == nil
+        if isGone, result.left > 0 {
+            result.problems.insert("\(source.name) was disconnected. The import goes on by itself when it is back.", at: 0)
+            interrupted = source.id
         }
         summary = result
         // After an import that was stopped, the same choice can simply go on.
-        if result.left == 0 { chosen = [:] }
-        phase = self.session == nil ? .noCamera : .ready
+        if result.left == 0 { choices.chosen = [:] }
+        phase = isGone ? .noSource : .ready
         findCopied()
         regroup()
         touched.values.forEach(onCopied)
-        if self.session != nil, self.session !== session { read() }
+        updateDock()
+        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+        if isGone {
+            kept[source.id] = (choices, shots)
+            (files, shots) = ([], [])
+            choose(sources.last?.id)
+        } else if ejects, source.kind == .card, result.left == 0, result.problems.isEmpty {
+            eject()
+        }
+    }
+
+    /// What happens to a copy that is safe: it is remembered, and passed on.
+    private func note(_ url: URL, of job: Job, in result: inout Summary) {
+        do {
+            try log.add(name: job.file.name, size: job.file.size, taken: job.file.taken, copy: url)
+        } catch {
+            result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
+        }
+        // Lightroom does not read the other kinds of movies.
+        guard job.shoot.sendsToLightroom, !job.file.isMovie || ["MP4", "MOV"].contains(url.pathExtension.uppercased()) else { return }
+        do { try lightroom.send(url, to: job.shoot) } catch {
+            result.problems.append("\(url.lastPathComponent) is copied, but was not sent to Lightroom. \(error.localizedDescription)")
+        }
+    }
+
+    nonisolated private static func copy(_ file: CardFile, number: Int, from source: any PhotoSource, to place: Place, second: URL?, root: URL,
+                                         turns: Turns, count: @escaping @Sendable (Int) -> Void) async -> Outcome {
+        var outcome = Outcome(index: number)
+        do {
+            if file.isMovie, !source.isFast {
+                await turns.take()
+                let isWhole = try? await source.isWhole(movie: file)
+                await turns.give()
+                guard isWhole == true else { throw ImportProblem.movieTooLarge }
+            }
+            let url = try await PhotoStore.save(file, from: Queued(source: source, turns: turns), in: place.folder, as: place.fileName, progress: count)
+            // Finder then shows when a photo was taken, not when it was copied. Not worth failing for.
+            let taken = CameraClock.local(file.taken)
+            try? FileManager.default.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: url.path)
+            outcome.url = url
+            if let second {
+                do {
+                    let path = place.folder.path.dropFirst(root.path.count)
+                    _ = try await PhotoStore.duplicate(url, in: second.appendingPathComponent(String(path), isDirectory: true))
+                    outcome.hasSecondCopy = true
+                } catch { outcome.secondError = error }
+            }
+        } catch { outcome.error = error }
+        return outcome
+    }
+
+    private func arrived(_ bytes: Int, since began: ContinuousClock.Instant) {
+        guard phase == .copying else { return }
+        progress.bytes += bytes
+        progress.speed = Double(progress.bytes) / max(0.001, (ContinuousClock.now - began) / .seconds(1))
+    }
+
+    /// The Dock shows how far a long import is, while another app or live view is in front.
+    private func updateDock() {
+        let isCopying = phase == .copying && progress.allBytes > 0
+        NSApp.dockTile.badgeLabel = isCopying ? (Double(progress.bytes) / Double(progress.allBytes)).formatted(.percent.precision(.fractionLength(0))) : nil
+    }
+
+    var canEject: Bool { source?.kind == .card && phase != .copying }
+
+    func eject() {
+        guard canEject, let card = source?.photos as? CardFolder else { return }
+        problem = nil
+        reading?.cancel()
+        Task {
+            do { try await FileManager.default.unmountVolume(at: card.root, options: [.allPartitionsAndEjectDisk, .withoutUI]) } catch {
+                problem = "The card could not be ejected. \(error.localizedDescription)"
+            }
+        }
     }
 
     private func destination(of file: CardFile, in shot: CardShot?, for shoot: Shoot, isAgain: Bool) -> Place {
@@ -382,24 +736,75 @@ final class ImportModel: ObservableObject {
                          fileName: "\(partner.deletingPathExtension().lastPathComponent).\(fileExtension)", shoot: shoot)
         }
         // The camera's number for the shot, because file names come back after 9999 photos.
-        return book.place(importing: "\(shot?.id ?? file.id).\(fileExtension)", in: shoot, camera: cameraName)
+        return book.place(importing: "\(shot?.id ?? file.id).\(fileExtension)", in: shoot, camera: source?.kind == .camera ? source?.name : nil)
     }
 
     func showInFinder() {
         if let folders = summary?.folders, !folders.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(folders) }
     }
 
-    private static let painter = CIContext()
+    nonisolated private static let painter = CIContext()
 
     /// Cuts the black bars off the camera's small picture and turns it upright.
-    private static func picture(_ jpeg: Data, orientation: UInt32) -> CGImage? {
+    nonisolated private static func picture(_ jpeg: Data, orientation: UInt32) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let whole = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
         let height = min(whole.height, Int((Double(whole.width) / 1.5).rounded()))
         guard whole.width > whole.height, height > 0,
               let image = whole.cropping(to: CGRect(x: 0, y: (whole.height - height) / 2, width: whole.width, height: height)) else { return whole }
+        return upright(image, orientation)
+    }
+
+    nonisolated private static func upright(_ image: CGImage, _ orientation: UInt32) -> CGImage? {
         guard [3, 6, 8].contains(orientation) else { return image }
         let turned = CIImage(cgImage: image).oriented(forExifOrientation: Int32(orientation))
         return painter.createCGImage(turned, from: turned.extent)
+    }
+}
+
+private enum ImportProblem: LocalizedError {
+    case movieTooLarge
+
+    var errorDescription: String? { "The camera cannot send a movie of over 4 GB whole. Put the card into a reader to import it." }
+}
+
+/// Lets a few readers through at a time, in the order they came.
+private actor Turns {
+    private var free: Int
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    init(_ count: Int) { free = count }
+
+    func take() async {
+        if free > 0 { free -= 1 } else { await withCheckedContinuation { waiting.append($0) } }
+    }
+
+    func give() {
+        if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() }
+    }
+}
+
+/// Reads one file from start to end before the next has its turn.
+private struct Queued: PhotoSource {
+    let source: any PhotoSource
+    let turns: Turns
+
+    var width: Int { source.width }
+    var chunkSize: Int { source.chunkSize }
+    var isFast: Bool { source.isFast }
+
+    func contents() async throws -> CardContents { try await source.contents() }
+    func bytes(of file: CardFile, from offset: Int, count: Int) async throws -> Data { try await source.bytes(of: file, from: offset, count: count) }
+
+    func read(_ file: CardFile, receive: @Sendable (Data) throws -> Void) async throws {
+        await turns.take()
+        do {
+            try Task.checkCancellation()
+            try await source.read(file, receive: receive)
+            await turns.give()
+        } catch {
+            await turns.give()
+            throw error
+        }
     }
 }
