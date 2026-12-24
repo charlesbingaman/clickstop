@@ -329,6 +329,7 @@ private struct OnSetItems: View {
             Divider()
             Toggle("Voice Control", isOn: Binding(get: { voice.isOn }, set: { $0 ? voice.start() : voice.stop() }))
                 .keyboardShortcut("v", modifiers: [.command, .shift]).disabled(!VoiceControl.isAvailable)
+            MicrophonePicker(voice: voice, microphones: voice.microphones)
         }
     }
 }

@@ -2,6 +2,7 @@ import AppKit
 import Assist
 import AVFoundation
 import Cameras
+import Combine
 import Shoots
 import Speech
 
@@ -9,11 +10,19 @@ import Speech
 /// and neither the sound nor the words are kept.
 @MainActor
 final class VoiceControl: ObservableObject {
-    enum State: Equatable { case off, starting, listening, failed(String) }
+    enum State: Equatable {
+        case off, starting
+        /// Apple's speech file comes from the network once. How much of it is here, from 0 to 1.
+        case fetching(Double)
+        case listening
+        case failed(String)
+    }
 
     struct Choices: Codable, Equatable {
         enum Answer: String, Codable, CaseIterable { case none = "Nothing", sound = "A Sound", voice = "The Mac Says It" }
 
+        /// Nil follows System Settings.
+        var microphone: Microphone?
         /// Whether a command begins with the name. Without it, a crew that talks may set something off.
         var needsName = true
         var name = SpokenCommand.usualName
@@ -25,30 +34,76 @@ final class VoiceControl: ObservableObject {
     }
 
     @Published private(set) var state = State.off
-    @Published var choices: Choices { didSet { if choices != oldValue, let data = try? JSONEncoder().encode(choices) { Storage.defaults.set(data, forKey: Self.key) } } }
+    @Published var choices: Choices {
+        didSet {
+            guard choices != oldValue else { return }
+            if let data = try? JSONEncoder().encode(choices) { Storage.defaults.set(data, forKey: Self.key) }
+            if choices.microphone != oldValue.microphone { follow() }
+        }
+    }
     /// What is being said, once it is meant for the camera.
     @Published private(set) var hearing = ""
+    /// The last words, whoever they were meant for, to see that it hears at all.
+    @Published private(set) var talk = ""
     /// What the last command did, or why nothing happened. It fades after a while.
     @Published private(set) var answer: (words: String, isDone: Bool)?
+    /// The one it listens to.
+    @Published private(set) var microphone: Microphone?
+    /// Why nothing happens when someone speaks.
+    @Published private(set) var trouble: Hearing.Trouble?
+    /// Until the first command worked, everything that is heard is shown.
+    @Published private(set) var isKnown = false
 
+    let microphones = Microphones()
+    let meter = SoundMeter()
     weak var model: ShootingModel?
 
     private static let key = "voice"
     private var listening: Task<Void, Never>?
+    private var watching: Task<Void, Never>?
     private var pausing: Task<Void, Never>?
     private var forgetting: Task<Void, Never>?
+    private var following: AnyCancellable?
+    /// Turning it off and on again quickly must not end the new one.
+    private var run = 0
     /// How much of the sentence that is being said was carried out already.
     private var used = 0
     private var sentence = ""
     /// Until then the name is not needed: someone said only the name, or goes on after a command.
     private var awakeUntil = ContinuousClock.now
 
-    init() {
-        choices = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Choices.self, from: $0) } ?? Choices()
+    /// Where the sound goes, once the speech recognition is ready.
+    private var speech: Speech?
+    private var source: (any SoundSource)?
+    private var connection = 0
+    private var ears = Hearing(at: 0)
+    private var connected = 0.0
+    private var kind = ""
+    private var didTryAgain = false
+    /// For the log: how many sentences were heard, and how many of them began with the name.
+    private var count = (all: 0, meant: 0, done: 0)
+
+    struct Speech: Sendable {
+        let format: AVAudioFormat
+        let write: @Sendable (SoundMoment) -> Void
     }
 
-    var isOn: Bool { state == .listening || state == .starting }
+    init() {
+        choices = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Choices.self, from: $0) } ?? Choices()
+        following = microphones.$all.combineLatest(microphones.$usual).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.follow() }
+        }
+    }
+
+    var isOn: Bool {
+        switch state {
+        case .off, .failed: false
+        case .starting, .fetching, .listening: true
+        }
+    }
     static var isAvailable: Bool { if #available(macOS 26, *) { true } else { false } }
+    /// Only System Settings can change that.
+    static var isForbidden: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio)) && DemoVoice.shared == nil }
 
     func toggle() { isOn ? stop() : start() }
 
@@ -56,31 +111,143 @@ final class VoiceControl: ObservableObject {
         guard !isOn else { return }
         guard #available(macOS 26, *) else { return state = .failed("Voice control needs macOS 26 or later.") }
         state = .starting
-        answer = nil
+        (answer, count) = (nil, (0, 0, 0))
+        run += 1
+        let mine = run
         listening = Task {
-            guard await AVCaptureDevice.requestAccess(for: .audio) else {
-                return state = .failed("Detent may not use the microphone. Allow it in System Settings, under Privacy & Security.")
-            }
-            let ear = Ear(names: [choices.ownName])
+            // Not asked in a try-out with a simulated microphone.
+            if DemoVoice.shared == nil, await !AVCaptureDevice.requestAccess(for: .audio) { return fail(VoiceFault.forbidden) }
+            let reader = SpeechReader(names: [choices.ownName])
             do {
-                let words = try await ear.listen()
-                guard !Task.isCancelled else { return await ear.stop() }
+                let (speech, words) = try await reader.open { [weak self] share in if self?.run == mine { self?.state = .fetching(share) } }
+                guard run == mine, !Task.isCancelled else { return await reader.close() }
+                self.speech = speech
+                didTryAgain = false
+                try connect()
                 state = .listening
-                for try await (text, isFinal) in words { hear(text, isFinal) }
-                if !Task.isCancelled { state = .failed("The microphone went away. Turn voice control on again.") }
+                watch()
+                for try await (text, isFinal) in words where run == mine { hear(text, isFinal) }
+                if run == mine { fail(VoiceFault.ended) }
             } catch {
-                if !Task.isCancelled { state = .failed(error.localizedDescription) }
+                if run == mine { fail(error) }
             }
-            await ear.stop()
+            await reader.close()
         }
     }
 
     func stop() {
-        listening?.cancel()
-        pausing?.cancel()
-        listening = nil
+        guard state != .off else { return }
+        if state == .listening { model?.log.add(.event, "Voice control off. Sentences heard: \(count.all), for the camera: \(count.meant), carried out: \(count.done)") }
+        end()
         state = .off
-        (hearing, sentence, used) = ("", "", 0)
+    }
+
+    private func fail(_ error: any Error) {
+        end()
+        state = .failed(error.localizedDescription)
+        model?.log.add(.problem, "Voice control stopped: \(error.localizedDescription)")
+    }
+
+    private func end() {
+        run += 1
+        for task in [listening, watching, pausing] { task?.cancel() }
+        (listening, watching, pausing) = (nil, nil, nil)
+        source?.stop()
+        (source, speech, microphone, trouble) = (nil, nil, nil, nil)
+        connection += 1
+        meter.show(0)
+        (hearing, talk, sentence, used) = ("", "", "", 0)
+    }
+
+    // MARK: The microphone
+
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
+
+    /// Listens to the chosen microphone. The speech recognition goes on when it changes.
+    private func connect() throws {
+        guard let speech else { return }
+        source?.stop()
+        source = nil
+        guard let best = microphones.best(for: choices.microphone) else { throw VoiceFault.noMicrophone }
+        connection += 1
+        let mine = connection, gauge = SoundGauge()
+        let pass: @Sendable (SoundMoment) -> Void = { [weak self] moment in
+            speech.write(moment)
+            guard let (loudness, length) = gauge.add(moment) else { return }
+            let kind = moment.kind
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.measure(loudness, length, kind, mine) } }
+        }
+        let source: any SoundSource = if let demo = DemoVoice.shared { try DemoSource(demo, format: speech.format, hear: pass) } else {
+            try MicrophoneSource(best, format: speech.format, fail: { [weak self] reason in
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.lose(reason, mine) } }
+            }, hear: pass)
+        }
+        self.source = source
+        (microphone, trouble, kind, connected) = (best, nil, "", Self.now)
+        ears = Hearing(at: connected)
+        source.start()
+    }
+
+    private func measure(_ loudness: Loudness, _ length: Double, _ kind: String, _ from: Int) {
+        guard from == connection else { return }
+        if self.kind.isEmpty { model?.log.add(.event, "Voice control listens to \(microphone?.name ?? "a microphone") (\(kind))") }
+        self.kind = kind
+        ears.heard(loudness, for: length, at: Self.now)
+        meter.show(loudness.meter)
+    }
+
+    /// Looks twice a second whether sound and words still come.
+    private func watch() {
+        watching = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, state == .listening else { return }
+                let found = ears.trouble(at: Self.now)
+                if found == nil, Self.now - connected > 20 { didTryAgain = false }
+                if found == .nothing {
+                    meter.show(0)
+                    if !didTryAgain { lose("No sound came from it.", connection) }
+                }
+                guard found != trouble else { continue }
+                trouble = found
+                if found != nil { model?.log.add(.problem, "Voice control: \(troubleWords) (\(kind.isEmpty ? "no sound yet" : kind), loudest \(Int(ears.loudest)) dB)") }
+            }
+        }
+    }
+
+    /// Another microphone was chosen, plugged in or taken away.
+    private func follow() {
+        guard state == .listening, let best = microphones.best(for: choices.microphone) else {
+            if state == .listening { fail(VoiceFault.noMicrophone) }
+            return
+        }
+        guard best.id != microphone?.id else { return }
+        let isGone = microphone.map { old in !microphones.all.contains { $0.id == old.id } } ?? false, old = microphone?.name ?? ""
+        do {
+            didTryAgain = false
+            try connect()
+            if isGone { reply("\u{201C}\(old)\u{201D} is gone. Listening to \u{201C}\(best.name)\u{201D}", isDone: false) }
+        } catch { fail(error) }
+    }
+
+    /// The sound stopped. Once, that may be a hiccup.
+    private func lose(_ reason: String, _ from: Int) {
+        guard from == connection, state == .listening else { return }
+        model?.log.add(.problem, "Voice control lost \(microphone?.name ?? "the microphone"): \(reason)")
+        guard !didTryAgain else { return }
+        didTryAgain = true
+        do { try connect() } catch { fail(error) }
+    }
+
+    /// What is wrong, and what to do about it.
+    var troubleWords: String {
+        let name = microphone.map { "\u{201C}\($0.name)\u{201D}" } ?? "The microphone"
+        return switch trouble {
+        case .nothing: "No sound comes from \(name)"
+        case .silence: "\(name) is silent. It may be muted or turned down"
+        case .noWords: "Sound comes from \(name), but no words. Speak closer to it"
+        case nil: ""
+        }
     }
 
     // MARK: Understanding
@@ -88,15 +255,27 @@ final class VoiceControl: ObservableObject {
     /// The text grows while someone speaks, and is corrected on the way. Acting on it early once made a set called "Li",
     /// on the way to "lipstick". So a command counts once the Mac says that the sentence is over, about a second after it.
     func hear(_ text: String, _ isFinal: Bool) {
+        if text.contains(where: \.isLetter) {
+            ears.understood()
+            trouble = nil
+        }
         // The Mac's own voice is not a command.
         guard model?.onSet.isSpeaking != true else { return }
         sentence = text
+        if talk != text, !text.isEmpty { talk = text }
         let order = order(in: fresh), shown = order ?? ""
         if hearing != shown { hearing = shown }
         pausing?.cancel()
         if isFinal {
+            count.all += 1
+            if order != nil { count.meant += 1 }
             obey(order)
+            // Said without the name, and it would have been a command: the one thing nobody can guess.
+            if order == nil, !isKnown, SpokenCommand.read(text) != nil {
+                reply("Say \u{201C}\(choices.ownName)\u{201D} first: \u{201C}\(choices.ownName), \(text.prefix(1).lowercased() + text.dropFirst())\u{201D}", isDone: false, isHeard: false)
+            }
             (sentence, used) = ("", 0)
+            forget()
         } else if let order, !order.isEmpty {
             // In a noisy room the end may not be noticed. While someone speaks, new words come at least once a second.
             pausing = Task {
@@ -127,6 +306,7 @@ final class VoiceControl: ObservableObject {
             if choices.needsName, SpokenCommand.order(in: sentence, after: choices.ownName) != nil {
                 // "The camera is over there" was meant for someone else, so a long sentence is no reason for a sound.
                 reply("\u{201C}\(order)\u{201D} is not a command", isDone: false, isHeard: order.split(separator: " ").count <= 4)
+                model?.log.add(.event, "By voice: the name was heard, and then no command")
             }
             return
         }
@@ -136,10 +316,13 @@ final class VoiceControl: ObservableObject {
         for command in commands {
             switch model?.obey(command, choices) {
             case .done(let words)?: done.append(words)
-            case .refused(let words)?: return reply((done + [words]).joined(separator: ". "), isDone: false)
+            case .refused(let words)?:
+                model?.log.add(.event, "By voice, not done: \(words)")
+                return reply((done + [words]).joined(separator: ". "), isDone: false)
             case nil: return
             }
         }
+        (isKnown, count.done) = (true, count.done + 1)
         reply(done.joined(separator: ", "), isDone: true)
     }
 
@@ -152,11 +335,41 @@ final class VoiceControl: ObservableObject {
         case .sound: NSSound(named: isDone ? "Tink" : "Funk")?.play()
         case .voice: model?.onSet.say(words)
         }
+        forget()
+    }
+
+    private func forget() {
         forgetting?.cancel()
         forgetting = Task {
             try? await Task.sleep(for: .seconds(6))
-            if !Task.isCancelled { answer = nil }
+            if !Task.isCancelled { (answer, talk) = (nil, "") }
         }
+    }
+}
+
+/// How loud it is, apart from everything else, as it changes many times a second.
+@MainActor
+final class SoundMeter: ObservableObject {
+    @Published private(set) var level = 0.0
+
+    /// Up at once and down slowly, so that the eye can follow.
+    func show(_ new: Double) {
+        let next = new == 0 ? 0 : max(new, level * 0.8)
+        if abs(next - level) > 0.01 || next == 0 && level != 0 { level = next }
+    }
+}
+
+/// Puts moments of sound together until it is worth telling the screen, about fourteen times a second. Used on the queue of the sound only.
+private final class SoundGauge: @unchecked Sendable {
+    private var loudness = Loudness(middle: 0, peak: 0)
+    private var length = 0.0
+
+    func add(_ moment: SoundMoment) -> (Loudness, Double)? {
+        loudness = Loudness(middle: max(loudness.middle, moment.loudness.middle), peak: max(loudness.peak, moment.loudness.peak))
+        length += moment.length
+        guard length >= 0.07 else { return nil }
+        defer { (loudness, length) = (Loudness(middle: 0, peak: 0), 0) }
+        return (loudness, length)
     }
 }
 
@@ -253,47 +466,58 @@ extension ShootingModel {
     }
 }
 
-// MARK: The microphone
+// MARK: From sound to words
 
-/// Turns what the microphone hears into words, with the Mac's own speech recognition.
-@available(macOS 26, *)
-@MainActor
-private final class Ear {
-    enum Fault: LocalizedError {
-        case language, noMicrophone
+enum VoiceFault: LocalizedError {
+    case forbidden, language, noMicrophone, busy(String), ended
 
-        var errorDescription: String? {
-            switch self {
-            case .language: "This Mac has no speech recognition for English yet."
-            case .noMicrophone: "No microphone was found."
-            }
+    var errorDescription: String? {
+        switch self {
+        case .forbidden: "Detent may not use the microphone."
+        case .language: "This Mac has no speech recognition for English yet."
+        case .noMicrophone: "No microphone is connected."
+        case .busy(let name): "\u{201C}\(name)\u{201D} cannot be used now."
+        case .ended: "The speech recognition stopped."
         }
     }
+}
 
+/// Turns sound into words, with the Mac's own speech recognition.
+@available(macOS 26, *)
+@MainActor
+private final class SpeechReader {
     private let names: [String]
-    private let engine = AVAudioEngine()
     private var analyzer: SpeechAnalyzer?
     private var input: AsyncStream<AnalyzerInput>.Continuation?
 
     init(names: [String]) { self.names = names }
 
-    func listen() async throws -> AsyncThrowingStream<(String, Bool), any Error> {
-        // The commands are English, whatever language the Mac speaks.
-        let wanted = Locale.current.language.languageCode?.identifier == "en" ? Locale.current : Locale(identifier: "en-US")
-        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: wanted) else { throw Fault.language }
+    func open(fetching: @escaping @MainActor (Double) -> Void) async throws -> (VoiceControl.Speech, AsyncThrowingStream<(String, Bool), any Error>) {
+        guard let locale = await Self.english() else { throw VoiceFault.language }
         let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
         // Nothing to fetch on most Macs. Otherwise Apple's language file comes once, and then works without a network.
-        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await request.downloadAndInstall() }
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { throw Fault.language }
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            let progress = request.progress
+            let telling = Task {
+                while !Task.isCancelled {
+                    fetching(progress.fractionCompleted)
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+            }
+            defer { telling.cancel() }
+            try await request.downloadAndInstall()
+        }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { throw VoiceFault.language }
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         let context = AnalysisContext()
         context.contextualStrings[.general] = names + ["stops down", "stops up", "ISO", "aperture", "f 8", "shutter", "next set", "reject", "kelvin", "reference"]
         try? await analyzer.setContext(context)
+        // Otherwise the first sentence waits until everything is loaded.
+        try await analyzer.prepareToAnalyze(in: format)
         let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
         (self.analyzer, self.input) = (analyzer, input)
-        try open(format, input)
         try await analyzer.start(inputSequence: stream)
-        return AsyncThrowingStream { words in
+        let words = AsyncThrowingStream<(String, Bool), any Error> { words in
             let reading = Task {
                 do {
                     for try await result in transcriber.results { words.yield((String(result.text.characters), result.isFinal)) }
@@ -304,35 +528,23 @@ private final class Ear {
             }
             words.onTermination = { _ in reading.cancel() }
         }
+        return (VoiceControl.Speech(format: format) { moment in if moment.sound.frameLength > 0 { input.yield(AnalyzerInput(buffer: moment.sound)) } }, words)
     }
 
-    private func open(_ format: AVAudioFormat, _ input: AsyncStream<AnalyzerInput>.Continuation) throws {
-        let node = engine.inputNode, own = node.outputFormat(forBus: 0)
-        guard own.sampleRate > 0, own.channelCount > 0, let converter = AVAudioConverter(from: own, to: format) else { throw Fault.noMicrophone }
-        Self.tap(node, own, converter, format, input)
-        engine.prepare()
-        try engine.start()
-    }
-
-    /// Runs on the sound system's own thread, so it touches nothing of this class.
-    private nonisolated static func tap(_ node: AVAudioInputNode, _ own: AVAudioFormat, _ converter: AVAudioConverter, _ format: AVAudioFormat,
-                                        _ input: AsyncStream<AnalyzerInput>.Continuation) {
-        node.installTap(onBus: 0, bufferSize: 4096, format: own) { buffer, _ in
-            let room = AVAudioFrameCount((Double(buffer.frameLength) * format.sampleRate / own.sampleRate).rounded(.up)) + 32
-            guard let target = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: room) else { return }
-            var isGiven = false
-            converter.convert(to: target, error: nil) { _, status in
-                status.pointee = isGiven ? .noDataNow : .haveData
-                defer { isGiven = true }
-                return isGiven ? nil : buffer
-            }
-            if target.frameLength > 0 { input.yield(AnalyzerInput(buffer: target)) }
+    /// The commands are English, whatever language the Mac speaks. An English that is on the Mac already goes before
+    /// the exact one of the region, which may have to be fetched first.
+    private static func english() async -> Locale? {
+        let american = Locale(identifier: "en-US"), isEnglish = Locale.current.language.languageCode?.identifier == "en"
+        var wanted: [String] = []
+        for locale in isEnglish ? [Locale.current, american] : [american] {
+            if let known = await SpeechTranscriber.supportedLocale(equivalentTo: locale) { wanted.append(known.identifier(.bcp47)) }
         }
+        let here = await SpeechTranscriber.installedLocales.filter { $0.language.languageCode?.identifier == "en" }
+        for id in wanted { if let found = here.first(where: { $0.identifier(.bcp47) == id }) { return found } }
+        return here.first ?? wanted.first.map { Locale(identifier: $0) }
     }
 
-    func stop() async {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+    func close() async {
         input?.finish()
         await analyzer?.cancelAndFinishNow()
         (analyzer, input) = (nil, nil)

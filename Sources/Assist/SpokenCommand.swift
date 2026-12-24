@@ -112,10 +112,20 @@ public enum SpokenCommand: Equatable, Sendable {
         let words = words(in: text), name = Self.words(in: name)
         guard !name.isEmpty, words.count >= name.count else { return nil }
         // The last time it was said counts: "the camera is here. Camera, shoot."
-        for start in stride(from: words.count - name.count, through: 0, by: -1) where Array(words[start..<(start + name.count)]) == name {
+        for start in stride(from: words.count - name.count, through: 0, by: -1) where zip(words[start...], name).allSatisfy(sounds) {
             return words[(start + name.count)...].joined(separator: " ")
         }
         return nil
+    }
+
+    /// "Cameras" and "Kamera" were meant as "Camera". Shorter words have too many others next to them.
+    private static func sounds(_ word: String, like name: String) -> Bool {
+        let word = word.hasSuffix("'s") ? String(word.dropLast(2)) : word
+        if word == name { return true }
+        guard name.count >= 5, abs(word.count - name.count) <= 1 else { return false }
+        let same = zip(word, name).prefix { $0 == $1 }.count, heard = word.dropFirst(same), wanted = name.dropFirst(same)
+        // One letter more, less, or another one.
+        return heard.dropFirst() == wanted || heard == wanted.dropFirst() || heard.dropFirst() == wanted.dropFirst()
     }
 
     private static func read(_ words: ArraySlice<String>, _ dead: inout Set<Int>) -> [SpokenCommand]? {
