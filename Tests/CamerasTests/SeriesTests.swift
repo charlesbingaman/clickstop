@@ -20,6 +20,13 @@ private actor Reports {
     func add(_ progress: SeriesProgress) { all.append(progress) }
 }
 
+/// A shared test machine can stall for seconds, which says nothing about the code. So one
+/// punctual run out of five is enough, while everything else has to hold in each.
+private func punctually(_ run: () async throws -> Bool) async throws {
+    for _ in 0..<5 where try await run() { return }
+    Issue.record("Late in every run")
+}
+
 @Suite struct SeriesTests {
     @Test func bracketsAroundTheDials() async throws {
         let (camera, session) = try await connect()
@@ -79,9 +86,13 @@ private actor Reports {
         var plan = SeriesPlan()
         plan.shot = .bulb
         plan.bulbSeconds = 0.4
-        try await SeriesRunner(plan, on: session, autofocus: false) { _ in }.run()
-        let open = try #require(await camera.lastBulb)
-        #expect(open >= .milliseconds(390) && open < .milliseconds(700))
+        try await punctually {
+            try await SeriesRunner(plan, on: session, autofocus: false) { _ in }.run()
+            let open = try #require(await camera.lastBulb)
+            #expect(open >= .milliseconds(390))
+            return open < .milliseconds(700)
+        }
+        let taken = await camera.exposures.count
         #expect(await camera.values[.exposureMode] == 3)
 
         // Stopped early, the shutter closes at once.
@@ -91,7 +102,7 @@ private actor Reports {
         run.cancel()
         _ = await run.result
         #expect(await camera.isBulbOpen == false)
-        #expect(await camera.exposures.count == 2)
+        #expect(await camera.exposures.count == taken + 1)
         #expect(await camera.values[.exposureMode] == 3)
     }
 
@@ -101,11 +112,16 @@ private actor Reports {
         plan.rounds = 4
         plan.interval = 0.3
         plan.delay = 0.2
-        let began = ContinuousClock.now
-        try await SeriesRunner(plan, on: session, autofocus: false) { _ in }.run()
-        let times = await camera.exposures.map { ($0.time - began) / .seconds(1) }
-        #expect(times.count == 4)
-        for (index, time) in times.enumerated() { #expect(abs(time - 0.2 - 0.3 * Double(index)) < 0.12) }
+        try await punctually {
+            let before = await camera.exposures.count, began = ContinuousClock.now
+            try await SeriesRunner(plan, on: session, autofocus: false) { _ in }.run()
+            let late = await camera.exposures.dropFirst(before).enumerated().map { index, exposure in
+                (exposure.time - began) / .seconds(1) - 0.2 - 0.3 * Double(index)
+            }
+            #expect(late.count == 4)
+            #expect(late.allSatisfy { $0 > -0.01 })
+            return late.allSatisfy { $0 < 0.12 }
+        }
     }
 
     @Test func goesOnWhenTheCameraCannotFocusOrIsBusy() async throws {

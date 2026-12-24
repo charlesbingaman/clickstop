@@ -7,11 +7,9 @@ import Library
 @MainActor
 final class PhotoLoader {
     enum Size: Hashable, CaseIterable {
-        /// For a grid or strip.
-        case thumbnail
-        /// The preview inside a RAW: a few milliseconds, and good enough while a sharper one is on its way.
+        /// The small picture inside a RAW: a few milliseconds, and good enough while a sharper one is on its way.
         case preview
-        /// As sharp as the screen can show the whole photo.
+        /// As sharp as the screen can show the whole photo. It comes with the full one.
         case screen
         /// Every pixel, for looking closely.
         case full
@@ -22,8 +20,8 @@ final class PhotoLoader {
         let size: Size
     }
 
-    private struct Kept {
-        let image: CGImage
+    private struct Kept<Value> {
+        let value: Value
         let bytes: Int
         var lastUse: Int
     }
@@ -33,40 +31,48 @@ final class PhotoLoader {
         didSet { if screenPixels != oldValue { forget { $0 == .screen } } }
     }
 
-    private var kept: [Key: Kept] = [:]
+    private var kept: [Key: Kept<Picture>] = [:]
     private var bytes = 0
     private var uses = 0
-    private var running: [Key: Task<CGImage?, Never>] = [:]
+    private var running: [Key: Task<[Size: Picture], Never>] = [:]
     /// What to get ready next, most useful first.
     private var plan: [(item: CullItem, size: Size)] = []
     private var planned: Set<Key> = []
     /// Work on the plan. The photo on screen does not wait for it.
     private var busy = 0
-    private let workers = max(2, min(ProcessInfo.processInfo.activeProcessorCount / 3, 5))
-    /// A sixth of the memory, but no more than 6 GB: about a dozen full-size photos on a Mac with 16 GB.
+    /// More at once gain nothing: the hardware opens four together.
+    private let workers = 3
+    /// A sixth of the memory, but no more than 6 GB. A 45 megapixel photo takes about 80 MB.
     private let limit = Int(min(ProcessInfo.processInfo.physicalMemory / 6, 6_000_000_000))
+
+    private var thumbnails: [URL: Kept<CGImage>] = [:]
+    private var openingThumbnails: [URL: Task<CGImage?, Never>] = [:]
     private static let store = ThumbnailStore()
+    private static let thumbnailPixels = 480
+    private static let mostThumbnails = 1500
 
     init() {
         let store = Self.store
         Task.detached(priority: .background) { store.trim() }
     }
 
+    // MARK: Large pictures
+
     /// The picture if it is in memory.
-    func ready(_ id: URL, _ size: Size) -> CGImage? {
+    func ready(_ id: URL, _ size: Size) -> Picture? {
         let key = Key(id: id, size: size)
-        guard let image = kept[key]?.image else { return nil }
+        guard let picture = kept[key]?.value else { return nil }
         uses += 1
         kept[key]?.lastUse = uses
-        return image
+        return picture
     }
 
     /// The sharpest picture in memory for showing the whole photo.
-    func best(_ id: URL) -> CGImage? { ready(id, .screen) ?? ready(id, .preview) ?? ready(id, .thumbnail) }
+    func best(_ id: URL) -> Picture? { ready(id, .screen) ?? ready(id, .preview) }
 
-    func load(_ item: CullItem, _ size: Size) async -> CGImage? {
-        if let image = ready(item.id, size) { return image }
-        return await start(item, size, .userInitiated).value
+    func load(_ item: CullItem, _ size: Size) async -> Picture? {
+        if let picture = ready(item.id, size) { return picture }
+        return await start(item, size, .userInitiated).value[size]
     }
 
     /// Replaces what is to be got ready. Work that has begun is finished, as it is short.
@@ -85,8 +91,8 @@ final class PhotoLoader {
 
     private func work() {
         while busy < workers, !plan.isEmpty {
-            let next = plan.removeFirst(), key = Key(id: next.item.id, size: next.size)
-            guard kept[key] == nil, running[key] == nil else { continue }
+            let next = plan.removeFirst()
+            guard kept[Key(id: next.item.id, size: next.size)] == nil, running[Self.key(next.item, next.size)] == nil else { continue }
             busy += 1
             let task = start(next.item, next.size, .utility)
             Task {
@@ -97,39 +103,39 @@ final class PhotoLoader {
         }
     }
 
-    private func start(_ item: CullItem, _ size: Size, _ priority: TaskPriority) -> Task<CGImage?, Never> {
-        let key = Key(id: item.id, size: size)
+    /// The two large sizes come from opening the photo once.
+    private static func key(_ item: CullItem, _ size: Size) -> Key { Key(id: item.id, size: size == .preview ? .preview : .full) }
+
+    private func start(_ item: CullItem, _ size: Size, _ priority: TaskPriority) -> Task<[Size: Picture], Never> {
+        let key = Self.key(item, size)
         if let task = running[key] { return task }
-        let pixels: Int? = switch size {
-        case .thumbnail: 480
-        case .preview: 1620
-        case .screen: screenPixels
-        case .full: nil
-        }
-        let store = Self.store
-        let task = Task.detached(priority: priority) { await Self.open(item, pixels, size == .thumbnail ? store : nil) }
+        let screen = screenPixels
+        let task = Task.detached(priority: priority) { await Self.open(item, key.size, screen) }
         running[key] = task
         Task {
-            let image = await task.value
+            let pictures = await task.value
             running[key] = nil
-            if let image { keep(image, for: key) }
+            for (size, picture) in pictures { keep(picture, for: Key(id: item.id, size: size)) }
         }
         return task
     }
 
-    nonisolated private static func open(_ item: CullItem, _ pixels: Int?, _ store: ThumbnailStore?) async -> CGImage? {
-        if let picture = item.picture { return await picture(pixels ?? 20_000) }
-        guard !item.record.files.isEmpty else { return nil }
-        if let store, let image = store.read(item.record) { return image }
-        let image = autoreleasepool { PhotoDecoder.picture(of: item.record.quickest, maxPixels: pixels) }
-        if let store, let image { store.write(image, for: item.record) }
-        return image
+    nonisolated private static func open(_ item: CullItem, _ size: Size, _ screen: Int) async -> [Size: Picture] {
+        let picture: Picture?
+        if let own = item.picture {
+            picture = await own(size == .preview ? 1620 : 20_000).flatMap(Picture.init)
+        } else {
+            guard !item.record.files.isEmpty else { return [:] }
+            picture = autoreleasepool { PhotoDecoder.surface(of: item.record.quickest, isPreview: size == .preview) }
+        }
+        guard let picture else { return [:] }
+        return size == .preview ? [.preview: picture] : [.full: picture, .screen: picture.shrunk(to: screen) ?? picture]
     }
 
-    private func keep(_ image: CGImage, for key: Key) {
-        let size = image.bytesPerRow * image.height
+    private func keep(_ picture: Picture, for key: Key) {
         uses += 1
-        if let old = kept.updateValue(Kept(image: image, bytes: size, lastUse: uses), forKey: key) { bytes -= old.bytes }
+        let size = picture.bytes
+        if let old = kept.updateValue(Kept(value: picture, bytes: size, lastUse: uses), forKey: key) { bytes -= old.bytes }
         bytes += size
         guard bytes > limit else { return }
         // What is planned stays as long as anything else can go.
@@ -139,5 +145,42 @@ final class PhotoLoader {
             bytes -= value.bytes
             if bytes <= limit * 9 / 10 { break }
         }
+    }
+
+    // MARK: Small pictures
+
+    /// For a grid or strip.
+    func thumbnail(_ id: URL) -> CGImage? {
+        guard let image = thumbnails[id]?.value else { return nil }
+        uses += 1
+        thumbnails[id]?.lastUse = uses
+        return image
+    }
+
+    func loadThumbnail(_ item: CullItem) async -> CGImage? {
+        if let image = thumbnail(item.id) { return image }
+        if let task = openingThumbnails[item.id] { return await task.value }
+        let store = Self.store
+        let task = Task.detached(priority: .utility) { await Self.openThumbnail(item, store) }
+        openingThumbnails[item.id] = task
+        let image = await task.value
+        openingThumbnails[item.id] = nil
+        if let image {
+            uses += 1
+            thumbnails[item.id] = Kept(value: image, bytes: 0, lastUse: uses)
+            if thumbnails.count > Self.mostThumbnails {
+                for (id, _) in thumbnails.sorted(by: { $0.value.lastUse < $1.value.lastUse }).prefix(Self.mostThumbnails / 5) { thumbnails[id] = nil }
+            }
+        }
+        return image
+    }
+
+    nonisolated private static func openThumbnail(_ item: CullItem, _ store: ThumbnailStore) async -> CGImage? {
+        if let picture = item.picture { return await picture(thumbnailPixels) }
+        guard !item.record.files.isEmpty else { return nil }
+        if let image = store.read(item.record) { return image }
+        let image = autoreleasepool { PhotoDecoder.picture(of: item.record.quickest, maxPixels: thumbnailPixels) }
+        if let image { store.write(image, for: item.record) }
+        return image
     }
 }

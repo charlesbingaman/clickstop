@@ -54,6 +54,7 @@ public actor SimulatedCamera: PTPTransport {
     private var queue = Data()
     private var frame: Data
     private var held: Set<UInt32> = []
+    private var burst: Task<Void, Never>?
     private var shots: UInt32 = 0
 
     private let offersShutterCount: Bool
@@ -111,7 +112,10 @@ public actor SimulatedCamera: PTPTransport {
     public func fail(_ operation: UInt16, with codes: [UInt16]) { failures[operation] = codes }
 
     /// Makes every call fail, as when the cable is out. Photos stay on the card.
-    public func setUnplugged(_ isUnplugged: Bool) { self.isUnplugged = isUnplugged }
+    public func setUnplugged(_ isUnplugged: Bool) {
+        self.isUnplugged = isUnplugged
+        if isUnplugged { burst?.cancel() }
+    }
 
     /// Gives a photo's handle to another photo.
     public func rename(_ handle: UInt32, to name: String) { names[handle] = name }
@@ -164,6 +168,14 @@ public actor SimulatedCamera: PTPTransport {
             announceShutterCount()
         case CanonOperation.releaseOn where parameters[0] == 2:
             shoot()
+            // In a continuous drive mode it goes on until the button comes up.
+            guard [0x12, 4, 5].contains(values[.drive]) else { break }
+            burst?.cancel()
+            burst = Task {
+                while (try? await Task.sleep(for: .milliseconds(100))) != nil { shoot() }
+            }
+        case CanonOperation.releaseOff:
+            burst?.cancel()
         case CanonOperation.getLiveView:
             guard values[.liveViewOutput] == 2 else { return PTPReply(code: PTPResponse.canonNotReady) }
             try await Task.sleep(for: .milliseconds(30))
