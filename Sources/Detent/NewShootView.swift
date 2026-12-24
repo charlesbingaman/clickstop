@@ -20,136 +20,76 @@ struct NewShootView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ScrollView { form.padding(.horizontal, 48).padding(.top, 72).padding(.bottom, 24) }
-                .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
-                .frame(maxWidth: 640)
-            ScrollView { result.padding(.horizontal, 56).padding(.top, 72).padding(.bottom, 40) }
+            form.frame(width: 480)
+            Divider()
+            ScrollView { result.padding(28) }
+                .scrollBounceBehavior(.basedOnSize)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Theme.panel)
         }
-        .font(Theme.text(15))
-        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: 900, height: 580)
+        .navigationTitle("New Shoot")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(shoots.current == nil ? "Skip" : "Cancel") { shoots.isChoosing = false }
+                    .help(shoots.current == nil ? "Photos go to a folder for today, with the camera's own file names." : "")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Start Shooting") { model.startShoot(draft) }
+            }
+        }
         .onAppear { isNaming = true }
     }
 
     // MARK: Choices
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            BrandPicture(name: "detent-wordmark-white").frame(height: 24)
-            Text("New shoot").font(Theme.display(44))
-            field("Shoot name", text: $draft.name, prompt: "Untitled shoot").focused($isNaming)
-            field("First set (optional)", text: $draft.set, prompt: "A look, a product, a scene")
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Name files by").foregroundStyle(Theme.soft)
-                HStack(spacing: 8) {
-                    ForEach(Shoot.NamePart.allCases, id: \.self, content: partButton)
-                    Text("Number").foregroundStyle(Theme.soft).padding(.horizontal, 6)
+        Form {
+            Section {
+                TextField("Shoot name", text: $draft.name, prompt: Text("Untitled shoot")).focused($isNaming)
+                TextField("First set", text: $draft.set, prompt: Text("Optional: a look, a product, a scene"))
+            }
+            Section("Files") {
+                LabeledContent("Name files by") {
+                    HStack(spacing: 6) {
+                        ForEach(Shoot.NamePart.allCases, id: \.self) { part in
+                            Toggle(part.rawValue, isOn: includes(part)).toggleStyle(.button)
+                        }
+                        Text("Number").foregroundStyle(.secondary)
+                    }
+                }
+                Toggle("Keep RAW and JPEG in separate folders", isOn: $draft.separatesRaw)
+                LabeledContent("Keep shoots in") {
+                    HStack {
+                        Text((draft.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                        Button("Choose…", action: chooseRoot)
+                    }
                 }
             }
-            VStack(spacing: 0) {
-                line
-                toggle("Send to Lightroom Classic as I shoot", isOn: $draft.sendsToLightroom).disabled(!lightroom.isInstalled)
-                line
-                toggle("Keep RAW and JPEG in separate folders", isOn: $draft.separatesRaw)
-                line
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Keep shoots in").font(Theme.text(17))
-                        Text((draft.root.path as NSString).abbreviatingWithTildeInPath)
-                            .foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
-                    }
-                    Spacer()
-                    Button("Change", action: chooseRoot).buttonStyle(SmallButton())
-                }
-                .frame(minHeight: 64)
-                line
+            Section("Lightroom Classic") {
+                Toggle("Send photos as I shoot", isOn: $draft.sendsToLightroom).disabled(!lightroom.isInstalled)
             }
             if !shoots.recent.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Or continue").foregroundStyle(Theme.soft)
+                Section("Continue a Shoot") {
                     ForEach(shoots.recent.prefix(3)) { shoot in
-                        Button { model.startShoot(shoot) } label: {
-                            HStack {
-                                Text(shoot.title).lineLimit(1)
-                                Spacer()
-                                Text(Shoot.folderDate(shoot.day)).foregroundStyle(Theme.soft).monospacedDigit()
-                            }
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 48)
-                            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
-                            .contentShape(Rectangle())
+                        LabeledContent {
+                            Button("Continue") { model.startShoot(shoot) }.accessibilityLabel("Continue \(shoot.title)")
+                        } label: {
+                            Text(shoot.title).lineLimit(1)
+                            Text(Shoot.folderDate(shoot.day)).monospacedDigit()
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
-    private var buttons: some View {
-        HStack(spacing: 12) {
-            Button { model.startShoot(draft) } label: {
-                Text("Start shooting")
-                    .font(Theme.text(17, .semibold))
-                    .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 32)
-                    .frame(height: 60)
-                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.control))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.defaultAction)
-            Button { shoots.isChoosing = false } label: {
-                Text(shoots.current == nil ? "Skip" : "Cancel")
-                    .font(Theme.text(17)).padding(.horizontal, 24).frame(height: 60).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.cancelAction)
-            .help(shoots.current == nil ? "Photos go to a folder for today, with the camera's own file names." : "")
-            Spacer()
-        }
-        .padding(.horizontal, 48)
-        .padding(.vertical, 20)
-        .background(Theme.ground)
-    }
-
-    private var line: some View { Theme.key.frame(height: 1) }
-
-    private func field(_ title: String, text: Binding<String>, prompt: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).foregroundStyle(Theme.soft)
-            LargeField(title: title, text: text, prompt: prompt)
-        }
-    }
-
-    private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 16) {
-            // Only the words take a tap here. The switch handles its own, so one click is one change.
-            Text(title).font(Theme.text(17))
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { isOn.wrappedValue.toggle() }
-                .accessibilityHidden(true)
-            Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.large)
-        }
-    }
-
-    private func partButton(_ part: Shoot.NamePart) -> some View {
-        let isOn = draft.nameParts.contains(part)
-        return Button {
-            if isOn { draft.nameParts.removeAll { $0 == part } } else { draft.nameParts.append(part) }
-        } label: {
-            Text(part.rawValue)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 48)
-                .foregroundStyle(isOn ? Theme.ground : Theme.ink)
-                .background(isOn ? Theme.ink : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
-                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(isOn ? .clear : Theme.line, lineWidth: 1))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+    /// The parts follow each other in the order they were switched on.
+    private func includes(_ part: Shoot.NamePart) -> Binding<Bool> {
+        Binding(get: { draft.nameParts.contains(part) }, set: { isOn in
+            draft.nameParts.removeAll { $0 == part }
+            if isOn { draft.nameParts.append(part) }
+        })
     }
 
     private func chooseRoot() {
@@ -158,7 +98,7 @@ struct NewShootView: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.directoryURL = draft.root
-        panel.prompt = "Keep shoots here"
+        panel.prompt = "Choose"
         if panel.runModal() == .OK, let folder = panel.url { draft.root = folder }
     }
 
@@ -166,11 +106,10 @@ struct NewShootView: View {
 
     private var result: some View {
         let name = shoots.nextName(in: draft, camera: model.cameraName)
-        return VStack(alignment: .leading, spacing: 32) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Your next photo will be").foregroundStyle(Theme.soft)
-                Text(name + ".CR3").font(Theme.display(32))
-                    .fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Your next photo will be").foregroundStyle(.secondary)
+                Text(name + ".CR3").font(Theme.display(26)).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 0) {
                 folder(draft.root.lastPathComponent, level: 0)
@@ -187,15 +126,14 @@ struct NewShootView: View {
                     file(name + ".JPG", level: level + 1)
                 }
             }
-            .font(Theme.text(17))
             if draft.sendsToLightroom {
-                Theme.line.frame(height: 1)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("In Lightroom Classic").foregroundStyle(Theme.soft)
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("In Lightroom Classic").foregroundStyle(.secondary)
                     Text("\(draft.folderTitle) / \(draft.setTitle.isEmpty ? "All photos" : draft.setTitle)")
-                        .font(Theme.text(17, .semibold))
+                        .fontWeight(.semibold)
                         .fixedSize(horizontal: false, vertical: true)
-                    LightroomStatus(lightroom: lightroom).foregroundStyle(Theme.soft)
+                    LightroomStatus(lightroom: lightroom).foregroundStyle(.secondary)
                 }
             }
         }
@@ -203,58 +141,35 @@ struct NewShootView: View {
     }
 
     private func folder(_ name: String, level: Int, isNew: Bool = false) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "folder").frame(width: 24)
-            Text(name).fontWeight(isNew ? .semibold : .regular).lineLimit(1).truncationMode(.middle)
-        }
-        .frame(minHeight: 40)
-        .padding(.leading, CGFloat(level) * 24)
+        Label { Text(name).fontWeight(isNew ? .semibold : .regular).lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: "folder") }
+            .frame(minHeight: 28)
+            .padding(.leading, CGFloat(level) * 20)
     }
 
     private func file(_ name: String, level: Int) -> some View {
-        Text(name).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
-            .frame(minHeight: 32)
-            .padding(.leading, CGFloat(level) * 24 + 12)
+        Text(name).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            .frame(minHeight: 24)
+            .padding(.leading, CGFloat(level) * 20 + 8)
     }
 }
 
-/// The current shoot in the header. Opens the sets, where a new one takes a name and Return.
+/// The sets of the current shoot, where a new one takes a name and Return.
 struct ShootMenu: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var shoots: ShootBook
     @ObservedObject var lightroom: LightroomLink
-    @Binding var isOpen: Bool
 
     @ViewState private var newSet = ""
     @FocusState private var isNaming: Bool
 
     var body: some View {
-        Button { isOpen = true } label: {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(shoots.current?.title ?? "No shoot").font(Theme.text(15, .semibold))
-                    if let set = shoots.current?.setTitle, !set.isEmpty { Text(set).font(Theme.text(13)).foregroundStyle(Theme.soft) }
-                }
-                .lineLimit(1)
-                .foregroundStyle(Theme.ink)
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
-            }
-            .frame(maxWidth: 230, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize(horizontal: true, vertical: false)
-        .help("Change the set or start a new shoot")
-        .popover(isPresented: $isOpen, arrowEdge: .bottom) { menu }
-    }
-
-    private var menu: some View {
         VStack(alignment: .leading, spacing: 14) {
             if shoots.current != nil {
-                Text("Next set").foregroundStyle(Theme.soft)
+                Text("Next Set").font(.headline)
                 HStack(spacing: 8) {
-                    LargeField(title: "Next set", text: $newSet, prompt: "Name").focused($isNaming).onSubmit(startSet)
-                    Button("Start", action: startSet).buttonStyle(SmallButton()).disabled(newSet.isEmpty)
+                    TextField("Next set", text: $newSet, prompt: Text("Name"))
+                        .textFieldStyle(.roundedBorder).labelsHidden().focused($isNaming).onSubmit(startSet)
+                    Button("Start", action: startSet).buttonStyle(.borderedProminent).disabled(newSet.isEmpty)
                 }
                 let sets = shoots.sets()
                 if !sets.isEmpty {
@@ -262,21 +177,18 @@ struct ShootMenu: View {
                         VStack(spacing: 0) { ForEach(sets, id: \.self, content: setButton) }
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(CGFloat(sets.count) * 44, 220))
+                    .frame(height: min(CGFloat(sets.count) * 36, 216))
                 }
+                Divider()
             }
             HStack(spacing: 8) {
-                Button("New shoot") { close(); shoots.isChoosing = true }.buttonStyle(WideButton())
-                Button("Show in Finder") { close(); model.showFolder() }.buttonStyle(WideButton())
-            }
-            if shoots.current?.sendsToLightroom == true {
-                LightroomStatus(lightroom: lightroom).foregroundStyle(Theme.soft)
+                Button("New Shoot…") { close(); shoots.isChoosing = true }
+                Button("Show in Finder") { close(); model.showFolder() }
             }
         }
-        .font(Theme.text(15))
-        .foregroundStyle(Theme.ink)
+        .controlSize(.large)
         .padding(20)
-        .frame(width: 360)
+        .frame(width: 320)
         .onAppear { isNaming = true }
     }
 
@@ -284,11 +196,11 @@ struct ShootMenu: View {
         let isCurrent = set == shoots.current?.setTitle
         return Button { shoots.start(set: set); close() } label: {
             HStack {
-                Text(set).fontWeight(isCurrent ? .semibold : .regular).lineLimit(1)
+                Text(set).lineLimit(1)
                 Spacer()
                 if isCurrent { Image(systemName: "checkmark") }
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: 36)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -303,33 +215,6 @@ struct ShootMenu: View {
 
     private func close() {
         newSet = ""
-        isOpen = false
-    }
-}
-
-struct LargeField: View {
-    let title: String
-    @Binding var text: String
-    let prompt: String
-
-    var body: some View {
-        TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.faint))
-            .textFieldStyle(.plain)
-            .labelsHidden()
-            .font(Theme.text(17))
-            .padding(.horizontal, 16)
-            .frame(height: 52)
-            .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
-            .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.line, lineWidth: 1))
-    }
-}
-
-struct SmallButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 18)
-            .frame(minHeight: 48)
-            .background(configuration.isPressed ? Theme.line : Theme.key, in: RoundedRectangle(cornerRadius: Theme.control))
-            .contentShape(Rectangle())
+        model.isChoosingSet = false
     }
 }

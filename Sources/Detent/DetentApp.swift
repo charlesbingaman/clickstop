@@ -6,28 +6,24 @@ struct DetentApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window(InputMonitor.windowTitle, id: "main") {
+        Window("Shooting", id: "main") {
             ShootingView(model: delegate.model, settings: delegate.settings, input: delegate.input)
                 .frame(minWidth: 1100, minHeight: 720)
+                // Dark like other apps for looking at photos: a bright window changes how a photo is judged.
                 .preferredColorScheme(.dark)
         }
-        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1512, height: 945)
-        .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("New Shoot") { delegate.model.shoots.isChoosing = true }
-                    .keyboardShortcut("n")
-            }
-            CommandMenu("Camera") {
-                Button("Use Demo Camera") { delegate.model.startDemo() }
-                Button("Copy Timing Report") { delegate.model.copyReport() }
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-            }
-        }
+        .commands { AppMenus(model: delegate.model, settings: delegate.settings) }
 
         Settings {
-            SettingsView(model: delegate.model, settings: delegate.settings).preferredColorScheme(.dark)
+            SettingsView(model: delegate.model, settings: delegate.settings)
         }
+
+        Window("Keyboard Shortcuts", id: "shortcuts") {
+            ShortcutList(settings: delegate.settings)
+        }
+        .windowResizability(.contentSize)
+        .commandsRemoved()
     }
 }
 

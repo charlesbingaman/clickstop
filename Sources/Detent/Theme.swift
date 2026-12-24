@@ -5,54 +5,50 @@ import SwiftUI
 /// the type picks the property wrapper, so Apple's Command Line Tools are enough.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-/// The Detent look in one place: black first, one blue, and open source type.
+/// The Detent look in one place: black first and one blue. Structure and behavior follow Apple's
+/// Human Interface Guidelines, so controls are the system's own. The brand is in the color,
+/// the dials and the few large words.
 /// https://claude.ai/artifact/1X5Rg2gJdkb56zvCfsqhEw
 enum Theme {
-    static let ground = color(0x101215)
-    static let panel = color(0x1A1D22)
+    static let ground = color(0x101215, highContrast: 0x000000)
+    static let panel = color(0x1A1D22, highContrast: 0x101215)
     static let raised = color(0x262A31)
-    static let key = color(0x30343B)
-    static let line = color(0x7A828D)
-    static let faint = color(0x8A929D)
-    static let soft = color(0xA9B0B9)
-    static let ink = color(0xF4F5F6)
-    static let glass = color(0x101215).opacity(0.86)
+    static let line = color(0x7A828D, highContrast: 0xB4BAC2)
+    static let soft = color(0xA9B0B9, highContrast: 0xD3D7DB)
+    static let ink = color(0xF4F5F6, highContrast: 0xFFFFFF)
     /// Marks where to read and what to press next, and nothing else.
-    static let accent = color(0x1A50FF)
+    static let accent = color(0x1A50FF, highContrast: 0x2F62FF)
     static let onAccent = Color.white
-    static let alert = color(0xFF9A6B)
-    static let satin = color(0xD9DCDF)
+    static let alert = Color.orange
     /// Neutral, because a tinted surround changes how a photo's color is judged.
     static let photoGround = color(0x777777)
 
     static let gap: CGFloat = 12
     static let notch: CGFloat = 3
     static let control: CGFloat = 6
-    static let panelCorner: CGFloat = 10
+    static let panelCorner: CGFloat = 14
 
-    enum Weight: String { case regular = "Regular", medium = "Medium", semibold = "SemiBold" }
+    /// The Mac's own typeface.
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
 
-    static func text(_ size: CGFloat, _ weight: Weight = .regular) -> Font {
-        .custom("Barlow-" + weight.rawValue, fixedSize: size)
-    }
-
-    /// For headings and the values on the dials.
+    /// Barlow, for headings and the values on the dials.
     static func display(_ size: CGFloat) -> Font { .custom("BarlowSemiCondensed-SemiBold", fixedSize: size) }
 
     private static func color(_ hex: Int) -> Color {
-        Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+        Color(nsColor: solid(hex))
     }
-}
 
-/// A picture from the app's Brand folder.
-struct BrandPicture: View {
-    let name: String
+    /// Follows Increase Contrast in the Mac's accessibility settings.
+    private static func color(_ hex: Int, highContrast: Int) -> Color {
+        let normal = solid(hex), strong = solid(highContrast)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+            return match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua ? strong : normal
+        })
+    }
 
-    var body: some View {
-        if let file = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Brand"),
-           let image = NSImage(contentsOf: file) {
-            Image(nsImage: image).resizable().scaledToFit().accessibilityLabel("Detent")
-        }
+    private static func solid(_ hex: Int) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
     }
 }
 
@@ -62,11 +58,43 @@ struct KeyCap: View {
 
     var body: some View {
         Text(key)
-            .font(Theme.text(12))
+            .font(Theme.text(11))
             .padding(.horizontal, 5)
             .frame(minWidth: 18, minHeight: 18)
-            .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.notch))
-            .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.line, lineWidth: 1))
-            .foregroundStyle(Theme.ink)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Liquid Glass
+
+/// Glass is for controls that float over the picture, and for nothing else. Toolbars, sheets,
+/// popovers and menus bring their own. Before macOS 26 a standard material takes its place.
+extension View {
+    @ViewBuilder func floatingGlass<Outline: Shape>(in shape: Outline, tint: Color? = nil, isInteractive: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular.tint(tint).interactive(isInteractive), in: shape)
+        } else {
+            background(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.regularMaterial), in: shape)
+        }
+    }
+
+    /// A button that floats over the picture. Only the main action is prominent.
+    @ViewBuilder func floatingButton(isProminent: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            if isProminent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        } else {
+            if isProminent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+        }
+    }
+}
+
+/// Glass shapes that are drawn together, which is faster and lets them flow into each other.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(macOS 26, *) { GlassEffectContainer(spacing: spacing) { content } } else { content }
     }
 }

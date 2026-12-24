@@ -19,7 +19,7 @@ extension ScreenSettings {
     }
 
     var exposureTools: [ShootingTool] {
-        [tool("False color", "F", "swatchpalette", \.tools.falseColor),
+        [tool("False Color", "F", "swatchpalette", \.tools.falseColor),
          tool("Highlights", "E", "square.lefthalf.filled", \.tools.highlights),
          tool("Tones", "H", "chart.bar.fill", \.showsHistogram),
          tool("Mono", "M", "circle.lefthalf.filled", \.tools.mono)]
@@ -27,7 +27,7 @@ extension ScreenSettings {
 
     var framingTools: [ShootingTool] {
         [tool("Peaking", "P", "scope", \.tools.peaking),
-         tool("Last photo", "O", "square.on.square", \.showsLastPhoto),
+         tool("Last Photo", "O", "square.on.square", \.showsLastPhoto),
          tool("Mirror", "V", "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
          tool("Grid", "G", "grid", \.showsGuides),
          tool("Autofocus", "U", "viewfinder", \.usesAutofocus)]
@@ -42,58 +42,30 @@ extension ShootingModel {
     }
 }
 
-private struct ToolButton: View {
-    let tool: ShootingTool
-    let showsKey: Bool
-    var rest = Theme.raised
-    var height: CGFloat = 74
-
-    var body: some View {
-        Button(action: tool.toggle) {
-            VStack(spacing: 6) {
-                Image(systemName: tool.symbol).font(.system(size: 19)).frame(height: 24)
-                HStack(spacing: 4) {
-                    Text(tool.name)
-                    if showsKey { Text(tool.key).opacity(0.7) }
-                }
-                .font(Theme.text(13))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, 3)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .foregroundStyle(tool.isOn ? Theme.ground : Theme.ink)
-            .background(tool.isOn ? Theme.ink : rest, in: RoundedRectangle(cornerRadius: Theme.control))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(tool.isOn ? .isSelected : [])
-    }
-}
-
-/// The tools used most, always in reach.
+/// The tools used most, always in reach of a finger.
 struct ToolRail: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
-    @Binding var showsTools: Bool
 
     var body: some View {
-        let more = ShootingTool(name: "More", key: "T", symbol: "slider.horizontal.3", isOn: showsTools) {
-            showsTools.toggle()
-        }
-        let tools = [model.zoomTool, settings.framingTools[3], settings.exposureTools[0], settings.exposureTools[3], more]
-        // Lower buttons when the panel below is dragged high and the picture gets short.
-        ViewThatFits(in: .vertical) {
-            ForEach([74, 58] as [CGFloat], id: \.self) { height in
-                VStack(spacing: 6) {
-                    ForEach(tools) { ToolButton(tool: $0, showsKey: false, rest: .clear, height: height) }
+        VStack(spacing: 2) {
+            ForEach([model.zoomTool, settings.framingTools[3], settings.exposureTools[0], settings.exposureTools[3]]) { tool in
+                Button(action: tool.toggle) {
+                    Image(systemName: tool.symbol)
+                        .font(.system(size: 17, weight: .medium))
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(tool.isOn ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+                        .background(tool.isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear), in: Circle())
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .help("\(tool.name) (\(tool.key))")
+                .accessibilityLabel(tool.name)
+                .accessibilityAddTraits(tool.isOn ? .isSelected : [])
             }
         }
-        .frame(width: 76)
-        .padding(6)
-        .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .padding(4)
+        .floatingGlass(in: Capsule(), isInteractive: true)
     }
 }
 
@@ -103,72 +75,52 @@ struct ToolTray: View {
     @ObservedObject var settings: ScreenSettings
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView(showsIndicators: false) { content }
+        VStack(alignment: .leading, spacing: 18) {
+            group("Exposure", settings.exposureTools)
+            group("Focus and Framing", [model.zoomTool] + settings.framingTools)
+            Picker("Grid lines", selection: guides) {
+                ForEach(GuideLines.presets, id: \.self) { Text($0.rawValue).tag(GuideLines?.some($0)) }
+            }
+            Picker("Crop preview", selection: $settings.choices.crop) {
+                ForEach(CropPreview.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Button(settings.choices.lines.isEmpty ? "Place Your Own Lines" : "Edit Your Own Lines", systemImage: "line.diagonal",
+                   action: settings.editLines)
+                .disabled(!model.hasFrame)
+                .help("Press L")
         }
-        .frame(width: 384)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
-        .shadow(color: .black.opacity(0.4), radius: 20, y: 12)
+        .pickerStyle(.segmented)
+        .controlSize(.large)
+        .padding(20)
+        .frame(width: 420)
     }
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            group("Exposure", settings.exposureTools)
-            group("Focus and framing", [model.zoomTool] + settings.framingTools)
-            row("Lines") {
-                ForEach(GuideLines.presets, id: \.self) { lines in
-                    segment(lines.rawValue, isOn: settings.choices.showsGuides && settings.choices.guides == lines) {
-                        settings.choices.guides = lines
-                        settings.choices.showsGuides = true
-                    }
-                }
-            }
-            Button(action: settings.editLines) {
-                HStack {
-                    Text(settings.choices.lines.isEmpty ? "Place your own lines" : "Edit your own lines")
-                    Spacer()
-                    KeyCap(key: "L")
-                }
-            }
-            .buttonStyle(WideButton())
-            row("Crop") {
-                ForEach(CropPreview.allCases, id: \.self) { crop in
-                    segment(crop.rawValue, isOn: settings.choices.crop == crop) { settings.choices.crop = crop }
-                }
-            }
-        }
-        .padding(16)
+    /// Nothing is chosen while the grid is off or the lines are the user's own.
+    private var guides: Binding<GuideLines?> {
+        Binding(get: { settings.choices.showsGuides ? settings.choices.guides : nil }, set: { new in
+            guard let new else { return }
+            settings.choices.guides = new
+            settings.choices.showsGuides = true
+        })
     }
 
     private func group(_ name: String, _ tools: [ShootingTool]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(Theme.text(15)).foregroundStyle(Theme.soft)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                ForEach(tools) { ToolButton(tool: $0, showsKey: true) }
+            Text(name).font(.headline)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                ForEach(tools) { tool in
+                    Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) {
+                        HStack(spacing: 8) {
+                            Image(systemName: tool.symbol).frame(width: 22)
+                            Text(tool.name).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Text(tool.key).opacity(0.6).accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 26)
+                    }
+                    .toggleStyle(.button)
+                }
             }
         }
-    }
-
-    private func row<Content: View>(_ name: String, @ViewBuilder _ content: () -> Content) -> some View {
-        HStack(spacing: 12) {
-            Text(name).font(Theme.text(15)).foregroundStyle(Theme.soft).frame(width: 44, alignment: .leading)
-            HStack(spacing: 4) { content() }
-                .padding(4)
-                .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
-        }
-    }
-
-    private func segment(_ name: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(name)
-                .font(Theme.text(14))
-                .foregroundStyle(isOn ? Theme.ink : Theme.soft)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isOn ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
