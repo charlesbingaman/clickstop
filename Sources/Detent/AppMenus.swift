@@ -66,17 +66,19 @@ struct AppMenus: Commands {
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
-        Picker("Grid Lines", systemImage: "grid", selection: $settings.choices.guides) {
-            ForEach(GuideLines.presets, id: \.self) { Text($0.rawValue).tag($0) }
-            if !settings.choices.lines.isEmpty { Text("Your Own").tag(GuideLines.custom) }
+        Picker("Overlay Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
+            ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
         }
+        Menu("Add Overlay") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
         Button(settings.isEditingLines ? "Finish Editing Lines" : "Edit Your Own Lines") {
             if settings.isEditingLines { settings.stopEditingLines() } else { settings.editLines() }
         }
         .disabled(!model.hasFrame)
-        Picker("Crop Preview", systemImage: "crop", selection: $settings.choices.crop) {
-            ForEach(CropPreview.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        CropPicker(settings: settings)
+        Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
+            settings.showsInspector.toggle()
         }
+        .keyboardShortcut("i", modifiers: [.command, .option])
         Divider()
     }
 
@@ -118,6 +120,12 @@ struct AppMenus: Commands {
         Button("Open Newest Photo", systemImage: "photo") { model.photos.first.map(model.review) }.disabled(model.photos.isEmpty)
         Button("Next Photo", systemImage: "arrow.right") { model.reviewNext(1) }.disabled(model.reviewed == nil)
         Button("Previous Photo", systemImage: "arrow.left") { model.reviewNext(-1) }.disabled(model.reviewed == nil)
+        Button("Lay Over Live View") {
+            guard let photo = model.reviewed, let image = model.reviewImage else { return }
+            do { try settings.overlay(image, title: photo.name) } catch { model.report("The photo could not be used. \(error.localizedDescription)") }
+            model.closeReview()
+        }
+        .disabled(model.reviewed == nil)
         Button("Back to Live View", systemImage: "camera.viewfinder", action: model.closeReview).disabled(model.reviewed == nil)
         Divider()
         ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in

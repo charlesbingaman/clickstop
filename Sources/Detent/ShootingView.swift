@@ -21,6 +21,7 @@ struct ShootingView: View {
     @ViewState private var showsCamera = false
     @ViewState private var showsImage = false
     @ViewState private var viewerFrame = CGRect.zero
+    @Environment(\.undoManager) private var undoManager
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -55,6 +56,9 @@ struct ShootingView: View {
                     .navigationTitle(shoots.current?.title ?? "No Shoot")
                     .navigationSubtitle(shoots.current?.setTitle ?? "")
                     .toolbar(id: "shooting") { toolbar }
+                    .inspector(isPresented: $settings.showsInspector) {
+                        OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+                    }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -64,6 +68,7 @@ struct ShootingView: View {
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear(perform: listen)
         .onDisappear(perform: input.stop)
+        .onChange(of: undoManager) { _, manager in settings.undo = manager }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
     }
@@ -106,7 +111,7 @@ struct ShootingView: View {
         ToolbarItem(id: "assistants", placement: .primaryAction) {
             Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
                 .help("Exposure, focus and framing assistants (T)")
-                .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) }
+                .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
         }
     }
 
@@ -190,9 +195,10 @@ struct ShootingView: View {
     // MARK: Keys and scrolling
 
     private func listen() {
+        settings.undo = undoManager
         model.tools = settings.choices.tools
         model.usesAutofocus = settings.choices.usesAutofocus
-        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) }
+        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) || fadesPicture(at: $0) }
         input.onScroll = { steps, place in
             if turnsLine(at: place) {
                 settings.turnLine(by: Double(steps) * 0.25)
@@ -200,6 +206,10 @@ struct ShootingView: View {
             }
             if movesLens(at: place) {
                 focus.move(steps)
+                return true
+            }
+            if fadesPicture(at: place) {
+                settings.change("Fade Picture") { $0.picture.opacity = min(max($0.picture.opacity + Double(steps) * 0.05, 0.05), 1) }
                 return true
             }
             guard let setting = dial(at: place) else { return false }
@@ -222,6 +232,11 @@ struct ShootingView: View {
 
     private func turnsLine(at place: CGPoint) -> Bool {
         settings.isEditingLines && !model.isZoomed && settings.selected != nil && !shoots.isChoosing && viewerFrame.contains(place)
+    }
+
+    private func fadesPicture(at place: CGPoint) -> Bool {
+        settings.choices.showsLastPhoto && !settings.isEditingLines && !focus.isOpen && !model.isZoomed && model.reviewed == nil
+            && !shoots.isChoosing && viewerFrame.contains(place)
     }
 
     private func movesLens(at place: CGPoint) -> Bool {
