@@ -21,6 +21,8 @@ final class MarkBook: ObservableObject {
     }
 
     subscript(photo: URL) -> PhotoMarks { store[photo.path] }
+    /// By the path without an ending.
+    var all: [String: PhotoMarks] { store.marks }
 
     /// One step to undo, however many photos it marks. False if the marks could not be kept.
     @discardableResult

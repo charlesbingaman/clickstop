@@ -36,6 +36,11 @@ final class ZoomState: ObservableObject {
         change()
     }
 
+    /// Moves the photos with a finger on something above them.
+    func drag(by travel: CGSize) {
+        if level != nil { views.allObjects.first { $0.window != nil }?.move(by: travel) }
+    }
+
     private func change() { views.allObjects.forEach { $0.arrange() } }
 }
 
@@ -168,7 +173,7 @@ final class PhotoCanvasView: NSView {
         return CGPoint(x: min(max((point.x - place.minX) / place.width, 0), 1), y: min(max((point.y - place.minY) / place.height, 0), 1))
     }
 
-    private func move(by travel: CGSize) {
+    fileprivate func move(by travel: CGSize) {
         let place = self.place
         guard place.width > 0, place.height > 0 else { return }
         // From where the photo really is, so that pushing against its edge does not have to be undone.

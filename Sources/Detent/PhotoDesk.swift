@@ -31,6 +31,8 @@ final class PhotoDesk: ObservableObject {
     var pause: Double? = 1 { didSet { if pause != oldValue { regroup() } } }
     /// Whether P, X and the digits also go to the next photo.
     var movesOn = false
+    /// Whether every pixel is wanted even while the whole photo shows, for close-ups.
+    var wantsDetail = false { didSet { if wantsDetail, !oldValue, let current { Task { await openFull(current) } } } }
     /// Whether the Mac looks for closed eyes and missed focus.
     var looksForProblems = false { didSet { if looksForProblems != oldValue { check() } } }
 
@@ -147,7 +149,11 @@ final class PhotoDesk: ObservableObject {
         let sharp = await loader.load(item, .screen)
         guard current?.id == item.id, !Task.isCancelled else { return }
         if let sharp { picture = sharp } else if picture == nil { onProblem("\(item.name) could not be opened. It may have been moved.") }
-        if zoom.isZoomed { await openFull(item) }
+        if zoom.isZoomed { return await openFull(item) }
+        guard wantsDetail else { return }
+        // Not while going past.
+        try? await Task.sleep(for: .milliseconds(120))
+        if !Task.isCancelled, current?.id == item.id { await openFull(item) }
     }
 
     private func openFull(_ item: CullItem) async {
@@ -241,11 +247,25 @@ final class PhotoDesk: ObservableObject {
         prepare()
     }
 
-    func compare(_ photos: [URL]) {
+    func compare(_ photos: some Sequence<URL>) {
         let chosen = photos.compactMap { places[$0] }.sorted().prefix(4).map { items[$0] }
         guard chosen.count > 1 else { return }
         compared = chosen
         if !chosen.contains(where: { $0.id == current?.id }) { show(chosen[0].id) } else { prepare() }
+    }
+
+    /// Adds a photo to those side by side, or takes it away.
+    func toggleCompared(_ photo: URL) {
+        guard photo != current?.id || isComparing else { return show(photo) }
+        var chosen = compared.isEmpty ? [current?.id].compactMap { $0 } : compared.map(\.id)
+        if let index = chosen.firstIndex(of: photo) { chosen.remove(at: index) } else { chosen.append(photo) }
+        if chosen.count > 1 {
+            // The newest choice counts if there are more than fit.
+            compare(chosen.suffix(4))
+        } else {
+            compared = []
+            chosen.first.map(show)
+        }
     }
 
     private func compare(around place: Int) {

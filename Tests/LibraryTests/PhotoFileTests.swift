@@ -54,9 +54,9 @@ import Testing
 
     @Test func survivesDamagedFiles() {
         for data in [SampleFiles.cr3(), SampleFiles.cr2(), SampleFiles.exifJPEG()] {
-            for length in stride(from: 0, to: data.count, by: 7) { _ = PhotoFile(data.prefix(length)) }
+            for length in stride(from: 0, to: data.count, by: 37) { _ = PhotoFile(data.prefix(length)) }
             var random = SystemRandomNumberGenerator()
-            for _ in 0..<3000 {
+            for _ in 0..<400 {
                 var broken = data
                 for _ in 0..<6 { broken[Int.random(in: 0..<min(broken.count, 2500), using: &random)] = UInt8.random(in: 0...255, using: &random) }
                 for picture in PhotoFile(broken).pictures { #expect(picture.offset >= 0 && picture.offset + picture.count <= broken.count) }

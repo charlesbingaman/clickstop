@@ -53,6 +53,7 @@ struct ScreenChoices: Codable, Equatable {
     var showsFocus = true
     var lines: [GuideLine] = []
     var markSets = MarkSet.standard
+    var cull = CullChoices()
     var dials = CameraSetting.standardDials
 
     init() {}
@@ -77,7 +78,8 @@ struct ScreenChoices: Codable, Equatable {
         lines = read(.lines, lines)
         dials = read(.dials, dials)
         let sets = read(.markSets, markSets)
-        if sets.count == 2, sets.allSatisfy({ $0.buttons.count == 4 }) { markSets = sets }
+        if !sets.isEmpty { markSets = Array(sets.prefix(MarkSet.most)) }
+        cull = read(.cull, cull)
     }
 }
 
@@ -95,6 +97,8 @@ final class ScreenSettings: ObservableObject {
     }
 
     @Published var isEditingLines = false
+    /// The marking button that is being set up on a photo.
+    @Published var editedMarkSet: Int?
     @Published var selectedLine: UUID?
     /// How large the live view is drawn, for angles.
     var pictureSize = CGSize(width: 900, height: 600)

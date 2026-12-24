@@ -21,24 +21,36 @@ public struct LightroomInbox: Sendable {
     }
 
     /// Passes on the marks of a photo that is in the catalog. Newer marks replace older ones still waiting.
-    public func mark(photo: URL, with marks: PhotoMarks, date: Date = Date()) throws {
-        guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
-        let pick = marks.flag.map { $0 == .pick ? 1 : -1 } ?? 0
-        let note = "photo=\(photo.path)\npick=\(pick)\nrating=\(marks.stars)\ncolor=\(marks.color?.rawValue ?? "none")\n"
-        // Stable from one launch to the next, unlike Swift's own hash.
-        let name = photo.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
-        let ending = "-marks-\(String(name, radix: 16)).job"
-        let older = jobs(in: folder).filter { $0.lastPathComponent.hasSuffix(ending) }
-        try write(note, ending: ending, date: date)
-        let newest = jobs(in: folder).filter { $0.lastPathComponent.hasSuffix(ending) }.map(\.lastPathComponent).max()
-        for job in older where job.lastPathComponent != newest { try? FileManager.default.removeItem(at: job) }
+    public func mark(photo: URL, with marks: PhotoMarks, date: Date = Date()) throws { try mark([photo: marks], date: date) }
+
+    /// Looks through the waiting notes once, however many photos there are.
+    public func mark(_ photos: [URL: PhotoMarks], date: Date = Date()) throws {
+        var waiting: [Substring: [URL]] = [:]
+        for job in jobs(in: folder) {
+            let name = job.lastPathComponent
+            if let start = name.range(of: "-marks-") { waiting[name[start.lowerBound...], default: []].append(job) }
+        }
+        for (photo, marks) in photos.sorted(by: { $0.key.path < $1.key.path }) {
+            guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
+            let pick = marks.flag.map { $0 == .pick ? 1 : -1 } ?? 0
+            let note = "photo=\(photo.path)\npick=\(pick)\nrating=\(marks.stars)\ncolor=\(marks.color?.rawValue ?? "none")\n"
+            // Stable from one launch to the next, unlike Swift's own hash.
+            let name = photo.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
+            let ending = "-marks-\(String(name, radix: 16)).job"
+            let all = try waiting[Substring(ending), default: []] + [write(note, ending: ending, date: date)]
+            let newest = all.map(\.lastPathComponent).max()
+            for job in all where job.lastPathComponent != newest { try? FileManager.default.removeItem(at: job) }
+        }
     }
 
-    private func write(_ note: String, ending: String, date: Date) throws {
+    @discardableResult
+    private func write(_ note: String, ending: String, date: Date) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // Names sort by time, so photos arrive in the order they were taken.
         let time = String(format: "%015.0f", date.timeIntervalSince1970 * 1000)
-        try Data(note.utf8).write(to: folder.appendingPathComponent(time + ending), options: .atomic)
+        let file = folder.appendingPathComponent(time + ending)
+        try Data(note.utf8).write(to: file, options: .atomic)
+        return file
     }
 
     public var waiting: Int { jobs(in: folder).count }

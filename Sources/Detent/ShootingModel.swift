@@ -3,19 +3,10 @@ import Cameras
 import CameraSimulator
 import ImageIO
 import Ingest
+import Library
 import LiveTools
 import Shoots
 import SwiftUI
-
-/// One press of the shutter: a RAW and its JPEG are the same photo.
-struct Photo: Identifiable {
-    let name: String
-    let folder: URL
-    var files: [URL]
-    var preview: CGImage?
-    var shoot: Shoot?
-    var id: URL { folder.appendingPathComponent(name) }
-}
 
 /// The live view as it comes in.
 @MainActor
@@ -55,12 +46,8 @@ final class ShootingModel: ObservableObject {
     }
     /// What the camera has said about itself.
     @Published private(set) var camera = CameraStatus()
-    /// Newest first.
-    @Published private(set) var photos: [Photo] = []
     /// The newest photo, large enough to lay over the live view.
     @Published private(set) var lastPhotoImage: CGImage?
-    @Published private(set) var reviewed: Photo?
-    @Published private(set) var reviewImage: CGImage?
     @Published private(set) var isZoomed = false
     static let zoomFactor = 5.0
     /// The middle of the magnified part, as fractions of the whole picture.
@@ -86,16 +73,16 @@ final class ShootingModel: ObservableObject {
 
     let shoots = ShootBook()
     let lightroom = LightroomLink()
-    let marks = MarkBook()
+    let marks: MarkBook
+    /// The photos of this shoot, newest first, and the one being looked at.
+    let desk: PhotoDesk
+    /// Every shoot on the Mac.
+    let library: LibraryModel
     let focus = FocusControl()
     let series = SeriesControl()
     let neutral = NeutralPicker()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
-    /// Which of the two sets of marking buttons is over the photo.
-    @Published private(set) var markSet: Int?
-    /// The photo being looked at and its neighbors, ready to show.
-    private var opened: [URL: CGImage] = [:]
 
     private let finder = CameraFinder()
     private var demo: SimulatedCamera?
@@ -132,16 +119,25 @@ final class ShootingModel: ObservableObject {
     /// The camera, for the parts of the app that talk to it themselves.
     var remote: (any RemoteCamera)? { isConnected ? session : nil }
 
+    init() {
+        let marks = MarkBook(), loader = PhotoLoader()
+        self.marks = marks
+        desk = PhotoDesk(marks: marks, loader: loader)
+        library = LibraryModel(shoots: shoots, marks: marks, loader: loader)
+    }
+
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
         focus.model = self
         lightroom.start()
+        connectPhotos()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
-        importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
+        importer.onOpen = { [weak self] _ in self?.restLiveViewIfHidden() }
         importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onCopied = { [weak self] shoot in
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
+            self?.library.imported(into: shoot.folder)
         }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, driver in
@@ -262,8 +258,11 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    /// The cable carries either live view or photos, so importing goes faster without it.
-    private func restLiveView(_ rests: Bool) {
+    /// The cable carries either live view or photos, so importing goes faster without it. Behind the library it would only
+    /// warm the camera up. New photos still come in.
+    private func restLiveViewIfHidden() {
+        let rests = importer.isOpen || library.isOpen
+        guard rests != isLiveViewResting else { return }
         isLiveViewResting = rests
         guard let session, isConnected else { return }
         if rests { isZoomed = false }
@@ -401,146 +400,86 @@ final class ShootingModel: ObservableObject {
 
     private func show(_ url: URL, in place: Place) async {
         // A RAW and its JPEG can be in different folders, but belong to one set.
-        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: ShootFiles.setFolder(of: url),
-                          files: [url], shoot: place.shoot)
+        let id = ShootFiles.setFolder(of: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent)
+        let known = desk.items.first { $0.id == id }?.record
+        let record = await Self.record(of: url, id: id, beside: known)
+        desk.add(CullItem(record), at: 0)
+        library.arrived(record)
         // The second half of a pair may arrive after the photo was marked.
-        if !marks[photo].isEmpty { sendMarks(of: photo) }
-        if let index = photos.firstIndex(where: { $0.id == photo.id }) {
-            photos[index].files.append(url)
-        } else {
-            photos.insert(photo, at: 0)
-        }
-        guard let data = await Self.read(url) else { return }
-        if let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
+        if !marks[id].isEmpty { sendMarks(of: [id]) }
+        if let data = await Self.read(url), let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
         // The RAW of a pair comes second and shows the same picture.
-        guard let index = photos.firstIndex(where: { $0.id == photo.id }), photos[index].preview == nil,
-              let large = await Self.decode(data, maxPixels: 1600) else { return }
+        guard known == nil, let large = await desk.loader.load(CullItem(record), .preview) else { return }
         lastPhotoImage = large
-        let small = await Self.shrink(large, to: 420)
-        if let index = photos.firstIndex(where: { $0.id == photo.id }) { photos[index].preview = small }
     }
 
     // MARK: Looking at photos
 
-    func review(_ photo: Photo) {
-        reviewed = photo
-        reviewImage = opened[photo.id] ?? photo.preview
-        Task {
-            guard let image = await open(photo) else {
-                if reviewed?.id == photo.id { problem = "\(photo.name) could not be opened. It may have been moved." }
-                return
+    /// The desks share one set of marks, and what is marked in one shows in the other.
+    private func connectPhotos() {
+        for desk in [desk, library.desk] {
+            desk.onProblem = { [weak self] in self?.problem = $0 }
+            desk.sendToLightroom = { [weak self] in self?.sendToLightroom($0.map(\.record)) }
+        }
+        library.onOpen = { [weak self] in self?.restLiveViewIfHidden() }
+        library.sendToLightroom = { [weak self] in self?.sendToLightroom($0) }
+        marks.onProblem = { [weak self] in self?.problem = "The mark is not saved. \($0.localizedDescription)" }
+        marks.onChange = { [weak self] in self?.sendMarks(of: $0) }
+        marks.onUndo = { [weak self] photos, name in
+            guard let self else { return }
+            (library.isOpen ? library.desk : desk).returnTo(photos, undid: name)
+        }
+    }
+
+    func toggleMarking(_ set: Int) { desk.toggleMarking(set) }
+    func closeReview() { desk.close() }
+
+    /// Only for shoots that go to Lightroom Classic anyway.
+    private func sendMarks(of photos: [URL]) {
+        var notes: [URL: PhotoMarks] = [:]
+        for photo in photos where shoot(of: photo)?.sendsToLightroom == true {
+            for file in files(of: photo) { notes[file] = marks[photo] }
+        }
+        if !notes.isEmpty { lightroom.mark(notes) }
+    }
+
+    /// Photos the photographer has chosen, from any shoot, with their marks.
+    private func sendToLightroom(_ photos: [PhotoRecord]) {
+        var notes: [URL: PhotoMarks] = [:]
+        do {
+            for photo in photos {
+                let target = shoot(of: photo.id) ?? library.shoot(for: photo.id)
+                for file in photo.files {
+                    try lightroom.send(file, to: target)
+                    if !marks[photo.id].isEmpty { notes[file] = marks[photo.id] }
+                }
             }
-            guard reviewed?.id == photo.id else { return }
-            reviewImage = image
-            // The next key press should not have to wait.
-            let nearby = [1, -1].compactMap { neighbor(of: photo, $0) }
-            opened = opened.filter { id, _ in id == photo.id || nearby.contains { $0.id == id } }
-            for photo in nearby { _ = await open(photo) }
-        }
-    }
-
-    private func open(_ photo: Photo) async -> CGImage? {
-        if let ready = opened[photo.id] { return ready }
-        // The JPEG of a pair opens faster than the RAW.
-        let file = photo.files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? photo.files[0]
-        guard let data = await Self.read(file), let image = await Self.decode(data, maxPixels: 3000) else { return nil }
-        opened[photo.id] = image
-        return image
-    }
-
-    private func neighbor(of photo: Photo, _ offset: Int) -> Photo? {
-        guard let index = photos.firstIndex(where: { $0.id == photo.id }), photos.indices.contains(index + offset) else { return nil }
-        return photos[index + offset]
-    }
-
-    /// Moves along the filmstrip in the order it is shown.
-    func reviewNext(_ offset: Int) {
-        if let photo = reviewed.flatMap({ neighbor(of: $0, offset) }) { review(photo) }
-    }
-
-    func closeReview() {
-        reviewed = nil
-        reviewImage = nil
-        markSet = nil
-        opened.removeAll()
-    }
-
-    /// Puts four marking buttons over the photo, or takes them away again.
-    /// Gives the photo on screen exactly these marks, from the menu bar.
-    func mark(_ change: (inout PhotoMarks) -> Void) {
-        guard let photo = reviewed else { return }
-        var new = marks[photo]
-        change(&new)
-        save(new, for: photo)
-    }
-
-    func toggleMarking(_ set: Int) {
-        if markSet == set { return markSet = nil }
-        guard let photo = reviewed ?? photos.first else { return }
-        markSet = set
-        if reviewed == nil { review(photo) }
-    }
-
-    func press(_ button: MarkButton) {
-        guard let photo = reviewed else { return }
-        switch button.kind {
-        case .next: return reviewNext(1)
-        case .previous: return reviewNext(-1)
-        default: break
-        }
-        save(button.apply(to: marks[photo]), for: photo)
-        if button.movesOn { reviewNext(1) }
-    }
-
-    private func save(_ new: PhotoMarks, for photo: Photo) {
-        do {
-            try marks.set(new, for: photo)
         } catch {
-            problem = "The mark is not saved. \(error.localizedDescription)"
+            problem = "The photos were not sent to Lightroom. \(error.localizedDescription)"
         }
-        sendMarks(of: photos.first { $0.id == photo.id } ?? photo)
+        if !notes.isEmpty { lightroom.mark(notes) }
     }
 
-    private func sendMarks(of photo: Photo) {
-        guard photo.shoot?.sendsToLightroom == true else { return }
-        do {
-            for file in photo.files { try lightroom.mark(file, with: marks[photo]) }
-        } catch {
-            problem = "The marks of \(photo.name) were not sent to Lightroom. \(error.localizedDescription)"
-        }
+    private func shoot(of photo: URL) -> Shoot? { shoots.recent.first { photo.path.hasPrefix($0.folder.path + "/") } }
+
+    private func files(of photo: URL) -> [URL] {
+        (desk.items.first { $0.id == photo }?.record ?? library.record(photo))?.files ?? []
     }
 
     /// Shows the photos a shoot already has, so that marking can go on another time.
     private func loadPhotos(of shoot: Shoot) {
         Task {
-            let found = await Self.files(of: shoot)
+            let found = await library.photos(in: shoot.folder)
             guard shoots.current?.folder == shoot.folder else { return }
-            let known = Set(photos.map(\.id))
-            photos += found.map { files in
-                Photo(name: files[0].deletingPathExtension().lastPathComponent, folder: ShootFiles.setFolder(of: files[0]),
-                      files: files, shoot: shoot)
-            }.filter { !known.contains($0.id) }
+            // Photos that arrived in the meantime are newer.
+            let known = Set(found.map(\.id))
+            desk.fill(desk.items.filter { !known.contains($0.id) && $0.id.path.hasPrefix(shoot.folder.path + "/") } + found.reversed().map { CullItem($0) })
         }
     }
 
-    /// Small pictures are made when they come into view, and dropped again in a long shoot.
-    func loadPreview(of photo: Photo) async {
-        guard photo.preview == nil,
-              let file = photo.files.first(where: { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) }) ?? photo.files.first,
-              let data = await Self.read(file), !Task.isCancelled,
-              let large = await Self.decode(data, maxPixels: 420),
-              let index = photos.firstIndex(where: { $0.id == photo.id }), photos[index].preview == nil else { return }
-        photos[index].preview = large
-    }
-
-    func dropPreview(of photo: Photo) {
-        guard photos.count > 300, let index = photos.firstIndex(where: { $0.id == photo.id }) else { return }
-        photos[index].preview = nil
-    }
-
     func showFolder() {
-        if let newest = photos.first {
-            NSWorkspace.shared.activateFileViewerSelecting(newest.files)
+        if let photo = desk.current ?? desk.items.first {
+            NSWorkspace.shared.activateFileViewerSelecting(photo.record.files)
         } else {
             let folder = shoots.current?.setFolder ?? shoots.root
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -554,8 +493,8 @@ final class ShootingModel: ObservableObject {
 
     func startShoot(_ shoot: Shoot) {
         if shoot.folder != shoots.current?.folder {
-            closeReview()
-            photos.removeAll()
+            desk.close()
+            desk.fill([])
             lastPhotoImage = nil
             loadPhotos(of: shoot)
         }
@@ -785,6 +724,8 @@ final class ShootingModel: ObservableObject {
         let session = self.session
         await importer.finish()
         cancelWork()
+        marks.tidy()
+        await lightroom.finish()
         await session?.close()
         finder.closeCamera()
     }
@@ -876,10 +817,21 @@ final class ShootingModel: ObservableObject {
         session = nil
     }
 
-    nonisolated private static func files(of shoot: Shoot) async -> [[URL]] { ShootFiles.photos(in: shoot) }
-
     nonisolated private static func read(_ url: URL) async -> Data? {
         try? Data(contentsOf: url, options: .mappedIfSafe)
+    }
+
+    /// Reads what the camera wrote about a photo that has just arrived.
+    nonisolated private static func record(of file: URL, id: URL, beside known: PhotoRecord?) async -> PhotoRecord {
+        let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        var record = known ?? PhotoRecord(id: id, files: [], size: 0, modified: values?.contentModificationDate ?? Date())
+        if !record.files.contains(file) {
+            record.files.append(file)
+            record.size += values?.fileSize ?? 0
+        }
+        // A RAW says more than its JPEG.
+        if record.facts == nil || PhotoKinds.isRaw(file) { record.facts = PhotoFile(file)?.facts ?? record.facts }
+        return record
     }
 
     /// Unpacks a live view picture and draws the assistants into it.
@@ -897,35 +849,11 @@ final class ShootingModel: ObservableObject {
         return context.makeImage().map { ($0, histogram, patch) }
     }
 
-    nonisolated private static func shrink(_ image: CGImage, to size: Int) async -> CGImage? {
-        let scale = min(1, Double(size) / Double(max(image.width, image.height)))
-        let width = max(1, Int(Double(image.width) * scale)), height = max(1, Int(Double(image.height) * scale))
-        guard let context = canvas(width: width, height: height, space: image.colorSpace) else { return nil }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return context.makeImage()
-    }
-
     /// Red, green, blue and an unused byte. Falls back to sRGB for a grayscale or unknown picture.
     nonisolated private static func canvas(width: Int, height: Int, space: CGColorSpace?) -> CGContext? {
         let color = space.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
         return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                          space: color, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-    }
-
-    nonisolated private static func decode(_ data: Data, maxPixels: Int) async -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        func thumbnail(_ creation: CFString) -> CGImage? {
-            CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                creation: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-            ] as CFDictionary)
-        }
-        // The camera's own thumbnail is quick, but can be tiny with black bars.
-        if let ready = thumbnail(kCGImageSourceCreateThumbnailFromImageIfAbsent),
-           max(ready.width, ready.height) >= maxPixels { return ready }
-        return thumbnail(kCGImageSourceCreateThumbnailFromImageAlways)
     }
 }
 

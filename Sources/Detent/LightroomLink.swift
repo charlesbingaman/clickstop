@@ -21,6 +21,8 @@ final class LightroomLink: ObservableObject {
 
     private let inbox = LightroomInbox(folder: support.appendingPathComponent("Detent/Lightroom", isDirectory: true))
     private var watch: Task<Void, Never>?
+    private var marksToSend: [URL: PhotoMarks] = [:]
+    private var marking: Task<Void, Never>?
 
     init() { refresh() }
 
@@ -64,9 +66,29 @@ final class LightroomLink: ObservableObject {
         refresh()
     }
 
-    func mark(_ photo: URL, with marks: PhotoMarks) throws {
-        try inbox.mark(photo: photo, with: marks)
-        refresh()
+    /// Marks can come faster than files are written, so this happens in the background. Only the newest marks of a photo count.
+    func mark(_ photos: [URL: PhotoMarks]) {
+        marksToSend.merge(photos) { $1 }
+        guard marking == nil else { return }
+        marking = Task {
+            while !marksToSend.isEmpty {
+                let batch = marksToSend
+                marksToSend = [:]
+                if let error = await Self.write(batch, to: inbox) {
+                    problem = "The marks were not sent to Lightroom. \(error.localizedDescription)"
+                }
+            }
+            marking = nil
+            refresh()
+        }
+    }
+
+    /// Call before the app quits.
+    func finish() async { await marking?.value }
+
+    nonisolated private static func write(_ marks: [URL: PhotoMarks], to inbox: LightroomInbox) async -> (any Error)? {
+        do { try inbox.mark(marks) } catch { return error }
+        return nil
     }
 
     func retryFailed() {

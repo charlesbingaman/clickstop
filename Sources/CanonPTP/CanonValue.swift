@@ -157,8 +157,8 @@ struct ImageQuality: Equatable {
     }
 
     init(code: UInt32) {
-        files = [code & 0xFFFF, code >> 16].filter { $0 & 0x8000 != 0 }.map {
-            File(isRaw: $0 & 0x4000 != 0, size: $0 >> 4 & 0x3F, compression: $0 & 0xF)
+        files = [code & 0xFFFF, code >> 16].filter { (part: UInt32) -> Bool in part & 0x8000 != 0 }.map { (part: UInt32) -> File in
+            File(isRaw: part & 0x4000 != 0, size: part >> 4 & 0x3F, compression: part & 0xF)
         }
     }
 
