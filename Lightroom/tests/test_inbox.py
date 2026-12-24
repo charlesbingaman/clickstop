@@ -40,6 +40,7 @@ function catalog:addPhoto(path, other, position)
   assert(not world.photos[path], 'already there')
   world.photos[path] = { path = path, other = other and other.path, position = position, marks = {},
     setRawMetadata = function(self, key, value) assert(world.inWrite); self.marks[key] = value end,
+    applyDevelopPreset = function(self, preset) assert(world.inWrite); self.presets = (self.presets or '') .. preset.name end,
     keywords = {}, addKeyword = function(self, word) assert(world.inWrite); self.keywords[#self.keywords + 1] = word.name end }
   return world.photos[path]
 end
@@ -61,8 +62,16 @@ function catalog:createCollection(name, parent)
   parent.children[#parent.children + 1] = c
   return c
 end
+local function preset(id, name)
+  return { name = name, getName = function() return name end, getUuid = function() return id end }
+end
+local presets = { preset('u-1', 'Soft\\tskin'), preset('u-2', 'Punch') }
 local modules = {
-  LrApplication = { activeCatalog = function() return catalog end },
+  LrApplication = { activeCatalog = function() return catalog end,
+    developPresetByUuid = function(id) for _, p in ipairs(presets) do if p:getUuid() == id then return p end end end,
+    developPresetFolders = function()
+      return { { getName = function() return 'Studio' end, getDevelopPresets = function() return presets end } }
+    end },
   LrDate = { currentTime = function() return world.clock end },
   LrPathUtils = { getStandardFilePath = function() return home end, leafName = fs.leaf, extension = fs.extension },
   LrFileUtils = { files = function(path)
@@ -176,6 +185,22 @@ try:
         "creator": "C", "copyright": "© C = 2026", "copyrightState": "copyrighted", "caption": "Pears"}
     assert list(world.photos[jpeg].keywords.values()) == ["fruit", "still life"]
 
+    # A preset is applied once, when the photo is added, and a preset that is gone does not stop the photo.
+    def styled(order, name, preset):
+        photo = note(order, name)
+        path = inbox / f"{order:03}.job"
+        path.write_text(path.read_text() + f"preset={preset}\n")
+        return photo
+
+    fresh = styled(12, "b_0001.CR3", "u-2")
+    plugin.work(always)
+    assert world.photos[fresh].presets == "Punch"
+    styled(13, "b_0001.CR3", "u-1"), styled(14, "a_0001.JPG", "u-1")
+    lost = styled(15, "b_0002.CR3", "u-9")
+    plugin.work(always)
+    assert jobs() == ["004.job"] and world.photos[fresh].presets == "Punch" and world.photos[jpeg].presets is None
+    assert world.photos[lost] is not None and world.photos[lost].presets is None
+
     # The loop shows it is alive, and ends when another run or Stop.lua takes the file over.
     names = []
 
@@ -185,7 +210,10 @@ try:
             plugin.stop()
 
     world.onSleep = on_sleep
+    assert not (inbox / "presets.txt").exists()
     plugin.run()
+    assert (inbox / "presets.txt").read_text() == "u-1\tStudio\tSoft skin\nu-2\tStudio\tPunch\n"
+    assert not (inbox / "presets.wanted").exists()
     assert world.sleeps == 20 and len(set(names)) == 1
     assert (inbox / "plugin.txt").read_text() == "stopped"
     print("The Lightroom plug-in works with the stand-in.")

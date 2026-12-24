@@ -13,8 +13,12 @@ local home = LrPathUtils.getStandardFilePath('home')
 local folder = home .. '/Library/Application Support/Detent/Lightroom'
 local failedFolder = folder .. '/failed'
 local signOfLife = folder .. '/plugin.txt'
+local presetList = folder .. '/presets.txt'
+local presetsWanted = folder .. '/presets.wanted'
 local maxAttempts = 3
 local attempts = {}
+-- Photos that this run has added and that still wait for their preset.
+local isNew = {}
 
 local function read(path)
 	local file = io.open(path, 'r')
@@ -108,8 +112,17 @@ local function add(catalog, job)
 				photo = catalog:addPhoto(job.photo)
 			end
 		end)
+		isNew[job.photo] = photo ~= nil
 	end
 	if not photo then error('Lightroom did not add the photo.') end
+	-- Only once, right after a photo is added, so that later work on it is never undone.
+	if job.preset and isNew[job.photo] then
+		local preset = LrApplication.developPresetByUuid(job.preset)
+		if preset then
+			change(catalog, 'Preset from Detent', function() photo:applyDevelopPreset(preset) end)
+		end
+	end
+	isNew[job.photo] = nil
 	local target = collection(catalog, job)
 	change(catalog, 'Add to Detent set', function() target:addPhotos({ photo }) end)
 	describe(catalog, photo, job)
@@ -133,6 +146,18 @@ local function giveUp(path, reason)
 	LrFileUtils.move(path, target)
 	write(target .. '.txt', tostring(reason))
 	attempts[path] = nil
+end
+
+-- Writes the develop presets down for Detent. Long lists take Lightroom a few seconds, so only when asked.
+function Inbox.listPresets()
+	local lines = {}
+	local function clean(text) return (string.gsub(tostring(text), '[%c]', ' ')) end
+	for _, group in ipairs(LrApplication.developPresetFolders()) do
+		for _, preset in ipairs(group:getDevelopPresets()) do
+			lines[#lines + 1] = clean(preset:getUuid()) .. '\t' .. clean(group:getName()) .. '\t' .. clean(preset:getName()) .. '\n'
+		end
+	end
+	write(presetList, table.concat(lines))
 end
 
 function Inbox.work(isStillMine)
@@ -178,8 +203,13 @@ function Inbox.run()
 		end
 		return true
 	end
+	if not LrFileUtils.exists(presetList) then write(presetsWanted, '') end
 	while isMine() do
 		LrTasks.pcall(Inbox.work, isMine)
+		if LrFileUtils.exists(presetsWanted) then
+			LrFileUtils.delete(presetsWanted)
+			LrTasks.pcall(Inbox.listPresets)
+		end
 		LrTasks.sleep(0.5)
 	end
 end

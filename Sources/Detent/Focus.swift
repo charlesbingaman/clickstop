@@ -48,7 +48,7 @@ final class FocusControl: ObservableObject {
         target = (place, .working)
         aim = Task {
             do {
-                let result = try await camera.focus(at: place)
+                let result = try await camera.focus(at: model.turn.sent(place))
                 guard !Task.isCancelled else { return }
                 target = (place, result == .notFocused ? .failed : .focused)
             } catch {

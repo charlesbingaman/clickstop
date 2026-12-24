@@ -116,6 +116,10 @@ struct AppMenus: Commands {
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
+        Button("Turn Live View Left", systemImage: "rotate.left") { settings.choices.turn = settings.choices.turn.turned(by: -90) }
+            .keyboardShortcut("l").disabled(library.isOpen || importer.isOpen)
+        Button("Turn Live View Right", systemImage: "rotate.right") { settings.choices.turn = settings.choices.turn.turned(by: 90) }
+            .keyboardShortcut("r").disabled(library.isOpen || importer.isOpen)
         Picker("Overlay Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
         }
@@ -332,6 +336,7 @@ struct ShortcutList: View {
                 row("All assistants", "T")
                 row("Zoom in to check focus", "Z")
                 ForEach(settings.exposureTools + settings.framingTools) { row($0.name, $0.key) }
+                row("Turn left or right", "⌘L", "⌘R")
                 row("Your own lines", "L")
                 row("Focus controls", "K")
                 row("Focus nearer or farther", ",", ".")

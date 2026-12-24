@@ -553,6 +553,7 @@ private struct ImportPlan: View {
             Section("Options") {
                 if importer.movies > 0 { Toggle("Include \(count(importer.movies, "movie"))", isOn: $importer.includesMovies) }
                 Toggle("Send to Lightroom Classic", isOn: $importer.options.sendsToLightroom).disabled(!lightroom.isInstalled)
+                if importer.options.sendsToLightroom { PresetPicker(preset: $importer.options.preset, lightroom: lightroom) }
                 Toggle("Keep RAW and JPEG in separate folders", isOn: $importer.options.separatesRaw)
                 if importer.source?.kind == .card { Toggle("Eject the card when everything is copied", isOn: $importer.ejects) }
             }
