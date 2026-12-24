@@ -122,8 +122,11 @@ struct LiveScopePanel: View {
     @ObservedObject var settings: ScreenSettings
     /// How large the live view's panel is.
     let room: CGSize
+    /// The room beside an upright picture.
+    let margin: CGFloat?
 
     static let space = "viewer"
+    static let least: CGFloat = 190, standard: CGFloat = 284
     @GestureState private var travel = CGSize.zero
 
     var body: some View {
@@ -154,17 +157,20 @@ struct LiveScopePanel: View {
                   isMirrored: settings.choices.isMirrored, isWhole: !model.isZoomed) { settings.choices.showsScopeDetails = false }
     }
 
+    /// As wide as fits beside an upright picture with a little air, but never too narrow to read.
+    static func width(beside margin: CGFloat?) -> CGFloat { margin.map { min(max($0 - 28, least), standard) } ?? standard }
+
     private var small: some View {
-        let warnings = settings.warnings(isPhoto: false)
+        let warnings = settings.warnings(isPhoto: false), width = Self.width(beside: margin), isNarrow = width < 250
         return VStack(spacing: 8) {
             ScopeChart(feed: model.live.chart, settings: settings, warnings: warnings, isMirrored: settings.choices.isMirrored, isWhole: !model.isZoomed) {
                 settings.choices.showsScopeDetails = true
             }
             .frame(height: 132)
-            HStack(spacing: 6) {
+            HStack(spacing: isNarrow ? 3 : 6) {
                 ScopeWarningButton(feed: model.live.numbers, warnings: warnings, isHighlights: false, isSmall: true)
                 Spacer(minLength: 0)
-                ScopeMenu(settings: settings, hasName: true)
+                ScopeMenu(settings: settings, hasName: !isNarrow)
                 Spacer(minLength: 0)
                 ScopeWarningButton(feed: model.live.numbers, warnings: warnings, isHighlights: true, isSmall: true)
                 Button { settings.choices.showsScopeDetails = true } label: {
@@ -176,7 +182,7 @@ struct LiveScopePanel: View {
             }
         }
         .padding(10)
-        .frame(width: 284)
+        .frame(width: width)
     }
 
     private var source: String {
@@ -256,6 +262,8 @@ struct ScopeCard: View {
     var isWhole = true
     var shrink: (() -> Void)?
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         let warnings = settings.warnings(isPhoto: isPhoto)
         let chart = ScopeChart(feed: chart, settings: settings, warnings: warnings, isMirrored: isMirrored, isWhole: isWhole)
@@ -278,7 +286,8 @@ struct ScopeCard: View {
                     HStack(spacing: 6) {
                         Picker("View", selection: $settings.choices.scopes.kind) {
                             ForEach(ScopeKind.allCases, id: \.self) { kind in
-                                Image(systemName: kind.symbol).accessibilityLabel(kind.rawValue).help(kind.rawValue).tag(kind)
+                                // The control does not hand the look on to its symbols, so they get the color itself.
+                                Image(systemName: kind.symbol).foregroundStyle(looked[.ink]).accessibilityLabel(kind.rawValue).help(kind.rawValue).tag(kind)
                             }
                         }
                         .pickerStyle(.segmented).labelsHidden()
@@ -296,7 +305,11 @@ struct ScopeCard: View {
                     }
                     chart.aspectRatio(1.5, contentMode: .fit)
                     // In a narrow column the same, smaller.
-                    ViewThatFits(in: .horizontal) { warningRow(warnings); warningRow(warnings).font(Theme.text(11)).controlSize(.small) }
+                    ViewThatFits(in: .horizontal) {
+                        warningRow(warnings)
+                        warningRow(warnings).font(Theme.text(11)).controlSize(.small)
+                        warningRow(warnings).font(Theme.text(10)).controlSize(.mini)
+                    }
                     if size == .full { ScopeNumbers(feed: numbers, limits: warnings.limits.wrappedValue) }
                     if let pointed { ColorLine(pointed: pointed) }
                     if size == .full { PointRows(feed: numbers, settings: settings, isWhole: isWhole) }
@@ -478,17 +491,12 @@ private struct PointRows: View {
         let patches = feed.reading.flatMap { $0.patches.count == points.count ? $0.patches : nil }
         VStack(alignment: .leading, spacing: 8) {
             if !points.isEmpty {
-                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 5) {
-                    GridRow {
-                        Text("Point").gridCellColumns(2)
-                        Text("Light"); Text("Stops"); Text("RGB")
-                        Text(points.count > 1 ? "To \(points[0].letter)" : "")
-                        Text("")
-                    }
-                    .font(Theme.text(11)).foregroundStyle(Theme.soft)
-                    ForEach(Array(points.enumerated()), id: \.element.id) { index, point in row(point, patches?[index], index == 0 ? nil : patches?[0]) }
+                // At its own width, because a grid would cut the longest column short even with room to spare. Smaller only in a narrow column.
+                ViewThatFits(in: .horizontal) {
+                    table(points, patches, 12).fixedSize(horizontal: true, vertical: false)
+                    table(points, patches, 11).fixedSize(horizontal: true, vertical: false)
+                    table(points, patches, 11)
                 }
-                .font(Theme.text(12)).monospacedDigit().lineLimit(1)
             }
             if settings.isPlacingPoint {
                 HStack {
@@ -504,6 +512,20 @@ private struct PointRows: View {
                           : "Zoom out first. Points belong to the whole picture.")
             }
         }
+    }
+
+    private func table(_ points: [MeterPoint], _ patches: [Patch]?, _ size: CGFloat) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: size == 12 ? 8 : 5, verticalSpacing: 5) {
+            GridRow {
+                Text("Point").gridCellColumns(2)
+                Text("Light"); Text("Stops"); Text("RGB")
+                Text(points.count > 1 ? "To \(points[0].letter)" : "")
+                Text("")
+            }
+            .font(Theme.text(11)).foregroundStyle(Theme.soft)
+            ForEach(Array(points.enumerated()), id: \.element.id) { index, point in row(point, patches?[index], index == 0 ? nil : patches?[0]) }
+        }
+        .font(Theme.text(size)).monospacedDigit().lineLimit(1)
     }
 
     private func row(_ point: MeterPoint, _ patch: Patch?, _ first: Patch?) -> some View {

@@ -108,13 +108,29 @@ public struct FocusFrame: Sendable, Equatable {
     }
 }
 
+/// How the camera is held, in degrees from -180 to 180.
+public struct CameraLevel: Sendable, Equatable {
+    /// How far it is turned around its lens, counterclockwise for someone behind it. Zero with the hot shoe on top.
+    public let roll: Double
+    /// How far the lens points above or below the horizon.
+    public let pitch: Double
+
+    public init(roll: Double, pitch: Double) {
+        self.roll = roll
+        self.pitch = pitch
+    }
+}
+
 public struct LiveFrame: Sendable, Equatable {
     public let jpeg: Data
     public let focus: [FocusFrame]
+    /// Nil if the camera did not say.
+    public let level: CameraLevel?
 
-    public init(jpeg: Data, focus: [FocusFrame] = []) {
+    public init(jpeg: Data, focus: [FocusFrame] = [], level: CameraLevel? = nil) {
         self.jpeg = jpeg
         self.focus = focus
+        self.level = level
     }
 }
 

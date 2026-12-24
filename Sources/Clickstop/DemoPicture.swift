@@ -5,6 +5,7 @@ import CoreImage
 import Foundation
 import ImageIO
 import Ingest
+import LiveTools
 
 /// A moving test picture for running without a camera.
 enum DemoPicture {
@@ -68,6 +69,21 @@ enum DemoPicture {
     }()
     private static let painter = CIContext()
 
+    /// How the simulated camera is held, as the turn that makes its picture upright: `--demo-vertical` with the grip on top, and
+    /// `--demo-turning` another way every eight seconds.
+    static func held(after time: Duration) -> LiveTurn {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--demo-vertical") { return .right }
+        return arguments.contains("--demo-turning") ? [LiveTurn.none, .right, .none, .left][Int(time / .seconds(8)) % 4] : .none
+    }
+
+    /// What a camera that is held vertically sees of a scene: an upright part of it, lying on its side.
+    static func lying(_ scene: CIImage, _ turn: LiveTurn) -> CIImage {
+        guard turn.isSideways else { return scene }
+        let all = scene.extent, width = min(all.width, all.height * 2 / 3), height = min(all.height, all.width * 1.5)
+        return scene.cropped(to: all.insetBy(dx: (all.width - width) / 2, dy: (all.height - height) / 2)).oriented(turn == .right ? .left : .right)
+    }
+
     /// A photo as the live view shows it: filling the camera's 3:2 picture, in the light and zoom that are set.
     static func view(of scene: CIImage, width: Int, look: Look) -> Data {
         let size = CGSize(width: width, height: width * 2 / 3)
@@ -89,12 +105,13 @@ enum DemoPicture {
         return painter.jpegRepresentation(of: picture.cropped(to: CGRect(origin: .zero, size: size)), colorSpace: space) ?? Data()
     }
 
-    static func jpeg(width: Int, phase: Double, look: Look = Look()) -> Data {
+    /// - Parameter turn: what makes the picture upright.
+    static func jpeg(width: Int, phase: Double, look: Look = Look(), turn: LiveTurn = .none) -> Data {
         let height = width * 2 / 3
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return Data() }
-        let w = Double(width), h = Double(height)
+        var w = Double(width), h = Double(height)
         func color(_ red: Double, _ green: Double, _ blue: Double) -> CGColor {
             let light = pow(2, look.exposure / 2.2), warm = pow(2, look.warmth / 2.2)
             return CGColor(red: min(red * light * warm, 1), green: min(green * light, 1), blue: min(blue * light / warm, 1), alpha: 1)
@@ -105,6 +122,10 @@ enum DemoPicture {
         // The camera counts from the top, this canvas from the bottom.
         context.scaleBy(x: look.zoom, y: look.zoom)
         if look.zoom > 1 { context.translateBy(x: -look.corner.x * w, y: -(1 - look.corner.y - 1 / look.zoom) * h) }
+        if turn.isSideways {
+            context.concatenate(turn == .right ? CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: w, ty: 0) : CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: h))
+            swap(&w, &h)
+        }
         func disc(_ middle: CGPoint, _ size: Double, _ fill: CGColor) {
             let soft = max(look.blur * h, 0.5), radius = size / 2
             let clear = fill.copy(alpha: 0)!

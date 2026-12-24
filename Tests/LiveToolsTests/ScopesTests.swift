@@ -30,6 +30,38 @@ import Testing
         (0..<image.height).filter { image.bytes[($0 * image.width + column) * 4 + 3] > 0 }.map { image.height - 1 - $0 }
     }
 
+    // MARK: Letters of the points
+
+    /// Up to four points of nearly the same color, with a different cluster each time.
+    @Test func lettersOfClosePointsStayApart() {
+        let room = CGRect(x: 0, y: 0, width: 190, height: 190)
+        var seed: UInt64 = 7
+        func next(_ most: Double) -> Double {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return (Double(seed >> 33) / Double(1 << 31) * 2 - 1) * most
+        }
+        for spread in [0.0, 2, 5, 8, 12, 24] {
+            for round in 0..<300 {
+                let middle = CGPoint(x: 95 + next(60), y: 95 + next(60))
+                let rings = (0..<(2 + round % 3)).map { _ in CGPoint(x: middle.x + next(spread), y: middle.y + next(spread)) }
+                let letters = PointLetters.places(of: rings, in: room).map { PointLetters.box($0, PointLetters.letter) }
+                for (index, letter) in letters.enumerated() {
+                    #expect(room.contains(letter))
+                    #expect(letters[..<index].allSatisfy { PointLetters.shared($0, letter) == 0 })
+                    #expect(rings.allSatisfy { PointLetters.shared(PointLetters.box($0, PointLetters.ring), letter) == 0 })
+                }
+            }
+        }
+    }
+
+    @Test func letterStaysInsideTheChart() {
+        let room = CGRect(x: 0, y: 0, width: 190, height: 190)
+        #expect(PointLetters.places(of: [CGPoint(x: 50, y: 50)], in: room) == [CGPoint(x: 60.5, y: 44)])
+        for corner in [CGPoint(x: 0, y: 0), CGPoint(x: 190, y: 0), CGPoint(x: 0, y: 190), CGPoint(x: 190, y: 190)] {
+            #expect(room.contains(PointLetters.box(PointLetters.places(of: [corner], in: room)[0], PointLetters.letter)))
+        }
+    }
+
     // MARK: Waveform and parade
 
     @Test func waveformShowsLevelsFromLeftToRight() throws {

@@ -79,7 +79,7 @@ public enum MainUse: String, CaseIterable, Codable, Sendable, Identifiable {
     private static let foodPage = Article("food", "Food", "fork.knife", "An overhead camera, a dish that will not wait, and light that has to stay warm without tipping over.",
                                           step: "rotate", words: "overhead top down flat lay recipe restaurant drinks tabletop", """
         ## Before the dish arrives
-        1. **Camera above the table?** {rotateLeft} and {rotateRight} rotate the live view until it is the way you stand. The photos are not changed.
+        1. **Camera above the table?** {rotateLeft} and {rotateRight} rotate the live view until it is the way you stand, and it [stays like that](vertical). The photos are not changed.
         2. Set light and exposure with a stand-in plate, and take the white balance [from something gray](color).
         3. Lay the **layout or the last photo** over the live view with {pictureOverlay}. Scroll over the picture to fade it, and move plates until they fit.
         4. Drinks, steam or a pour? Set **Drive** to continuous and hold {takePhoto} for a burst.
