@@ -274,6 +274,37 @@ import Testing
         #expect(importer.chosenCount == 4 && importer.forgotten.isEmpty)
     }
 
+    @Test func photosLeftOutInAShootThatWasNotChosenAreNotForgotten() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8) + Self.photos(4, from: 14.5, first: 4)))
+        let morning = importer.shoots[0]
+        // One photo alone leaves the others out, and then the whole shoot is not wanted after all.
+        importer.toggle(morning)
+        importer.toggle(morning.shots[0])
+        importer.toggle(morning)
+        importer.cull.marks.set([importer.cull.address(of: morning.shots[2]): PhotoMarks(flag: .reject)], name: "Reject")
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(importer.uncopiedCount == 3 && importer.summary?.leftOut == [] && importer.remaining == morning.shots)
+        #expect(importer.forgotten == Array(morning.shots[0...1]))
+        importer.chooseForgotten()
+        #expect(importer.chosenCount == 2 && importer.forgotten.isEmpty)
+    }
+
+    @Test func moviesThatAreTurnedOffStillCountAsNotCopied() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let movie = SimulatedCamera.StoredFile(name: "MVI_0003.MP4", taken: Self.midnight + 8 * 3600 + 300, data: Data(repeating: 3, count: 3000))
+        let (importer, _) = try await importer(camera(Self.photos(2, from: 8) + [movie]))
+        importer.toggle(importer.shoots[0].shots[2])
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        // The choice is kept for all, so it is changed back before another test has its turn.
+        importer.includesMovies = false
+        #expect(importer.shoots[0].shots.count == 2 && importer.allCount == 3 && importer.uncopiedCount == 1)
+        importer.includesMovies = true
+        #expect(importer.allCount == 3 && importer.uncopiedCount == 1)
+    }
+
     @Test func onePhotoOfAShootThatIsNotChosenComesAlone() async throws {
         let (importer, _) = try await importer(camera(Self.photos(5, from: 8)))
         let shoot = importer.shoots[0]

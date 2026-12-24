@@ -151,6 +151,8 @@ final class ImportModel: ObservableObject {
     /// Everything on the card, and the part of it that is offered.
     private var files: [CardFile] = []
     private var shots: [CardShot] = []
+    /// Movies that are not offered, because movies are turned off.
+    private var hidden: [CardShot] = []
     private var kept: [String: (choices: Choices, shots: [CardShot])] = [:]
     /// The source whose import was cut off and goes on by itself when it is back.
     private var interrupted: String?
@@ -282,7 +284,7 @@ final class ImportModel: ObservableObject {
         reading?.cancel()
         keep()
         source = sources.first { $0.id == id }
-        (files, shots, thumbnails, choices) = ([], [], [:], Choices())
+        (files, shots, hidden, thumbnails, choices) = ([], [], [], [:], Choices())
         undo?.removeAllActions(withTarget: self)
         phase = .noSource
         log = CopyLog(file: source?.isDemo == true ? demoLogFile : Self.logFile)
@@ -350,6 +352,7 @@ final class ImportModel: ObservableObject {
     /// Pairs the files and groups them again.
     private func list() {
         shots = CardShot.shots(from: includesMovies ? files : files.filter { !$0.isMovie })
+        hidden = includesMovies ? [] : CardShot.shots(from: files.filter(\.isMovie))
         if files.isEmpty { movies = 0 }
         findCopied()
         regroup()
@@ -424,7 +427,7 @@ final class ImportModel: ObservableObject {
     }
 
     private func findCopied() {
-        copied = Set(shots.flatMap(\.files).filter { log.status(of: $0) != .new }.map(\.id))
+        copied = Set((shots + hidden).flatMap(\.files).filter { log.status(of: $0) != .new }.map(\.id))
     }
 
     private func findExisting() {
@@ -529,23 +532,28 @@ final class ImportModel: ObservableObject {
         shoots.filter(isChosen).flatMap(\.shots).filter { choices.excluded.contains($0.id) && !wasCopied($0) }
     }
 
-    /// What is not on the Mac and was not left out by hand, movies included. After an import it is easily forgotten.
+    /// What is not on the Mac, movies included, apart from what the last import says was left out by hand. After an
+    /// import it is easily forgotten.
     var remaining: [CardShot] {
-        let movies = includesMovies ? [] : CardShot.shots(from: files.filter { $0.isMovie && log.status(of: $0) == .new })
-        return shots.filter { !wasCopied($0) && !choices.excluded.contains($0.id) } + movies
+        let told = Set(summary?.leftOut.map(\.id) ?? []).intersection(choices.excluded)
+        return (shots + hidden).filter { !wasCopied($0) && !told.contains($0.id) }
     }
 
-    /// The part of it that the next import would leave behind.
+    /// The part of it that the next import would leave behind, although nobody rejected it.
     var forgotten: [CardShot] {
         let coming = Set(shoots.filter(isChosen).flatMap(\.shots).map(\.id))
-        return remaining.filter { !coming.contains($0.id) }
+        return remaining.filter { !coming.contains($0.id) && cull.marks(of: $0).flag != .reject }
     }
 
     func chooseForgotten() {
         guard phase != .copying else { return }
         let ids = Set(forgotten.map(\.id))
         if !includesMovies, forgotten.contains(where: \.isMovie) { includesMovies = true }
-        change { for shoot in shoots where shoot.shots.contains(where: { ids.contains($0.id) }) { $0.chosen[shoot.id] = true } }
+        change {
+            for shoot in shoots where shoot.shots.contains(where: { ids.contains($0.id) }) { $0.chosen[shoot.id] = true }
+            // Photos stay left out in a shoot that was then not chosen after all.
+            $0.excluded.subtract(ids)
+        }
     }
 
     /// The window's own, so that Undo in the Edit menu works.
@@ -610,8 +618,9 @@ final class ImportModel: ObservableObject {
             .reduce(0) { $0 + $1.shots.filter { !wasCopied($0) && !choices.excluded.contains($0.id) }.count }
     }
 
-    /// Everything that is only on the card, suggested or not.
-    var uncopiedCount: Int { shoots.reduce(0) { $0 + $1.shots.filter { !wasCopied($0) }.count } }
+    /// Everything on the card, and the part of it that is only there. Movies count also while they are turned off.
+    var allCount: Int { shots.count + hidden.count }
+    var uncopiedCount: Int { (shots + hidden).reduce(0) { $0 + (wasCopied($1) ? 0 : 1) } }
 
     /// The shoot, with its folder, that photos of a group go to.
     func target(of shoot: CardShoot) -> Shoot {
@@ -822,7 +831,7 @@ final class ImportModel: ObservableObject {
         if !NSApplication.shared.isActive { NSApplication.shared.requestUserAttention(.informationalRequest) }
         if isGone {
             kept[source.id] = (choices, shots)
-            (files, shots) = ([], [])
+            (files, shots, hidden) = ([], [], [])
             choose(sources.last?.id)
         } else if ejects, source.kind == .card, result.left == 0, result.problems.isEmpty {
             eject()
