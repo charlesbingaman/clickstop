@@ -1,0 +1,35 @@
+# OpenTether
+
+A tethered shooting app for the Canon EOS R5 on the Mac, controlled over USB.
+It uses macOS's own camera support, so it needs no Canon software or developer
+account.
+
+**Status:** connection test. The protocol is tested against a simulated camera
+and has not yet been run with a real one.
+
+## Run it
+
+Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
+
+    scripts/make-app.sh
+    open dist/OpenTether.app
+
+Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
+the app without a camera, run `open dist/OpenTether.app --args --demo`.
+
+Photos stay on the memory card and are copied to `~/Pictures/OpenTether/<date>/`.
+
+| Key | Action |
+|---|---|
+| Space | Take a photo |
+| S, A, I, E | Next shutter speed, aperture, ISO, exposure compensation |
+| Shift + the same key | Previous value |
+| Cmd-Shift-C | Copy the timing report |
+
+## Code
+
+- `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
+- `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
+- `Sources/OpenTether`: the Mac app.
+
+Run the tests with `swift test`.
