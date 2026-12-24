@@ -105,8 +105,25 @@ struct DetailsCard: View {
     /// Several groups side by side.
     var isWide = false
 
-    /// Of the last photo until the next one is read, so that the list does not blink.
-    @ViewState private var notes: CameraNotes?
+    /// The last photo until the next one is read, so that the list does not blink.
+    @ViewState private var shown: (item: CullItem, notes: CameraNotes?)?
+
+    var body: some View {
+        NotesList(item: shown?.item ?? item, notes: shown?.notes, isWide: isWide)
+            .task(id: item.record) {
+                // So many words take longer to lay out than a photo takes to appear. They wait until an arrow key is let go.
+                if shown != nil { try? await Task.sleep(for: .milliseconds(100)) }
+                guard !Task.isCancelled else { return }
+                let notes = await CameraNotes.read(item)
+                if !Task.isCancelled { shown = (item, notes) }
+            }
+    }
+}
+
+private struct NotesList: View {
+    let item: CullItem
+    let notes: CameraNotes?
+    let isWide: Bool
 
     var body: some View {
         let layout = isWide ? AnyLayout(GroupFlow()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
@@ -117,10 +134,6 @@ struct DetailsCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: item.record.files) {
-            let new = await CameraNotes.read(item)
-            if !Task.isCancelled { notes = new }
-        }
     }
 
     private var files: String? { item.record.files.isEmpty ? nil : "\(item.record.kind), \(item.record.size.formatted(.byteCount(style: .file)))" }
