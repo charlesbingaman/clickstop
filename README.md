@@ -216,7 +216,10 @@ Everything runs on this Mac, and nothing is marked, moved or changed for you.
   stone. It does not find fingerprints, or a hair that lies dead straight.
 - **Group shots**: follows everyone through the photos and says who has no good one yet.
 - **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
-  you can say. It needs macOS 26, English commands, and your permission to use the microphone.
+  you can say, lets you choose the microphone, and shows how loud it is and what was heard. If nothing is heard, the
+  line under the picture says why: no permission, a microphone that is muted or unplugged, or sound without words.
+  It needs macOS 26, English commands, and your permission to use the microphone. To try it without speaking,
+  `--demo --demo-voice <sound file>` plays a file into a simulated microphone.
 
 ## Showing photos to a client
 
