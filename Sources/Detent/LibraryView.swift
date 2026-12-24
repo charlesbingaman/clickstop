@@ -148,8 +148,9 @@ struct LibraryView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Where it is while shooting too.
+        // Both where they are while shooting too.
         ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
+        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
         ToolbarItemGroup(placement: .primaryAction) {
             Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $library.order) {
                 ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }

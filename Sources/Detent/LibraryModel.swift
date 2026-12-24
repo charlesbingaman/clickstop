@@ -58,6 +58,7 @@ final class LibraryModel: ObservableObject {
     @Published var source = Source.all {
         didSet {
             guard source != oldValue else { return }
+            feed = nil
             select([])
             arrange()
         }
@@ -104,6 +105,12 @@ final class LibraryModel: ObservableObject {
     private var checks: [URL: PhotoCheck] = [:]
     private var lastImport: Set<URL> = []
     private var lastImportTime = Date.distantPast
+    /// Files that an import has saved and that are not in the list yet.
+    private var arrivals: [(file: URL, folder: URL)] = []
+    private var taking: Task<Void, Never>?
+    /// Where the photos being judged come from, if more can still join them.
+    private enum Feed { case folder(URL), lastImport }
+    private var feed: Feed?
     private var places: [URL: Int] = [:]
     private var items: [CullItem] = []
     private var anchor: URL?
@@ -254,15 +261,41 @@ final class LibraryModel: ObservableObject {
         if isOpen { arrange(after: 0.2) }
     }
 
-    /// An import has put photos into this shoot. What was not there before counts as the last import.
-    func imported(into folder: URL) {
-        let known = Set((records[folder] ?? []).map(\.id))
+    // MARK: Imports
+
+    /// An import has saved this file. What has come is taken in once a second, so that culling can begin while the rest is copied.
+    func saved(_ file: URL, into shoot: Shoot) {
         if Date().timeIntervalSince(lastImportTime) > 300 { lastImport = [] }
         lastImportTime = Date()
-        Task {
-            lastImport.formUnion(await photos(in: folder).map(\.id).filter { !known.contains($0) })
+        arrivals.append((file, shoot.folder))
+        // An import can go to another place than the shoots of the camera.
+        if onlyRoot == nil, !roots.contains(where: { Self.isSame($0, shoot.root) }) {
+            extraRoots.append(shoot.root)
+            keep(extraRoots.map(\.path), "libraryFolders")
+        }
+        guard taking == nil else { return }
+        taking = Task {
+            while !arrivals.isEmpty {
+                try? await Task.sleep(for: .seconds(1))
+                let new = Dictionary(grouping: arrivals, by: \.folder)
+                arrivals = []
+                for (folder, files) in new { await take(files.map(\.file), from: folder) }
+                if feed == nil { if isOpen { arrange() } } else { feedDesk() }
+            }
             keep(lastImport.map(\.path), "lastImport")
-            refresh()
+            taking = nil
+        }
+    }
+
+    private static func isSame(_ a: URL, _ b: URL) -> Bool { a.resolvingSymlinksInPath().path == b.resolvingSymlinksInPath().path }
+
+    private func take(_ files: [URL], from folder: URL) async {
+        func listed() -> URL? { shoots.first { $0.folder.lastPathComponent == folder.lastPathComponent && Self.isSame($0.folder, folder) }?.folder }
+        if listed() == nil { shoots = await Self.shoots(in: roots) }
+        // The same folder can be written in two ways, so only the part inside it is compared.
+        let home = listed() ?? folder, names = Set(files.map { $0.path.dropFirst(folder.path.count) })
+        for photo in await photos(in: home) where photo.files.contains(where: { names.contains($0.path.dropFirst(home.path.count)) }) {
+            lastImport.insert(photo.id)
         }
     }
 
@@ -581,29 +614,50 @@ final class LibraryModel: ObservableObject {
     func cull(from photo: URL? = nil) {
         let chosen = photo == nil && selection.count > 1 ? selectedItems : items
         guard let start = photo ?? active ?? chosen.first?.id, !chosen.isEmpty else { return }
+        feed = nil
         desk.fill(chosen)
         desk.know(checks)
         isCulling = true
         desk.show(chosen.contains { $0.id == start } ? start : chosen[0].id)
     }
 
-    /// Opens the library at a shoot and starts, for use after an import.
-    func open(_ folder: URL) {
+    /// Opens the library at a shoot and starts.
+    func open(_ folder: URL) { cull(.folder(folder), showing: .shoot(folder)) }
+
+    /// Starts with the photos of the last import. Those still being copied join them.
+    func cullLastImport() { cull(.lastImport, showing: .lastImport) }
+
+    private func cull(_ new: Feed, showing source: Source) {
+        if isCulling { stopCulling() }
         filter = PhotoFilter()
-        source = .shoot(folder)
+        self.source = source
         isOpen = true
+        feed = new
         Task {
-            let found = await photos(in: folder)
-            guard !found.isEmpty, isOpen, source == .shoot(folder) else { return }
-            desk.fill(found.map { CullItem($0) })
-            isCulling = true
-            desk.show(at: 0)
+            if case .folder(let folder) = new { _ = await photos(in: folder) }
+            if isOpen, self.source == source, feed != nil { feedDesk() }
         }
+    }
+
+    private func feedDesk() {
+        let photos: [PhotoRecord]
+        switch feed {
+        case .folder(let folder): photos = records[folder] ?? []
+        case .lastImport:
+            photos = records.values.flatMap { $0 }.filter { lastImport.contains($0.id) }.sorted { ($0.date, $0.id.path) < ($1.date, $1.id.path) }
+        case nil: return
+        }
+        guard !photos.isEmpty else { return }
+        desk.know(checks)
+        desk.fill(photos.map { CullItem($0) })
+        isCulling = true
+        if desk.current == nil { desk.show(at: 0) }
     }
 
     func stopCulling() {
         guard isCulling else { return }
         let last = desk.current?.id
+        feed = nil
         isCulling = false
         desk.close()
         desk.fill([])

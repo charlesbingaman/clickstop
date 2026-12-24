@@ -27,7 +27,11 @@ final class ClientReview: ObservableObject {
     @Published private(set) var feedback: [String: Feedback] = [:]
     @Published private(set) var address: URL?
     @Published private(set) var problem: String?
-    @Published var isDisplaying = false
+    @Published private(set) var isDisplaying = false
+    /// The window for the client's display. SwiftUI keeps a closed window, and does not say that it closed.
+    private weak var window: NSWindow?
+    private var closing: NSObjectProtocol?
+    private var mainClosing: NSObjectProtocol?
     @AppStorage("clientLoveMark", store: Storage.defaults) var loveMark = LoveMark.purple
     @AppStorage("clientSource", store: Storage.defaults) var source = Source.photo
     @AppStorage("clientShowsNames", store: Storage.defaults) var showsNames = true
@@ -58,6 +62,35 @@ final class ClientReview: ObservableObject {
         } catch {
             problem = "The client's remarks are not saved. \(error.localizedDescription)"
         }
+    }
+
+    // MARK: Display
+
+    func isDisplaying(in window: NSWindow) {
+        isDisplaying = true
+        guard self.window !== window else { return }
+        self.window = window
+        if let closing { NotificationCenter.default.removeObserver(closing) }
+        closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isDisplaying = false }
+        }
+    }
+
+    /// The client's window has no use of its own, and would keep the app open.
+    func close(with main: NSWindow) {
+        if let mainClosing { NotificationCenter.default.removeObserver(mainClosing) }
+        mainClosing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: main, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.window?.close() }
+        }
+    }
+
+    func display(_ isOn: Bool, open: OpenWindowAction) {
+        guard isOn else {
+            window?.close()
+            return
+        }
+        open(id: "client")
+        if let window { isDisplaying(in: window) }
     }
 
     // MARK: Page
@@ -288,13 +321,13 @@ struct ClientDisplay: View {
         }
         .ignoresSafeArea()
         .background(WindowFinder(found: moveToOtherDisplay))
-        .onAppear { client.isDisplaying = true }
-        .onDisappear { client.isDisplaying = false }
     }
 
     /// Fills the display that the shooting window is not on. With one display it stays a window.
     private func moveToOtherDisplay(_ window: NSWindow?) {
-        guard let window, let main = NSApp.windows.first(where: { $0.identifier?.rawValue.contains("main") == true })?.screen ?? NSScreen.main,
+        guard let window else { return }
+        DispatchQueue.main.async { client.isDisplaying(in: window) }
+        guard let main = NSApp.windows.first(where: { $0.identifier?.rawValue.contains("main") == true })?.screen ?? NSScreen.main,
               let other = NSScreen.screens.first(where: { $0 != main }) else { return }
         DispatchQueue.main.async {
             window.setFrame(other.visibleFrame, display: true)
@@ -350,13 +383,12 @@ struct ClientPanel: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var client: ClientReview
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         Form {
             Section("Second Display") {
                 Toggle("Show Client Display", isOn: Binding(get: { client.isDisplaying }, set: { isOn in
-                    if isOn { openWindow(id: "client") } else { dismissWindow(id: "client") }
+                    client.display(isOn, open: openWindow)
                 }))
                 Picker("Shows", selection: choice(\.source)) { ForEach(ClientReview.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                     .pickerStyle(.segmented)
@@ -388,7 +420,7 @@ struct ClientPanel: View {
                 Text("Phones and Tablets")
             } footer: {
                 Text("Everyone on this network who has the link sees the photos of this shoot and can add hearts and notes. The photos stay on this Mac.")
-                    .foregroundStyle(.secondary)
+                    .formFooter()
             }
             let said = model.desk.items.filter { client[$0] != ClientReview.Feedback() }
             if !said.isEmpty {

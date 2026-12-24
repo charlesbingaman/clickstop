@@ -105,7 +105,7 @@ public struct Overlay: Codable, Equatable, Identifiable, Sendable {
     public func strokes(in size: CGSize) -> [[CGPoint]] {
         guard size.width > 0, size.height > 0 else { return [] }
         switch kind {
-        case .thirds: return cross([1 / 3, 2 / 3], [1 / 3, 2 / 3], size)
+        case .thirds: return cross([1.0 / 3, 2.0 / 3], [1.0 / 3, 2.0 / 3], size)
         case .golden: return cross([0.381966, 0.618034], [0.381966, 0.618034], size)
         case .center: return cross([0.5], [0.5], size)
         case .grid:

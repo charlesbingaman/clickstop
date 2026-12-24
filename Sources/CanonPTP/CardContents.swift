@@ -3,25 +3,30 @@ import Foundation
 
 /// Reading what is already on the memory card. Nothing here can change or delete a file.
 extension CameraSession {
-    public func cardContents() async throws -> CardContents {
+    /// The cable carries one thing at a time.
+    public nonisolated var width: Int { 1 }
+    public nonisolated var chunkSize: Int { Self.chunkSize }
+    public nonisolated var isFast: Bool { false }
+
+    public func bytes(of file: CardFile, from offset: Int, count: Int) async throws -> Data {
+        guard let start = UInt32(exactly: offset) else { throw CameraError.shortTransfer(expected: file.size, received: offset) }
+        let data = try await run(CanonOperation.getPartialObject, [file.id, start, UInt32(min(count, Self.chunkSize))], busyRetries: 20).data
+        guard data.count <= count else { throw CameraError.malformedReply }
+        return data
+    }
+
+    public func contents() async throws -> CardContents {
         var contents = CardContents()
-        // With both slots recording, every photo exists twice. Once is enough.
+        // With both slots recording, every file exists twice. Once is enough.
         var seen: Set<String> = []
         let storages = PTPList.u32(try await run(CardOperation.getStorageIDs, busyRetries: 40).data)
         // An empty slot has zero in its lower half.
         for storage in storages where storage & 0xFFFF != 0 {
             for file in try await files(on: storage) {
-                switch Self.kind(of: file) {
-                case .photo:
-                    if seen.insert("\(file.name)|\(file.size)|\(file.taken.timeIntervalSince1970)").inserted { contents.photos.append(file) }
-                case .movie:
-                    contents.movies += 1
-                case .other:
-                    break
-                }
+                if seen.insert("\(file.name)|\(file.size)|\(file.taken.timeIntervalSince1970)").inserted { contents.add(file) }
             }
         }
-        contents.photos.sort { ($0.taken, $0.name) < ($1.taken, $1.name) }
+        contents.sort()
         return contents
     }
 
@@ -35,16 +40,6 @@ extension CameraSession {
     public func orientation(of file: CardFile) async throws -> UInt32 {
         let start = try await run(CanonOperation.getPartialObject, [file.id, 0, UInt32(min(file.size, 1 << 17))], busyRetries: 20).data
         return PhotoHeader.orientation(in: start) ?? 1
-    }
-
-    private enum Kind { case photo, movie, other }
-
-    private static func kind(of file: CardFile) -> Kind {
-        switch (file.name as NSString).pathExtension.uppercased() {
-        case "JPG", "JPEG", "CR3", "CR2", "CRW", "HIF", "HEIC": return .photo
-        case "MP4", "MOV", "CRM", "MXF": return .movie
-        default: return .other
-        }
     }
 
     private func files(on storage: UInt32) async throws -> [CardFile] {
@@ -160,33 +155,9 @@ struct CardEntry: Equatable {
               let nameLength = reader.bytes(52, 1)?.first else { return nil }
         let created = 53 + Int(nameLength) * 2
         let modified = created + 1 + Int(reader.bytes(created, 1)?.first ?? 0) * 2
-        let times = [created, modified].compactMap(reader.ptpString).compactMap(Self.time)
+        let times = [created, modified].compactMap(reader.ptpString).compactMap(PhotoHeader.time)
         // A folder can come without a time, a photo cannot.
         guard let taken = times.first ?? (format == CameraObject.folderFormat ? .distantPast : nil) else { return nil }
         self.init(handle: handle, format: format, size: Int(size), name: name, taken: taken)
-    }
-
-    /// Reads "20261224T081500", with or without what follows.
-    static func time(_ text: String) -> Date? {
-        let digits = text.prefix(15).filter { $0.isASCII && $0.isNumber }.compactMap(\.wholeNumberValue)
-        guard digits.count == 14 else { return nil }
-        func number(_ range: Range<Int>) -> Int { digits[range].reduce(0) { $0 * 10 + $1 } }
-        guard (1...12).contains(number(4..<6)), (1...31).contains(number(6..<8)) else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        return calendar.date(from: DateComponents(year: number(0..<4), month: number(4..<6), day: number(6..<8),
-                                                  hour: number(8..<10), minute: number(10..<12), second: number(12..<14)))
-    }
-}
-
-enum PhotoHeader {
-    /// - Parameter start: the first part of a JPEG, CR3 or CR2.
-    static func orientation(in start: Data) -> UInt32? {
-        let block = ShutterCount.exifBlock(inJPEG: start)
-            ?? ShutterCount.child(["moov", "uuid"], of: start).flatMap { ShutterCount.child(["CMT1"], of: $0.dropFirst(16)) }
-            ?? start
-        let tiff = TIFF(block)
-        let value = tiff.firstDirectory.flatMap { tiff.u32(0x0112, in: $0) }.map { $0 & 0xFFFF }
-        return value.flatMap { (1...8).contains($0) ? $0 : nil }
     }
 }

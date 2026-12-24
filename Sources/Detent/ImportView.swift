@@ -10,8 +10,11 @@ struct ImportView: View {
     @ObservedObject var importer: ImportModel
     @ObservedObject private var lightroom: LightroomLink
     let input: InputMonitor
+    @Environment(\.undoManager) private var undo
 
     @ViewState private var active: UInt32?
+    /// The photo that is shown large.
+    @ViewState private var viewed: CardShot?
     @ViewState private var pauseFrame = CGRect.zero
     @FocusState private var naming: UInt32?
 
@@ -31,7 +34,9 @@ struct ImportView: View {
             .navigationSubtitle(overview)
             .toolbar { toolbar }
             .onAppear(perform: listen)
+            .onChange(of: undo, initial: true) { _, undo in importer.undo = undo }
             .onChange(of: importer.shoots.map(\.id)) { _, ids in
+                if let photo = viewed, shoot(with: photo) == nil { viewed = nil }
                 if active.map({ !ids.contains($0) }) ?? true { active = importer.shoots.last(where: importer.isChosen)?.id ?? ids.last }
             }
     }
@@ -43,11 +48,11 @@ struct ImportView: View {
         }
         ToolbarItem(placement: .primaryAction) {
             if isCopying {
-                Button("Stop", action: importer.stop).help("Stop after the photo that is being copied (⌘.)")
+                // The menu has the same shortcut, but can be a moment behind.
+                Button("Stop", action: importer.stop).keyboardShortcut(".").help("Stop here. The originals stay where they are (⌘.)")
             } else {
                 Button(importLabel, action: importer.start)
                     .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
                     // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
                     .keyboardShortcut(naming == nil ? .defaultAction : nil)
                     .disabled(!importer.canStart)
@@ -58,18 +63,24 @@ struct ImportView: View {
     // MARK: The card
 
     private var overview: String {
-        guard !importer.shoots.isEmpty else { return importer.cameraName }
+        guard !importer.shoots.isEmpty else { return importer.sourceName }
         let all = importer.shoots.reduce(0) { $0 + $1.shots.count }
         let new = importer.suggestedCount
-        return "\(importer.cameraName): \(new == 0 ? "nothing new" : "\(new.formatted()) new"), \(all.formatted()) on the card"
+        return "\(importer.sourceName): \(new == 0 ? "nothing new" : "\(new.formatted()) new"), \(all.formatted()) in all"
     }
 
     @ViewBuilder private var card: some View {
         switch importer.phase {
-        case .noCamera where importer.shoots.isEmpty:
-            ContentUnavailableView("No Camera", systemImage: "camera", description: Text("Connect the camera by USB and turn it on. Its photos appear here by themselves."))
+        case .noSource where importer.shoots.isEmpty:
+            ContentUnavailableView {
+                Label("No Camera or Card", systemImage: "camera")
+            } description: {
+                Text("Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves.")
+            } actions: {
+                Button("Choose Folder…", action: importer.chooseFolder)
+            }
         case .reading:
-            ProgressView("Reading the card")
+            ProgressView("Reading \(importer.sourceName)")
         case .failed(let reason):
             ContentUnavailableView {
                 Label("The Card Could Not Be Read", systemImage: "exclamationmark.triangle")
@@ -80,10 +91,26 @@ struct ImportView: View {
             }
         default:
             if importer.shoots.isEmpty {
-                ContentUnavailableView("No Photos on the Card", systemImage: "photo.on.rectangle", description: Text("Photos you take now go to your current shoot."))
+                ContentUnavailableView("No Photos Here", systemImage: "photo.on.rectangle",
+                                       description: Text("There are no photos from a camera on \(importer.sourceName)."))
+            } else if let viewed, let shoot = shoot(with: viewed) {
+                CardViewer(importer: importer, shot: viewed, shoot: shoot, step: step) { self.viewed = nil }
             } else {
                 days
             }
+        }
+    }
+
+    private func shoot(with shot: CardShot) -> CardShoot? { importer.shoots.first { $0.shots.contains(shot) } }
+
+    /// Shows the next photo. It goes on into the next shoot, in the order of the screen.
+    private func step(_ step: Int) {
+        guard let viewed, let shoot = shoot(with: viewed) else { return }
+        if let next = importer.shot(after: viewed, by: step, in: shoot) {
+            self.viewed = next
+        } else if let index = order.firstIndex(where: { $0.id == shoot.id }), let other = order[safe: index + step] {
+            active = other.id
+            self.viewed = step > 0 ? other.shots.first : other.shots.last
         }
     }
 
@@ -149,12 +176,14 @@ struct ImportView: View {
                     .toggleStyle(.checkbox)
                     .labelsHidden()
                     .frame(width: 44, height: 44)
+                    .disabled(isCopying)
                 TextField("Shoot name", text: name(of: shoot), prompt: Text(importer.suggestedName(of: shoot)))
                     .textFieldStyle(.roundedBorder)
                     .focused($naming, equals: shoot.id)
                     .onSubmit { nameNext(after: shoot) }
                     .onExitCommand { naming = nil }
                     .frame(maxWidth: 340)
+                    .disabled(isCopying)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ClockText.range(shoot.start, shoot.end)).fontWeight(.semibold)
                     Text(note(on: shoot)).foregroundStyle(.secondary)
@@ -164,27 +193,31 @@ struct ImportView: View {
                 .padding(.leading, 8)
                 Spacer(minLength: 0)
                 let known = importer.existingNames(on: shoot.day)
-                if !known.isEmpty {
+                if !known.isEmpty, importer.count(in: shoot) > 0 {
                     Menu("Add to Existing Shoot", systemImage: "folder.badge.plus") {
-                        ForEach(known, id: \.self) { title in Button(title) { importer.names[shoot.id] = title } }
+                        ForEach(known, id: \.self) { title in Button(title) { importer.choices.names[shoot.id] = title } }
                     }
                     .labelStyle(.iconOnly)
                     .fixedSize()
+                    .disabled(isCopying)
                     .help("Add these photos to a shoot from this day that is already on the Mac")
                 }
+                Button("View Photos", systemImage: "eye") { active = shoot.id; viewed = shoot.shots.first }
+                    .labelStyle(.iconOnly)
+                    .help("Look at these photos large (V)")
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 4) {
-                    ForEach(shoot.shots) { ShotPicture(importer: importer, shot: $0, isFirst: $0.id == shoot.id) }
+                    ForEach(shoot.shots) { ShotPicture(importer: importer, shot: $0, shoot: shoot) { active = shoot.id; viewed = $0 } }
                 }
             }
             .frame(height: 60)
             .padding(.leading, 52)
+            .disabled(isCopying)
             // Only the photos step back, so that the checkbox and the name stay easy to read.
             .opacity(isChosen || active == shoot.id ? 1 : 0.5)
         }
         .controlSize(.large)
-        .disabled(isCopying)
         .padding(12)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .overlay {
@@ -196,19 +229,25 @@ struct ImportView: View {
     }
 
     private func name(of shoot: CardShoot) -> Binding<String> {
-        Binding { importer.names[shoot.id] ?? "" } set: { importer.names[shoot.id] = $0 }
+        Binding { importer.choices.names[shoot.id] ?? "" } set: { importer.choices.names[shoot.id] = $0 }
     }
 
     private func note(on shoot: CardShoot) -> String {
-        let kept = shoot.shots.filter { !importer.excluded.contains($0.id) }
-        let all = count(shoot.shots.count, "photo")
+        let kept = shoot.shots.filter { !importer.choices.excluded.contains($0.id) }
+        let all = Self.contents(shoot.shots)
         let photos = kept.count == shoot.shots.count ? all : "\(kept.count.formatted()) of \(all)"
         switch importer.advice[shoot.id] {
         case .copied: return "\(all), all copied before"
-        case .partlyCopied(let done, _): return "\(done.formatted()) of \(all) copied before"
+        case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied before"
         case .leftBehind: return "\(photos), not copied yet"
         default: return "\(photos), \(size(kept.reduce(0) { $0 + $1.size }))"
         }
+    }
+
+    private static func contents(_ shots: [CardShot]) -> String {
+        let movies = shots.filter(\.isMovie).count
+        if movies == 0 { return count(shots.count, "photo") }
+        return movies == shots.count ? count(movies, "movie") : "\(count(shots.count - movies, "photo")), \(count(movies, "movie"))"
     }
 
     // MARK: What will happen
@@ -216,16 +255,37 @@ struct ImportView: View {
     private var plan: some View {
         Form {
             status
+            if importer.sources.count > 1 || importer.canEject || importer.problem != nil {
+                Section("Import From") {
+                    if importer.sources.count > 1 {
+                        Picker("Source", selection: Binding { importer.source?.id } set: { importer.choose($0) }) {
+                            ForEach(importer.sources) { Label($0.name, systemImage: $0.symbol).tag(String?.some($0.id)) }
+                        }
+                        .disabled(isCopying)
+                    }
+                    if importer.canEject { Button("Eject \(importer.sourceName)", systemImage: "eject", action: importer.eject) }
+                    if let problem = importer.problem { warning(problem) }
+                }
+            }
+            if importer.chosenCount > 0, !isCopying {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(size(importer.chosenBytes)) to copy").monospacedDigit()
+                        Text("The originals stay where they are. Every copy is checked against them.").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+            }
             Section("Shoots") {
                 PauseControl(importer: importer)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pauseFrame = $0 }
                     .disabled(isCopying)
             }
-            Section {
+            Section("Folders on This Mac") {
                 LabeledContent {
                     Button("Change…", action: importer.chooseRoot)
                 } label: {
                     Text((importer.options.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                        .help(importer.options.root.path)
                 }
                 ForEach(importer.chosenShoots) { shoot in
                     LabeledContent {
@@ -235,30 +295,43 @@ struct ImportView: View {
                     }
                 }
                 if importer.chosenShoots.isEmpty { Text("Select a shoot to see its folder.").foregroundStyle(.secondary) }
-            } header: {
-                Text("Folders on This Mac")
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if importer.chosenCount > 0 { Text("\(size(importer.chosenBytes)) to copy. The photos stay on the card.") }
-                    if importer.movies > 0 { Text("\(count(importer.movies, "movie")) on the card cannot be imported yet.") }
-                    if importer.isDiskTooFull, importer.chosenCount > 0 {
-                        Label("There is not enough room on this disk. Choose another folder or fewer shoots.", systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(Theme.alert)
-                    }
+                if importer.isDiskTooFull, importer.chosenCount > 0 {
+                    warning("There is not enough room on this disk. Choose another folder or fewer shoots.")
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .disabled(isCopying)
-            Section {
+            Section("Second Copy") {
+                LabeledContent {
+                    HStack {
+                        Button(importer.secondRoot == nil ? "Choose…" : "Change…", action: importer.chooseSecondRoot)
+                        if importer.secondRoot != nil { Button("Turn Off", action: importer.stopSecondCopies) }
+                    }
+                } label: {
+                    Text(importer.secondRoot.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Off").lineLimit(1).truncationMode(.middle)
+                        .help(importer.secondRoot?.path ?? "Every photo is copied to one place only")
+                }
+                if importer.isSecondDriveMissing {
+                    warning("This folder was not found. Check that its drive is connected.")
+                } else if importer.isSecondOnSameDrive {
+                    warning("This folder is on the same drive. Choose another drive to be safe if one fails.")
+                } else if importer.isSecondDiskTooFull {
+                    warning("There is not enough room on that drive.")
+                }
+            }
+            .disabled(isCopying)
+            Section("Options") {
+                if importer.movies > 0 { Toggle("Include \(count(importer.movies, "movie"))", isOn: $importer.includesMovies) }
                 Toggle("Send to Lightroom Classic", isOn: $importer.options.sendsToLightroom).disabled(!lightroom.isInstalled)
                 Toggle("Keep RAW and JPEG in separate folders", isOn: $importer.options.separatesRaw)
+                if importer.source?.kind == .card { Toggle("Eject the card when everything is copied", isOn: $importer.ejects) }
             }
             .disabled(isCopying)
         }
         .formStyle(.grouped)
+    }
+
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
     }
 
     /// How far the import is, and then what it did.
@@ -271,6 +344,8 @@ struct ImportView: View {
                     Text(importer.progress.secondsLeft.map(ClockText.wait) ?? " ")
                 }
                 .monospacedDigit()
+                Button("Start Culling", action: importer.cull).disabled(!importer.canCull)
+                    .help("Judge the photos that are here already. The others join them as they arrive (C)")
             }
         } else if let summary = importer.summary {
             Section("Last Import") { result(summary) }
@@ -278,22 +353,35 @@ struct ImportView: View {
     }
 
     private var importLabel: String {
-        let photos = importer.chosenCount
-        return photos == 0 ? "Import" : "Import \(count(photos, "Photo"))"
+        let all = importer.chosenCount, movies = importer.chosenMovies
+        if all == 0 { return "Import" }
+        return movies == 0 ? "Import \(count(all, "Photo"))" : movies == all ? "Import \(count(all, "Movie"))" : "Import \(all.formatted()) Items"
     }
 
     @ViewBuilder private func result(_ summary: ImportModel.Summary) -> some View {
+        let done = [summary.photos > 0 || summary.movies == 0 ? count(summary.photos, "photo") : nil,
+                    summary.movies > 0 ? count(summary.movies, "movie") : nil].compactMap { $0 }.joined(separator: " and ")
         VStack(alignment: .leading, spacing: 4) {
-            Text(summary.left > 0 ? "Stopped after \(count(summary.photos, "photo"))" : "\(count(summary.photos, "photo")) imported")
-                .fontWeight(.semibold)
+            Text("\(done) imported").fontWeight(.semibold)
             if summary.left > 0 {
-                Text("\(count(summary.left, "file")) not copied yet. They are still on the card.").foregroundStyle(.secondary)
+                Text("\(count(summary.left, "file")) not copied yet. The originals are untouched.").foregroundStyle(.secondary)
+            }
+            if summary.bytes > 0 {
+                Text("Each copy was read back and checked.").foregroundStyle(.secondary)
+                Text("\(size(summary.bytes)) at \(size(Int(Double(summary.bytes) / max(summary.seconds, 0.001))))/s")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                if summary.secondCopies > 0 {
+                    Label(summary.isOnTwoDrives ? "\(count(summary.secondCopies, "file")) safe on two drives" : "\(count(summary.secondCopies, "file")) copied twice",
+                          systemImage: summary.isOnTwoDrives ? "checkmark.shield" : "doc.on.doc").foregroundStyle(.secondary)
+                }
             }
         }
         ForEach(Array(summary.problems.prefix(3).enumerated()), id: \.offset) { _, problem in
-            Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+            warning(problem)
         }
-        if summary.problems.count > 3 { Text("And \(summary.problems.count - 3) more problems.").foregroundStyle(Theme.alert) }
+        if summary.problems.count > 3 { Text("And \(count(summary.problems.count - 3, "more problem")).").foregroundStyle(Theme.alert) }
+        if importer.canCull { Button("Cull These Photos", action: importer.cull).help("Judge them one by one (C)") }
         if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
     }
 
@@ -324,6 +412,18 @@ struct ImportView: View {
     private func press(_ event: NSEvent) -> Bool {
         let shoots = order
         let index = shoots.firstIndex { $0.id == active }
+        if let viewed {
+            switch event.keyCode {
+            case 53: self.viewed = nil
+            case 123, 126: step(-1)
+            case 124, 125: step(1)
+            case 49: if !event.isARepeat { importer.toggle(viewed) }
+            default:
+                guard event.charactersIgnoringModifiers?.uppercased() == "V" else { return false }
+                self.viewed = nil
+            }
+            return true
+        }
         switch event.keyCode {
         case 53: importer.isOpen = false // escape
         case 125: active = shoots[safe: index.map { $0 + 1 } ?? 0]?.id ?? active // down
@@ -334,6 +434,8 @@ struct ImportView: View {
         default:
             let key = event.charactersIgnoringModifiers?.uppercased()
             if key == "N", active != nil { naming = active; return true }
+            if key == "C", importer.canCull { importer.cull(); return true }
+            if key == "V", let index { viewed = shoots[index].shots.first; return true }
             guard let index, key == "D" else { return false }
             let day = shoots[index].day
             if !event.isARepeat, importer.partCount(of: day) > 1 { importer.setWhole(day, !importer.isWhole(day)) }
@@ -410,7 +512,6 @@ private struct PauseControl: View {
             Slider(value: Binding { Double(importer.pauseIndex) } set: { importer.setPause(Int($0.rounded())) },
                    in: 0...Double(ImportModel.pauses.count - 1), step: 1) { Text("Break that starts a new shoot") }
                 .labelsHidden()
-                .tint(Theme.accent)
                 .accessibilityValue(title)
         }
         .contentShape(Rectangle())
@@ -425,13 +526,15 @@ private struct PauseControl: View {
 private struct ShotPicture: View {
     @ObservedObject var importer: ImportModel
     let shot: CardShot
-    let isFirst: Bool
+    let shoot: CardShoot
+    let view: (CardShot) -> Void
 
     @ViewState private var picture: CGImage?
 
     var body: some View {
-        let isOut = importer.excluded.contains(shot.id)
-        Button { importer.toggle(shot) } label: {
+        let isOut = importer.choices.excluded.contains(shot.id)
+        // With Shift, everything from the last photo to this one, as in Finder.
+        Button { importer.toggle(shot, throughIn: NSEvent.modifierFlags.contains(.shift) ? shoot : nil) } label: {
             ZStack {
                 Theme.raised
                 if let picture { Image(decorative: picture, scale: 1).resizable().scaledToFit() }
@@ -448,6 +551,11 @@ private struct ShotPicture: View {
                         .padding(3)
                 }
             }
+            .overlay(alignment: .bottomLeading) {
+                if shot.isMovie {
+                    Image(systemName: "video.fill").font(.system(size: 10)).padding(4).background(.regularMaterial, in: Capsule()).padding(3)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -455,10 +563,96 @@ private struct ShotPicture: View {
         .accessibilityLabel(shot.name)
         .accessibilityValue(isOut ? "Left out" : "Included")
         .contextMenu {
-            if !isFirst { Button("Start New Shoot Here") { importer.startShoot(at: shot) } }
+            Button("View Large") { view(shot) }
+            if shot.id != shoot.id { Button("Start New Shoot Here") { importer.startShoot(at: shot) } }
             Button(isOut ? "Include Photo" : "Leave Photo Out") { importer.toggle(shot) }
         }
         .task(id: shot.id) { picture = await importer.thumbnail(of: shot) }
+    }
+}
+
+/// One photo, large, straight from the card. It can be left out before anything is copied.
+private struct CardViewer: View {
+    @ObservedObject var importer: ImportModel
+    let shot: CardShot
+    let shoot: CardShoot
+    let step: (Int) -> Void
+    let close: () -> Void
+
+    /// Kept with the photo it belongs to, so that a slow one never shows under the next one's name.
+    @ViewState private var loaded: (photo: UInt32, picture: CGImage?, isLarge: Bool)?
+
+    var body: some View {
+        let isOut = importer.choices.excluded.contains(shot.id)
+        let ready = loaded?.photo == shot.id ? loaded : nil
+        let picture = ready?.picture ?? importer.picture(of: shot)
+        let isLoading = ready?.isLarge != true
+        ZStack {
+            Theme.photoGround
+            if let picture {
+                Image(decorative: picture, scale: 1).resizable().scaledToFit().opacity(isOut ? 0.35 : 1)
+            } else if !isLoading {
+                Text(shot.isMovie ? "Movies can be played after importing." : "This photo has no picture to show.")
+            }
+            if isLoading { ProgressView().controlSize(.small) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
+            guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+            step(drag.translation.width < 0 ? 1 : -1)
+        })
+        .overlay(alignment: .top) {
+            Text("\(shot.name), \(ClockText.time(shot.taken)), \((shoot.shots.firstIndex(of: shot) ?? 0) + 1) of \(shoot.shots.count)\(isOut ? ", left out" : "")")
+                .monospacedDigit()
+                .padding(.horizontal, 14)
+                .frame(height: 32)
+                .background(.regularMaterial, in: Capsule())
+                .padding(16)
+        }
+        .overlay(alignment: .bottom) {
+            GlassGroup {
+                HStack(spacing: 8) {
+                    Button("Previous Photo", systemImage: "chevron.left") { step(-1) }.labelStyle(.iconOnly).buttonStyle(FloatingButton())
+                    Button(isOut ? "Include Photo" : "Leave Photo Out", systemImage: isOut ? "plus" : "minus") { importer.toggle(shot) }
+                        .buttonStyle(FloatingButton())
+                        .disabled(importer.phase == .copying)
+                    Button("Back to Shoots", systemImage: "square.grid.2x2", action: close).buttonStyle(FloatingButton())
+                    Button("Next Photo", systemImage: "chevron.right") { step(1) }.labelStyle(.iconOnly).buttonStyle(FloatingButton())
+                }
+            }
+            .padding(16)
+        }
+        .padding(Theme.gap)
+        .task(id: shoot.id) { await importer.prepare(shoot, from: shot) }
+        .task(id: shot.id) {
+            let small = await importer.thumbnail(of: shot)
+            guard !Task.isCancelled else { return }
+            loaded = (shot.id, small, false)
+            let large = await importer.preview(of: shot)
+            guard !Task.isCancelled else { return }
+            loaded = (shot.id, large ?? small, true)
+            // The next key press should not have to wait.
+            for near in [1, -1].compactMap({ importer.shot(after: shot, by: $0, in: shoot) }) where !Task.isCancelled {
+                _ = await importer.preview(of: near)
+            }
+        }
+    }
+}
+
+/// A control over a photo, large enough for a finger.
+private struct FloatingButton: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.text(13, .medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Capsule())
+            .floatingGlass(in: Capsule(), isInteractive: true)
+            .opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.8 : 1)
     }
 }
 
@@ -469,10 +663,12 @@ struct ImportButton: View {
     var body: some View {
         let isCopying = importer.phase == .copying
         let waiting = isCopying ? importer.progress.allFiles - importer.progress.files : importer.suggestedCount
+        let left = importer.progress.secondsLeft.map { ". " + ClockText.wait($0) } ?? ""
         let symbol = importer.needsLook ? "exclamationmark.triangle" : "square.and.arrow.down"
-        let button = Button("Import from Camera", systemImage: symbol) { importer.isOpen = true }
-            .help(importer.needsLook ? "Some photos were not copied. Click to see why (⇧⌘I)" : isCopying ? "Importing, \(count(waiting, "file")) left"
-                : waiting > 0 ? "Import \(count(waiting, "new photo")) from the camera (⇧⌘I)" : "Import photos from the camera (⇧⌘I)")
+        let button = Button("Import Photos", systemImage: symbol) { importer.isOpen = true }
+            .help(importer.needsLook ? "Some photos were not copied. Click to see why (⇧⌘I)"
+                : isCopying ? "Importing, \(count(waiting, "file")) to go\(left)"
+                : waiting > 0 ? "Import \(count(waiting, "new photo")) (⇧⌘I)" : "Import photos from the camera or a card (⇧⌘I)")
         if #available(macOS 26, *) { button.badge(waiting) } else { button }
     }
 }
@@ -489,7 +685,7 @@ struct ImportRow: View {
                 LabeledContent {
                     Button("Import…") { close(); importer.isOpen = true }
                 } label: {
-                    Text("\(count(waiting, "new photo")) on the card").monospacedDigit()
+                    Text("\(count(waiting, "new photo")) on \(importer.sourceName)").monospacedDigit()
                     Text("Sort them into shoots by day and time.")
                 }
             }

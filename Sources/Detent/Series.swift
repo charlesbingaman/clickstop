@@ -137,9 +137,9 @@ struct SeriesPanel: View {
             }
             ownFolder("Each bracket in its own folder")
         case .stack:
-            number("Photos", $series.plan.stackCount, 2...300)
+            NumberRow(title: "Photos", value: $series.plan.stackCount, range: 2...300)
             Picker("Lens step", selection: $series.plan.stackStep) { ForEach(FocusStep.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            number("Steps between photos", $series.plan.stackSpacing, 1...20)
+            NumberRow(title: "Steps between photos", value: $series.plan.stackSpacing, range: 1...20)
             Picker("Direction", selection: $series.plan.stackDirection) {
                 Text("Near to far").tag(FocusDirection.far)
                 Text("Far to near").tag(FocusDirection.near)
@@ -159,15 +159,6 @@ struct SeriesPanel: View {
         Toggle(title, isOn: Binding(get: { series.plan.ownFolders.contains(series.plan.shot) }, set: { isOn in
             if isOn { series.plan.ownFolders.insert(series.plan.shot) } else { series.plan.ownFolders.remove(series.plan.shot) }
         }))
-    }
-
-    private func number(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>) -> some View {
-        LabeledContent(title) {
-            HStack(spacing: 6) {
-                Text(value.wrappedValue.formatted()).monospacedDigit()
-                Stepper(title, value: value, in: range).labelsHidden()
-            }
-        }
     }
 
     /// A field for any number, with a menu for the usual ones.

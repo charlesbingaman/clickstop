@@ -155,8 +155,9 @@ final class ShootingModel: ObservableObject {
         importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onCopied = { [weak self] shoot in
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
-            self?.library.imported(into: shoot.folder)
         }
+        importer.onSaved = { [weak self] file, shoot in self?.library.saved(file, into: shoot) }
+        importer.onCull = { [weak self] in self?.library.cullLastImport() }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, driver in
             MainActor.assumeIsolated { self?.connect(name, driver) }
@@ -165,7 +166,17 @@ final class ShootingModel: ObservableObject {
             MainActor.assumeIsolated { self?.disconnected() }
         }
         finder.onOpenFailed = { [weak self] error in MainActor.assumeIsolated { self?.reconnect(after: error) } }
-        if ProcessInfo.processInfo.arguments.contains("--demo") { startDemo() } else { finder.start() }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--demo") {
+            startDemo()
+        } else {
+            finder.start()
+            importer.watchCards()
+        }
+        // A folder that stands in for a memory card, for trying the import without one.
+        if let index = arguments.firstIndex(of: "--card"), arguments.indices.contains(index + 1) {
+            importer.openFolder(URL(fileURLWithPath: arguments[index + 1], isDirectory: true), isDemo: true)
+        }
     }
 
     func startDemo() {
@@ -542,6 +553,8 @@ final class ShootingModel: ObservableObject {
 
     /// What Space does: takes a photo, starts the series, or stops it.
     func pressShutter(autofocus: Bool? = nil) {
+        // The camera is changing over to movies or back.
+        guard !isSwitchingMovie else { return }
         if camera.isRecording { return toggleMovie() }
         if series.isRunning { return series.stop() }
         if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
@@ -579,7 +592,7 @@ final class ShootingModel: ObservableObject {
     /// - Returns: false when holding means nothing now, and a press should take one photo.
     @discardableResult
     func shutterHeld(autofocus: Bool? = nil) -> Bool {
-        guard holdsForBurst, let session, isConnected, !isShooting else { return false }
+        guard holdsForBurst, let session, isConnected, !isShooting, !isSwitchingMovie else { return false }
         isShooting = true
         isHolding = true
         problem = nil
@@ -625,7 +638,7 @@ final class ShootingModel: ObservableObject {
 
     /// - Parameter autofocus: nil follows the user's choice.
     func takePhoto(autofocus: Bool? = nil) {
-        guard let session, isConnected, !isShooting, !camera.isRecording else { return }
+        guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie else { return }
         isShooting = true
         problem = nil
         closeReview()
