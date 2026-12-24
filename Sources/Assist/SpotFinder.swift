@@ -277,8 +277,12 @@ public enum SpotFinder {
         var smooth = (-reach...reach).map { exp(-Float($0 * $0) / (2 * sigma * sigma)) }
         let sum = smooth.reduce(0, +)
         smooth = smooth.map { $0 / sum }
-        let slope = (-reach...reach).map { -Float($0) / (sigma * sigma) * smooth[$0 + reach] }
-        let bend = (-reach...reach).map { (Float($0 * $0) / (sigma * sigma) - 1) / (sigma * sigma) * smooth[$0 + reach] }
+        let wide = sigma * sigma
+        let slope: [Float] = (-reach...reach).map { -Float($0) / wide * smooth[$0 + reach] }
+        let bend: [Float] = (-reach...reach).map { (place: Int) -> Float in
+            let near = Float(place * place) / wide - 1
+            return near / wide * smooth[place + reach]
+        }
         let xx = layer.filtered(bend, smooth), yy = layer.filtered(smooth, bend), xy = layer.filtered(slope, slope)
         var strength = [Float](repeating: 0, count: width * height)
         let scale = sigma * sigma * 1.6

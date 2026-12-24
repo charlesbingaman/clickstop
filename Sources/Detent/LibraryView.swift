@@ -766,14 +766,15 @@ private struct PhotoWords: View {
     @ViewState private var caption = ""
     @ViewState private var keywords = ""
     @ViewState private var isSent = false
+    @ViewState private var isReplacing = false
     /// As it was last read, to tell whether someone is writing.
     @ViewState private var kept = ["", ""]
 
     var body: some View {
-        let known = describer[record.id]
+        let known = describer[record.id], isAsked = describer.isAsked(for: record.id)
         Section {
-            TextField("Caption", text: $caption, prompt: Text(known == nil ? "Not described yet" : "Caption"), axis: .vertical).lineLimit(2...6)
-            TextField("Keywords", text: $keywords, prompt: Text("Separated by commas"), axis: .vertical).lineLimit(1...6)
+            field("Caption", TextField("Caption", text: $caption, prompt: Text(known == nil ? "Not described yet" : "None"), axis: .vertical).lineLimit(2...6))
+            field("Keywords", TextField("Keywords", text: $keywords, prompt: Text("Separated by commas"), axis: .vertical).lineLimit(1...6))
             HStack {
                 Button(isSent ? "Sent" : "Send to Lightroom") {
                     keep()
@@ -781,18 +782,52 @@ private struct PhotoWords: View {
                 }
                 .disabled(isSent || (caption.isEmpty && keywords.isEmpty))
                 Spacer()
-                Button(known == nil ? "Describe Now" : "Describe Again") { describer.again(record, of: shoot) }
+                if isAsked { ProgressView().controlSize(.small).accessibilityLabel("Describing") }
+                Button(known == nil ? "Describe Now" : "Describe Again") {
+                    keep()
+                    if describer[record.id]?.isEdited == true { isReplacing = true } else { describer.again(record, of: shoot) }
+                }
+                .disabled(isAsked)
+                .confirmationDialog("Replace what you wrote?", isPresented: $isReplacing) {
+                    Button("Replace") { describer.again(record, of: shoot) }
+                } message: {
+                    Text("This Mac describes \(record.name) again. Your caption and keywords stay until the new ones are there.")
+                }
+            }
+            .task(id: [caption, keywords]) {
+                guard [caption, keywords] != kept else { return }
+                isSent = false
+                // Kept when the keys rest, so that nothing is lost if the app quits.
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { keep() }
             }
         } header: {
             Text("Description")
         } footer: {
-            Text(known?.isEdited == true ? "Written by you." : "Written by this Mac, so read it before you use it.").formFooter()
+            Text(footer(known, isAsked: isAsked)).formFooter()
         }
-        .labelsHidden()
         .onAppear(perform: read)
         .onReceive(describer.changed.filter { [id = record.id] in $0.contains(id) }) { _ in if [caption, keywords] == kept { read() } }
         .onSubmit(keep)
         .onDisappear(perform: keep)
+    }
+
+    /// The name above, as a filled caption and filled keywords look the same.
+    private func field(_ name: String, _ field: some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+            field.labelsHidden()
+        }
+    }
+
+    private func footer(_ known: PhotoDescription?, isAsked: Bool) -> String {
+        if isAsked {
+            if case .waiting(let reason) = describer.state { return "\(reason)." }
+            return "This Mac is looking at the photo."
+        }
+        if describer.hasFailed(on: record.id) { return "This Mac could not describe the photo." }
+        guard let known else { return "" }
+        return known.isEdited ? "Written by you." : "Written by this Mac, so read it before you use it."
     }
 
     private func read() {

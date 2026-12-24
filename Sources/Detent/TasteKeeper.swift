@@ -27,6 +27,8 @@ final class TasteKeeper: ObservableObject {
     /// Nil keeps nothing.
     private let file: URL?
     private var marked: Set<URL> = []
+    /// What was learned before is read first. Otherwise a photo marked right after the start would replace it.
+    private var loading: Task<Void, Never>?
     private var noticing: Task<Void, Never>?
     private var learning: Task<Void, Never>?
     private var studying: Task<Void, Never>?
@@ -35,12 +37,12 @@ final class TasteKeeper: ObservableObject {
         self.file = file
         isOn = !Storage.defaults.bool(forKey: "ignoresTaste")
         guard let file else { return }
-        learning = Task {
+        loading = Task {
             let kept = await Task.detached(priority: .utility) { () -> (TasteBook, Taste)? in
                 guard let data = try? Data(contentsOf: file), let book = try? JSONDecoder().decode(TasteBook.self, from: data) else { return nil }
                 return (book, Taste(learningFrom: book))
             }.value
-            guard let kept, book.lessons.isEmpty else { return }
+            guard !Task.isCancelled, let kept else { return }
             (book, taste) = kept
         }
     }
@@ -51,6 +53,7 @@ final class TasteKeeper: ObservableObject {
         noticing?.cancel()
         noticing = Task {
             try? await Task.sleep(for: .seconds(2))
+            await loading?.value
             guard !Task.isCancelled else { return }
             var isNew = false, seen: Set<URL> = []
             for photo in marked where !seen.contains(photo) {
@@ -104,6 +107,7 @@ final class TasteKeeper: ObservableObject {
         }
         progress = (0, groups.count)
         studying = Task(priority: .utility) {
+            await loading?.value
             var checks = checks
             for (index, group) in groups.enumerated() {
                 for item in group where checks[item.id] == nil {
@@ -129,6 +133,8 @@ final class TasteKeeper: ObservableObject {
 
     func forget() {
         if studying != nil { stopStudying() }
+        loading?.cancel()
+        loading = nil
         book = TasteBook()
         learn()
     }

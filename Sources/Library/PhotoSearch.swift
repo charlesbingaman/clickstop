@@ -29,7 +29,8 @@ public struct PhotoFilter: Codable, Equatable, Sendable {
     /// Whether it needs what the camera wrote, which has to be read from the photos first.
     public var needsFacts: Bool { camera != nil || lens != nil || SearchText(text).needsFacts }
 
-    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?, remarks: [PhotoCheck.Remark] = [], words: SearchWords? = nil) -> Bool {
+    /// - Parameter text: what was typed, if it has been read already. That is worth it for many photos.
+    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?, remarks: [PhotoCheck.Remark] = [], words: SearchWords? = nil, text read: SearchText? = nil) -> Bool {
         if !flags.isEmpty, !flags.contains(marks.flag == .pick ? .pick : marks.flag == .reject ? .reject : .unflagged) { return false }
         if marks.stars < minimumStars { return false }
         if !colors.isEmpty, !(marks.color.map(colors.contains) ?? false) { return false }
@@ -44,7 +45,7 @@ public struct PhotoFilter: Codable, Equatable, Sendable {
         if let camera, photo.facts?.camera != camera { return false }
         if let lens, photo.facts?.lens != lens { return false }
         if onlyWithRemarks, remarks.isEmpty { return false }
-        return text.isEmpty || SearchText(text).matches(photo, marks: marks, in: shoot, words: words)
+        return text.isEmpty || (read ?? SearchText(text)).matches(photo, marks: marks, in: shoot, words: words)
     }
 }
 
