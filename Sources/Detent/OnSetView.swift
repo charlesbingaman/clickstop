@@ -299,7 +299,7 @@ struct OnSetPanel: View {
                     Picker("Mention", selection: $onSet.choices.care) { ForEach(SetCheck.Care.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                 }
             } footer: {
-                Text("Compares each new photo with the approved one: a bumped camera, a light that did not fire, a color shift, something that moved. People are left out.").formFooter()
+                Text("Compares each new photo with the approved one. People are left out.").formFooter()
             }
             Section {
                 Toggle("Look for dust and hair in new photos", isOn: $onSet.choices.findsFlaws)

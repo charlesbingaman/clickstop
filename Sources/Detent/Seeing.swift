@@ -59,7 +59,7 @@ enum Seeing {
 
         /// - Parameter room: how far from the edge it has to be, in parts of the width.
         func contains(_ x: Double, _ y: Double, room: Double = 0) -> Bool {
-            let steps = room > 0 ? [(0.0, 0.0), (-room, 0), (room, 0), (0, -room), (0, room)] : [(0, 0)]
+            let steps: [(Double, Double)] = room > 0 ? [(0, 0), (-room, 0), (room, 0), (0, -room), (0, room)] : [(0, 0)]
             return steps.allSatisfy { dx, dy in
                 let column = Int((x + dx) * Double(width)), row = Int((y + dy * Double(width) / Double(height)) * Double(height))
                 return column >= 0 && row >= 0 && column < width && row < height && levels[row * width + column] > 127

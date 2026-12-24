@@ -178,8 +178,8 @@ final class OnSet: ObservableObject {
     private func compare(_ item: CullItem, isNews: Bool) async {
         guard let file = item.record.shown else { return }
         guard let reference = reference(for: item.id), reference.id != item.id, let other = Self.file(of: reference.record, like: file) else {
-            let words = chosen == item.id ? "This is the reference" : "Pick a photo, and the next ones are compared with it"
-            return put(Note(kind: .set, symbol: "scope", words: words, photo: item.id), .set)
+            // Without a reference, the line says how to get one.
+            return put(chosen == item.id ? Note(kind: .set, symbol: "scope", words: "This is the reference", photo: item.id) : nil, .set)
         }
         if watched != reference.id { (watched, watch) = (reference.id, SetWatch()) }
         let choices = choices, known = plates[other]
@@ -386,8 +386,8 @@ final class OnSet: ObservableObject {
     /// The way from flaw to flaw belongs to one photo.
     private func moved(to photo: URL?) { if stop != nil, photo != toured { stop = nil } }
 
-    private func put(_ note: Note, _ kind: Note.Kind) {
-        let new = (notes.filter { $0.kind != kind } + [note]).sorted { $0.kind.rawValue < $1.kind.rawValue }
+    private func put(_ note: Note?, _ kind: Note.Kind) {
+        let new = (notes.filter { $0.kind != kind } + (note.map { [$0] } ?? [])).sorted { $0.kind.rawValue < $1.kind.rawValue }
         if new != notes { notes = new }
     }
 

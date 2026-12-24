@@ -774,7 +774,7 @@ final class LibraryModel: ObservableObject {
 
     /// Learns from the marks of every shoot in the library.
     func studyPastShoots() {
-        Task {
+        Task { [self] in
             if !hasLooked {
                 refresh()
                 await looking?.value

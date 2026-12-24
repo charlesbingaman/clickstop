@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import ImageIO
@@ -42,21 +43,46 @@ enum PreviewStudio {
     static func cut(_ picture: Picture) -> Cut? {
         let request = VNGenerateForegroundInstanceMaskRequest(), handler = VNImageRequestHandler(cvPixelBuffer: picture.buffer)
         try? handler.perform([request])
-        guard let found = request.results?.first, !found.allInstances.isEmpty,
-              let mask = try? found.generateScaledMaskForImage(forInstances: found.allInstances, from: handler) else { return nil }
-        let photo = CIImage(cvPixelBuffer: picture.buffer), size = photo.extent, plain = CIImage(cvPixelBuffer: mask)
-        let fitted = plain.transformed(by: CGAffineTransform(scaleX: size.width / plain.extent.width, y: size.height / plain.extent.height))
-        // A hair inside the edge, so that no line of the old background stays around it.
-        let step = max(size.width, size.height) / 2400
-        let inner = fitted.clampedToExtent().applyingFilter("CIMorphologyMinimum", parameters: [kCIInputRadiusKey: step]).applyingGaussianBlur(sigma: step * 0.6).cropped(to: size)
-        return Cut(photo: photo, mask: inner, colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!)
+        guard let found = request.results?.first, !found.allInstances.isEmpty, let rough = try? found.generateMask(forInstances: found.allInstances) else { return nil }
+        let photo = CIImage(cvPixelBuffer: picture.buffer)
+        return Cut(photo: photo, mask: mask(rough, for: photo), colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!)
+    }
+
+    /// The mask that Vision finds is small, so it is fitted to the edges in the photo.
+    private static func mask(_ rough: CVPixelBuffer, for photo: CIImage) -> CIImage {
+        let size = photo.extent, scale = min(1, 2400 / max(size.width, size.height))
+        let (width, height) = (Int((size.width * scale).rounded()), Int((size.height * scale).rounded()))
+        // Plain numbers, which are not to be converted like colors.
+        let small = CIImage(cvPixelBuffer: rough, options: [.colorSpace: NSNull()])
+        func values(_ image: CIImage) -> [Float] {
+            var values = [Float](repeating: 0, count: width * height)
+            let fitted = image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: Double(width) / image.extent.width, y: Double(height) / image.extent.height))
+            values.withUnsafeMutableBytes {
+                context.render(fitted, toBitmap: $0.baseAddress!, rowBytes: width * 4, bounds: CGRect(x: 0, y: 0, width: width, height: height), format: .Rf, colorSpace: nil)
+            }
+            return values
+        }
+        let eye = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        let tones = photo.applyingFilter("CILinearToSRGBToneCurve").applyingFilter("CIColorMatrix", parameters: ["inputRVector": eye, "inputGVector": eye, "inputBVector": eye])
+        let reach = min(max(Int((Double(width) / small.extent.width * 2).rounded(.up)), 4), 24)
+        let fitted = EdgeFit.fit(values(small), to: values(tones), width: width, height: height, reach: reach)
+        let mask = CIImage(bitmapData: fitted.withUnsafeBytes { Data($0) }, bytesPerRow: width * 4, size: CGSize(width: width, height: height), format: .Lf, colorSpace: nil)
+        return mask.clampedToExtent().transformed(by: CGAffineTransform(scaleX: size.width / Double(width), y: size.height / Double(height))).cropped(to: size)
     }
 
     static func compose(_ cut: Cut, _ backdrop: Backdrop, picture: CIImage?) -> CIImage {
         let size = cut.photo.extent, long = max(size.width, size.height)
         let behind: CIImage
         switch backdrop.kind {
-        case .clean: behind = own(cut, blur: long * (0.004 + 0.05 * backdrop.smoothness))
+        case .clean:
+            // Close to the subject the photo stays as it is, with the shadow the subject stands in. Without it, the subject floats.
+            let near = cut.mask.clampedToExtent().applyingGaussianBlur(sigma: long * (0.045 - 0.03 * backdrop.smoothness))
+            let below = near.transformed(by: CGAffineTransform(translationX: 0, y: -long * 0.02))
+            let close = near.applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: below])
+                .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 2]).applyingFilter("CIColorClamp").cropped(to: size)
+            let blend = CIFilter.blendWithMask()
+            (blend.inputImage, blend.backgroundImage, blend.maskImage) = (cut.photo, own(cut, blur: long * (0.004 + 0.05 * backdrop.smoothness)), close)
+            behind = blend.outputImage ?? cut.photo
         case .blur: behind = own(cut, blur: long * (0.01 + 0.06 * backdrop.smoothness))
         case .plain: behind = shaded(CIImage(color: CIColor(red: backdrop.red, green: backdrop.green, blue: backdrop.blue)).cropped(to: size), cut, backdrop.shadow)
         case .picture:

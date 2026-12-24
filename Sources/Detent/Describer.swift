@@ -108,7 +108,7 @@ final class Describer: ObservableObject {
                 }
                 if state != .working { state = .working }
                 // Other photos may have joined in the meantime, so it is taken off by its name.
-                func done() {
+                @MainActor func done() {
                     queue.removeAll { $0.record.id == next.record.id }
                     queued.remove(next.record.id)
                     left = queue.count

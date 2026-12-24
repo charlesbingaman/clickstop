@@ -58,7 +58,7 @@ enum PhotoTeller {
         do {
             let answer = try await session.respond(schema: form(hasFaces: hasFaces), options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 400)) {
                 "Describe this photo."
-                Attachment(pixelBuffer: picture.buffer)
+                Attachment(picture.buffer)
             }.content
             func list(_ name: String) -> [String] { (try? answer.value([String].self, forProperty: name)) ?? [] }
             func text(_ name: String) -> String { (try? answer.value(String.self, forProperty: name)) ?? "" }
@@ -82,7 +82,7 @@ enum PhotoTeller {
                       field("keywords", "Different single words or short terms someone would search for: things, materials, activity, kind of photo", list(4, 10)),
                       field("clothing", "Each piece of clothing with its color, such as red dress. Empty if nobody is in the photo", list(0, 6))]
         if hasFaces { fields.append(field("expression", "The main person's expression in a word or two, such as laughing, smiling, calm, serious", text)) }
-        fields.append(field("setting", "Where it is, such as studio with white backdrop, kitchen, street at night", text))
+        fields.append(field("setting", "What the background shows, such as white backdrop, kitchen shelves, street at night. Empty if the place cannot be seen", text))
         fields.append(field("colors", "The main things with their color, such as blue wall, green bottle", list(1, 5)))
         return try GenerationSchema(root: DynamicGenerationSchema(name: "Photo", properties: fields), dependencies: [])
     }
