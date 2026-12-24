@@ -18,7 +18,7 @@ struct MarkEditor: View {
     @ViewState private var before: [MarkSet] = []
 
     /// Keys that no other control uses, on the shooting screen or while culling.
-    private static let freeKeys = ["R", "B", "D", "[", "]", "\\", "-", "="]
+    private static let freeKeys = ["R", "B", "[", "]", "\\", "-", "="]
     static let symbols = ["star", "tag", "flag", "bolt", "person.2", "heart", "checkmark.seal", "eye", "square.stack.3d.down.right",
                           "circle.grid.2x2", "square.grid.2x2", "hand.thumbsup", "hand.thumbsdown", "bookmark", "paintpalette", "tray.full",
                           "star.leadinghalf.filled", "xmark", "checkmark", "questionmark", "photo.stack", "sparkles", "person", "camera", "crown", "scissors"]

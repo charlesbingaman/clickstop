@@ -113,13 +113,16 @@ final class LibraryModel: ObservableObject {
     /// Set by `--library <folder>`, for trying the app with other photos than one's own.
     private let onlyRoot: URL?
 
-    init(shoots book: ShootBook, marks: MarkBook, loader: PhotoLoader) {
+    /// - Parameter only: a folder to use in place of the user's own.
+    init(shoots book: ShootBook, marks: MarkBook, loader: PhotoLoader, only: URL? = nil) {
         self.book = book
         self.marks = marks
         self.loader = loader
         desk = PhotoDesk(marks: marks, loader: loader)
         let arguments = ProcessInfo.processInfo.arguments, defaults = UserDefaults.standard
-        onlyRoot = arguments.firstIndex(of: "--library").flatMap { arguments.indices.contains($0 + 1) ? URL(fileURLWithPath: arguments[$0 + 1], isDirectory: true) : nil }
+        onlyRoot = only ?? arguments.firstIndex(of: "--library").flatMap { index in
+            arguments.indices.contains(index + 1) ? URL(fileURLWithPath: arguments[index + 1], isDirectory: true) : nil
+        }
         isDemo = arguments.contains("--demo") || onlyRoot != nil
         let caches = isDemo ? FileManager.default.temporaryDirectory.appendingPathComponent("Detent demo", isDirectory: true)
             : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Detent", isDirectory: true)
