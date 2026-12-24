@@ -96,6 +96,11 @@ struct GlassGroup<Content: View>: View {
 }
 
 extension View {
+    /// Out of use, and it looks so. In a form, an icon without a border stays as bright as before.
+    func dimmed(_ isOff: Bool) -> some View {
+        disabled(isOff).opacity(isOff ? 0.3 : 1)
+    }
+
     /// The remark below a group in a form, which would otherwise hang at the right edge.
     func formFooter() -> some View {
         foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)

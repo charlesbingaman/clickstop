@@ -87,8 +87,8 @@ struct MarkZones: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var marks: MarkBook
     let set: MarkSet
-    /// Room at the top and bottom for what else floats in the middle there.
-    var middleInset: (top: CGFloat, bottom: CGFloat) = (0, 0)
+    /// Room for what else floats at the top, in the corners and in the middle.
+    var topInset: (corners: CGFloat, middle: CGFloat) = (0, 0)
 
     @ViewState private var hovered: Int?
     @ViewState private var pressed: Int?
@@ -125,8 +125,7 @@ struct MarkZones: View {
                 if isVisible {
                     MarkLabel(button: button, marks: marks, look: set.look)
                         .padding(12)
-                        .padding(.top, zone.side == .middle && zone.isTop ? middleInset.top : 0)
-                        .padding(.bottom, zone.side == .middle && !zone.isTop ? middleInset.bottom : 0)
+                        .padding(.top, !zone.isTop ? 0 : zone.side == .middle ? topInset.middle : topInset.corners)
                         .scaleEffect(pressed == index ? 0.96 : 1)
                         .transition(.opacity)
                 }
@@ -139,7 +138,7 @@ struct MarkZones: View {
             .gesture(touch(index, button))
             .accessibilityElement()
             .accessibilityLabel(button.title(for: marks))
-            .accessibilityHint(button.hold.isEmpty ? "" : "Hold for \(button.hold.map(\.title).joined(separator: ", "))")
+            .accessibilityHint(button.words)
             .accessibilityAddTraits(button.isOn(marks) ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { press(button) }
             .accessibilityAction(named: "Hold") { press(button, isHeld: true) }
@@ -233,7 +232,7 @@ struct MarkLabel: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(button.title(for: marks)).font(Theme.text(look.size == .large ? 17 : 15, .semibold))
                     if look.labels == .full, look.size != .compact {
-                        Text(detail).font(Theme.text(11)).opacity(0.75)
+                        Text("Key \(button.key)").font(Theme.text(11)).opacity(0.75)
                     }
                 }
                 .lineLimit(1)
@@ -244,14 +243,20 @@ struct MarkLabel: View {
         .padding(.horizontal, look.labels == .symbol ? height * 0.2 : height * 0.34)
         .frame(minWidth: height, minHeight: height, maxHeight: height)
         .floatingGlass(in: Capsule(), tint: isOn ? button.shade(for: marks)?.shade ?? .white.opacity(0.85) : nil, isInteractive: true)
+        // The tip belongs to the whole label, not only to its words.
+        .contentShape(Capsule())
+        .help(button.words)
         .accessibilityHidden(true)
     }
+}
 
-    /// "Key 3, pick, 5 stars" for a button with a name of its own.
-    private var detail: String {
-        var parts = ["Key \(button.key)"]
-        if !button.label.isEmpty { parts += button.actions.map { $0.title.lowercased() } }
-        return parts.joined(separator: ", ")
+extension MarkButton {
+    /// "Pick, 5 stars, next photo. Hold for Reject." The photo itself has only the name and the key on it.
+    var words: String {
+        // Only the first letter, because of Lightroom.
+        func list(_ actions: [MarkAction]) -> String { actions.map { $0.title.prefix(1).lowercased() + $0.title.dropFirst() }.joined(separator: ", ") }
+        let tapped = list(actions)
+        return [actions.isEmpty ? nil : "\(tapped.prefix(1).uppercased())\(tapped.dropFirst()).", hold.isEmpty ? nil : "Hold for \(list(hold))."].compactMap { $0 }.joined(separator: " ")
     }
 }
 
