@@ -1,0 +1,1 @@
+394416  55.0 /Users/runner/work/open-tether/open-tether/dist/Clickstop.app/Contents/MacOS/Clickstop --demo --demo-wifi --demo-faults
