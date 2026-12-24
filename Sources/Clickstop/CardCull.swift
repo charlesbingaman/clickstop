@@ -187,7 +187,7 @@ struct CardCullView: View {
         let isOut = cull.current.map(importer.choices.excluded.contains) ?? false
         HStack(spacing: Theme.gap) {
             VStack(spacing: Theme.gap) {
-                PhotoStage(desk: desk, marks: cull.marks, settings: settings, place: .culling, note: isOut ? "Left out" : nil)
+                PhotoStage(desk: desk, marks: cull.marks, settings: settings, place: .culling, hasCloseUps: canCheck, note: isOut ? "Left out" : nil)
                 HStack(spacing: 10) {
                     if !settings.choices.markSets(in: .culling).isEmpty {
                         MarkSwitches(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling)

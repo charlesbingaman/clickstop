@@ -272,8 +272,10 @@ struct ClientRemarks: View {
     var body: some View {
         if let photo = desk.current, !zoom.isZoomed, !desk.isComparing, !client[photo].notes.isEmpty {
             let turn = desk.marks.turn(of: photo.id)
-            ClientPins(notes: client[photo].notes, turn: turn)
-                .aspectRatio(photo.record.shape(turned: turn), contentMode: .fit)
+            GeometryReader { space in
+                let frame = BarSize.clear.place(photo.record.shape(turned: turn), in: space.size)
+                ClientPins(notes: client[photo].notes, turn: turn).frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
+            }
         }
     }
 }

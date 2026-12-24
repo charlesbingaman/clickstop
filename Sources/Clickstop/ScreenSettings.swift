@@ -20,7 +20,7 @@ struct ScreenChoices: Codable, Equatable {
     var scopes = ScopeChoices()
     /// Over the live view it is small until someone wants all the numbers.
     var showsScopeDetails = false
-    /// The exposure in words over the live view, for a screen that is seen from across the room.
+    /// Info over the live view. The name is from when it was only the exposure.
     var showsExposure = false
     var histogramCorner = Corner.bottomLeft
     var isMirrored = false
@@ -188,6 +188,8 @@ final class ScreenSettings: ObservableObject {
     @Published var isNamingSetup = false
     /// Whether the choice of dials and buttons is open.
     @Published var isChoosingControls = false
+    /// Whether all assistants of the picture on screen are open.
+    @Published var showsAssistants = false
     @Published var isEditingLines = false
     /// The marking button that is being set up on a photo.
     @Published var editedMarkSet: Int?

@@ -46,7 +46,7 @@ extension Handbook {
             @ arrow.up.arrow.down | Sort | Newest or oldest first, by name, by stars, or the suggested ones first.
             @ line.3.horizontal.decrease | Filter | By flag, stars, color, file type, set, camera or lens. See [Search and filter](search).
             @ plus.magnifyingglass | Size | {largerPhotos} and {smallerPhotos}.
-            @ info.circle | Photo info | {photoInfo@grid} opens the column with caption, keywords and what the camera wrote.
+            @ info.circle | Info | {photoInfo@grid} opens the column with caption, keywords and what the camera wrote.
 
             The arrow keys choose a photo, Shift chooses several, and {openLarge@grid} opens it large to [cull](culling). Marks work on all chosen photos at once.
 

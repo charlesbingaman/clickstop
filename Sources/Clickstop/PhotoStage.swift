@@ -13,6 +13,8 @@ struct PhotoStage: View {
     let place: MarkLook.Place
     /// How much height something else takes in the top left corner.
     var cornerRoom: CGFloat = 0
+    /// Finding faces takes too long for photos on a cable, and beside the live view F is false color.
+    var hasCloseUps = true
     /// Said after the photo's name.
     var note: String?
 
@@ -27,11 +29,12 @@ struct PhotoStage: View {
             Theme.photoGround
             if desk.isComparing {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
+                    .padding(.trailing, BarSize.room)
             } else if let item = desk.current {
                 GeometryReader { space in
                     let room = room(for: item, in: space.size)
                     StagePhoto(desk: desk, meter: desk.meter, marks: marks, settings: settings, item: item, outlined: desk.outlined,
-                               topRoom: room.top, bottomRoom: room.bottom,
+                               room: room,
                                sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
                                pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
                         .accessibilityLabel(spoken(item))
@@ -48,49 +51,62 @@ struct PhotoStage: View {
                     let margin = Readouts.margin(of: item.record.shape(turned: marks.turn(of: item.id)), in: space.size)
                     let hasCorners = cornerRoom > 0, isBeside = (margin ?? 0) >= 180, isLow = margin != nil && !isBeside && hasCorners
                     let isBelow = isBeside || hasCorners && space.size.width < 980
+                    let shift = shift(in: space.size)
                     let width: CGFloat? = isBeside ? min((margin ?? 0) - 28, 320) : isLow ? 200 : nil
                     // The bar for drawing is down there too.
                     if !isLow || !desk.isDrawing {
                         PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note, width: width)
                             .padding(.top, isBelow ? 16 + cornerRoom : 16)
-                            .padding(.leading, hasCorners && !isBelow && !isLow ? 234 : 16)
-                            .padding(.trailing, hasCorners ? (isBelow || isLow ? 76 : 234) : 16)
+                            .padding(.leading, isBelow || isLow ? 16 : hasCorners ? 234 : max(16, BarSize.room - shift))
+                            .padding(.trailing, isBelow || isLow ? BarSize.room : hasCorners ? 234 + shift : max(16 + shift, BarSize.room))
                             .padding(.bottom, 16)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isLow ? .bottomLeading : isBelow ? .topLeading : .top)
                     }
                 }
             }
         }
-        .overlay(alignment: .topTrailing) {
-            // Beside the live view there is no bar that could hold them.
-            if place == .shooting, desk.current != nil, !desk.isDrawing { PhotoRail(settings: settings, desk: desk).padding(16) }
+        .overlay {
+            if desk.current != nil {
+                PhotoBar(settings: settings, desk: desk, zoom: desk.zoom, place: place == .shooting ? .photo : desk.isOnCard ? .card : .culling,
+                         hasCloseUps: place == .culling && hasCloseUps)
+            }
         }
         .task(id: wish) { await desk.meter.follow(wish) }
-        .overlay(alignment: .bottom) {
-            VStack(spacing: 10) {
-                if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
-                if desk.isDrawing {
-                    DrawBar(desk: desk, marks: marks)
-                } else if place == .culling, cull.showsBar {
-                    CullBar(desk: desk, zoom: desk.zoom, marks: marks)
+        .overlay {
+            GeometryReader { space in
+                VStack(spacing: 10) {
+                    if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
+                    if desk.isDrawing {
+                        DrawBar(desk: desk, marks: marks)
+                    } else if place == .culling, cull.showsBar {
+                        CullBar(desk: desk, marks: marks)
+                    }
                 }
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .offset(x: -shift(in: space.size) / 2)
+                .animation(.easeOut(duration: 0.15), value: desk.said)
             }
-            .padding(.bottom, 16)
-            .animation(.easeOut(duration: 0.15), value: desk.said)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
         .contextMenu { SurroundItems(looks: settings.looks, place: .photo) }
     }
 
-    /// An upright photo fills the height, and its name would cover a face and the bar the feet. A wide one has room there anyway,
-    /// and would only get smaller.
-    private func room(for item: CullItem, in space: CGSize) -> (top: CGFloat, bottom: CGFloat) {
+    /// The bar stands beside every photo. An upright one fills the height, and its name would cover a face and the bar for marks
+    /// the feet. A wide one has room there anyway, and would only get smaller.
+    private func room(for item: CullItem, in space: CGSize) -> ClearRoom {
         let shape = item.record.shape(turned: marks.turn(of: item.id))
-        guard place == .culling, shape.height > shape.width, !desk.isDrawing else { return (0, 0) }
+        guard place == .culling, shape.height > shape.width, !desk.isDrawing else { return BarSize.clear }
         let bottom: CGFloat = cull.showsBar ? 80 : 0
         // The name stands beside the photo where there is room for it.
         let isBeside = (Readouts.margin(of: shape, in: space) ?? 0) >= 180
-        return (cull.info != .none && !isBeside ? 56 : bottom > 0 ? 12 : 0, bottom)
+        return ClearRoom(top: cull.info != .none && !isBeside ? 56 : bottom > 0 ? 12 : 0, bottom: bottom, right: BarSize.room)
+    }
+
+    /// How much more room there is at the right of the photo than at its left. The words and the marks stay in its middle.
+    private func shift(in space: CGSize) -> CGFloat {
+        guard let item = desk.current, !desk.isComparing else { return BarSize.room }
+        return space.width - 2 * room(for: item, in: space).place(item.record.shape(turned: marks.turn(of: item.id)), in: space).midX
     }
 
     /// Every pixel if they are there. Nothing is measured that no one has asked for.
@@ -127,7 +143,7 @@ private struct StagePhoto: View {
     @ObservedObject var settings: ScreenSettings
     let item: CullItem
     let outlined: [PhotoFacts.Area]
-    let topRoom: CGFloat, bottomRoom: CGFloat
+    let room: ClearRoom
     let sketch: Sketch
     let pen: Pen?
     let draw: (Sketch.Line) -> Bool
@@ -135,7 +151,7 @@ private struct StagePhoto: View {
     var body: some View {
         let choices = settings.choices
         PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
-                    topRoom: topRoom, bottomRoom: bottomRoom, turn: marks.turn(of: item.id),
+                    room: room, turn: marks.turn(of: item.id),
                     focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
                     paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: choices.photoGuides,
                     pointed: choices.cull.showsTones ? desk.pointed : nil,
@@ -384,7 +400,6 @@ private struct ComparedPhoto: View {
 /// The marks everyone needs, within reach of a finger.
 private struct CullBar: View {
     @ObservedObject var desk: PhotoDesk
-    @ObservedObject var zoom: ZoomState
     @ObservedObject var marks: MarkBook
     @Environment(\.keys) private var keys
 
@@ -421,10 +436,6 @@ private struct CullBar: View {
                     BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
                 }
                 BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", command: .compare, isOn: desk.isComparing) { desk.toggleCompare() }
-                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", command: .zoom) {
-                    desk.toggleZoom()
-                }
-                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing) }
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
