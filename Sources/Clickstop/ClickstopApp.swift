@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !isEnding else { return .terminateLater }
         let left = model.photosOnlyInCamera
-        if left > 0, !shouldQuit(without: left) { return .terminateCancel }
+        if left > 0 ? !shouldQuit(without: left) : model.moviesToCopy > 0 && !shouldQuit(whileCopying: model.moviesToCopy) { return .terminateCancel }
         isEnding = true
         Task {
             await model.saveLastPhotos()
@@ -103,9 +103,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func shouldQuit(without photos: Int) -> Bool {
+        shouldQuit(photos == 1 ? "1 photo isn\u{2019}t on the Mac yet" : "\(photos) photos aren\u{2019}t on the Mac yet",
+                   "Connect the camera again, and Clickstop copies them. If you quit now, bring them over later with Import from Camera.")
+    }
+
+    private func shouldQuit(whileCopying movies: Int) -> Bool {
+        shouldQuit(movies == 1 ? "A movie is still being copied" : "\(movies) movies are still being copied",
+                   "Movies stay on the memory card in any case. If you quit now, bring them over later with Import from Camera or a card reader.")
+    }
+
+    private func shouldQuit(_ title: String, _ text: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = photos == 1 ? "1 photo isn\u{2019}t on the Mac yet" : "\(photos) photos aren\u{2019}t on the Mac yet"
-        alert.informativeText = "Connect the camera again, and Clickstop copies them. If you quit now, bring them over later with Import from Camera."
+        alert.messageText = title
+        alert.informativeText = text
         let cancel = alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Quit Anyway")
         // macOS gives a button of this name only the Escape key, and takes that away for Return.
