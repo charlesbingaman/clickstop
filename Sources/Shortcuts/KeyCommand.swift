@@ -57,7 +57,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Camera settings
     case shutterSpeed, aperture, iso, compensation, kelvin, valueUp, valueDown, typeValue, resetValue, resetExposure
     case quality, whiteBalance, drive, metering, focusMode, focusArea, pictureStyle, aspectRatio, shutterType
-    case neutral, cameraSettings
+    case neutral, cameraSettings, customizeControls
     case mode1, mode2, mode3, mode4, mode5, mode6, mode7, mode8, mode9
     // Looking at photos
     case openLarge, nextPhoto, previousPhoto, nextGroup, previousGroup, firstPhoto, lastPhoto, nextUnrated, compare, keepOnly
@@ -194,6 +194,7 @@ extension KeyCommand {
         row(.aspectRatio, "Aspect ratio", .camera, at: KeyPlace.shooting),
         row(.shutterType, "Shutter type", .camera, at: KeyPlace.shooting),
         row(.cameraSettings, "All camera settings", .camera, at: KeyPlace.shooting, only: [("X", [.live])], menu: true),
+        row(.customizeControls, "Choose the dials and buttons", .camera, at: [.live], ["⇧X"], menu: true),
     ] + modes.enumerated().map { index, mode in row(mode, "Shooting mode \(index + 1)", .camera, at: [.live], [Shortcut(KeyStroke("\(index + 1)"))]) }
 
     private static let photoRows: [Row] = [

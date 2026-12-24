@@ -20,7 +20,7 @@ struct SettingsView: View {
                     }
                     LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
-                DialChooser(settings: settings)
+                ControlSections(settings: settings)
             }
             tab("Files", "folder") {
                 Section {

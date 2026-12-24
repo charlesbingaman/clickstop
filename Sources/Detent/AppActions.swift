@@ -86,6 +86,7 @@ struct AppActions {
 
         // Camera settings
         case .cameraSettings: return when(model.isConnected) { model.showsCameraSettings = true }
+        case .customizeControls: return when(!hasSheet && !library.isOpen && settings.editedMarkSet == nil && model.desk.current == nil) { settings.isChoosingControls.toggle() }
         case .resetExposure: return when(CameraStatus.exposure.contains(where: model.camera.canBeAuto), model.resetExposure)
         case .neutral: return when(model.hasFrame, model.neutral.begin)
 

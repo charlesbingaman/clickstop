@@ -174,6 +174,8 @@ final class ScreenSettings: ObservableObject {
     }
     private static let controlsKey = "controls"
     @Published var isNamingSetup = false
+    /// Whether the choice of dials and buttons is open.
+    @Published var isChoosingControls = false
     @Published var isEditingLines = false
     /// The marking button that is being set up on a photo.
     @Published var editedMarkSet: Int?
