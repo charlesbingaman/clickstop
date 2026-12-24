@@ -37,7 +37,7 @@ extension Handbook {
             Save an arrangement in a [setup](setups) to change between two of them with one key.
             """),
         Article("appearance", "Colors of the app", "circle.lefthalf.filled", "Light, dark or black, and the right gray around your pictures.", words: "dark mode light theme background contrast gray surround glass tint oled", """
-            **Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own.
+            **Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own. The quick ones are also in the **View** menu.
 
             @ circle.lefthalf.filled | Appearance | Auto follows the Mac. Black turns the pixels of an OLED display off.
             @ paintpalette | Background | Graphite, Neutral, Midnight, Forest, Umber, Plum, or a color of your own. Everything else follows it and stays readable.
