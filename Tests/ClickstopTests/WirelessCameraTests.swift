@@ -1,6 +1,7 @@
 import Cameras
 import CameraSimulator
 import Foundation
+import Ingest
 import Testing
 import Wireless
 @testable import Clickstop

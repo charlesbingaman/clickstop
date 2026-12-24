@@ -177,7 +177,7 @@ struct AppMenus: Commands {
         item(.allCameras, "Take Photos with All Cameras", isOn: model.firesAll)
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
         Button("Copy Timing Report", action: model.copyReport)
-        Button("Use Demo Camera", action: model.startDemo).disabled(model.isConnected)
+        Button("Use Demo Camera") { model.startDemo() }.disabled(model.isConnected)
     }
 
     private func choice(of setting: CameraSetting) -> some View {

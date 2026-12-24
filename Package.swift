@@ -43,7 +43,7 @@ targets.append(
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
-targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "CameraSimulator", "Looks", "Shoots", "Shortcuts", "Manual", "Wireless"],
+targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "CameraSimulator", "Ingest", "Looks", "Shoots", "Shortcuts", "Manual", "Wireless"],
                            swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 
