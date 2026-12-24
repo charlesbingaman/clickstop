@@ -49,7 +49,7 @@ struct PhotoStrip: View {
                 let columns = max(Int((size + 10) / (min(size, 140) + 10)), 1)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: columns), spacing: 0) {
                     ForEach(Array(desk.items.enumerated()), id: \.element.id) { index, item in
-                        cell(index, item, isAlone: columns == 1)
+                        cell(index, item, columns)
                             .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
                 }
@@ -61,17 +61,16 @@ struct PhotoStrip: View {
     }
 
     /// Photos of one moment lie on a common ground, as they do in the row, also where it goes on in the next line.
-    private func cell(_ index: Int, _ item: CullItem, isAlone: Bool) -> some View {
+    private func cell(_ index: Int, _ item: CullItem, _ columns: Int) -> some View {
         let group = desk.groups.group(of: index) ?? index..<index + 1
         let (isFirst, isLast, isGroup) = (index == group.lowerBound, index == group.upperBound - 1, group.count > 1)
-        let (start, end): (CGFloat, CGFloat) = (isFirst ? 10 : 0, isLast ? 10 : 0)
         return VStack(alignment: .leading, spacing: 4) {
             StripThumb(desk: desk, item: item, isShaped: true)
             if isFirst {
                 StripCaption(desk: desk, settings: settings, item: item,
                              name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0)
                     .font(Theme.text(12)).frame(height: 18)
-            } else if !isAlone {
+            } else if columns > 1 {
                 // Beside a photo with a caption, the ground is as high as there.
                 Color.clear.frame(height: 18)
             }
@@ -79,12 +78,20 @@ struct PhotoStrip: View {
         .padding(4)
         .background {
             if isGroup {
-                UnevenRoundedRectangle(topLeadingRadius: start, bottomLeadingRadius: isAlone ? end : start,
-                                       bottomTrailingRadius: end, topTrailingRadius: isAlone ? start : end)
-                    .fill(Theme.raised)
+                Self.ground(index, in: group, columns).fill(Theme.raised)
             }
         }
         .padding(.bottom, isLast ? 6 : 0)
+    }
+
+    /// Round only where the group ends on both sides of a corner.
+    static func ground(_ index: Int, in group: Range<Int>, _ columns: Int) -> UnevenRoundedRectangle {
+        let column = index % columns
+        let left = column > 0 && group.contains(index - 1), right = column < columns - 1 && group.contains(index + 1)
+        let above = group.contains(index - columns), below = group.contains(index + columns)
+        func corner(_ goesOn: Bool) -> CGFloat { goesOn ? 0 : 10 }
+        return UnevenRoundedRectangle(topLeadingRadius: corner(left || above), bottomLeadingRadius: corner(left || below),
+                                      bottomTrailingRadius: corner(right || below), topTrailingRadius: corner(right || above))
     }
 }
 

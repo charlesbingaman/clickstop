@@ -3,6 +3,7 @@ import CameraSimulator
 import Foundation
 import ImageIO
 import LiveTools
+import SwiftUI
 import Testing
 @testable import Clickstop
 
@@ -78,6 +79,17 @@ import Testing
         #expect(LiveScopePanel.width(beside: Readouts.margin(of: picture, in: CGSize(width: 608, height: 696))) == LiveScopePanel.least)
         #expect(Readouts.margin(of: CGSize(width: 960, height: 640), in: CGSize(width: 1004, height: 846)) == nil)
         #expect(LiveScopePanel.width(beside: nil) == LiveScopePanel.standard)
+    }
+
+    @Test func aGroupInTheColumnIsOneShape() {
+        func corners(_ index: Int, _ columns: Int) -> [CGFloat] {
+            let radii = PhotoStrip.ground(index, in: 0..<3, columns).cornerRadii
+            return [radii.topLeading, radii.topTrailing, radii.bottomTrailing, radii.bottomLeading]
+        }
+        #expect((0..<3).map { corners($0, 1) } == [[10, 10, 0, 0], [0, 0, 0, 0], [0, 0, 10, 10]])
+        // Two in the first line and one below: no corner where the lines meet.
+        #expect((0..<3).map { corners($0, 2) } == [[10, 0, 0, 0], [0, 10, 10, 0], [0, 0, 10, 10]])
+        #expect((0..<3).map { corners($0, 3) } == [[10, 0, 0, 10], [0, 0, 0, 0], [0, 10, 10, 0]])
     }
 
     @Test func demoPicturesLieAsTheCameraIsHeld() throws {
