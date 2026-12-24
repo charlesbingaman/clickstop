@@ -103,7 +103,12 @@ struct TourCard: View {
             Label("It is like this already.", systemImage: "checkmark.circle").foregroundStyle(.secondary).allowsHitTesting(false)
         case .waiting(let fact):
             missing(fact)
-        case .open, .end:
+        case .open:
+            if tour.isInMoreMenu {
+                Label("In a window this narrow, the button is in the \u{00BB} menu at the right end of the toolbar.", systemImage: "arrow.up.right")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).allowsHitTesting(false)
+            }
+        case .end:
             EmptyView()
         }
     }

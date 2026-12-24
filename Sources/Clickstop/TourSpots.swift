@@ -28,8 +28,15 @@ enum TourSpots {
 
     static func isInToolbar(_ spot: TourSpot) -> Bool { items[spot] != nil || spot == .search }
 
-    private static func item(for spot: TourSpot, in window: NSWindow) -> NSToolbarItem? {
-        guard let all = window.toolbar?.visibleItems else { return nil }
+    /// Whether its button has no room in the toolbar and stands in the menu at the toolbar's end.
+    static func isInMoreMenu(_ spot: TourSpot, in window: NSWindow) -> Bool {
+        guard let toolbar = window.toolbar, toolbar.isVisible else { return false }
+        return item(for: spot, among: toolbar.visibleItems ?? []) == nil && item(for: spot, among: toolbar.items) != nil
+    }
+
+    private static func item(for spot: TourSpot, in window: NSWindow) -> NSToolbarItem? { item(for: spot, among: window.toolbar?.visibleItems ?? []) }
+
+    private static func item(for spot: TourSpot, among all: [NSToolbarItem]) -> NSToolbarItem? {
         if spot == .search { return all.first { $0 is NSSearchToolbarItem } }
         guard let name = items[spot] else { return nil }
         return all.first { $0.itemIdentifier.rawValue == name } ?? all.first { $0.itemIdentifier.rawValue.hasSuffix(name) }
