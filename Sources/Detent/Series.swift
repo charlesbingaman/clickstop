@@ -40,7 +40,7 @@ final class SeriesControl: ObservableObject {
         guard task == nil else { return }
         progress = SeriesProgress(total: plan.photos)
         let runner = SeriesRunner(plan, on: camera, autofocus: autofocus) { [weak self] news in
-            await MainActor.run { if self?.progress != nil { self?.progress = news } }
+            await self?.show(news)
         }
         task = Task {
             var fault: (any Error)?
@@ -51,6 +51,10 @@ final class SeriesControl: ObservableObject {
             task = nil
             ended(last, fault)
         }
+    }
+
+    private func show(_ news: SeriesProgress) {
+        if progress != nil { progress = news }
     }
 
     /// The camera still finishes the photo it is taking and gets its settings back.
