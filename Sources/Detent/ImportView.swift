@@ -606,14 +606,13 @@ private struct CardViewer: View {
         .overlay(alignment: .bottom) {
             GlassGroup {
                 HStack(spacing: 8) {
-                    Button("Previous Photo", systemImage: "chevron.left") { step(-1) }.labelStyle(.iconOnly).floatingButton()
+                    Button("Previous Photo", systemImage: "chevron.left") { step(-1) }.labelStyle(.iconOnly).buttonStyle(FloatingButton())
                     Button(isOut ? "Include Photo" : "Leave Photo Out", systemImage: isOut ? "plus" : "minus") { importer.toggle(shot) }
-                        .floatingButton()
+                        .buttonStyle(FloatingButton())
                         .disabled(importer.phase == .copying)
-                    Button("Back to Shoots", systemImage: "square.grid.2x2", action: close).floatingButton()
-                    Button("Next Photo", systemImage: "chevron.right") { step(1) }.labelStyle(.iconOnly).floatingButton()
+                    Button("Back to Shoots", systemImage: "square.grid.2x2", action: close).buttonStyle(FloatingButton())
+                    Button("Next Photo", systemImage: "chevron.right") { step(1) }.labelStyle(.iconOnly).buttonStyle(FloatingButton())
                 }
-                .controlSize(.large)
             }
             .padding(16)
         }
@@ -630,6 +629,22 @@ private struct CardViewer: View {
                 _ = await importer.preview(of: near)
             }
         }
+    }
+}
+
+/// A control over a photo, large enough for a finger.
+private struct FloatingButton: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.text(13, .medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Capsule())
+            .floatingGlass(in: Capsule(), isInteractive: true)
+            .opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.8 : 1)
     }
 }
 
