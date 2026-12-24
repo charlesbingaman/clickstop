@@ -14,7 +14,7 @@ final class MarkBook: ObservableObject {
     var onProblem: (Error) -> Void = { _ in }
 
     /// - Parameter isDemo: keeps the marks of made-up photos apart from real ones.
-    init(isDemo: Bool = ProcessInfo.processInfo.arguments.contains("--demo")) {
+    init(isDemo: Bool = ["--demo", "--library"].contains(where: ProcessInfo.processInfo.arguments.contains)) {
         let folder = isDemo ? FileManager.default.temporaryDirectory.appendingPathComponent("Detent demo", isDirectory: true)
             : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Detent", isDirectory: true)
         store = MarkStore(file: folder.appendingPathComponent("marks.json"))
