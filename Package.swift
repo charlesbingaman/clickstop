@@ -29,6 +29,8 @@ targets.append(
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
+targets.append(.testTarget(name: "DetentTests", dependencies: ["Detent", "CanonPTP", "CameraSimulator", "Shoots"],
+                           swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 
 let package = Package(

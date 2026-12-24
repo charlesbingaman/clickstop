@@ -192,6 +192,7 @@ public actor CameraSession: RemoteCamera {
         if output & ~1 == 0 {
             originals.output = output
             try await set(.liveViewOutput, to: 2)
+            state.values[.liveViewOutput] = 2
         }
     }
 
@@ -213,6 +214,8 @@ public actor CameraSession: RemoteCamera {
         guard let output = originals.output else { return }
         originals.output = nil
         try? await set(.liveViewOutput, to: output)
+        // The camera reports this a moment later, and live view can be wanted back before that.
+        state.values[.liveViewOutput] = output
     }
 
     public func liveFrame() async throws -> LiveFrame? {
