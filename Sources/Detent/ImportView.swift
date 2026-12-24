@@ -31,11 +31,10 @@ struct ImportView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             VStack(spacing: 0) {
-                ScrollView { plan.padding(.horizontal, 28).padding(.top, 56).padding(.bottom, 24) }
-                    .scrollBounceBehavior(.basedOnSize)
-                action.padding(.horizontal, 28).padding(.vertical, 20)
+                plan.padding(.top, 36)
+                action.controlSize(.large).padding(20)
             }
-            .frame(width: 400)
+            .frame(width: 380)
             .background(Theme.panel)
         }
         .font(Theme.text(15))
@@ -74,7 +73,7 @@ struct ImportView: View {
         case .failed(let reason):
             VStack(spacing: 20) {
                 message("The card could not be read.", detail: reason).frame(maxHeight: 90)
-                Button("Try again", action: importer.read).buttonStyle(SmallButton())
+                Button("Try Again", action: importer.read).controlSize(.large)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
@@ -119,12 +118,14 @@ struct ImportView: View {
                 Spacer()
                 let parts = importer.partCount(of: day)
                 if parts > 1 {
-                    HStack(spacing: 4) {
-                        choice("\(parts) shoots", isOn: !importer.isWhole(day)) { importer.setWhole(day, false) }
-                        choice("One for the day", isOn: importer.isWhole(day)) { importer.setWhole(day, true) }
+                    Picker("Folders for this day", selection: Binding { importer.isWhole(day) } set: { importer.setWhole(day, $0) }) {
+                        Text("\(parts) Shoots").tag(false)
+                        Text("One for the Day").tag(true)
                     }
-                    .padding(3)
-                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.large)
+                    .fixedSize()
                     .disabled(isCopying)
                 }
             }
@@ -136,56 +137,39 @@ struct ImportView: View {
         }
     }
 
-    private func choice(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(Theme.text(15, isOn ? .semibold : .regular))
-                .foregroundStyle(isOn ? Theme.ink : Theme.soft)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(isOn ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
     private func rest(before shoot: CardShoot, after previous: CardShoot) -> some View {
         HStack(spacing: 12) {
             Text("\(ClockText.length(shoot.start.timeIntervalSince(previous.end))) without photos").foregroundStyle(Theme.soft)
-            Button("Join") { importer.join(shoot) }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.ink)
-                .underline()
-                .padding(.horizontal, 8)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+            Button("Join Shoots") { importer.join(shoot) }
                 .disabled(isCopying)
-                .accessibilityLabel("Join with the shoot before")
+                .accessibilityHint("Joins this shoot with the one before the break")
         }
-        .padding(.leading, 60)
+        .padding(.leading, 56)
     }
 
     private func row(_ shoot: CardShoot) -> some View {
         let isChosen = importer.isChosen(shoot)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Button { active = shoot.id; importer.toggle(shoot) } label: {
-                    Image(systemName: isChosen ? "checkmark.square.fill" : "square")
-                        .font(.system(size: 24))
-                        .symbolRenderingMode(isChosen ? .palette : .monochrome)
-                        .foregroundStyle(isChosen ? Theme.onAccent : Theme.line, Theme.accent)
-                        .frame(width: 48, height: 52)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Import this shoot")
-                .accessibilityAddTraits(isChosen ? .isSelected : [])
-                LargeField(title: "Shoot name", text: name(of: shoot), prompt: importer.suggestedName(of: shoot))
+                Toggle("Import this shoot", isOn: Binding { isChosen } set: { _ in active = shoot.id; importer.toggle(shoot) })
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .frame(width: 44, height: 44)
+                TextField("Shoot name", text: name(of: shoot), prompt: Text(importer.suggestedName(of: shoot)))
+                    .textFieldStyle(.roundedBorder)
                     .focused($naming, equals: shoot.id)
                     .onSubmit { nameNext(after: shoot) }
                     .onExitCommand { naming = nil }
-                    .frame(maxWidth: 380)
+                    .frame(maxWidth: 340)
+                let known = importer.existingNames(on: shoot.day)
+                if !known.isEmpty {
+                    Menu("Add to Existing Shoot", systemImage: "folder.badge.plus") {
+                        ForEach(known, id: \.self) { title in Button(title) { importer.names[shoot.id] = title } }
+                    }
+                    .labelStyle(.iconOnly)
+                    .fixedSize()
+                    .help("Add these photos to a shoot from this day that is already on the Mac")
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ClockText.range(shoot.start, shoot.end)).font(Theme.text(15, .semibold))
                     Text(note(on: shoot)).foregroundStyle(Theme.soft)
@@ -195,30 +179,15 @@ struct ImportView: View {
                 .padding(.leading, 8)
                 Spacer(minLength: 0)
             }
-            let known = importer.existingNames(on: shoot.day)
-            if isChosen, !known.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        Text("Already there:").foregroundStyle(Theme.soft)
-                        ForEach(known, id: \.self) { title in
-                            Button("Add to \(title)") { importer.names[shoot.id] = title }
-                                .buttonStyle(.plain)
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 44)
-                                .background(Theme.key, in: RoundedRectangle(cornerRadius: Theme.control))
-                        }
-                    }
-                }
-                .padding(.leading, 56)
-            }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 4) {
                     ForEach(shoot.shots) { ShotPicture(importer: importer, shot: $0, isFirst: $0.id == shoot.id) }
                 }
             }
             .frame(height: 60)
-            .padding(.leading, 56)
+            .padding(.leading, 52)
         }
+        .controlSize(.large)
         .disabled(isCopying)
         .padding(12)
         .opacity(isChosen || active == shoot.id ? 1 : 0.6)
@@ -248,54 +217,34 @@ struct ImportView: View {
     // MARK: What will happen
 
     private var plan: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            PauseControl(importer: importer)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pauseFrame = $0 }
-                .disabled(isCopying)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Folders on this Mac").font(Theme.text(17, .medium))
-                HStack(spacing: 10) {
-                    Image(systemName: "folder").frame(width: 22)
+        Form {
+            Section("Shoots") {
+                PauseControl(importer: importer)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pauseFrame = $0 }
+            }
+            Section("Folders on This Mac") {
+                LabeledContent {
+                    Button("Change…", action: importer.chooseRoot)
+                } label: {
                     Text((importer.options.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Button("Change", action: importer.chooseRoot).buttonStyle(SmallButton())
                 }
-                .foregroundStyle(Theme.soft)
                 ForEach(importer.chosenShoots) { shoot in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "folder.fill").frame(width: 22)
-                        Text(importer.target(of: shoot).folderTitle).font(Theme.text(15, .semibold)).lineLimit(2)
-                        Spacer()
-                        Text(importer.count(in: shoot).formatted()).foregroundStyle(Theme.soft).monospacedDigit()
+                    LabeledContent {
+                        Text(importer.count(in: shoot).formatted()).monospacedDigit()
+                    } label: {
+                        Label(importer.target(of: shoot).folderTitle, systemImage: "folder").lineLimit(2)
                     }
-                    .padding(.leading, 20)
-                    .frame(minHeight: 36)
                 }
-                if importer.chosenShoots.isEmpty {
-                    Text("Tick a shoot to see its folder.").foregroundStyle(Theme.soft).padding(.leading, 20).frame(minHeight: 36)
-                }
+                if importer.chosenShoots.isEmpty { Text("Select a shoot to see its folder.").foregroundStyle(.secondary) }
             }
-            VStack(spacing: 0) {
-                Theme.key.frame(height: 1)
-                toggle("Send to Lightroom Classic", isOn: $importer.options.sendsToLightroom).disabled(!lightroom.isInstalled)
-                Theme.key.frame(height: 1)
-                toggle("Keep RAW and JPEG in separate folders", isOn: $importer.options.separatesRaw)
-                Theme.key.frame(height: 1)
+            Section {
+                Toggle("Send to Lightroom Classic", isOn: $importer.options.sendsToLightroom).disabled(!lightroom.isInstalled)
+                Toggle("Keep RAW and JPEG in separate folders", isOn: $importer.options.separatesRaw)
             }
-            .disabled(isCopying)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 16) {
-            Text(title)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { isOn.wrappedValue.toggle() }
-                .accessibilityHidden(true)
-            Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch)
-        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .disabled(isCopying)
     }
 
     @ViewBuilder private var action: some View {
@@ -309,9 +258,10 @@ struct ImportView: View {
                     if let left = importer.progress.secondsLeft { Text(ClockText.wait(left)).foregroundStyle(Theme.soft) }
                 }
                 .monospacedDigit()
-                HStack(spacing: 8) {
-                    Button("Stop", action: importer.stop).buttonStyle(WideButton())
-                    Button("Keep shooting") { importer.isOpen = false }.buttonStyle(WideButton())
+                HStack {
+                    Spacer()
+                    Button("Stop", action: importer.stop)
+                    Button("Keep Shooting") { importer.isOpen = false }.keyboardShortcut(.defaultAction)
                 }
             }
         } else {
@@ -320,28 +270,23 @@ struct ImportView: View {
                 if importer.isDiskTooFull, importer.chosenCount > 0 {
                     Text("There is not enough room on this disk. Choose another folder or fewer shoots.").foregroundStyle(Theme.alert)
                 }
-                Button(action: importer.start) {
-                    VStack(spacing: 1) {
-                        let photos = importer.chosenCount
-                        Text(photos == 0 ? "Nothing chosen" : "Import \(count(photos, "photo"))").font(Theme.text(17, .semibold))
-                        if photos > 0 { Text(size(importer.chosenBytes)).font(Theme.text(13)) }
-                    }
-                    .foregroundStyle(Theme.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.control))
-                    .contentShape(Rectangle())
+                HStack {
+                    Spacer()
+                    Button("Close") { importer.isOpen = false }
+                    Button(importLabel, action: importer.start)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
+                        // While a name is typed, Return goes to the next name.
+                        .keyboardShortcut(naming == nil ? .defaultAction : KeyboardShortcut(.return))
+                        .disabled(!canStart)
                 }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.return)
-                .disabled(!canStart)
-                .opacity(canStart ? 1 : 0.4)
-                .help("Command-Return")
-                Button { importer.isOpen = false } label: {
-                    HStack(spacing: 8) { Text("Close"); KeyCap(key: "Esc") }
-                }
-                .buttonStyle(WideButton())
             }
         }
+    }
+
+    private var importLabel: String {
+        let photos = importer.chosenCount
+        return photos == 0 ? "Import" : "Import \(count(photos, "Photo")), \(size(importer.chosenBytes))"
     }
 
     private var canStart: Bool { importer.phase == .ready && importer.chosenCount > 0 && !importer.isDiskTooFull }
@@ -355,7 +300,7 @@ struct ImportView: View {
             }
             ForEach(Array(summary.problems.prefix(3).enumerated()), id: \.offset) { Text($1).foregroundStyle(Theme.alert) }
             if summary.problems.count > 3 { Text("And \(summary.problems.count - 3) more problems.").foregroundStyle(Theme.alert) }
-            if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder).buttonStyle(WideButton()) }
+            if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, 8)
@@ -395,9 +340,10 @@ struct ImportView: View {
         case 123: importer.setPause(importer.pauseIndex - 1) // left
         case 124: importer.setPause(importer.pauseIndex + 1) // right
         case 49: if !event.isARepeat, let index { importer.toggle(shoots[index]) } // space
-        case 36: naming = active // return
         default:
-            guard let index, event.charactersIgnoringModifiers?.uppercased() == "D" else { return false }
+            let key = event.charactersIgnoringModifiers?.uppercased()
+            if key == "N", active != nil { naming = active; return true }
+            guard let index, key == "D" else { return false }
             let day = shoots[index].day
             if !event.isARepeat, importer.partCount(of: day) > 1 { importer.setWhole(day, !importer.isWhole(day)) }
         }
@@ -462,41 +408,25 @@ private struct DayLine: View {
     }
 }
 
-/// How long a break must be to start a new shoot. Changes by scrolling, dragging, tapping a
-/// notch or with the left and right arrows.
+/// How long a break must be to start a new shoot. Changes by scrolling, by dragging or with
+/// the left and right arrows.
 private struct PauseControl: View {
     @ObservedObject var importer: ImportModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Start a new shoot after a break of").font(Theme.text(17, .medium))
-            Text(title).font(Theme.display(32)).monospacedDigit()
-            GeometryReader { space in
-                let step = space.size.width / CGFloat(ImportModel.pauses.count)
-                HStack(spacing: 0) {
-                    ForEach(ImportModel.pauses.indices, id: \.self) { index in
-                        let isOn = index == importer.pauseIndex
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(isOn ? Theme.accent : Theme.line)
-                            .frame(width: isOn ? 5 : 2, height: isOn ? 32 : 18)
-                            .frame(width: step, height: 44)
-                    }
-                }
-                .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { importer.setPause(Int($0.location.x / step)) })
-            }
-            .frame(height: 44)
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent("New shoot after a break of") { Text(title).monospacedDigit() }
+            Slider(value: Binding { Double(importer.pauseIndex) } set: { importer.setPause(Int($0.rounded())) },
+                   in: 0...Double(ImportModel.pauses.count - 1), step: 1) { Text("Break that starts a new shoot") }
+                .labelsHidden()
+                .tint(Theme.accent)
+                .accessibilityValue(title)
         }
         .contentShape(Rectangle())
-        .accessibilityElement()
-        .accessibilityLabel("Break that starts a new shoot")
-        .accessibilityValue(title)
-        .accessibilityAdjustableAction { importer.setPause(importer.pauseIndex + ($0 == .increment ? 1 : -1)) }
     }
 
     private var title: String {
-        ImportModel.pauses[importer.pauseIndex].map(ClockText.length) ?? "By day only"
+        ImportModel.pauses[importer.pauseIndex].map(ClockText.length) ?? "By Day Only"
     }
 }
 
@@ -534,8 +464,8 @@ private struct ShotPicture: View {
         .accessibilityLabel(shot.name)
         .accessibilityValue(isOut ? "Left out" : "Included")
         .contextMenu {
-            if !isFirst { Button("Start a new shoot here") { importer.startShoot(at: shot) } }
-            Button(isOut ? "Include this photo" : "Leave this photo out") { importer.toggle(shot) }
+            if !isFirst { Button("Start New Shoot Here") { importer.startShoot(at: shot) } }
+            Button(isOut ? "Include Photo" : "Leave Photo Out") { importer.toggle(shot) }
         }
         .task(id: shot.id) { picture = await importer.thumbnail(of: shot) }
     }

@@ -41,8 +41,9 @@ It only reads the card and never deletes from it. Copied photos are remembered i
 `~/Library/Application Support/Detent/Copied photos.txt`, so they are not offered twice.
 Movies are not imported yet.
 
-In that screen: Up and Down choose a shoot, Space ticks it, Return names it, Left and Right
-change the break, D joins or splits the day, Cmd-Return imports and Esc closes.
+In that screen: Up and Down choose a shoot, Space ticks it, N names it, Left and Right
+change the break, D joins or splits the day, Return imports and Esc closes. While you type a
+name, Return goes to the next name and Cmd-Return imports.
 
 ## Lightroom Classic
 
