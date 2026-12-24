@@ -137,9 +137,9 @@ struct SeriesPanel: View {
             }
             ownFolder("Each bracket in its own folder")
         case .stack:
-            Stepper(value: $series.plan.stackCount, in: 2...300) { LabeledContent("Photos", value: "\(series.plan.stackCount)") }
+            number("Photos", $series.plan.stackCount, 2...300)
             Picker("Lens step", selection: $series.plan.stackStep) { ForEach(FocusStep.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            Stepper(value: $series.plan.stackSpacing, in: 1...20) { LabeledContent("Steps between photos", value: "\(series.plan.stackSpacing)") }
+            number("Steps between photos", $series.plan.stackSpacing, 1...20)
             Picker("Direction", selection: $series.plan.stackDirection) {
                 Text("Near to far").tag(FocusDirection.far)
                 Text("Far to near").tag(FocusDirection.near)
@@ -161,13 +161,22 @@ struct SeriesPanel: View {
         }))
     }
 
+    private func number(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>) -> some View {
+        LabeledContent(title) {
+            HStack(spacing: 6) {
+                Text(value.wrappedValue.formatted()).monospacedDigit()
+                Stepper(title, value: value, in: range).labelsHidden()
+            }
+        }
+    }
+
     /// A field for any number, with a menu for the usual ones.
     private func seconds(_ title: String, _ value: Binding<Double>, _ usual: Double...) -> some View {
         LabeledContent(title) {
             HStack(spacing: 6) {
                 TextField(title, value: value, format: .number).labelsHidden().multilineTextAlignment(.trailing).frame(width: 64)
                 Text("s").foregroundStyle(.secondary)
-                Menu("Usual times") {
+                Menu("Usual times", systemImage: "clock") {
                     ForEach(usual, id: \.self) { time in Button(time == 0 ? "At once" : SeriesControl.time(time)) { value.wrappedValue = time } }
                 }
                 .menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize()
