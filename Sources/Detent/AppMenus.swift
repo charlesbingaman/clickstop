@@ -180,6 +180,10 @@ struct AppMenus: Commands {
         Divider()
         choice(of: .mode)
         ForEach(CameraSetting.forDials, id: \.self, content: choice)
+        Button("Set Exposure to Auto", action: model.resetExposure).disabled(!CameraStatus.exposure.contains(where: model.camera.canBeAuto))
+        Divider()
+        ForEach(CameraSetting.forTiles, id: \.self, content: choice)
+        Button("All Camera Settings…") { model.showsCameraSettings = true }.disabled(!model.isConnected)
         Divider()
         Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings, hasKeys: true) }
         Divider()

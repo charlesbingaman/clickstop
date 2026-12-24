@@ -5,7 +5,10 @@ import Shoots
 @MainActor
 final class LightroomLink: ObservableObject {
     enum State {
-        case notInstalled, needsSetup, closed, needsPlugin, ready
+        case notInstalled, needsSetup, closed, starting
+        /// Lightroom looks for plug-ins only when it opens, and ours came later.
+        case needsReopening
+        case turnedOff, notAnswering, ready
     }
 
     private static let lightroomID = "com.adobe.LightroomClassicCC7"
@@ -122,6 +125,14 @@ final class LightroomLink: ObservableObject {
         return FileManager.default.contentsEqual(atPath: bundled.path, andPath: Self.plugin.path)
     }
 
+    private func whyNotRunning(since opened: Date?) -> State {
+        let added = (try? Self.plugin.resourceValues(forKeys: [.addedToDirectoryDateKey]))?.addedToDirectoryDate
+        if let opened, let added, added > opened { return .needsReopening }
+        // Lightroom needs a while to open, more so with a large catalog.
+        if let opened, Date().timeIntervalSince(opened) < 60 { return .starting }
+        return inbox.isPluginTurnedOff ? .turnedOff : .notAnswering
+    }
+
     private func refresh() {
         let now: State
         if Storage.isTryout {
@@ -130,10 +141,10 @@ final class LightroomLink: ObservableObject {
             now = .notInstalled
         } else if !FileManager.default.fileExists(atPath: Self.plugin.path) {
             now = .needsSetup
-        } else if NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).isEmpty {
-            now = .closed
+        } else if let lightroom = NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).first {
+            now = inbox.isPluginRunning() ? .ready : whyNotRunning(since: lightroom.launchDate)
         } else {
-            now = inbox.isPluginRunning() ? .ready : .needsPlugin
+            now = .closed
         }
         // Publishing an unchanged value would redraw the screen for nothing.
         if state != now { state = now }

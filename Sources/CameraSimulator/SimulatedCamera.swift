@@ -21,7 +21,9 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var values: [CanonProperty: UInt32] = [
         .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3, .whiteBalance: 0,
         .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
-        .drive: 0, .metering: 3, .pictureStyle: 0x81, .kelvin: 5200, .focusMode: 0, .focusArea: 1, .battery: 2, .quality: 0x8003,
+        .drive: 0, .metering: 3, .pictureStyle: 0x81, .kelvin: 5200, .focusMode: 0, .focusArea: 1, .battery: 2, .quality: 0x8003, .displayVersion: 0x13,
+        .colorSpace: 1, .aspectRatio: 0, .noiseReduction: 2, .autoLighting: 0x10303, .shutterType: 0, .silentShutter: 0,
+        .continuousFocus: 0, .reviewTime: 2, .autoPowerOff: 60,
     ]
     /// Where the lens is focused, in small steps from the nearest point. Large steps are ten small ones.
     public private(set) var lens = 100
@@ -30,6 +32,13 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var zoomFactor = 1
     public private(set) var zoomCorner = CGPoint.zero
     private var focusState: UInt32 = 0
+    private var reportsDisplay = false
+    /// What was set by hand before Fv, while it is on.
+    private var beforeFv: [CanonProperty: UInt32]?
+    /// Whether each photo goes to both cards, and is announced for both.
+    private var usesBothCards = false
+    /// Shutter speed, aperture and ISO by the meter, in the camera's codes.
+    private var metered: [UInt32] = []
     private var bulbBegan: ContinuousClock.Instant?
     /// How long the last bulb photo was open.
     public private(set) var lastBulb: Duration?
@@ -39,7 +48,7 @@ public actor SimulatedCamera: PTPTransport {
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
-        CanonOperation.endFocus, CanonOperation.movieModeOn, CanonOperation.movieModeOff,
+        CanonOperation.endFocus, CanonOperation.movieModeOn, CanonOperation.movieModeOff, CanonOperation.reportDisplay,
     ]
     public private(set) var photo: Data
     public private(set) var remoteMode: UInt32 = 0
@@ -108,7 +117,11 @@ public actor SimulatedCamera: PTPTransport {
     public func change(_ property: CanonProperty, to value: UInt32) {
         values[property] = value
         announce(property, value)
+        if property == .exposureMode { followMode() }
+        meter()
     }
+
+    public func setUsesBothCards(_ uses: Bool) { usesBothCards = uses }
 
     public func setCanFocus(_ canFocus: Bool) { self.canFocus = canFocus }
 
@@ -141,12 +154,21 @@ public actor SimulatedCamera: PTPTransport {
             announceChoices(.iso, [0, 0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58, 0x5B, 0x5D, 0x60])
             announceChoices(.exposureCompensation, [0xF8, 0xFB, 0xFD, 0, 3, 5, 8])
             announceChoices(.exposureMode, [0, 1, 2, 3, 4, 0x37])
-            announceChoices(.whiteBalance, [0, 1, 8, 2, 3, 4, 5, 9])
+            announceChoices(.whiteBalance, [0, 23, 1, 8, 2, 3, 4, 5, 9])
             announceChoices(.kelvin, (25...100).map { $0 * 100 })
             announceChoices(.drive, [0, 0x12, 4, 5, 0x10, 0x11])
             announceChoices(.metering, [3, 4, 1, 5])
             announceChoices(.pictureStyle, [0x87, 0x81, 0x82, 0x83, 0x88, 0x84, 0x85, 0x86])
             announceChoices(.focusMode, [0, 1])
+            announceChoices(.colorSpace, [1, 2])
+            announceChoices(.aspectRatio, [0, 0xD, 1, 2, 7])
+            announceChoices(.noiseReduction, [0, 1, 2, 3])
+            announceChoices(.autoLighting, [0x10303, 0x10101, 0x10000, 0x10202])
+            announceChoices(.shutterType, [0, 3])
+            announceChoices(.silentShutter, [0, 1])
+            announceChoices(.continuousFocus, [0, 1])
+            announceChoices(.reviewTime, [0, 2, 4, 8, 0xFF])
+            announceChoices(.autoPowerOff, [30, 60, 180, 300, 600, 0])
             announceChoices(.focusArea, [10, 1, 5, 6, 4, 2])
             announceQualities()
         case CanonOperation.getEvents:
@@ -162,7 +184,7 @@ public actor SimulatedCamera: PTPTransport {
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
             if property == .recording {
                 guard isInMovieMode else { return PTPReply(code: 0x2002) }
-                if values[.recording] == 4, word(8) == 0 { store("MP4", format: 0xB982) }
+                if values[.recording] == 4, word(8) == 0 { store([("MP4", 0xB982)]) }
             }
             if property == .quality {
                 guard payload.count == 12 + 16 * Int(word(8)) else { return PTPReply(code: 0x2002) }
@@ -172,6 +194,11 @@ public actor SimulatedCamera: PTPTransport {
             }
             announce(property, values[property]!)
             if property == .exposureMode { followMode() }
+            meter()
+        case CanonOperation.reportDisplay:
+            reportsDisplay = parameters[0] == 0x000E
+            metered = []
+            meter()
         case CanonOperation.requestProperty:
             announceShutterCount()
         case CanonOperation.releaseOn where parameters[0] == 2:
@@ -231,6 +258,7 @@ public actor SimulatedCamera: PTPTransport {
                 focusState = 1
                 lens = 100
             }
+            meter()
         case CanonOperation.moveFocus:
             guard let step = [1: 1, 2: 4, 3: 10][Int(parameters[0] & 0xF)] else { return PTPReply(code: 0x2002) }
             lens += parameters[0] & 0x8000 == 0 ? -step : step
@@ -343,9 +371,52 @@ public actor SimulatedCamera: PTPTransport {
 
     /// The camera chooses the shutter speed or aperture itself in some modes, and then offers no values for it.
     private func followMode() {
-        let mode = values[.exposureMode]
-        announceChoices(.shutterSpeed, [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
-        announceChoices(.aperture, [0, 1].contains(mode) ? [] : Self.apertures)
+        let mode = values[.exposureMode], isFlexible = mode == 0x37
+        if isFlexible != (beforeFv != nil) {
+            // On Fv everything starts on Auto, and what was set by hand comes back afterwards.
+            let new = isFlexible ? [.shutterSpeed: 0, .aperture: 0, .iso: 0] : beforeFv ?? [:]
+            beforeFv = isFlexible ? values.filter { new.keys.contains($0.key) } : nil
+            for (property, value) in new {
+                values[property] = value
+                announce(property, value)
+            }
+        }
+        announceChoices(.shutterSpeed, isFlexible ? [0] + Self.shutterSpeeds : [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
+        announceChoices(.aperture, isFlexible ? [0] + Self.apertures : [0, 1].contains(mode) ? [] : Self.apertures)
+    }
+
+    /// Chooses what the mode leaves to the camera. The scene is four stops brighter at the right edge than at
+    /// the left, and 1/125, f/5.6 and ISO 100 suit its middle.
+    private func meter() {
+        guard reportsDisplay else { return }
+        let mode = values[.exposureMode], light = Int((focusPoint.x - 0.5) * 4 * 8)
+        var shutter = Int(values[.shutterSpeed] ?? 0x70), aperture = Int(values[.aperture] ?? 0x30), iso = Int(values[.iso] ?? 0x48)
+        let wanted = 0x70 + 0x30 - 0x48 + light - Int(Int8(truncatingIfNeeded: values[.exposureCompensation] ?? 0))
+        let hasAutoISO = iso == 0
+        if hasAutoISO { iso = 0x58 }
+        switch mode {
+        case 0x37:
+            // The aperture stays in the middle if the shutter speed can follow the light, and ISO comes last.
+            let isShutterAuto = shutter == 0, isApertureAuto = aperture == 0
+            if isApertureAuto { aperture = isShutterAuto ? 0x30 : wanted + iso - shutter }
+            aperture = isApertureAuto ? min(max(aperture, 0x20), 0x50) : aperture
+            if isShutterAuto { shutter = wanted + iso - aperture } else if hasAutoISO { iso = shutter + aperture - wanted }
+        case 0: (aperture, shutter) = (0x30, wanted + iso - 0x30)
+        case 1: aperture = wanted + iso - shutter
+        case 2: shutter = wanted + iso - aperture
+        default: if hasAutoISO { iso = shutter + aperture - wanted }
+        }
+        let now = [UInt32(min(max(shutter, 0x10), 0xA0)), UInt32(min(max(aperture, 0x20), 0x50)), UInt32(min(max(iso, 0x48), 0x90))]
+        guard now != metered else { return }
+        metered = now
+        var body = Data()
+        body.append(le: UInt32(8 + 7 + 9 + 7))
+        body.append(le: UInt16(0x000E))
+        body.append(le: UInt16(0))
+        body.append(Data([1, 1, 0xA0, 0x10, 0, UInt8(now[0]), 0]))
+        body.append(Data([1, 1, 0, 0x50, 0, 0x20, 0, UInt8(now[1]), 0]))
+        body.append(Data([1, 1, 0, UInt8(now[2]), UInt8(now[2]), 0x28, 0]))
+        record(0xC1A5, body)
     }
 
     private func announceShutterCount() {
@@ -361,8 +432,9 @@ public actor SimulatedCamera: PTPTransport {
     }
 
     private func announceQualities() {
-        let raw: UInt32 = 0xC004, compact: UInt32 = 0xC003, fine: UInt32 = 0x8003
-        let choices = [raw, compact, raw | fine << 16, compact | fine << 16, fine, 0x8013, 0x8023]
+        // As an R5 lists them: each JPEG alone and with each RAW.
+        let raws: [UInt32] = [0xC004, 0xC003], jpegs: [UInt32] = [0x8003, 0x8002, 0x8013, 0x8012, 0x80E3, 0x80E2, 0x80F3]
+        let choices = jpegs + raws.flatMap { raw in jpegs.map { raw | $0 << 16 } } + raws
         var body = Data()
         for word in [CanonProperty.quality.rawValue, 3, UInt32(choices.count)] { body.append(le: word) }
         for choice in choices { body.append(Self.qualityData(choice)) }
@@ -405,14 +477,23 @@ public actor SimulatedCamera: PTPTransport {
         exposures.append((values, lens, .now))
         values[.availableShots] = (values[.availableShots] ?? 1) - 1
         announce(.availableShots, values[.availableShots]!)
-        store("JPG", format: 0x3801)
+        // As the R5 does, a RAW and its JPEG come as two files with one name.
+        let quality = values[.quality]!
+        let files = [quality & 0xFFFF, quality >> 16].filter { $0 != 0 }
+        store(files.map { $0 & 0x4000 != 0 ? ("CR3", 0xB108) : ("JPG", 0x3801) })
     }
 
-    private func store(_ type: String, format: UInt32) {
+    private func store(_ files: [(type: String, format: UInt32)]) {
         shots += 1
-        let fileName = String(format: "DEMO%04d.", shots) + type
-        let name = Data(fileName.utf8) + Data([0])
-        let handle = 0x9000_0000 + shots
+        for (index, file) in files.enumerated() {
+            let fileName = String(format: "DEMO%04d.", shots) + file.type
+            let name = Data(fileName.utf8) + Data([0]), handle = shots + UInt32(index) << 24
+            announceFile(0x9000_0000 + handle, on: 0x0002_0001, fileName, file.format, name)
+            if usesBothCards { announceFile(0xA000_0000 + handle, on: 0x0001_0001, fileName, file.format, name) }
+        }
+    }
+
+    private func announceFile(_ handle: UInt32, on card: UInt32, _ fileName: String, _ format: UInt32, _ name: Data) {
         names[handle] = fileName
         var body = Data()
         if values[.captureDestination] == 4 {
@@ -420,7 +501,7 @@ public actor SimulatedCamera: PTPTransport {
             held.insert(handle)
             record(0xC186, body + name)
         } else {
-            for word in [handle, 0x0002_0001, format, 0, 0, UInt32(photo.count), 0, 0, 0] { body.append(le: word) }
+            for word in [handle, card, format, 0, 0, UInt32(photo.count), 0, 0, 0] { body.append(le: word) }
             record(0xC1A7, body + name)
         }
     }

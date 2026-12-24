@@ -232,7 +232,7 @@ private struct Readouts: View {
     let choices: ScreenChoices
 
     private var exposure: String {
-        func name(_ setting: CameraSetting) -> String? { model.value(of: setting)?.name }
+        func name(_ setting: CameraSetting) -> String? { model.inUse(setting)?.name }
         return [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 }.joined(separator: "   ")
     }
 
