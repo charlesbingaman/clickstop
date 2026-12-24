@@ -453,6 +453,12 @@ final class PhotoDesk: ObservableObject {
         }
     }
 
+    /// What was said is over, as there is something to see now.
+    func hushed() {
+        hush?.cancel()
+        said = nil
+    }
+
     /// Goes back to the photo that an undo or redo changed.
     func returnTo(_ photos: [URL], saying text: String) {
         guard current != nil, let first = photos.compactMap({ places[$0] }).min() else { return }

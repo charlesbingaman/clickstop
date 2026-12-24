@@ -25,6 +25,8 @@ public struct Tones: Equatable, Sendable {
         case onAccent
         /// Words in the accent color.
         case words
+        /// The Mac's own orange, for what needs a look. Words are written in it too.
+        case alert
         /// What is around a photo and around the live view, with the text on it.
         case aroundPhoto, onAroundPhoto
         case aroundLive, onAroundLive
@@ -106,6 +108,8 @@ public struct Tones: Equatable, Sendable {
         for (role, contrast) in Self.least { self[role] = Self.readable(self[role], on: grounds, contrast, isLight: isDark) }
         self[.mark] = Self.readable(self[.accent], on: [self[.ground], self[.panel]], 3, isLight: isDark)
         self[.onAccent] = .white
+        // On a light background the Mac's usual orange has half the contrast that words need, so it is the one for Increase Contrast.
+        self[.alert] = Self.readable(Shade(isDark ? 0xFF9230 : 0xC55300), on: grounds, 4.5, isLight: isDark)
 
         // Nothing is around a photo in the library, but the same tones serve what opens there.
         for (role, text, place) in [(Role.aroundPhoto, Role.onAroundPhoto, Look.Place.photo), (.aroundLive, .onAroundLive, .shooting)] {

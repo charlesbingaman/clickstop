@@ -462,21 +462,31 @@ struct PhotoColumn: View {
                     VStack(spacing: Theme.gap) {
                         // First what it needs, and the rest is for what goes on below.
                         if cull.showsTones { tones(item).layoutPriority(1) }
-                        if (hasCloseUps && cull.showsCloseUps) || cull.showsDetails {
+                        if hasNotes {
                             scroller {
                                 VStack(spacing: 16) {
                                     if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
                                     if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
                                 }
                             }
+                            // The card lies on its foot and takes no room from the histogram, so nothing moves when it comes.
+                            .safeAreaInset(edge: .bottom, spacing: 0) { onSetCard(item) }
                             .frame(minHeight: 120)
+                        } else {
+                            Spacer(minLength: 0)
+                            onSetCard(item).layoutPriority(2)
                         }
-                        Spacer(minLength: 0)
-                        if let onSet { OnSetCard(onSet: onSet, photo: item.id).layoutPriority(2) }
                     }
                 }
             }
         }
+    }
+
+    /// Whether anything stands below the histogram.
+    private var hasNotes: Bool { (hasCloseUps && cull.showsCloseUps) || cull.showsDetails }
+
+    @ViewBuilder private func onSetCard(_ item: CullItem) -> some View {
+        if let onSet { OnSetCard(onSet: onSet, photo: item.id) }
     }
 
     private func tones(_ item: CullItem) -> some View {
