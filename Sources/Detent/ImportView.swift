@@ -52,7 +52,6 @@ struct ImportView: View {
             } else {
                 Button(importLabel, action: importer.start)
                     .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
                     // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
                     .keyboardShortcut(naming == nil ? .defaultAction : nil)
                     .disabled(!importer.canStart)
@@ -264,6 +263,12 @@ struct ImportView: View {
                     if let problem = importer.problem { warning(problem) }
                 }
             }
+            if importer.chosenCount > 0, !isCopying {
+                Section {
+                    Text("\(size(importer.chosenBytes)) to copy")
+                    Text("The originals stay where they are. Every copy is checked against them.").font(.callout).foregroundStyle(.secondary)
+                }
+            }
             Section("Shoots") {
                 PauseControl(importer: importer)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pauseFrame = $0 }
@@ -287,7 +292,6 @@ struct ImportView: View {
                 Text("Folders on This Mac")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if importer.chosenCount > 0 { Text("\(size(importer.chosenBytes)) to copy. The originals stay where they are.") }
                     if importer.isDiskTooFull, importer.chosenCount > 0 {
                         warning("There is not enough room on this disk. Choose another folder or fewer shoots.")
                     }
@@ -504,7 +508,6 @@ private struct PauseControl: View {
             Slider(value: Binding { Double(importer.pauseIndex) } set: { importer.setPause(Int($0.rounded())) },
                    in: 0...Double(ImportModel.pauses.count - 1), step: 1) { Text("Break that starts a new shoot") }
                 .labelsHidden()
-                .tint(Theme.accent)
                 .accessibilityValue(title)
         }
         .contentShape(Rectangle())
