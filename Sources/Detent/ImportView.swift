@@ -48,7 +48,7 @@ struct ImportView: View {
         }
         ToolbarItem(placement: .primaryAction) {
             if isCopying {
-                Button("Stop", action: importer.stop).help("Stop here. What is not copied yet stays on the card. (⌘.)")
+                Button("Stop", action: importer.stop).help("Stop here. The originals stay where they are (⌘.)")
             } else {
                 Button(importLabel, action: importer.start)
                     .buttonStyle(.borderedProminent)
@@ -265,8 +265,10 @@ struct ImportView: View {
             }
             if importer.chosenCount > 0, !isCopying {
                 Section {
-                    Text("\(size(importer.chosenBytes)) to copy")
-                    Text("The originals stay where they are. Every copy is checked against them.").font(.callout).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(size(importer.chosenBytes)) to copy").monospacedDigit()
+                        Text("The originals stay where they are. Every copy is checked against them.").font(.callout).foregroundStyle(.secondary)
+                    }
                 }
             }
             Section("Shoots") {
@@ -274,7 +276,7 @@ struct ImportView: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pauseFrame = $0 }
                     .disabled(isCopying)
             }
-            Section {
+            Section("Folders on This Mac") {
                 LabeledContent {
                     Button("Change…", action: importer.chooseRoot)
                 } label: {
@@ -288,31 +290,20 @@ struct ImportView: View {
                     }
                 }
                 if importer.chosenShoots.isEmpty { Text("Select a shoot to see its folder.").foregroundStyle(.secondary) }
-            } header: {
-                Text("Folders on This Mac")
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if importer.isDiskTooFull, importer.chosenCount > 0 {
-                        warning("There is not enough room on this disk. Choose another folder or fewer shoots.")
-                    }
+                if importer.isDiskTooFull, importer.chosenCount > 0 {
+                    warning("There is not enough room on this disk. Choose another folder or fewer shoots.")
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .disabled(isCopying)
-            Section {
+            Section("Second Copy") {
                 LabeledContent {
                     HStack {
                         Button(importer.secondRoot == nil ? "Choose…" : "Change…", action: importer.chooseSecondRoot)
                         if importer.secondRoot != nil { Button("Turn Off", action: importer.stopSecondCopies) }
                     }
                 } label: {
-                    Text("Second copy")
                     Text(importer.secondRoot.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Off").lineLimit(1).truncationMode(.middle)
                 }
-            } footer: {
                 if importer.isSecondDriveMissing {
                     warning("That drive is not connected.")
                 } else if importer.isSecondOnSameDrive {
@@ -365,11 +356,13 @@ struct ImportView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(done) imported").fontWeight(.semibold)
             if summary.left > 0 {
-                Text("\(count(summary.left, "file")) not copied yet. They are still on the card.").foregroundStyle(.secondary)
+                Text("\(count(summary.left, "file")) not copied yet. The originals are untouched.").foregroundStyle(.secondary)
             }
             if summary.bytes > 0 {
-                Text("Each copy was read back and checked. \(size(Int(Double(summary.bytes) / max(summary.seconds, 0.001)))) a second.")
+                Text("Each copy was read back and checked.").foregroundStyle(.secondary)
+                Text("\(size(summary.bytes)) at \(size(Int(Double(summary.bytes) / max(summary.seconds, 0.001))))/s")
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
                 if summary.secondCopies > 0 {
                     Label("\(count(summary.secondCopies, "file")) safe on two drives", systemImage: "checkmark.shield").foregroundStyle(.secondary)
                 }
@@ -378,7 +371,7 @@ struct ImportView: View {
         ForEach(Array(summary.problems.prefix(3).enumerated()), id: \.offset) { _, problem in
             warning(problem)
         }
-        if summary.problems.count > 3 { Text("And \(summary.problems.count - 3) more problems.").foregroundStyle(Theme.alert) }
+        if summary.problems.count > 3 { Text("And \(count(summary.problems.count - 3, "more problem")).").foregroundStyle(Theme.alert) }
         if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
     }
 
@@ -575,11 +568,14 @@ private struct CardViewer: View {
     let step: (Int) -> Void
     let close: () -> Void
 
-    @ViewState private var picture: CGImage?
-    @ViewState private var isLoading = true
+    /// Kept with the photo it belongs to, so that a slow one never shows under the next one's name.
+    @ViewState private var loaded: (photo: UInt32, picture: CGImage?, isLarge: Bool)?
 
     var body: some View {
         let isOut = importer.choices.excluded.contains(shot.id)
+        let ready = loaded?.photo == shot.id ? loaded : nil
+        let picture = ready?.picture ?? importer.picture(of: shot)
+        let isLoading = ready?.isLarge != true
         ZStack {
             Theme.photoGround
             if let picture {
@@ -619,11 +615,12 @@ private struct CardViewer: View {
         .padding(Theme.gap)
         .task(id: shot.id) {
             // The small one is there at once, so going through quickly never shows an empty screen.
-            isLoading = true
-            picture = await importer.thumbnail(of: shot)
-            if let large = await importer.preview(of: shot), !Task.isCancelled { picture = large }
+            let small = await importer.thumbnail(of: shot)
             guard !Task.isCancelled else { return }
-            isLoading = false
+            loaded = (shot.id, small, false)
+            let large = await importer.preview(of: shot)
+            guard !Task.isCancelled else { return }
+            loaded = (shot.id, large ?? small, true)
             // The next key press should not have to wait.
             for near in [1, -1].compactMap({ importer.shot(after: shot, by: $0, in: shoot) }) where !Task.isCancelled {
                 _ = await importer.preview(of: near)

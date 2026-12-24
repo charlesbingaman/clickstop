@@ -264,6 +264,75 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(try FileManager.default.contentsOfDirectory(atPath: other.path) == ["Morning_0001.CR3"])
     }
 
+    /// The Mac's own programs write the high byte first, and Canon the low one.
+    @Test func bothByteOrders() throws {
+        func number(_ value: Int, _ bytes: Int, _ isBig: Bool) -> Data {
+            let low = (0..<bytes).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }
+            return Data(isBig ? low.reversed() : low)
+        }
+        for isBig in [false, true] {
+            var tiff = Data((isBig ? "MM" : "II").utf8)
+            func add(_ parts: (value: Int, bytes: Int)...) { for part in parts { tiff.append(number(part.value, part.bytes, isBig)) } }
+            add((42, 2), (8, 4))
+            // Two entries, the way up and where the second list is.
+            add((2, 2), (0x0112, 2), (3, 2), (1, 4), (8, 2), (0, 2), (0x8769, 2), (4, 2), (1, 4), (38, 4), (0, 4))
+            add((1, 2), (0x9003, 2), (2, 2), (20, 4), (56, 4), (0, 4))
+            tiff.append(Data("2026:12:24 08:15:00\0".utf8))
+            let exif = Data("Exif\0\0".utf8) + tiff
+            let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(exif.count + 2)]) + exif + Data([0xFF, 0xDA, 0, 0])
+            #expect(PhotoHeader.taken(in: jpeg) == at("2026-12-24 08:15"))
+            #expect(PhotoHeader.orientation(in: jpeg) == 8)
+        }
+    }
+
+    /// Photos that went through a program that does not keep dates all have the date they were copied.
+    @Test func aFolderWithLostDatesIsSortedByTheTimeInEachPhoto() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let taken = ["2026:12:21 08:10:00", "2026:12:22 14:40:30", "2026:12:23 16:00:00"]
+        // The same on a card, where most dates are right and only a few photos were put back later.
+        for folder in [root.appendingPathComponent("Photos"), root.appendingPathComponent("Card/DCIM/100CANON")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for (index, time) in taken.enumerated() {
+                let url = folder.appendingPathComponent("IMG_000\(index + 1).CR3")
+                try raw(preview: Data([0xFF, 0xD8, 0xFF, 9]), taken: time).write(to: url)
+                let copied = CameraClock.local(at("2026-12-24 10:00")).addingTimeInterval(Double(index))
+                try FileManager.default.setAttributes([.modificationDate: copied], ofItemAtPath: url.path)
+            }
+        }
+        for place in ["Photos", "Card"] {
+            let photos = try await CardFolder(root: root.appendingPathComponent(place)).contents().photos
+            #expect(photos.map(\.taken) == [at("2026-12-21 08:10"), at("2026-12-22 14:40").addingTimeInterval(30), at("2026-12-23 16:00")])
+        }
+    }
+
+    #if canImport(Darwin)
+    /// The part of a file that the Mac has in memory.
+    private func partInMemory(_ file: URL) throws -> Double {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        let size = Int(try handle.seekToEnd()), pages = (size + Int(getpagesize()) - 1) / Int(getpagesize())
+        let map = try #require(mmap(nil, size, PROT_READ, MAP_SHARED, handle.fileDescriptor, 0))
+        defer { munmap(map, size) }
+        var states = [CChar](repeating: 0, count: pages)
+        #expect(mincore(map, size, &states) == 0)
+        return Double(states.filter { $0 & 1 == 1 }.count) / Double(pages)
+    }
+
+    /// What is still in memory is right even if the disk got it wrong, so it proves nothing.
+    @Test func aCopyIsCheckedOnTheDiskAndNotInMemory() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let data = Data((0..<20_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        try data.write(to: file)
+        #expect(try partInMemory(file) > 0.9)
+        var checksum = Checksum()
+        checksum.add(data)
+        #expect(try Checksum.of(file) == checksum)
+        #expect(try partInMemory(file) < 0.1)
+    }
+    #endif
+
     @Test func checksumsDoNotDependOnTheParts() {
         let data = Data((0..<1000).map { UInt8(truncatingIfNeeded: $0 &* 7) })
         var whole = Checksum(), parts = Checksum(), damaged = Checksum()

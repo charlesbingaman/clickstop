@@ -124,9 +124,10 @@ public struct CardFolder: PhotoSource {
     }
 
     public func contents() async throws -> CardContents {
-        let places = Self.isCard(root) ? Self.folders.map { root.appendingPathComponent($0, isDirectory: true) } : [root]
+        let isCard = Self.isCard(root)
+        let places = isCard ? Self.folders.map { root.appendingPathComponent($0, isDirectory: true) } : [root]
         let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
-        var found: [(url: URL, size: Int, clock: Date)] = []
+        var found: [Found] = []
         for place in places where FileManager.default.fileExists(atPath: place.path) {
             let all = FileManager.default.enumerator(at: place, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
             while let url = all?.nextObject() as? URL {
@@ -143,30 +144,68 @@ public struct CardFolder: PhotoSource {
         var contents = CardContents()
         var used: Set<UInt32> = []
         let days = Dictionary(grouping: found) { ($0.clock.timeIntervalSince1970 / 86_400).rounded(.down) }
-        // The date of the file is quick to read, but the card can be in another time zone than the
-        // Mac. One photo of each day says by how much.
         var shift = 0.0
         for day in days.keys.sorted() {
-            if let photo = days[day]!.first(where: { CardFile.kind(of: $0.url.lastPathComponent) == .photo }),
-               let taken = taken(photo.url, size: photo.size) {
-                shift = (taken.timeIntervalSince(photo.clock) / 900).rounded() * 900
-            }
-            for file in days[day]! {
+            let times: [Date]
+            (times, shift) = try await self.times(of: days[day]!, isCard: isCard, before: shift)
+            for (file, taken) in zip(days[day]!, times) {
                 // The same photo gets the same number each time the card is read.
                 var id = Self.number(for: file.url.path.dropFirst(root.path.count))
                 while !used.insert(id).inserted { id &+= 1 }
                 let object = CameraObject(handle: id, format: 0, size: file.size, name: file.url.lastPathComponent, isHeldForHost: false)
-                contents.add(CardFile(object: object, taken: file.clock.addingTimeInterval(shift), url: file.url))
+                contents.add(CardFile(object: object, taken: taken, url: file.url))
             }
         }
         contents.sort()
         return contents
     }
 
-    private func taken(_ url: URL, size: Int) -> Date? {
+    private typealias Found = (url: URL, size: Int, clock: Date)
+
+    /// When the files of one day were taken. The date of a file is quick to read, but the card can
+    /// be in another time zone than the Mac, and many programs set it to when they copied a photo.
+    /// On a card three photos of the day show whether the dates are right, and how far the zones
+    /// are apart. If they disagree, and in any other folder, every photo is asked.
+    /// - Parameter before: how far the zones were apart the day before.
+    private func times(of files: [Found], isCard: Bool, before: TimeInterval) async throws -> ([Date], TimeInterval) {
+        let photos = files.indices.filter { CardFile.kind(of: files[$0].url.lastPathComponent) == .photo }
+        guard let first = photos.first, let last = photos.last else { return (files.map { $0.clock + before }, before) }
+        func shift(_ index: Int, _ taken: Date) -> TimeInterval { (taken.timeIntervalSince(files[index].clock) / 900).rounded() * 900 }
+        if isCard {
+            let some = try await taken(of: [first, photos[photos.count / 2], last], in: files)
+            let zone = some.first.map(shift) ?? before
+            if some.allSatisfy({ abs((files[$0].clock + zone).timeIntervalSince($1)) <= 3 }) { return (files.map { $0.clock + zone }, zone) }
+        }
+        let all = try await taken(of: Set(photos), in: files)
+        let zones = Dictionary(grouping: all.map(shift)) { $0 }.mapValues(\.count)
+        // For movies, and for photos that do not say when they were taken.
+        let zone = zones.first { $0.value * 2 > all.count }?.key ?? before
+        return (files.indices.map { all[$0] ?? files[$0].clock + zone }, zone)
+    }
+
+    /// The times that the photos themselves give, by their place in `files`.
+    private func taken(of photos: Set<Int>, in files: [Found]) async throws -> [Int: Date] {
+        try await withThrowingTaskGroup(of: (Int, Date?).self) { group in
+            var waiting = photos.makeIterator(), times: [Int: Date] = [:]
+            func add() {
+                guard let index = waiting.next() else { return }
+                let url = files[index].url
+                group.addTask { (index, Self.taken(url)) }
+            }
+            for _ in 0..<8 { add() }
+            while let (index, time) = try await group.next() {
+                try Task.checkCancellation()
+                times[index] = time
+                add()
+            }
+            return times
+        }
+    }
+
+    private static func taken(_ url: URL) -> Date? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        return (try? handle.read(upToCount: min(size, 1 << 17))).flatMap(PhotoHeader.taken)
+        return (try? handle.read(upToCount: 1 << 17)).flatMap(PhotoHeader.taken)
     }
 
     private static func number(for path: Substring) -> UInt32 {

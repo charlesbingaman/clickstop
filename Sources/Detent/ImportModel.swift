@@ -265,6 +265,7 @@ final class ImportModel: ObservableObject {
             (interrupted, lastToggled, choices) = (nil, nil, Choices())
             promised[source.id] = nil
             (thumbnails, previews) = ([:], [:])
+            undo?.removeAllActions(withTarget: self)
         }
     }
 
@@ -321,6 +322,9 @@ final class ImportModel: ObservableObject {
         if let picture, self.source?.id == source.id { thumbnails[shot.id] = picture }
         return picture
     }
+
+    /// What there is of a photo without waiting: the large picture, or else the small one.
+    func picture(of shot: CardShot) -> CGImage? { previews[shot.id] ?? thumbnails[shot.id] }
 
     /// The photo at 1600 pixels or more, read from the card before anything is copied.
     func preview(of shot: CardShot) async -> CGImage? {
@@ -466,7 +470,14 @@ final class ImportModel: ObservableObject {
         let old = choices
         guard new != old, phase != .copying else { return }
         choices = new
-        undo?.registerUndo(withTarget: self) { model in MainActor.assumeIsolated { model.set(old) } }
+        undo?.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                // Typing is taken back in the text field itself, so a name stays as it is now.
+                var old = old
+                old.names = model.choices.names
+                model.set(old)
+            }
+        }
         undo?.setActionName("Change of Selection")
         regroup()
     }
@@ -591,6 +602,8 @@ final class ImportModel: ObservableObject {
         phase = .copying
         progress = Progress(allFiles: jobs.count, allBytes: jobs.reduce(0) { $0 + $1.file.size })
         summary = Summary()
+        // Taken back afterwards, a choice would tick photos again that are copied by then.
+        undo?.removeAllActions(withTarget: self)
         copying = Task { await copy(jobs, from: source) }
     }
 
@@ -621,7 +634,7 @@ final class ImportModel: ObservableObject {
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Importing photos")
         defer { ProcessInfo.processInfo.endActivity(activity) }
         let turns = Turns(source.photos.width)
-        let count: @Sendable (Int) -> Void = { bytes in Task { @MainActor [weak self] in self?.arrived(bytes, since: began) } }
+        let count: @Sendable (Int) -> Void = { [weak self] bytes in Task { @MainActor in self?.arrived(bytes, since: began) } }
 
         await withTaskGroup(of: Outcome.self) { group in
             @MainActor func add() {
@@ -658,7 +671,7 @@ final class ImportModel: ObservableObject {
                     // Given up on purpose, or together with the camera.
                     let isGone = self.source == nil || CameraError.isLinkLost(error)
                     if isGone { (isEnding, isCutOff) = (true, true) } else if !(error is CancellationError) {
-                        result.problems.append("\(job.file.name) was not copied and is still on the card. \(error.localizedDescription)")
+                        result.problems.append("\(job.file.name) was not copied. The original is untouched. \(error.localizedDescription)")
                         // A full disk will not take the next photo either.
                         if (error as? CocoaError)?.code == .fileWriteOutOfSpace { isEnding = true }
                     }

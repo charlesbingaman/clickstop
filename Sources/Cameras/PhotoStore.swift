@@ -81,7 +81,13 @@ public enum PhotoStore {
         }
 
         func finish() throws {
+            #if canImport(Darwin)
+            // Also empties the drive's own memory, so that a power cut cannot take a photo that
+            // was reported as copied. Not every network drive can do it.
+            if fcntl(handle.fileDescriptor, F_FULLFSYNC) != 0 { try handle.synchronize() }
+            #else
             try handle.synchronize()
+            #endif
             try handle.close()
         }
     }
@@ -141,6 +147,13 @@ package struct Checksum: Equatable {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         #if canImport(Darwin)
+        // Without this, what was just written comes back from memory, even with F_NOCACHE.
+        let size = Int(try handle.seekToEnd())
+        try handle.seek(toOffset: 0)
+        if size > 0, let map = mmap(nil, size, PROT_READ, MAP_SHARED, handle.fileDescriptor, 0), map != MAP_FAILED {
+            msync(map, size, MS_SYNC | MS_INVALIDATE)
+            munmap(map, size)
+        }
         _ = fcntl(handle.fileDescriptor, F_NOCACHE, 1)
         #endif
         var checksum = Checksum()

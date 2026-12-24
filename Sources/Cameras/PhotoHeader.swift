@@ -86,22 +86,33 @@ package enum PhotoHeader {
     }
 }
 
-/// Just enough little-endian TIFF, the layout of Canon's photo information.
+/// Just enough TIFF, the layout of Canon's photo information.
 package struct TIFF {
     private let reader: ByteReader
-    package init(_ data: Data) { reader = ByteReader(data) }
+    /// Canon writes the low byte first. Many programs that save photos write the high one first.
+    private let isBigEndian: Bool
+
+    package init(_ data: Data) {
+        reader = ByteReader(data)
+        isBigEndian = reader.u16(0) == 0x4D4D
+    }
+
+    private func u16(_ offset: Int) -> UInt16? { reader.u16(offset).map { isBigEndian ? $0.byteSwapped : $0 } }
+    private func u32(_ offset: Int) -> UInt32? { reader.u32(offset).map { isBigEndian ? $0.byteSwapped : $0 } }
 
     package var firstDirectory: Int? {
-        reader.u16(0) == 0x4949 ? reader.u32(4).map(Int.init) : nil
+        reader.u16(0) == 0x4949 || isBigEndian ? u32(4).map(Int.init) : nil
     }
 
     private func entry(_ tag: UInt16, in directory: Int) -> Int? {
-        guard let count = reader.u16(directory) else { return nil }
-        return (0..<Int(count)).map { directory + 2 + $0 * 12 }.first { reader.u16($0) == tag }
+        guard let count = u16(directory) else { return nil }
+        return (0..<Int(count)).map { directory + 2 + $0 * 12 }.first { u16($0) == tag }
     }
 
     package func u32(_ tag: UInt16, in directory: Int) -> UInt32? {
-        entry(tag, in: directory).flatMap { reader.u32($0 + 8) }
+        guard let entry = entry(tag, in: directory) else { return nil }
+        // A single short number sits in the first half of its place.
+        return u16(entry + 2) == 3 && u32(entry + 4) == 1 ? u16(entry + 8).map(UInt32.init) : u32(entry + 8)
     }
 
     package func offset(_ tag: UInt16, in directory: Int) -> Int? {
@@ -110,8 +121,8 @@ package struct TIFF {
 
     /// The bytes of a byte, text or undefined value that is too long to sit in its entry.
     package func value(_ tag: UInt16, in directory: Int) -> Data? {
-        guard let entry = entry(tag, in: directory), let type = reader.u16(entry + 2), [1, 2, 7].contains(type),
-              let count = reader.u32(entry + 4), count > 4, let start = reader.u32(entry + 8) else { return nil }
+        guard let entry = entry(tag, in: directory), let type = u16(entry + 2), [1, 2, 7].contains(type),
+              let count = u32(entry + 4), count > 4, let start = u32(entry + 8) else { return nil }
         return reader.bytes(Int(start), Int(count))
     }
 

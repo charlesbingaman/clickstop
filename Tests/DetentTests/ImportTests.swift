@@ -245,6 +245,24 @@ import Testing
         #expect(importer.chosenCount == 5)
     }
 
+    @Test func undoKeepsANameTypedMeanwhileAndEndsWithAnImport() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8)))
+        let undo = UndoManager()
+        importer.undo = undo
+        let shoot = importer.shoots[0]
+        importer.toggle(shoot.shots[1])
+        importer.choices.names[shoot.id] = "Market"
+        undo.undo()
+        #expect(importer.chosenCount == 3 && importer.choices.names[shoot.id] == "Market")
+        undo.redo()
+        #expect(importer.chosenCount == 2 && importer.choices.names[shoot.id] == "Market")
+        importer.start()
+        try await until { importer.phase == .ready }
+        // Undo would otherwise tick photos that are copied by now, and the next Return copies them again.
+        #expect(importer.summary?.photos == 2 && !undo.canUndo)
+    }
+
     @Test func theDemoCardIsOffered() async throws {
         let model = ShootingModel()
         model.startDemo()
