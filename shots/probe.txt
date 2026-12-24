@@ -1,0 +1,2042 @@
+PROBE ##### black-midnight
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+PROBE == window active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$100a224f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {118, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full screen active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 7.60253e-06 0 6.69676e-05 1
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$100a224f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {118, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full library active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 7.60253e-06 0 6.69676e-05 1
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1587, 8}, {325, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1519, 8}, {52, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1475, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1349, 8}, {110, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1583, 0}, {333, 52}} a1.00
+PROBE         NSSearchToolbarItemView {{4, 8}, {325, 36}} a1.00
+PROBE           SwiftUI.AppKitSearchField {{0, 0}, {325, 36}} a1.00
+PROBE           NSButton {{288, 0}, {37, 36}} HIDDEN a0.00
+PROBE       NSToolbarItemViewer {{1575, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1515, 0}, {60, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {52, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {36, 16}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {52, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {52, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1471, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1463, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1345, 0}, {118, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {110, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {110, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {1060, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {1048, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {1048, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {1048, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full back active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 7.60253e-06 0 6.69676e-05 1
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$100a224f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == window again active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$100a224f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+PROBE ##### dark-plum
+PROBE == window active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 0.165094 0.0591225 0.181316 1
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$1051864f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full screen active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$1051864f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full library active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1179, 8}, {325, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1111, 8}, {52, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1067, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{941, 8}, {110, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1175, 0}, {333, 52}} a1.00
+PROBE         NSSearchToolbarItemView {{4, 8}, {325, 36}} a1.00
+PROBE           SwiftUI.AppKitSearchField {{0, 0}, {325, 36}} a1.00
+PROBE           NSButton {{288, 0}, {37, 36}} HIDDEN a0.00
+PROBE       NSToolbarItemViewer {{1167, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1107, 0}, {60, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {52, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {36, 16}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {52, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1063, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1055, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{937, 0}, {118, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {110, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {110, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {566, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {554, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {554, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {554, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full back active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$1051864f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == window again active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 0.165094 0.0591225 0.181316 1
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$1051864f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+PROBE ##### light-forest
+PROBE == window active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104c964f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {118, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.219608 0.235294 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full screen active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 0 0 0 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 0 0 0 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 0.869127 0.939832 0.887514 1
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104c964f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {118, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.219608 0.235294 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full library active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 0 0 0 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 0 0 0 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 0.869127 0.939832 0.887514 1
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1587, 8}, {325, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1519, 8}, {52, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1475, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1349, 8}, {110, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1583, 0}, {333, 52}} a1.00
+PROBE         NSSearchToolbarItemView {{4, 8}, {325, 36}} a1.00
+PROBE           SwiftUI.AppKitSearchField {{0, 0}, {325, 36}} a1.00
+PROBE           NSButton {{288, 0}, {37, 36}} HIDDEN a0.00
+PROBE       NSToolbarItemViewer {{1575, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1515, 0}, {60, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {52, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {36, 16}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {52, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {52, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1471, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1463, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1345, 0}, {118, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {110, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {110, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {1060, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {1048, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {1048, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {1048, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.219608 0.235294 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full back active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 0 0 0 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 0 0 0 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 0.869127 0.939832 0.887514 1
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104c964f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.219608 0.235294 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == window again active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104c964f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.219608 0.235294 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+PROBE ##### dark-graphite
+PROBE == window active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 0.109804 0.109804 0.109804 1
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104ad64f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full screen active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104ad64f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full library active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1179, 8}, {325, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1111, 8}, {52, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1067, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{941, 8}, {110, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1175, 0}, {333, 52}} a1.00
+PROBE         NSSearchToolbarItemView {{4, 8}, {325, 36}} a1.00
+PROBE           SwiftUI.AppKitSearchField {{0, 0}, {325, 36}} a1.00
+PROBE           NSButton {{288, 0}, {37, 36}} HIDDEN a0.00
+PROBE       NSToolbarItemViewer {{1167, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1107, 0}, {60, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {52, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {36, 16}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {52, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1063, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1055, 0}, {8, 52}} a1.00
+PROBE         _NSToolbarSpace {{0, 8}, {8, 36}} a1.00
+PROBE       NSToolbarItemViewer {{937, 0}, {118, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {110, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {110, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {566, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {554, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {554, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {554, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == full back active 1 key 1 mask 800f transparent 1
+PROBE window SwiftUI.AppKitWindow {{204, 52}, {1512, 945}}
+PROBE bar in SwiftUI.AppKitWindow
+PROBE NSTitlebarContainerView {{0, 893}, {1512, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSView {{0, 0}, {1512, 52}} a1.00
+PROBE     NSToolbarView {{0, 0}, {1512, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1512, 52}} a1.00
+PROBE         NSView {{0, 0}, {1512, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1158, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1102, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1051, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{671, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{331, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{140, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1512, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1466, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1423, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1386, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1349, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1152, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1098, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1047, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{946, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{845, 0}, {101, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {101, 36}} a1.00
+PROBE       NSToolbarItemViewer {{667, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104ad64f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{371, 0}, {296, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {284, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {284, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {284, 14}} a1.00
+PROBE       NSToolbarItemViewer {{327, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{180, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{136, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{92, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a1.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1512, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
+PROBE == window again active 1 key 1 mask c00f transparent 1
+PROBE window SwiftUI.AppKitWindow {{0, 0}, {1920, 1080}}
+PROBE window NSToolbarFullScreenWindow {{0, 1028}, {1920, 52}}
+PROBE bar in NSToolbarFullScreenWindow
+PROBE NSTitlebarContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarView {{0, 0}, {1920, 52}} a1.00
+PROBE     NSTitlebarBackgroundView {{1920, 0}, {0, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {0, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {0, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {0, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {0, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {0, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {0, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {0, 80}} a1.00
+PROBE         NSView {{0, 0}, {0, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSTitlebarBackgroundView {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 colorspace 0.117647 0.117647 0.117647 1
+PROBE       NSScrollPocket {{0, 0}, {1920, 52}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSHardPocketView {{0, 0}, {1920, 52}} a1.00
+PROBE           _NSScrollViewContentBackgroundView {{0, 0}, {1920, 52}} a1.00
+PROBE           _TtC6AppKitP33_EC3F85FAB7755D56E669206D2B17725B26_NSLayerBasedFillColorView {{0, 0}, {1920, 1}} a1.00 sRGB IEC61966-2.1 colorspace 1 1 1 0.0980392
+PROBE         _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment {{0, -28}, {1920, 80}} HIDDEN a1.00
+PROBE           NSView {{0, 0}, {1920, 80}} a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView {{0, 0}, {1920, 80}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} HIDDEN a1.00
+PROBE           _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView {{0, 0}, {0, 0}} a0.00
+PROBE     NSView {{0, 0}, {1920, 52}} a1.00
+PROBE     _TtCV9Clickstop13FullScreenBarP33_089685D1FBF53FDB27FC68EA425CF6626Ground {{0, 0}, {1920, 52}} a1.00 sRGB IEC61966-2.1 (extended) colorspace hdrm(1) 0.109804 0.109804 0.109804 1
+PROBE     NSToolbarView {{0, 0}, {1920, 52}} a1.00
+PROBE       NSGlassContainerView {{0, 0}, {1920, 52}} a1.00
+PROBE         NSView {{0, 0}, {1920, 52}} a1.00
+PROBE           NSToolbarPlatterView {{1566, 8}, {344, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1510, 8}, {46, 36}} a1.00
+PROBE           NSToolbarPlatterView {{1459, 8}, {43, 36}} a1.00
+PROBE           NSToolbarPlatterView {{875, 8}, {170, 36}} a1.00
+PROBE           NSToolbarPlatterView {{245, 8}, {36, 36}} a1.00
+PROBE           NSToolbarPlatterView {{54, 8}, {36, 36}} a1.00
+PROBE         _TtGC6AppKit18_NSCoreHostingViewVES_CSo26NSGlassEffectContainerViewP10$188cf1a548RootView_ {{0, 0}, {1920, 52}} a1.00
+PROBE       NSToolbarItemViewer {{1874, 0}, {42, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{-1, 8}, {37, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 10}, {21, 17}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {37, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {37, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1831, 0}, {43, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {42, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {26, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {42, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {42, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1794, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 7}, {20, 23}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1757, 0}, {37, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{1, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 9}, {19, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1560, 0}, {197, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{6, 8}, {192, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {176, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {192, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {192, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1506, 0}, {54, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {46, 36}} a1.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorGVVS_P10$1b9fe2e0418AppKitPopUpAdaptor12PlatformViewVVS_22MenuStyleConfiguration5Label____ {{0, 0}, {46, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1455, 0}, {51, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {43, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {27, 19}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {43, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {43, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1252, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{1049, 0}, {203, 52}} a1.00
+PROBE         _NSToolbarFlexibleSpace {{0, 8}, {203, 36}} a1.00
+PROBE       NSToolbarItemViewer {{871, 0}, {178, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {170, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{0, 0}, {191, 36}} a0.00
+PROBE           _TtGC7SwiftUI22AppKitPlatformViewHostGVS_P10$1b9f90bf832PlatformViewRepresentableAdaptorV9ClickstopP10$104ad64f412KeptSegments__ {{0, 0}, {170, 36}} a1.00
+PROBE       NSToolbarTitleView {{285, 0}, {586, 52}} a1.00
+PROBE         NSToolbarTitleStackView {{8, 11}, {574, 30}} a1.00
+PROBE           NSToolbarPrimaryTitleContainerView {{0, 14}, {574, 16}} a1.00
+PROBE           NSStackView {{0, 0}, {574, 14}} a1.00
+PROBE       NSToolbarItemViewer {{241, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{9, 8}, {19, 21}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE         _NSToolbarItemBadgeView {{25, 32}, {15, 12}} a1.00 sRGB IEC61966-2.1 colorspace 1 0.258824 0.270588 1
+PROBE           NSTextField {{-2, 1}, {19, 10}} a1.00
+PROBE       NSToolbarItemViewer {{94, 0}, {147, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {139, 36}} a1.00
+PROBE           SwiftUI._NSGraphicsView {{4, 0}, {131, 36}} a1.00
+PROBE       NSToolbarItemViewer {{50, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{4, 8}, {36, 36}} a1.00
+PROBE           _TtCV7SwiftUI19AppKitPocketElement13ContainerView {{8, 9}, {20, 18}} a1.00
+PROBE           _TtC7SwiftUIP33_B9E8471D77A01696E0731B43A95A934614_FocusRingView {{0, 0}, {36, 36}} a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} HIDDEN a1.00
+PROBE           SwiftUI.KeyViewProxy {{0, 0}, {36, 36}} a1.00
+PROBE       NSToolbarItemViewer {{6, 0}, {44, 52}} a1.00
+PROBE         _TtGC7SwiftUI22ToolbarItemHostingViewVS_14_ViewList_View_ {{10, 14}, {24, 24}} a1.00
+PROBE     _NSThemeCloseWidget {{19, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeZoomWidget {{65, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE     _NSThemeWidget {{42, 19}, {14, 14}} a0.00
+PROBE       _TtGC6AppKit18_NSCoreHostingViewVS_15ThemeWidgetView_ {{0, 0}, {14, 14}} a1.00
+PROBE   _NSTitlebarDecorationView {{0, 0}, {1920, 52}} a1.00
+PROBE   NSTitlebarContainerBlockingView {{0, 0}, {0, 52}} a1.00
