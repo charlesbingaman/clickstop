@@ -21,6 +21,21 @@ Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
 the app without a camera, run `open dist/Detent.app --args --demo`.
 
+## Cameras
+
+| Camera | State |
+|---|---|
+| Canon EOS R5 | Tried: connection, live view, exposure settings, tap to focus, copying, shutter count |
+| Canon EOS R5 C, EOS 5DS R | Meant to work, not tried yet |
+| Other Canon EOS cameras with EOS Utility support | May work, not tried |
+| Other makers | Not supported |
+
+A model that was not tried can be used all the same. Detent says so once when it connects.
+
+If no camera is found, the window lists what to check, and says whether the Mac sees the camera at all or another
+app may be holding it. Help > Activity Log keeps connections, photos and problems, and copies them for a bug report.
+It stays on the Mac.
+
 ## Shoots and folders
 
 Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and

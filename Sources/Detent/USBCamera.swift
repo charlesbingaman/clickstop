@@ -11,8 +11,10 @@ struct CameraBrand {
     let vendorID: Int
     /// - Parameter previous: the lost connection to the same camera, if there was one.
     let connect: (any PTPTransport, _ previous: (any RemoteCamera)?) -> any RemoteCamera
+    /// The models that were tried with this app, by the names they give themselves. The README has the same list.
+    let tried: Set<String>
 
-    static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9) { CameraSession(transport: $0, following: $1 as? CameraSession) }
+    static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9, tried: ["Canon EOS R5"]) { CameraSession(transport: $0, following: $1 as? CameraSession) }
     static let all = [canon]
 }
 
@@ -88,29 +90,39 @@ final class USBTransport: PTPTransport, @unchecked Sendable {
 
 /// How the camera is linked to the Mac. A USB 2 cable or hub limits even a USB 3
 /// camera, and nothing else tells the photographer.
-enum USBLink {
-    /// The speed name and whether it is USB 3 or faster, or nil when no such device is found.
-    static func camera(from brand: CameraBrand) -> (name: String, isFast: Bool)? {
+struct USBLink: Equatable {
+    /// The camera's name for itself.
+    let product: String?
+    /// The name of the speed.
+    let name: String
+    /// USB 3 or faster.
+    let isFast: Bool
+    let isBehindHub: Bool
+
+    /// Nil when no such device is found.
+    static func camera(from brand: CameraBrand) -> USBLink? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator)
                 == KERN_SUCCESS else { return nil }
         defer { IOObjectRelease(iterator) }
         while case let device = IOIteratorNext(iterator), device != 0 {
             defer { IOObjectRelease(device) }
-            func number(_ key: String) -> Int? {
-                IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?
-                    .takeRetainedValue() as? Int
+            func value(_ key: String) -> Any? { IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() }
+            guard value("idVendor") as? Int == brand.vendorID, let speed = value("Device Speed") as? Int else { continue }
+            let name = switch speed {
+            case ...1: "USB 1"
+            case 2: "USB 2 (480 Mbit/s)"
+            case 3: "USB 3 (5 Gbit/s)"
+            default: "USB 3 (10 Gbit/s or more)"
             }
-            guard number("idVendor") == brand.vendorID, let speed = number("Device Speed") else { continue }
-            switch speed {
-            case ...1: return ("USB 1", false)
-            case 2: return ("USB 2 (480 Mbit/s)", false)
-            case 3: return ("USB 3 (5 Gbit/s)", true)
-            default: return ("USB 3 (10 Gbit/s or more)", true)
-            }
+            return USBLink(product: value("USB Product Name") as? String, name: name, isFast: speed >= 3,
+                           isBehindHub: isBehindHub(location: value("locationID") as? Int ?? 0))
         }
         return nil
     }
+
+    /// After the two digits of the bus, the location has one digit for each port on the way.
+    static func isBehindHub(location: Int) -> Bool { location & 0x0F_FFFF != 0 }
 }
 
 /// Resumes a continuation exactly once, whichever of reply and timeout comes first.
@@ -180,6 +192,13 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
             self.open(camera)
         }
         return true
+    }
+
+    /// Looks for a camera from the start, also one that was given up.
+    func lookAgain() {
+        if reopen(after: 1) { return }
+        browser.stop()
+        browser.start()
     }
 
     private func open(_ camera: ICCameraDevice) {

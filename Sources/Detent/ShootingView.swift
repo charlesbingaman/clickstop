@@ -494,6 +494,10 @@ private struct CameraDetails: View {
                             Label("A USB 3 cable and port copy photos faster.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
                         }
                     }
+                    if model.link?.isBehindHub == true {
+                        Label("Connected through a hub. Plug it into the Mac itself if the connection drops.", systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    }
+                    if model.isUntried { Label("This model has not been tried with Detent.", systemImage: "questionmark.circle").foregroundStyle(.secondary) }
                 } else {
                     Text(model.status).foregroundStyle(.secondary)
                 }

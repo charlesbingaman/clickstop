@@ -35,7 +35,9 @@ final class LivePicture: ObservableObject {
 
 @MainActor
 final class ShootingModel: ObservableObject {
-    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself."
+    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself." {
+        didSet { if status != oldValue { log.add(.event, status) } }
+    }
     @Published private(set) var cameraName: String? { didSet { stayAwake() } }
     /// The picture changes 28 times a second, so only the views that draw it follow it.
     let live = LivePicture()
@@ -72,16 +74,20 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var recordingSince: Date? { didSet { stayAwake() } }
     @Published private(set) var isSwitchingMovie = false
     @Published private(set) var problem: String? {
-        didSet { canSkipFocus = false }
+        didSet {
+            canSkipFocus = false
+            if let problem { log.add(.problem, problem) }
+        }
     }
     /// True after a photo failed because the camera could not focus.
     @Published private(set) var canSkipFocus = false
-    @Published private(set) var link: (name: String, isFast: Bool)?
+    @Published private(set) var link: USBLink?
 
     /// Every photo the camera has ever taken, as written in the newest copied one.
     @Published private(set) var photoTotal: UInt32?
     @Published private(set) var isReadingShutterCount = false
 
+    let log = ActivityLog()
     let shoots = ShootBook()
     let lightroom = LightroomLink()
     let marks: MarkBook
@@ -147,6 +153,8 @@ final class ShootingModel: ObservableObject {
     private var hasWarnedOfBattery = false
 
     var isConnected: Bool { cameraName != nil }
+    /// Whether the connected model was never tried with this app.
+    @Published private(set) var isUntried = false
     /// The camera, for the parts of the app that talk to it themselves.
     var remote: (any RemoteCamera)? { isConnected ? session : nil }
 
@@ -280,6 +288,10 @@ final class ShootingModel: ObservableObject {
                 cameraName = name
                 link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
+                log.add(.event, "\(name): \(link.map { $0.name + ($0.isBehindHub ? " through a hub" : "") } ?? "no USB speed known")"
+                    + (camera.battery.map { ", battery about \($0)%" } ?? "") + (camera.photosLeft.map { ", room for \($0) photos on the card" } ?? ""))
+                isUntried = !driver.isDemo && !driver.brand.tried.contains(name)
+                if isUntried { tellUntried(name) }
                 space.warnAgain()
                 lookAtSpace()
                 lastFrame = nil
@@ -387,6 +399,7 @@ final class ShootingModel: ObservableObject {
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
+        for object in objects { log.add(.photo, "The camera announced \(object.fileName), \(object.size / 1_000_000) MB") }
         if let movie = objects.last(where: \.isMovie) {
             problem = "\(movie.fileName) stays on the memory card. Detent copies photos only."
         }
@@ -453,6 +466,7 @@ final class ShootingModel: ObservableObject {
                 timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
+                log.add(.photo, "\(object.fileName) is saved as \(url.lastPathComponent) after \(seconds.formatted(.number.precision(.fractionLength(1)))) seconds")
                 shotNames.insert(object.fileName)
                 space.saved(url, size: object.size)
                 importer.remember(object, copy: url)
@@ -637,6 +651,7 @@ final class ShootingModel: ObservableObject {
         problem = nil
         closeReview()
         let plan = series.plan
+        log.add(.event, "Series started: \(plan.photos.map { "\($0) photos" } ?? "without an end")")
         let kind = [SeriesPlan.Shot.stack: "Stack", .bracket: "Bracket"][plan.shot]
         seriesFolders = kind.flatMap {
             plan.ownFolders.contains(plan.shot) ? SeriesFolders(kind: $0, size: plan.photosInRound, in: shoots.folder) : nil
@@ -644,6 +659,7 @@ final class ShootingModel: ObservableObject {
         series.run(on: session, autofocus: autofocus ?? usesAutofocus) { [weak self] last, fault in
             guard let self else { return }
             seriesFolders?.limit = last.taken
+            log.add(.event, "Series ended after \(last.taken) photos")
             if self.session !== session {
                 if last.taken != plan.photos { problem = "The series stopped after \(last.taken) photos, because the connection was lost." }
             } else if let fault {
@@ -900,6 +916,31 @@ final class ShootingModel: ObservableObject {
     func toggleAuto(_ setting: CameraSetting) {
         guard isAutomatic(setting) else { return reset(setting) }
         if let place = place(of: setting) { set(setting, to: camera.scale(of: setting)[place]) }
+    }
+
+    /// Starts looking for the camera from the beginning, as unplugging it would.
+    func lookAgain() {
+        guard session == nil, demo == nil else { return }
+        reconnects = 0
+        problem = nil
+        status = "Looking for the camera…"
+        finder.lookAgain()
+    }
+
+    /// The camera speaks a known language, but nobody has tried it with this app. Said once for each model.
+    private func tellUntried(_ name: String) {
+        var told = Storage.defaults.stringArray(forKey: "untriedCameras") ?? []
+        guard !told.contains(name) else { return }
+        told.append(name)
+        Storage.defaults.set(told, forKey: "untriedCameras")
+        problem = "Detent has not been tried with the \(name) yet. You can go on: it offers what the camera says it can do, and every photo also stays on the memory card. Take a few test photos first."
+    }
+
+    /// For the top of a copied log.
+    var summary: String {
+        let system = ProcessInfo.processInfo.operatingSystemVersionString
+        let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unpackaged"
+        return "Detent \(app), macOS \(system), \(cameraName ?? "no camera"), \(link?.name ?? "no USB link")"
     }
 
     func copyReport() {

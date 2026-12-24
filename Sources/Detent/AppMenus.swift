@@ -89,6 +89,7 @@ struct AppMenus: Commands {
         CommandMenu("Photo") { photo }
         CommandGroup(replacing: .help) {
             Button("Keyboard Shortcuts", systemImage: "keyboard") { openWindow(id: "shortcuts") }
+            Button("Activity Log", systemImage: "list.bullet.rectangle") { openWindow(id: "activity") }
         }
     }
 

@@ -34,6 +34,12 @@ struct DetentApp: App {
         .windowStyle(.hiddenTitleBar)
         .commandsRemoved()
 
+        Window("Activity Log", id: "activity") {
+            ActivityView(log: delegate.model.log) { delegate.model.summary }
+        }
+        .defaultSize(width: 760, height: 520)
+        .commandsRemoved()
+
         Window("Keyboard Shortcuts", id: "shortcuts") {
             ShortcutList(settings: delegate.settings)
         }

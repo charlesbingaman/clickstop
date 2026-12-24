@@ -62,7 +62,9 @@ public actor SimulatedCamera: PTPTransport {
     private var names: [UInt32: String] = [:]
     private var queue = Data()
     private var frame: Data
-    private var held: Set<UInt32> = []
+    /// Photos in the camera's memory that the computer has not let go. It takes no more once that is full.
+    public private(set) var held: Set<UInt32> = []
+    static let memoryRoom = 40
     public private(set) var isInMovieMode = false
     private var burst: Task<Void, Never>?
     private var shots: UInt32 = 0
@@ -201,6 +203,8 @@ public actor SimulatedCamera: PTPTransport {
             meter()
         case CanonOperation.requestProperty:
             announceShutterCount()
+        case CanonOperation.releaseOn where values[.captureDestination] == 4 && held.count >= Self.memoryRoom:
+            return PTPReply(code: PTPResponse.deviceBusy)
         case CanonOperation.releaseOn where parameters[0] == 2:
             shoot()
             // In a continuous drive mode it goes on until the button comes up.
@@ -475,7 +479,7 @@ public actor SimulatedCamera: PTPTransport {
 
     private func shoot() {
         exposures.append((values, lens, .now))
-        values[.availableShots] = (values[.availableShots] ?? 1) - 1
+        values[.availableShots] = max(values[.availableShots] ?? 1, 1) - 1
         announce(.availableShots, values[.availableShots]!)
         // As the R5 does, a RAW and its JPEG come as two files with one name.
         let quality = values[.quality]!
