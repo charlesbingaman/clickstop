@@ -217,6 +217,22 @@ final class ScreenSettings: ObservableObject {
         undo?.setActionName(name)
     }
 
+    /// Gives a marking button or one of its zones a key, and takes it away from the commands that had it, as one step.
+    /// - Parameter new: what the other keys do from then on.
+    func changeMarkingKey(of index: Int, zone: Int?, to key: String, _ new: KeyMap, undo: UndoManager?) {
+        // When this is undone, the button may be gone.
+        guard choices.markSets.indices.contains(index), zone.map(choices.markSets[index].buttons.indices.contains) ?? true else { return }
+        let path: WritableKeyPath<MarkSet, String> = zone.map { \MarkSet.buttons[$0].key } ?? \MarkSet.key
+        let before = (key: choices.markSets[index][keyPath: path], keys: keys)
+        guard before.key != key || before.keys != new else { return }
+        choices.markSets[index][keyPath: path] = key
+        keys = new
+        undo?.registerUndo(withTarget: self) { settings in
+            MainActor.assumeIsolated { settings.changeMarkingKey(of: index, zone: zone, to: before.key, before.keys, undo: undo) }
+        }
+        undo?.setActionName("Change Key")
+    }
+
     /// The keys of the marking buttons, with the places where each of them works.
     /// - Parameter index: the button to leave out.
     func markingKeys(except index: Int? = nil) -> [KeyMap.MarkingKey] {

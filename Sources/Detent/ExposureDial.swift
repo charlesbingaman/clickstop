@@ -215,9 +215,9 @@ struct ExposureDial: View {
                         .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
-                .tip(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : "Let the camera choose again", .resetValue)
+                .help(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : keys.tip("Let the camera choose again", .resetValue))
             }
-            if showsKey, let command = KeyCommand(setting) { CommandKey(command: command) }
+            if showsKey, let command = KeyCommand(setting) { CommandKey(command: command, place: model.desk.current == nil ? .live : .photo) }
         }
     }
 
