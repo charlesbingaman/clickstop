@@ -578,7 +578,7 @@ private struct CameraLabelStyle: LabelStyle {
 }
 
 /// What the camera button in the toolbar opens.
-private struct CameraDetails: View {
+struct CameraDetails: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var lightroom: LightroomLink
     @ObservedObject var copies: SecondCopies
@@ -597,6 +597,15 @@ private struct CameraDetails: View {
                         }
                     }
                     if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
+                    if model.isWireless {
+                        LabeledContent("Connection", value: "Wi-Fi")
+                        if let speed = model.timings.summary(.downloadRate) {
+                            LabeledContent("Copying speed", value: "About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s")
+                        }
+                        Label(model.copiesOnlyJPEG ? "RAW files stay on the card. Import brings them in later."
+                            : "RAW files take a while over Wi-Fi. Settings > Files can leave them on the card and copy only the JPEG.", systemImage: "info.circle")
+                            .foregroundStyle(Theme.soft)
+                    }
                     if let link = model.link {
                         LabeledContent("Cable", value: link.name)
                         if !link.isFast {
