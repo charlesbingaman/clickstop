@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: [0, 4]
+        load: [4, 5, 6, 8]
     steps:
       - uses: actions/checkout@v4
       - run: swift build --build-tests 2>&1 | tail -3
@@ -26,12 +26,12 @@ jobs:
             swift test --skip-build --filter "WirelessCameraTests/(aKnown|disconnected)" > out.txt 2>&1 & t=$!
             while kill -0 $t 2>/dev/null; do
               sleep 1
-              if [ $(( $(date +%s) - start )) -eq 45 ] || [ $(( $(date +%s) - start )) -eq 46 ]; then
+              if [ $(( $(date +%s) - start )) -eq 40 ] || [ $(( $(date +%s) - start )) -eq 41 ]; then
                 p=$(pgrep -f "xctest|swiftpm-testing-helper" | tail -1); sudo sample $p 3 -file sample.txt >/dev/null 2>&1; bad=$((bad+1)); sleep 2
               fi
             done
             took=$(( $(date +%s) - start ))
-            if [ $took -gt 14 ] || grep -q "✘" out.txt; then echo "run $n took $took"; grep -E "STATE|✘|✔ Test" out.txt | cut -c1-600; fi
-            if [ -f sample.txt ]; then head -400 sample.txt | cut -c1-200; rm sample.txt; fi
+            if [ $took -gt 14 ] || grep -q "✘" out.txt; then echo "run $n took $took"; grep -aE "STATE|✘|✔ Test" out.txt | cut -c1-600; fi
+            if [ -f sample.txt ]; then grep -nE 'Thread_|ClickstopPackageTests' sample.txt | head -150 | cut -c1-200; rm sample.txt; fi
           done
           echo "runs $n bad $bad"

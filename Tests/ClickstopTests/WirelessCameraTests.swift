@@ -14,7 +14,12 @@ import Wireless
     init() { Storage.defaults.removeObject(forKey: "wirelessCameras") }
 
     private func until(_ isDone: () -> Bool, _ place: SourceLocation = #_sourceLocation) async throws {
-        for _ in 0..<1500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        let began = ContinuousClock.now
+        for number in 0..<1500 where !isDone() {
+            if number % 250 == 249 { print("STATE until line \(place.line) poll \(number) after \(ContinuousClock.now - began)") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        print("STATE until line \(place.line) is \(isDone()) after \(ContinuousClock.now - began)")
         try #require(isDone(), sourceLocation: place)
     }
 
@@ -30,8 +35,16 @@ import Wireless
     /// Finds the camera and connects to it, as someone does in the window.
     private func connected(_ photo: Data) async throws -> (model: ShootingModel, camera: SimulatedWirelessCamera) {
         let model = ShootingModel(), camera = try SimulatedWirelessCamera(SimulatedCamera(photo: photo, frame: frame))
+        print("STATE known before", Storage.defaults.data(forKey: "wirelessCameras").map { String(decoding: $0, as: UTF8.self) } ?? "none")
         model.startDemo(with: camera)
         model.wireless.show(true)
+        let watch = Task { @MainActor in
+            for _ in 0..<12 {
+                try await Task.sleep(for: .seconds(4))
+                print("STATE watch", model.isConnected, model.status, model.wireless.cameras.map { "\($0.stage)" }, camera.isConnected, camera.visits, camera.questions)
+            }
+        }
+        defer { watch.cancel() }
         try await until { model.wireless.cameras.first?.stage == .ready }
         #expect(!model.isConnected)
         model.wireless.connect(try #require(model.wireless.cameras.first).id)
