@@ -469,7 +469,7 @@ private struct PhotoGrid: View, Equatable {
                         // A section without photos, so that the day goes away and only the name of the shoot stays at the top.
                         if !day.id.isEmpty { Section {} header: { header(day) } }
                         ForEach(day.shelves) { shelf in
-                            photos(of: shelf, isFirst: !day.id.isEmpty && shelf.id == day.shelves.first?.id)
+                            photos(of: shelf, isFirst: !day.id.isEmpty && shelf.id == day.shelves.first?.id, columns: count)
                         }
                     }
                 }
@@ -520,13 +520,13 @@ private struct PhotoGrid: View, Equatable {
     }
 
     /// - Parameter isFirst: whether the day stands above it.
-    private func photos(of shelf: LibraryModel.Shelf, isFirst: Bool) -> some View {
+    private func photos(of shelf: LibraryModel.Shelf, isFirst: Bool, columns: Int) -> some View {
         Section {
             ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                 let group = shelf.groups.group(of: index) ?? index..<index + 1
                 GridCell(library: library, marks: marks, settings: settings, inSight: inSight, item: item,
                          groupCount: index == group.lowerBound ? group.count : 1,
-                         roomAbove: Self.header + (isFirst && index == 0 ? Self.dayHeader + 2 * Self.spacing : 0)) { hasFocus = true }
+                         roomAbove: Self.header + (isFirst && index < columns ? Self.dayHeader + 2 * Self.spacing : 0)) { hasFocus = true }
             }
         } header: {
             header(shelf)
