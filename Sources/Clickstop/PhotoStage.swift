@@ -388,6 +388,8 @@ struct PhotoColumn: View {
     var hasCloseUps = true
     /// Nil for photos that are still on a card.
     var flaws: FlawFinder?
+    /// Only while shooting.
+    var onSet: OnSet?
     /// Along the bottom of the window, where the dials can be too.
     var isRow = false
     @Environment(\.keys) private var keys
@@ -410,6 +412,8 @@ struct PhotoColumn: View {
                 HStack(alignment: .top, spacing: Theme.gap) {
                     if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
                     if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
+                    if let onSet { OnSetCard(onSet: onSet, photo: item.id, isRow: true) }
+                    if !cull.showsColumn { Spacer(minLength: 0) }
                     close
                 }
             } else {
@@ -433,6 +437,7 @@ struct PhotoColumn: View {
                             .frame(minHeight: 120)
                         }
                         Spacer(minLength: 0)
+                        if let onSet { OnSetCard(onSet: onSet, photo: item.id).layoutPriority(2) }
                     }
                 }
             }
@@ -462,7 +467,10 @@ struct PhotoColumn: View {
     }
 
     private var close: some View {
-        Button { settings.choices.cull.showsColumn = false } label: {
+        Button {
+            if onSet?.stop != nil { onSet?.endTour() }
+            settings.choices.cull.showsColumn = false
+        } label: {
             Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
                 .frame(width: 32, height: 32).contentShape(Rectangle())
         }
