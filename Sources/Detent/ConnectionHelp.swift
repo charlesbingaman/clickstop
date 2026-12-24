@@ -95,6 +95,7 @@ final class ConnectionWatch: ObservableObject {
 /// In place of the live view while no camera is connected.
 struct ConnectionHelp: View {
     @ObservedObject var model: ShootingModel
+    @ObservedObject var help: HelpDesk
     @StateObject private var watch = ConnectionWatch()
 
     private var title: String {
@@ -126,6 +127,11 @@ struct ConnectionHelp: View {
             if watch.isLate, !watch.search.steps.isEmpty {
                 ConnectionSteps(steps: watch.search.steps).padding(.top, 10)
                 if case .blocked = watch.search { Button("Try Again", action: model.lookAgain).controlSize(.large) }
+            }
+            // Someone who has taken it knows where to find it again: in the Help menu.
+            if help.learned.isEmpty, !help.tour.isRunning {
+                Button("Take the Tour") { help.show(.start) }.controlSize(.large).padding(.top, 10)
+                Text("It works without a camera too.").font(.callout).foregroundStyle(.secondary)
             }
         }
         .padding(24)

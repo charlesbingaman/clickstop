@@ -205,7 +205,7 @@ public enum Block: Hashable, Sendable {
     }
 
     /// Lists stand close together, and everything else has room.
-    func follows(_ other: Block) -> Bool {
+    public func follows(_ other: Block) -> Bool {
         switch (other, self) {
         case (.bullet, .bullet), (.step, .step), (.row, .row): true
         default: false

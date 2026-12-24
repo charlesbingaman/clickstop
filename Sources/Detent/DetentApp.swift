@@ -40,6 +40,12 @@ struct DetentApp: App {
         .defaultSize(width: 760, height: 520)
         .commandsRemoved()
 
+        Window("Clickstop Help", id: HelpDesk.window) {
+            HelpWindow(help: delegate.settings.help, settings: delegate.settings)
+        }
+        .defaultSize(width: 1000, height: 760)
+        .commandsRemoved()
+
         Window("Keyboard Shortcuts", id: "shortcuts") {
             ShortcutList(settings: delegate.settings)
         }
@@ -60,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         input.settings = settings
         model.start()
+        settings.help.begin(model, settings, input)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -84,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 group.addTask { await self.model.shutDown() }
                 group.addTask { try? await Task.sleep(for: .seconds(3)) }
                 await group.next()
+                Storage.clearPractice()
                 sender.reply(toApplicationShouldTerminate: true)
             }
         }

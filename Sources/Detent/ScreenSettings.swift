@@ -179,6 +179,7 @@ final class ScreenSettings: ObservableObject {
     @Published var editedMarkSet: Int?
     @Published var selectedLine: UUID?
     let night = NightMode()
+    let help = HelpDesk()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()
     /// How large the live view is drawn, for angles.

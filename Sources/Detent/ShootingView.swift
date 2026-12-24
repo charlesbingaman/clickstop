@@ -126,6 +126,7 @@ struct ShootingView: View {
             useUndo(undoManager)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
+            settings.help.openWindow = openWindow
             desk.follow(settings.choices.cull)
             listen()
         }
@@ -272,12 +273,14 @@ struct ShootingView: View {
             Viewer(model: model, settings: settings)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(PlaceFinder(place: viewerPlace))
+                .tourSpot(.picture)
             OnSetLine(onSet: model.onSet, voice: model.voice)
         }
     }
 
     private var photos: some View {
         PhotoStrip(model: model, desk: desk, settings: settings, shoots: shoots, isVertical: layout.controlsBelow, size: size(.photos))
+            .tourSpot(.strip)
             .frame(width: layout.controlsBelow ? size(.photos) : nil,
                    height: layout.controlsBelow ? nil : size(.photos))
     }
@@ -296,10 +299,11 @@ struct ShootingView: View {
                             active = setting
                         }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
+                        .tourSpot(.dials)
                     }
-                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)) }
+                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)).tourSpot(.tiles) }
                 }
-                ShutterButton(model: model, series: series).frame(width: row?.shutter, height: isRow ? nil : 164)
+                ShutterButton(model: model, series: series).tourSpot(.shutter).frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
         }
