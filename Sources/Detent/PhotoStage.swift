@@ -28,7 +28,7 @@ struct PhotoStage: View {
             if desk.isComparing {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
             } else if let item = desk.current {
-                StagePhoto(desk: desk, meter: desk.meter, marks: marks, choices: settings.choices, item: item, outlined: desk.outlined,
+                StagePhoto(desk: desk, meter: desk.meter, marks: marks, settings: settings, item: item, outlined: desk.outlined,
                            sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
                            pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
                     .accessibilityLabel(spoken(item))
@@ -71,9 +71,16 @@ struct PhotoStage: View {
 
     /// Every pixel if they are there. Nothing is measured that no one has asked for.
     private var wish: PhotoMeter.Wish {
-        let paint = desk.isComparing ? nil : cull.paint
+        let paint = desk.isComparing ? nil : settings.choices.photoPaint
         guard cull.showsTones || paint != nil else { return PhotoMeter.Wish() }
-        return PhotoMeter.Wish(photo: desk.current?.id, picture: desk.fullPicture ?? desk.picture, hasTones: cull.showsTones, paint: paint)
+        return PhotoMeter.Wish(photo: desk.current?.id, picture: desk.fullPicture ?? desk.picture, scope: cull.showsTones ? scope : nil, paint: paint)
+    }
+
+    /// Areas and points count in the photo as it is turned on screen.
+    private var scope: ScopeWish? {
+        guard let item = desk.current else { return nil }
+        let turn = marks.turn(of: item.id)
+        return ScopeWish(settings.choices.scopes, area: settings.choices.meterArea(of: item, turned: turn), turn: turn)
     }
 
     private func spoken(_ item: CullItem) -> String {
@@ -93,7 +100,7 @@ private struct StagePhoto: View {
     let desk: PhotoDesk
     @ObservedObject var meter: PhotoMeter
     let marks: MarkBook
-    let choices: ScreenChoices
+    @ObservedObject var settings: ScreenSettings
     let item: CullItem
     let outlined: [PhotoFacts.Area]
     let sketch: Sketch
@@ -101,15 +108,31 @@ private struct StagePhoto: View {
     let draw: (Sketch.Line) -> Bool
 
     var body: some View {
+        let choices = settings.choices
         PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
                     focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
                     paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: choices.photoGuides,
                     pointed: choices.cull.showsTones ? desk.pointed : nil,
+                    spots: choices.cull.showsTones ? spots : nil, onPlace: { settings.placePoint(at: $0) }, onMove: { settings.choices.scopes.movePoint($0, to: $1) },
                     sketch: sketch, pen: pen, onDraw: draw, onSwipe: { desk.next($0) })
+    }
+
+    private var spots: MeterSpots? {
+        let scopes = settings.choices.scopes
+        // A crop shows by itself while grid lines are on.
+        let area = scopes.area == .whole || (scopes.area == .crop && settings.choices.cull.showsGuides) ? nil
+            : settings.choices.meterArea(of: item, turned: marks.turn(of: item.id))
+        return MeterSpots(points: scopes.points, area: area, isPlacing: settings.isPlacingPoint)
     }
 }
 
 extension ScreenChoices {
+    /// The part of a photo that is measured, as it is turned on screen. Nil for all of it.
+    func meterArea(of item: CullItem, turned turn: LiveTurn) -> CGRect? {
+        let focus = (item.record.facts?.focusAreas ?? []).map { turn.shown(CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height)) }
+        return scopes.area.part(of: item.record.shape(turned: turn), crop: overlaySet.crop.ratio, focus: focus)
+    }
+
     /// The grid lines of the live view, for photos that have been taken.
     var photoGuides: PhotoGuides? { cull.showsGuides ? PhotoGuides(overlays: overlaySet.overlays, crop: overlaySet.crop) : nil }
 }
@@ -264,7 +287,7 @@ private struct ComparedPhoto: View {
     var body: some View {
         let isCurrent = desk.current?.id == item.id
         let every = full ?? desk.loader.ready(item, .full)
-        let wish = choices.cull.paint.map { PhotoMeter.Wish(photo: item.id, picture: every ?? picture, paint: $0) } ?? PhotoMeter.Wish()
+        let wish = choices.photoPaint.map { PhotoMeter.Wish(photo: item.id, picture: every ?? picture, paint: $0) } ?? PhotoMeter.Wish()
         PhotoCanvas(picture: picture ?? desk.loader.best(item), full: every, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
                     focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
                     paint: meter.paint?.picture, guides: choices.photoGuides, pointed: choices.cull.showsTones ? desk.pointed : nil,
@@ -397,7 +420,8 @@ struct PhotoColumn: View {
                     }
                     .padding(.leading, 12)
                     VStack(spacing: Theme.gap) {
-                        if cull.showsTones { tones(item) }
+                        // First what it needs, and the rest is for what goes on below.
+                        if cull.showsTones { tones(item).layoutPriority(1) }
                         if (hasCloseUps && cull.showsCloseUps) || cull.showsDetails {
                             scroller {
                                 VStack(spacing: 16) {
@@ -405,6 +429,7 @@ struct PhotoColumn: View {
                                     if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape) }
                                 }
                             }
+                            .frame(minHeight: 120)
                         }
                         Spacer(minLength: 0)
                     }

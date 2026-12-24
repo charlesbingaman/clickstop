@@ -72,6 +72,7 @@ struct AppActions {
             if isGrid { return when(!importer.isOpen && !library.selection.isEmpty) { library.turn(by: degrees) } }
             return when(!importer.isOpen) { isLarge ? shown.turn(by: degrees) : settings.turnLiveView(by: degrees) }
         case .histogram: return assist(\.showsHistogram)
+        case .nextScope: return when(!isGrid) { settings.nextScope(isPhoto: isLarge) }
         case .highlights: return assist(\.tools.highlights)
         case .shadows: return assist(\.tools.shadows)
         case .focusAreas: return assist(\.showsFocus)
@@ -270,6 +271,7 @@ extension PhotoDesk {
         case .rotateLeft: turn(by: -90)
         case .rotateRight: turn(by: 90)
         case .histogram: toggle(\.showsTones)
+        case .nextScope: settings.nextScope(isPhoto: true)
         case .highlights: toggle(\.showsHighlights, "Highlights from \(Int(limits.highlights))% are red")
         case .shadows: toggle(\.showsShadows, "Shadows up to \(Int(limits.shadows))% are blue")
         case .photoInfo: toggle(\.showsDetails)

@@ -11,8 +11,8 @@ public struct PhotoPixels: @unchecked Sendable {
 
     enum Form {
         case planes(Planes)
-        /// Blue, green, red and one unused byte.
-        case whole(UnsafePointer<UInt8>, row: Int)
+        /// Blue, green, red and one unused byte, or red first. `red` says at which byte it is, and blue is at the other end.
+        case whole(UnsafePointer<UInt8>, row: Int, red: Int)
     }
 
     public let width: Int, height: Int
@@ -26,7 +26,63 @@ public struct PhotoPixels: @unchecked Sendable {
 
     public init(bgra: UnsafePointer<UInt8>, row: Int, width: Int, height: Int) {
         (self.width, self.height) = (width, height)
-        form = .whole(bgra, row: row)
+        form = .whole(bgra, row: row, red: 2)
+    }
+
+    /// As the live view is drawn.
+    public init(rgba: UnsafePointer<UInt8>, row: Int, width: Int, height: Int) {
+        (self.width, self.height) = (width, height)
+        form = .whole(rgba, row: row, red: 0)
+    }
+
+    private init(_ form: Form, _ width: Int, _ height: Int) { (self.form, self.width, self.height) = (form, width, height) }
+
+    /// Only this part of the picture, in the same memory.
+    /// - Parameter area: as fractions of the picture from its top left.
+    func part(_ area: CGRect) -> PhotoPixels {
+        // On even pixels, because color is kept for two by two.
+        func range(_ from: Double, _ to: Double, _ length: Int) -> Range<Int> {
+            let start = min(max(Int(from * Double(length)), 0) / 2 * 2, max(0, (length - 2) / 2 * 2))
+            return start..<min(max(Int((to * Double(length)).rounded()), start + 2), length)
+        }
+        guard width > 1, height > 1 else { return self }
+        let x = range(area.minX, area.maxX, width), y = range(area.minY, area.maxY, height)
+        switch form {
+        case .planes(let planes):
+            let inside = Planes(luma: planes.luma + y.lowerBound * planes.lumaRow + x.lowerBound, lumaRow: planes.lumaRow,
+                                color: planes.color + y.lowerBound / 2 * planes.colorRow + x.lowerBound, colorRow: planes.colorRow)
+            return PhotoPixels(.planes(inside), x.count, y.count)
+        case .whole(let bytes, let row, let red):
+            return PhotoPixels(.whole(bytes + y.lowerBound * row + x.lowerBound * 4, row: row, red: red), x.count, y.count)
+        }
+    }
+
+    /// Gives the color of some of the pixels: every one in so many, across and down.
+    /// - Parameter rows: must begin at an even row.
+    @inline(__always) func visit(_ rows: Range<Int>, every step: Int, _ use: (_ x: Int, _ y: Int, _ red: Int, _ green: Int, _ blue: Int) -> Void) {
+        let first = (rows.lowerBound + step - 1) / step * step
+        switch form {
+        case .planes(let planes):
+            for y in stride(from: first, to: rows.upperBound, by: step) {
+                let luma = planes.luma + y * planes.lumaRow, color = planes.color + y / 2 * planes.colorRow
+                var x = 0
+                while x < width {
+                    let level = Int(luma[x]), off = Self.offsets(color[x / 2 * 2], color[x / 2 * 2 + 1])
+                    use(x, y, Self.limited(level + off.red), Self.limited(level + off.green), Self.limited(level + off.blue))
+                    x += step
+                }
+            }
+        case .whole(let bytes, let row, let red):
+            for y in stride(from: first, to: rows.upperBound, by: step) {
+                let line = bytes + y * row
+                var x = 0
+                while x < width {
+                    let place = line + x * 4
+                    use(x, y, Int(place[red]), Int(place[1]), Int(place[2 - red]))
+                    x += step
+                }
+            }
+        }
     }
 
     /// What red, green and blue differ from the brightness, by the rules of a JPEG.
@@ -44,18 +100,20 @@ public struct PhotoPixels: @unchecked Sendable {
             let level = Int(planes.luma[y * planes.lumaRow + x]), place = y / 2 * planes.colorRow + x / 2 * 2
             let off = Self.offsets(planes.color[place], planes.color[place + 1])
             return (Self.limited(level + off.red), Self.limited(level + off.green), Self.limited(level + off.blue))
-        case .whole(let bytes, let row):
+        case .whole(let bytes, let row, let red):
             let place = y * row + x * 4
-            return (Int(bytes[place + 2]), Int(bytes[place + 1]), Int(bytes[place]))
+            return (Int(bytes[place + red]), Int(bytes[place + 1]), Int(bytes[place + 2 - red]))
         }
     }
 
-    /// The average of five by five pixels, so that noise does not make the numbers jump.
-    /// - Parameter place: as fractions of the picture from its top left.
-    public func patch(at place: (x: Double, y: Double)) -> Patch {
+    /// The average of a small square, so that noise does not make the numbers jump.
+    /// - Parameters:
+    ///   - place: as fractions of the picture from its top left.
+    ///   - radius: 2 is five by five pixels.
+    public func patch(at place: (x: Double, y: Double), radius: Int = 2) -> Patch {
         func range(_ part: Double, _ length: Int) -> ClosedRange<Int> {
             let middle = min(max(Int(part * Double(length)), 0), length - 1)
-            return max(0, middle - 2)...min(length - 1, middle + 2)
+            return max(0, middle - radius)...min(length - 1, middle + radius)
         }
         let columns = range(place.x, width), rows = range(place.y, height)
         var sum = (0, 0, 0)
@@ -69,9 +127,13 @@ public struct PhotoPixels: @unchecked Sendable {
         return Patch(red: Double(sum.0) / all, green: Double(sum.1) / all, blue: Double(sum.2) / all)
     }
 
+    /// For a measuring point: about a hundredth of the picture across, as the spot meter of a camera is a small part of what it sees.
+    var spotRadius: Int { max(2, min(width, height) / 160) }
+
     /// Runs the work on bands of rows at the same time. Each band starts on an even row.
-    fileprivate func inBands<Result: Sendable>(_ work: @Sendable (Range<Int>) -> Result) -> [Result] {
-        let count = max(1, min(8, height / 64)), step = (height / count + 1) / 2 * 2
+    /// The live view is small enough for one, which leaves the other cores to photos that are coming in.
+    func inBands<Result: Sendable>(_ work: @Sendable (Range<Int>) -> Result) -> [Result] {
+        let count = max(1, min(8, height / 64, width * height / 1_000_000)), step = (height / count + 1) / 2 * 2
         let results = Results<Result>(count)
         DispatchQueue.concurrentPerform(iterations: count) { band in
             let start = min(band * step, height)
@@ -107,7 +169,7 @@ public struct ToneLimits: Codable, Equatable, Sendable {
 
 /// How the levels of a photo are spread, from black to white.
 public struct PhotoTones: Equatable, Sendable {
-    /// How many pixels have each level. One pixel in four is counted for these, which looks the same.
+    /// How many pixels have each level. One pixel in four is counted for these, or all in a small picture, which looks the same.
     public private(set) var brightness = [Int](repeating: 0, count: 256)
     public private(set) var red = [Int](repeating: 0, count: 256)
     public private(set) var green = [Int](repeating: 0, count: 256)
@@ -134,7 +196,8 @@ public struct PhotoTones: Equatable, Sendable {
             counts[512 + g] += 1
             counts[768 + b] += 1
         }
-        let width = pixels.width
+        // The live view is small, and there a few blown pixels should not be missed.
+        let width = pixels.width, countsAll = pixels.width * pixels.height < 4_000_000
         switch pixels.form {
         case .planes(let planes):
             for y in rows {
@@ -151,13 +214,13 @@ public struct PhotoTones: Equatable, Sendable {
                     x += 2
                 }
             }
-        case .whole(let bytes, let row):
+        case .whole(let bytes, let row, let red):
             for y in rows {
                 var place = bytes + y * row
                 for x in 0..<width {
-                    let (b, g, r) = (Int(place[0]), Int(place[1]), Int(place[2]))
+                    let (b, g, r) = (Int(place[2 - red]), Int(place[1]), Int(place[red]))
                     counts[1024 + max(r, g, b)] += 1
-                    if y % 2 == 0, x % 2 == 0 { note(r, g, b) }
+                    if countsAll || (y % 2 == 0 && x % 2 == 0) { note(r, g, b) }
                     place += 4
                 }
             }
@@ -187,14 +250,18 @@ public struct PhotoTones: Equatable, Sendable {
 
     /// Heights from 0 to 1 for a histogram, all four on one scale so that they can be compared.
     /// A plain white or black background would flatten everything else, so the two ends do not count for the scale.
-    public func heights(_ columns: Int = 128) -> (brightness: [Double], red: [Double], green: [Double], blue: [Double]) {
+    /// - Parameter liftsSmall: makes small amounts taller, so that a few pixels can be seen.
+    public func heights(_ columns: Int = 128, liftsSmall: Bool = false) -> (brightness: [Double], red: [Double], green: [Double], blue: [Double]) {
         let lists = [brightness, red, green, blue].map { list -> [Double] in
             let size = 256 / columns
             return (0..<columns).map { Double(list[$0 * size..<($0 + 1) * size].reduce(0, +)) }
         }
         let inside = lists.map { $0.dropFirst().dropLast().max() ?? 0 }.max() ?? 0
         let most = inside > 0 ? inside : lists.compactMap { $0.max() }.max() ?? 1
-        let scaled = lists.map { $0.map { min(1, $0 / max(most, 1)) } }
+        let scaled = lists.map { $0.map { count -> Double in
+            let part = min(1, count / max(most, 1))
+            return liftsSmall ? log(1 + part * 1000) / log(1001) : part
+        } }
         return (scaled[0], scaled[1], scaled[2], scaled[3])
     }
 }
@@ -204,14 +271,18 @@ public enum TonePaint {
     /// One pixel stands for two by two of the photo, and is painted if any of the four has to be. So not even a speck goes missing.
     public static func size(for pixels: PhotoPixels) -> (width: Int, height: Int) { ((pixels.width + 1) / 2, (pixels.height + 1) / 2) }
 
-    public static let highlightColor = 0xFF4033, shadowColor = 0x3C78FF
+    public static let highlightColor = 0xFF4033, shadowColor = 0x3C78FF, zoneColor = 0xFFD60A
 
-    /// - Parameter target: blue, green, red and opacity for each pixel, in rows of `row` pixels. Every pixel is written.
-    public static func paint(_ pixels: PhotoPixels, _ limits: ToneLimits, highlights: Bool, shadows: Bool,
+    /// - Parameters:
+    ///   - zone: marks where the picture has these levels of brightness.
+    ///   - target: blue, green, red and opacity for each pixel, in rows of `row` pixels. Every pixel is written.
+    public static func paint(_ pixels: PhotoPixels, _ limits: ToneLimits, highlights: Bool, shadows: Bool, zone: ClosedRange<Int>? = nil,
                              into target: UnsafeMutablePointer<UInt32>, row: Int) {
         // Levels that nothing reaches leave a side out.
         let high = highlights ? limits.highlightLevel : 256, low = shadows ? limits.shadowLevel : -1
         let red = UInt32(0xFF00_0000) | UInt32(highlightColor), blue = UInt32(0xFF00_0000) | UInt32(shadowColor)
+        // As wide on a large photo as on a small one.
+        let yellow = UInt32(0xFF00_0000) | UInt32(zoneColor), stripe = max(4, pixels.width / 200)
         let output = Output(start: target)
         let (width, height) = (pixels.width, pixels.height)
         _ = pixels.inBands { rows in
@@ -227,7 +298,7 @@ public enum TonePaint {
                         let (a, b, c, d) = (top[x], top[next], bottom[x], bottom[next])
                         line[x / 2] = color(PhotoPixels.limited(Int(min(a, b, c, d)) + most), PhotoPixels.limited(Int(max(a, b, c, d)) + most))
                     }
-                case .whole(let bytes, let bytesRow):
+                case .whole(let bytes, let bytesRow, _):
                     @inline(__always) func strongest(_ x: Int, _ y: Int) -> Int {
                         let place = bytes + y * bytesRow + x * 4
                         return Int(max(place[0], place[1], place[2]))
@@ -237,6 +308,12 @@ public enum TonePaint {
                         let (a, b, c, d) = (strongest(x, y), strongest(next, y), strongest(x, below), strongest(next, below))
                         line[x / 2] = color(min(a, b, c, d), max(a, b, c, d))
                     }
+                }
+                guard let zone else { continue }
+                // In slanted stripes, so that the photo is still seen below them. The warnings stay on top.
+                pixels.visit(y..<y + 1, every: 2) { x, y, r, g, b in
+                    let (x, y) = (x / 2, y / 2)
+                    if line[x] == 0, (x + y) % stripe < stripe / 2, zone.contains((r * 54 + g * 183 + b * 19) >> 8) { line[x] = yellow }
                 }
             }
         }

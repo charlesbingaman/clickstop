@@ -189,7 +189,7 @@ final class CullKeys {
     func press(_ event: NSEvent, in place: KeyPlace, _ desk: PhotoDesk, _ settings: ScreenSettings, close: () -> Void, otherwise: (KeyCommand) -> Bool) -> Bool {
         switch event.plainKey {
         case "Esc":
-            if !desk.stepBack() { close() }
+            if settings.isPlacingPoint { settings.isPlacingPoint = false } else if !desk.stepBack() { close() }
             return true
         case "Tab" where desk.isComparing:
             desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)

@@ -39,6 +39,8 @@ public enum LiveTurn: Int, Codable, CaseIterable, Sendable {
         return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
     }
 
+    public func sent(_ area: CGRect) -> CGRect { opposite.shown(area) }
+
     /// The same JPEG with a note that says how to turn it, which every browser follows.
     public func noted(in jpeg: Data) -> Data {
         let orientations: [LiveTurn: UInt8] = [.right: 6, .half: 3, .left: 8]

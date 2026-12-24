@@ -40,7 +40,8 @@ import Testing
         let tones = sample.read { PhotoTones(of: $0) }
         #expect(tones.blown(at: ToneLimits()) == 1.0 / 60_000)
         #expect(tones.blocked(at: ToneLimits()) == 1.0 / 60_000)
-        #expect(tones.brightness.reduce(0, +) == 15_000)
+        // All of them in a small picture, one in four in a large one.
+        #expect(tones.brightness.reduce(0, +) == 60_000)
     }
 
     @Test func oneColorAtTheTopIsBlownAndAllAtTheBottomAreBlocked() {

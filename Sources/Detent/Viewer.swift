@@ -31,6 +31,7 @@ struct Viewer: View {
     }
 
     private var choices: ScreenChoices { settings.choices }
+    private var hasReadouts: Bool { !settings.isEditingLines && !focus.isOpen && desk.current == nil }
 
     var body: some View {
         ZStack {
@@ -46,8 +47,11 @@ struct Viewer: View {
             do { try settings.overlay(url) } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
             return true
         } isTargeted: { isDropping = $0 }
-        .overlay(alignment: choices.histogramCorner.alignment) {
-            if !settings.isEditingLines, !focus.isOpen, desk.current == nil { Readouts(model: model, live: model.live, choices: choices).padding(16) }
+        .overlay {
+            if hasReadouts, model.hasFrame { GeometryReader { Readouts(model: model, settings: settings, room: $0.size) } }
+        }
+        .onChange(of: hasReadouts && choices.showsHistogram ? LiveScopes(choices: choices.scopes, crop: choices.overlaySet.crop.ratio) : nil, initial: true) { _, new in
+            model.scopes = new
         }
         .overlay(alignment: .bottom) {
             if settings.isEditingLines, !model.isZoomed, desk.current == nil {
@@ -102,6 +106,11 @@ struct Viewer: View {
             // Below the photo's name, also where it takes two rows.
             .padding(.top, desk.current == nil ? 0 : 106)
         }
+    }
+
+    /// Where a measuring point goes, while one is being placed.
+    private var placePoint: ((CGPoint) -> Void)? {
+        settings.isPlacingPoint && hasReadouts && choices.showsHistogram && !model.isZoomed ? { settings.placePoint(at: $0) } : nil
     }
 
     @ViewBuilder private var dropMark: some View {
@@ -187,7 +196,7 @@ struct Viewer: View {
                 .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
         } else if model.hasFrame {
             LiveFrame(live: model.live)
-                .overlay { LiveTouch(model: model, focus: model.focus, neutral: model.neutral, showsFrames: choices.showsFocus) }
+                .overlay { LiveTouch(model: model, focus: model.focus, neutral: model.neutral, showsFrames: choices.showsFocus, onPlace: placePoint) }
                 .overlay {
                     // It belongs to the whole picture, as the lines do.
                     if choices.showsLastPhoto, !model.isZoomed {
@@ -205,6 +214,7 @@ struct Viewer: View {
                         }
                         CropDrawing(crop: choices.overlaySet.crop)
                         if settings.isEditingLines { GuideEditor(settings: settings) }
+                        if hasReadouts, choices.showsHistogram { LiveMeterMarks(settings: settings, live: model.live) }
                     }
                 }
         } else if let last = model.lastFrame {
@@ -243,7 +253,7 @@ private struct LiveRecording: View {
     }
 }
 
-/// Only this view and the readouts are drawn again for each frame.
+/// Only this view and the histogram are drawn again for each frame.
 private struct LiveFrame: View {
     @ObservedObject var live: LivePicture
 
@@ -254,11 +264,11 @@ private struct LiveFrame: View {
     }
 }
 
-/// These are read, not pressed, so they sit on a standard material and not on glass.
+/// The histogram, and what is only read. They float over the picture on a standard material and not on glass.
 private struct Readouts: View {
     @ObservedObject var model: ShootingModel
-    @ObservedObject var live: LivePicture
-    let choices: ScreenChoices
+    @ObservedObject var settings: ScreenSettings
+    let room: CGSize
 
     private var exposure: String {
         func name(_ setting: CameraSetting) -> String? { model.inUse(setting)?.name }
@@ -266,64 +276,37 @@ private struct Readouts: View {
     }
 
     var body: some View {
-        if live.frame != nil {
-            HStack(alignment: .bottom, spacing: 12) {
-                if choices.showsExposure, !exposure.isEmpty {
-                    Text(exposure).font(Theme.display(28)).monospacedDigit().fixedSize()
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                }
-                if choices.showsHistogram {
-                    HistogramView(histogram: live.histogram, hasColors: choices.histogramHasColors)
-                        .frame(width: 184, height: 56)
-                        .padding(12)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                }
-                if choices.tools.falseColor {
-                    HStack(spacing: 14) {
-                        ForEach(FalseColor.legend, id: \.name) { entry in
-                            HStack(spacing: 7) {
-                                RoundedRectangle(cornerRadius: Theme.notch)
-                                    .fill(Color(red: Double(entry.color.0) / 255, green: Double(entry.color.1) / 255,
-                                                blue: Double(entry.color.2) / 255))
-                                    .frame(width: 14, height: 14)
-                                Text(entry.name).font(Theme.text(12)).fixedSize()
-                            }
+        let choices = settings.choices
+        HStack(alignment: choices.histogramCorner == .topLeft ? .top : .bottom, spacing: 12) {
+            if choices.showsExposure, !exposure.isEmpty {
+                Text(exposure).font(Theme.display(28)).monospacedDigit().fixedSize()
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .allowsHitTesting(false)
+            }
+            if choices.showsHistogram { LiveScopePanel(model: model, settings: settings, room: room) }
+            if choices.tools.falseColor {
+                HStack(spacing: 14) {
+                    ForEach(FalseColor.legend, id: \.name) { entry in
+                        HStack(spacing: 7) {
+                            RoundedRectangle(cornerRadius: Theme.notch)
+                                .fill(Color(red: Double(entry.color.0) / 255, green: Double(entry.color.1) / 255,
+                                            blue: Double(entry.color.2) / 255))
+                                .frame(width: 14, height: 14)
+                            Text(entry.name).font(Theme.text(12)).fixedSize()
                         }
                     }
-                    .padding(12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
-            }
-            .allowsHitTesting(false)
-        }
-    }
-}
-
-private struct HistogramView: View {
-    let histogram: Histogram
-    let hasColors: Bool
-
-    var body: some View {
-        Canvas { context, size in
-            func shape(_ heights: [Double]) -> Path {
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: size.height))
-                for (index, height) in heights.enumerated() {
-                    path.addLine(to: CGPoint(x: size.width * CGFloat(index) / CGFloat(max(1, heights.count - 1)),
-                                             y: size.height * (1 - height)))
-                }
-                path.addLine(to: CGPoint(x: size.width, y: size.height))
-                path.closeSubpath()
-                return path
-            }
-            guard hasColors else { return context.fill(shape(histogram.heights), with: .color(Theme.ink)) }
-            context.blendMode = .plusLighter
-            for (bins, color) in [(histogram.red, 0xE0392F), (histogram.green, 0x2FB457), (histogram.blue, 0x2F62FF)] {
-                context.fill(shape(Histogram.heights(bins)), with: .color(Color(hex: color)))
+                .padding(12)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .allowsHitTesting(false)
             }
         }
-        .accessibilityLabel("Histogram")
+        .padding(16)
+        // Large and in the right corner, it would reach the buttons above.
+        .padding(.trailing, choices.histogramCorner == .bottomRight && choices.showsHistogram && choices.showsScopeDetails ? 52 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: choices.histogramCorner.alignment)
+        .coordinateSpace(name: LiveScopePanel.space)
     }
 }
 

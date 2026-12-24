@@ -3,6 +3,7 @@ import Cameras
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// One line under the picture that says how the newest photo compares, what to check, and what the microphone heard.

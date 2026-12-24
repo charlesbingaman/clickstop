@@ -76,7 +76,6 @@ struct ShootingView: View {
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
     private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
-
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
@@ -383,7 +382,7 @@ struct ShootingView: View {
 
     private func fadesPicture(at place: CGPoint) -> Bool {
         settings.choices.showsLastPhoto && !settings.isEditingLines && !focus.isOpen && !model.isZoomed && desk.current == nil
-            && !shoots.isChoosing && viewerFrame.contains(place)
+            && !shoots.isChoosing && viewerFrame.contains(place) && !(settings.choices.showsHistogram && settings.scopePlace.frame.contains(place))
     }
 
     private func movesLens(at place: CGPoint) -> Bool {
@@ -451,6 +450,7 @@ struct ShootingView: View {
     private func stepBack() -> Bool {
         if series.isRunning { series.stop(); return true }
         if openTile != nil { openTile = nil; return true }
+        if settings.isPlacingPoint { settings.isPlacingPoint = false; return true }
         if model.neutral.isPicking { model.neutral.isPicking = false; return true }
         if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen || settings.isChoosingControls {
             (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen, settings.isChoosingControls) = (false, false, false, false, false)

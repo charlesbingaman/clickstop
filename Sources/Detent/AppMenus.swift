@@ -110,6 +110,8 @@ struct AppMenus: Commands {
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }
         item(.rotateLeft, "Rotate Left", "rotate.left")
         item(.rotateRight, "Rotate Right", "rotate.right")
+        Menu("Histogram View", systemImage: "chart.bar.fill") { ScopeItems(settings: settings, isAll: true) }
+        item(.nextScope, "Next Histogram View")
         Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: actions.shown.current != nil) }
         item(.nextGrid, "Next Grid Design")
         Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {

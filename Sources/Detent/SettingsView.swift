@@ -2,6 +2,7 @@ import Cameras
 import Ingest
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 struct SettingsView: View {

@@ -52,7 +52,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     case takePhoto, takeWithoutFocus, series, focusBeforeShot, recordMovie, recordLiveView, nextCamera, allCameras
     // Live view
     case switchView, newestPhoto, liveView, assistants, zoom, focusControls, focusNearer, focusFarther, focusMuchNearer, focusMuchFarther
-    case histogram, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, nextGrid, pictureOverlay, mirror, ownLines, depth
+    case histogram, nextScope, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, nextGrid, pictureOverlay, mirror, ownLines, depth
     case rotateLeft, rotateRight
     // Camera settings
     case shutterSpeed, aperture, iso, compensation, kelvin, valueUp, valueDown, typeValue, resetValue, resetExposure
@@ -153,6 +153,7 @@ extension KeyCommand {
         row(.rotateRight, "Rotate right", .live, .photos, at: KeyPlace.everywhere.subtracting([.importing]), ["R R", "⌘R"], menu: true),
         row(.assistants, "All assistants", .live, at: KeyPlace.shooting, ["T"]),
         row(.histogram, "Histogram, and the color under the pointer", .live, .photos, at: KeyPlace.large.union([.live]), ["H"]),
+        row(.nextScope, "Next histogram view: waveform, parade, vectorscope, zones", .live, .photos, at: KeyPlace.large.union([.live]), ["⇧H"], menu: true),
         row(.highlights, "Blown highlights", .live, .photos, at: KeyPlace.large.union([.live]), ["E"]),
         row(.shadows, "Blocked shadows", .live, .photos, at: KeyPlace.large.union([.live]), ["J"]),
         row(.falseColor, "False color", .live, at: [.live], ["F"], menu: true),
