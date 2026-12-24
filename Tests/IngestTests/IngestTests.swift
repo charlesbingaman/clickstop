@@ -249,13 +249,16 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         let contents = try await card.contents()
         #expect(contents.photos.map(\.name) == ["IMG_0001.CR3", "IMG_0002.JPG"] && contents.movies.map(\.name) == ["MVI_0003.MP4"])
         #expect(contents.files.allSatisfy { $0.taken == at("2026-12-24 08:15") })
-        #expect(Set(contents.files.map(\.id)).count == 3 && (try await card.contents()) == contents)
+        #expect(Set(contents.files.map(\.id)).count == 3)
+        let again = try await card.contents()
+        #expect(again == contents)
         #expect(try await card.preview(of: contents.photos[0]).jpeg == Data([0xFF, 0xD8, 0xFF, 9]))
 
         let mac = root.appendingPathComponent("Mac"), other = root.appendingPathComponent("Drive")
         let copy = try await PhotoStore.save(contents.photos[0], from: card, in: mac, as: "Morning_0001.CR3")
         let second = try await PhotoStore.duplicate(copy, in: other)
-        #expect(try Data(contentsOf: copy) == data && Data(contentsOf: second) == data)
+        #expect(try Data(contentsOf: copy) == data)
+        #expect(try Data(contentsOf: second) == data)
         // Again makes no third copy.
         #expect(try await PhotoStore.duplicate(copy, in: other).path == second.path)
         #expect(try FileManager.default.contentsOfDirectory(atPath: other.path) == ["Morning_0001.CR3"])
