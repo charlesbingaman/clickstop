@@ -1,5 +1,5 @@
 import AppKit
-import CanonPTP
+import Cameras
 import CoreImage
 import ImageIO
 import Ingest
@@ -66,7 +66,7 @@ final class ImportModel: ObservableObject {
 
     let lightroom: LightroomLink
     private let book: ShootBook
-    private var session: CameraSession?
+    private var session: any RemoteCamera?
     /// Called with everything on the card each time it was read.
     var onListed: ([CardFile]) -> Void = { _ in }
     /// New for each launch, so that the demo starts afresh.
@@ -100,7 +100,7 @@ final class ImportModel: ObservableObject {
 
     // MARK: Reading the card
 
-    func connect(_ session: CameraSession, camera: String, isDemo: Bool) {
+    func connect(_ session: any RemoteCamera, camera: String, isDemo: Bool) {
         self.session = session
         cameraName = camera
         // The demo camera's photos must not count as copied from a real one.
@@ -319,7 +319,7 @@ final class ImportModel: ObservableObject {
         await copying?.value
     }
 
-    private func copy(_ jobs: [(file: CardFile, shoot: Shoot)], from session: CameraSession) async {
+    private func copy(_ jobs: [(file: CardFile, shoot: Shoot)], from session: any RemoteCamera) async {
         let partners = Dictionary(shots.flatMap { shot in shot.files.map { ($0.id, shot) } }, uniquingKeysWith: { first, _ in first })
         let again = Set(jobs.map(\.file.id)).intersection(copied)
         var result = Summary()

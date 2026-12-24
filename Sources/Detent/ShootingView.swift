@@ -1,5 +1,5 @@
 import AppKit
-import CanonPTP
+import Cameras
 import LiveTools
 import SwiftUI
 
@@ -12,9 +12,9 @@ struct ShootingView: View {
     @ObservedObject private var lightroom: LightroomLink
     @ObservedObject private var importer: ImportModel
 
-    @ViewState private var active = CanonProperty.shutterSpeed
+    @ViewState private var active = CameraSetting.shutterSpeed
     /// Where each dial is, so that scrolling changes the one under the pointer.
-    @ViewState private var dialFrames: [CanonProperty: CGRect] = [:]
+    @ViewState private var dialFrames: [CameraSetting: CGRect] = [:]
     @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
     @ViewState private var viewerFrame = CGRect.zero
@@ -31,9 +31,8 @@ struct ShootingView: View {
     private var layout: PanelLayout { settings.choices.layout }
 
     /// In manual exposure the camera ignores compensation, so its place goes to white balance alone.
-    private var dials: [CanonProperty] {
-        let isManual = model.state.values[.exposureMode] == 3
-        return CanonProperty.exposureControls.filter { !(isManual && $0 == .exposureCompensation) }
+    private var dials: [CameraSetting] {
+        settings.choices.dials.filter { !(model.camera.isManual && $0 == .exposureCompensation) }
     }
 
     var body: some View {
@@ -97,7 +96,7 @@ struct ShootingView: View {
     private var cameraTitle: String {
         guard let name = model.cameraName else { return "No Camera" }
         let short = name.replacingOccurrences(of: "Canon ", with: "")
-        return model.state.values[.availableShots].map { "\(short), \($0) left" } ?? short
+        return model.camera.photosLeft.map { "\(short), \($0) left" } ?? short
     }
 
     // MARK: Panels
@@ -153,11 +152,11 @@ struct ShootingView: View {
         let isRow = layout.controlsBelow
         let arrangement = isRow ? AnyLayout(HStackLayout(spacing: Theme.gap)) : AnyLayout(VStackLayout(spacing: Theme.gap))
         return arrangement {
-            ForEach(dials, id: \.self) { property in
-                ExposureDial(model: model, property: property, isActive: active == property) {
-                    active = property
+            ForEach(dials, id: \.self) { setting in
+                ExposureDial(model: model, setting: setting, isActive: active == setting) {
+                    active = setting
                 }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[property] = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
             }
             shutter.frame(width: isRow ? 176 : nil, height: isRow ? nil : 164)
         }
@@ -198,16 +197,16 @@ struct ShootingView: View {
                 settings.turnLine(by: Double(steps) * 0.25)
                 return true
             }
-            guard let property = dial(at: place) else { return false }
-            active = property
-            model.step(property, by: steps)
+            guard let setting = dial(at: place) else { return false }
+            active = setting
+            model.step(setting, by: steps)
             return true
         }
         input.onKey = press
         input.start()
     }
 
-    private func dial(at place: CGPoint) -> CanonProperty? {
+    private func dial(at place: CGPoint) -> CameraSetting? {
         shoots.isChoosing ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
     }
 
@@ -271,11 +270,11 @@ struct ShootingView: View {
         guard let key = event.charactersIgnoringModifiers?.uppercased() else { return false }
         if let number {
             guard model.shootingModes.indices.contains(number) else { return false }
-            model.set(.exposureMode, to: model.shootingModes[number])
+            model.set(.mode, to: model.shootingModes[number])
         } else if let set = settings.choices.markSets.firstIndex(where: { $0.key == key }) {
             if !event.isARepeat, !settings.isEditingLines { model.toggleMarking(set) }
-        } else if let property = dials.first(where: { $0.key == key }) {
-            active = property
+        } else if let setting = dials.first(where: { $0.key == key }) {
+            active = setting
         } else if key == "N", shoots.current != nil {
             model.isChoosingSet = true
         } else if key == "L" {
@@ -298,23 +297,21 @@ private struct ModePicker: View {
 
     var body: some View {
         let modes = model.shootingModes
-        let current = model.value(of: .exposureMode)
+        let current = model.value(of: .mode)
         if modes.isEmpty {
             if let current {
-                Text("Mode \(label(current))").padding(.horizontal, 8)
+                Text("Mode \(current.name)").padding(.horizontal, 8)
                     .help("Turn the dial on the camera to change the shooting mode.")
             }
         } else {
-            Picker("Shooting Mode", selection: Binding(get: { current ?? 0 }, set: { model.set(.exposureMode, to: $0) })) {
-                ForEach(modes, id: \.self) { Text(label($0)).tag($0) }
+            Picker("Shooting Mode", selection: model.choice(of: .mode)) {
+                ForEach(modes, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
             }
             .pickerStyle(.segmented)
             .controlSize(.large)
             .help("Shooting mode. Press 1 to \(modes.count).")
         }
     }
-
-    private func label(_ mode: UInt32) -> String { ExposureLabel.text(for: mode, of: .exposureMode) }
 }
 
 /// What the camera button in the toolbar opens.
@@ -327,7 +324,7 @@ private struct CameraDetails: View {
         Form {
             Section(model.cameraName ?? "No Camera") {
                 if model.isConnected {
-                    if let left = model.state.values[.availableShots] { LabeledContent("Photos left on the card", value: left.formatted()) }
+                    if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
                     if let link = model.link {
                         LabeledContent("Cable", value: link.name)
                         if !link.isFast {

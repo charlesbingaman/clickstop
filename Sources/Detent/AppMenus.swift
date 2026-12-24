@@ -1,4 +1,4 @@
-import CanonPTP
+import Cameras
 import LiveTools
 import Shoots
 import SwiftUI
@@ -77,17 +77,18 @@ struct AppMenus: Commands {
         ForEach(settings.framingTools.filter { $0.key == "U" }) { ToolItem(tool: $0) }
         ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
         Divider()
-        choice(of: .exposureMode, from: model.shootingModes)
-        ForEach(CanonProperty.exposureControls, id: \.self) { choice(of: $0, from: model.state.choices[$0] ?? []) }
+        choice(of: .mode)
+        ForEach(CameraSetting.forDials, id: \.self, content: choice)
         Divider()
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
         Button("Copy Timing Report", action: model.copyReport).keyboardShortcut("c", modifiers: [.command, .shift])
         Button("Use Demo Camera", action: model.startDemo).disabled(model.isConnected)
     }
 
-    private func choice(of property: CanonProperty, from values: [UInt32]) -> some View {
-        Picker(property.title, selection: Binding(get: { model.value(of: property) ?? 0 }, set: { model.set(property, to: $0) })) {
-            ForEach(values, id: \.self) { Text(ExposureLabel.text(for: $0, of: property)).tag($0) }
+    private func choice(of setting: CameraSetting) -> some View {
+        let values = model.camera.choices[setting] ?? []
+        return Picker(setting.title, selection: model.choice(of: setting)) {
+            ForEach(values, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
         }
         .disabled(values.isEmpty)
     }

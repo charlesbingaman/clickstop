@@ -1,34 +1,53 @@
-import CanonPTP
+import Cameras
 import SwiftUI
 
-extension CanonProperty {
+extension CameraSetting {
+    /// What can be on a dial, in the order they are listed.
+    static let forDials: [CameraSetting] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .whiteBalance, .kelvin, .drive,
+                                            .quality, .metering, .pictureStyle, .focusArea]
+    static let standardDials: [CameraSetting] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .whiteBalance]
+
     var title: String {
         switch self {
-        case .shutterSpeed: return "Shutter"
-        case .aperture: return "Aperture"
-        case .iso: return "ISO"
-        case .whiteBalance: return "White Balance"
-        case .exposureMode: return "Shooting Mode"
-        default: return "Compensation"
+        case .mode: "Shooting Mode"
+        case .shutterSpeed: "Shutter"
+        case .aperture: "Aperture"
+        case .iso: "ISO"
+        case .exposureCompensation: "Compensation"
+        case .whiteBalance: "White Balance"
+        case .kelvin: "Color Temperature"
+        case .quality: "Image Quality"
+        case .metering: "Metering"
+        case .drive: "Drive"
+        case .pictureStyle: "Picture Style"
+        case .focusMode: "Focus Mode"
+        case .focusArea: "Focus Area"
         }
     }
 
-    var key: String {
+    /// Chooses the dial, where a letter was left for it.
+    var key: String? {
         switch self {
-        case .shutterSpeed: return "S"
-        case .aperture: return "A"
-        case .iso: return "I"
-        case .whiteBalance: return "W"
-        default: return "C"
+        case .shutterSpeed: "S"
+        case .aperture: "A"
+        case .iso: "I"
+        case .exposureCompensation: "C"
+        case .whiteBalance: "W"
+        case .kelvin: "K"
+        case .drive: "D"
+        default: nil
         }
     }
+
+    /// Words need more room than numbers.
+    var hasWords: Bool { ![.shutterSpeed, .aperture, .iso, .exposureCompensation, .kelvin].contains(self) }
 }
 
 /// One camera setting on a lens ring. The ring turns and the blue dot stays: it marks where
 /// to read. Scroll over the dial, drag it, tap a value, or press its key and then the arrows.
 struct ExposureDial: View {
     @ObservedObject var model: ShootingModel
-    let property: CanonProperty
+    let setting: CameraSetting
     let isActive: Bool
     let activate: () -> Void
 
@@ -38,27 +57,29 @@ struct ExposureDial: View {
     @ViewState private var shift: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
-    private var choices: [UInt32] { model.state.choices[property] ?? [] }
-    private var index: Int? { model.value(of: property).flatMap { choices.firstIndex(of: $0) } }
-    /// Words need more room than numbers.
-    private var pitch: CGFloat { property == .whiteBalance ? 96 : 44 }
+    private var choices: [SettingValue] { model.camera.choices[setting] ?? [] }
+    private var index: Int? { model.value(of: setting).flatMap { choices.firstIndex(of: $0) } }
+    private var pitch: CGFloat {
+        if setting.hasWords { return choices.contains { $0.name.count > 12 } ? 140 : 96 }
+        return setting == .kelvin ? 30 : 44
+    }
 
     var body: some View {
         let position = Double(index ?? 0) - shift / stride
         GeometryReader { area in
             let shape = DialShape(height: area.size.height)
-            DialRing(position: position, marks: marks, value: text(model.value(of: property)), pitch: pitch, shape: shape, isLive: !choices.isEmpty, isActive: isActive)
+            DialRing(position: position, marks: marks, value: text(model.value(of: setting)), pitch: pitch, shape: shape, isLive: !choices.isEmpty, isActive: isActive)
                 .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
             VStack(spacing: 0) {
-                Text(text(model.value(of: property)))
+                Text(text(model.value(of: setting)))
                     .font(Theme.display(shape.valueSize))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(choices.isEmpty ? Theme.soft : Theme.ink)
                 HStack(spacing: 7) {
-                    Text(property.title).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft)
-                    KeyCap(key: property.key)
+                    Text(setting.title).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft)
+                    if let key = setting.key { KeyCap(key: key) }
                 }
                 .frame(height: DialShape.label)
             }
@@ -73,7 +94,7 @@ struct ExposureDial: View {
             GeometryReader { area in
                 Color.clear.contentShape(Rectangle()).onTapGesture { place in
                     activate()
-                    model.step(property, by: Int(((place.x - area.size.width / 2) / pitch).rounded()))
+                    model.step(setting, by: Int(((place.x - area.size.width / 2) / pitch).rounded()))
                 }
             }
         }
@@ -81,22 +102,22 @@ struct ExposureDial: View {
         .onHover { if $0 { activate() } }
         .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : "")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(property.title)
-        .accessibilityValue(text(model.value(of: property)))
+        .accessibilityLabel(setting.title)
+        .accessibilityValue(text(model.value(of: setting)))
         .accessibilityAdjustableAction { direction in
-            model.step(property, by: direction == .increment ? 1 : -1)
+            model.step(setting, by: direction == .increment ? 1 : -1)
         }
     }
 
-    /// Full stops are long and carry a number. Canon counts eight units to a stop.
+    /// Full stops are long and carry a number.
     private var marks: [DialRing.Mark] {
         choices.enumerated().map { index, value in
-            let isLong = property == .whiteBalance || value % 8 == 0 || index == 0 || index == choices.count - 1
+            let isLong = setting == .kelvin ? index % 5 == 0 : value.isFullStop(in: setting) || index == 0 || index == choices.count - 1
             return DialRing.Mark(isLong: isLong, label: isLong ? text(value) : "")
         }
     }
 
-    private func text(_ value: UInt32?) -> String { value.map { ExposureLabel.text(for: $0, of: property) } ?? "–" }
+    private func text(_ value: SettingValue?) -> String { value?.name ?? "–" }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6)
@@ -108,7 +129,7 @@ struct ExposureDial: View {
                 }
                 let wanted = start - Int((move.translation.width / stride).rounded())
                 let target = min(max(wanted, 0), choices.count - 1)
-                if target != index { model.set(property, to: choices[target]) }
+                if target != index { model.set(setting, to: choices[target]) }
                 let rest = move.translation.width + CGFloat(target - start) * stride
                 shift = min(max(rest, -stride / 2), stride / 2)
             }

@@ -1,4 +1,4 @@
-import CanonPTP
+import Cameras
 import Foundation
 
 /// Finds the photos that were taken while the cable was out.

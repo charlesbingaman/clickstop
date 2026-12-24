@@ -1,3 +1,4 @@
+import Cameras
 import Foundation
 import LiveTools
 import Shoots
@@ -51,6 +52,7 @@ struct ScreenChoices: Codable, Equatable {
     var usesAutofocus = true
     var lines: [GuideLine] = []
     var markSets = MarkSet.standard
+    var dials = CameraSetting.standardDials
 
     init() {}
 
@@ -71,6 +73,7 @@ struct ScreenChoices: Codable, Equatable {
         isMirrored = read(.isMirrored, isMirrored)
         usesAutofocus = read(.usesAutofocus, usesAutofocus)
         lines = read(.lines, lines)
+        dials = read(.dials, dials)
         let sets = read(.markSets, markSets)
         if sets.count == 2, sets.allSatisfy({ $0.buttons.count == 4 }) { markSets = sets }
     }

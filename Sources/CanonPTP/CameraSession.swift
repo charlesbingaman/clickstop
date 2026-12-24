@@ -1,12 +1,11 @@
+import Cameras
 import Foundation
 
-public struct CameraState: Sendable, Equatable {
-    public var values: [CanonProperty: UInt32] = [:]
-    public var choices: [CanonProperty: [UInt32]] = [:]
-
-    public var shutterCount: ShutterCount?
-
-    public init() {}
+/// What the camera has said about itself, in its own codes.
+struct CanonState: Sendable, Equatable {
+    var values: [CanonProperty: UInt32] = [:]
+    var choices: [CanonProperty: [UInt32]] = [:]
+    var shutterCount: ShutterCount?
 }
 
 /// Where the camera puts a new photo.
@@ -21,39 +20,44 @@ public enum CaptureDestination: Sendable {
 ///
 /// Every operation is its own transaction, so live view, event polling, downloads
 /// and the shutter can all be driven from separate tasks and take turns on the cable.
-public actor CameraSession {
+public actor CameraSession: RemoteCamera {
     /// Larger reads are reported to upset recent EOS bodies.
     static let chunkSize = 1 << 20
 
-    private let transport: any PTPTransport
-    public private(set) var state = CameraState()
+    let transport: any PTPTransport
+    private(set) var state = CanonState() { didSet { translated = nil } }
+    private(set) var info = DeviceInfo() { didSet { translated = nil } }
+    /// `state` in plain words. It is asked for many times a second and seldom changes.
+    var translated: CameraStatus?
     private var pendingObjects: [CameraObject] = []
     /// What the camera was set to before this app changed it.
-    public struct Originals: Sendable, Equatable {
+    struct Originals: Sendable, Equatable {
         var output: UInt32?
         var destination: UInt32?
-
-        public init() {}
     }
-    public private(set) var originals: Originals
+    private(set) var originals = Originals()
+    private var previous: CameraSession?
     private var isOpen = false
     private var isZoomed = false
+    private var focusFrames: [FocusFrame] = []
     public private(set) var isShuttingDown = false
     /// What the camera answered to the last press of the shutter, for the timing report.
-    public private(set) var lastShot = ""
+    private(set) var lastShot = ""
     /// How long each part of `open()` took, for the timing report.
-    public private(set) var openSteps: [(name: String, duration: Duration)] = []
+    private(set) var openSteps: [(name: String, duration: Duration)] = []
 
-    /// - Parameter originals: from the lost session, when this one follows it. The camera
-    ///   may still have the settings that were changed then.
-    public init(transport: any PTPTransport, originals: Originals = Originals()) {
+    /// - Parameter previous: the lost session that this one follows. The camera may still have
+    ///   the settings that were changed then.
+    public init(transport: any PTPTransport, following previous: CameraSession? = nil) {
         self.transport = transport
-        self.originals = originals
+        self.previous = previous
     }
 
     // MARK: Connection
 
     public func open() async throws {
+        if let previous { originals = await previous.originals }
+        previous = nil
         var mark = ContinuousClock.now
         func finish(_ step: String) {
             openSteps.append((step, ContinuousClock.now - mark))
@@ -62,6 +66,9 @@ public actor CameraSession {
         try await run(CanonOperation.setRemoteMode, [1])
         isOpen = true
         finish("take control")
+        // Without this the camera still works, and is only asked for less.
+        info = (try? await run(PTPOperation.getDeviceInfo).data).flatMap(DeviceInfo.init) ?? DeviceInfo()
+        finish("read abilities")
         try await run(CanonOperation.setEventMode, [1])
         finish("turn on events")
         // The camera describes all its settings in the first events, sometimes a moment late.
@@ -120,7 +127,9 @@ public actor CameraSession {
             if let count = ShutterCount(property: id, value: data) { state.shutterCount = count }
             guard let property = CanonProperty(rawValue: id) else { return }
             let reader = ByteReader(data)
-            let value = property.valueSize == 4 ? reader.u32(0) : reader.u16(0).map(UInt32.init)
+            var start = 0
+            let value = property == .quality ? ImageQuality(reader, at: &start)?.code
+                : property.valueSize == 4 ? reader.u32(0) : reader.u16(0).map(UInt32.init)
             if let value { state.values[property] = value }
         case .choicesChanged(let id, let choices):
             guard let property = CanonProperty(rawValue: id) else { return }
@@ -136,11 +145,13 @@ public actor CameraSession {
 
     // MARK: Settings
 
-    public func set(_ property: CanonProperty, to value: UInt32) async throws {
+    func set(_ property: CanonProperty, to value: UInt32) async throws {
+        var body = Data()
+        if property == .quality { body = ImageQuality(code: value).data } else { body.append(le: value) }
         var payload = Data()
-        payload.append(le: UInt32(12))
+        payload.append(le: UInt32(8 + body.count))
         payload.append(le: property.rawValue)
-        payload.append(le: value)
+        payload.append(body)
         try await run(CanonOperation.setProperty, payload: payload, busyRetries: 20)
     }
 
@@ -184,34 +195,89 @@ public actor CameraSession {
         }
     }
 
-    /// Magnifies the live view, or shows it whole at 1. Used to check focus.
-    public func setZoom(_ factor: UInt32) async throws {
-        try await run(CanonOperation.zoom, [factor], busyRetries: 5)
+    public func zoom(_ factor: Int, center: CGPoint?) async throws {
+        if let center, let sensor, factor > 1 {
+            let part = 1 / Double(factor)
+            func edge(_ place: Double, _ size: Double) -> UInt32 { UInt32(min(max(place - part / 2, 0), 1 - part) * size) }
+            // Older bodies choose the place themselves.
+            do {
+                try await run(CanonOperation.zoomPosition, [edge(center.x, sensor.width), edge(center.y, sensor.height)], busyRetries: 5)
+            } catch CameraError.refused {}
+        }
+        try await run(CanonOperation.zoom, [UInt32(factor)], busyRetries: 5)
         isZoomed = factor > 1
     }
 
     public func stopLiveView() async {
-        if isZoomed { try? await setZoom(1) }
+        if isZoomed { try? await zoom(1, center: nil) }
         guard let output = originals.output else { return }
         originals.output = nil
         try? await set(.liveViewOutput, to: output)
     }
 
-    /// The newest live view JPEG, or nil when the camera has none ready.
-    public func liveViewFrame() async throws -> Data? {
+    public func liveFrame() async throws -> LiveFrame? {
         let reply = try await transport.send(CanonOperation.getLiveView, [0x0020_0000, 0, 0], payload: nil)
         switch reply.code {
-        case PTPResponse.ok: return LiveView.jpeg(in: reply.data)
+        case PTPResponse.ok:
+            let frame = LiveView.frame(in: reply.data, sensor: sensor)
+            focusFrames = frame?.focus ?? []
+            return frame
         case PTPResponse.deviceBusy, PTPResponse.canonNotReady: return nil
         default: throw CameraError.refused(operation: CanonOperation.getLiveView, response: reply.code)
         }
     }
 
+    // MARK: Focus
+
+    public func focus(at place: CGPoint) async throws -> FocusResult {
+        guard let sensor else { throw CameraError.notSupported }
+        func pixel(_ part: Double, _ size: Double) -> UInt32 { UInt32(min(max(part, 0), 1) * (size - 1)) }
+        let x = pixel(place.x, sensor.width), y = pixel(place.y, sensor.height)
+        if info.operations.contains(CanonOperation.focusPoint) {
+            try await run(CanonOperation.focusPoint, [3, x, y], busyRetries: 20)
+        } else {
+            try await run(CanonOperation.zoomPosition, [x, y], busyRetries: 20)
+        }
+        focusFrames = []
+        var sawFrames = false
+        do {
+            try await run(CanonOperation.focus, busyRetries: 20)
+            // Live view runs on meanwhile and brings the answer.
+            for _ in 0..<40 {
+                if focusFrames.contains(where: { [.focused, .tracking].contains($0.state) }) {
+                    try await endFocus()
+                    return .focused
+                }
+                sawFrames = sawFrames || !focusFrames.isEmpty
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        } catch {
+            try? await endFocus()
+            throw error
+        }
+        try await endFocus()
+        return sawFrames ? .notFocused : .unknown
+    }
+
+    private func endFocus() async throws {
+        do { try await run(CanonOperation.endFocus, busyRetries: 5) } catch CameraError.refused {}
+    }
+
+    public func moveFocus(_ step: FocusStep, _ direction: FocusDirection) async throws {
+        let amount: UInt32 = switch step { case .small: 1; case .medium: 2; case .large: 3 }
+        try await run(CanonOperation.moveFocus, [direction == .near ? amount : 0x8000 | amount], busyRetries: 40)
+    }
+
     // MARK: Shooting
 
     /// Focuses if asked, then takes one photo. The button is always let go again.
+    public func takePhoto(autofocus: Bool) async throws {
+        try await holdShutter(autofocus: autofocus)
+        await letGo()
+    }
+
     /// The half press answers only once focusing has ended, so nothing waits in between.
-    public func takePhoto(autofocus: Bool = true) async throws {
+    public func holdShutter(autofocus: Bool) async throws {
         lastShot = autofocus ? "with autofocus" : "without autofocus"
         do {
             // Right after a setting, a photo or live view starting, the camera can need a moment.
@@ -223,8 +289,12 @@ public actor CameraSession {
                   autofocus, state.values[.focusMode] != 3 else { throw error }
             throw CameraError.notFocused
         }
-        await letGo()
     }
+
+    public func startBulb() async throws { try await run(CanonOperation.startBulb, busyRetries: 40) }
+
+    /// Tries for a while, because the shutter would stay open.
+    public func endBulb() async throws { try await run(CanonOperation.endBulb, busyRetries: 200) }
 
     private func press(_ name: String, _ parameters: [UInt32], busyRetries: Int) async throws {
         let began = ContinuousClock.now
@@ -239,7 +309,7 @@ public actor CameraSession {
         }
     }
 
-    private func letGo() async {
+    public func letGo() async {
         // Not cancelled with the caller: a held shutter would keep the camera firing.
         await Task { [transport] in
             for button: UInt32 in [2, 1] {

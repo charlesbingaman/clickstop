@@ -1,4 +1,4 @@
-import CanonPTP
+import Cameras
 import Foundation
 
 /// Remembers which photos have been copied from a card, also under another name, so that

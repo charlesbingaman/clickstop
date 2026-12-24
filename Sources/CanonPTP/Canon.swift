@@ -1,3 +1,4 @@
+import Cameras
 import Foundation
 
 /// Canon EOS operation codes. Canon does not publish these. They are documented
@@ -14,8 +15,15 @@ public enum CanonOperation {
     public static let requestProperty: UInt16 = 0x9127
     public static let releaseOn: UInt16 = 0x9128
     public static let releaseOff: UInt16 = 0x9129
+    public static let startBulb: UInt16 = 0x9125
+    public static let endBulb: UInt16 = 0x9126
     public static let getLiveView: UInt16 = 0x9153
+    public static let focus: UInt16 = 0x9154
+    public static let moveFocus: UInt16 = 0x9155
     public static let zoom: UInt16 = 0x9158
+    public static let zoomPosition: UInt16 = 0x9159
+    public static let focusPoint: UInt16 = 0x915B
+    public static let endFocus: UInt16 = 0x9160
 }
 
 public enum CanonProperty: UInt32, Sendable, CaseIterable {
@@ -24,16 +32,20 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case iso = 0xD103
     case exposureCompensation = 0xD104
     case exposureMode = 0xD105
+    case drive = 0xD106
+    case metering = 0xD107
     /// 3 is manual focus.
     case focusMode = 0xD108
     case whiteBalance = 0xD109
+    case kelvin = 0xD10A
+    case pictureStyle = 0xD110
+    case battery = 0xD111
     case availableShots = 0xD11B
     case captureDestination = 0xD11C
+    case quality = 0xD120
+    case focusArea = 0xD1BA
     case liveViewOutput = 0xD1B0
     case liveViewMode = 0xD1B1
-
-    /// The controls that appear in the exposure panel.
-    public static let exposureControls: [CanonProperty] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .whiteBalance]
 
     /// The shooting modes to offer, in the order photographers know them. Bulb, movie and
     /// the automatic scenes are left out because the app cannot run them properly yet.
@@ -48,35 +60,9 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
 
     var valueSize: Int {
         switch self {
-        case .availableShots, .captureDestination, .liveViewOutput: return 4
+        case .availableShots, .captureDestination, .liveViewOutput, .kelvin, .focusArea: return 4
         default: return 2
         }
-    }
-}
-
-/// A photo that exists on the camera and has not been copied yet.
-public struct CameraObject: Sendable, Equatable {
-    public var handle: UInt32
-    public var format: UInt16
-    public var size: Int
-    public var name: String?
-    /// True when the photo is only in the camera's memory, waiting for the computer.
-    public var isHeldForHost: Bool
-
-    static let folderFormat: UInt16 = 0x3001
-
-    public init(handle: UInt32, format: UInt16, size: Int, name: String?, isHeldForHost: Bool) {
-        self.handle = handle
-        self.format = format
-        self.size = size
-        self.name = name
-        self.isHeldForHost = isHeldForHost
-    }
-
-    public var fileName: String {
-        if let name, !name.isEmpty { return name }
-        let ext = [0x3801: "JPG", 0xB103: "CR2", 0xB108: "CR3", 0xB10B: "HIF"][Int(format)] ?? "BIN"
-        return "IMG_" + String(handle, radix: 16, uppercase: true) + "." + ext
     }
 }
 
@@ -107,6 +93,11 @@ public enum CanonEvent: Sendable, Equatable {
         case 0xC189:
             guard let id = r.u32(8), let value = r.bytes(12, r.count - 12) else { return nil }
             return .propertyChanged(id, Data(value))
+        case 0xC18A where r.u32(8) == CanonProperty.quality.rawValue:
+            guard r.u32(12) == 3, let count = r.u32(16), count < 200 else { return nil }
+            var offset = 20
+            let choices = (0..<Int(count)).compactMap { _ in ImageQuality(r, at: &offset)?.code }
+            return choices.count == Int(count) ? .choicesChanged(CanonProperty.quality.rawValue, choices) : nil
         case 0xC18A:
             guard let id = r.u32(8), r.u32(12) == 3, let count = r.u32(16),
                   Int(count) <= (r.count - 20) / 4 else { return nil }
@@ -137,16 +128,42 @@ public enum CanonEvent: Sendable, Equatable {
 }
 
 public enum LiveView {
-    /// Returns the JPEG inside a live view reply, which is a list of
-    /// length-and-type prefixed segments.
-    public static func jpeg(in data: Data) -> Data? {
+    /// Reads a live view reply, which is a list of length-and-type prefixed segments.
+    /// - Parameter sensor: the size the camera counts focus places in.
+    public static func frame(in data: Data, sensor: CGSize? = nil) -> LiveFrame? {
         let reader = ByteReader(data)
         var offset = 0
+        var jpeg: Data?, focus: [FocusFrame] = []
         while let length = reader.u32(offset), let type = reader.u32(offset + 4), length >= 8 {
-            guard let body = reader.bytes(offset + 8, Int(length) - 8) else { return nil }
-            if [1, 9, 11].contains(type) { return Data(body) }
+            guard let body = reader.bytes(offset + 8, Int(length) - 8) else { break }
+            switch type {
+            case 1, 9, 11: jpeg = jpeg ?? Data(body)
+            case 8: if let sensor { focus = frames(ByteReader(body), sensor) }
+            default: break
+            }
             offset += Int(length)
         }
-        return nil
+        return jpeg.map { LiveFrame(jpeg: $0, focus: focus) }
+    }
+
+    /// A count, then for each frame its state, its kind, and its left, top, width and height.
+    private static func frames(_ reader: ByteReader, _ sensor: CGSize) -> [FocusFrame] {
+        let count = min(Int(reader.u32(0) ?? 0), (reader.count - 4) / 24)
+        guard count > 0 else { return [] }
+        return (0..<count).compactMap { index in
+            let numbers = (0..<6).compactMap { reader.u32(4 + index * 24 + $0 * 4) }
+            guard numbers.count == 6, numbers[4] > 0, numbers[5] > 0 else { return nil }
+            let area = CGRect(x: Double(numbers[2]) / sensor.width, y: Double(numbers[3]) / sensor.height,
+                              width: Double(numbers[4]) / sensor.width, height: Double(numbers[5]) / sensor.height)
+            guard area.maxX <= 1.01, area.maxY <= 1.01 else { return nil }
+            let state: FocusFrame.State = switch numbers[0] {
+            case let bits where bits & 0x01 != 0: .focused
+            case let bits where bits & 0x04 != 0: .tracking
+            case let bits where bits & 0x10 != 0: .chosen
+            case let bits where bits & 0x20 != 0: .subject
+            default: .idle
+            }
+            return FocusFrame(area: area, state: state)
+        }
     }
 }

@@ -1,6 +1,6 @@
 import AppKit
+import Cameras
 import CameraSimulator
-import CanonPTP
 import ImageIO
 import Ingest
 import LiveTools
@@ -22,6 +22,7 @@ struct Photo: Identifiable {
 final class LivePicture: ObservableObject {
     @Published fileprivate(set) var frame: CGImage?
     fileprivate(set) var histogram = Histogram()
+    fileprivate(set) var focus: [FocusFrame] = []
 }
 
 @MainActor
@@ -38,7 +39,8 @@ final class ShootingModel: ObservableObject {
             if hasFrame != (newValue != nil) { hasFrame = newValue != nil }
         }
     }
-    @Published private(set) var state = CameraState()
+    /// What the camera has said about itself.
+    @Published private(set) var camera = CameraStatus()
     /// Newest first.
     @Published private(set) var photos: [Photo] = []
     /// The newest photo, large enough to lay over the live view.
@@ -49,7 +51,7 @@ final class ShootingModel: ObservableObject {
     /// Whether the list of sets is open.
     @Published var isChoosingSet = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
-    @Published private var wanted: [CanonProperty: UInt32] = [:]
+    @Published private var wanted: [CameraSetting: SettingValue] = [:]
     private(set) var timings = Timings()
     @Published private(set) var isShooting = false
     @Published private(set) var problem: String? {
@@ -75,7 +77,7 @@ final class ShootingModel: ObservableObject {
 
     private let finder = CameraFinder()
     private var demo: SimulatedCamera?
-    private var session: CameraSession?
+    private var session: (any RemoteCamera)?
     private var work: [Task<Void, Never>] = []
     private var shutterTimes: [ContinuousClock.Instant] = []
     private var hasStarted = false
@@ -86,16 +88,15 @@ final class ShootingModel: ObservableObject {
     private var connectedAt = ContinuousClock.now
     /// How often the connection was started again since it last worked for a while.
     private var reconnects = 0
-    private var lost: (camera: String, originals: CameraSession.Originals)?
+    private var lost: (camera: String, session: any RemoteCamera)?
     /// Set until the photos that were taken without the cable are found.
     private var lostAt: Date?
     private var isLiveViewResting = false
     private var liveViewSwitch: Task<Void, Never>?
     /// The photos that were copied while shooting, by the camera's own names.
     private var shotNames: Set<String> = []
-    private var openSteps = ""
-    private var lastShot = ""
-    private var sending: Set<CanonProperty> = []
+    private var notes: [String] = []
+    private var sending: Set<CameraSetting> = []
     /// The assistants that are drawn into the live view.
     var tools = ImageTools()
     var usesAutofocus = true
@@ -113,8 +114,8 @@ final class ShootingModel: ObservableObject {
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
         }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
-        finder.onConnect = { [weak self] name, transport in
-            MainActor.assumeIsolated { self?.connect(name, transport) }
+        finder.onConnect = { [weak self] name, driver in
+            MainActor.assumeIsolated { self?.connect(name, driver) }
         }
         finder.onDisconnect = { [weak self] in
             MainActor.assumeIsolated { self?.disconnected() }
@@ -127,7 +128,7 @@ final class ShootingModel: ObservableObject {
         guard session == nil else { return }
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
         demo = camera
-        connect("Demo camera", camera)
+        connect("Demo camera", .demo(camera))
         Task.detached {
             await camera.insertCard(DemoPicture.card())
             var phase = 0.0
@@ -153,10 +154,10 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    private func connect(_ name: String, _ transport: any PTPTransport) {
+    private func connect(_ name: String, _ driver: CameraDriver) {
         guard session == nil else { return }
-        let session = CameraSession(transport: transport,
-                                    originals: lost?.camera == name ? lost!.originals : CameraSession.Originals())
+        // The camera may still have settings that were changed over the lost connection.
+        let session = driver.connect(lost?.camera == name ? lost?.session : nil)
         self.session = session
         connectedAt = .now
         status = "Starting \(name)…"
@@ -166,11 +167,10 @@ final class ShootingModel: ObservableObject {
             do {
                 try await session.open()
                 timings.add(.connect, since: began)
-                state = await session.state
-                openSteps = await session.openSteps
-                    .map { "\($0.name) \(Int($0.duration / .milliseconds(1))) ms" }.joined(separator: ", ")
+                camera = await session.status
+                notes = await session.notes
                 cameraName = name
-                link = transport is USBTransport ? USBLink.canonCamera() : nil
+                link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
                 do {
                     if !isLiveViewResting { try await session.startLiveView() }
@@ -180,7 +180,7 @@ final class ShootingModel: ObservableObject {
                 work.append(Task { await self.watchLiveView(session, since: began) })
                 work.append(Task { await self.watchEvents(session) })
                 copyWaiting(from: session)
-                importer.connect(session, camera: name, isDemo: !(transport is USBTransport))
+                importer.connect(session, camera: name, isDemo: driver.isDemo)
             } catch {
                 await recover(session, from: error)
             }
@@ -189,7 +189,7 @@ final class ShootingModel: ObservableObject {
 
     // MARK: Loops
 
-    private func watchLiveView(_ session: CameraSession, since began: ContinuousClock.Instant) async {
+    private func watchLiveView(_ session: any RemoteCamera, since began: ContinuousClock.Instant) async {
         var previous: ContinuousClock.Instant?
         var faults = 0
         while !Task.isCancelled {
@@ -199,13 +199,14 @@ final class ShootingModel: ObservableObject {
                     try await Task.sleep(for: .milliseconds(100))
                     continue
                 }
-                guard let jpeg = try await session.liveViewFrame() else {
+                guard let news = try await session.liveFrame() else {
                     try await Task.sleep(for: .milliseconds(5))
                     continue
                 }
                 faults = 0
-                guard let shown = await Self.draw(jpeg, with: tools) else { continue }
+                guard let shown = await Self.draw(news.jpeg, with: tools) else { continue }
                 live.histogram = shown.1
+                live.focus = news.focus
                 frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
@@ -239,14 +240,14 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    private func watchEvents(_ session: CameraSession) async {
+    private func watchEvents(_ session: any RemoteCamera) async {
         var lastKeepAwake = ContinuousClock.now
         var faults = 0
         while !Task.isCancelled {
             do {
                 try await session.pollEvents()
-                let latest = await session.state
-                if latest != state { state = latest }
+                let latest = await session.status
+                if latest != camera { camera = latest }
                 enqueue(await session.takePendingObjects(), from: session)
                 if await session.isShuttingDown { return await forget(session, "The camera turned itself off.") }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
@@ -265,7 +266,7 @@ final class ShootingModel: ObservableObject {
 
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
-    private func enqueue(_ objects: [CameraObject], from session: CameraSession) {
+    private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
         guard !objects.isEmpty else { return }
         // Numbers follow the order the photos were taken in, not the order they are copied in.
         let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName)) }
@@ -293,7 +294,7 @@ final class ShootingModel: ObservableObject {
         copyWaiting(from: session)
     }
 
-    private func copyWaiting(from session: CameraSession) {
+    private func copyWaiting(from session: any RemoteCamera) {
         guard !isCopying, self.session === session, toCopy.contains(where: { $0.camera == cameraName }) else { return }
         isCopying = true
         let camera = cameraName
@@ -309,7 +310,7 @@ final class ShootingModel: ObservableObject {
     }
 
     /// - Returns: false when the connection is gone. The photo then waits for the next one.
-    private func copy(_ waiting: WaitingPhoto, from session: CameraSession) async -> Bool {
+    private func copy(_ waiting: WaitingPhoto, from session: any RemoteCamera) async -> Bool {
         let object = waiting.object, place = waiting.place
         let shutter = shutterTimes.isEmpty ? nil : shutterTimes.removeFirst()
         if let shutter { timings.add(.photoAnnounced, since: shutter) }
@@ -372,7 +373,7 @@ final class ShootingModel: ObservableObject {
             photos.insert(photo, at: 0)
         }
         guard let data = await Self.read(url) else { return }
-        if let total = ShutterCount.total(inPhoto: data) { photoTotal = total }
+        if let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
         // The RAW of a pair comes second and shows the same picture.
         guard let index = photos.firstIndex(where: { $0.id == photo.id }), photos[index].preview == nil,
               let large = await Self.decode(data, maxPixels: 1600) else { return }
@@ -540,54 +541,52 @@ final class ShootingModel: ObservableObject {
                 problem = "No photo was taken. \(error.localizedDescription)"
                 canSkipFocus = error as? CameraError == .notFocused
             }
-            lastShot = await session.lastShot
+            notes = await session.notes
             isShooting = false
         }
     }
 
     /// What a control should show: the value on its way, or else the camera's own.
-    func value(of property: CanonProperty) -> UInt32? { wanted[property] ?? state.values[property] }
+    func value(of setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.values[setting] }
 
     /// A fast drag asks for many values. Only the newest is sent once the camera has taken the last.
-    func set(_ property: CanonProperty, to value: UInt32) {
+    func set(_ setting: CameraSetting, to value: SettingValue) {
         guard let session, isConnected else { return }
-        wanted[property] = value
-        guard sending.insert(property).inserted else { return }
+        wanted[setting] = value
+        guard sending.insert(setting).inserted else { return }
         work.append(Task {
             defer {
-                sending.remove(property)
-                wanted[property] = nil
+                sending.remove(setting)
+                wanted[setting] = nil
             }
             do {
-                while let next = wanted[property] {
+                while let next = wanted[setting] {
                     let began = ContinuousClock.now
-                    try await session.set(property, to: next)
+                    try await session.set(setting, to: next)
                     timings.add(.setting, since: began)
                     // The camera confirms with an event. Without one, its own value counts.
-                    while wanted[property] == next, state.values[property] != next,
+                    while wanted[setting] == next, camera.values[setting] != next,
                           ContinuousClock.now - began < .milliseconds(500) {
                         try await Task.sleep(for: .milliseconds(10))
                     }
-                    if wanted[property] == next { break }
+                    if wanted[setting] == next { break }
                 }
             } catch is CancellationError {
             } catch {
-                problem = "\(property.title) was not changed. \(error.localizedDescription)"
+                problem = "\(setting.title) was not changed. \(error.localizedDescription)"
             }
         })
     }
 
     /// Empty when only the camera's own dial can change the mode.
-    var shootingModes: [UInt32] {
-        CanonProperty.shootingModes(offered: state.choices[.exposureMode] ?? [], camera: cameraName ?? "")
-    }
+    var shootingModes: [SettingValue] { camera.choices[.mode] ?? [] }
 
     func toggleZoom() {
         guard let session, isConnected else { return }
         let zoom = !isZoomed
         Task {
             do {
-                try await session.setZoom(zoom ? 5 : 1)
+                try await session.zoom(zoom ? 5 : 1, center: nil)
                 isZoomed = zoom
             } catch {
                 problem = "This camera did not zoom its live view. \(error.localizedDescription)"
@@ -595,9 +594,8 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    /// Only EOS R bodies can be asked safely. Others give the count when they connect, or not at all.
     var canRequestShutterCount: Bool {
-        isConnected && !isReadingShutterCount && (cameraName?.contains("EOS R") ?? false)
+        isConnected && !isReadingShutterCount && camera.abilities.contains(.shutterCount)
     }
 
     func readShutterCount() {
@@ -606,7 +604,7 @@ final class ShootingModel: ObservableObject {
         Task {
             do {
                 try await session.requestShutterCount()
-                state = await session.state
+                camera = await session.status
             } catch {
                 problem = "The camera did not give its shutter count. \(error.localizedDescription)"
             }
@@ -614,23 +612,26 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// For pickers. Nil is a value that the camera does not offer.
+    func choice(of setting: CameraSetting) -> Binding<SettingValue?> {
+        Binding(get: { self.value(of: setting) }, set: { if let new = $0 { self.set(setting, to: new) } })
+    }
+
     /// Moves a setting along the list of values the camera offers.
-    func step(_ property: CanonProperty, by offset: Int) {
-        guard let choices = state.choices[property], let value = value(of: property),
+    func step(_ setting: CameraSetting, by offset: Int) {
+        guard let choices = camera.choices[setting], let value = value(of: setting),
               let index = choices.firstIndex(of: value) else { return }
         let target = min(max(index + offset, 0), choices.count - 1)
-        if target != index { set(property, to: choices[target]) }
+        if target != index { set(setting, to: choices[target]) }
     }
 
     func copyReport() {
         NSPasteboard.general.clearContents()
-        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")", "Connecting: \(openSteps)"]
-        let shown = CanonProperty.exposureControls.map { property in
-            state.values[property].map { ExposureLabel.text(for: $0, of: property) } ?? "none"
+        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + notes
+        lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
+        lines += CameraSetting.allCases.map { setting in
+            "\(setting.title): \(camera.values[setting]?.name ?? "not given"), \(camera.choices[setting]?.count ?? 0) choices"
         }
-        lines.append("Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")")
-        lines.append("Shutter count: \(state.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
-        lines.append("Settings: \(shown.joined(separator: ", "))")
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
     }
 
@@ -646,7 +647,7 @@ final class ShootingModel: ObservableObject {
     }
 
     /// Starts the connection again after a fault, without anyone touching the cable.
-    private func recover(_ session: CameraSession, from error: any Error) async {
+    private func recover(_ session: any RemoteCamera, from error: any Error) async {
         // Several tasks notice the same fault. The first one handles it.
         guard self.session === session else { return }
         if ContinuousClock.now - connectedAt > .seconds(5) { reconnects = 0 }
@@ -664,7 +665,7 @@ final class ShootingModel: ObservableObject {
             status = "Reconnecting to the camera…" + waitingNote
             Task {
                 try? await Task.sleep(for: .seconds(wait))
-                connect("Demo camera", demo)
+                connect("Demo camera", .demo(demo))
             }
             return
         }
@@ -688,13 +689,13 @@ final class ShootingModel: ObservableObject {
     }
 
     /// Lets go of a connection, but keeps what the next one needs.
-    private func forget(_ session: CameraSession, _ message: String) async {
+    private func forget(_ session: any RemoteCamera, _ message: String) async {
         let camera = cameraName
         for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
         reset(message + waitingNote)
         guard let camera else { return }
         lostAt = lostAt ?? CameraClock.now
-        lost = (camera, await session.originals)
+        lost = (camera, session)
     }
 
     private var waitingNote: String {
@@ -714,7 +715,7 @@ final class ShootingModel: ObservableObject {
         photoTotal = nil
         isReadingShutterCount = false
         isZoomed = false
-        state = CameraState()
+        camera = CameraStatus()
         isShooting = false
         isCopying = false
         status = message
