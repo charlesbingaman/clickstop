@@ -99,6 +99,9 @@ struct AppMenus: Commands {
         Button("Take Photo Without Focusing") { model.takePhoto(autofocus: false) }.disabled(!model.isConnected)
         ForEach(settings.framingTools.filter { $0.key == "U" }) { ToolItem(tool: $0) }
         Button("Series…") { series.isOpen = true }.disabled(!model.isConnected)
+        Button(model.camera.isRecording ? "Stop Recording" : "Record Movie", systemImage: model.camera.isRecording ? "stop.circle" : "record.circle",
+               action: model.toggleMovie)
+            .disabled(!model.canRecord)
         Divider()
         ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
         Button(focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls") { focus.isOpen.toggle() }.disabled(!focus.canMove)

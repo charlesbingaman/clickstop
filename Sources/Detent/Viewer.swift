@@ -92,6 +92,7 @@ struct Viewer: View {
                     strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
                           "Taken while the cable was out. They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
                 }
+                if model.camera.isRecording { recording }
                 if codes.isOn, model.hasFrame, model.reviewed == nil { codeHint }
                 if let problem = model.problem { notice(problem) }
                 if neutral.isPicking || neutral.isWorking { neutralHint }
@@ -117,6 +118,18 @@ struct Viewer: View {
         .frame(maxWidth: 480)
         .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
+    }
+
+    private var recording: some View {
+        HStack(spacing: 12) {
+            Circle().fill(.red).frame(width: 12, height: 12)
+            if let since = model.recordingSince { Text(since, style: .timer).monospacedDigit() } else { Text("Recording") }
+            Button("Stop", action: model.toggleMovie).buttonStyle(.borderless).disabled(model.isSwitchingMovie)
+        }
+        .font(Theme.text(13))
+        .padding(.horizontal, 16).frame(height: 44)
+        .floatingGlass(in: Capsule())
+        .accessibilityElement(children: .contain)
     }
 
     private var codeHint: some View {
