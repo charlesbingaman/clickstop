@@ -381,6 +381,14 @@ final class ShootingModel: ObservableObject {
         }
         side.onPhoto = { [weak self] side, object, place in try await self?.copy(object, to: place, from: side) }
         side.copiesOnlyJPEG = { [weak self] in self?.copiesOnlyJPEG ?? false }
+        side.onMovie = { [weak self] side, movie in
+            guard self?.copiesMovies == true else {
+                self?.log.add(.event, "\(movie.fileName) stays on the memory card of \(side.name)")
+                return
+            }
+            // The log gets every notice too.
+            self?.report("\(movie.fileName) stays on the memory card of \(side.name). Movies are copied from the camera on screen, or with Import from Camera.")
+        }
         side.onStay = { [weak self] raw in
             self?.importer.staysOnCard(raw)
             self?.log.add(.event, "\(raw.fileName) stays on the memory card, because its JPEG is saved")
@@ -408,7 +416,7 @@ final class ShootingModel: ObservableObject {
     private func copy(_ object: CameraObject, to place: Place, from side: SideCamera) async throws {
         for attempt in 1... {
             do {
-                let url = try await PhotoStore.save(object, from: side.session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0) }
+                let url = try await PhotoStore.save(object, from: side.session, in: place.folder) { [shoots, name = side.name] in await shoots.fileName(for: place, at: $0, camera: name) }
                 describe(url, in: place.shoot)
                 try? await side.session.confirmStored(object)
                 await finish(object, savedAs: url, in: place, from: side.name)
@@ -701,7 +709,7 @@ final class ShootingModel: ObservableObject {
                 if waiting.isFromLostConnection, try await !session.stillHas(object) {
                     return giveUp(waiting, because: "The camera did not recognize it after reconnecting.")
                 }
-                let url = try await PhotoStore.save(object, from: session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0) }
+                let url = try await PhotoStore.save(object, from: session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0, camera: waiting.camera) }
                 describe(url, in: place.shoot)
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)
@@ -1374,7 +1382,9 @@ final class ShootingModel: ObservableObject {
     // MARK: Ending
 
     private var hasPhotosOnTheWay: Bool {
-        isShooting || series.isRunning || isCopying || (session != nil && !rawHold.isEmpty) || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
+        // Right after connecting, the photos that waited are not being copied yet.
+        let isWaiting = isConnected && (toCopy + rawHold.items).contains { $0.camera == cameraName }
+        return isShooting || series.isRunning || isCopying || isWaiting || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
     }
 
     /// Ends a series and a held shutter, and saves every photo that was taken before the app quits. After a minute the
@@ -1387,6 +1397,9 @@ final class ShootingModel: ObservableObject {
         let end = ContinuousClock.now + .seconds(60)
         while hasPhotosOnTheWay, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
     }
+
+    /// The app does not quit after all.
+    func stay() { (isQuitting, isFinishing) = (false, false) }
 
     /// Returns the camera to normal before the app quits.
     func shutDown() async {
@@ -1451,7 +1464,8 @@ final class ShootingModel: ObservableObject {
     private func disconnected(_ id: CameraID) {
         if let side = others.first(where: { $0.id == id }) {
             others.removeAll { $0 === side }
-            problem = "\(side.name) was unplugged."
+            let left = side.photosWaiting
+            problem = "\(side.name) was unplugged." + (left == 0 ? "" : left == 1 ? " 1 of its photos is only on its card." : " \(left) of its photos are only on its card.")
             Task { await side.pause(isLost: true) }
             return
         }
@@ -1477,6 +1491,10 @@ final class ShootingModel: ObservableObject {
         lostAt = lostAt ?? CameraClock.now
         lost = (camera, session)
     }
+
+    /// Photos that can only be copied when their camera is back. While Detent tries to connect, it is still away, and
+    /// another camera may have taken its place.
+    var photosOnlyInCamera: Int { Set((toCopy + rawHold.items).filter { !isConnected || $0.camera != cameraName }.map(\.pair)).count }
 
     private var waitingNote: String {
         switch toCopy.count {

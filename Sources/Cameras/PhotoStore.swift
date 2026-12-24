@@ -47,6 +47,17 @@ public enum PhotoStore {
         return copy
     }
 
+    /// Takes away the unfinished files of an app that was forced to end. Only its own kind, and none that may still be written to.
+    public static func clearLeftovers(in folder: URL, before: Date = Date(timeIntervalSinceNow: -86_400)) {
+        let files = FileManager.default
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(".") && name.hasSuffix(".partial") {
+            guard UUID(uuidString: String(name.dropFirst().dropLast(8))) != nil else { continue }
+            let file = folder.appendingPathComponent(name)
+            guard let changed = (try? files.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date, changed < before else { continue }
+            try? files.removeItem(at: file)
+        }
+    }
+
     private static func save(in folder: URL, namer: PhotoNamer,
                              read: (@escaping @Sendable (Data) throws -> Void) async throws -> Void) async throws -> URL {
         let files = FileManager.default

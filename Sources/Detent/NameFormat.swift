@@ -7,12 +7,12 @@ extension ShootBook {
     /// Names a photo that has just arrived. It is read first if its name says something about it.
     /// - Parameters:
     ///   - taken: used for a movie, which does not say it in a way the app reads.
-    ///   - camera: the same.
+    ///   - camera: the same. Used for a photo too if a second body of its model is connected, as in "Canon EOS R5 (2)".
     func fileName(for place: Place, at file: URL, taken: Date? = nil, camera: String? = nil) async -> String {
         guard place.slot != nil else { return place.fileName }
         var details = await Self.details(of: file)
         details.taken = details.taken ?? taken
-        details.camera = details.camera ?? camera
+        if details.camera == nil || camera?.hasSuffix(")") == true { details.camera = camera ?? details.camera }
         return name(of: place, details)
     }
 

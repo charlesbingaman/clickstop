@@ -442,3 +442,19 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(hold.releaseAll() == ["raw 3", "raw 4"] && hold.isEmpty)
     }
 }
+
+@Suite struct LeftoverTests {
+    @Test func onlyOldUnfinishedFilesOfTheAppGo() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let old = ".\(UUID().uuidString).partial", new = ".\(UUID().uuidString).partial"
+        let others = [".mine.partial", "\(UUID().uuidString).partial", "2026.12.24_Pears_0001.CR3"]
+        for name in [old, new] + others { try Data([1]).write(to: folder.appendingPathComponent(name)) }
+        for name in [old] + others {
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -200_000)], ofItemAtPath: folder.appendingPathComponent(name).path)
+        }
+        PhotoStore.clearLeftovers(in: folder)
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: folder.path)) == Set([new] + others))
+    }
+}

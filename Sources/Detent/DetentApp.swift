@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = ShootingModel()
     let settings = ScreenSettings()
     let input = InputMonitor()
+    private var isEnding = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -63,9 +64,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        settings.night.isOn = false
+        guard !isEnding else { return .terminateLater }
+        let left = model.photosOnlyInCamera
+        if left > 0, !shouldQuit(without: left) { return .terminateCancel }
+        isEnding = true
         Task {
             await model.saveLastPhotos()
+            // The cable may have come out while the last photos were copied.
+            let now = model.photosOnlyInCamera
+            if now > left, !shouldQuit(without: now) {
+                isEnding = false
+                model.stay()
+                return sender.reply(toApplicationShouldTerminate: false)
+            }
+            settings.night.isOn = false
             // Give the camera a moment to be released, but never hang on quit.
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { await self.model.shutDown() }
@@ -75,5 +87,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return .terminateLater
+    }
+
+    private func shouldQuit(without photos: Int) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = photos == 1 ? "1 photo isn\u{2019}t on the Mac yet" : "\(photos) photos aren\u{2019}t on the Mac yet"
+        alert.informativeText = "Connect the camera again, and Detent copies them. If you quit now, bring them over later with Import from Camera."
+        let cancel = alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Quit Anyway")
+        // macOS gives a button of this name only the Escape key, and takes that away for Return.
+        cancel.keyEquivalent = "\r"
+        let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 53 else { return event }
+            cancel.performClick(nil)
+            return nil
+        }
+        defer { if let escape { NSEvent.removeMonitor(escape) } }
+        if alert.runModal() == .alertSecondButtonReturn { return true }
+        // Closing the window is what asked. Without it, macOS would ask again and again.
+        let main = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }
+        if main?.isVisible == false, main?.isMiniaturized == false { main?.makeKeyAndOrderFront(nil) }
+        return false
     }
 }
