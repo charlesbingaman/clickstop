@@ -315,21 +315,20 @@ final class ShootingModel: ObservableObject {
                 phase += 0.02
                 let look = await DemoPicture.Look(of: camera, showing: self.camera)
                 let shots = await camera.exposures.count, scenes = DemoPicture.scenes
-                if !scenes.isEmpty, shots != shown {
-                    shown = shots
-                    let file = scenes[shots % scenes.count]
-                    scene = CIImage(contentsOf: file, options: [.applyOrientationProperty: true])
-                    if let photo = try? Data(contentsOf: file) { await camera.setPhoto(photo) }
-                    held = .none
-                }
                 let turn = DemoPicture.held(after: ContinuousClock.now - began)
-                if turn != held {
-                    held = turn
+                let file = scenes.isEmpty ? nil : scenes[shots % scenes.count], isNew = file != nil && shots != shown
+                if let file, isNew { scene = CIImage(contentsOf: file, options: [.applyOrientationProperty: true]) }
+                if isNew || turn != held {
+                    (shown, held) = (shots, turn)
                     await camera.hold(roll: [.right: -90, .left: 90][turn] ?? 0)
-                    // Like a camera's, it lies on its side and says so.
-                    let photo = scene.map { DemoPicture.view(of: DemoPicture.lying($0, turn), width: 3000, look: DemoPicture.Look()) }
-                        ?? DemoPicture.jpeg(width: 3000, phase: 0, turn: turn)
-                    await camera.setPhoto(turn.noted(in: photo))
+                    if turn == .none, let photo = file.flatMap({ try? Data(contentsOf: $0) }) {
+                        await camera.setPhoto(photo)
+                    } else {
+                        // Like a camera's, it lies on its side and says so.
+                        let photo = scene.map { DemoPicture.view(of: DemoPicture.lying($0, turn), width: 3000, look: DemoPicture.Look()) }
+                            ?? DemoPicture.jpeg(width: 3000, phase: 0, turn: turn)
+                        await camera.setPhoto(turn.noted(in: photo))
+                    }
                 }
                 await camera.setFrame(scene.map { DemoPicture.view(of: DemoPicture.lying($0, turn), width: 1440, look: look) }
                     ?? DemoPicture.jpeg(width: 960, phase: phase, look: look, turn: turn))

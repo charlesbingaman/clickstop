@@ -71,6 +71,9 @@ struct PhotoStrip: View {
                 StripCaption(desk: desk, settings: settings, item: item,
                              name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0)
                     .font(Theme.text(12)).frame(height: 18)
+            } else if !isAlone {
+                // Beside a photo with a caption, the ground is as high as there.
+                Color.clear.frame(height: 18)
             }
         }
         .padding(4)
@@ -79,10 +82,9 @@ struct PhotoStrip: View {
                 UnevenRoundedRectangle(topLeadingRadius: start, bottomLeadingRadius: isAlone ? end : start,
                                        bottomTrailingRadius: end, topTrailingRadius: isAlone ? start : end)
                     .fill(Theme.raised)
-                    .padding(.trailing, isLast && !isAlone ? 3 : 0)
             }
         }
-        .padding(.bottom, isLast || !isAlone ? 6 : 0)
+        .padding(.bottom, isLast ? 6 : 0)
     }
 }
 

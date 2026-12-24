@@ -281,6 +281,12 @@ struct Readouts: View {
         picture.height > picture.width ? max((room.width - room.height * picture.width / picture.height) / 2, 0) : nil
     }
 
+    /// Whether they would lie on the buttons in the top right corner: one that is large, or many in a low window.
+    private func reachesButtons(_ isStacked: Bool) -> Bool {
+        let choices = settings.choices
+        return choices.showsHistogram && (choices.showsScopeDetails || isStacked && choices.tools.falseColor && room.height < 760)
+    }
+
     var body: some View {
         let choices = settings.choices, corner = choices.histogramCorner
         // Beside an upright picture they stand on top of each other, so that they cover little or nothing of it.
@@ -315,8 +321,7 @@ struct Readouts: View {
             }
         }
         .padding(16)
-        // Large or many in the right corner, they would reach the buttons above.
-        .padding(.trailing, corner == .bottomRight && (choices.showsHistogram && choices.showsScopeDetails || isStacked && choices.tools.falseColor) ? 52 : 0)
+        .padding(.trailing, corner == .bottomRight && reachesButtons(isStacked) ? 52 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
         .coordinateSpace(name: LiveScopePanel.space)
     }

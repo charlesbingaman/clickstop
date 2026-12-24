@@ -722,7 +722,7 @@ Turn the camera, and the live view and the window turn with it.
 
 Hold the camera vertically and the live view is upright a moment later. The filmstrip moves to the side opposite the controls, so the picture has the whole height of the window. Turn the camera back and everything is as before.
 
-Focus areas, grid lines, crop, histogram and the client's display turn with it. A click still focuses where you click.
+Focus areas, grid lines, crop, histogram and the client’s display turn with it. A click still focuses where you click.
 
 #### When the camera is not enough
 
