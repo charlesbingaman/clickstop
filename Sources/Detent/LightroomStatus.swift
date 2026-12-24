@@ -19,7 +19,7 @@ struct LightroomStatus: View {
                 Button("Set Up Lightroom Classic", action: lightroom.setUp)
             case .closed:
                 Button("Open Lightroom Classic", action: lightroom.open)
-            case .notInstalled, .needsPlugin, .ready:
+            case .notInstalled, .starting, .needsReopening, .turnedOff, .notAnswering, .ready:
                 EmptyView()
             }
             if lightroom.failed > 0 {
@@ -37,8 +37,14 @@ struct LightroomStatus: View {
             return "Lightroom Classic needs a small plug-in from Detent, once."
         case .closed:
             return "Photos wait here and are added when Lightroom Classic opens."
-        case .needsPlugin:
-            return "Quit and reopen Lightroom Classic. If this message stays, choose File > Plug-in Manager, select Detent and click Enable."
+        case .starting:
+            return "Lightroom Classic is opening."
+        case .needsReopening:
+            return "The Detent plug-in is new. Quit and reopen Lightroom Classic once to start it."
+        case .turnedOff:
+            return "The Detent plug-in is turned off. In Lightroom Classic, choose File > Plug-in Manager, select Detent and click Enable."
+        case .notAnswering:
+            return "The Detent plug-in is installed but does not answer. In Lightroom Classic, choose Library > Plug-in Extras > Detent Status to start it."
         case .ready:
             return "Connected. Photos stay in their folder and Lightroom adds them where they are, with no second copy."
         }

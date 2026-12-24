@@ -88,6 +88,9 @@ public struct LightroomInbox: Sendable {
         return date.timeIntervalSince(written) < 20
     }
 
+    /// Whether the plug-in was turned off in Lightroom's Plug-in Manager.
+    public var isPluginTurnedOff: Bool { (try? String(contentsOf: signOfLife, encoding: .utf8)) == "stopped" }
+
     // MARK: Presets
 
     /// The develop presets that the plug-in has listed. Empty until Lightroom has run with it once.

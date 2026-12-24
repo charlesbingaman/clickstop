@@ -26,6 +26,8 @@ struct ScreenChoices: Codable, Equatable {
     var markSets = MarkSet.standard
     var cull = CullChoices()
     var dials = CameraSetting.standardDials
+    /// The buttons below the dials.
+    var tiles = CameraSetting.standardTiles
 
     enum Corner: String, Codable, CaseIterable { case topLeft = "Top Left", bottomLeft = "Bottom Left", bottomRight = "Bottom Right" }
 
@@ -91,7 +93,10 @@ struct ScreenChoices: Codable, Equatable {
         turn = read(.turn, turn)
         usesAutofocus = read(.usesAutofocus, usesAutofocus)
         showsFocus = read(.showsFocus, showsFocus)
-        dials = read(.dials, dials)
+        // An older version also had dials for words, which are buttons now.
+        let numbers = read(.dials, dials).filter(CameraSetting.forDials.contains)
+        if !numbers.isEmpty { dials = numbers }
+        tiles = read(.tiles, tiles).filter(CameraSetting.forTiles.contains)
         let sets = read(.markSets, markSets)
         if !sets.isEmpty { markSets = Array(sets.prefix(MarkSet.most)) }
         cull = read(.cull, cull)

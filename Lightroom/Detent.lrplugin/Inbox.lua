@@ -11,6 +11,7 @@ local Inbox = {}
 
 local home = LrPathUtils.getStandardFilePath('home')
 local folder = home .. '/Library/Application Support/Detent/Lightroom'
+Inbox.folder = folder
 local failedFolder = folder .. '/failed'
 local signOfLife = folder .. '/plugin.txt'
 local presetList = folder .. '/presets.txt'
@@ -221,6 +222,15 @@ function Inbox.run()
 		end
 		LrTasks.sleep(0.5)
 	end
+end
+
+-- A run that works renews its sign of life every few seconds, so an old one means that it has ended.
+function Inbox.isWorking()
+	local text = read(signOfLife)
+	if not text or text == 'stopped' then return false end
+	local attributes = LrFileUtils.fileAttributes(signOfLife)
+	local written = attributes and attributes.fileModificationDate
+	return written ~= nil and LrDate.currentTime() - written < 20
 end
 
 function Inbox.stop()

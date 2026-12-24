@@ -103,6 +103,27 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(ImageQuality(code: 0xC004).name == "RAW")
     }
 
+    /// The entries are examples from libgphoto2's notes on real cameras.
+    @Test func displayReports() {
+        let newer = CanonDisplay.read(bytes("1f 00 00 00 0e 00 00 00 01 01 a0 0c 00 6b 00 01 03 00 58 00 2d 00 30 00 01 01 00 6b 68 28 00"), version: 0x13)
+        #expect(newer[.shutterSpeed] == .init(code: 0x6B, isLit: true))
+        #expect(newer[.aperture] == .init(code: 0x30, isLit: true))
+        #expect(newer[.iso] == .init(code: 0x6B, isLit: true))
+        // A 5DS R leaves out what did not change.
+        let older = CanonDisplay.read(bytes("0d 00 00 00 04 00 00 00 01 01 5b 30 30"), version: 0x0B)
+        #expect(older == [.aperture: .init(code: 0x30, isLit: true)])
+        #expect(CanonDisplay.read(bytes("1f 00 00 00 0e 00 00 00 01 01 a0"), version: 0x13).isEmpty)
+        #expect(CanonDisplay.read(bytes("1f 00"), version: 0x13).isEmpty)
+        #expect(CanonDisplay.read(bytes("0d 00 00 00 04 00 00 00 01 01 5b 30 30"), version: 3).isEmpty)
+    }
+
+    @Test func meterValuesAreRoundedToKnownOnes() {
+        #expect(CanonValue.metered(0x71, of: .shutterSpeed)?.name == "1/125")
+        #expect(CanonValue.metered(0x30, of: .aperture)?.name == "f/5.6")
+        #expect(CanonValue.metered(0, of: .iso) == nil)
+        #expect(CanonValue.metered(0xFF, of: .shutterSpeed) == nil)
+    }
+
     @Test func timingSummary() {
         var timings = Timings()
         for value in 1...100 { timings.add(.shutter, Double(value)) }
@@ -121,7 +142,8 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let status = await session.status
         #expect(status.values[.shutterSpeed] == SettingValue("1/125"))
         #expect(status.choices[.mode]?.map(\.name) == ["M", "Av", "Tv", "P", "Fv"])
-        #expect(status.choices[.quality]?.map(\.name).prefix(3) == ["RAW", "cRAW", "RAW + Large Fine"])
+        let qualities = status.choices[.quality]?.map(\.name) ?? []
+        #expect(qualities.count == 23 && Set(["RAW", "cRAW", "RAW + Large Fine", "cRAW + Small 1 Normal"]).isSubset(of: qualities), "\(qualities)")
         #expect(status.values[.quality]?.name == "Large Fine JPEG")
         #expect(status.abilities == Set(CameraAbility.allCases))
         #expect(status.photosLeft == 999)
@@ -326,6 +348,96 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         try await session.moveFocus(.small, .near)
         try await session.moveFocus(.large, .far)
         #expect(await camera.lens == 109)
+    }
+
+    @Test func showsWhatTheCameraMeters() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        // On M nothing is left to the camera.
+        #expect(await session.status.inUse(.shutterSpeed)?.name == "1/125")
+        try await session.set(.mode, to: SettingValue("Av"))
+        try await session.pollEvents()
+        var status = await session.status
+        #expect(status.isAutomatic(.shutterSpeed) && !status.isAutomatic(.aperture) && !status.isAutomatic(.iso))
+        #expect(status.inUse(.shutterSpeed)?.name == "1/125")
+        // The right side of the scene is brighter.
+        _ = try await session.focus(at: CGPoint(x: 0.75, y: 0.5))
+        try await session.pollEvents()
+        status = await session.status
+        #expect(status.inUse(.shutterSpeed)?.name == "1/250")
+        // What was set by hand stays apart, so that a saved setup does not take the meter's value.
+        #expect(status.values[.shutterSpeed]?.name == "1/125")
+        await session.close()
+    }
+
+    @Test func locksAndFreesEachValueOnFv() async throws {
+        let session = try await openSession(makeCamera())
+        try await session.setAndWait(.mode, to: SettingValue("Fv"))
+        try await session.pollEvents()
+        var status = await session.status
+        for setting in CameraStatus.exposure {
+            #expect(status.isAutomatic(setting) && status.canBeAuto(setting))
+            #expect(status.inUse(setting)?.isAuto == false)
+            #expect(!status.scale(of: setting).contains(.auto))
+        }
+        // Turning goes on from what the camera has chosen.
+        let place = try #require(status.place(of: .auto, on: .shutterSpeed))
+        #expect(status.scale(of: .shutterSpeed)[place] == status.inUse(.shutterSpeed))
+        try await session.setAndWait(.shutterSpeed, to: SettingValue("1/60"))
+        status = await session.status
+        #expect(!status.isAutomatic(.shutterSpeed) && status.isAutomatic(.aperture) && !status.isManual)
+        try await session.setAndWait(.aperture, to: SettingValue("f/4"))
+        try await session.setAndWait(.iso, to: SettingValue("400"))
+        #expect(await session.status.isManual)
+        for setting in CameraStatus.exposure {
+            let reset = try #require(await session.status.resetValue(of: setting))
+            try await session.setAndWait(setting, to: reset)
+        }
+        status = await session.status
+        #expect(CameraStatus.exposure.allSatisfy(status.isAutomatic))
+        // What was set by hand comes back with the old mode.
+        try await session.setAndWait(.mode, to: SettingValue("M"))
+        try await session.pollEvents()
+        status = await session.status
+        #expect(status.inUse(.shutterSpeed)?.name == "1/125" && !status.canBeAuto(.shutterSpeed) && status.canBeAuto(.iso))
+    }
+
+    @Test(arguments: [CaptureDestination.card, .computer])
+    func takesAPhotoOnTwoCardsOnce(_ destination: CaptureDestination) async throws {
+        let camera = makeCamera()
+        await camera.setUsesBothCards(true)
+        let session = try await openSession(camera)
+        try await session.setDestination(destination)
+        try await session.takePhoto(autofocus: true)
+        try await session.takePhoto(autofocus: true)
+        try await session.pollEvents()
+        let objects = await session.takePendingObjects()
+        #expect(objects.map(\.fileName) == ["DEMO0001.JPG", "DEMO0002.JPG"])
+        for object in objects { try await session.confirmStored(object) }
+        // Both copies in the camera's memory are let go, or it would fill up.
+        #expect(await camera.calls.filter { $0.operation == CanonOperation.transferComplete }.count == (destination == .computer ? 4 : 0))
+    }
+
+    @Test func keepsBothFilesOfARawAndJpegPair() async throws {
+        let camera = makeCamera()
+        await camera.setUsesBothCards(true)
+        await camera.change(.quality, to: 0x8003_C004)
+        let session = try await openSession(camera)
+        try await session.takePhoto(autofocus: true)
+        try await session.pollEvents()
+        #expect(await session.takePendingObjects().map(\.fileName) == ["DEMO0001.CR3", "DEMO0001.JPG"])
+    }
+
+    @Test func saysAutoUntilTheMeterAnswers() {
+        var status = CameraStatus()
+        status.values = [.mode: SettingValue("Av"), .shutterSpeed: SettingValue("1/125")]
+        #expect(status.inUse(.shutterSpeed)?.name == "1/125")
+        status.abilities = [.meter]
+        #expect(status.inUse(.shutterSpeed)?.name == "Auto")
+        status.metered[.shutterSpeed] = .init(value: SettingValue("1/60"), isLive: true)
+        #expect(status.inUse(.shutterSpeed)?.name == "1/60")
+        status.values[.mode] = SettingValue("M")
+        #expect(status.inUse(.shutterSpeed)?.name == "1/125")
     }
 
     @Test func magnifiesAroundAPlace() async throws {
