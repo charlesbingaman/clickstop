@@ -74,9 +74,10 @@ struct ShootingView: View {
 
     private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
 
-    private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
     private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
+
+    private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
         ZStack {
