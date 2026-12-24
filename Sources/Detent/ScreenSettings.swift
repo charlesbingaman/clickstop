@@ -50,6 +50,7 @@ struct ScreenChoices: Codable, Equatable {
     var showsLastPhoto = false
     var isMirrored = false
     var usesAutofocus = true
+    var showsFocus = true
     var lines: [GuideLine] = []
     var markSets = MarkSet.standard
     var dials = CameraSetting.standardDials
@@ -72,6 +73,7 @@ struct ScreenChoices: Codable, Equatable {
         showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
         isMirrored = read(.isMirrored, isMirrored)
         usesAutofocus = read(.usesAutofocus, usesAutofocus)
+        showsFocus = read(.showsFocus, showsFocus)
         lines = read(.lines, lines)
         dials = read(.dials, dials)
         let sets = read(.markSets, markSets)

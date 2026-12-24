@@ -146,3 +146,23 @@ private actor Reports {
     }
 }
 
+
+struct NeutralTests {
+    private let choices = stride(from: 2500, through: 10000, by: 100).map { SettingValue("\($0) K", amount: Double($0)) }
+
+    @Test(arguments: [2500.0, 3200, 5600, 9950])
+    func findsTheTemperature(_ light: Double) async throws {
+        var tries = 0
+        let found = try await NeutralSearch.run(choices) { value in
+            tries += 1
+            return log2(value.amount! / light)
+        }
+        #expect(abs((found?.amount ?? 0) - light) <= 50 && tries <= 7)
+    }
+
+    @Test func tellsWarmFromCold() {
+        #expect(NeutralSearch.warmth(red: 120, green: 120, blue: 120) == 0)
+        #expect(NeutralSearch.warmth(red: 140, green: 120, blue: 100)! > 0)
+        #expect(NeutralSearch.warmth(red: 255, green: 255, blue: 240) == nil && NeutralSearch.warmth(red: 4, green: 4, blue: 4) == nil)
+    }
+}

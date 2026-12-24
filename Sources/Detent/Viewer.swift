@@ -6,6 +6,16 @@ struct Viewer: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
 
+    @ObservedObject private var focus: FocusControl
+    @ObservedObject private var neutral: NeutralPicker
+
+    init(model: ShootingModel, settings: ScreenSettings) {
+        self.model = model
+        self.settings = settings
+        focus = model.focus
+        neutral = model.neutral
+    }
+
     private var choices: ScreenChoices { settings.choices }
 
     var body: some View {
@@ -17,9 +27,15 @@ struct Viewer: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
         .overlay(alignment: .bottomLeading) {
-            if !settings.isEditingLines, model.reviewed == nil { Readouts(live: model.live, choices: choices).padding(16) }
+            if !settings.isEditingLines, !focus.isOpen, model.reviewed == nil { Readouts(live: model.live, choices: choices).padding(16) }
         }
-        .overlay(alignment: .bottom) { if settings.isEditingLines, !model.isZoomed { GuideBar(settings: settings).padding(16) } }
+        .overlay(alignment: .bottom) {
+            if settings.isEditingLines, !model.isZoomed {
+                GuideBar(settings: settings).padding(16)
+            } else if focus.isOpen, model.hasFrame, model.reviewed == nil {
+                FocusBar(model: model, focus: focus).padding(16)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if model.isConnected, !settings.isEditingLines, model.reviewed == nil {
                 ToolRail(model: model, settings: settings).padding(16)
@@ -56,9 +72,21 @@ struct Viewer: View {
                     .buttonStyle(.plain)
                 }
                 if let problem = model.problem { notice(problem) }
+                if neutral.isPicking || neutral.isWorking { neutralHint }
             }
             .padding(16)
         }
+    }
+
+    private var neutralHint: some View {
+        HStack(spacing: 12) {
+            if neutral.isWorking { ProgressView().controlSize(.small) } else { Image(systemName: "eyedropper") }
+            Text(neutral.isWorking ? "Setting the color temperature" : "Tap something gray or white in the picture")
+            if neutral.isPicking { Button("Cancel") { neutral.isPicking = false }.buttonStyle(.borderless) }
+        }
+        .font(Theme.text(13))
+        .padding(.horizontal, 16).frame(height: 44)
+        .floatingGlass(in: Capsule())
     }
 
     /// Something went wrong that needs no answer, so it does not stop the work as an alert would.
@@ -92,6 +120,7 @@ struct Viewer: View {
             }
         } else if model.hasFrame {
             LiveFrame(live: model.live)
+                .overlay { LiveTouch(model: model, focus: model.focus, neutral: model.neutral, showsFrames: choices.showsFocus) }
                 .overlay {
                     if choices.showsLastPhoto, let last = model.lastPhotoImage {
                         Image(decorative: last, scale: 1).resizable().scaledToFit().opacity(0.45)
@@ -126,7 +155,7 @@ private struct LiveFrame: View {
 
     var body: some View {
         if let frame = live.frame {
-            Image(decorative: frame, scale: 1).resizable().scaledToFit().accessibilityLabel("Live view")
+            Image(decorative: frame, scale: 1).resizable().scaledToFit()
         }
     }
 }

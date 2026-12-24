@@ -58,6 +58,7 @@ public actor SimulatedCamera: PTPTransport {
 
     private let offersShutterCount: Bool
     private var card: [StoredFile] = []
+    private var readDelay = Duration.zero
 
     public init(photo: Data, frame: Data, offersShutterCount: Bool = true) {
         self.offersShutterCount = offersShutterCount
@@ -92,6 +93,9 @@ public actor SimulatedCamera: PTPTransport {
     public func shootUnplugged(name: String, taken: Date) {
         card.append(StoredFile(name: name, taken: taken, data: photo))
     }
+
+    /// How long each part of a file takes, as it would over a real cable.
+    public func setReadDelay(_ delay: Duration) { readDelay = delay }
 
     public func setFrame(_ frame: Data) { self.frame = frame }
 
@@ -191,6 +195,7 @@ public actor SimulatedCamera: PTPTransport {
             guard let file = stored(parameters[0]) else { return PTPReply(code: 0x2009) }
             return PTPReply(code: PTPResponse.ok, data: file.thumbnail)
         case CanonOperation.getPartialObject:
+            if readDelay > .zero { try? await Task.sleep(for: readDelay) }
             let photo = stored(parameters[0])?.data ?? photo
             let start = min(Int(parameters[1]), photo.count)
             let end = min(start + Int(parameters[2]), photo.count)

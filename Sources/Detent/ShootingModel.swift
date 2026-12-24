@@ -23,6 +23,20 @@ final class LivePicture: ObservableObject {
     @Published fileprivate(set) var frame: CGImage?
     fileprivate(set) var histogram = Histogram()
     fileprivate(set) var focus: [FocusFrame] = []
+    /// Where to measure the color, as fractions of the picture on screen.
+    var probe: CGPoint?
+    fileprivate(set) var patch: Patch?
+    fileprivate(set) var count = 0
+
+    /// The color at the probe once this many new pictures have come in, or nil if they do not.
+    func patch(after frames: Int) async -> Patch? {
+        let wanted = count + frames
+        for _ in 0..<200 {
+            if count >= wanted { return patch }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
+    }
 }
 
 @MainActor
@@ -48,6 +62,11 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var reviewed: Photo?
     @Published private(set) var reviewImage: CGImage?
     @Published private(set) var isZoomed = false
+    static let zoomFactor = 5.0
+    /// The middle of the magnified part, as fractions of the whole picture.
+    @Published private(set) var zoomCenter = CGPoint(x: 0.5, y: 0.5)
+    /// Whether the shutter is being held for a burst.
+    @Published private(set) var isHolding = false
     /// Whether the list of sets is open.
     @Published var isChoosingSet = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
@@ -68,6 +87,9 @@ final class ShootingModel: ObservableObject {
     let shoots = ShootBook()
     let lightroom = LightroomLink()
     let marks = MarkBook()
+    let focus = FocusControl()
+    let series = SeriesControl()
+    let neutral = NeutralPicker()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
@@ -97,15 +119,23 @@ final class ShootingModel: ObservableObject {
     private var shotNames: Set<String> = []
     private var notes: [String] = []
     private var sending: Set<CameraSetting> = []
+    private var seriesFolders: SeriesFolders?
+    private var hold: Task<Void, Never>?
+    private var holdEnd: Task<Void, Never>?
+    private var holdEnded = ContinuousClock.now - .seconds(60)
+    private var zoomMove: Task<Void, Never>?
     /// The assistants that are drawn into the live view.
     var tools = ImageTools()
     var usesAutofocus = true
 
     var isConnected: Bool { cameraName != nil }
+    /// The camera, for the parts of the app that talk to it themselves.
+    var remote: (any RemoteCamera)? { isConnected ? session : nil }
 
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        focus.model = self
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
         importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
@@ -129,12 +159,17 @@ final class ShootingModel: ObservableObject {
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
         demo = camera
         connect("Demo camera", .demo(camera))
-        Task.detached {
+        Task.detached { [importer] in
             await camera.insertCard(DemoPicture.card())
+            // About as long as a large photo takes over a fast cable, so an import can be watched and stopped.
+            await camera.setReadDelay(.milliseconds(100))
+            // Drawing the card takes longer than connecting, so it may have looked empty at first.
+            await importer.read()
             var phase = 0.0
             while true {
                 phase += 0.02
-                await camera.setFrame(DemoPicture.jpeg(width: 960, phase: phase))
+                let look = await DemoPicture.Look(of: camera, showing: self.camera)
+                await camera.setFrame(DemoPicture.jpeg(width: 960, phase: phase, look: look))
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
@@ -204,8 +239,11 @@ final class ShootingModel: ObservableObject {
                     continue
                 }
                 faults = 0
-                guard let shown = await Self.draw(news.jpeg, with: tools) else { continue }
+                let probe = live.probe
+                guard let shown = await Self.draw(news.jpeg, with: tools, probe: probe) else { continue }
                 live.histogram = shown.1
+                live.patch = shown.2
+                live.count += 1
                 live.focus = news.focus
                 frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
@@ -269,7 +307,7 @@ final class ShootingModel: ObservableObject {
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
         guard !objects.isEmpty else { return }
         // Numbers follow the order the photos were taken in, not the order they are copied in.
-        let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName)) }
+        let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName, group: seriesFolders?.folder(for: $0.fileName))) }
         for (object, place) in places.sorted(by: { $0.0.size < $1.0.size }) {
             toCopy.append(WaitingPhoto(object: object, place: place, camera: cameraName))
         }
@@ -524,6 +562,88 @@ final class ShootingModel: ObservableObject {
         shoots.start(shoot)
     }
 
+    /// What Space does: takes a photo, starts the series, or stops it.
+    func pressShutter(autofocus: Bool? = nil) {
+        if series.isRunning { return series.stop() }
+        if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
+    }
+
+    private func startSeries(autofocus: Bool?) {
+        guard let session, isConnected, !isShooting else { return }
+        if let reason = series.plan.problem(on: camera) {
+            problem = "The series did not start. \(reason)"
+            return
+        }
+        problem = nil
+        closeReview()
+        let plan = series.plan
+        let kind = [SeriesPlan.Shot.stack: "Stack", .bracket: "Bracket"][plan.shot]
+        seriesFolders = kind.flatMap {
+            plan.ownFolders.contains(plan.shot) ? SeriesFolders(kind: $0, size: plan.photosInRound, in: shoots.folder) : nil
+        }
+        series.run(on: session, autofocus: autofocus ?? usesAutofocus) { [weak self] last, fault in
+            guard let self else { return }
+            seriesFolders?.limit = last.taken
+            if self.session !== session {
+                if last.taken != plan.photos { problem = "The series stopped after \(last.taken) photos, because the connection was lost." }
+            } else if let fault {
+                problem = "The series stopped after \(last.taken) photos. \(fault.localizedDescription)"
+            } else if last.unfocused > 0 {
+                problem = "\(last.unfocused) of \(last.taken) photos were taken although the camera could not focus."
+            }
+        }
+    }
+
+    /// In a continuous drive mode the camera fires for as long as the shutter is held.
+    private var holdsForBurst: Bool { camera.isContinuous && series.plan.isJustOnePhoto && !series.isRunning }
+
+    /// - Returns: false when holding means nothing now, and a press should take one photo.
+    @discardableResult
+    func shutterHeld(autofocus: Bool? = nil) -> Bool {
+        guard holdsForBurst, let session, isConnected, !isShooting else { return false }
+        isShooting = true
+        isHolding = true
+        problem = nil
+        closeReview()
+        hold = Task {
+            do {
+                try await session.holdShutter(autofocus: autofocus ?? usesAutofocus)
+            } catch {
+                problem = "No photo was taken. \(error.localizedDescription)"
+                canSkipFocus = error as? CameraError == .notFocused
+            }
+        }
+        // A key that never comes up must not fill the card.
+        holdEnd = Task {
+            try? await Task.sleep(for: .seconds(15))
+            if !Task.isCancelled { shutterLetGo() }
+        }
+        return true
+    }
+
+    func shutterLetGo() {
+        guard isHolding, let session else { return }
+        isHolding = false
+        holdEnded = .now
+        holdEnd?.cancel()
+        Task {
+            await hold?.value
+            await session.letGo()
+            notes = await session.notes
+            isShooting = false
+        }
+    }
+
+    /// A click also comes after a hold, which has already taken its photos.
+    func shutterClicked() {
+        if isHolding || ContinuousClock.now - holdEnded < .milliseconds(300) { return }
+        if !shutterHeld() { return pressShutter() }
+        // Pressed without a hand on it, as VoiceOver does: one short press.
+        shutterLetGo()
+    }
+
+    func report(_ problem: String) { self.problem = problem }
+
     /// - Parameter autofocus: nil follows the user's choice.
     func takePhoto(autofocus: Bool? = nil) {
         guard let session, isConnected, !isShooting else { return }
@@ -581,17 +701,40 @@ final class ShootingModel: ObservableObject {
     /// Empty when only the camera's own dial can change the mode.
     var shootingModes: [SettingValue] { camera.choices[.mode] ?? [] }
 
-    func toggleZoom() {
+    func toggleZoom() { Task { await zoom(!isZoomed, at: focus.lastPlace) } }
+
+    /// - Parameter place: what to magnify, as fractions of the whole picture. Nil is the middle.
+    func zoom(_ zooms: Bool, at place: CGPoint?) async {
         guard let session, isConnected else { return }
-        let zoom = !isZoomed
-        Task {
-            do {
-                try await session.zoom(zoom ? 5 : 1, center: nil)
-                isZoomed = zoom
-            } catch {
-                problem = "This camera did not zoom its live view. \(error.localizedDescription)"
-            }
+        let center = Self.zoomCenter(near: place ?? CGPoint(x: 0.5, y: 0.5))
+        do {
+            try await session.zoom(zooms ? Int(Self.zoomFactor) : 1, center: zooms ? center : nil)
+            if zooms { zoomCenter = center }
+            isZoomed = zooms
+        } catch {
+            problem = "This camera did not zoom its live view. \(error.localizedDescription)"
         }
+    }
+
+    /// Moves the magnified part. A fast drag sends only the newest place.
+    func moveZoom(to place: CGPoint) {
+        guard let session, isZoomed else { return }
+        zoomCenter = Self.zoomCenter(near: place)
+        guard zoomMove == nil else { return }
+        zoomMove = Task {
+            var sent: CGPoint?
+            while isZoomed, sent != zoomCenter, self.session === session {
+                sent = zoomCenter
+                try? await session.zoom(Int(Self.zoomFactor), center: zoomCenter)
+            }
+            zoomMove = nil
+        }
+    }
+
+    /// The magnified part cannot go past the edge.
+    private static func zoomCenter(near place: CGPoint) -> CGPoint {
+        let edge = 0.5 / zoomFactor
+        return CGPoint(x: min(max(place.x, edge), 1 - edge), y: min(max(place.y, edge), 1 - edge))
     }
 
     var canRequestShutterCount: Bool {
@@ -717,6 +860,11 @@ final class ShootingModel: ObservableObject {
         isZoomed = false
         camera = CameraStatus()
         isShooting = false
+        isHolding = false
+        holdEnd?.cancel()
+        series.stop()
+        focus.reset()
+        neutral.isPicking = false
         isCopying = false
         status = message
     }
@@ -735,7 +883,7 @@ final class ShootingModel: ObservableObject {
     }
 
     /// Unpacks a live view picture and draws the assistants into it.
-    nonisolated private static func draw(_ jpeg: Data, with tools: ImageTools) async -> (CGImage, Histogram)? {
+    nonisolated private static func draw(_ jpeg: Data, with tools: ImageTools, probe: CGPoint?) async -> (CGImage, Histogram, Patch?)? {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let context = canvas(width: image.width, height: image.height, space: image.colorSpace) else { return nil }
@@ -743,8 +891,10 @@ final class ShootingModel: ObservableObject {
         guard let memory = context.data else { return nil }
         let count = image.width * image.height * 4
         let pixels = UnsafeMutableBufferPointer(start: memory.bindMemory(to: UInt8.self, capacity: count), count: count)
+        // Measured before the assistants change the colors.
+        let patch = probe.map { LiveImage.patch(at: ($0.x, $0.y), in: pixels, width: image.width, height: image.height) }
         let histogram = LiveImage.apply(tools, to: pixels, width: image.width, height: image.height)
-        return context.makeImage().map { ($0, histogram) }
+        return context.makeImage().map { ($0, histogram, patch) }
     }
 
     nonisolated private static func shrink(_ image: CGImage, to size: Int) async -> CGImage? {
@@ -776,49 +926,6 @@ final class ShootingModel: ObservableObject {
         if let ready = thumbnail(kCGImageSourceCreateThumbnailFromImageIfAbsent),
            max(ready.width, ready.height) >= maxPixels { return ready }
         return thumbnail(kCGImageSourceCreateThumbnailFromImageAlways)
-    }
-}
-
-/// A moving test picture for running without a camera.
-enum DemoPicture {
-    /// Two days of photos: an evening, then a morning and an afternoon with a long break between them.
-    static func card() -> [SimulatedCamera.StoredFile] {
-        let day = 86_400.0, today = (CameraClock.now.timeIntervalSince1970 / day).rounded(.down) * day - day
-        let flurries: [(start: Double, minutes: Double, count: Int)] = [(-6 * 3600, 70, 14), (8 * 3600, 120, 32), (14.5 * 3600, 120, 26)]
-        var number = 0
-        var files: [SimulatedCamera.StoredFile] = []
-        for flurry in flurries {
-            for index in 0..<flurry.count {
-                number += 1
-                // Uneven steps, as in real life.
-                let part = (Double(index) + 0.4 * sin(Double(index) * 2.4)) / Double(flurry.count - 1)
-                let picture = jpeg(width: 900, phase: Double(number) * 0.35)
-                files.append(.init(name: String(format: "IMG_%04d.JPG", number),
-                                   taken: Date(timeIntervalSince1970: (today + flurry.start + max(0, part) * flurry.minutes * 60).rounded()),
-                                   data: picture, thumbnail: jpeg(width: 240, phase: Double(number) * 0.35)))
-            }
-        }
-        files.append(.init(name: "MVI_0099.MP4", taken: Date(timeIntervalSince1970: today + 9 * 3600), data: Data(count: 1000)))
-        return files
-    }
-
-    static func jpeg(width: Int, phase: Double) -> Data {
-        let height = width * 2 / 3
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return Data() }
-        let w = Double(width), h = Double(height)
-        context.setFillColor(CGColor(red: 0.16, green: 0.18, blue: 0.22, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        context.setFillColor(CGColor(red: 0.95, green: 0.62, blue: 0.3, alpha: 1))
-        let size = h * 0.4
-        context.fillEllipse(in: CGRect(x: w / 2 + cos(phase) * w * 0.25 - size / 2, y: (h - size) / 2, width: size, height: size))
-        guard let image = context.makeImage() else { return Data() }
-        let output = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else { return Data() }
-        CGImageDestinationAddImage(destination, image, nil)
-        CGImageDestinationFinalize(destination)
-        return output as Data
     }
 }
 

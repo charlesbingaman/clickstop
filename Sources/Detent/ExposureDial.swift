@@ -33,7 +33,6 @@ extension CameraSetting {
         case .iso: "I"
         case .exposureCompensation: "C"
         case .whiteBalance: "W"
-        case .kelvin: "K"
         case .drive: "D"
         default: nil
         }

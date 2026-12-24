@@ -11,6 +11,8 @@ struct AppMenus: Commands {
     @ObservedObject private var shoots: ShootBook
     @ObservedObject private var importer: ImportModel
     @ObservedObject private var marks: MarkBook
+    @ObservedObject private var series: SeriesControl
+    @ObservedObject private var focus: FocusControl
 
     @Environment(\.openWindow) private var openWindow
 
@@ -20,6 +22,8 @@ struct AppMenus: Commands {
         shoots = model.shoots
         importer = model.importer
         marks = model.marks
+        series = model.series
+        focus = model.focus
     }
 
     var body: some Commands {
@@ -33,7 +37,12 @@ struct AppMenus: Commands {
             Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
-            Button("Stop Importing", action: importer.stop).disabled(importer.phase != .copying)
+            Button("Start Importing", action: importer.start)
+                .keyboardShortcut(.return)
+                .disabled(!importer.isOpen || !importer.canStart)
+            Button("Stop Importing", action: importer.stop)
+                .keyboardShortcut(".")
+                .disabled(importer.phase != .copying)
         }
         CommandGroup(after: .newItem) {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
@@ -74,16 +83,23 @@ struct AppMenus: Commands {
     // MARK: Camera
 
     @ViewBuilder private var camera: some View {
-        Button("Take Photo", systemImage: "camera") { model.takePhoto() }.disabled(!model.isConnected)
+        Button(series.isRunning ? "Stop Series" : series.plan.isJustOnePhoto ? "Take Photo" : "Start Series", systemImage: "camera") { model.pressShutter() }
+            .disabled(!model.isConnected)
         Button("Take Photo Without Focusing") { model.takePhoto(autofocus: false) }.disabled(!model.isConnected)
         ForEach(settings.framingTools.filter { $0.key == "U" }) { ToolItem(tool: $0) }
+        Button("Series…") { series.isOpen = true }.disabled(!model.isConnected)
+        Divider()
         ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
+        Button(focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls") { focus.isOpen.toggle() }.disabled(!focus.canMove)
+        Button("Focus Nearer") { focus.move(-1) }.disabled(!focus.canMove)
+        Button("Focus Farther") { focus.move(1) }.disabled(!focus.canMove)
+        Button("White Balance from Live View", systemImage: "eyedropper", action: model.neutral.begin).disabled(!model.hasFrame)
         Divider()
         choice(of: .mode)
         ForEach(CameraSetting.forDials, id: \.self, content: choice)
         Divider()
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
-        Button("Copy Timing Report", action: model.copyReport).keyboardShortcut("c", modifiers: [.command, .shift])
+        Button("Copy Timing Report", action: model.copyReport)
         Button("Use Demo Camera", action: model.startDemo).disabled(model.isConnected)
     }
 
@@ -159,8 +175,12 @@ struct ShortcutList: View {
             Section("Shooting") {
                 row("Take a photo", "Space")
                 row("Take a photo without focusing", "Shift", "Space")
+                row("Take a burst, in a continuous drive mode", "Hold Space")
+                row("Series: bracket, stack, interval, Bulb", "Q")
+                row("Stop a series", "Esc")
+                row("Color, quality, metering and drive", "X")
                 row("Choose the shooting mode", "1", "to", "8")
-                row("Choose a setting", "S", "A", "I", "C", "W")
+                row("Choose a setting", "S", "A", "I", "C", "W", "D")
                 row("Change the chosen setting", "Arrow keys")
                 row("Next set", "N")
             }
@@ -177,6 +197,9 @@ struct ShortcutList: View {
                 row("Zoom in to check focus", "Z")
                 ForEach(settings.exposureTools + settings.framingTools) { row($0.name, $0.key) }
                 row("Your own lines", "L")
+                row("Focus controls", "K")
+                row("Focus nearer or farther", ",", ".")
+                row("In large steps", "Shift", ",", ".")
             }
             Section("Importing") {
                 row("Choose a shoot", "Up", "Down")
@@ -185,6 +208,8 @@ struct ShortcutList: View {
                 row("Change the break between shoots", "Left", "Right")
                 row("Join or separate the day", "D")
                 row("Import", "Return")
+                row("Import while typing a name", "⌘↩")
+                row("Stop importing", "⌘.")
                 row("Back to shooting", "Esc")
             }
         }

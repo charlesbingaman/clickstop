@@ -43,7 +43,7 @@ Movies are not imported yet.
 
 In that screen: Up and Down choose a shoot, Space ticks it, N names it, Left and Right
 change the break, D joins or splits the day, Return imports and Esc closes. While you type a
-name, Return goes to the next name and Cmd-Return imports.
+name, Return goes to the next name and Cmd-Return imports. Cmd-Period stops an import.
 
 ## Lightroom Classic
 
