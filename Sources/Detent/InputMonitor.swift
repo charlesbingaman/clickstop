@@ -30,18 +30,18 @@ final class InputMonitor {
     }
 
     private func handle(_ event: NSEvent) -> Bool {
-        guard let window, let place = event.window, window.attachedSheet == nil else { return false }
+        guard let window, let source = event.window, window.attachedSheet == nil else { return false }
         if event.type == .keyDown {
-            guard place === window || place.parent === window,
+            guard source === window || source.parent === window,
                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-                  !(place.firstResponder is NSText) else { return false }
+                  !(source.firstResponder is NSText) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
-            if NSApp.isFullKeyboardAccessEnabled, place.firstResponder !== place, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
+            if NSApp.isFullKeyboardAccessEnabled, source.firstResponder !== source, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
                 return false
             }
             return onKey(event)
         }
-        guard place === window else { return false }
+        guard source === window else { return false }
         let height = event.window?.contentView?.bounds.height ?? 0
         let place = CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)
         guard wantsScroll(place) else {
