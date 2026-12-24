@@ -45,9 +45,13 @@ struct ShortcutsPane: View {
                     (page, search, showsOnlyChanged) = (new, "", false)
                     recorder.stop()
                 })) {
-                    ForEach(KeySection.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag(Page.keys($0)) }
-                    Label("Marking Buttons", systemImage: "square.grid.2x2").tag(Page.marking)
-                    Label("Mouse and Trackpad", systemImage: "computermouse").tag(Page.pointer)
+                    // The list makes the chosen name bold, and leaves it bold when a search takes the choice away.
+                    Group {
+                        ForEach(KeySection.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag(Page.keys($0)) }
+                        Label("Marking Buttons", systemImage: "square.grid.2x2").tag(Page.marking)
+                        Label("Mouse and Trackpad", systemImage: "computermouse").tag(Page.pointer)
+                    }
+                    .fontWeight(.regular)
                 }
                 .listStyle(.sidebar)
                 .frame(width: 208)
@@ -346,7 +350,7 @@ private struct PointerRows: View {
                         Text("Raise the value").tag(false)
                         Text("Lower the value").tag(true)
                     }
-                    Picker("Way on the trackpad for one step", selection: $settings.controls.reach) {
+                    Picker("Trackpad travel for one step", selection: $settings.controls.reach) {
                         ForEach(Controls.Reach.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                 }
