@@ -293,7 +293,10 @@ import Testing
 
     @Test func photosOfTwoCardsKeepTheirOwnMarks() {
         let cull = CardCull()
-        func shot(_ size: Int) -> CardShot { CardShot.shots(from: [CardFile(id: 1, name: "IMG_0001.CR3", size: size, taken: Self.midnight)])[0] }
+        func shot(_ size: Int) -> CardShot {
+            let object = CameraObject(handle: 1, format: 0xB108, size: size, name: "IMG_0001.CR3", isHeldForHost: false)
+            return CardShot.shots(from: [CardFile(object: object, taken: Self.midnight)])[0]
+        }
         cull.marks.set([cull.address(of: shot(10)): PhotoMarks(flag: .reject)], name: "Reject")
         #expect(cull.marks(of: shot(11)).isEmpty && cull.marks(of: shot(10)).flag == .reject)
         #expect(cull.address(of: shot(10)).lastPathComponent == cull.address(of: shot(11)).lastPathComponent)
