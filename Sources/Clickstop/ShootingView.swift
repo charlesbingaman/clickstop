@@ -159,7 +159,7 @@ struct ShootingView: View {
         ToolbarItem(id: "client", placement: .primaryAction) {
             Button("Client", systemImage: "person.2") { client.isOpen.toggle() }
                 .help("Show photos on a second display, or on the client's phone or tablet")
-                .popover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
+                .matchedPopover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
         }
         ToolbarItem(id: "setups", placement: .primaryAction) {
             Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
@@ -173,21 +173,21 @@ struct ShootingView: View {
             }
             .help("The camera, its connection and Lightroom Classic")
             .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
-            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
+            .matchedPopover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
             Button("Camera Settings", systemImage: "camera.aperture") { model.showsCameraSettings.toggle() }
                 // This symbol is partly see-through on its own, and would look switched off beside the others.
                 .symbolRenderingMode(.monochrome)
                 .tip("RAW and JPEG, color, drive, focus and all other camera settings", .cameraSettings)
-                .popover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
+                .matchedPopover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
                     CameraSettingsPanel(model: model, neutral: model.neutral) { model.showsCameraSettings = false }
                 }
         }
         ToolbarItem(id: "series", placement: .primaryAction) {
             Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
                 .tip("Bracketing, focus stacking, interval, timer and Bulb", .series)
-                .popover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
+                .matchedPopover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
         }
         helpItems
     }
@@ -198,7 +198,7 @@ struct ShootingView: View {
         ToolbarItem(id: "assistants", placement: .primaryAction) {
             Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
                 .tip("Exposure, focus and framing assistants", .assistants)
-                .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
+                .matchedPopover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
         }
     }
 
@@ -207,19 +207,19 @@ struct ShootingView: View {
         ToolbarItem(id: "shoot", placement: .navigation) {
             LeadingButton("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
                 .tip("Change the set or start a new shoot", .changeSet)
-                .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
+                .matchedPopover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
         .customizationBehavior(.disabled)
         // At the same places in the library, so nothing can go before them.
-        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
+        PlaceItem(library: library)
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) {
             Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
                 .tip("Darken and redden the display", .nightMode)
-                .popover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
+                .matchedPopover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
         }
         .defaultCustomization(.hidden)
     }
@@ -524,6 +524,21 @@ private struct ModePicker: View {
     @ObservedObject var model: ShootingModel
     @Environment(\.keys) private var keys
 
+    /// Another camera can have other modes.
+    private static var kept: (names: [String], segments: Segments)?
+
+    private static func segments(for names: [String]) -> Segments {
+        if let kept, kept.names == names { return kept.segments }
+        let segments = Segments("Shooting Mode", names, room: 16)
+        kept = (names, segments)
+        return segments
+    }
+
+    private func chosen(of modes: [SettingValue]) -> Binding<Int> {
+        Binding(get: { modes.firstIndex { $0 == model.value(of: .mode) } ?? -1 },
+                set: { if modes.indices.contains($0) { model.set(.mode, to: modes[$0]) } })
+    }
+
     /// "Shooting mode. Press 1 to 8."
     private var tip: String {
         let all = KeyCommand.modes.prefix(model.shootingModes.count).compactMap { keys.shortcut(for: $0)?.title }
@@ -540,14 +555,7 @@ private struct ModePicker: View {
                     .help("Turn the dial on the camera to change the shooting mode.")
             }
         } else {
-            Picker("Shooting Mode", selection: model.choice(of: .mode)) {
-                ForEach(modes, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
-            }
-            .pickerStyle(.segmented)
-            .controlSize(.large)
-            // The toolbar's capsule is only as wide as its content, and rounder than the chosen mode.
-            .padding(.horizontal, 4)
-            .help(tip)
+            KeptPicker(segments: Self.segments(for: modes.map(\.name)), chosen: chosen(of: modes), tip: tip)
         }
     }
 }
@@ -591,7 +599,7 @@ private struct CameraDetails: View {
                 ForEach(space.rooms, id: \.name) { room in
                     LabeledContent("Room on \(room.name)") {
                         Text("About \(room.photos.formatted()) photos")
-                            .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
                     }
                 }
                 if !importer.leftOnCard.isEmpty { LabeledContent("RAW files only on the card", value: importer.leftOnCard.count.formatted()) }

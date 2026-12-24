@@ -168,7 +168,7 @@ struct CameraTiles: View {
         .contextMenu { customizeItem }
         .accessibilityLabel(setting.title)
         .accessibilityValue(value?.name ?? "")
-        .popover(isPresented: Binding(get: { open == setting }, set: { if !$0, open == setting { open = nil } }), arrowEdge: row != nil ? .top : .leading) {
+        .matchedPopover(isPresented: Binding(get: { open == setting }, set: { if !$0, open == setting { open = nil } }), arrowEdge: row != nil ? .top : .leading) {
             ChoicePopover(model: model, setting: setting) { open = nil }
         }
     }
