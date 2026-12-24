@@ -72,3 +72,31 @@ import Testing
     }
     #expect(left == Patch(red: 100, green: 0, blue: 0) && right == Patch(red: 0, green: 0, blue: 200))
 }
+
+@Suite struct LiveTurnTests {
+    @Test func placesGoThereAndBack() {
+        let place = CGPoint(x: 0.1, y: 0.3)
+        // The top left corner of the camera's picture is at the top right after a turn to the right.
+        #expect(LiveTurn.right.shown(CGPoint.zero) == CGPoint(x: 1, y: 0))
+        #expect(LiveTurn.left.shown(CGPoint.zero) == CGPoint(x: 0, y: 1))
+        #expect(LiveTurn.half.shown(CGPoint.zero) == CGPoint(x: 1, y: 1))
+        for turn in LiveTurn.allCases {
+            let back = turn.sent(turn.shown(place))
+            #expect(abs(back.x - place.x) < 1e-9 && abs(back.y - place.y) < 1e-9)
+        }
+        let area = LiveTurn.right.shown(CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4))
+        #expect(abs(area.minX - 0.4) < 1e-9 && abs(area.minY - 0.1) < 1e-9 && abs(area.width - 0.4) < 1e-9 && abs(area.height - 0.3) < 1e-9)
+        #expect(LiveTurn.none.turned(by: -90) == .left && LiveTurn.left.turned(by: 90) == .none)
+    }
+
+    @Test func turnIsNotedInTheJPEG() {
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 1, 0xFF, 0xDB, 9])
+        let noted = [UInt8](LiveTurn.right.noted(in: jpeg))
+        #expect(noted.count == jpeg.count + 36)
+        #expect(Array(noted.prefix(12)) == [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 1, 0xFF, 0xE1, 0, 34])
+        #expect(noted.suffix(3) == [0xFF, 0xDB, 9])
+        #expect(LiveTurn.none.noted(in: jpeg) == jpeg)
+        #expect(LiveTurn.left.noted(in: Data([1, 2, 3, 4, 5, 6])) == Data([1, 2, 3, 4, 5, 6]))
+        #expect(LiveTurn.left.noted(in: Data([0xFF, 0xD8, 0xFF, 0xE0, 0xFF, 0xFF])).count == 42)
+    }
+}

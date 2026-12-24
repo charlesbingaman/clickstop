@@ -16,6 +16,7 @@ struct Setup: Codable, Equatable, Identifiable {
         var separatesRaw: Bool
         var sendsToLightroom: Bool
         var notes: PhotoNotes?
+        var preset: LightroomPreset?
     }
 
     private(set) var id = UUID()
@@ -42,7 +43,7 @@ struct Setup: Codable, Equatable, Identifiable {
         series = model.series.plan
         if model.isConnected { camera = CameraRecall.values(of: model.camera) }
         if let shoot = model.shoots.current {
-            files = Files(nameParts: shoot.nameParts, separatesRaw: shoot.separatesRaw, sendsToLightroom: shoot.sendsToLightroom, notes: shoot.notes)
+            files = Files(nameParts: shoot.nameParts, separatesRaw: shoot.separatesRaw, sendsToLightroom: shoot.sendsToLightroom, notes: shoot.notes, preset: shoot.preset)
         }
     }
 
@@ -65,6 +66,7 @@ extension ScreenSettings {
                 now.showsLastPhoto = saved.showsLastPhoto
                 now.picture = saved.picture
                 now.isMirrored = saved.isMirrored
+                now.turn = saved.turn
                 now.showsFocus = saved.showsFocus
                 // The set may have been changed or deleted since.
                 if let index = now.overlaySets.firstIndex(where: { $0.id == saved.overlaySet.id }) {
@@ -84,6 +86,7 @@ extension ScreenSettings {
                 $0.separatesRaw = files.separatesRaw
                 $0.sendsToLightroom = files.sendsToLightroom
                 $0.notes = files.notes
+                $0.preset = files.preset
             }
         }
         guard setup.parts.contains(.camera), !setup.camera.isEmpty, model.isConnected else { return }

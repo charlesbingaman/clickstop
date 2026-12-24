@@ -96,6 +96,7 @@ Sets can be exported and shared.
 Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
 off, turn it on in File > Plug-in Manager. Each photo is then added to the open catalog
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
+A shoot can have a develop preset, which each photo gets once, when it is added.
 Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
 
 ## Shooting
@@ -110,6 +111,9 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Movies**: Camera > Record Movie records onto the card. Movies stay there, because copying one would hold up
   the photos.
 - **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and file names at once.
+- **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
+  the app warns when the camera's battery or a drive is running low.
+- **Turned live view** (Command-L, Command-R): for a camera that is upright or hangs over a table.
 - **Photo info**: copyright, caption and keywords go into a sidecar file beside each RAW and into Lightroom.
 - **Barcodes**: hold a barcode or QR code into the live view to start a set with its name.
 - **A second copy** of every photo can go to another drive a moment after the first is safe. If the drive is away,

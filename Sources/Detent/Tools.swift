@@ -1,3 +1,4 @@
+import LiveTools
 import SwiftUI
 
 /// One assistant: its name, its key, and what it switches.
@@ -85,6 +86,8 @@ struct ToolTray: View {
                 ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
             }
             CropPicker(settings: settings)
+            Picker("Live View", selection: $settings.choices.turn) { ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag($0) } }
+                .help("For a camera that is held upright or hangs over a table (Command-L, Command-R)")
             HStack {
                 Button(settings.choices.lines.isEmpty ? "Place Your Own Lines" : "Edit Your Own Lines", systemImage: "line.diagonal",
                        action: settings.editLines)

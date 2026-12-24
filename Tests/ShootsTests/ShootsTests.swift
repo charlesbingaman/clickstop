@@ -349,3 +349,33 @@ struct MarkTests {
         #expect(try String(contentsOf: root.appendingPathComponent(names[2]), encoding: .utf8) == "photo=/p/a.CR3\npick=-1\nrating=4\ncolor=red\n")
     }
 }
+
+@Suite struct ReadinessTests {
+    @Test func countsPhotosThatStillFit() {
+        #expect(DriveRoom(name: "A", free: 900_000_000, photoSize: 50_000_000).photos == 0)
+        #expect(DriveRoom(name: "A", free: 900_000_000, photoSize: 50_000_000).level == .almostFull)
+        #expect(DriveRoom(name: "A", free: 3_500_000_000, photoSize: 50_000_000).photos == 50)
+        #expect(DriveRoom(name: "A", free: 3_500_000_000, photoSize: 50_000_000).level == .low)
+        #expect(DriveRoom(name: "A", free: 500_000_000_000, photoSize: 50_000_000).level == .plenty)
+        // Small JPEGs would fit by the hundred, but the Mac itself runs short.
+        #expect(DriveRoom(name: "A", free: 4_000_000_000, photoSize: 2_000_000).level == .low)
+    }
+
+    @Test func passesThePresetOn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inbox = LightroomInbox(folder: folder)
+        #expect(inbox.presets.isEmpty)
+        inbox.askForPresets()
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("presets.wanted").path))
+        try Data("u-1\tStudio\tSoft\nbroken\nu-2\t\tPunch\n".utf8).write(to: folder.appendingPathComponent("presets.txt"))
+        #expect(inbox.presets == [LightroomPreset(id: "u-1", folder: "Studio", name: "Soft"), LightroomPreset(id: "u-2", folder: "", name: "Punch")])
+        var shoot = Shoot(name: "Pears", root: folder, sendsToLightroom: true)
+        shoot.preset = inbox.presets[0]
+        try inbox.add(photo: folder.appendingPathComponent("a.CR3"), to: shoot)
+        let job = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first { $0.pathExtension == "job" })
+        #expect(try String(contentsOf: job, encoding: .utf8).contains("\npreset=u-1\n"))
+        // A shoot from before there were presets can still be read.
+        #expect(try JSONDecoder().decode(Shoot.self, from: JSONEncoder().encode(shoot)) == shoot)
+    }
+}
