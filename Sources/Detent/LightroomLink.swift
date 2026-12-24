@@ -1,4 +1,5 @@
 import AppKit
+import Library
 import Shoots
 
 /// Hands photos to Lightroom Classic through the small plug-in that comes with the app.
@@ -72,6 +73,12 @@ final class LightroomLink: ObservableObject {
 
     func send(_ photo: URL, to shoot: Shoot) throws {
         try inbox.add(photo: photo, to: shoot)
+        refresh()
+    }
+
+    func describe(_ photo: URL, _ words: PhotoDescription) throws {
+        // A moment later than the note that adds the photo, as the plug-in goes by the time.
+        try inbox.describe(photo, caption: words.caption, keywords: words.keywords, date: Date().addingTimeInterval(0.01))
         refresh()
     }
 

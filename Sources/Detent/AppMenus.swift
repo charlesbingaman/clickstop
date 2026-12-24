@@ -18,6 +18,8 @@ struct AppMenus: Commands {
     @ObservedObject private var culled: PhotoDesk
     @ObservedObject private var choice: LibraryChoice
     @ObservedObject private var client: ClientReview
+    private let onSet: OnSet
+    private let voice: VoiceControl
     @ObservedObject private var night: NightMode
     @ObservedObject private var recorder: LiveRecorder
 
@@ -39,6 +41,7 @@ struct AppMenus: Commands {
         culled = model.library.desk
         choice = model.library.choice
         client = model.client
+        (onSet, voice) = (model.onSet, model.voice)
         night = settings.night
         recorder = model.recorder
     }
@@ -188,6 +191,8 @@ struct AppMenus: Commands {
         Button("Focus Farther") { focus.move(1) }.disabled(!focus.canMove)
         Button("White Balance from Live View", systemImage: "eyedropper", action: model.neutral.begin).disabled(!model.hasFrame)
         Divider()
+        OnSetItems(model: model, library: library, onSet: onSet, voice: voice)
+        Divider()
         choice(of: .mode)
         ForEach(CameraSetting.forDials, id: \.self, content: choice)
         Button("Set Exposure to Auto", action: model.resetExposure).disabled(!CameraStatus.exposure.contains(where: model.camera.canBeAuto))
@@ -218,6 +223,12 @@ struct AppMenus: Commands {
 
     /// The photos on screen, in the library or beside the live view.
     private var shown: PhotoDesk { library.isOpen ? library.desk : desk }
+
+    /// The caption and keywords that the Mac wrote or someone corrected.
+    private func describe(_ items: [CullItem]) {
+        let count = model.describe(items.map(\.record))
+        if count == 0 { model.report("These photos are not described yet. The Mac does that in the library when nothing else is going on.") } else if shown.current != nil { shown.say("Description sent to Lightroom", canUndo: false) }
+    }
 
     /// Compares the next shot with the photo on screen.
     private func layOver() {
@@ -278,6 +289,11 @@ struct AppMenus: Commands {
             if isGrid { library.run(.lightroom) } else { shown.run(.lightroom) }
         }
         .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
+        Button("Send Description to Lightroom Classic") { describe(isGrid ? library.selectedItems : [shown.current].compactMap { $0 }) }
+            .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
+        Button("Make Client Preview…", systemImage: "person.and.background.dotted") { model.previewed = shown.current ?? library.activeItem }
+            .keyboardShortcut("p", modifiers: [.command, .shift])
+            .disabled(hasSheet || shown.isOnCard || (!isLarge && (!isGrid || library.activeItem == nil)))
         OpenWithMenu(records: isGrid ? library.selectedItems.map(\.record) : [shown.current?.record].compactMap { $0 })
         Divider()
         Menu("Assistants for Photos") { PhotoAssistants(settings: settings, desk: importer.cull.isOpen ? importer.cull.desk : shown) }
@@ -290,6 +306,30 @@ private struct CodeReaderItem: View {
 
     var body: some View {
         Toggle(isOn: $codes.isOn) { Label("Name Sets from Barcodes", systemImage: "barcode.viewfinder") }
+    }
+}
+
+private struct OnSetItems: View {
+    let model: ShootingModel
+    @ObservedObject var library: LibraryModel
+    @ObservedObject var onSet: OnSet
+    @ObservedObject var voice: VoiceControl
+
+    var body: some View {
+        Menu("On Set", systemImage: "eye") {
+            Button("Show On Set") { library.isOpen = false; onSet.isOpen = true }.keyboardShortcut("o", modifiers: [.command, .shift])
+            Divider()
+            Toggle("Watch the Set", isOn: $onSet.choices.watchesSet)
+            Button("Use Photo as Reference") { onSet.useShown() }.disabled(library.isOpen)
+            Divider()
+            Toggle("Look for Dust and Hair in New Photos", isOn: $onSet.choices.findsFlaws)
+            Button("Look for Flaws Now", action: onSet.findFlaws).keyboardShortcut("f", modifiers: [.command, .option]).disabled(library.isOpen)
+            Divider()
+            Toggle("Follow Everyone in Group Shots", isOn: $onSet.choices.followsGroups)
+            Divider()
+            Toggle("Voice Control", isOn: Binding(get: { voice.isOn }, set: { $0 ? voice.start() : voice.stop() }))
+                .keyboardShortcut("v", modifiers: [.command, .shift]).disabled(!VoiceControl.isAvailable)
+        }
     }
 }
 
@@ -332,6 +372,14 @@ struct ShortcutList: View {
                 row("Type a value for it", "Return")
                 row("Next set", "N")
                 row("Bring back a saved setup", "Option", "1", "to", "9")
+            }
+            Section("On Set") {
+                row("What is watched, and the microphone", "⇧⌘O")
+                row("Look for dust and hair now", "⌥⌘F")
+                row("Next or previous place, while looking", "Left", "Right")
+                row("It belongs there", "Delete")
+                row("Photo and reference, back and forth", "\\")
+                row("Voice control", "⇧⌘V")
             }
             Section("Looking at Photos") {
                 row("Next or previous photo", "Arrow keys")

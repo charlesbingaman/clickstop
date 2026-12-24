@@ -71,6 +71,8 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var isHolding = false
     /// Whether the list of sets is open.
     @Published var isChoosingSet = false
+    /// The photo that gets another background, in a copy for the client.
+    @Published var previewed: CullItem?
     @Published var showsCameraSettings = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
     @Published private var wanted: [CameraSetting: SettingValue] = [:]
@@ -107,6 +109,9 @@ final class ShootingModel: ObservableObject {
     let codes = CodeReader()
     let copies = SecondCopies()
     let space = DriveSpace()
+    /// Looks at each new photo and says what has changed on the set.
+    let onSet = OnSet()
+    let voice = VoiceControl()
     private let awake = Awake()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
@@ -209,6 +214,8 @@ final class ShootingModel: ObservableObject {
         focus.model = self
         client.model = self
         codes.model = self
+        onSet.model = self
+        voice.model = self
         copies.start(importer, shoots)
         series.onChange = { [weak self] in self?.stayAwake() }
         space.onLess = { [weak self] in self?.report(less: $0) }
@@ -216,6 +223,7 @@ final class ShootingModel: ObservableObject {
         lightroom.start()
         connectPhotos()
         loadPhotos()
+        library.lookQuietly()
         importer.onOpen = { [weak self] _ in self?.restLiveViewIfHidden() }
         importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onCopied = { [weak self] shoot in
@@ -743,13 +751,19 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// When the last photo came. Heavy work waits a while after it.
+    private var lastArrival = ContinuousClock.now - .seconds(60)
+
     private func show(_ url: URL, in place: Place, from camera: String?) async {
+        lastArrival = .now
         // A RAW and its JPEG can be in different folders, but belong to one set.
         let id = ShootFiles.setFolder(of: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent)
         let known = desk.items.first { $0.id == id }?.record
         let record = await Self.record(of: url, id: id, beside: known)
         desk.add(CullItem(record), at: 0)
         library.arrived(record)
+        // Between the photos of a focus stack the picture changes on purpose, and other cameras see the set from elsewhere.
+        if known == nil, camera == cameraName, !(series.isRunning && series.plan.shot == .stack) { onSet.arrived(CullItem(record)) }
         // The second half of a pair may arrive after the photo was marked.
         if !marks[id].isEmpty { sendMarks(of: [id]) }
         if camera == cameraName, let data = await Self.read(url), let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
@@ -768,9 +782,21 @@ final class ShootingModel: ObservableObject {
         }
         library.onOpen = { [weak self] in self?.restLiveViewIfHidden() }
         library.sendToLightroom = { [weak self] in self?.sendToLightroom($0) }
+        library.makePreview = { [weak self] in self?.previewed = $0 }
+        library.taste.onChange = { [weak self] in
+            guard let self else { return }
+            for desk in [desk, library.desk] { desk.taste = library.taste.isLearned ? library.taste.taste : nil }
+        }
+        library.describer.reasonToWait = { [weak self] in
+            guard let self, isConnected else { return nil }
+            if series.isRunning || isShooting || isHolding || ContinuousClock.now - lastArrival < .seconds(20) { return "Waiting while you shoot" }
+            return nil
+        }
+        library.describer.onDescribed = { [weak self] in self?.sendWords($1, of: $0) }
         marks.onProblem = { [weak self] in self?.problem = "The mark is not saved. \($0.localizedDescription)" }
         marks.onChange = { [weak self] photos in
             self?.sendMarks(of: photos)
+            if let self { library.taste.noticed(photos, on: [library.desk, desk], marks: marks) }
             self?.desk.count()
             self?.library.desk.count()
             self?.library.marksChanged()
@@ -779,6 +805,12 @@ final class ShootingModel: ObservableObject {
             guard let self else { return }
             (library.isOpen ? library.desk : desk).returnTo(photos, saying: text)
         }
+    }
+
+    /// Rough copies for the client stay with the shoot.
+    func previewFolder(of photo: URL) -> URL {
+        let shoot = library.shoot(of: photo)?.folder ?? shoot(of: photo)?.folder ?? photo.deletingLastPathComponent()
+        return shoot.appendingPathComponent(ShootFiles.previewFolder, isDirectory: true)
     }
 
     func toggleMarking(_ set: Int) { desk.toggleMarking(set) }
@@ -793,6 +825,30 @@ final class ShootingModel: ObservableObject {
         if !notes.isEmpty { lightroom.mark(notes) }
     }
 
+    /// Captions and keywords go to Lightroom by themselves only if the photographer wants that, and only for photos that went there too.
+    private func sendWords(_ words: PhotoDescription, of record: PhotoRecord) {
+        guard library.describer.choices.sends, shoot(of: record.id)?.sendsToLightroom == true else { return }
+        describe([record])
+    }
+
+    /// Sends what was seen in these photos to Lightroom Classic. The plug-in fills in only what is empty there.
+    /// - Returns: how many had something to send.
+    @discardableResult
+    func describe(_ records: [PhotoRecord]) -> Int {
+        var count = 0
+        for record in records {
+            guard let words = library.describer[record.id], !words.isEmpty else { continue }
+            do {
+                for file in record.files { try lightroom.describe(file, words) }
+                count += 1
+            } catch {
+                problem = "The caption was not sent to Lightroom. \(error.localizedDescription)"
+                break
+            }
+        }
+        return count
+    }
+
     /// Photos the photographer has chosen, from any shoot, with their marks.
     private func sendToLightroom(_ photos: [PhotoRecord]) {
         var notes: [URL: PhotoMarks] = [:]
@@ -804,6 +860,7 @@ final class ShootingModel: ObservableObject {
                     if !marks[photo.id].isEmpty { notes[file] = marks[photo.id] }
                 }
             }
+            if library.describer.choices.sends { describe(photos) }
         } catch {
             problem = "The photos were not sent to Lightroom. \(error.localizedDescription)"
         }
@@ -1335,6 +1392,8 @@ final class ShootingModel: ObservableObject {
         _ = try? await recorder.stop()
         client.stopSharing()
         cancelWork()
+        voice.stop()
+        library.describer.save()
         awake.keep(for: .nothing)
         marks.tidy()
         await library.copier.stop()

@@ -46,17 +46,18 @@ struct LibraryView: View {
                 VStack(spacing: 0) {
                     FilterBar(library: library, size: $size)
                     Divider()
+                    if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
                     photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
                 }
                 .background(Theme.ground)
                 .navigationTitle(library.title)
                 .navigationSubtitle(subtitle)
                 .toolbar { toolbar }
-                .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Name, lens, iso>800, is:pick")
+                .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
                 // The arrow keys go to the photos that were found.
                 .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
                 .inspector(isPresented: $showsInfo) {
-                    PhotoInfo(library: library, choice: choice, marks: model.marks).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+                    PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
                 }
             }
             .onAppear {
@@ -404,6 +405,33 @@ private struct FilterBar: View {
     }
 }
 
+/// Says that a search in plain words cannot find everything yet, and why.
+private struct MissingWords: View {
+    @ObservedObject var library: LibraryModel
+    @ObservedObject var describer: Describer
+
+    var body: some View {
+        if describer.left > 0 {
+            HStack(spacing: 10) {
+                if describer.state == .working { ProgressView().controlSize(.small) }
+                Text(words).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if describer.state != .working { Button("Describe Them Now", action: describer.startNow) }
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .frame(height: 36)
+            Divider()
+        }
+    }
+
+    private var words: String {
+        let left = describer.left == 1 ? "1 photo is" : "\(describer.left.formatted()) photos are"
+        if case .waiting(let reason) = describer.state { return "\(left) not described yet and may be missing here. \(reason)." }
+        return "\(left) not described yet and may be missing here."
+    }
+}
+
 // MARK: Grid
 
 private struct PhotoGrid: View, Equatable {
@@ -636,6 +664,7 @@ private struct PhotoItems: View {
         Button("Turn Right", systemImage: "rotate.right") { turn(by: 90) }
         Divider()
         Button("Send to Lightroom Classic", systemImage: "photo.stack") { run(.lightroom) }
+        Button("Make Client Preview…", systemImage: "person.and.background.dotted") { library.makePreview(item) }
         OpenWithMenu(records: (library.selection.contains(item.id) ? library.selectedItems : [item]).map(\.record))
         Button("Copy to Folder…", systemImage: "folder.badge.plus") {
             choose()
@@ -663,6 +692,8 @@ private struct PhotoInfo: View {
     @ObservedObject var library: LibraryModel
     @ObservedObject var choice: LibraryChoice
     @ObservedObject var marks: MarkBook
+    /// Sends captions and keywords to Lightroom, and says for how many photos there were some.
+    let describe: ([PhotoRecord]) -> Int
 
     @ViewState private var notes: CameraNotes?
 
@@ -708,6 +739,7 @@ private struct PhotoInfo: View {
                 if let size = record.pictureSize { LabeledContent("Dimensions", value: "\(Int(size.width)) × \(Int(size.height))") }
             }
             MarkPickers(marks: marks[item.id], change: library.mark)
+            if let shoot = library.shoot(of: item.id) { PhotoWords(describer: library.describer, record: record, shoot: shoot, send: describe).id(item.id) }
             ForEach(notes?.groups ?? []) { group in
                 Section(group.name) { ForEach(group.lines) { LabeledContent($0.name, value: $0.value).textSelection(.enabled) } }
             }
@@ -721,6 +753,62 @@ private struct PhotoInfo: View {
             let new = await CameraNotes.read(item)
             if !Task.isCancelled { notes = new }
         }
+    }
+}
+
+/// The caption and keywords of a photo. The Mac writes them, and they can be corrected here.
+private struct PhotoWords: View {
+    @ObservedObject var describer: Describer
+    let record: PhotoRecord
+    let shoot: ShootFolder
+    let send: ([PhotoRecord]) -> Int
+
+    @ViewState private var caption = ""
+    @ViewState private var keywords = ""
+    @ViewState private var isSent = false
+    /// As it was last read, to tell whether someone is writing.
+    @ViewState private var kept = ["", ""]
+
+    var body: some View {
+        let known = describer[record.id]
+        Section {
+            TextField("Caption", text: $caption, prompt: Text(known == nil ? "Not described yet" : "Caption"), axis: .vertical).lineLimit(2...6)
+            TextField("Keywords", text: $keywords, prompt: Text("Separated by commas"), axis: .vertical).lineLimit(1...6)
+            HStack {
+                Button(isSent ? "Sent" : "Send to Lightroom") {
+                    keep()
+                    isSent = send([record]) > 0
+                }
+                .disabled(isSent || (caption.isEmpty && keywords.isEmpty))
+                Spacer()
+                Button(known == nil ? "Describe Now" : "Describe Again") { describer.again(record, of: shoot) }
+            }
+        } header: {
+            Text("Description")
+        } footer: {
+            Text(known?.isEdited == true ? "Written by you." : "Written by this Mac, so read it before you use it.").formFooter()
+        }
+        .labelsHidden()
+        .onAppear(perform: read)
+        .onReceive(describer.changed.filter { [id = record.id] in $0.contains(id) }) { _ in if [caption, keywords] == kept { read() } }
+        .onSubmit(keep)
+        .onDisappear(perform: keep)
+    }
+
+    private func read() {
+        let known = describer[record.id]
+        caption = known?.caption ?? ""
+        keywords = known?.keywords.joined(separator: ", ") ?? ""
+        kept = [caption, keywords]
+        isSent = false
+    }
+
+    private func keep() {
+        // Nothing was written, and nothing should be: the Mac has not looked yet.
+        guard describer[record.id] != nil || !caption.isEmpty || !keywords.isEmpty else { return }
+        let words = keywords.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        describer.write(caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), keywords: words, for: record.id, of: shoot)
+        kept = [caption, keywords]
     }
 }
 

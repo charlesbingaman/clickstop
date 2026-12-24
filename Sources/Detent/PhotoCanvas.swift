@@ -58,6 +58,8 @@ struct PhotoCanvas: NSViewRepresentable {
     /// Everything else here counts in the photo as it is in its file.
     var turn = LiveTurn.none
     var focusAreas: [PhotoFacts.Area] = []
+    /// Places to look at, each in a ring.
+    var outlined: [PhotoFacts.Area] = []
     /// Lies on the photo and goes where it goes.
     var paint: Picture?
     var guides: PhotoGuides?
@@ -83,6 +85,7 @@ struct PhotoCanvas: NSViewRepresentable {
         view.onSwipe = onSwipe
         view.onDraw = onDraw
         view.show(picture, full, size, focusAreas, turn)
+        view.outline(outlined)
         view.show(sketch, pen)
         view.lay(paint, guides)
         view.watch(pointed)
@@ -98,6 +101,9 @@ final class PhotoCanvasView: NSView {
     private let photo = CALayer()
     private let focus = CAShapeLayer()
     private let focusEdge = CAShapeLayer()
+    /// Dark under light, so that the outline is seen on any photo.
+    private let outlines = [CAShapeLayer(), CAShapeLayer()]
+    private var outlined: [PhotoFacts.Area] = []
     private var picture: Picture?
     private var full: Picture?
     /// As it is in the file.
@@ -143,6 +149,11 @@ final class PhotoCanvasView: NSView {
         layer?.addSublayer(lines)
         layer?.addSublayer(focusEdge)
         layer?.addSublayer(focus)
+        for (line, look) in zip(outlines, [(NSColor.black.withAlphaComponent(0.55), 4.0), (NSColor.white, 2.0)]) {
+            line.fillColor = nil
+            (line.strokeColor, line.lineWidth) = (look.0.cgColor, look.1)
+            layer?.addSublayer(line)
+        }
         layer?.addSublayer(ink)
         layer?.addSublayer(wet)
         setAccessibilityElement(true)
@@ -187,6 +198,12 @@ final class PhotoCanvasView: NSView {
             if !isStroking { stroke = nil }
             quietly { dryInk(); wetInk() }
         }
+    }
+
+    fileprivate func outline(_ areas: [PhotoFacts.Area]) {
+        guard areas != outlined else { return }
+        outlined = areas
+        arrange()
     }
 
     private func dryInk() { ink.sublayers = sketch.lines.flatMap { $0.moved(turn.shown).layers(in: ink.bounds.size) } }
@@ -263,6 +280,16 @@ final class PhotoCanvasView: NSView {
             layer.path = path
             layer.contentsScale = scale
         }
+        let rings = CGMutablePath()
+        for area in outlined {
+            let area = turn.shown(CGRect(x: area.x, y: area.y, width: area.width, height: area.height))
+            // Around the place and never across it, and large enough to find on the whole photo.
+            let ring = CGRect(x: place.minX + area.minX * place.width, y: place.minY + area.minY * place.height, width: area.width * place.width, height: area.height * place.height)
+                .insetBy(dx: -8, dy: -8)
+            let wide = ring.insetBy(dx: min((ring.width - 28) / 2, 0), dy: min((ring.height - 28) / 2, 0))
+            rings.addRoundedRect(in: wide, cornerWidth: min(8, wide.width / 2), cornerHeight: min(8, wide.height / 2))
+        }
+        for line in outlines { (line.frame, line.path, line.contentsScale) = (bounds, rings, scale) }
     }
 
     // MARK: The color under the pointer

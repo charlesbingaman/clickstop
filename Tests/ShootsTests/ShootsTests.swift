@@ -433,6 +433,17 @@ struct MarkTests {
 }
 
 @Suite struct ReadinessTests {
+    @Test func passesCaptionsOn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inbox = LightroomInbox(folder: folder), photo = URL(fileURLWithPath: "/p/a.CR3")
+        try inbox.describe(photo, caption: "", keywords: [" "])
+        #expect(inbox.waiting == 0)
+        try inbox.describe(photo, caption: "A pear\non a table.", keywords: ["pear", "still life, fruit"])
+        let job = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        #expect(try String(contentsOf: job, encoding: .utf8) == "photo=/p/a.CR3\nwords=yes\ncaption=A pear on a table.\nkeywords=pear,still life  fruit\n")
+    }
+
     @Test func countsPhotosThatStillFit() {
         #expect(DriveRoom(name: "A", free: 900_000_000, photoSize: 50_000_000).photos == 0)
         #expect(DriveRoom(name: "A", free: 900_000_000, photoSize: 50_000_000).level == .almostFull)

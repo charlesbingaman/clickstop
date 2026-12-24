@@ -4,6 +4,15 @@ import Foundation
 public enum ShootFiles {
     static let extensions = ["cr3", "cr2", "jpg", "jpeg", "hif"]
 
+    /// Rough copies for the client are kept in this folder of the shoot, under the photo's name with this ending.
+    public static let previewFolder = "Client Previews"
+    public static let previewEnding = " preview"
+
+    /// Whether a file is such a copy, and not a photo of the shoot.
+    public static func isPreview(_ file: URL) -> Bool {
+        file.deletingLastPathComponent().lastPathComponent == previewFolder && file.deletingPathExtension().lastPathComponent.contains(previewEnding)
+    }
+
     /// The folder that holds both halves of a RAW and JPEG pair.
     public static func setFolder(of file: URL) -> URL {
         let folder = file.deletingLastPathComponent()

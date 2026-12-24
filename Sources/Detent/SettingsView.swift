@@ -38,7 +38,11 @@ struct SettingsView: View {
             }
             MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
             SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
-            tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
+            SuggestionsPane(model: model, library: model.library).tabItem { Label("Suggestions", systemImage: "sparkles") }.tag("Suggestions")
+            tab("Lightroom", "photo.stack") {
+                Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
+                Section { SendsWords(describer: model.library.describer) }
+            }
             tab("Camera", "camera") {
                 Section("Shutter Count") {
                     switch model.camera.shutterCount {

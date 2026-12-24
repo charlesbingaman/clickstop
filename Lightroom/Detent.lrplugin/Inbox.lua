@@ -1,5 +1,5 @@
 -- Adds the photos that Detent has saved to the open catalog, where they are.
--- Each .job file in the inbox names one photo with its shoot and set, or with its marks.
+-- Each .job file in the inbox names one photo with its shoot and set, with its marks, or with a caption and keywords.
 
 local LrApplication = import 'LrApplication'
 local LrDate = import 'LrDate'
@@ -141,6 +141,15 @@ local function mark(catalog, job)
 	end)
 end
 
+-- What the Mac saw in the photo. A caption that is already there was written by someone and stays.
+local function words(catalog, job)
+	local photo = catalog:findPhotoByPath(job.photo)
+	if not photo then return end
+	local caption = photo:getFormattedMetadata('caption')
+	if caption and caption ~= '' then job.caption = nil end
+	describe(catalog, photo, { caption = job.caption, keywords = job.keywords })
+end
+
 local function giveUp(path, reason)
 	LrFileUtils.createAllDirectories(failedFolder)
 	local target = failedFolder .. '/' .. LrPathUtils.leafName(path)
@@ -170,7 +179,7 @@ function Inbox.work(isStillMine)
 	for _, path in ipairs(jobs) do
 		if not isStillMine() then return end
 		local job = parse(read(path))
-		local action = job.shoot and job.set and add or job.rating and job.color and job.pick and mark
+		local action = job.shoot and job.set and add or job.rating and job.color and job.pick and mark or job.words and words
 		if not (job.photo and action) then
 			giveUp(path, 'The note could not be read.')
 		elseif LrFileUtils.exists(job.photo) then
