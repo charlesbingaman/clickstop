@@ -217,9 +217,12 @@ private struct ComparedPhoto: View {
             .overlay(alignment: .topLeading) {
                 HStack(spacing: 8) {
                     MarkBadge(marks: marks[item.id], hasGround: false)
-                    Text(([item.name] + desk.remarks(on: item.id).map(\.rawValue)).joined(separator: ", ")).lineLimit(1)
+                    // The number at the end of a name tells photos apart, so it is never what is cut.
+                    Text(item.name).truncationMode(.head).layoutPriority(1)
+                    let remarks = desk.remarks(on: item.id).map(\.rawValue).joined(separator: ", ")
+                    if !remarks.isEmpty { Text(remarks) }
                 }
-                .font(Theme.text(12))
+                .font(Theme.text(12)).lineLimit(1)
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(.regularMaterial, in: Capsule())
                 .padding(10)
