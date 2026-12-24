@@ -147,7 +147,7 @@ import Testing
         ], answer: answer)
         course.tell("a breath of \(breath) s, answer: \(answer.rawValue)")
         #expect(course.answers.contains { $0.words.contains("ISO 400") }, "Nothing is lost after a breath")
-        #expect(course.answers.allSatisfy(\.isDone))
+        #expect(course.answers.filter { !$0.isDone }.isEmpty)
         #expect(names(course.model, .aperture, .shutterSpeed) == ["f/8", "1/100"])
         #expect(names(course.model, .iso).first?.contains("800") == true)
     }
