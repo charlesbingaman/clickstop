@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 import Testing
 @testable import Shoots
 
@@ -55,6 +58,25 @@ struct ShootsTests {
         var plain = PhotoNumbers()
         try write(plain.place(for: "D.JPG", in: shoot(parts: [.shoot]), camera: ""))
         #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums", parts: [.shoot]), camera: "") == 2)
+    }
+
+    @Test func notesGoBesideTheRaw() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notes = PhotoNotes(creator: "A <B>", copyright: "© {year} A & B", caption: "{set} of {shoot}\n", keywords: "fruit, Pears,, pears ,wood")
+        #expect(notes.keywordList == ["fruit", "Pears", "wood"] && !notes.isEmpty && PhotoNotes(caption: "  ").isEmpty)
+        let folder = shoot().setFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #expect(try notes.write(beside: folder.appendingPathComponent("a.CR3"), in: shoot()))
+        let file = folder.appendingPathComponent("a.xmp"), text = try String(contentsOf: file, encoding: .utf8)
+        #expect(text.contains("<rdf:li>A &lt;B&gt;</rdf:li>") && text.contains("© 2026 A &amp; B</rdf:li>"))
+        #expect(text.contains("Pears of Winter still life</rdf:li>") && text.contains("<rdf:li>wood</rdf:li>"))
+        let parser = XMLParser(data: Data(text.utf8))
+        #expect(parser.parse())
+        // Never over a file that is there, and never for a JPEG.
+        try Data("mine".utf8).write(to: file)
+        #expect(try !notes.write(beside: folder.appendingPathComponent("a.CR3"), in: shoot()))
+        #expect(try !notes.write(beside: folder.appendingPathComponent("b.JPG"), in: shoot()))
+        #expect(try String(contentsOf: file, encoding: .utf8) == "mine")
     }
 
     @Test func stacksGetTheirOwnFolders() throws {

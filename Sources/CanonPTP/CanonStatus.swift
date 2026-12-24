@@ -26,6 +26,8 @@ extension CameraSession {
         if sensor != nil, operations.contains(CanonOperation.focus) { status.abilities.insert(.focusPoint) }
         if operations.contains(CanonOperation.moveFocus) { status.abilities.insert(.focusSteps) }
         if operations.contains(CanonOperation.startBulb) { status.abilities.insert(.bulb) }
+        if operations.contains(CanonOperation.movieModeOn) { status.abilities.insert(.movie) }
+        status.isRecording = state.values[.recording] == 4
         // Only EOS R bodies can be asked safely. Others give the count when they connect, or not at all.
         if info.model.contains("EOS R") { status.abilities.insert(.shutterCount) }
         translated = status

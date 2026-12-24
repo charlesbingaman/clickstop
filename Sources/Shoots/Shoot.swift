@@ -16,6 +16,8 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public var nameParts: [NamePart]
     public var separatesRaw: Bool
     public var sendsToLightroom: Bool
+    /// Written into every photo. Nil for a shoot from before there were any.
+    public var notes: PhotoNotes?
     /// Nil for a shoot from before the date was written with dots, whose folder stays where it is.
     private var dateStyle: String?
 
