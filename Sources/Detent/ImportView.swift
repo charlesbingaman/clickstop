@@ -83,10 +83,10 @@ struct ImportView: View {
             AssistantsMenu(settings: settings, desk: cull.desk)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
-            Button("Keep Only Picks") { importer.keepOnlyPicks(); stopCulling() }
+            Button { importer.keepOnlyPicks(); stopCulling() } label: { Text("Keep Only Picks").toolbarWords() }
                 .disabled(isCopying || cull.desk.tally.picked == 0)
                 .help("Leave out every photo that is not picked, and go back to name the shoots")
-            Button("Done", action: stopCulling)
+            Button(action: stopCulling) { Text("Done").toolbarWords() }
                 .buttonStyle(.borderedProminent)
                 .help("Back to the shoots. Rejected photos are left out (Esc)")
         }
@@ -100,7 +100,7 @@ struct ImportView: View {
         ToolbarItem(placement: .primaryAction) {
             if isCopying {
                 // The menu has the same shortcut, but can be a moment behind.
-                Button("Stop", action: importer.stop).keyboardShortcut(".").help("Stop here. The originals stay where they are (⌘.)")
+                Button(action: importer.stop) { Text("Stop").toolbarWords() }.keyboardShortcut(".").help("Stop here. The originals stay where they are (⌘.)")
             } else {
                 StartButton(importer: importer, isNaming: naming != nil)
             }
@@ -695,7 +695,7 @@ private struct StartButton: View {
     let isNaming: Bool
 
     var body: some View {
-        Button(label, action: importer.start)
+        Button(action: importer.start) { Text(label).toolbarWords() }
             .buttonStyle(.borderedProminent)
             // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
             .keyboardShortcut(isNaming ? nil : .defaultAction)
