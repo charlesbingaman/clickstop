@@ -124,6 +124,13 @@ final class VoiceControl: ObservableObject {
         guard #available(macOS 26, *) else { return state = .failed("Voice control needs macOS 26 or later.") }
         state = .starting
         (answer, count) = (nil, (0, 0, 0))
+        if ProcessInfo.processInfo.environment["LOOK_VOICE"] != nil {
+            state = .listening
+            talk = "Camera f/2.8 ISO 400 1/100 of a second"
+            answer = ("Aperture f/2.8, ISO 400, Shutter 1/100", true)
+            meter.show(0.6)
+            return
+        }
         run += 1
         let mine = run
         listening = Task {

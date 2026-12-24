@@ -120,7 +120,7 @@ enum SystemPlace: String {
 struct VoiceSection: View {
     @ObservedObject var voice: VoiceControl
 
-    @ViewState private var showsPhrases = false
+    @ViewState private var showsPhrases = ProcessInfo.processInfo.environment["LOOK_PHRASES"] != nil
 
     var body: some View {
         Section {

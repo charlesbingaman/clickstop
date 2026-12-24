@@ -288,6 +288,7 @@ struct OnSetPanel: View {
 
     var body: some View {
         Form {
+            VoiceSection(voice: voice)
             if onSet.isLooking || !onSet.notes.isEmpty { news }
             Section {
                 Toggle("Watch the set", isOn: $onSet.choices.watchesSet)
@@ -313,7 +314,6 @@ struct OnSetPanel: View {
                 Toggle("Follow everyone in group shots", isOn: $onSet.choices.followsGroups)
                 Picker("Tell me", selection: $onSet.choices.signal) { ForEach(OnSet.Choices.Signal.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             }
-            VoiceSection(voice: voice)
         }
         .formStyle(.grouped)
         .frame(width: 420)
