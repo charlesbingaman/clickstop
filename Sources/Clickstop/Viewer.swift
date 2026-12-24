@@ -228,7 +228,7 @@ struct Viewer: View {
         } else if model.isConnected {
             ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {
-            ConnectionHelp(model: model)
+            ConnectionHelp(model: model, help: settings.help)
         }
     }
 }

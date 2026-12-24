@@ -12,6 +12,7 @@ var targets: [Target] = [
     .target(name: "Shoots"),
     .target(name: "ClientPage"),
     .target(name: "Shortcuts"),
+    .target(name: "Manual", dependencies: ["Shortcuts"]),
     .target(name: "Ingest", dependencies: ["Cameras"]),
     .target(name: "Library", dependencies: ["Shoots"]),
     .target(name: "Assist", dependencies: ["Cameras", "Library", "Shoots"]),
@@ -22,6 +23,7 @@ var targets: [Target] = [
     .testTarget(name: "LooksTests", dependencies: ["Looks"]),
     .testTarget(name: "ClientPageTests", dependencies: ["ClientPage"]),
     .testTarget(name: "ShortcutsTests", dependencies: ["Shortcuts"]),
+    .testTarget(name: "ManualTests", dependencies: ["Manual", "Shortcuts"]),
     .testTarget(name: "ShootsTests", dependencies: ["Shoots"]),
     .testTarget(name: "LibraryTests", dependencies: ["Library", "Shoots"]),
     .testTarget(name: "AssistTests", dependencies: ["Assist", "Cameras", "Library", "Shoots"]),
@@ -35,11 +37,11 @@ products.append(.executable(name: "Clickstop", targets: ["Clickstop"]))
 targets.append(
     .executableTarget(
         name: "Clickstop",
-        dependencies: ["Cameras", "CanonPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts"],
+        dependencies: ["Cameras", "CanonPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
-targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "CameraSimulator", "Looks", "Shoots", "Shortcuts"],
+targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "CameraSimulator", "Looks", "Shoots", "Shortcuts", "Manual"],
                            swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 

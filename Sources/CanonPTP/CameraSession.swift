@@ -53,6 +53,11 @@ public actor CameraSession: RemoteCamera {
     private(set) var lastShot = ""
     /// The last report of the camera's displays as it came, for the timing report.
     private(set) var lastDisplay = Data()
+    /// The latest of these reports that differed from the one before, with the time since the camera was opened.
+    private(set) var displays: [(time: Duration, body: Data)] = []
+    private let start = ContinuousClock.now
+    /// The latest live view reply as it came, for the timing report.
+    private(set) var lastLiveView = Data()
     /// How long each part of `open()` took, for the timing report.
     private(set) var openSteps: [(name: String, duration: Duration)] = []
 
@@ -162,6 +167,7 @@ public actor CameraSession: RemoteCamera {
                 pendingObjects.append(object)
             }
         case .displayChanged(let body):
+            if body != lastDisplay { displays = displays.suffix(23) + [(ContinuousClock.now - start, body)] }
             lastDisplay = body
             readDisplay()
         case .shuttingDown:
@@ -267,6 +273,7 @@ public actor CameraSession: RemoteCamera {
         let reply = try await transport.send(CanonOperation.getLiveView, [0x0020_0000, 0, 0], payload: nil)
         switch reply.code {
         case PTPResponse.ok:
+            lastLiveView = reply.data
             let frame = LiveView.frame(in: reply.data, sensor: sensor)
             focusFrames = frame?.focus ?? []
             return frame

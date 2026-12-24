@@ -99,8 +99,7 @@ struct ShootingView: View {
         // In steps, so that it does not draw everything anew for each point.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
         .background(Theme.ground)
-        // The second is for quieter text. The Mac's own gray has too little contrast on a light tint.
-        .foregroundStyle(Theme.ink, Theme.soft)
+        .inked()
         .background(WindowFinder {
             input.window = $0
             if let window = $0 { client.close(with: window) }
@@ -109,7 +108,7 @@ struct ShootingView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
@@ -124,6 +123,7 @@ struct ShootingView: View {
             useUndo(undoManager)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
+            settings.help.openWindow = openWindow
             desk.follow(settings.choices.cull)
             listen()
         }
@@ -277,12 +277,14 @@ struct ShootingView: View {
             Viewer(model: model, settings: settings)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(PlaceFinder(place: viewerPlace))
+                .tourSpot(.picture)
             OnSetLine(onSet: model.onSet, voice: model.voice)
         }
     }
 
     private var photos: some View {
         PhotoStrip(model: model, desk: desk, settings: settings, shoots: shoots, isVertical: layout.controlsBelow, size: size(.photos))
+            .tourSpot(.strip)
             .frame(width: layout.controlsBelow ? size(.photos) : nil,
                    height: layout.controlsBelow ? nil : size(.photos))
     }
@@ -301,10 +303,12 @@ struct ShootingView: View {
                             active = setting
                         }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
+                        .tourSpot(.dials)
                     }
-                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize) }
+                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize).tourSpot(.tiles) }
                 }
                 ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), canCustomize: !showsPhotoColumn)
+                    .tourSpot(.shutter)
                     .frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)

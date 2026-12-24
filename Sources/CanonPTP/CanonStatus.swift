@@ -72,7 +72,13 @@ extension CameraSession {
         ["Connecting: " + openSteps.map { "\($0.name) \(Int($0.duration / .milliseconds(1))) ms" }.joined(separator: ", "),
          "Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")",
          "Display: version \(state.values[.displayVersion].map { String($0, radix: 16) } ?? "not given"), last report "
-             + (lastDisplay.isEmpty ? "none" : lastDisplay.map { String(format: "%02x", $0) }.joined(separator: " ")),
+             + (lastDisplay.isEmpty ? "none" : Self.hex(lastDisplay)),
+         "Displays: " + (displays.isEmpty ? "none" : displays.map { (time: Duration, body: Data) -> String in
+             String(format: "%.2f s ", time / .seconds(1)) + Self.hex(body.dropFirst(8))
+         }.joined(separator: ", ")),
+         "Live view: " + (lastLiveView.isEmpty ? "none" : LiveView.parts(of: lastLiveView).map { part in
+             "\(part.type) (\(part.body.count)) " + Self.hex(part.body.prefix(48))
+         }.joined(separator: ", ")),
          "Files: " + (announced.suffix(4).map { "\($0.fileName) \(String($0.handle, radix: 16))" }
              + repeats.suffix(4).map { "again \($0.fileName) \(String($0.handle, radix: 16))" }).joined(separator: ", "),
          "Codes: " + [CanonProperty.exposureMode, .shutterSpeed, .aperture, .iso, .shutterType, .autoLighting, .aspectRatio].map { property in
@@ -82,6 +88,8 @@ extension CameraSession {
          "Without a name: " + (nameless.isEmpty ? "none" : nameless.joined(separator: ", ")),
          "Model: \(info.model.isEmpty ? "not given" : info.model), \(info.operations.count) operations"]
     }
+
+    private static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined(separator: " ") }
 
     /// Values this camera has that are shown as a number, for the report.
     var nameless: [String] {
