@@ -1,0 +1,31 @@
+name: Full screen, seen once
+on:
+  push:
+    branches: [full-screen-check]
+permissions:
+  contents: write
+concurrency:
+  group: full-screen-check
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/make-app.sh
+      - name: Look
+        run: |
+          clang -dynamiclib -arch arm64 -fobjc-arc -framework AppKit check/probe.m -o probe.dylib
+          defaults write com.apple.dock autohide -bool true; killall Dock
+          check/look.sh black-midnight '{"appearance":"Black","tint":{"midnight":{}}}'
+          check/look.sh dark-plum '{"appearance":"Dark","tint":{"plum":{}},"strength":3}'
+          check/look.sh light-forest '{"appearance":"Light","tint":{"forest":{}},"strength":3}'
+          check/look.sh dark-graphite '{"appearance":"Dark","glass":"Clear"}'
+          grep PROBE shots/probe.txt || tail -40 shots/probe.txt
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir out && cp -R shots out/ && cd out && git init -q -b full-screen-pictures && git add -A
+          git -c user.name=look -c user.email=look@localhost commit -qm "Pictures, to be deleted"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" full-screen-pictures
