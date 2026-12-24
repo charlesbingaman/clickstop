@@ -256,6 +256,8 @@ struct ScopeCard: View {
     var isWhole = true
     var shrink: (() -> Void)?
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         let warnings = settings.warnings(isPhoto: isPhoto)
         let chart = ScopeChart(feed: chart, settings: settings, warnings: warnings, isMirrored: isMirrored, isWhole: isWhole)
@@ -278,7 +280,8 @@ struct ScopeCard: View {
                     HStack(spacing: 6) {
                         Picker("View", selection: $settings.choices.scopes.kind) {
                             ForEach(ScopeKind.allCases, id: \.self) { kind in
-                                Image(systemName: kind.symbol).accessibilityLabel(kind.rawValue).help(kind.rawValue).tag(kind)
+                                // The control does not hand the look on to its symbols, so they get the color itself.
+                                Image(systemName: kind.symbol).foregroundStyle(looked[.ink]).accessibilityLabel(kind.rawValue).help(kind.rawValue).tag(kind)
                             }
                         }
                         .pickerStyle(.segmented).labelsHidden()

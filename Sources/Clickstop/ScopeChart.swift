@@ -205,12 +205,21 @@ struct ScopeDrawing {
         return Array(zip(scopes.points, reading.patches)).map { ($0.0, $0.1) }
     }
 
-    private func mark(_ point: MeterPoint, at place: CGPoint, _ context: GraphicsContext) {
+    /// Rings close to each other have their letters on different sides.
+    private func mark(_ spots: [(point: MeterPoint, place: CGPoint)], _ context: GraphicsContext) {
+        for (index, spot) in spots.enumerated() {
+            let near = spots[..<index].filter { hypot($0.place.x - spot.place.x, $0.place.y - spot.place.y) < 16 }
+            mark(spot.point, at: spot.place, side: near.count, context)
+        }
+    }
+
+    private func mark(_ point: MeterPoint, at place: CGPoint, side: Int = 0, _ context: GraphicsContext) {
+        let isLeft = side == 1 || side == 3, isLow = side == 1 || side == 2
         let ring = Path(ellipseIn: CGRect(x: place.x - 4, y: place.y - 4, width: 8, height: 8))
         context.stroke(ring, with: .color(.black.opacity(0.7)), lineWidth: 3.5)
         context.stroke(ring, with: .color(.white), lineWidth: 1.5)
         for (shift, color) in [(CGFloat(0.8), Color.black.opacity(0.8)), (0, .white)] {
-            write(point.letter, color, 10, .bold, at: CGPoint(x: place.x + 7 + shift, y: place.y - 6 + shift), .leading, context)
+            write(point.letter, color, 10, .bold, at: CGPoint(x: place.x + (isLeft ? -7 : 7) + shift, y: place.y + (isLow ? 6 : -6) + shift), isLeft ? .trailing : .leading, context)
         }
     }
 
@@ -313,11 +322,12 @@ struct ScopeDrawing {
         }
         // Where a point is in the part that is measured.
         let area = reading?.wish.area ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-        for (point, patch) in points where area.contains(point.place) {
-            let across = (point.x - area.minX) / area.width, x = isMirrored ? 1 - across : across
-            for (part, level) in zip(parts, isParade ? [patch.red, patch.green, patch.blue] : [patch.level]) {
-                mark(point, at: CGPoint(x: part.minX + part.width * x, y: height(level)), context)
-            }
+        let inside = points.filter { area.contains($0.point.place) }
+        for (index, part) in parts.enumerated() {
+            mark(inside.map { point, patch in
+                let across = (point.x - area.minX) / area.width, level = isParade ? [patch.red, patch.green, patch.blue][index] : patch.level
+                return (point, CGPoint(x: part.minX + part.width * (isMirrored ? 1 - across : across), y: height(level)))
+            }, context)
         }
     }
 
@@ -357,12 +367,10 @@ struct ScopeDrawing {
             }
             write(target.name, color, 10, .bold, at: edge(direction, 1 - 9 / Double(max(radius, 10))), .center, context)
         }
-        for (point, patch) in points {
-            var spot = VectorMarks.place(patch, zoom: scopes.zoom)
-            let far = hypot(spot.x, spot.y)
-            if far > 1 { spot = CGPoint(x: spot.x / far, y: spot.y / far) }
-            mark(point, at: place(spot), context)
-        }
+        mark(points.map { point, patch in
+            let spot = VectorMarks.place(patch, zoom: scopes.zoom), far = max(hypot(spot.x, spot.y), 1)
+            return (point, place(CGPoint(x: spot.x / far, y: spot.y / far)))
+        }, context)
     }
 
     // MARK: Zones
