@@ -195,15 +195,6 @@ private struct ProminentInToolbar: ViewModifier {
     }
 }
 
-/// The toolbar in the color that `Tones` gives it, or what is around a photo could not be the same in every look.
-struct MatchedToolbar: ViewModifier {
-    @Environment(\.looked) private var looked
-
-    func body(content: Content) -> some View {
-        content.toolbarBackground(looked[.bar], for: .windowToolbar).toolbarBackground(.visible, for: .windowToolbar)
-    }
-}
-
 /// Glass shapes that are drawn together, which is faster and lets them flow into each other.
 struct GlassGroup<Content: View>: View {
     var spacing: CGFloat = 8

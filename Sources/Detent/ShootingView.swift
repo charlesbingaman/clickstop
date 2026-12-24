@@ -116,7 +116,7 @@ struct ShootingView: View {
             // Outside the view that has this color already, and without it the headings are dim.
             OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
-        .modifier(MatchedToolbar())
+        .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
         .sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: desk.loader, folder: model.previewFolder(of: $0.id)) }
@@ -201,15 +201,16 @@ struct ShootingView: View {
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
+        MarkItem()
         ToolbarItem(id: "shoot", placement: .navigation) {
-            Button("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
+            LeadingButton("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
                 .help("Change the set or start a new shoot (N)")
                 .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
         .customizationBehavior(.disabled)
-        // At the same place in the library, so nothing can go before them.
+        // At the same places in the library, so nothing can go before them.
         ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.

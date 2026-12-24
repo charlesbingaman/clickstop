@@ -26,7 +26,8 @@ struct AppMenus: Commands {
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
     @AppStorage("gridSize", store: Storage.defaults) private var gridSize = 190.0
-    @AppStorage("showsLibrarySidebar", store: Storage.defaults) private var showsSidebar = true
+    @AppStorage(SidebarPlace.library.shows, store: Storage.defaults) private var showsShoots = true
+    @AppStorage(SidebarPlace.marks.shows, store: Storage.defaults) private var showsMarkSets = true
     @Environment(\.openWindow) private var openWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
@@ -91,13 +92,14 @@ struct AppMenus: Commands {
             .disabled(hasSheet || (library.isOpen && library.isCulling))
         }
         CommandGroup(replacing: .sidebar) {
-            // The library has a sidebar of its own. The marking editor's is the system's.
-            let isInLibrary = library.isOpen && !library.isCulling && !importer.isOpen && settings.editedMarkSet == nil
-            Button(isInLibrary && !showsSidebar ? "Show Sidebar" : "Hide Sidebar", systemImage: "sidebar.left") {
-                if isInLibrary { showsSidebar.toggle() } else { NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil) }
+            // The main window shows the first of these that is open: the import, the marking editor or the library.
+            let isInEditor = !importer.isOpen && settings.editedMarkSet != nil
+            let isInLibrary = !importer.isOpen && !isInEditor && library.isOpen && !library.isCulling
+            Button((isInEditor ? showsMarkSets : showsShoots) || !(isInEditor || isInLibrary) ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left") {
+                if isInEditor { showsMarkSets.toggle() } else { showsShoots.toggle() }
             }
             .keyboardShortcut("s", modifiers: [.command, .control])
-            .disabled(!isInLibrary && settings.editedMarkSet == nil)
+            .disabled(!isInEditor && !isInLibrary)
         }
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
