@@ -106,8 +106,9 @@ These" leaves out everything without stars. Close-ups and suggestions need a car
 
 ## Library and culling
 
-Cmd-2 opens the library: every shoot in the photo folder, newest first, plus any folder or drive
-you add. It reads photos where they are and never moves, renames or deletes one. Search by name,
+Cmd-2 opens the library: every photo in the photo folder, newest first, by day and by shoot inside
+each day, plus any folder or drive you add. A shoot that goes past midnight stays under the day it is
+named after. It reads photos where they are and never moves, renames or deletes one. Search by name,
 camera, lens or exposure (`iso>800 is:pick`, `lens:50 -camera:r6`), filter by flag, stars, color, set,
 camera or lens, and save a search in the sidebar.
 
@@ -116,7 +117,8 @@ one at full size at once. Home and End go to the first and the last.
 Photos taken in one go are grouped: Up and Down jump from group to group,
 K keeps the photo on screen and rejects the rest of its group, and C puts them side by side with one
 shared zoom. The zoom stays on the same spot from photo to photo. Every mark can be undone, and
-rejecting only marks.
+rejecting only marks. A photo stays on screen when you mark it, so it can get stars and a color; turn on
+Settings > Marking > Auto-advance on rating to see the next one at once.
 
 Detent can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
 on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
@@ -136,9 +138,10 @@ in the shoot.
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
 the live view. H shows the histogram for brightness and each color, and the color under the pointer in RGB, HSB
 and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
-they start. Shift-G lays the overlay set and the crop of the live view over the photo, and I shows what the camera
+they start. Shift-G lays the grid lines and the crop of the live view over the photo, and I shows what the camera
 wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
-RAW, and say so: the RAW often holds more. Nothing is measured while they are off.
+RAW, and say so: the RAW often holds more. Nothing is measured while they are off. While shooting, the histogram and
+the notes stand in place of the dials for as long as a photo is open. The cross closes them, and H or I brings them back.
 
 R then L and R then R, or Command-L and Command-R, rotate a photo on this Mac's screens, and "Open With" hands it
 to another app. Rotating never changes the file, so copies and the client's web page show it as it was taken.
@@ -178,16 +181,17 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
   the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
 - **Night Mode** (Option-Cmd-N) darkens and reddens the display, for work in the dark. The Mac's own colors come back
   when Detent quits.
-- **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
-  shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
-  of overlays can be saved.
+- **Grid lines** (G): the button at the top right turns them on, and the arrow below it changes the design: thirds,
+  golden ratio, spirals, diagonals, grids, safe areas, frames, or your own lines at any angle. Colors, thickness and
+  opacity are yours, sets can be saved, and crops of any shape, a layout or an earlier photo can lie over the live
+  view too (Option-Cmd-I).
 - **Movies**: Camera > Record Movie records onto the card, and Detent copies the movie afterwards. Photos go first, and
   a movie over 4 GB stays on the card. Camera > Record Live View makes a movie of what the live view shows.
 - **Zoom** (Z) magnifies 5 and then 10 times. Depth of field preview (/) closes the lens to the aperture of the photo.
 - **Several cameras**: a second camera on USB is connected beside the first, and photos of all of them go into the
   shoot. The camera button in the toolbar and Option-Cmd-C change the one on screen. One press can fire them all,
   a moment apart. Series, bursts and movies use the camera on screen.
-- **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and how files are kept at once.
+- **Setups** (Option-1 to 9) bring back camera settings, grid lines, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.
 - **Rotated live view** (R then L, R then R): for a camera that is upright or hangs over a table.

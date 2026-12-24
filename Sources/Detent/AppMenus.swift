@@ -104,10 +104,12 @@ struct AppMenus: Commands {
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }
         item(.rotateLeft, "Rotate Left", "rotate.left")
         item(.rotateRight, "Rotate Right", "rotate.right")
-        Picker("Overlay Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
+        Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: shown.current != nil) }
+        item(.nextGrid, "Next Grid Design")
+        Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
         }
-        Menu("Add Overlay") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
+        Menu("Add Grid Lines") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
         item(.ownLines, settings.isEditingLines ? "Finish Editing Lines" : "Edit Your Own Lines")
         CropPicker(settings: settings)
         item(.clientDisplay, client.isDisplaying ? "Hide Client Display" : "Show Client Display", "rectangle.on.rectangle")
@@ -118,7 +120,7 @@ struct AppMenus: Commands {
         } else if library.isOpen {
             item(.inspector, showsInfo ? "Hide Photo Info" : "Show Photo Info", "info.circle")
         } else {
-            item(.inspector, settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", "sidebar.right")
+            item(.inspector, settings.showsInspector ? "Hide Grid Line Inspector" : "Show Grid Line Inspector", "sidebar.right")
         }
         Divider()
     }

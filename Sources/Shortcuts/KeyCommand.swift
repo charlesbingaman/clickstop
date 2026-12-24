@@ -52,7 +52,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     case takePhoto, takeWithoutFocus, series, focusBeforeShot, recordMovie, recordLiveView, nextCamera, allCameras
     // Live view
     case switchView, newestPhoto, liveView, assistants, zoom, focusControls, focusNearer, focusFarther, focusMuchNearer, focusMuchFarther
-    case histogram, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, pictureOverlay, mirror, ownLines, depth
+    case histogram, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, nextGrid, pictureOverlay, mirror, ownLines, depth
     case rotateLeft, rotateRight
     // Camera settings
     case shutterSpeed, aperture, iso, compensation, kelvin, valueUp, valueDown, typeValue, resetValue, resetExposure
@@ -164,7 +164,8 @@ extension KeyCommand {
         row(.focusFarther, "Focus farther", .live, at: [.live], ["."], menu: true),
         row(.focusMuchNearer, "Focus nearer in large steps", .live, at: [.live], ["⇧,"]),
         row(.focusMuchFarther, "Focus farther in large steps", .live, at: [.live], ["⇧."]),
-        row(.overlays, "Overlays", .live, .photos, at: KeyPlace.large.union([.live]), only: [("G", KeyPlace.shooting), ("⇧G", KeyPlace.large)]),
+        row(.overlays, "Grid lines", .live, .photos, at: KeyPlace.large.union([.live]), only: [("G", KeyPlace.shooting), ("⇧G", KeyPlace.judging)]),
+        row(.nextGrid, "Next grid design", .live, .photos, at: KeyPlace.large.union([.live]), only: [("⇧G", KeyPlace.shooting)], menu: true),
         row(.pictureOverlay, "Picture over the live view", .live, at: [.live], ["O"], menu: true),
         row(.mirror, "Mirror", .live, at: [.live], ["V"], menu: true),
         row(.ownLines, "Your own lines", .live, at: [.live], ["L"], menu: true),

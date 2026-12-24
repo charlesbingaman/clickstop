@@ -1,3 +1,4 @@
+import AppKit
 import LiveTools
 import Shortcuts
 import SwiftUI
@@ -24,7 +25,7 @@ extension ScreenSettings {
         [tool("False Color", .falseColor, "swatchpalette", \.tools.falseColor),
          tool("Highlights", .highlights, "square.lefthalf.filled", \.tools.highlights),
          tool("Shadows", .shadows, "square.righthalf.filled", \.tools.shadows),
-         tool("Tones", .histogram, "chart.bar.fill", \.showsHistogram),
+         tool("Histogram", .histogram, "chart.bar.fill", \.showsHistogram),
          tool("Mono", .mono, "circle.lefthalf.filled", \.tools.mono)]
     }
 
@@ -32,7 +33,7 @@ extension ScreenSettings {
         [tool("Peaking", .peaking, "scope", \.tools.peaking),
          tool("Picture", .pictureOverlay, "square.on.square", \.showsLastPhoto),
          tool("Mirror", .mirror, "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
-         tool("Overlays", .overlays, "grid", \.showsGuides),
+         tool("Grid Lines", .overlays, "grid", \.showsGuides),
          tool("Focus Areas", .focusAreas, "viewfinder.rectangular", \.showsFocus),
          tool("Focus Before Shot", .focusBeforeShot, "camera.metering.center.weighted", \.usesAutofocus)]
     }
@@ -51,30 +52,126 @@ extension ShootingModel {
     }
 }
 
-/// The tools used most, always in reach of a finger.
+/// The tools used most, always in reach of a finger. The histogram and the grid lines are second and third here and on an open photo.
 struct ToolRail: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
 
     var body: some View {
         VStack(spacing: 2) {
-            ForEach([model.zoomTool, settings.framingTools[3], settings.exposureTools[0], settings.exposureTools[4]]) { tool in
-                Button(action: tool.toggle) {
-                    Image(systemName: tool.symbol)
-                        .font(.system(size: 17, weight: .medium))
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(tool.isOn ? Theme.ground : Theme.ink)
-                        .background(tool.isOn ? Theme.ink : .clear, in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .tip(tool.name, tool.command, in: .live)
-                .accessibilityLabel(tool.name)
-                .accessibilityAddTraits(tool.isOn ? .isSelected : [])
-            }
+            button(model.zoomTool)
+            button(settings.exposureTools[3])
+            GridRailButton(settings: settings, isPhoto: false)
+            button(settings.exposureTools[0])
+            button(settings.exposureTools[4])
         }
         .padding(4)
         .floatingGlass(in: Capsule(), isInteractive: true)
+    }
+
+    private func button(_ tool: ShootingTool) -> some View {
+        BarButton(name: tool.name, symbol: tool.symbol, command: tool.command, isOn: tool.isOn, action: tool.toggle)
+    }
+}
+
+/// Turns the grid lines on and off, and below it is a way to another design.
+struct GridRailButton: View {
+    @ObservedObject var settings: ScreenSettings
+    /// On a photo that has been taken, or on the live view.
+    let isPhoto: Bool
+    @ViewState private var isChoosing = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BarButton(name: "Grid Lines", symbol: "grid", command: .overlays, isOn: isPhoto ? settings.choices.cull.showsGuides : settings.choices.showsGuides) {
+                if isPhoto { settings.choices.cull.showsGuides.toggle() } else { settings.choices.showsGuides.toggle() }
+            }
+            Button { isChoosing = true } label: {
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 44, height: 24).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .tip("Choose other grid lines. The next design", .nextGrid)
+            .accessibilityLabel("Choose other grid lines")
+            .popover(isPresented: $isChoosing, arrowEdge: .leading) { GridPanel(settings: settings, isPhoto: isPhoto) { isChoosing = false } }
+        }
+        .contextMenu { GridItems(settings: settings, isPhoto: isPhoto) }
+    }
+}
+
+/// Every design as a small picture. One click changes it.
+private struct GridPanel: View {
+    @ObservedObject var settings: ScreenSettings
+    let isPhoto: Bool
+    let close: () -> Void
+
+    var body: some View {
+        let isOn = isPhoto ? settings.choices.cull.showsGuides : settings.choices.showsGuides
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Grid Lines").font(.headline)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(108), spacing: 10), count: 3), spacing: 12) {
+                ForEach(Overlay.Kind.allCases, id: \.self) { kind in design(kind, isOn && settings.choices.overlaySet.shown.contains(kind)) }
+            }
+            if settings.choices.overlaySets.count > 1 {
+                Picker("Set", selection: $settings.choices.overlayIndex) {
+                    ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
+                }
+                .fixedSize()
+            }
+            HStack {
+                Text("Shift-click shows several at once.").font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+                Button("Customize…") { settings.showsInspector = true; close() }.tip("Colors, thickness, sets and crops", .inspector)
+            }
+        }
+        .padding(16)
+        .frame(width: 376)
+    }
+
+    private func design(_ kind: Overlay.Kind, _ isShown: Bool) -> some View {
+        // Lines of one's own are placed on the live view.
+        let isEmpty = kind == .lines && settings.choices.lines.isEmpty
+        return Button {
+            settings.showGrid(kind, adds: NSEvent.modifierFlags.contains(.shift), isPhoto: isPhoto)
+            if isEmpty { close() }
+        } label: {
+            VStack(spacing: 5) {
+                ZStack {
+                    Theme.photoGround
+                    if isEmpty { Image(systemName: "plus").font(.system(size: 17)) } else { OverlayDrawing(overlays: [sample(kind)]) }
+                }
+                .frame(width: 108, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.control))
+                .overlay { if isShown { RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 3) } }
+                Text(kind.rawValue).font(Theme.text(12, isShown ? .semibold : .regular)).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dimmed(isEmpty && isPhoto)
+        .accessibilityLabel(kind.rawValue)
+        .accessibilityAddTraits(isShown ? .isSelected : [])
+    }
+
+    /// In the colors it has in this set.
+    private func sample(_ kind: Overlay.Kind) -> Overlay {
+        var sample = settings.choices.overlaySet.overlays.first { $0.kind == kind } ?? Overlay(kind)
+        (sample.isOn, sample.opacity) = (true, 1)
+        return sample
+    }
+}
+
+/// The same as a menu.
+struct GridItems: View {
+    @ObservedObject var settings: ScreenSettings
+    let isPhoto: Bool
+
+    var body: some View {
+        let isOn = isPhoto ? settings.choices.cull.showsGuides : settings.choices.showsGuides
+        let shown = settings.choices.overlaySet.shown
+        ForEach(Overlay.Kind.allCases, id: \.self) { kind in
+            Toggle(kind.rawValue, isOn: Binding(get: { isOn && shown.contains(kind) }, set: { _ in settings.showGrid(kind, isPhoto: isPhoto) }))
+                .disabled(isPhoto && kind == .lines && settings.choices.lines.isEmpty)
+        }
     }
 }
 
@@ -90,7 +187,7 @@ struct ToolTray: View {
             Section("Exposure") { grid(settings.exposureTools) }
             Section("Focus and Framing") { grid([model.zoomTool] + settings.framingTools + [model.depthTool].compactMap { $0 }) }
             Section("Live View") {
-                Picker("Overlay set", selection: overlaySet) {
+                Picker("Grid line set", selection: overlaySet) {
                     ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
                 }
                 CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly)
@@ -114,7 +211,7 @@ struct ToolTray: View {
         .frame(width: 460)
     }
 
-    /// Nothing is chosen while overlays are off.
+    /// Nothing is chosen while grid lines are off.
     private var overlaySet: Binding<Int?> {
         Binding(get: { settings.choices.showsGuides ? settings.choices.overlayIndex : nil }, set: { new in
             guard let new else { return }

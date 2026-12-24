@@ -157,19 +157,40 @@ extension Color {
 
 // MARK: Choosing
 
+private extension ScreenChoices {
+    mutating func turnOnGrid(_ isPhoto: Bool) { if isPhoto { cull.showsGuides = true } else { showsGuides = true } }
+}
+
 extension ScreenSettings {
     func chooseCrop(_ ratio: FrameRatio?) { change("Change Crop") { $0.overlaySet.crop.ratio = ratio } }
 
     func addOverlay(_ kind: Overlay.Kind) {
-        change("Add Overlay") {
+        change("Add Grid Lines") {
             $0.overlaySet.overlays.append(Overlay(kind))
             $0.showsGuides = true
         }
         if kind == .lines { editLines() }
     }
 
+    /// - Parameter isPhoto: whether it is wanted on a photo or on the live view, which are switched on apart from each other.
+    func showGrid(_ kind: Overlay.Kind, adds: Bool = false, isPhoto: Bool) {
+        if kind == .lines, choices.lines.isEmpty { return isPhoto ? () : editLines() }
+        change("Change Grid Lines") {
+            $0.overlaySet.show(kind, adds: adds)
+            $0.turnOnGrid(isPhoto)
+        }
+    }
+
+    func showNextGrid(isPhoto: Bool) {
+        change("Change Grid Lines") {
+            // The first press brings back what was there.
+            if isPhoto ? $0.cull.showsGuides : $0.showsGuides { $0.overlaySet.showNext() }
+            $0.turnOnGrid(isPhoto)
+        }
+    }
+
     func addSet() {
-        change("Add Overlay Set") {
+        change("Add Grid Line Set") {
             let name = "Set \($0.overlaySets.count + 1)"
             $0.overlaySets.append($0.overlaySet.copy(named: name))
             $0.overlayIndex = $0.overlaySets.count - 1
@@ -178,7 +199,7 @@ extension ScreenSettings {
 
     func removeSet() {
         guard choices.overlaySets.count > 1 else { return }
-        change("Delete Overlay Set") {
+        change("Delete Grid Line Set") {
             $0.overlaySets.remove(at: $0.overlayIndex)
             $0.overlayIndex = max(0, $0.overlayIndex - 1)
         }
@@ -253,17 +274,17 @@ struct OverlayInspector: View {
                     .help("Rename, duplicate or delete this set")
                 }
             }
-            .alert("Rename Overlay Set", isPresented: $isRenaming) {
+            .alert("Rename Grid Line Set", isPresented: $isRenaming) {
                 TextField("Name", text: $name)
                 Button("Rename") {
                     let new = name.trimmingCharacters(in: .whitespaces)
-                    if !new.isEmpty { settings.change("Rename Overlay Set") { $0.overlaySet.name = new } }
+                    if !new.isEmpty { settings.change("Rename Grid Line Set") { $0.overlaySet.name = new } }
                 }
                 .keyboardShortcut(.defaultAction)
                 Button("Cancel", role: .cancel) {}
             }
         } header: {
-            Text("Overlays")
+            Text("Grid Lines")
         }
     }
 
@@ -273,13 +294,13 @@ struct OverlayInspector: View {
                 OverlayRow(settings: settings, overlay: Binding(
                     get: { settings.choices.overlaySet.overlays.first { $0.id == overlay.id } ?? overlay },
                     set: { new in
-                        settings.change("Change Overlay") { choices in
+                        settings.change("Change Grid Lines") { choices in
                             guard let index = choices.overlaySet.overlays.firstIndex(where: { $0.id == overlay.id }) else { return }
                             choices.overlaySet.overlays[index] = new
                         }
                     }), canEditLines: model.hasFrame)
             }
-            Menu("Add Overlay", systemImage: "plus") {
+            Menu("Add Grid Lines", systemImage: "plus") {
                 ForEach(Overlay.Kind.allCases, id: \.self) { kind in
                     Button(kind.rawValue) { settings.addOverlay(kind) }
                         // One set of own lines is edited at a time.
@@ -430,7 +451,7 @@ private struct OverlayRow: View {
             Toggle("Dashed", isOn: $overlay.isDashed)
             Button("Remove", role: .destructive) {
                 let id = overlay.id
-                settings.change("Remove Overlay") { $0.overlaySet.overlays.removeAll { $0.id == id } }
+                settings.change("Remove Grid Lines") { $0.overlaySet.overlays.removeAll { $0.id == id } }
             }
         } label: {
             Toggle(overlay.title, isOn: $overlay.isOn)

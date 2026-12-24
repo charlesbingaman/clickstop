@@ -28,7 +28,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            CullColumn(desk: desk, settings: settings, flaws: model.onSet.flaws)
+            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width) }
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
@@ -66,6 +66,8 @@ struct CullView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             CloseUpsButton(settings: settings)
+            HistogramButton(settings: settings)
+            GridLinesButton(settings: settings)
             AssistantsMenu(settings: settings, desk: desk)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
@@ -98,16 +100,44 @@ struct CloseUpsButton: View {
     }
 }
 
+/// These two are used all the time, so they are not only in the menu beside them.
+struct HistogramButton: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        let isOn = settings.choices.cull.showsTones
+        Button(isOn ? "Hide Histogram" : "Show Histogram", systemImage: isOn ? "chart.bar.fill" : "chart.bar") { settings.choices.cull.showsTones.toggle() }
+            .tip("Histogram, and the color under the pointer", .histogram, in: .culling)
+    }
+}
+
+struct GridLinesButton: View {
+    @ObservedObject var settings: ScreenSettings
+    @Environment(\.keys) private var keys
+
+    var body: some View {
+        let isOn = settings.choices.cull.showsGuides
+        Menu {
+            GridItems(settings: settings, isPhoto: true)
+        } label: {
+            Label(isOn ? "Hide Grid Lines" : "Show Grid Lines", systemImage: isOn ? "grid.circle.fill" : "grid.circle")
+        } primaryAction: {
+            settings.choices.cull.showsGuides.toggle()
+        }
+        .help(keys.tip("Grid lines on the photo", .overlays, in: .culling) + ". The arrow lists other designs.")
+    }
+}
+
 /// In the toolbar, under the name and the symbol that the live view's assistants have.
 struct AssistantsMenu: View {
     @ObservedObject var settings: ScreenSettings
     let desk: PhotoDesk
     @Environment(\.keys) private var keys
 
-    /// "Histogram (H), highlights (E), shadows (J), overlays (⇧G) and photo info (I)"
+    /// "Histogram (H), highlights (E), shadows (J), grid lines (⇧G) and photo info (I)"
     private var tip: String {
         [keys.tip("Histogram", .histogram, in: .culling), keys.tip("highlights", .highlights, in: .culling), keys.tip("shadows", .shadows, in: .culling),
-         keys.tip("overlays", .overlays, in: .culling)].joined(separator: ", ") + " and " + keys.tip("photo info", .photoInfo, in: .culling)
+         keys.tip("grid lines", .overlays, in: .culling)].joined(separator: ", ") + " and " + keys.tip("photo info", .photoInfo, in: .culling)
     }
 
     var body: some View {
@@ -125,7 +155,12 @@ struct CullOptions: View {
     private func words(_ title: String) -> String { isMenu ? title : title.prefix(1) + title.dropFirst().lowercased() }
 
     var body: some View {
-        Toggle(words("Go to the Next Photo After Marking"), isOn: $settings.choices.cull.movesOn)
+        Toggle(isOn: $settings.choices.cull.movesOn) {
+            Text(words("Auto-Advance on Rating"))
+            // Menus would show it as a second line.
+            if !isMenu { Text("Shows the next photo after a flag, stars or a color") }
+        }
+        .help("Shows the next photo after a flag, stars or a color")
         Picker(words("Group Photos Taken Within"), selection: $settings.choices.cull.pause) {
             ForEach(PhotoGroups.pauses, id: \.self) { Text(CullChoices.title(ofPause: $0)).tag($0) }
         }

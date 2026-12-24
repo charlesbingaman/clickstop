@@ -70,6 +70,7 @@ struct AppActions {
         case .shadows: return assist(\.tools.shadows)
         case .focusAreas: return assist(\.showsFocus)
         case .overlays: return assist(\.showsGuides)
+        case .nextGrid: return when(!isGrid) { settings.showNextGrid(isPhoto: isLarge) }
         case .falseColor: return flip(\.tools.falseColor)
         case .mono: return flip(\.tools.mono)
         case .peaking: return flip(\.tools.peaking)
@@ -266,6 +267,7 @@ extension PhotoDesk {
         case .photoInfo: toggle(\.showsDetails)
         case .focusAreas: toggle(\.showsFocusPoints)
         case .overlays: toggle(\.showsGuides)
+        case .nextGrid: settings.showNextGrid(isPhoto: true)
         default: return false
         }
         return true

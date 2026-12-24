@@ -51,22 +51,7 @@ struct PhotoStage: View {
         }
         .overlay(alignment: .topTrailing) {
             // Beside the live view there is no bar that could hold them.
-            if place == .shooting, desk.current != nil, !desk.isDrawing {
-                VStack(spacing: 10) {
-                    if !desk.isComparing {
-                        BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing)
-                            .floatingGlass(in: Circle(), isInteractive: true)
-                    }
-                    Menu { PhotoAssistants(settings: settings, desk: desk) } label: {
-                        Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).contentShape(Circle())
-                    }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                    .floatingGlass(in: Circle(), isInteractive: true)
-                    .help("Histogram, warnings, overlays and photo info")
-                    .accessibilityLabel("Assistants for the photo")
-                }
-                .padding(16)
-            }
+            if place == .shooting, desk.current != nil, !desk.isDrawing { PhotoRail(settings: settings, desk: desk).padding(16) }
         }
         .task(id: wish) { await desk.meter.follow(wish) }
         .overlay(alignment: .bottom) {
@@ -125,7 +110,7 @@ private struct StagePhoto: View {
 }
 
 extension ScreenChoices {
-    /// The overlays of the live view, for photos that have been taken.
+    /// The grid lines of the live view, for photos that have been taken.
     var photoGuides: PhotoGuides? { cull.showsGuides ? PhotoGuides(overlays: overlaySet.overlays, crop: overlaySet.crop) : nil }
 }
 
@@ -371,14 +356,19 @@ private struct CullBar: View {
 // MARK: Close-ups
 
 /// Beside the photo, because nothing may lie over it: how it is exposed, its faces, and what the camera wrote.
-struct CullColumn: View {
+/// While shooting it takes the place of the dials.
+struct PhotoColumn: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
     /// Finding faces takes too long for photos on a cable, and beside the live view F is false color.
     var hasCloseUps = true
     /// Nil for photos that are still on a card.
     var flaws: FlawFinder?
+    /// Along the bottom of the window, where the dials can be too.
+    var isRow = false
+    @Environment(\.keys) private var keys
 
+    /// Where nothing else decides it.
     static let width: CGFloat = 320
 
     static func isShown(_ cull: CullChoices, hasCloseUps: Bool = true) -> Bool {
@@ -388,34 +378,71 @@ struct CullColumn: View {
     private static let fade: CGFloat = 28
     private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.panelCorner) }
 
+    private var cull: CullChoices { settings.choices.cull }
+
     var body: some View {
-        let cull = settings.choices.cull, showsCloseUps = hasCloseUps && cull.showsCloseUps
-        if Self.isShown(cull, hasCloseUps: hasCloseUps) {
-            VStack(spacing: Theme.gap) {
-                if let item = desk.current {
-                    if cull.showsTones { TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item).background(Theme.panel, in: Self.shape) }
-                    if showsCloseUps || cull.showsDetails {
-                        ScrollView {
-                            VStack(spacing: 16) {
-                                if showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
-                                if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape) }
+        if let item = desk.current {
+            if isRow {
+                HStack(alignment: .top, spacing: Theme.gap) {
+                    if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
+                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape) }
+                    close
+                }
+            } else {
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("Photo").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        close
+                    }
+                    .padding(.leading, 12)
+                    VStack(spacing: Theme.gap) {
+                        if cull.showsTones { tones(item) }
+                        if (hasCloseUps && cull.showsCloseUps) || cull.showsDetails {
+                            scroller {
+                                VStack(spacing: 16) {
+                                    if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
+                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape) }
+                                }
                             }
-                            .padding(.bottom, Self.fade)
                         }
-                        .scrollIndicators(.never)
-                        // What goes on below fades out, so that one can tell.
-                        .mask {
-                            VStack(spacing: 0) {
-                                Color.black
-                                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
-                            }
-                        }
+                        Spacer(minLength: 0)
                     }
                 }
-                Spacer(minLength: 0)
             }
-            .frame(width: Self.width)
         }
+    }
+
+    private func tones(_ item: CullItem) -> some View {
+        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isLow: isRow).background(Theme.panel, in: Self.shape)
+    }
+
+    /// What goes on below fades out, so that one can tell.
+    private func scroller<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView { content().padding(.bottom, Self.fade) }
+            .scrollIndicators(.never)
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                }
+            }
+    }
+
+    /// "Close. H or I brings it back."
+    private var closeTip: String {
+        let back = [KeyCommand.histogram, .photoInfo].compactMap { keys.shortcut(for: $0, in: desk.isOnCard ? .card : .photo)?.title }
+        return back.isEmpty ? "Close" : "Close. \(back.joined(separator: " or ")) brings it back."
+    }
+
+    private var close: some View {
+        Button { settings.choices.cull.showsColumn = false } label: {
+            Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
+                .frame(width: 32, height: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(closeTip)
+        .accessibilityLabel("Close the column beside the photo")
     }
 }
 
