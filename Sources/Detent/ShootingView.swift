@@ -384,6 +384,8 @@ private struct ModePicker: View {
             }
             .pickerStyle(.segmented)
             .controlSize(.large)
+            // The toolbar's capsule is only as wide as its content, and rounder than the chosen mode.
+            .padding(.horizontal, 4)
             .help("Shooting mode. Press 1 to \(modes.count).")
         }
     }

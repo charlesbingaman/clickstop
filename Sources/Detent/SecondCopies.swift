@@ -27,6 +27,7 @@ final class SecondCopies: ObservableObject {
     private var shoots: ShootBook?
     private var copying: Task<Void, Never>?
     private var watches: Set<AnyCancellable> = []
+    @Published private var wasAway = false
 
     var isOn: Bool { importer?.secondRoot != nil }
     var isAway: Bool { importer?.isSecondDriveMissing == true }
@@ -52,8 +53,18 @@ final class SecondCopies: ObservableObject {
                 }
             }.store(in: &watches)
         }
+        // Nothing tells when a folder is back, as on a network drive.
+        Timer.publish(every: 3, tolerance: 1, on: .main, in: .common).autoconnect().sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.lookForFolder() }
+        }.store(in: &watches)
         look()
         work()
+    }
+
+    private func lookForFolder() {
+        guard isOn, isAway != wasAway else { return }
+        wasAway = isAway
+        look()
     }
 
     func add(_ url: URL, of shoot: Shoot?) {
