@@ -27,20 +27,20 @@ var targets: [Target] = [
 // The app needs SwiftUI and ImageCaptureCore. The camera protocol does not,
 // so it also builds and tests on Linux.
 #if os(macOS)
-products.append(.executable(name: "Detent", targets: ["Detent"]))
+products.append(.executable(name: "Clickstop", targets: ["Clickstop"]))
 targets.append(
     .executableTarget(
-        name: "Detent",
+        name: "Clickstop",
         dependencies: ["Cameras", "CanonPTP", "CameraSimulator", "LiveTools", "Shoots", "Ingest", "Library", "ClientPage", "Assist"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
-targets.append(.testTarget(name: "DetentTests", dependencies: ["Detent", "CanonPTP", "CameraSimulator", "Shoots"],
+targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "CameraSimulator", "Shoots"],
                            swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 
 let package = Package(
-    name: "Detent",
+    name: "Clickstop",
     platforms: [.macOS(.v14)],
     products: products,
     targets: targets

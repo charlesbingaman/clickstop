@@ -248,7 +248,7 @@ struct MarkEditor: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.prompt = "Import"
-        panel.message = "Choose a marking button that was exported from Detent."
+        panel.message = "Choose a marking button that was exported from Clickstop."
         guard panel.runModal() == .OK, let file = panel.url else { return }
         do {
             var new = try JSONDecoder().decode(MarkSet.self, from: Data(contentsOf: file))
@@ -258,7 +258,7 @@ struct MarkEditor: View {
             for place in new.buttons.indices { if let symbol = new.buttons[place].symbol, !exists(symbol) { new.buttons[place].symbol = nil } }
             insert(new)
         } catch {
-            problem = ("The Marking Button Could Not Be Imported", "\(file.lastPathComponent) was not exported from Detent.")
+            problem = ("The Marking Button Could Not Be Imported", "\(file.lastPathComponent) was not exported from Clickstop.")
         }
     }
 

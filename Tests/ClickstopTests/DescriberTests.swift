@@ -2,7 +2,7 @@ import Foundation
 import Library
 import Shoots
 import Testing
-@testable import Detent
+@testable import Clickstop
 
 /// Captions written by hand are work that nobody wants to do twice.
 @MainActor @Suite struct DescriberTests {

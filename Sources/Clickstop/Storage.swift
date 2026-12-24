@@ -10,19 +10,19 @@ enum Storage {
     /// `swift test` runs parts of the app in a process of its own, which must not open the marks of the app that is in use.
     private static let isTest = arguments.contains { $0.contains(".xctest") }
     private static let demo = FileManager.default.temporaryDirectory
-        .appendingPathComponent(isTest ? "Detent tests \(ProcessInfo.processInfo.processIdentifier)" : "Detent demo", isDirectory: true)
+        .appendingPathComponent(isTest ? "Clickstop tests \(ProcessInfo.processInfo.processIdentifier)" : "Clickstop demo", isDirectory: true)
 
     static let isTryout = arguments.contains("--demo") || library != nil
-    static let folder = isTryout || isTest ? demo : place(.applicationSupportDirectory, "Detent")
+    static let folder = isTryout || isTest ? demo : place(.applicationSupportDirectory, "Clickstop")
     /// May be deleted at any time.
-    static let caches = isTryout || isTest ? demo : place(.cachesDirectory, "Detent")
+    static let caches = isTryout || isTest ? demo : place(.cachesDirectory, "Clickstop")
     static let defaults = isTryout ? UserDefaults(suiteName: "app.opentether.tryout") ?? .standard : .standard
     /// Holds the shoots.
     static let photos: URL = {
         if isTryout || isTest { return library ?? demo.appendingPathComponent("Photos", isDirectory: true) }
         // The app's first name. Photos that are already there stay together with new ones.
         let older = place(.picturesDirectory, "OpenTether")
-        return FileManager.default.fileExists(atPath: older.path) ? older : place(.picturesDirectory, "Detent")
+        return FileManager.default.fileExists(atPath: older.path) ? older : place(.picturesDirectory, "Clickstop")
     }()
 
     static func place(_ directory: FileManager.SearchPathDirectory, _ name: String) -> URL {

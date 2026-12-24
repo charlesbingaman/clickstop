@@ -15,8 +15,8 @@ final class LightroomLink: ObservableObject {
     private static let lightroomID = "com.adobe.LightroomClassicCC7"
     private static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     /// Lightroom Classic looks here for plug-ins when it opens.
-    private static let plugin = support.appendingPathComponent("Adobe/Lightroom/Modules/Detent.lrplugin", isDirectory: true)
-    private static var bundledPlugin: URL? { Bundle.main.url(forResource: "Detent", withExtension: "lrplugin") }
+    private static let plugin = support.appendingPathComponent("Adobe/Lightroom/Modules/Clickstop.lrplugin", isDirectory: true)
+    private static var bundledPlugin: URL? { Bundle.main.url(forResource: "Clickstop", withExtension: "lrplugin") }
 
     @Published private(set) var state = State.notInstalled
     @Published private(set) var waiting = 0

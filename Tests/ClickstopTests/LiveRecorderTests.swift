@@ -1,7 +1,7 @@
 import AVFoundation
 import AppKit
 import Testing
-@testable import Detent
+@testable import Clickstop
 
 @MainActor struct LiveRecorderTests {
     /// The first picture comes some time after the button is pressed. The movie must not start with an empty moment.

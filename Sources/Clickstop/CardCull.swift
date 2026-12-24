@@ -11,7 +11,7 @@ import SwiftUI
 @MainActor
 final class CardCull: ObservableObject {
     /// These marks last until the app quits, apart from those of photos on the Mac.
-    let marks = MarkBook(file: FileManager.default.temporaryDirectory.appendingPathComponent("Detent card marks \(UUID().uuidString).json"))
+    let marks = MarkBook(file: FileManager.default.temporaryDirectory.appendingPathComponent("Clickstop card marks \(UUID().uuidString).json"))
     let desk: PhotoDesk
     @Published private(set) var isOpen = false
 

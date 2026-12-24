@@ -9,7 +9,7 @@ import tempfile
 
 from lupa.lua51 import LuaRuntime
 
-PLUGIN = pathlib.Path(__file__).parent.parent / "Detent.lrplugin"
+PLUGIN = pathlib.Path(__file__).parent.parent / "Clickstop.lrplugin"
 
 STAND_IN = """
 local home, plugin, fs = ...
@@ -105,7 +105,7 @@ class Files:
 
 
 home = pathlib.Path(tempfile.mkdtemp())
-inbox = home / "Library/Application Support/Detent/Lightroom"
+inbox = home / "Library/Application Support/Clickstop/Lightroom"
 inbox.mkdir(parents=True)
 lua = LuaRuntime(unpack_returned_tuples=True)
 plugin = lua.execute(STAND_IN, str(home), str(PLUGIN), Files)

@@ -5,7 +5,7 @@ import SwiftUI
 /// the type picks the property wrapper, so Apple's Command Line Tools are enough.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-/// The Detent look in one place: black first and one blue. Structure and behavior follow Apple's
+/// The Clickstop look in one place: black first and one blue. Structure and behavior follow Apple's
 /// Human Interface Guidelines, so controls are the system's own. The brand is in the color,
 /// the dials and the few large words.
 /// https://claude.ai/artifact/1X5Rg2gJdkb56zvCfsqhEw

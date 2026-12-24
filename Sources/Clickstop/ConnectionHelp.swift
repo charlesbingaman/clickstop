@@ -85,7 +85,7 @@ final class ConnectionWatch: ObservableObject {
         var names: [String] = []
         for app in NSWorkspace.shared.runningApplications where app != own {
             let isCopy = own.bundleIdentifier != nil && app.bundleIdentifier == own.bundleIdentifier
-            guard let name = isCopy ? "the other copy of Detent" : app.localizedName, isCopy || CameraSearch.holds(camera: name) else { continue }
+            guard let name = isCopy ? "the other copy of Clickstop" : app.localizedName, isCopy || CameraSearch.holds(camera: name) else { continue }
             if !names.contains(name) { names.append(name) }
         }
         return names
@@ -106,7 +106,7 @@ struct ConnectionHelp: View {
     }
 
     private var text: String {
-        if case .blocked = watch.search { "The Mac sees the camera, but Detent cannot get through to it." } else { model.status }
+        if case .blocked = watch.search { "The Mac sees the camera, but Clickstop cannot get through to it." } else { model.status }
     }
 
     var body: some View {

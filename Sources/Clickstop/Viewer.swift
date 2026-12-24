@@ -83,7 +83,7 @@ struct Viewer: View {
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
                 if model.isFinishing {
-                    strip("Saving the Last Photos", "Detent quits as soon as they are on the Mac.", "square.and.arrow.down", Theme.ink)
+                    strip("Saving the Last Photos", "Clickstop quits as soon as they are on the Mac.", "square.and.arrow.down", Theme.ink)
                 } else if !model.isConnected, !model.isSwitchingCamera, model.lastFrame != nil, desk.current == nil {
                     strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
                 } else if model.collecting > 0 {
