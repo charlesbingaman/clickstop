@@ -6,7 +6,7 @@ enum PageLockHTML {
     #entry[hidden] { display: none; }
     #entry form { width: min(340px, 100%); display: grid; gap: 14px; }
     #entry h1 { font-size: 26px; line-height: 1.2; font-weight: 650; margin: 0; }
-    #entry p { margin: 0; color: #a9b0b9; }
+    #entry p { margin: 0; color: #a9b0b9; text-wrap: balance; }
     #entry p[role=alert] { color: #ffb340; min-height: 1.4em; }
     #entry input { width: 100%; height: 64px; border: 1px solid #7a828d; border-radius: 14px; background: #1d2025; color: inherit; font: 600 32px/1 -apple-system, system-ui, sans-serif;
       font-variant-numeric: tabular-nums; letter-spacing: .14em; text-align: center; -webkit-user-select: text; user-select: text; }

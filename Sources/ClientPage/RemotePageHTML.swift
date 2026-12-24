@@ -46,7 +46,7 @@ enum RemotePageHTML {
     #settings { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
     #settings button { min-width: 0; min-height: 58px; border-radius: 13px; background: var(--panel); padding: 6px 2px; }
     #settings [aria-pressed=true] { background: var(--raised); }
-    #settings small { display: block; color: var(--soft); font-size: 11.5px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #settings small { display: block; color: var(--soft); font-size: min(11.5px, 3vw); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #settings [aria-pressed=true] small { color: var(--ink); }
     #settings b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
     #settings i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #6d8dff; margin-right: 5px; vertical-align: 2px; }
@@ -97,6 +97,7 @@ enum RemotePageHTML {
       #dials { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .dial { height: 124px; } .now { font-size: 34px; bottom: 12px; }
       .title { display: block; position: absolute; left: 14px; bottom: 14px; color: var(--soft); font-size: 14px; pointer-events: none; }
+      .auto { height: 36px; right: 10px; bottom: 10px; } .auto::after { content: ''; position: absolute; inset: -8px; }
       #settings, #last { display: none; }
       #bar { grid-template-columns: auto minmax(0, 1fr) auto; } #shutter { width: 92px; height: 92px; justify-self: center; } #side { display: contents; }
       #more { order: -1; } #side button { min-width: 84px; }
@@ -110,8 +111,8 @@ enum RemotePageHTML {
     @media (min-width: 700px) and (min-height: 640px) and (min-aspect-ratio: 1/1) {
       #app { grid-template-columns: minmax(0, 1fr) clamp(330px, 31vw, 420px); grid-template-rows: auto minmax(0, 1fr) auto; }
       header { grid-column: 2; grid-row: 1; padding-top: max(16px, env(safe-area-inset-top)); } #view { grid-row: 1 / 3; } #strip { grid-row: 3; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); background: #000; }
-      #controls { grid-column: 2; grid-row: 2 / 4; align-content: space-between; overflow: auto; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right)); }
-      #dials { grid-template-columns: 1fr; gap: 10px; } .dial { height: clamp(92px, 13.5vh, 132px); }
+      #controls { grid-column: 2; grid-row: 2 / 4; grid-template-rows: minmax(0, 1fr) auto; overflow: auto; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right)); }
+      #dials { grid-template-columns: 1fr; grid-auto-rows: minmax(84px, 132px); gap: 10px; } .dial { height: auto; }
       .now { font-size: 30px; bottom: 11px; } .title { left: 12px; bottom: 12px; font-size: 12.5px; }
     }
     \#(PageLockHTML.style)
@@ -212,18 +213,20 @@ enum RemotePageHTML {
         c.strokeStyle = '#4a515c'; c.lineWidth = 3; c.beginPath(); c.arc(w / 2, cy, r, Math.PI, 2 * Math.PI); c.stroke();
         c.font = '600 14px -apple-system, system-ui, Roboto, sans-serif'; c.textAlign = 'center';
         // On a low dial the names keep clear of the value as well.
-        const clear = h < 120 ? 56 : 0, stops = new Set(setting.stops), edge = w / 2 - (setting.canBeAuto ? 74 : 30);
+        const clear = h < 100 ? 56 : 0, stops = new Set(setting.stops), edge = w / 2 - (setting.canBeAuto && !fixed ? 74 : 30);
         // Beside the Auto button, and on a tablet beside the name of the dial.
-        const right = fixed && setting.canBeAuto ? edge : Infinity, left = fixed ? name.offsetWidth + 18 - w / 2 : -Infinity;
+        const right = setting.canBeAuto ? w / 2 - 74 : Infinity, left = fixed ? name.offsetWidth + 18 - w / 2 : -Infinity;
         let end = -Infinity;
         setting.choices.forEach((value, i) => {
           const angle = (i - at) * STEP / r; if (Math.abs(angle) > .8) return;
           const isStop = stops.has(i), fade = 1 - Math.abs(angle) / .85, isNow = Math.abs(i - at) < .5;
           c.save(); c.translate(w / 2, cy); c.rotate(angle); c.globalAlpha = Math.max(fade, .15);
-          c.fillStyle = isStop ? '#f4f5f6' : '#8b939e'; c.fillRect(-1.25, -r + 8, 2.5, isStop ? 16 : 9);
           const middle = Math.sin(angle) * (r - 42), half = c.measureText(value).width / 2 + 5;
+          // Above the button and the name of the dial there is room, beside them only between the two.
+          const isFree = (depth, half) => cy - Math.cos(angle) * (r - depth) < h - (fixed ? 50 : 60) || (middle - half > left && middle + half < right);
+          if (isFree(isStop ? 24 : 17, 0)) { c.fillStyle = isStop ? '#f4f5f6' : '#8b939e'; c.fillRect(-1.25, -r + 8, 2.5, isStop ? 16 : 9); }
           // Names that would touch each other or the Auto button stay away.
-          if (isStop && !isNow && Math.abs(middle) < edge && middle - half > Math.max(end, left) && middle + half < right && Math.abs(middle) > half + clear) { c.fillStyle = '#c9ced5'; c.fillText(value, 0, -r + 42); end = middle + half; }
+          if (isStop && !isNow && Math.abs(middle) < edge && middle - half > end && isFree(48, half) && Math.abs(middle) > half + clear) { c.fillStyle = '#c9ced5'; c.fillText(value, 0, -r + 42); end = middle + half; }
           c.restore();
         });
         c.fillStyle = '#1a50ff'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(w / 2, 12, 6, 0, 7); c.fill(); c.stroke();

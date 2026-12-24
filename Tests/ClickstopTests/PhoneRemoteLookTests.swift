@@ -41,8 +41,8 @@ import WebKit
         let settings = WKWebViewConfiguration()
         settings.websiteDataStore = .nonPersistent()
         settings.preferences.inactiveSchedulingPolicy = .none
-        // The page rests while nobody can see it.
-        settings.userContentController.addUserScript(WKUserScript(source: "Object.defineProperty(document, 'hidden', { get: () => false })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // The page rests while nobody can see it, and WebKit draws no movement then.
+        settings.userContentController.addUserScript(WKUserScript(source: "Object.defineProperty(document, 'hidden', { get: () => false }); requestAnimationFrame = next => setTimeout(() => next(performance.now()), 16)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(origin: .zero, size: size), configuration: settings)
         view.customUserAgent = agent
         return view
@@ -82,8 +82,13 @@ import WebKit
         try await until("the Mac knows") { page.guests.isIn.map(\.name) == ["iPhone"] && page.guests.invitation == nil }
         try await draw(window, "window-one-in")
         _ = try await phone.evaluateJavaScript("window.n = 0; new MutationObserver(() => window.n++).observe(document.getElementById('live'), { attributes: true, attributeFilter: ['src'] }); 0")
+        let first = model.phone.frame()?.number ?? 0
         try await Task.sleep(for: .seconds(4))
-        print("Live pictures a second in WebKit: \(((try await phone.evaluateJavaScript("window.n")) as? Double ?? 0) / 4)")
+        print("Live pictures a second: \(((try await phone.evaluateJavaScript("window.n")) as? Double ?? 0) / 4) in WebKit, \(Double((model.phone.frame()?.number ?? 0) - first) / 4) on the Mac")
+        let opening = try await phone.evaluateJavaScript("""
+            (() => { const key = nacl.randomBytes(32), big = Noise.seal(key, 1, new Uint8Array(300000)), open = n => { const from = performance.now(); for (let i = 0; i < n; i++) Noise.open(key, 1, big); return (performance.now() - from) / n; }; open(20); return open(40); })()
+            """)
+        print("Opening a live picture of 300 KB in WebKit: \(opening ?? "") ms")
         let before = await camera.exposures.count
         _ = try await phone.evaluateJavaScript("document.getElementById('shutter').click()")
         try await until("a photo") { await camera.exposures.count == before + 1 }

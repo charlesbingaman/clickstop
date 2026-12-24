@@ -39,7 +39,7 @@ final class PageShare: ObservableObject {
         let page = LockedPage(server, isOneTime: isOneTime)
         self.page = page
         self.isOneTime = isOneTime
-        Task {
+        Task { [weak self] in
             await page.watch { [weak self] guests in
                 Task { @MainActor in if let self, self.page === page { self.guests = guests } }
             }
@@ -229,15 +229,18 @@ struct PageShareRows: View {
         Toggle(title, isOn: Binding(get: { page.isOn }, set: { $0 ? share() : page.stop() }))
         if page.address != nil {
             ForEach(page.guests.isIn) { guest in
-                LabeledContent {
-                    Button("Remove") { page.remove(guest) }.accessibilityLabel("Remove \(guest.name)")
-                } label: {
+                HStack {
                     Label {
-                        Text(guest.name)
-                        Text("Connected since \(guest.since.formatted(date: .omitted, time: .shortened))")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(guest.name)
+                            Text("Connected since \(guest.since.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(.secondary)
+                        }
                     } icon: {
                         Image(systemName: PageGuest.symbol(for: guest.name))
                     }
+                    .accessibilityElement(children: .combine)
+                    Spacer()
+                    Button("Remove") { page.remove(guest) }.accessibilityLabel("Remove \(guest.name)")
                 }
             }
             if let invitation = page.guests.invitation, let link = page.link {
