@@ -220,6 +220,12 @@ struct ShootingView: View {
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
+        if BarSize.isInTitle {
+            ToolbarItem(id: "t1", placement: .primaryAction) { TitleTool(tool: settings.histogramTool(isPhoto: desk.current != nil)) }
+            ToolbarItem(id: "t2", placement: .primaryAction) { TitleTool(tool: settings.gridTool(isPhoto: desk.current != nil)) }
+            ToolbarItem(id: "t3", placement: .primaryAction) { TitleTool(tool: settings.infoTool(isPhoto: desk.current != nil)) }
+            ToolbarItem(id: "t4", placement: .primaryAction) { TitleAssistants(settings: settings) { ToolTray(model: model, settings: settings) {} } }
+        }
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {

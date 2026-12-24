@@ -15,7 +15,7 @@ start() { # <width> <height> <look> <screen> <arguments...>
 }
 size() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to set {position, size} of window 1 to {{40, 40}, {$1, $2}}" || true; sleep 1.5; }
 stop() { kill "$app"; sleep 1; kill -9 "$app" 2> /dev/null; true; }
-shot() { screencapture -x -t png /tmp/s.png; sips -s format jpeg -s formatOptions 82 /tmp/s.png --out "$out/$1.jpg" > /dev/null; kill -0 "$app" 2> /dev/null || echo "GONE at $1" >> "$out/errors.txt"; }
+shot() { screencapture -x -o -t png -l "$(/tmp/window $app)" /tmp/w.png 2> /dev/null && sips -s format jpeg -s formatOptions 82 /tmp/w.png --out "$out/w-$1.jpg" > /dev/null; screencapture -x -t png /tmp/s.png; sips -s format jpeg -s formatOptions 82 /tmp/s.png --out "$out/$1.jpg" > /dev/null; kill -0 "$app" 2> /dev/null || echo "GONE at $1" >> "$out/errors.txt"; }
 key() { osascript -e "tell application \"System Events\" to keystroke \"$1\"${2:+ using $2}" || true; sleep "${3:-1.2}"; }
 code() { osascript -e "tell application \"System Events\" to key code $1${2:+ using $2}" || true; sleep "${3:-1.2}"; }
 
@@ -41,6 +41,11 @@ card() {
     start 1512 945 "$light" '{"showsExposure":true}' --demo-vertical
     shot upright-1; key f; shot upright-2-falsecolor; key f; size 1100 720; shot upright-3-small; size 1512 945
     code 49 "" 3; code 48 "" 2; shot upright-4-photo; code 48
-    key I "shift down, command down" 5; key v "" 4; shot card-1; key t; shot card-2-assistants; stop
+    key i "{shift down, command down}" 5; key v "" 4; shot card-1; key t; shot card-2-assistants; stop
+}
+title() {
+    start 1512 945 "$midnight" '{}' --title-bar
+    shot title-1-live; code 49 "" 3; code 48 "" 2; shot title-2-photo; code 48; size 1100 720; shot title-3-small; size 1512 945
+    key 2 "command down" 4; code 124; code 36 "" 4; shot title-4-cull; code 124 "" 2; shot title-5-cull; code 124 "" 2; shot title-6-cull; stop
 }
 for scene in "$@"; do "$scene"; done

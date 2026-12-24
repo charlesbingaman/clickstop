@@ -67,6 +67,12 @@ struct CullView: View {
             LeadingButton("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            if BarSize.isInTitle {
+                TitleTool(tool: settings.histogramTool(isPhoto: true))
+                TitleTool(tool: settings.gridTool(isPhoto: true))
+                TitleTool(tool: settings.infoTool(isPhoto: true))
+                TitleAssistants(settings: settings) { Text("") }
+            }
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
