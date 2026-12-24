@@ -260,6 +260,8 @@ struct ShootMenu: View {
                             .textFieldStyle(.roundedBorder)
                     }
                     .padding(.top, 8)
+                    // Otherwise the group cuts off the lower edge of the last field.
+                    .padding(.bottom, 2)
                 }
                 .help("Copyright, caption and keywords for the next photos")
                 Divider()
