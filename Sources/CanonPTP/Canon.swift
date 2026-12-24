@@ -171,6 +171,18 @@ public enum LiveView {
         return jpeg.map { LiveFrame(jpeg: $0, focus: focus) }
     }
 
+    /// Everything in a live view reply apart from the picture. Most of it is not understood yet.
+    static func parts(of data: Data) -> [(type: UInt32, body: Data)] {
+        let reader = ByteReader(data)
+        var offset = 0, parts: [(type: UInt32, body: Data)] = []
+        while let length = reader.u32(offset), let type = reader.u32(offset + 4), length >= 8,
+              let body = reader.bytes(offset + 8, Int(length) - 8) {
+            if ![1, 9, 11].contains(type) { parts.append((type, Data(body))) }
+            offset += Int(length)
+        }
+        return parts
+    }
+
     /// A count, then for each frame its state, its kind, and its left, top, width and height.
     private static func frames(_ reader: ByteReader, _ sensor: CGSize) -> [FocusFrame] {
         let count = min(Int(reader.u32(0) ?? 0), (reader.count - 4) / 24)
