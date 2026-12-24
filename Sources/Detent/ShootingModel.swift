@@ -101,6 +101,7 @@ final class ShootingModel: ObservableObject {
     let neutral = NeutralPicker()
     let client = ClientReview()
     let codes = CodeReader()
+    let copies = SecondCopies()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
@@ -154,6 +155,7 @@ final class ShootingModel: ObservableObject {
         focus.model = self
         client.model = self
         codes.model = self
+        copies.start(importer, shoots)
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
         importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
@@ -403,6 +405,7 @@ final class ShootingModel: ObservableObject {
                 shotNames.insert(object.fileName)
                 importer.remember(object, copy: url)
                 send(url, to: place.shoot)
+                copies.add(url, of: place.shoot)
                 await show(url, in: place)
                 return true
             } catch {
@@ -428,7 +431,7 @@ final class ShootingModel: ObservableObject {
     private func describe(_ url: URL, in shoot: Shoot?) {
         guard let shoot, let notes = shoot.notes else { return }
         do {
-            try notes.write(beside: url, in: shoot)
+            if let sidecar = try notes.write(beside: url, in: shoot) { copies.add(sidecar, of: shoot) }
         } catch {
             problem = "\(url.lastPathComponent) is saved, but its copyright and caption are not. \(error.localizedDescription)"
         }
@@ -872,6 +875,7 @@ final class ShootingModel: ObservableObject {
         await importer.finish()
         client.stopSharing()
         cancelWork()
+        await copies.finish()
         await session?.close()
         finder.closeCamera()
     }
