@@ -15,4 +15,4 @@ jobs:
           sudo killall coreaudiod || true
           sleep 3
           system_profiler SPAudioDataType | head -40
-      - run: bash check/run.sh
+      - run: sw_vers; swift --version; bash check/run.sh

@@ -1,7 +1,9 @@
 import Assist
 import AVFoundation
 import CoreAudio
+import Combine
 import Foundation
+import Speech
 
 setvbuf(stdout, nil, _IONBF, 0)
 final class Tally: @unchecked Sendable {
@@ -46,94 +48,100 @@ await microphones.look()
 print("usual now:", microphones.usual?.name ?? "none")
 
 
-func rate(_ id: AudioDeviceID) -> Double {
-    var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain), rate = 0.0, size = UInt32(8)
-    AudioObjectGetPropertyData(id, &address, 0, nil, &size, &rate)
-    return rate
-}
-final class Plain: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
-    let session = AVCaptureSession(), output = AVCaptureAudioDataOutput(), queue = DispatchQueue(label: "q"), tally = Tally()
-    var printed = false
-    init(_ uid: String, settings: [String: Any]?) throws {
-        super.init()
-        session.addInput(try AVCaptureDeviceInput(device: AVCaptureDevice(uniqueID: uid)!))
-        if let settings { output.audioSettings = settings }
-        output.setSampleBufferDelegate(self, queue: queue)
-        session.addOutput(output)
-    }
-    func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let basic = sample.formatDescription?.audioStreamBasicDescription else { return }
-        tally.add(sample.numSamples, Loudness(middle: Float(pow(10, (connection.audioChannels.first?.averagePowerLevel ?? -120) / 20)), peak: 1), "\(Int(basic.mSampleRate)) Hz \(basic.mBitsPerChannel) bits flags \(basic.mFormatFlags) \(basic.mChannelsPerFrame) ch")
-    }
-}
-let floats: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]
 
-func trial(_ name: String, _ tally: Tally, changed: () -> Void = {}) async throws {
-    print("\n\(name)")
-    let talk = speak(hole.name)
-    try await Task.sleep(for: .seconds(3))
-    print("  3 s at 48000:", tally.take())
-    for new in [24000.0, 16000, 48000] {
-        set(new, id)
-        try await Task.sleep(for: .milliseconds(300))
-        changed()
-        try await Task.sleep(for: .milliseconds(2700))
-        print("  3 s after \(Int(new)), now \(Int(rate(id))):", tally.take())
+/// Pieces, loudness and the longest wait between two pieces, and the sound itself for the speech recognition.
+final class Ear: @unchecked Sendable {
+    let lock = NSLock()
+    var pieces = 0, seconds = 0.0, loudest = -120.0, kinds: [String] = [], last = ProcessInfo.processInfo.systemUptime, wait = 0.0
+    var pass: ((AVAudioPCMBuffer) -> Void)?
+    func hear(_ moment: SoundMoment) {
+        lock.withLock {
+            let now = ProcessInfo.processInfo.systemUptime
+            (wait, last) = (max(wait, now - last), now)
+            pieces += 1; seconds += moment.length; loudest = max(loudest, moment.loudness.decibels)
+            if kinds.last != moment.kind { kinds.append(moment.kind) }
+            pass?(moment.sound)
+        }
     }
-    talk.terminate()
-    try await Task.sleep(for: .milliseconds(500))
+    func take() -> String { lock.withLock { defer { (pieces, seconds, loudest, wait) = (0, 0, -120, 0); kinds = kinds.suffix(1) }; return "\(pieces) pieces, \(String(format: "%.2f", seconds)) s of sound, loudest \(Int(loudest)) dB, longest wait \(Int(wait * 1000)) ms, \(kinds)" } }
 }
+let ear = Ear()
+@available(macOS 26, *) func listen() async -> (Task<Void, Never>, AVAudioFormat)? {
+    print("speech recognition here:", SpeechTranscriber.isAvailable)
+    guard SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) else { return nil }
+    do {
+        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await request.downloadAndInstall() }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return nil }
+        let analyzer = SpeechAnalyzer(modules: [transcriber]), (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
+        try await analyzer.prepareToAnalyze(in: format)
+        try await analyzer.start(inputSequence: stream)
+        ear.pass = { if $0.frameLength > 0 { input.yield(AnalyzerInput(buffer: $0)) } }
+        return (Task {
+            do { for try await result in transcriber.results where result.isFinal { print("    heard:", String(result.text.characters)) } } catch { print("    speech:", error) }
+            _ = analyzer
+        }, format)
+    } catch { print("speech:", error); return nil }
+}
+var format = wanted
+if #available(macOS 26, *), let (_, own) = await listen() { format = own; print("speech format:", own) }
 
-do {
-    let a = try Plain(hole.id, settings: nil)
-    a.session.startRunning()
-    try await trial("A: capture session, the microphone's own format", a.tally)
-    a.session.stopRunning()
-    let b = try Plain(hole.id, settings: floats)
-    b.session.startRunning()
-    try await trial("B: floats, stopped and started after the change", b.tally) { b.session.stopRunning(); b.session.startRunning() }
-    b.session.stopRunning()
-    final class Box { var plain: Plain? }
-    let box = Box(), all = Tally()
-    box.plain = try Plain(hole.id, settings: floats)
-    box.plain?.session.startRunning()
-    print("\nC: a new session after the change")
-    let talk = speak(hole.name)
-    for new in [24000.0, 48000] {
-        try await Task.sleep(for: .seconds(1))
-        set(new, id)
-        try await Task.sleep(for: .milliseconds(300))
-        box.plain?.session.stopRunning()
-        let start = Date()
-        box.plain = try Plain(hole.id, settings: floats)
-        box.plain?.session.startRunning()
-        print("  took", Int(Date().timeIntervalSince(start) * 1000), "ms")
-        try await Task.sleep(for: .seconds(3))
-        print("  3 s after \(Int(new)):", box.plain!.tally.take())
-    }
-    talk.terminate()
-    box.plain?.session.stopRunning()
-    _ = all
+var source: MicrophoneSource? = try MicrophoneSource(hole, format: format) { ear.hear($0) }
+let talk = speak(hole.name)
+try source?.start()
+try await Task.sleep(for: .seconds(4))
+print("4 s at 48000:", ear.take())
+for new in [24000.0, 44100, 16000, 48000] {
+    set(new, id)
+    try await Task.sleep(for: .seconds(6))
+    print("6 s after \(Int(new)):", ear.take())
 }
-do {
-    // The device itself, without a session.
-    let tally = Tally()
-    var proc: AudioDeviceIOProcID?
-    func format() -> AudioStreamBasicDescription {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamFormat, mScope: kAudioObjectPropertyScopeInput, mElement: kAudioObjectPropertyElementMain), found = AudioStreamBasicDescription(), size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        AudioObjectGetPropertyData(id, &address, 0, nil, &size, &found)
-        return found
-    }
-    print("\nD format:", format())
-    let queue = DispatchQueue(label: "io", qos: .userInitiated)
-    print("D create:", AudioDeviceCreateIOProcIDWithBlock(&proc, id, queue) { _, input, _, _, _ in
-        let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
-        guard let first = list.first, let data = first.mData else { return }
-        let count = Int(first.mDataByteSize) / 4, channels = Int(first.mNumberChannels)
-        tally.add(count / max(channels, 1), Loudness(UnsafeBufferPointer(start: data.assumingMemoryBound(to: Float.self), count: count)), "\(list.count) buffers \(channels) ch \(Int(rate(id))) Hz")
-    }, "start:", AudioDeviceStart(id, proc))
-    try await trial("D: the device itself", tally)
-    AudioDeviceStop(id, proc)
-    AudioDeviceDestroyIOProcID(id, proc!)
+print("is there:", source!.isThere)
+source?.stop()
+_ = ear.take()
+try await Task.sleep(for: .seconds(1))
+print("1 s after stop:", ear.take())
+for _ in 1...5 {
+    source = try MicrophoneSource(hole, format: format) { ear.hear($0) }
+    try source?.start()
+    try await Task.sleep(for: .milliseconds(200))
+    source?.stop()
 }
+source = nil
+_ = ear.take()
+try await Task.sleep(for: .seconds(1))
+print("1 s after five short ones:", ear.take())
+
+// A second listener, as when a call is on at the same time.
+let first = try MicrophoneSource(hole, format: format) { _ in }
+try first.start()
+source = try MicrophoneSource(hole, format: format) { ear.hear($0) }
+try source?.start()
+_ = ear.take()
+try await Task.sleep(for: .seconds(2))
+print("2 s beside another listener:", ear.take())
+first.stop()
+
+// The sound system starts again: every device goes, and comes back under a new number.
+print("\nThe sound system starts again")
+var looks = 0
+let watching = microphones.looked.sink { looks += 1 }
+let kill = Process()
+kill.executableURL = URL(fileURLWithPath: "/usr/bin/sudo"); kill.arguments = ["killall", "coreaudiod"]
+try kill.run(); kill.waitUntilExit()
+for _ in 1...6 {
+    try await Task.sleep(for: .seconds(1))
+    print("  looks \(looks), there \(source!.isThere), usual \(microphones.usual?.name ?? "none"), number \(device(hole.id)) (was \(id)),", ear.take())
+}
+talk.terminate()
+let again = speak(hole.name)
+source?.stop()
+source = try MicrophoneSource(hole, format: format) { ear.hear($0) }
+try source?.start()
+_ = ear.take()
+try await Task.sleep(for: .seconds(3))
+print("3 s after connecting again:", ear.take())
+again.terminate()
+source?.stop()
+withExtendedLifetime(watching) {}
 exit(0)
