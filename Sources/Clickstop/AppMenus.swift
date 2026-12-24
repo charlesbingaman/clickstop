@@ -135,7 +135,7 @@ struct AppMenus: Commands {
         if importer.isOpen {
             item(.inspector, importer.showsInspector ? "Hide Import Inspector" : "Show Import Inspector", "sidebar.right")
         } else if library.isOpen {
-            item(.inspector, showsInfo ? "Hide Photo Info" : "Show Photo Info", "info.circle")
+            item(.inspector, showsInfo ? "Hide Info" : "Show Info", ToolSymbol.info)
         } else {
             item(.inspector, settings.showsInspector ? "Hide Grid Line Inspector" : "Show Grid Line Inspector", "sidebar.right")
         }

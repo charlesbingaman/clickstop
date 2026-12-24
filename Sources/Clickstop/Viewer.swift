@@ -61,10 +61,8 @@ struct Viewer: View {
                 FocusBar(model: model, focus: focus).padding(16)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if model.isConnected, !settings.isEditingLines, desk.current == nil {
-                ToolRail(model: model, settings: settings).padding(16)
-            }
+        .overlay {
+            if model.isConnected, !settings.isEditingLines, desk.current == nil { LiveBar(model: model, settings: settings) }
         }
         .overlay(alignment: .topLeading) {
             // Where the way back is in every window.
@@ -301,11 +299,6 @@ struct Readouts: View {
     @ObservedObject var settings: ScreenSettings
     let room: CGSize
 
-    private var exposure: [String] {
-        func name(_ setting: CameraSetting) -> String? { model.inUse(setting)?.name }
-        return [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 }
-    }
-
     /// The room on each side of an upright picture. Nil for a picture that takes the whole width.
     static func margin(of picture: CGSize, in room: CGSize) -> CGFloat? {
         picture.height > picture.width ? max((room.width - room.height * picture.width / picture.height) / 2, 0) : nil
@@ -314,7 +307,10 @@ struct Readouts: View {
     /// Whether they would lie on the buttons in the top right corner: one that is large, or many in a low window.
     private func reachesButtons(_ isStacked: Bool) -> Bool {
         let choices = settings.choices
-        return choices.showsHistogram && (choices.showsScopeDetails || isStacked && choices.tools.falseColor && room.height < 760)
+        guard !(choices.showsHistogram && choices.showsScopeDetails) else { return true }
+        let heights: [CGFloat] = [choices.showsExposure ? (isStacked ? 290 : 212) : 0, choices.showsHistogram ? 184 : 0, choices.tools.falseColor ? 152 : 0]
+        let height = isStacked ? heights.reduce(0) { $0 + $1 + 12 } : heights.max() ?? 0
+        return height + BarSize.height(extras: 2) + 2 * BarSize.margin + 8 > room.height
     }
 
     var body: some View {
@@ -325,15 +321,15 @@ struct Readouts: View {
         let arrangement = isStacked ? AnyLayout(VStackLayout(alignment: corner == .bottomRight ? .trailing : .leading, spacing: 12))
             : AnyLayout(HStackLayout(alignment: corner == .topLeft ? .top : .bottom, spacing: 12))
         arrangement {
-            if choices.showsExposure, !exposure.isEmpty {
-                Text(exposure.joined(separator: isStacked ? "\n" : "   ")).font(Theme.display(28)).monospacedDigit().fixedSize()
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .captionGround(in: RoundedRectangle(cornerRadius: 14))
-                    .allowsHitTesting(false)
+            if choices.showsExposure { 
+                // In a low window beside an upright picture there is no room for all of it above the histogram.
+                LiveInfo(model: model, width: LiveScopePanel.width(beside: margin), hasRows: !isStacked || !choices.showsHistogram || room.height > 700)
             }
             if choices.showsHistogram { LiveScopePanel(model: model, settings: settings, room: room, margin: margin) }
             if choices.tools.falseColor {
-                let legend = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))
+                // Three beside each other are too wide for a small window.
+                let isTall = isStacked || (choices.showsExposure && choices.showsHistogram)
+                let legend = isTall ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))
                 legend {
                     ForEach(FalseColor.legend, id: \.name) { entry in
                         HStack(spacing: 7) {
@@ -351,9 +347,47 @@ struct Readouts: View {
             }
         }
         .padding(16)
-        .padding(.trailing, corner == .bottomRight && reachesButtons(isStacked) ? 52 : 0)
+        .padding(.trailing, corner == .bottomRight && reachesButtons(isStacked) ? BarSize.room - 16 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
         .coordinateSpace(name: LiveScopePanel.space)
+    }
+}
+
+/// What the camera is set to, as photo info says it of a photo. The exposure is large, to be read from across the room.
+private struct LiveInfo: View {
+    @ObservedObject var model: ShootingModel
+    let width: CGFloat
+    let hasRows: Bool
+
+    private func name(_ setting: CameraSetting) -> String? { model.inUse(setting).map(\.name) }
+
+    private var exposure: [String] { [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 } }
+
+    private var lines: [(name: String, value: String)] {
+        let balance = name(.whiteBalance).map { $0 == "Kelvin" ? name(.kelvin) ?? $0 : $0 }
+        let all: [(String, String?)] = [
+            ("Files", name(.quality)), ("White balance", balance), ("Focus", name(.focusMode)), ("Drive", name(.drive)),
+            ("Battery", model.camera.battery.map { "About \($0)%" }), ("Card", model.camera.photosLeft.map { "\($0.formatted()) photos left" }),
+            ("Next photo", model.nextName),
+        ]
+        return all.compactMap { name, value in value.map { (name, $0) } }
+    }
+
+    var body: some View {
+        let isNarrow = width < 250
+        VStack(alignment: .leading, spacing: 6) {
+            if !exposure.isEmpty {
+                Text(exposure.joined(separator: isNarrow ? "\n" : "   ")).font(Theme.display(28)).monospacedDigit()
+                    .lineLimit(isNarrow ? 3 : 1).minimumScaleFactor(0.6)
+            }
+            if hasRows { ForEach(lines, id: \.name) { InfoRow(name: $0.name, value: $0.value, width: 84, quiet: Theme.ink.opacity(0.85)) } }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(width: width, alignment: .leading)
+        .captionGround(in: RoundedRectangle(cornerRadius: 14))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Info about the live view")
     }
 }
 

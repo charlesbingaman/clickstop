@@ -83,12 +83,6 @@ struct ImportView: View {
             LeadingButton("Back to Shoots", systemImage: "chevron.left", action: stopCulling).help("Back to the shoots on the card (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            if importer.source?.photos.isFast == true {
-                CloseUpsButton(settings: settings)
-            }
-            HistogramButton(settings: settings)
-            GridLinesButton(settings: settings)
-            AssistantsMenu(settings: settings, desk: cull.desk)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button { importer.keepOnlyPicks(); stopCulling() } label: { Text("Keep Only Picks").toolbarWords() }

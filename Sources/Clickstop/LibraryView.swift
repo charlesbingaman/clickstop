@@ -210,7 +210,7 @@ struct LibraryView: View {
         // Or it would share its glass with the next button.
         if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.tip("What the camera wrote", .photoInfo)
+            Button(showsInfo ? "Hide Info" : "Show Info", systemImage: showsInfo ? "info.circle.fill" : ToolSymbol.info) { showsInfo.toggle() }.tip("What the camera wrote", .photoInfo)
             Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
                 .prominentInToolbar()
                 .disabled(library.count == 0)

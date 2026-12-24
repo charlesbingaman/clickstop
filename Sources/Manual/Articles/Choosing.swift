@@ -26,7 +26,7 @@ extension Handbook {
             @ checkmark.rectangle.stack | Keep one | {keepOnly} keeps this photo and rejects the others of its group.
             @ rectangle.split.2x1 | Compare | {compare} puts up to four photos of the group side by side with one shared zoom. {=Tab} goes around, and marks go to the chosen one.
             @ plus.magnifyingglass | Check the focus | {zoom@culling} zooms to 100% where the camera focused, and stays there from photo to photo.
-            @ person.crop.square | Faces | {closeUps} shows the faces large beside the photo.
+            @ person.crop.square | Faces | {closeUps}, or the button beside the photo, shows the faces large.
             @ questionmark.circle | What is left | {nextUnrated@culling} goes to the next photo without a mark.
 
             {backToLibrary} or {=Esc} goes back to all photos.

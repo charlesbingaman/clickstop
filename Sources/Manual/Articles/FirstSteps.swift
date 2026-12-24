@@ -40,6 +40,16 @@ extension Handbook {
             @ button.programmable | Shutter button | Takes the photo, or starts and stops a [series](series).
             @ film | Filmstrip | The photos of this set, the newest first. An orange triangle says that [something changed on the set](set-watch). The two buttons beside it are for [marking](marking-buttons).
 
+            ## The buttons on every large picture
+            They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order.
+            @ plus.magnifyingglass | Zoom | Closer, and back to the whole picture. {zoom@live} does the same.
+            @ chart.bar.fill | Histogram | [Light and color](light) as numbers. {histogram@live} shows or hides it.
+            @ grid | Grid lines | {overlays@live}, or {overlays@culling} while you cull. The arrow below the button changes the [design](grid-lines).
+            @ info.circle | Info | What the camera is set to, or what it wrote into a photo. {photoInfo@live} over the live view, {photoInfo@photo} on photos.
+            @ slider.horizontal.3 | All assistants | Everything that helps to judge the picture, with its keys. {assistants@live} opens it.
+
+            Between info and the last button are those that only this picture has: [false color and mono](light) on the live view, drawing and close-ups on photos.
+
             ## The toolbar
             @ folder | Shoot and sets | Start the next set or a new shoot. {changeSet} opens it.
             @ rectangle.2.swap | Shoot and Library | {shoot} and {library} change between the two places of the app.
@@ -47,7 +57,6 @@ extension Handbook {
             @ camera.aperture | Camera settings | Everything the camera lets the Mac change. {cameraSettings@live} opens it.
             @ square.stack | Series | Brackets, focus stacks and intervals. {series} opens it.
             @ eye | On Set | The set watch, dust, groups and voice control. {onSet} opens it.
-            @ slider.horizontal.3 | Assistants | Everything that helps to judge the picture. {assistants} opens it.
             @ person.2 | Client | A second display, and a page for the client's phone.
             @ bookmark | Setups | Everything as you had it, with one key.
 

@@ -43,7 +43,6 @@ struct ShootingView: View {
     @ViewState private var typing: CameraSetting?
     /// Where each dial is, so that scrolling changes the one under the pointer.
     @ViewState private var dialFrames: [CameraSetting: CGRect] = [:]
-    @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
     /// The setting whose values are open in a grid.
     @ViewState private var showsNight = false
@@ -221,11 +220,6 @@ struct ShootingView: View {
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
-        ToolbarItem(id: "assistants", placement: .primaryAction) {
-            Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
-                .tip("Exposure, focus and framing assistants", .assistants)
-                .matchedPopover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
-        }
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
@@ -469,7 +463,7 @@ struct ShootingView: View {
             return true
         }
         if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
-        if showsTools { showsTools = false; return true }
+        if settings.showsAssistants { settings.showsAssistants = false; return true }
         // Any other panel closes by itself, and the photo behind it stays open.
         guard desk.current != nil, window?.parent == nil else { return false }
         if !desk.stepBack() { model.closeReview() }
@@ -495,12 +489,8 @@ struct ShootingView: View {
         case .typeValue:
             guard !showsPhotoColumn, dials.contains(active), model.camera.canTurn(active) else { return false }
             typing = active
-        case .assistants: showsTools.toggle()
         case .series: series.isOpen.toggle()
         case .cameraSettings: model.showsCameraSettings.toggle()
-        case .ownLines:
-            showsTools = false
-            return input.run(command)
         default: return input.run(command)
         }
         return true
