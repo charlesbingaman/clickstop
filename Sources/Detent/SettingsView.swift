@@ -20,7 +20,7 @@ struct SettingsView: View {
                     }
                     LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
-                ControlSections(settings: settings)
+                ControlSections(settings: settings, values: model.camera.values)
             }
             tab("Files", "folder") {
                 Section {

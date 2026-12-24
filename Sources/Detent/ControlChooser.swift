@@ -60,7 +60,7 @@ struct ShutterPanel: View {
             .frame(maxHeight: .infinity)
             // From the whole panel, so that it opens over the live view and what it changes stays in sight.
             .popover(isPresented: Binding(get: { settings.isChoosingControls && canCustomize }, set: { settings.isChoosingControls = $0 }), arrowEdge: edge) {
-                ControlChooser(settings: settings, fits: fits)
+                ControlChooser(settings: settings, values: model.camera.values, fits: fits)
             }
             .onDisappear { settings.isChoosingControls = false }
     }
@@ -91,6 +91,7 @@ struct ShutterPanel: View {
 /// Which dials and buttons are beside the live view, and in which order. Each change shows there at once.
 private struct ControlChooser: View {
     @ObservedObject var settings: ScreenSettings
+    let values: [CameraSetting: SettingValue]
     let fits: Int
     @ViewState private var dragged: CameraSetting?
 
@@ -104,26 +105,29 @@ private struct ControlChooser: View {
                     .disabled(settings.hasStandardControls)
                     .help("Shutter, aperture, ISO and compensation, and the six buttons the app comes with")
             }
-            ControlGrid(settings: settings, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged).padding(.top, 8)
+            ControlGrid(settings: settings, values: values, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged).padding(.top, 8)
             Text("Buttons").font(.headline).padding(.top, 18)
-            ControlGrid(settings: settings, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged).padding(.top, 8)
+            ControlGrid(settings: settings, values: values, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged).padding(.top, 8)
             Text(fits < tiles.count ? "Drag to change the order. There is room for the first \(fits) buttons, and More leads to the others." : "Drag to change the order.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
         }
         .padding(16)
-        .frame(width: 368)
+        .frame(width: 384)
+        // The live view behind it can be white, and the system's own background is then too light for white text.
+        .background(Theme.panel.opacity(0.85))
     }
 }
 
 /// The same choice in Settings.
 struct ControlSections: View {
     @ObservedObject var settings: ScreenSettings
+    let values: [CameraSetting: SettingValue]
     @ViewState private var dragged: CameraSetting?
 
     var body: some View {
-        Section("Dials") { ControlGrid(settings: settings, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged) }
+        Section("Dials") { ControlGrid(settings: settings, values: values, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged) }
         Section {
-            ControlGrid(settings: settings, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged)
+            ControlGrid(settings: settings, values: values, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged)
             LabeledContent("Dials and buttons") { Button("Reset", action: settings.resetControls).disabled(settings.hasStandardControls) }
         } header: {
             Text("Buttons")
@@ -144,6 +148,8 @@ extension ScreenSettings {
 /// Settings that can be switched on and off and dragged into another order.
 private struct ControlGrid: View {
     @ObservedObject var settings: ScreenSettings
+    /// What the camera is set to, so that a setting has the same symbol here as on its button.
+    let values: [CameraSetting: SettingValue]
     let all: [CameraSetting]
     /// Where the chosen ones are kept.
     let path: WritableKeyPath<ScreenChoices, [CameraSetting]>
@@ -187,11 +193,10 @@ private struct ControlGrid: View {
         return HStack(spacing: 8) {
             Toggle(setting.title, isOn: Binding(get: { isOn }, set: { _ in toggle(setting) })).toggleStyle(.checkbox).labelsHidden()
             if !isDials {
-                Image(systemName: setting.symbol(for: nil)).font(.system(size: 13)).foregroundStyle(.secondary).frame(width: 18)
+                Image(systemName: setting.symbol(for: values[setting])).font(.system(size: 13)).foregroundStyle(.secondary).frame(width: 18)
             }
-            Text(setting.shortTitle).lineLimit(1).minimumScaleFactor(0.85)
-            Spacer(minLength: 0)
-            if let note = setting.comesByItself { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            Text(setting.shortTitle).lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
+            if let note = setting.comesByItself { Text(note).font(.caption).foregroundStyle(.primary.opacity(0.7)).fixedSize() }
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
