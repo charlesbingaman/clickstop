@@ -381,6 +381,11 @@ final class ShootingModel: ObservableObject {
         }
         side.onPhoto = { [weak self] side, object, place in try await self?.copy(object, to: place, from: side) }
         side.copiesOnlyJPEG = { [weak self] in self?.copiesOnlyJPEG ?? false }
+        side.onMovie = { [weak self] side, movie in
+            self?.log.add(.event, "\(movie.fileName) stays on the memory card of \(side.name)")
+            guard self?.copiesMovies == true else { return }
+            self?.report("\(movie.fileName) stays on the memory card of \(side.name). Movies are copied from the camera on screen, or with Import from Camera.")
+        }
         side.onStay = { [weak self] raw in
             self?.importer.staysOnCard(raw)
             self?.log.add(.event, "\(raw.fileName) stays on the memory card, because its JPEG is saved")
@@ -1477,6 +1482,9 @@ final class ShootingModel: ObservableObject {
         lostAt = lostAt ?? CameraClock.now
         lost = (camera, session)
     }
+
+    /// Photos that can only be copied when the camera is back.
+    var photosOnlyInCamera: Int { session == nil ? Set((toCopy + rawHold.items).map(\.pair)).count : 0 }
 
     private var waitingNote: String {
         switch toCopy.count {

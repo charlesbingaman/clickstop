@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = ShootingModel()
     let settings = ScreenSettings()
     let input = InputMonitor()
+    private var isEnding = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -63,6 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !isEnding else { return .terminateLater }
+        let left = model.photosOnlyInCamera
+        if left > 0, !shouldQuit(without: left) { return .terminateCancel }
+        isEnding = true
         settings.night.isOn = false
         Task {
             await model.saveLastPhotos()
@@ -75,5 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return .terminateLater
+    }
+
+    private func shouldQuit(without photos: Int) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = photos == 1 ? "1 photo isn\u{2019}t on the Mac yet" : "\(photos) photos aren\u{2019}t on the Mac yet"
+        alert.informativeText = "Connect the camera again, and Detent copies them. If you quit now, bring them over later with Import from Camera."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Quit Anyway")
+        return alert.runModal() == .alertSecondButtonReturn
     }
 }

@@ -19,6 +19,8 @@ final class SideCamera: ObservableObject, Identifiable {
     var onPhoto: ((SideCamera, CameraObject, Place) async throws -> Void)?
     var place: ((CameraObject, SideCamera) -> Place)?
     var onLost: ((SideCamera, any Error) -> Void)?
+    /// Movies are copied only from the camera on screen.
+    var onMovie: ((SideCamera, CameraObject) -> Void)?
     var copiesOnlyJPEG: (() -> Bool)?
     /// A RAW stays on the card, because its JPEG is on the Mac.
     var onStay: ((CameraObject) -> Void)?
@@ -85,7 +87,11 @@ final class SideCamera: ObservableObject, Identifiable {
                 try await session.pollEvents()
                 let latest = await session.status
                 if latest != camera { camera = latest }
-                for object in await session.takePendingObjects() where !object.isMovie {
+                for object in await session.takePendingObjects() {
+                    if object.isMovie {
+                        onMovie?(self, object)
+                        continue
+                    }
                     coming.arrived(object.fileName)
                     if let place = place?(object, self) { waiting.append((object, place, .now)) }
                 }
