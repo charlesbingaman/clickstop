@@ -39,7 +39,7 @@ public actor SimulatedCamera: PTPTransport {
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
-        CanonOperation.endFocus,
+        CanonOperation.endFocus, CanonOperation.movieModeOn, CanonOperation.movieModeOff,
     ]
     public private(set) var photo: Data
     public private(set) var remoteMode: UInt32 = 0
@@ -54,6 +54,7 @@ public actor SimulatedCamera: PTPTransport {
     private var queue = Data()
     private var frame: Data
     private var held: Set<UInt32> = []
+    public private(set) var isInMovieMode = false
     private var burst: Task<Void, Never>?
     private var shots: UInt32 = 0
 
@@ -156,6 +157,10 @@ public actor SimulatedCamera: PTPTransport {
             let fields = [UInt8](payload)
             func word(_ at: Int) -> UInt32 { (0..<4).reduce(0) { $0 | UInt32(fields[at + $1]) << (8 * UInt32($1)) } }
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
+            if property == .recording {
+                guard isInMovieMode else { return PTPReply(code: 0x2002) }
+                if values[.recording] == 4, word(8) == 0 { store("MP4", format: 0xB982) }
+            }
             if property == .quality {
                 guard payload.count == 12 + 16 * Int(word(8)) else { return PTPReply(code: 0x2002) }
                 values[property] = Self.quality((0..<Int(word(8))).map { file in (1..<4).map { word(12 + file * 16 + $0 * 4) } })
@@ -231,6 +236,8 @@ public actor SimulatedCamera: PTPTransport {
             zoomFactor = Int(parameters[0])
         case CanonOperation.zoomPosition:
             zoomCorner = CGPoint(x: Double(parameters[0]), y: Double(parameters[1]))
+        case CanonOperation.movieModeOn: isInMovieMode = true
+        case CanonOperation.movieModeOff: isInMovieMode = false
         case CanonOperation.startBulb:
             guard values[.exposureMode] == 4, bulbBegan == nil else { return PTPReply(code: 0x2002) }
             bulbBegan = .now
@@ -393,20 +400,24 @@ public actor SimulatedCamera: PTPTransport {
 
     private func shoot() {
         exposures.append((values, lens, .now))
-        shots += 1
         values[.availableShots] = (values[.availableShots] ?? 1) - 1
         announce(.availableShots, values[.availableShots]!)
-        let fileName = String(format: "DEMO%04d.JPG", shots)
+        store("JPG", format: 0x3801)
+    }
+
+    private func store(_ type: String, format: UInt32) {
+        shots += 1
+        let fileName = String(format: "DEMO%04d.", shots) + type
         let name = Data(fileName.utf8) + Data([0])
         let handle = 0x9000_0000 + shots
         names[handle] = fileName
         var body = Data()
         if values[.captureDestination] == 4 {
-            for word in [handle, 0x3801, 0, UInt32(photo.count), 0] { body.append(le: word) }
+            for word in [handle, format, 0, UInt32(photo.count), 0] { body.append(le: word) }
             held.insert(handle)
             record(0xC186, body + name)
         } else {
-            for word in [handle, 0x0002_0001, 0x3801, 0, 0, UInt32(photo.count), 0, 0, 0] { body.append(le: word) }
+            for word in [handle, 0x0002_0001, format, 0, 0, UInt32(photo.count), 0, 0, 0] { body.append(le: word) }
             record(0xC1A7, body + name)
         }
     }

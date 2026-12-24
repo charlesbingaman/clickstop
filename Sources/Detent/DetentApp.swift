@@ -19,6 +19,15 @@ struct DetentApp: App {
             SettingsView(model: delegate.model, settings: delegate.settings)
         }
 
+        Window("Client Display", id: "client") {
+            ClientDisplay(model: delegate.model, settings: delegate.settings, client: delegate.model.client, desk: delegate.model.desk)
+                .frame(minWidth: 480, minHeight: 320)
+                .preferredColorScheme(.dark)
+        }
+        .defaultSize(width: 1080, height: 720)
+        .windowStyle(.hiddenTitleBar)
+        .commandsRemoved()
+
         Window("Keyboard Shortcuts", id: "shortcuts") {
             ShortcutList(settings: delegate.settings)
         }

@@ -7,8 +7,9 @@ The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
 It uses macOS's own camera support, so it needs no Canon software or developer
 account.
 
-**Status:** early. It connects to, shoots with and copies from a real EOS R5.
-The EOS R5 C and 5DS R have not been tried yet.
+**Status:** early. Connecting, live view, exposure settings and copying have been tried with a real
+EOS R5. Focus control, series, movies and image quality have only been tried with the simulated
+camera, and the EOS R5 C and 5DS R not at all.
 
 ## Run it
 
@@ -52,30 +53,51 @@ off, turn it on in File > Plug-in Manager. Each photo is then added to the open 
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
 Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
 
+## Shooting
+
+- **Settings** are dials: scroll over one, drag it, use the arrow keys, or double-click it to type a value.
+  Mode, drive, quality, metering, picture style and color temperature can be changed too.
+- **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
+- **Series** (Q): brackets, focus stacks between two points set on the live view, intervals, a timer and Bulb.
+- **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
+  shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
+  of overlays can be saved.
+- **Movies**: Camera > Record Movie records onto the card. Movies stay there, because copying one would hold up
+  the photos.
+- **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and file names at once.
+- **Photo info**: copyright, caption and keywords go into a sidecar file beside each RAW and into Lightroom.
+- **Barcodes**: hold a barcode or QR code into the live view to start a set with its name.
+- **A loose cable** loses nothing. Detent reconnects by itself, copies what was waiting, and collects the photos
+  taken with the camera's own button in the meantime.
+
+## Showing photos to a client
+
+Shift-Cmd-D opens a window without controls that fills a second display. "Share on This Network" in the Client
+panel opens a page for phones and tablets, with hearts and notes that arrive in the app. It is off until you turn
+it on. The page is reached only with the link, which has a new random code each time. It uses plain HTTP, so use
+it on a network you trust. Nothing is uploaded, and the page cannot change or delete a photo.
+
 ## Keys
 
 | Key | Action |
 |---|---|
-| Space | Take a photo |
+| Space | Take a photo, or start or stop a series. Hold it for a burst in a continuous drive mode |
 | Shift-Space | Take a photo without focusing first |
-| U | Autofocus before each photo, on or off |
-| L | Place your own guide lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
-| S, A, I, C, W | Choose shutter speed, aperture, ISO, exposure compensation or white balance |
-| R, B | Mark photos with the first or second set of four buttons |
-| 1 to 4 while marking | Press one of the four buttons. Their keys, names and actions can be changed in Settings |
-| Arrow keys while looking at a photo | Next or previous photo |
+| S, A, I, C, W, D | Choose shutter speed, aperture, ISO, exposure compensation, white balance or drive |
+| Arrow keys, Return | Change the chosen setting, or type its value |
 | 1 to 8 | Choose the shooting mode, in the order shown |
-| Arrow keys | Change the chosen setting |
-| Z, G, F, E, H, M, P, O, V | Zoom, grid, false color, highlights, tones, mono, peaking, last photo, mirror |
-| N | Change the set |
-| Cmd-N | Start a new shoot |
-| T | Show all assistants |
-| Esc | Close the assistants, or go back to live view |
-| Cmd-Shift-I | Import photos from the card |
-| Cmd-Shift-N | Start a new set |
-| Cmd-Shift-R | Show the photos in the Finder |
-| Cmd-Shift-C | Copy the timing report |
-| Cmd-, | Settings: layout, panel sizes and shutter count |
+| K; comma and period | Focus controls; focus nearer and farther, with Shift in large steps |
+| Q, X, T | Series, image settings, all assistants |
+| Z, G, O, V, Y, U | Zoom, overlays, picture overlay, mirror, focus areas, autofocus |
+| F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
+| L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
+| R, B, then 1 to 4 | Mark photos with the first or second set of four buttons. Their keys, names and actions can be changed in Settings |
+| Arrow keys while looking at a photo | Next or previous photo |
+| N, Cmd-N, Shift-Cmd-N | Change the set, new shoot, new set |
+| Option-1 to 9 | Bring back a setup |
+| Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
+| Shift-Cmd-D, Option-Cmd-I | Client display, overlay inspector |
+| Esc | Close what is open, or go back to live view |
 
 Every command is in the menu bar too, and Help > Keyboard Shortcuts lists the keys. Settings also change when you scroll over them or drag them. Drag the bars between
 panels to resize them, and double-click a bar to reset it.
@@ -83,6 +105,8 @@ panels to resize them, and double-click a bar to reset it.
 ## Code
 
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
+- `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
+- `Sources/ClientPage`: the page for the client's phone or tablet. Builds on Linux too.
 - `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.

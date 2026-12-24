@@ -16,4 +16,10 @@ struct CullItem: Identifiable {
         self.record = record
         self.picture = picture
     }
+
+    /// Opened away from the main thread.
+    nonisolated func image(maxPixels: Int) async -> CGImage? {
+        if let picture { return await picture(maxPixels) }
+        return PhotoDecoder.picture(of: record.quickest, maxPixels: maxPixels)
+    }
 }

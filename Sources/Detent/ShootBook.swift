@@ -45,8 +45,11 @@ final class ShootBook: ObservableObject {
     /// A new shoot that keeps the choices of the last one.
     func draft(sendsToLightroom: Bool) -> Shoot {
         guard let last = recent.first else { return Shoot(name: "", root: root, sendsToLightroom: sendsToLightroom) }
-        return Shoot(name: "", root: root, nameParts: last.nameParts, separatesRaw: last.separatesRaw,
-                     sendsToLightroom: last.sendsToLightroom)
+        var shoot = Shoot(name: "", root: root, nameParts: last.nameParts, separatesRaw: last.separatesRaw,
+                          sendsToLightroom: last.sendsToLightroom)
+        // The photographer stays the same, and the rest belongs to one shoot.
+        if let notes = last.notes { shoot.notes = PhotoNotes(creator: notes.creator, copyright: notes.copyright) }
+        return shoot
     }
 
     func start(_ shoot: Shoot) {
@@ -56,6 +59,13 @@ final class ShootBook: ObservableObject {
         current = shoot
         isChoosing = false
         save()
+    }
+
+    /// Changes how the photos from now on are named and described.
+    func change(_ body: (inout Shoot) -> Void) {
+        guard var shoot = current else { return }
+        body(&shoot)
+        start(shoot)
     }
 
     func start(set: String) {
