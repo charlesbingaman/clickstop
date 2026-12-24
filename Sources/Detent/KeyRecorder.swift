@@ -42,6 +42,8 @@ final class KeyRecorder: ObservableObject {
     func begin(_ target: Target) {
         stop()
         self.target = target
+        // Out of the search field, where the next keys and Undo would go otherwise.
+        NSApplication.shared.keyWindow?.makeFirstResponder(nil)
         // Before the menu bar, or Command-N would open a new shoot.
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.hear(event) }
@@ -142,14 +144,11 @@ final class KeyRecorder: ObservableObject {
             settings.changeKeys("Change Shortcut", undo: undo) { $0.give(shortcut, to: command, insteadOf: old) }
         case .marking(let index):
             guard let key = shortcut.single?.key, settings.choices.markSets.indices.contains(index) else { return }
-            let places = settings.choices.markSets[index].keyPlaces
-            settings.changeKeys("Change Shortcut", undo: undo) { keys in
-                for case .command(let other, let theirs) in keys.conflicts(of: shortcut, for: nil, in: places) { keys.remove(theirs, from: other) }
-            }
-            settings.change("Change Key", isStep: true) { $0.markSets[index].key = key }
+            var keys = settings.keys
+            for case .command(let other, let theirs) in keys.conflicts(of: shortcut, for: nil, in: settings.choices.markSets[index].keyPlaces) { keys.remove(theirs, from: other) }
+            settings.changeMarkingKey(of: index, zone: nil, to: key, keys, undo: undo)
         case .zone(let zone, let index):
-            guard let key = shortcut.single?.key, settings.choices.markSets.indices.contains(index), settings.choices.markSets[index].buttons.indices.contains(zone) else { return }
-            settings.change("Change Key", isStep: true) { $0.markSets[index].buttons[zone].key = key }
+            if let key = shortcut.single?.key { settings.changeMarkingKey(of: index, zone: zone, to: key, settings.keys, undo: undo) }
         }
     }
 }

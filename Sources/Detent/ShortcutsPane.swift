@@ -45,13 +45,9 @@ struct ShortcutsPane: View {
                     (page, search, showsOnlyChanged) = (new, "", false)
                     recorder.stop()
                 })) {
-                    // The list makes the chosen name bold, and leaves it bold when a search takes the choice away.
-                    Group {
-                        ForEach(KeySection.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag(Page.keys($0)) }
-                        Label("Marking Buttons", systemImage: "square.grid.2x2").tag(Page.marking)
-                        Label("Mouse and Trackpad", systemImage: "computermouse").tag(Page.pointer)
-                    }
-                    .fontWeight(.regular)
+                    ForEach(KeySection.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag(Page.keys($0)) }
+                    Label("Marking Buttons", systemImage: "square.grid.2x2").tag(Page.marking)
+                    Label("Mouse and Trackpad", systemImage: "computermouse").tag(Page.pointer)
                 }
                 .listStyle(.sidebar)
                 .frame(width: 208)
@@ -257,7 +253,7 @@ private struct ClashLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Label(clash.words, systemImage: "exclamationmark.triangle").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button("Cancel", action: recorder.stop)
+            Button("Cancel", action: recorder.stop).keyboardShortcut(.cancelAction)
             if clash.canTake {
                 Button("Use It Here") { recorder.take(clash) }
             } else {
@@ -317,6 +313,7 @@ private struct MarkingKeyRow: View {
             LabeledContent(title) {
                 KeyChip(shortcut: Shortcut(KeyStroke(key.key)), isWaiting: isWaiting, first: nil) { isWaiting ? recorder.stop() : recorder.begin(key.target) }
             }
+            .frame(minHeight: KeyChip.height + 4)
             if let clash = recorder.clash, clash.target == key.target { ClashLine(clash: clash, recorder: recorder) }
         }
     }
