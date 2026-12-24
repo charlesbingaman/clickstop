@@ -11,4 +11,10 @@ where Canon photos keep their white balance, picture style, exposure mode and fi
 How they report being held vertically was learned from [groundglass](https://github.com/akhater/groundglass), whose author
 measured it on an EOS R6 Mark III. No code from these projects is included.
 
+How Canon cameras are found, paired and led over Wi-Fi was learned from the documentation of
+libgphoto2 (LGPL-2.1-or-later), from groundglass, from
+[Julian Schroden's articles](https://julianschroden.com) on PTP/IP,
+[canon_custom_connect](https://github.com/huynguyen305/canon_custom_connect) and
+canon-eos-utility-linux (GPL). No code from these projects is included.
+
 This project is not affiliated with or endorsed by Canon.

@@ -137,7 +137,7 @@ extension Handbook {
             @ sdcard | On the card | Clickstop never deletes a photo from the card. Until you format it, it is your first backup.
             @ internaldrive | On the Mac | A photo counts as copied only when all of it is there. A file that exists is never replaced.
             @ externaldrive | On a second drive | Choose a folder on another drive in **Settings > Files**, and each photo follows a moment later. If the drive is away, photos wait for it.
-            @ cable.connector.slash | Cable out | Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
+            @ cable.connector.slash | Cable out, or out of reach | Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
             @ power | Quitting | If photos are still only in the camera, Clickstop copies them first, or asks.
 
             The camera button in the toolbar says whether your photos are in two places, and warns when a drive or the card fills up.

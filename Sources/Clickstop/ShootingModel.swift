@@ -105,6 +105,11 @@ final class ShootingModel: ObservableObject {
     /// True after a photo failed because the camera could not focus.
     @Published private(set) var canSkipFocus = false
     @Published private(set) var link: USBLink?
+    /// Whether the camera on screen, or the last one there, came over Wi-Fi.
+    @Published private(set) var isWireless = false
+    /// It has not answered for a moment, because the Wi-Fi is weak.
+    @Published private(set) var isSilent = false
+    private var linkName: String? { link?.name ?? (isWireless ? "Wi-Fi" : nil) }
 
     /// Every photo the camera has ever taken, as written in the newest copied one.
     @Published private(set) var photoTotal: UInt32?
@@ -134,6 +139,7 @@ final class ShootingModel: ObservableObject {
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
 
     private let finder = CameraFinder()
+    let wireless = WirelessCameras()
     private var demo: SimulatedCamera?
     private var session: (any RemoteCamera)?
     private var work: [Task<Void, Never>] = []
@@ -276,7 +282,6 @@ final class ShootingModel: ObservableObject {
         loadPhotos()
         library.lookQuietly()
         importer.onOpen = { [weak self] _ in self?.restLiveViewIfHidden() }
-        importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onHere = { [weak self] name, size in self?.isOnMacNow(name, size) }
         importer.onCopied = { [weak self] shoot in
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos() }
@@ -290,20 +295,25 @@ final class ShootingModel: ObservableObject {
         }
         importer.onCull = { [weak self] in self?.library.cullLastImport() }
         finder.onStatus = { [weak self] id, text in MainActor.assumeIsolated { if self?.isOnScreen(id) == true { self?.status = text } } }
-        finder.onConnect = { [weak self] id, driver in MainActor.assumeIsolated { self?.found(id, driver) } }
-        finder.onDisconnect = { [weak self] id in MainActor.assumeIsolated { self?.disconnected(id) } }
+        finder.onConnect = { [weak self] id, driver in MainActor.assumeIsolated { self?.plugged(id, driver) } }
+        finder.onDisconnect = { [weak self] id in
+            // A cable that came out again before the camera had changed over from Wi-Fi.
+            MainActor.assumeIsolated { if self?.wireless.isConnected(id) == false { self?.disconnected(id) } }
+        }
         finder.onOpenFailed = { [weak self] id, error in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if self.isOnScreen(id) { self.reconnect(id, after: error) } else { self.reopen(side: id, after: error) }
             }
         }
+        joinWireless()
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--demo") {
-            startDemo()
+            startDemo(isWireless: arguments.contains("--demo-wifi"))
         } else if !Storage.isTryout {
             // A second copy that is only being tried out would take the camera from the one in use.
             finder.start()
+            wireless.start()
             importer.watchCards()
         }
         // A folder that stands in for a memory card, for trying the import without one.
@@ -318,10 +328,36 @@ final class ShootingModel: ObservableObject {
         connect("Demo camera", .demo(camera))
     }
 
-    func startDemo() {
+    /// With a camera on a simulated network. Nothing else is started, so that a test never reaches a real camera.
+    func startDemo(with network: SimulatedWirelessCamera) {
+        joinWireless()
+        wireless.start(with: network)
+    }
+
+    private func joinWireless() {
+        // Photos that were taken out of reach are found on the card.
+        importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
+        wireless.onStatus = { [weak self] id, text in if self?.isOnScreen(id) == true, self?.isConnected == false { self?.status = text } }
+        wireless.onConnect = { [weak self] id, driver in self?.found(id, driver) }
+        wireless.onDisconnect = { [weak self] id in self?.disconnected(id) }
+        wireless.onSilence = { [weak self] id, isSilent in if self?.shown?.name == id { self?.isSilent = isSilent } }
+        wireless.end = { [weak self] id in await self?.disconnect(id) }
+        wireless.isOnCable = { [weak self] id in
+            guard let self else { return false }
+            return (session != nil && shown?.name == id && shown?.driver.isWireless == false) || others.contains { $0.id == id && !$0.driver.isWireless }
+        }
+    }
+
+    /// - Parameter isWireless: it waits on a simulated network, where someone has to agree on the camera first.
+    func startDemo(isWireless: Bool = false) {
         guard session == nil else { return }
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
-        startDemo(with: camera)
+        if isWireless, let network = try? SimulatedWirelessCamera(camera, answer: .ok(after: .seconds(6))) {
+            startDemo(with: network)
+            Self.act(network)
+        } else {
+            startDemo(with: camera)
+        }
         Task.detached { [importer] in
             await camera.insertCard(DemoPicture.card())
             // About as long as a large photo takes over a fast cable, so an import can be watched and stopped.
@@ -370,7 +406,7 @@ final class ShootingModel: ObservableObject {
             }
         }
         // To check by eye that the app comes back from a loose cable.
-        guard ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
+        guard !isWireless, ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
         Task.detached {
             var round = 0
             while true {
@@ -385,6 +421,24 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// The simulated camera is about as fast as over good Wi-Fi. With `--demo-faults` someone carries it out of reach now and then.
+    private static func act(_ network: SimulatedWirelessCamera) {
+        network.setRadio(.init(bytesPerSecond: 12_000_000, delay: .milliseconds(5)))
+        guard ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
+        Task.detached { [weak network] in
+            var round = 0
+            while true {
+                try? await Task.sleep(for: .seconds(25))
+                guard let network else { return }
+                network.setAway(true)
+                try? await Task.sleep(for: .seconds(22))
+                round += 1
+                await network.camera.shootUnplugged(name: String(format: "ALONE%03d.JPG", round), taken: CameraClock.now)
+                network.setAway(false)
+            }
+        }
+    }
+
     /// - Parameter open: the session, if the camera was already connected beside another one.
     private func connect(_ name: String, _ driver: CameraDriver, open: (any RemoteCamera)? = nil) {
         guard session == nil else { return }
@@ -394,6 +448,8 @@ final class ShootingModel: ObservableObject {
         let session = open ?? driver.connect(lost?.camera == name ? lost?.session : nil)
         self.session = session
         shown = (name, driver)
+        isWireless = driver.isWireless
+        isSilent = false
         connectedAt = .now
         status = "Starting \(name)…"
         problem = nil
@@ -405,9 +461,9 @@ final class ShootingModel: ObservableObject {
                 camera = await session.status
                 notes = await session.notes
                 cameraName = name
-                link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
+                link = driver.isDemo || driver.isWireless ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
-                log.add(.event, "\(name): \(link.map { $0.name + ($0.isBehindHub ? " through a hub" : "") } ?? "no USB speed known")"
+                log.add(.event, "\(name): \(link.map { $0.name + ($0.isBehindHub ? " through a hub" : "") } ?? linkName ?? "no USB speed known")"
                     + (camera.battery.map { ", battery about \($0)%" } ?? "") + (camera.photosLeft.map { ", room for \($0) photos on the card" } ?? ""))
                 isUntried = !driver.isDemo && !driver.brand.tried.contains(name)
                 if isUntried { tellUntried(name) }
@@ -485,7 +541,8 @@ final class ShootingModel: ObservableObject {
     private func reopen(side id: CameraID, after error: any Error) {
         let faults = sideFaults[id, default: 0] + 1
         sideFaults[id] = faults
-        if faults > 6 || !finder.reopen(id, after: min(pow(2, Double(faults - 1)), 8)) {
+        let wait = min(pow(2, Double(faults - 1)), 8)
+        if faults > 6 && !CameraError.isLinkLost(error) || !wireless.reopen(id, after: wait), faults > 6 || !finder.reopen(id, after: wait) {
             log.add(.problem, "\(id) could not be connected again. \(error.localizedDescription)")
         }
     }
@@ -888,7 +945,8 @@ final class ShootingModel: ObservableObject {
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)
                 if let shutter { timings.add(.photoSaved, since: shutter) }
-                timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
+                // A small file takes as long as the questions around it, and says little about the speed.
+                if object.size > 1_000_000 { timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds) }
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
                 shotNames.insert(object.fileName)
@@ -1562,6 +1620,7 @@ final class ShootingModel: ObservableObject {
         problem = nil
         status = "Looking for the camera…"
         finder.lookAgain()
+        wireless.lookAgain()
     }
 
     /// The camera speaks a known language, but nobody has tried it with this app. Said once for each model.
@@ -1577,7 +1636,7 @@ final class ShootingModel: ObservableObject {
     var summary: String {
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unpackaged"
-        return "Clickstop \(app), macOS \(system), \(cameraName ?? "no camera"), \(link?.name ?? "no USB link")"
+        return "Clickstop \(app), macOS \(system), \(cameraName ?? "no camera"), \(linkName ?? "no USB link")"
     }
 
     func copyReport() {
@@ -1589,7 +1648,7 @@ final class ShootingModel: ObservableObject {
 
     private func writeReport() {
         NSPasteboard.general.clearContents()
-        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + finder.notes + notes
+        var lines = [cameraName ?? "No camera", "Connection: \(linkName ?? "unknown")"] + finder.notes + notes
         lines.append("Rotation: \(turn.rawValue), \(followsCamera ? "with the camera" : "by hand"), camera \(rotation.held.map { "held for \($0.rawValue)" } ?? "said nothing")"
             + "\(rotation.isSteep ? ", steep" : "")\(rotation.isReversed ? ", reversed" : ""), photos \(photoTurns.isEmpty ? "none" : photoTurns.joined(separator: ", "))")
         lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
@@ -1695,6 +1754,7 @@ final class ShootingModel: ObservableObject {
             await side.session.close()
         }
         finder.closeAll()
+        wireless.stop()
     }
 
     /// Starts the connection again after a fault, without anyone touching the cable.
@@ -1722,18 +1782,53 @@ final class ShootingModel: ObservableObject {
             }
             return
         }
-        if reconnects <= 6, finder.reopen(id, after: wait) {
+        // Over Wi-Fi it can be away for as long as someone walks around with it.
+        if (reconnects <= 6 || CameraError.isLinkLost(error)) && wireless.reopen(id, after: wait) || reconnects <= 6 && finder.reopen(id, after: wait) {
             status = "Reconnecting to the camera…" + waitingNote
             return
         }
         finder.release(id)
+        wireless.release(id)
         shown = nil
         reconnects = 0
-        status = "Connection lost. Unplug the camera and plug it in again." + waitingNote
+        status = (isWireless ? "Connection lost. Turn the camera off and on, and choose Camera > Connect over Wi-Fi."
+            : "Connection lost. Unplug the camera and plug it in again.") + waitingNote
         problem = error.localizedDescription
     }
 
     private static let unplugged = "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later."
+    private static let ended = "The Wi-Fi connection was ended. Choose Camera > Connect over Wi-Fi to start it again."
+
+    /// A camera on the cable. If it was on Wi-Fi until now, it changes over once nothing would be cut off: the cable is faster,
+    /// and a camera must never be led from two sides.
+    func plugged(_ id: CameraID, _ driver: CameraDriver) {
+        guard wireless.isConnected(id) else { return found(id, driver) }
+        Task {
+            while isConnected, shown?.name == id, !canSwitchCamera { try? await Task.sleep(for: .milliseconds(100)) }
+            wireless.release(id)
+            await disconnect(id)
+            log.add(.event, "\(id) changes over from Wi-Fi to the cable")
+            found(id, driver)
+        }
+    }
+
+    /// Ends a connection on purpose, after the photos that are on their way.
+    private func disconnect(_ id: CameraID) async {
+        if let side = others.first(where: { $0.id == id }) {
+            others.removeAll { $0 === side }
+            keep(await side.pause(), of: side)
+            return await side.session.close()
+        }
+        guard let session, shown?.name == id else { return }
+        let loops = work
+        loops.forEach { $0.cancel() }
+        for loop in loops { await loop.value }
+        while isCopying, self.session === session { try? await Task.sleep(for: .milliseconds(50)) }
+        guard self.session === session else { return }
+        shown = nil
+        await forget(session, Self.ended)
+        await session.close()
+    }
 
     func disconnected(_ id: CameraID) {
         if let side = others.first(where: { $0.id == id }) {
@@ -1746,11 +1841,12 @@ final class ShootingModel: ObservableObject {
         guard isOnScreen(id) else { return }
         reconnects = 0
         shown = nil
+        let words = isWireless ? Self.ended : Self.unplugged
         guard let session else {
-            status = Self.unplugged + waitingNote
+            status = words + waitingNote
             return
         }
-        Task { await forget(session, Self.unplugged) }
+        Task { await forget(session, words) }
     }
 
     /// Lets go of a connection, but keeps what the next one needs.
@@ -1786,6 +1882,7 @@ final class ShootingModel: ObservableObject {
         importer.disconnect()
         cameraName = nil
         link = nil
+        isSilent = false
         frame = nil
         photoTotal = nil
         shotISO = nil

@@ -89,7 +89,12 @@ public actor CameraSession: RemoteCamera {
             openSteps.append((step, ContinuousClock.now - mark))
             mark = .now
         }
-        try await run(CanonOperation.setRemoteMode, [1])
+        do {
+            try await run(CanonOperation.setRemoteMode, [1])
+        } catch CameraError.refused where transport.isWireless {
+            // Some newer bodies want this one over a network.
+            try await run(CanonOperation.setRemoteMode, [5])
+        }
         isOpen = true
         // The connection was lost during a long exposure, and the shutter may still be open.
         if let leftOpen {
@@ -122,7 +127,7 @@ public actor CameraSession: RemoteCamera {
 
     /// Puts back what was changed and returns control to the camera body.
     public func close() async {
-        guard isOpen else { return }
+        guard isOpen else { return await transport.end() }
         isOpen = false
         if bulb != nil { try? await endBulb() }
         if isInMovieMode { try? await stopMovie() }
@@ -132,11 +137,17 @@ public actor CameraSession: RemoteCamera {
             try? await set(.captureDestination, to: destination)
         }
         try? await pollEvents()
+        if transport.isWireless {
+            // Over a network the steps below can leave the camera's own screen dark.
+            try? await set(.liveViewOutput, to: 1)
+            return await transport.end()
+        }
         for (operation, mode) in [(CanonOperation.setRemoteMode, UInt32(0)),
                                   (CanonOperation.setRemoteMode, 1),
                                   (CanonOperation.setEventMode, 0)] {
             _ = try? await run(operation, [mode])
         }
+        await transport.end()
     }
 
     /// Not every body has this operation, so a refusal is not a fault.
@@ -509,7 +520,8 @@ public actor CameraSession: RemoteCamera {
         var offset = 0
         while offset < object.size {
             try await turn()
-            let length = min(Self.chunkSize, object.size - offset)
+            // Live view and the shutter wait for each part, and a network takes longer for it than a cable.
+            let length = min(transport.isWireless ? Self.chunkSize / 2 : Self.chunkSize, object.size - offset)
             let reply = try await run(CanonOperation.getPartialObject,
                                       [object.handle, UInt32(offset), UInt32(length)], busyRetries: 20)
             guard !reply.data.isEmpty, reply.data.count <= length else {
