@@ -35,6 +35,8 @@ enum PreviewStudio {
         /// White where the subject is.
         let mask: CIImage
         let colors: CGColorSpace
+        /// How high up the subject starts and ends, from the lower edge. Nil if it goes on below the picture, like most portraits.
+        let stand: ClosedRange<Double>?
         /// Whether Vision itself doubts what belongs to the subject.
         let isUnsure: Bool
     }
@@ -46,12 +48,12 @@ enum PreviewStudio {
         let request = VNGenerateForegroundInstanceMaskRequest(), handler = VNImageRequestHandler(cvPixelBuffer: picture.buffer)
         try? handler.perform([request])
         guard let found = request.results?.first, !found.allInstances.isEmpty, let rough = try? found.generateMask(forInstances: found.allInstances) else { return nil }
-        let photo = CIImage(cvPixelBuffer: picture.buffer)
-        return Cut(photo: photo, mask: mask(rough, for: photo), colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!, isUnsure: found.confidence < 0.5)
+        let photo = CIImage(cvPixelBuffer: picture.buffer), (mask, stand) = fittedMask(rough, for: photo)
+        return Cut(photo: photo, mask: mask, stand: stand, colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!, isUnsure: found.confidence < 0.5)
     }
 
     /// The mask that Vision finds is small, so it is fitted to the edges in the photo.
-    private static func mask(_ rough: CVPixelBuffer, for photo: CIImage) -> CIImage {
+    private static func fittedMask(_ rough: CVPixelBuffer, for photo: CIImage) -> (CIImage, stand: ClosedRange<Double>?) {
         let size = photo.extent, scale = min(1, 2400 / max(size.width, size.height))
         let (width, height) = (Int((size.width * scale).rounded()), Int((size.height * scale).rounded()))
         // Plain numbers, which are not to be converted like colors.
@@ -69,7 +71,12 @@ enum PreviewStudio {
         let reach = min(max(Int((Double(width) / small.extent.width * 2).rounded(.up)), 4), 24)
         let fitted = EdgeFit.fit(values(small), to: values(tones), width: width, height: height, reach: reach)
         let mask = CIImage(bitmapData: fitted.withUnsafeBytes { Data($0) }, bytesPerRow: width * 4, size: CGSize(width: width, height: height), format: .Lf, colorSpace: nil)
-        return mask.clampedToExtent().transformed(by: CGAffineTransform(scaleX: size.width / Double(width), y: size.height / Double(height))).cropped(to: size)
+        // Rows with more than a stray hair of the subject, from the top.
+        let rows = (0..<height).filter { row in fitted[(row * width)..<((row + 1) * width)].count { $0 > 0.5 } * 200 > width }
+        let foot = rows.last.map { height - 1 - $0 } ?? 0, head = rows.first.map { height - $0 } ?? 0
+        let up = size.height / Double(height)
+        return (mask.clampedToExtent().transformed(by: CGAffineTransform(scaleX: size.width / Double(width), y: up)).cropped(to: size),
+                foot * 100 > height ? Double(foot) * up...Double(max(head, foot)) * up : nil)
     }
 
     static func compose(_ cut: Cut, _ backdrop: Backdrop, picture: CIImage?) -> CIImage {
@@ -77,14 +84,7 @@ enum PreviewStudio {
         let behind: CIImage
         switch backdrop.kind {
         case .clean:
-            // Close to the subject the photo stays as it is, with the shadow the subject stands in. Without it, the subject floats.
-            let near = cut.mask.clampedToExtent().applyingGaussianBlur(sigma: long * (0.045 - 0.03 * backdrop.smoothness))
-            let below = near.transformed(by: CGAffineTransform(translationX: 0, y: -long * 0.02))
-            let close = near.applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: below])
-                .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 2]).applyingFilter("CIColorClamp").cropped(to: size)
-            let blend = CIFilter.blendWithMask()
-            (blend.inputImage, blend.backgroundImage, blend.maskImage) = (cut.photo, own(cut, blur: long * (0.004 + 0.05 * backdrop.smoothness)), close)
-            behind = blend.outputImage ?? cut.photo
+            behind = grounded(own(cut, blur: long * (0.004 + 0.05 * backdrop.smoothness)), cut, reach: long * (0.045 - 0.03 * backdrop.smoothness))
         case .blur: behind = own(cut, blur: long * (0.01 + 0.06 * backdrop.smoothness))
         case .plain: behind = shaded(CIImage(color: CIColor(red: backdrop.red, green: backdrop.green, blue: backdrop.blue)).cropped(to: size), cut, backdrop.shadow)
         case .picture:
@@ -96,8 +96,40 @@ enum PreviewStudio {
             behind = shaded(placed, cut, backdrop.shadow)
         }
         let blend = CIFilter.blendWithMask()
-        (blend.inputImage, blend.backgroundImage, blend.maskImage) = (cut.photo, behind, cut.mask)
+        (blend.inputImage, blend.backgroundImage, blend.maskImage) = (backdrop.kind == .clean ? cut.photo : clearEdge(cut), behind, cut.mask)
         return (blend.outputImage ?? cut.photo).cropped(to: size)
+    }
+
+    /// Where the subject stands, the photo stays as it is, with the shadow below. Without it, the subject floats.
+    private static func grounded(_ behind: CIImage, _ cut: Cut, reach: Double) -> CIImage {
+        guard let stand = cut.stand else { return behind }
+        let size = cut.photo.extent, high = stand.upperBound - stand.lowerBound
+        let around = cut.mask.clampedToExtent().applyingGaussianBlur(sigma: reach)
+        let below = around.transformed(by: CGAffineTransform(translationX: 0, y: -reach * 0.6))
+        let near = around.applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: below])
+            .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 2]).applyingFilter("CIColorClamp")
+        // Only around the foot. Higher up it would leave a sharp ring of the old background.
+        let fade = CIFilter.smoothLinearGradient()
+        (fade.point0, fade.point1) = (CGPoint(x: 0, y: stand.lowerBound + high * 0.12), CGPoint(x: 0, y: stand.lowerBound + high * 0.4))
+        (fade.color0, fade.color1) = (.white, .black)
+        guard let foot = fade.outputImage else { return behind }
+        let blend = CIFilter.blendWithMask()
+        (blend.inputImage, blend.backgroundImage) = (cut.photo, behind)
+        blend.maskImage = near.applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: foot]).cropped(to: size)
+        return blend.outputImage ?? behind
+    }
+
+    /// The outermost pixels still carry some of the old background, which shows as a thin line in front of another color.
+    /// They get the color from a little further inside.
+    private static func clearEdge(_ cut: Cut) -> CIImage {
+        let size = cut.photo.extent, step = max(size.width, size.height) / 2400
+        let inner = cut.mask.clampedToExtent().applyingFilter("CIMorphologyMinimum", parameters: [kCIInputRadiusKey: max(step * 1.6, 1)]).cropped(to: size)
+        let clear = CIImage(color: .clear).cropped(to: size)
+        let inside = CIFilter.blendWithMask(), whole = CIFilter.blendWithMask()
+        (inside.inputImage, inside.backgroundImage, inside.maskImage) = (cut.photo, clear, inner)
+        let spread = (inside.outputImage ?? cut.photo).clampedToExtent().applyingGaussianBlur(sigma: max(step * 2, 1)).cropped(to: size).unpremultiplyingAlpha().settingAlphaOne(in: size)
+        (whole.inputImage, whole.backgroundImage, whole.maskImage) = (cut.photo, spread, inner)
+        return whole.outputImage ?? cut.photo
     }
 
     /// The photo's own background without the subject and without small marks. The subject leaves a hole that is filled from around it.
