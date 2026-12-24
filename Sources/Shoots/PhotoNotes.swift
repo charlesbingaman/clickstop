@@ -37,14 +37,14 @@ public struct PhotoNotes: Codable, Equatable, Sendable {
     // MARK: Beside a RAW
 
     /// Writes the notes beside a RAW file. A file that is already there is left as it is.
-    /// - Returns: false when nothing was written.
+    /// - Returns: the new file, or nil when nothing was written.
     @discardableResult
-    public func write(beside photo: URL, in shoot: Shoot) throws -> Bool {
-        guard !isEmpty, ["cr3", "cr2", "crw"].contains(photo.pathExtension.lowercased()) else { return false }
+    public func write(beside photo: URL, in shoot: Shoot) throws -> URL? {
+        guard !isEmpty, ["cr3", "cr2", "crw"].contains(photo.pathExtension.lowercased()) else { return nil }
         let sidecar = photo.deletingPathExtension().appendingPathExtension("xmp")
-        guard !FileManager.default.fileExists(atPath: sidecar.path) else { return false }
+        guard !FileManager.default.fileExists(atPath: sidecar.path) else { return nil }
         try Data(filled(for: shoot).xmp.utf8).write(to: sidecar, options: .withoutOverwriting)
-        return true
+        return sidecar
     }
 
     var xmp: String {
