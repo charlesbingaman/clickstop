@@ -66,6 +66,10 @@ struct NewShootView: View {
                     }
                 }
             }
+            Section { PhotoNotesFields(notes: $draft.notes) } header: { Text("Photo Info") } footer: {
+                Text("Written beside RAW files, and into Lightroom for every photo. {shoot}, {set} and {year} are filled in.")
+                    .foregroundStyle(.secondary)
+            }
             Section("Lightroom Classic") {
                 Toggle("Send photos as I shoot", isOn: $draft.sendsToLightroom).disabled(!lightroom.isInstalled)
             }
@@ -154,6 +158,26 @@ struct NewShootView: View {
     }
 }
 
+/// What is written into every photo of the shoot.
+struct PhotoNotesFields: View {
+    @Binding var notes: PhotoNotes?
+
+    var body: some View {
+        field("Photographer", \.creator, "Name")
+        field("Copyright", \.copyright, "© {year} Name")
+        field("Caption", \.caption, "Optional: {set} for {shoot}")
+        field("Keywords", \.keywords, "Optional: fruit, still life")
+    }
+
+    private func field(_ title: String, _ path: WritableKeyPath<PhotoNotes, String>, _ prompt: String) -> some View {
+        TextField(title, text: Binding(get: { notes?[keyPath: path] ?? "" }, set: { text in
+            var new = notes ?? PhotoNotes()
+            new[keyPath: path] = text
+            notes = new.isEmpty ? nil : new
+        }), prompt: Text(prompt))
+    }
+}
+
 /// The sets of the current shoot, where a new one takes a name and Return.
 struct ShootMenu: View {
     @ObservedObject var model: ShootingModel
@@ -161,6 +185,7 @@ struct ShootMenu: View {
     @ObservedObject var lightroom: LightroomLink
 
     @ViewState private var newSet = ""
+    @ViewState private var showsNotes = false
     @FocusState private var isNaming: Bool
 
     var body: some View {
@@ -180,6 +205,15 @@ struct ShootMenu: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: min(CGFloat(sets.count) * 36, 216))
                 }
+                Divider()
+                DisclosureGroup("Photo Info", isExpanded: $showsNotes) {
+                    VStack(spacing: 8) {
+                        PhotoNotesFields(notes: Binding(get: { shoots.current?.notes }, set: { new in shoots.change { $0.notes = new } }))
+                            .textFieldStyle(.roundedBorder)
+                    }
+                    .padding(.top, 8)
+                }
+                .help("Copyright, caption and keywords for the next photos")
                 Divider()
             }
             HStack(spacing: 8) {

@@ -166,3 +166,31 @@ struct NeutralTests {
         #expect(NeutralSearch.warmth(red: 255, green: 255, blue: 240) == nil && NeutralSearch.warmth(red: 4, green: 4, blue: 4) == nil)
     }
 }
+
+struct RecallTests {
+    @Test func bringsSavedSettingsBack() async throws {
+        let (camera, session) = try await connect()
+        try await session.setAndWait(.whiteBalance, to: SettingValue("Kelvin"))
+        try await session.setAndWait(.kelvin, to: SettingValue("6000 K", amount: 6000))
+        try await session.setAndWait(.shutterSpeed, to: SettingValue("1/250", amount: 1 / 250))
+        let saved = CameraRecall.values(of: await session.status)
+        #expect(saved[.kelvin]?.amount == 6000 && saved[.shutterSpeed]?.name == "1/250")
+
+        for (setting, value) in [(CameraSetting.whiteBalance, SettingValue("Daylight")), (.shutterSpeed, SettingValue("1/60", amount: 1 / 60))] {
+            try await session.setAndWait(setting, to: value)
+        }
+        #expect(CameraRecall.values(of: await session.status)[.kelvin] == nil)
+        #expect(try await CameraRecall.apply(saved, to: session) == [])
+        let now = await camera.values
+        #expect(now[.shutterSpeed] == 0x78 && now[.kelvin] == 6000)
+    }
+
+    @Test func tellsWhatDidNotFit() async throws {
+        let (camera, session) = try await connect()
+        // Another camera had a faster shutter and a picture style of its own.
+        let missed = try await CameraRecall.apply([.shutterSpeed: SettingValue("1/16000", amount: 1 / 16000),
+                                                   .pictureStyle: SettingValue("Velvet")], to: session)
+        #expect(missed == [.pictureStyle, .shutterSpeed])
+        #expect(await camera.values[.shutterSpeed] == 0x80)
+    }
+}

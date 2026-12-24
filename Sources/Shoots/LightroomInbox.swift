@@ -16,8 +16,14 @@ public struct LightroomInbox: Sendable {
 
     public func add(photo: URL, to shoot: Shoot, date: Date = Date()) throws {
         guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
-        try write("photo=\(photo.path)\nshoot=\(shoot.folderTitle)\nset=\(shoot.setTitle)\n",
-                  ending: "-\(UUID().uuidString).job", date: date)
+        var note = "photo=\(photo.path)\nshoot=\(shoot.folderTitle)\nset=\(shoot.setTitle)\n"
+        if let notes = shoot.notes?.filled(for: shoot) {
+            for (key, value) in [("creator", notes.creator), ("copyright", notes.copyright), ("caption", notes.caption),
+                                 ("keywords", notes.keywordList.joined(separator: ","))] where !value.isEmpty {
+                note += "\(key)=\(value)\n"
+            }
+        }
+        try write(note, ending: "-\(UUID().uuidString).job", date: date)
     }
 
     /// Passes on the marks of a photo that is in the catalog. Newer marks replace older ones still waiting.

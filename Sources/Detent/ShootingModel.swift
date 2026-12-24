@@ -359,6 +359,7 @@ final class ShootingModel: ObservableObject {
                     return giveUp(waiting, because: "The camera did not recognize it after reconnecting.")
                 }
                 let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
+                describe(url, in: place.shoot)
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)
                 if let shutter { timings.add(.photoSaved, since: shutter) }
@@ -388,6 +389,15 @@ final class ShootingModel: ObservableObject {
         let place = waiting.object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
         problem = "\(waiting.object.fileName) was not copied. \(place) \(reason)"
         return true
+    }
+
+    private func describe(_ url: URL, in shoot: Shoot?) {
+        guard let shoot, let notes = shoot.notes else { return }
+        do {
+            try notes.write(beside: url, in: shoot)
+        } catch {
+            problem = "\(url.lastPathComponent) is saved, but its copyright and caption are not. \(error.localizedDescription)"
+        }
     }
 
     private func send(_ url: URL, to shoot: Shoot?) {
@@ -752,6 +762,18 @@ final class ShootingModel: ObservableObject {
                 problem = "The camera did not give its shutter count. \(error.localizedDescription)"
             }
             isReadingShutterCount = false
+        }
+    }
+
+    /// Gives the camera many settings in the order they depend on each other.
+    /// - Returns: the ones it does not have, or has only nearly.
+    func recall(_ values: [CameraSetting: SettingValue]) async -> [CameraSetting] {
+        guard let session, isConnected, !series.isRunning else { return Array(values.keys) }
+        do {
+            return try await CameraRecall.apply(values, to: session)
+        } catch {
+            if self.session === session { problem = "The camera settings were not brought back. \(error.localizedDescription)" }
+            return []
         }
     }
 

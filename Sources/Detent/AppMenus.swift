@@ -100,6 +100,8 @@ struct AppMenus: Commands {
         choice(of: .mode)
         ForEach(CameraSetting.forDials, id: \.self, content: choice)
         Divider()
+        Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings, hasKeys: true) }
+        Divider()
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
         Button("Copy Timing Report", action: model.copyReport)
         Button("Use Demo Camera", action: model.startDemo).disabled(model.isConnected)
@@ -191,6 +193,7 @@ struct ShortcutList: View {
                 row("Choose a setting", "S", "A", "I", "C", "W", "D")
                 row("Change the chosen setting", "Arrow keys")
                 row("Next set", "N")
+                row("Bring back a saved setup", "Option", "1", "to", "9")
             }
             Section("Looking at Photos") {
                 row("Next or previous photo", "Arrow keys")

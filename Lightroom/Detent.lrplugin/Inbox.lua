@@ -79,6 +79,23 @@ local function partner(catalog, path)
 	end
 end
 
+-- Creator, copyright, caption and keywords, only where the job has them.
+local function describe(catalog, photo, job)
+	if not (job.creator or job.copyright or job.caption or job.keywords) then return end
+	change(catalog, 'Photo info from Detent', function()
+		if job.creator then photo:setRawMetadata('creator', job.creator) end
+		if job.caption then photo:setRawMetadata('caption', job.caption) end
+		if job.copyright then
+			photo:setRawMetadata('copyright', job.copyright)
+			photo:setRawMetadata('copyrightState', 'copyrighted')
+		end
+		for word in string.gmatch(job.keywords or '', '[^,]+') do
+			-- The last argument gives back a keyword that is already in the catalog.
+			photo:addKeyword(catalog:createKeyword(word, {}, true, nil, true))
+		end
+	end)
+end
+
 local function add(catalog, job)
 	-- A job that was cut short is safe to repeat.
 	local photo = catalog:findPhotoByPath(job.photo)
@@ -95,6 +112,7 @@ local function add(catalog, job)
 	if not photo then error('Lightroom did not add the photo.') end
 	local target = collection(catalog, job)
 	change(catalog, 'Add to Detent set', function() target:addPhotos({ photo }) end)
+	describe(catalog, photo, job)
 end
 
 -- Flag, stars and color. A photo that is no longer in the catalog stays out of it.

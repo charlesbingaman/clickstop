@@ -65,6 +65,7 @@ struct ShootingView: View {
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
         .background(WindowFinder { input.window = $0 })
+        .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear(perform: listen)
         .onDisappear(perform: input.stop)
@@ -87,6 +88,10 @@ struct ShootingView: View {
         ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
         // Keeps the last two at the window's right edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
+        ToolbarItem(id: "setups", placement: .primaryAction) {
+            Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
+                .help("Bring back saved camera settings, overlays, layout and file names")
+        }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
                 Label(cameraTitle, systemImage: needsAttention ? "exclamationmark.triangle" : "camera")

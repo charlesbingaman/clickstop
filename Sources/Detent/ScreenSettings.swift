@@ -107,6 +107,12 @@ final class ScreenSettings: ObservableObject {
 
     /// Whether the overlay inspector is beside the live view.
     @Published var showsInspector = false
+    /// Everything that one key can bring back.
+    @Published var setups: [Setup] {
+        didSet { if let data = try? JSONEncoder().encode(setups) { defaults.set(data, forKey: Self.setupsKey) } }
+    }
+    private static let setupsKey = "setups"
+    @Published var isNamingSetup = false
     @Published var isEditingLines = false
     @Published var selectedLine: UUID?
     /// The picture that lies over the live view.
@@ -117,6 +123,7 @@ final class ScreenSettings: ObservableObject {
     init() {
         choices = defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(ScreenChoices.self, from: $0) } ?? ScreenChoices()
+        setups = defaults.data(forKey: Self.setupsKey).flatMap { try? JSONDecoder().decode([Setup].self, from: $0) } ?? []
         picture.load(choices.picture)
     }
 
