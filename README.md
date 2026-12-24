@@ -126,7 +126,8 @@ often they are right.
 
 The Mac also describes each photo, so that a search finds what is in it: `red dress, laughing, looking left`.
 Captions and keywords can be corrected in the info column (I) and sent to Lightroom Classic, where a caption
-that is already there stays. Captions need macOS 27 with Apple Intelligence; older versions get keywords only.
+that is already there stays. Copies made with "Copy Photos to Folder" carry the captions you wrote beside each RAW,
+and those of the Mac if you ask for them. Captions need macOS 27 with Apple Intelligence; older versions get keywords only.
 
 "Make Client Preview" (Option-Cmd-P) puts another background behind a copy of a photo: its own, cleaned up or
 blurred, a color, or a picture. It is meant for agreeing on a direction, and is saved under "Client Previews"
