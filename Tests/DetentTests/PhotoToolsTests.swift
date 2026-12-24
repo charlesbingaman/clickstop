@@ -2,11 +2,11 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Library
-import LiveTools
 import Shoots
 import Testing
 import UniformTypeIdentifiers
 @testable import Detent
+@testable import LiveTools
 
 /// The assistants for photos that have been taken.
 @MainActor
@@ -133,7 +133,7 @@ import UniformTypeIdentifiers
     @Test func readsTheNotesOfAnyPhoto() async throws {
         let file = try photo(900, 600)
         defer { try? FileManager.default.removeItem(at: file) }
-        let groups = await PhotoNotes.read(item(file)).groups
+        let groups = await CameraNotes.read(item(file)).groups
         let lines = groups.flatMap(\.lines).reduce(into: [String: String]()) { $0[$1.name] = $1.value }
         #expect(lines["Mode"] == "Aperture priority (Av)" && lines["Metering"] == "Evaluative" && lines["Flash"] == "Did not fire")
         #expect(!groups.contains { $0.lines.isEmpty })

@@ -378,7 +378,7 @@ final class PhotoCanvasView: NSView {
         guard let pressed else { return }
         self.pressed = nil
         let travel = CGSize(width: point.x - pressed.x, height: point.y - pressed.y)
-        point(at: event)
+        self.point(at: event)
         if hypot(travel.width, travel.height) < 4 {
             if let onClick { onClick() } else { zoom.toggle(at: spot(point)) }
         } else if zoom.level == nil, abs(travel.width) > 50, abs(travel.width) > 1.5 * abs(travel.height) {

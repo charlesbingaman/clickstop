@@ -112,7 +112,6 @@ private struct ToneChart: View {
     }
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
-        var context = context
         for part in 1..<4 {
             let x = (size.width * CGFloat(part) / 4).rounded()
             context.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(.white.opacity(0.12)))
@@ -212,7 +211,7 @@ private struct ColorLine: View {
 // MARK: Notes
 
 /// What the camera wrote, in words, for the side column and the library's inspector.
-struct PhotoNotes {
+struct CameraNotes {
     struct Line: Identifiable {
         let name: String
         let value: String
@@ -229,12 +228,12 @@ struct PhotoNotes {
     var details: PhotoDetails
 
     /// Read away from the main thread, and only while someone is looking.
-    static func read(_ item: CullItem) async -> PhotoNotes {
+    static func read(_ item: CullItem) async -> CameraNotes {
         let known = item.record.facts ?? PhotoFacts()
         // A RAW says more than its JPEG.
-        guard let file = item.record.files.first(where: PhotoKinds.isRaw) ?? item.record.files.first else { return PhotoNotes(facts: known, details: PhotoDetails()) }
+        guard let file = item.record.files.first(where: PhotoKinds.isRaw) ?? item.record.files.first else { return CameraNotes(facts: known, details: PhotoDetails()) }
         return await Task.detached(priority: .userInitiated) {
-            if let details = PhotoDetails(file) { return PhotoNotes(facts: known, details: details) }
+            if let details = PhotoDetails(file) { return CameraNotes(facts: known, details: details) }
             return SystemNotes.read(file, known)
         }.value
     }
@@ -272,11 +271,11 @@ struct PhotoNotes {
 
 /// For the formats that only macOS can read.
 private enum SystemNotes {
-    static func read(_ file: URL, _ known: PhotoFacts) -> PhotoNotes {
+    static func read(_ file: URL, _ known: PhotoFacts) -> CameraNotes {
         var facts = known, details = PhotoDetails()
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
               let all = CGImageSourceCopyPropertiesAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary) as? [CFString: Any] else {
-            return PhotoNotes(facts: facts, details: details)
+            return CameraNotes(facts: facts, details: details)
         }
         let exif = all[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:], main = all[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
         func number(_ name: CFString) -> Double? { exif[name] as? Double }
@@ -297,7 +296,7 @@ private enum SystemNotes {
         details.lensSerialNumber = PhotoDetails.serial(exif[kCGImagePropertyExifLensSerialNumber] as? String)
         details.artist = main[kCGImagePropertyTIFFArtist] as? String
         details.copyright = main[kCGImagePropertyTIFFCopyright] as? String
-        return PhotoNotes(facts: facts, details: details)
+        return CameraNotes(facts: facts, details: details)
     }
 }
 
@@ -308,7 +307,7 @@ struct DetailsCard: View {
     var scrolls = false
 
     /// Of the last photo until the next one is read, so that the list does not blink.
-    @ViewState private var notes: PhotoNotes?
+    @ViewState private var notes: CameraNotes?
 
     var body: some View {
         ZStack {
@@ -322,7 +321,7 @@ struct DetailsCard: View {
             }
         }
         .task(id: item.record.files) {
-            let new = await PhotoNotes.read(item)
+            let new = await CameraNotes.read(item)
             if !Task.isCancelled { notes = new }
         }
     }

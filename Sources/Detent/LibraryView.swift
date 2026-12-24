@@ -664,7 +664,7 @@ private struct PhotoInfo: View {
     @ObservedObject var choice: LibraryChoice
     @ObservedObject var marks: MarkBook
 
-    @ViewState private var notes: PhotoNotes?
+    @ViewState private var notes: CameraNotes?
 
     var body: some View {
         let chosen = library.selectedItems
@@ -718,7 +718,7 @@ private struct PhotoInfo: View {
         }
         .formStyle(.grouped)
         .task(id: record.files) {
-            let new = await PhotoNotes.read(item)
+            let new = await CameraNotes.read(item)
             if !Task.isCancelled { notes = new }
         }
     }
