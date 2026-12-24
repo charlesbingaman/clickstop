@@ -16,7 +16,7 @@ public actor SimulatedCamera: PTPTransport {
 
     public private(set) var calls: [Call] = []
     public private(set) var values: [CanonProperty: UInt32] = [
-        .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3,
+        .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3, .whiteBalance: 0,
         .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
     ]
     public private(set) var photo: Data
@@ -57,6 +57,7 @@ public actor SimulatedCamera: PTPTransport {
             announceChoices(.aperture, [0x20, 0x23, 0x25, 0x28, 0x2B, 0x2D, 0x30, 0x33, 0x35, 0x38])
             announceChoices(.iso, [0, 0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58, 0x5B, 0x5D, 0x60])
             announceChoices(.exposureCompensation, [0xF8, 0xFB, 0xFD, 0, 3, 5, 8])
+            announceChoices(.whiteBalance, [0, 1, 8, 2, 3, 4, 5, 9])
         case CanonOperation.getEvents:
             var data = queue
             data.append(le: UInt32(8))

@@ -15,6 +15,7 @@ public enum CanonOperation {
     public static let releaseOn: UInt16 = 0x9128
     public static let releaseOff: UInt16 = 0x9129
     public static let getLiveView: UInt16 = 0x9153
+    public static let zoom: UInt16 = 0x9158
 }
 
 public enum CanonProperty: UInt32, Sendable, CaseIterable {
@@ -23,13 +24,14 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case iso = 0xD103
     case exposureCompensation = 0xD104
     case exposureMode = 0xD105
+    case whiteBalance = 0xD109
     case availableShots = 0xD11B
     case captureDestination = 0xD11C
     case liveViewOutput = 0xD1B0
     case liveViewMode = 0xD1B1
 
     /// The controls that appear in the exposure panel.
-    public static let exposureControls: [CanonProperty] = [.shutterSpeed, .aperture, .iso, .exposureCompensation]
+    public static let exposureControls: [CanonProperty] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .whiteBalance]
 
     var valueSize: Int {
         switch self {

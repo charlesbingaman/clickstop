@@ -31,6 +31,7 @@ public actor CameraSession {
     private var originalOutput: UInt32?
     private var originalDestination: UInt32?
     private var isOpen = false
+    private var isZoomed = false
     public private(set) var isShuttingDown = false
     /// How long each part of `open()` took, for the timing report.
     public private(set) var openSteps: [(name: String, duration: Duration)] = []
@@ -172,7 +173,14 @@ public actor CameraSession {
         }
     }
 
+    /// Magnifies the live view, or shows it whole at 1. Used to check focus.
+    public func setZoom(_ factor: UInt32) async throws {
+        try await run(CanonOperation.zoom, [factor], busyRetries: 5)
+        isZoomed = factor > 1
+    }
+
     public func stopLiveView() async {
+        if isZoomed { try? await setZoom(1) }
         guard let output = originalOutput else { return }
         originalOutput = nil
         try? await set(.liveViewOutput, to: output)

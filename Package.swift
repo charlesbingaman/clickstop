@@ -6,8 +6,10 @@ var products: [Product] = [
 ]
 var targets: [Target] = [
     .target(name: "CanonPTP"),
+    .target(name: "LiveTools"),
     .target(name: "CameraSimulator", dependencies: ["CanonPTP"]),
     .testTarget(name: "CanonPTPTests", dependencies: ["CanonPTP", "CameraSimulator"]),
+    .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
 ]
 
 // The app needs SwiftUI and ImageCaptureCore. The camera protocol does not,
@@ -17,7 +19,7 @@ products.append(.executable(name: "OpenTether", targets: ["OpenTether"]))
 targets.append(
     .executableTarget(
         name: "OpenTether",
-        dependencies: ["CanonPTP", "CameraSimulator"],
+        dependencies: ["CanonPTP", "CameraSimulator", "LiveTools"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
