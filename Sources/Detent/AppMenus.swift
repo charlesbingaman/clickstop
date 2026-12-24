@@ -13,6 +13,7 @@ struct AppMenus: Commands {
     @ObservedObject private var marks: MarkBook
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
+    @ObservedObject private var client: ClientReview
 
     @Environment(\.openWindow) private var openWindow
 
@@ -24,6 +25,7 @@ struct AppMenus: Commands {
         marks = model.marks
         series = model.series
         focus = model.focus
+        client = model.client
     }
 
     var body: some Commands {
@@ -33,6 +35,7 @@ struct AppMenus: Commands {
             Button("New Set…", systemImage: "plus.rectangle.on.folder") { model.isChoosingSet = true }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(shoots.current == nil)
+            CodeReaderItem(codes: model.codes).disabled(shoots.current == nil)
             Divider()
             Button("Import Photos…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
@@ -67,17 +70,24 @@ struct AppMenus: Commands {
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
-        Picker("Grid Lines", systemImage: "grid", selection: $settings.choices.guides) {
-            ForEach(GuideLines.presets, id: \.self) { Text($0.rawValue).tag($0) }
-            if !settings.choices.lines.isEmpty { Text("Your Own").tag(GuideLines.custom) }
+        Picker("Overlay Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
+            ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
         }
+        Menu("Add Overlay") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
         Button(settings.isEditingLines ? "Finish Editing Lines" : "Edit Your Own Lines") {
             if settings.isEditingLines { settings.stopEditingLines() } else { settings.editLines() }
         }
         .disabled(!model.hasFrame)
-        Picker("Crop Preview", systemImage: "crop", selection: $settings.choices.crop) {
-            ForEach(CropPreview.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        CropPicker(settings: settings)
+        Button(client.isDisplaying ? "Hide Client Display" : "Show Client Display", systemImage: "rectangle.on.rectangle") {
+            client.display(!client.isDisplaying, open: openWindow)
         }
+        .keyboardShortcut("d", modifiers: [.command, .shift])
+        Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }
+        Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
+            settings.showsInspector.toggle()
+        }
+        .keyboardShortcut("i", modifiers: [.command, .option])
         Divider()
     }
 
@@ -89,6 +99,9 @@ struct AppMenus: Commands {
         Button("Take Photo Without Focusing") { model.takePhoto(autofocus: false) }.disabled(!model.isConnected)
         ForEach(settings.framingTools.filter { $0.key == "U" }) { ToolItem(tool: $0) }
         Button("Series…") { series.isOpen = true }.disabled(!model.isConnected)
+        Button(model.camera.isRecording ? "Stop Recording" : "Record Movie", systemImage: model.camera.isRecording ? "stop.circle" : "record.circle",
+               action: model.toggleMovie)
+            .disabled(!model.canRecord)
         Divider()
         ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
         Button(focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls") { focus.isOpen.toggle() }.disabled(!focus.canMove)
@@ -98,6 +111,8 @@ struct AppMenus: Commands {
         Divider()
         choice(of: .mode)
         ForEach(CameraSetting.forDials, id: \.self, content: choice)
+        Divider()
+        Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings, hasKeys: true) }
         Divider()
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
         Button("Copy Timing Report", action: model.copyReport)
@@ -119,6 +134,12 @@ struct AppMenus: Commands {
         Button("Open Newest Photo", systemImage: "photo") { model.photos.first.map(model.review) }.disabled(model.photos.isEmpty)
         Button("Next Photo", systemImage: "arrow.right") { model.reviewNext(1) }.disabled(model.reviewed == nil)
         Button("Previous Photo", systemImage: "arrow.left") { model.reviewNext(-1) }.disabled(model.reviewed == nil)
+        Button("Lay Over Live View") {
+            guard let photo = model.reviewed, let image = model.reviewImage else { return }
+            do { try settings.overlay(image, title: photo.name) } catch { model.report("The photo could not be used. \(error.localizedDescription)") }
+            model.closeReview()
+        }
+        .disabled(model.reviewed == nil)
         Button("Back to Live View", systemImage: "camera.viewfinder", action: model.closeReview).disabled(model.reviewed == nil)
         Divider()
         ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
@@ -144,6 +165,14 @@ struct AppMenus: Commands {
             }
         }
         .disabled(model.reviewed == nil)
+    }
+}
+
+private struct CodeReaderItem: View {
+    @ObservedObject var codes: CodeReader
+
+    var body: some View {
+        Toggle(isOn: $codes.isOn) { Label("Name Sets from Barcodes", systemImage: "barcode.viewfinder") }
     }
 }
 
@@ -183,7 +212,9 @@ struct ShortcutList: View {
                 row("Choose the shooting mode", "1", "to", "8")
                 row("Choose a setting", "S", "A", "I", "C", "W", "D")
                 row("Change the chosen setting", "Arrow keys")
+                row("Type a value for it", "Return")
                 row("Next set", "N")
+                row("Bring back a saved setup", "Option", "1", "to", "9")
             }
             Section("Looking at Photos") {
                 row("Next or previous photo", "Arrow keys")
@@ -201,6 +232,8 @@ struct ShortcutList: View {
                 row("Focus controls", "K")
                 row("Focus nearer or farther", ",", ".")
                 row("In large steps", "Shift", ",", ".")
+                row("Second display for the client", "⇧⌘D")
+                row("Customize the overlays", "⌥⌘I")
             }
             Section("Importing") {
                 row("Choose a shoot", "Up", "Down")

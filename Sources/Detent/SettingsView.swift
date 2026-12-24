@@ -18,8 +18,20 @@ struct SettingsView: View {
                     }
                     LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
+                DialChooser(settings: settings)
+            }
+            tab("Files", "folder") {
+                Section {
+                    LabeledContent("Shoots are kept in") {
+                        Text((model.shoots.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    }
+                } footer: {
+                    Text("Choose another folder when you start a new shoot.").foregroundStyle(.secondary)
+                }
+                Section("Safety") { SecondCopyStatus(copies: model.copies, importer: model.importer) }
             }
             MarkEditor(model: model, settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
+            SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
             tab("Camera", "camera") {
                 Section("Shutter Count") {

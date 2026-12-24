@@ -13,6 +13,8 @@ public enum CameraAbility: Sendable, Hashable, CaseIterable {
     case focusSteps
     /// Keeps the shutter open for as long as the computer says.
     case bulb
+    /// Records movies onto its card.
+    case movie
     /// Gives its shutter count when asked.
     case shutterCount
 }
@@ -27,6 +29,7 @@ public struct CameraStatus: Sendable, Equatable {
     /// In percent, as roughly as the camera gives it.
     public var battery: Int?
     public var shutterCount: ShutterCount?
+    public var isRecording = false
 
     public init() {}
 
@@ -60,6 +63,9 @@ public struct CameraObject: Sendable, Equatable {
     }
 
     package static let folderFormat: UInt16 = 0x3001
+
+    /// Movies are far larger than photos and would hold them up.
+    public var isMovie: Bool { ["MP4", "MOV", "CRM", "MXF"].contains((fileName as NSString).pathExtension.uppercased()) }
 
     public var fileName: String {
         if let name, !name.isEmpty { return name }
@@ -135,6 +141,10 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     /// Opens the shutter until `endBulb`.
     func startBulb() async throws
     func endBulb() async throws
+
+    /// Records onto the card until `stopMovie`.
+    func startMovie() async throws
+    func stopMovie() async throws
 
     /// Moves the focus point there and focuses.
     func focus(at place: CGPoint) async throws -> FocusResult

@@ -39,8 +39,13 @@ function catalog:addPhoto(path, other, position)
   if world.broken == path then error('damaged file') end
   assert(not world.photos[path], 'already there')
   world.photos[path] = { path = path, other = other and other.path, position = position, marks = {},
-    setRawMetadata = function(self, key, value) assert(world.inWrite); self.marks[key] = value end }
+    setRawMetadata = function(self, key, value) assert(world.inWrite); self.marks[key] = value end,
+    keywords = {}, addKeyword = function(self, word) assert(world.inWrite); self.keywords[#self.keywords + 1] = word.name end }
   return world.photos[path]
+end
+function catalog:createKeyword(name, synonyms, isExported, parent, returnsExisting)
+  assert(world.inWrite and isExported and returnsExisting and #synonyms == 0 and not parent)
+  return { name = name }
 end
 function catalog:getChildCollectionSets() return world.sets end
 function catalog:createCollectionSet(name)
@@ -161,6 +166,15 @@ try:
     (inbox / "010.job").write_text(f"photo={raw}\npick=0\nrating=0\ncolor=none\n")
     plugin.work(always)
     assert dict(world.photos[raw].marks) == {"colorNameForLabel": "none", "pickStatus": 0}
+
+    # Copyright, caption and keywords reach the photo, also one that is already in the catalog.
+    assert dict(world.photos[jpeg].marks) == {}
+    (inbox / "011.job").write_text(
+        f"photo={jpeg}\nshoot=2026-12-24 Étude\nset=Pears\ncreator=C\ncopyright=© C = 2026\ncaption=Pears\nkeywords=fruit,still life\n")
+    plugin.work(always)
+    assert dict(world.photos[jpeg].marks) == {
+        "creator": "C", "copyright": "© C = 2026", "copyrightState": "copyrighted", "caption": "Pears"}
+    assert list(world.photos[jpeg].keywords.values()) == ["fruit", "still life"]
 
     # The loop shows it is alive, and ends when another run or Stop.lua takes the file over.
     names = []

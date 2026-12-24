@@ -48,7 +48,12 @@ struct ExposureDial: View {
     @ObservedObject var model: ShootingModel
     let setting: CameraSetting
     let isActive: Bool
+    /// Set while a value is being typed, by a double-click or the Return key.
+    @Binding var typing: CameraSetting?
     let activate: () -> Void
+
+    @ViewState private var typed = ""
+    @FocusState private var hasFocus: Bool
 
     /// How far a finger moves for one step.
     private let stride: CGFloat = 44
@@ -91,21 +96,58 @@ struct ExposureDial: View {
         .contentShape(Rectangle())
         .overlay {
             GeometryReader { area in
-                Color.clear.contentShape(Rectangle()).onTapGesture { place in
-                    activate()
-                    model.step(setting, by: Int(((place.x - area.size.width / 2) / pitch).rounded()))
-                }
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { place in
+                        activate()
+                        let steps = Int(((place.x - area.size.width / 2) / pitch).rounded())
+                        // The large value is not a step, so only it waits for the second click.
+                        if steps != 0 { model.step(setting, by: steps) }
+                    }
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { if !choices.isEmpty { typing = setting } })
             }
         }
+        .popover(isPresented: Binding(get: { typing == setting }, set: { if !$0, typing == setting { typing = nil } }), arrowEdge: .leading) { entry }
         .simultaneousGesture(drag)
         .onHover { if $0 { activate() } }
-        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : "")
+        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : "Scroll, drag, or double-click to type a value.")
+        .contextMenu {
+            ForEach(menuValues, id: \.self) { value in Button(value.name) { model.set(setting, to: value) } }
+            if !choices.isEmpty {
+                Divider()
+                Button("Type a Value…") { typing = setting }
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(setting.title)
         .accessibilityValue(text(model.value(of: setting)))
         .accessibilityAdjustableAction { direction in
             model.step(setting, by: direction == .increment ? 1 : -1)
         }
+    }
+
+    /// The whole list where it is short, or else its full stops.
+    private var menuValues: [SettingValue] {
+        choices.count <= 16 ? choices : choices.filter { $0.isFullStop(in: setting) && (setting != .kelvin || $0.amount.map { $0.truncatingRemainder(dividingBy: 500) == 0 } == true) }
+    }
+
+    private var entry: some View {
+        let found = choices.typed(typed, in: setting)
+        return VStack(alignment: .leading, spacing: 8) {
+            TextField(setting.title, text: $typed, prompt: Text(text(model.value(of: setting))))
+                .textFieldStyle(.roundedBorder).controlSize(.large)
+                .focused($hasFocus)
+                .onSubmit {
+                    // Read again, because the text can be newer than this view.
+                    let found = choices.typed(typed, in: setting)
+                    if let found { model.set(setting, to: found) }
+                    if found != nil || typed.isEmpty { typing = nil }
+                }
+            Text(typed.isEmpty ? "Type a value and press Return." : found.map { "Sets \($0.name)" } ?? "The camera has no such value.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .frame(width: 240)
+        .onAppear { typed = ""; hasFocus = true }
     }
 
     /// Full stops are long and carry a number.

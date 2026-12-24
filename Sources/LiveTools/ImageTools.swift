@@ -6,20 +6,73 @@ public struct ImageTools: Codable, Equatable, Sendable {
     public var highlights = false
     public var peaking = false
     public var mono = false
+    /// Marks what is almost black, as `highlights` does for almost white.
+    public var shadows = false
+
+    /// In percent of full brightness.
+    public var highlightLimit = 95.0
+    public var shadowLimit = 3.0
+    public var peakingColor = PeakingColor.green
+    public var peakingStrength = PeakingStrength.medium
+
+    public enum PeakingColor: String, Codable, CaseIterable, Sendable {
+        case green = "Green", red = "Red", yellow = "Yellow", blue = "Blue", white = "White"
+
+        var color: (UInt8, UInt8, UInt8) {
+            switch self {
+            case .green: (64, 255, 115)
+            case .red: (255, 64, 51)
+            case .yellow: (255, 220, 40)
+            case .blue: (60, 140, 255)
+            case .white: (255, 255, 255)
+            }
+        }
+    }
+
+    /// How soft an edge may be and still be marked.
+    public enum PeakingStrength: String, Codable, CaseIterable, Sendable {
+        case low = "Low", medium = "Medium", high = "High"
+
+        var threshold: Int { switch self { case .low: 120; case .medium: 72; case .high: 36 } }
+    }
 
     public init() {}
+
+    /// Choices saved by an older version lack the newer ones.
+    public init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys, _ standard: Value) -> Value {
+            (try? saved.decodeIfPresent(Value.self, forKey: key)) ?? standard
+        }
+        falseColor = read(.falseColor, falseColor)
+        highlights = read(.highlights, highlights)
+        peaking = read(.peaking, peaking)
+        mono = read(.mono, mono)
+        shadows = read(.shadows, shadows)
+        highlightLimit = read(.highlightLimit, highlightLimit)
+        shadowLimit = read(.shadowLimit, shadowLimit)
+        peakingColor = read(.peakingColor, peakingColor)
+        peakingStrength = read(.peakingStrength, peakingStrength)
+    }
+
+    var isOn: Bool { falseColor || highlights || peaking || mono || shadows }
 }
 
 /// How many pixels have each brightness, from black to white.
 public struct Histogram: Equatable, Sendable {
     public static let size = 64
     public var bins = [Int](repeating: 0, count: size)
+    public var red = [Int](repeating: 0, count: size)
+    public var green = [Int](repeating: 0, count: size)
+    public var blue = [Int](repeating: 0, count: size)
 
     public init() {}
 
     /// Bar heights from 0 to 1. The tallest bar is left out of the scale, so a plain
     /// black or white background does not flatten the rest.
-    public var heights: [Double] {
+    public var heights: [Double] { Self.heights(bins) }
+
+    public static func heights(_ bins: [Int]) -> [Double] {
         let second = bins.sorted(by: >).dropFirst().first ?? 0
         guard second > 0 else { return bins.map { $0 > 0 ? 1 : 0 } }
         return bins.map { min(1, Double($0) / Double(second)) }
@@ -68,9 +121,6 @@ public enum LiveImage {
         return Patch(red: Double(sum.0) / all, green: Double(sum.1) / all, blue: Double(sum.2) / all)
     }
 
-    static let highlightLevel: UInt8 = 243 // 95 percent
-    static let edgeStrength = 72
-
     /// Draws the chosen tools into the picture and measures the original brightness.
     /// Pixels are red, green, blue and one unused byte, without padding between rows.
     public static func apply(_ tools: ImageTools, to pixels: UnsafeMutableBufferPointer<UInt8>,
@@ -79,15 +129,27 @@ public enum LiveImage {
         var histogram = Histogram()
         var luma = [UInt8](repeating: 0, count: width * height)
         luma.withUnsafeMutableBufferPointer { luma in
-            histogram.bins.withUnsafeMutableBufferPointer { bins in
+            // Four counts in one piece of memory, which is faster than four arrays.
+            withUnsafeTemporaryAllocation(of: Int.self, capacity: Histogram.size * 4) { counts in
+                counts.initialize(repeating: 0)
                 for i in 0..<(width * height) {
                     let p = i * 4
-                    let y = (Int(pixels[p]) * 54 + Int(pixels[p + 1]) * 183 + Int(pixels[p + 2]) * 19) >> 8
+                    let red = Int(pixels[p]), green = Int(pixels[p + 1]), blue = Int(pixels[p + 2])
+                    let y = (red * 54 + green * 183 + blue * 19) >> 8
                     luma[i] = UInt8(y)
-                    bins[y >> 2] += 1
+                    counts[y >> 2] += 1
+                    counts[64 + red >> 2] += 1
+                    counts[128 + green >> 2] += 1
+                    counts[192 + blue >> 2] += 1
                 }
+                histogram.bins = Array(counts[0..<64])
+                histogram.red = Array(counts[64..<128])
+                histogram.green = Array(counts[128..<192])
+                histogram.blue = Array(counts[192..<256])
             }
-            guard tools != ImageTools() else { return }
+            guard tools.isOn else { return }
+            let highlightLevel = UInt8(min(max(tools.highlightLimit, 0), 100) * 2.55), shadowLevel = UInt8(min(max(tools.shadowLimit, 0), 100) * 2.55)
+            let edgeStrength = tools.peakingStrength.threshold, edgeColor = tools.peakingColor.color
             for y in 0..<height {
                 for x in 0..<width {
                     let i = y * width + x, p = i * 4, level = luma[i]
@@ -98,10 +160,11 @@ public enum LiveImage {
                         color = (level, level, level)
                     }
                     if tools.highlights, level >= highlightLevel, (x + y) % 12 < 6 { color = (255, 64, 51) }
+                    if tools.shadows, level <= shadowLevel, (x + y) % 12 < 6 { color = (60, 120, 255) }
                     if tools.peaking, x > 0, y > 0, x < width - 1, y < height - 1 {
                         let edge = 4 * Int(level) - Int(luma[i - 1]) - Int(luma[i + 1])
                             - Int(luma[i - width]) - Int(luma[i + width])
-                        if abs(edge) >= edgeStrength { color = (64, 255, 115) }
+                        if abs(edge) >= edgeStrength { color = edgeColor }
                     }
                     if let color { (pixels[p], pixels[p + 1], pixels[p + 2]) = color }
                 }

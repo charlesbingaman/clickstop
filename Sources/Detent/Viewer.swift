@@ -1,3 +1,4 @@
+import Cameras
 import LiveTools
 import SwiftUI
 
@@ -8,12 +9,22 @@ struct Viewer: View {
 
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var neutral: NeutralPicker
+    @ObservedObject private var client: ClientReview
+    @ObservedObject private var codes: CodeReader
+    @ObservedObject private var copies: SecondCopies
+    @ObservedObject private var shoots: ShootBook
+
+    @ViewState private var isDropping = false
 
     init(model: ShootingModel, settings: ScreenSettings) {
         self.model = model
         self.settings = settings
         focus = model.focus
         neutral = model.neutral
+        client = model.client
+        codes = model.codes
+        copies = model.copies
+        shoots = model.shoots
     }
 
     private var choices: ScreenChoices { settings.choices }
@@ -21,13 +32,19 @@ struct Viewer: View {
     var body: some View {
         ZStack {
             // Photos sit on a neutral gray, so that nothing colored touches them.
-            if model.hasFrame || model.reviewed != nil { Theme.photoGround } else { Theme.panel }
+            if model.hasFrame || model.reviewed != nil || model.lastFrame != nil { Theme.photoGround } else { Theme.panel }
             picture
+            if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
-        .overlay(alignment: .bottomLeading) {
-            if !settings.isEditingLines, !focus.isOpen, model.reviewed == nil { Readouts(live: model.live, choices: choices).padding(16) }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first else { return false }
+            do { try settings.overlay(url) } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
+            return true
+        } isTargeted: { isDropping = $0 }
+        .overlay(alignment: choices.histogramCorner.alignment) {
+            if !settings.isEditingLines, !focus.isOpen, model.reviewed == nil { Readouts(model: model, live: model.live, choices: choices).padding(16) }
         }
         .overlay(alignment: .bottom) {
             if settings.isEditingLines, !model.isZoomed {
@@ -48,7 +65,7 @@ struct Viewer: View {
         }
         .overlay(alignment: .bottom) {
             if let photo = model.reviewed, let place = model.photos.firstIndex(where: { $0.id == photo.id }) {
-                Text("\(photo.name), \(place + 1) of \(model.photos.count)")
+                Text("\(photo.name), \(place + 1) of \(model.photos.count)" + (copies.hasBoth(photo) ? ", in 2 places" : ""))
                     .font(Theme.text(13)).monospacedDigit().lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal, 14).frame(height: 32)
                     .background(.regularMaterial, in: Capsule())
@@ -71,11 +88,61 @@ struct Viewer: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if !model.isConnected, model.lastFrame != nil, model.reviewed == nil {
+                    strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
+                } else if model.collecting > 0 {
+                    strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
+                          "Taken while the cable was out. They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
+                }
+                if model.camera.isRecording { recording }
+                if codes.isOn, model.hasFrame, model.reviewed == nil { codeHint }
                 if let problem = model.problem { notice(problem) }
                 if neutral.isPicking || neutral.isWorking { neutralHint }
             }
             .padding(16)
         }
+    }
+
+    @ViewBuilder private var dropMark: some View {
+        RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(.tint, lineWidth: 4).allowsHitTesting(false)
+    }
+
+    /// How things stand, for as long as they do.
+    private func strip(_ title: String, _ text: String, _ symbol: String, _ color: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(Theme.text(13, .semibold))
+                Text(text).font(Theme.text(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .frame(maxWidth: 480)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var recording: some View {
+        HStack(spacing: 12) {
+            Circle().fill(.red).frame(width: 12, height: 12)
+            if let since = model.recordingSince { Text(since, style: .timer).monospacedDigit() } else { Text("Recording") }
+            Button("Stop", action: model.toggleMovie).buttonStyle(.borderless).disabled(model.isSwitchingMovie)
+        }
+        .font(Theme.text(13))
+        .padding(.horizontal, 16).frame(height: 44)
+        .floatingGlass(in: Capsule())
+        .accessibilityElement(children: .contain)
+    }
+
+    private var codeHint: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "barcode.viewfinder")
+            Text(codes.last.map { "The set is now \($0)" } ?? "Hold a barcode or QR code in the picture").lineLimit(1).truncationMode(.middle)
+            Button("Done") { codes.isOn = false }.buttonStyle(.borderless)
+        }
+        .font(Theme.text(13))
+        .padding(.horizontal, 16).frame(height: 44)
+        .floatingGlass(in: Capsule())
     }
 
     private var neutralHint: some View {
@@ -115,6 +182,7 @@ struct Viewer: View {
         if model.reviewed != nil {
             if let image = model.reviewImage {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .overlay { if let photo = model.reviewed { ClientPins(notes: client[photo].notes) } }
             } else {
                 ProgressView()
             }
@@ -122,8 +190,9 @@ struct Viewer: View {
             LiveFrame(live: model.live)
                 .overlay { LiveTouch(model: model, focus: model.focus, neutral: model.neutral, showsFrames: choices.showsFocus) }
                 .overlay {
-                    if choices.showsLastPhoto, let last = model.lastPhotoImage {
-                        Image(decorative: last, scale: 1).resizable().scaledToFit().opacity(0.45)
+                    // It belongs to the whole picture, as the lines do.
+                    if choices.showsLastPhoto, !model.isZoomed {
+                        PictureDrawing(choice: choices.picture, lastPhoto: model.lastPhotoImage, picture: settings.picture)
                     }
                 }
                 .scaleEffect(x: choices.isMirrored ? -1 : 1)
@@ -131,20 +200,27 @@ struct Viewer: View {
                     // The lines belong to the whole picture, so they mean nothing in a magnified part.
                     if model.isZoomed {
                         EmptyView()
-                    } else if settings.isEditingLines {
-                        GuideEditor(settings: settings)
-                    } else if choices.showsGuides {
-                        GuideDrawing(lines: choices.guides == .custom ? choices.lines : choices.guides.lines)
+                    } else {
+                        if choices.showsGuides {
+                            OverlayDrawing(overlays: choices.overlaySet.overlays.filter { !settings.isEditingLines || $0.kind != .lines })
+                        }
+                        CropDrawing(crop: choices.overlaySet.crop)
+                        if settings.isEditingLines { GuideEditor(settings: settings) }
                     }
                 }
-                .overlay { if let ratio = choices.crop.ratio { CropMask(ratio: ratio) } }
+        } else if let last = model.lastFrame {
+            // The picture that was there, plainly not a live one.
+            Image(decorative: last, scale: 1).resizable().scaledToFit()
+                .scaleEffect(x: choices.isMirrored ? -1 : 1)
+                .saturation(0).opacity(0.35)
+        } else if model.isConnected {
+            ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {
-            VStack(spacing: 12) {
-                Image(systemName: model.isConnected ? "camera.viewfinder" : "cable.connector").font(.system(size: 40, weight: .light))
-                Text(model.status).font(.title3).multilineTextAlignment(.center).frame(maxWidth: 420)
+            ContentUnavailableView {
+                Label("Connect a Camera", systemImage: "cable.connector")
+            } description: {
+                Text(model.status)
             }
-            .foregroundStyle(.secondary)
-            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -162,14 +238,25 @@ private struct LiveFrame: View {
 
 /// These are read, not pressed, so they sit on a standard material and not on glass.
 private struct Readouts: View {
+    @ObservedObject var model: ShootingModel
     @ObservedObject var live: LivePicture
     let choices: ScreenChoices
+
+    private var exposure: String {
+        func name(_ setting: CameraSetting) -> String? { model.value(of: setting)?.name }
+        return [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 }.joined(separator: "   ")
+    }
 
     var body: some View {
         if live.frame != nil {
             HStack(alignment: .bottom, spacing: 12) {
+                if choices.showsExposure, !exposure.isEmpty {
+                    Text(exposure).font(Theme.display(28)).monospacedDigit().fixedSize()
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                }
                 if choices.showsHistogram {
-                    HistogramView(heights: live.histogram.heights)
+                    HistogramView(histogram: live.histogram, hasColors: choices.histogramHasColors)
                         .frame(width: 184, height: 56)
                         .padding(12)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
@@ -196,36 +283,38 @@ private struct Readouts: View {
 }
 
 private struct HistogramView: View {
-    let heights: [Double]
+    let histogram: Histogram
+    let hasColors: Bool
 
     var body: some View {
         Canvas { context, size in
-            var path = Path()
-            path.move(to: CGPoint(x: 0, y: size.height))
-            for (index, height) in heights.enumerated() {
-                path.addLine(to: CGPoint(x: size.width * CGFloat(index) / CGFloat(max(1, heights.count - 1)),
-                                         y: size.height * (1 - height)))
+            func shape(_ heights: [Double]) -> Path {
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: size.height))
+                for (index, height) in heights.enumerated() {
+                    path.addLine(to: CGPoint(x: size.width * CGFloat(index) / CGFloat(max(1, heights.count - 1)),
+                                             y: size.height * (1 - height)))
+                }
+                path.addLine(to: CGPoint(x: size.width, y: size.height))
+                path.closeSubpath()
+                return path
             }
-            path.addLine(to: CGPoint(x: size.width, y: size.height))
-            path.closeSubpath()
-            context.fill(path, with: .color(Theme.ink))
+            guard hasColors else { return context.fill(shape(histogram.heights), with: .color(Theme.ink)) }
+            context.blendMode = .plusLighter
+            for (bins, color) in [(histogram.red, 0xE0392F), (histogram.green, 0x2FB457), (histogram.blue, 0x2F62FF)] {
+                context.fill(shape(Histogram.heights(bins)), with: .color(Color(hex: color)))
+            }
         }
         .accessibilityLabel("Histogram")
     }
 }
 
-private struct CropMask: View {
-    let ratio: Double
-
-    var body: some View {
-        Canvas { context, size in
-            let width = min(size.width, size.height * ratio), height = width / ratio
-            let inside = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height)
-            var outside = Path(CGRect(origin: .zero, size: size))
-            outside.addRect(inside)
-            context.fill(outside, with: .color(.black.opacity(0.62)), style: FillStyle(eoFill: true))
-            context.stroke(Path(inside), with: .color(.white), lineWidth: 1.5)
+private extension ScreenChoices.Corner {
+    var alignment: Alignment {
+        switch self {
+        case .topLeft: .topLeading
+        case .bottomLeft: .bottomLeading
+        case .bottomRight: .bottomTrailing
         }
-        .allowsHitTesting(false)
     }
 }

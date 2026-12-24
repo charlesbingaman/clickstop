@@ -23,6 +23,8 @@ final class LivePicture: ObservableObject {
     @Published fileprivate(set) var frame: CGImage?
     fileprivate(set) var histogram = Histogram()
     fileprivate(set) var focus: [FocusFrame] = []
+    /// The newest picture as the camera sent it, without assistants.
+    fileprivate(set) var jpeg: Data?
     /// Where to measure the color, as fractions of the picture on screen.
     var probe: CGPoint?
     fileprivate(set) var patch: Patch?
@@ -41,7 +43,7 @@ final class LivePicture: ObservableObject {
 
 @MainActor
 final class ShootingModel: ObservableObject {
-    @Published private(set) var status = "Connect the camera by USB and turn it on."
+    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself."
     @Published private(set) var cameraName: String?
     /// The picture changes 28 times a second, so only the views that draw it follow it.
     let live = LivePicture()
@@ -50,9 +52,14 @@ final class ShootingModel: ObservableObject {
         get { live.frame }
         set {
             live.frame = newValue
+            if newValue == nil { live.jpeg = nil }
             if hasFrame != (newValue != nil) { hasFrame = newValue != nil }
         }
     }
+    /// What the live view showed when the connection was lost.
+    @Published private(set) var lastFrame: CGImage?
+    /// Photos that were taken without the cable and are being copied now.
+    @Published private(set) var collecting = 0
     /// What the camera has said about itself.
     @Published private(set) var camera = CameraStatus()
     /// Newest first.
@@ -73,6 +80,8 @@ final class ShootingModel: ObservableObject {
     @Published private var wanted: [CameraSetting: SettingValue] = [:]
     private(set) var timings = Timings()
     @Published private(set) var isShooting = false
+    @Published private(set) var recordingSince: Date?
+    @Published private(set) var isSwitchingMovie = false
     @Published private(set) var problem: String? {
         didSet { canSkipFocus = false }
     }
@@ -90,6 +99,9 @@ final class ShootingModel: ObservableObject {
     let focus = FocusControl()
     let series = SeriesControl()
     let neutral = NeutralPicker()
+    let client = ClientReview()
+    let codes = CodeReader()
+    let copies = SecondCopies()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
@@ -104,7 +116,12 @@ final class ShootingModel: ObservableObject {
     private var shutterTimes: [ContinuousClock.Instant] = []
     private var hasStarted = false
     /// Photos the camera has announced that are not on the Mac yet. They outlive a lost connection.
-    private var toCopy: [WaitingPhoto] = []
+    private var toCopy: [WaitingPhoto] = [] {
+        didSet {
+            let count = toCopy.count { $0.isCollected }
+            if count != collecting { collecting = count }
+        }
+    }
     private var copier: Task<Void, Never>?
     private var isCopying = false
     private var connectedAt = ContinuousClock.now
@@ -136,6 +153,9 @@ final class ShootingModel: ObservableObject {
         guard !hasStarted else { return }
         hasStarted = true
         focus.model = self
+        client.model = self
+        codes.model = self
+        copies.start(importer, shoots)
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
         importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
@@ -217,6 +237,7 @@ final class ShootingModel: ObservableObject {
                 cameraName = name
                 link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
+                lastFrame = nil
                 do {
                     if !isLiveViewResting { try await session.startLiveView() }
                 } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
@@ -255,6 +276,7 @@ final class ShootingModel: ObservableObject {
                 live.patch = shown.2
                 live.count += 1
                 live.focus = news.focus
+                live.jpeg = news.jpeg
                 frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
@@ -315,6 +337,10 @@ final class ShootingModel: ObservableObject {
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
+        if let movie = objects.last(where: \.isMovie) {
+            problem = "\(movie.fileName) stays on the memory card. Detent copies photos only."
+        }
+        let objects = objects.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
         // Numbers follow the order the photos were taken in, not the order they are copied in.
         let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName, group: seriesFolders?.folder(for: $0.fileName))) }
@@ -337,7 +363,7 @@ final class ShootingModel: ObservableObject {
             return
         }
         for file in missed {
-            toCopy.append(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName))
+            toCopy.append(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName, isCollected: true))
         }
         copyWaiting(from: session)
     }
@@ -369,6 +395,7 @@ final class ShootingModel: ObservableObject {
                     return giveUp(waiting, because: "The camera did not recognize it after reconnecting.")
                 }
                 let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
+                describe(url, in: place.shoot)
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)
                 if let shutter { timings.add(.photoSaved, since: shutter) }
@@ -378,6 +405,7 @@ final class ShootingModel: ObservableObject {
                 shotNames.insert(object.fileName)
                 importer.remember(object, copy: url)
                 send(url, to: place.shoot)
+                copies.add(url, of: place.shoot)
                 await show(url, in: place)
                 return true
             } catch {
@@ -398,6 +426,15 @@ final class ShootingModel: ObservableObject {
         let place = waiting.object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
         problem = "\(waiting.object.fileName) was not copied. \(place) \(reason)"
         return true
+    }
+
+    private func describe(_ url: URL, in shoot: Shoot?) {
+        guard let shoot, let notes = shoot.notes else { return }
+        do {
+            if let sidecar = try notes.write(beside: url, in: shoot) { copies.add(sidecar, of: shoot) }
+        } catch {
+            problem = "\(url.lastPathComponent) is saved, but its copyright and caption are not. \(error.localizedDescription)"
+        }
     }
 
     private func send(_ url: URL, to shoot: Shoot?) {
@@ -482,6 +519,12 @@ final class ShootingModel: ObservableObject {
         var new = marks[photo]
         change(&new)
         save(new, for: photo)
+    }
+
+    func mark(_ photo: Photo, _ change: (inout PhotoMarks) -> Void) {
+        var new = marks[photo]
+        change(&new)
+        if new != marks[photo] { save(new, for: photo) }
     }
 
     func toggleMarking(_ set: Int) {
@@ -574,6 +617,9 @@ final class ShootingModel: ObservableObject {
 
     /// What Space does: takes a photo, starts the series, or stops it.
     func pressShutter(autofocus: Bool? = nil) {
+        // The camera is changing over to movies or back.
+        guard !isSwitchingMovie else { return }
+        if camera.isRecording { return toggleMovie() }
         if series.isRunning { return series.stop() }
         if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
     }
@@ -605,12 +651,12 @@ final class ShootingModel: ObservableObject {
     }
 
     /// In a continuous drive mode the camera fires for as long as the shutter is held.
-    private var holdsForBurst: Bool { camera.isContinuous && series.plan.isJustOnePhoto && !series.isRunning }
+    private var holdsForBurst: Bool { !camera.isRecording && camera.isContinuous && series.plan.isJustOnePhoto && !series.isRunning }
 
     /// - Returns: false when holding means nothing now, and a press should take one photo.
     @discardableResult
     func shutterHeld(autofocus: Bool? = nil) -> Bool {
-        guard holdsForBurst, let session, isConnected, !isShooting else { return false }
+        guard holdsForBurst, let session, isConnected, !isShooting, !isSwitchingMovie else { return false }
         isShooting = true
         isHolding = true
         problem = nil
@@ -656,7 +702,7 @@ final class ShootingModel: ObservableObject {
 
     /// - Parameter autofocus: nil follows the user's choice.
     func takePhoto(autofocus: Bool? = nil) {
-        guard let session, isConnected, !isShooting else { return }
+        guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie else { return }
         isShooting = true
         problem = nil
         closeReview()
@@ -673,6 +719,27 @@ final class ShootingModel: ObservableObject {
             }
             notes = await session.notes
             isShooting = false
+        }
+    }
+
+    var canRecord: Bool { isConnected && camera.abilities.contains(.movie) && !series.isRunning && !isShooting && !isSwitchingMovie }
+
+    func toggleMovie() {
+        guard let session, canRecord else { return }
+        isSwitchingMovie = true
+        problem = nil
+        closeReview()
+        let stops = camera.isRecording
+        Task {
+            do {
+                if stops { try await session.stopMovie() } else { try await session.startMovie() }
+                recordingSince = stops ? nil : .now
+            } catch {
+                problem = stops ? "The camera did not stop recording. Stop it with its own button. \(error.localizedDescription)"
+                    : "The camera did not start recording. \(error.localizedDescription)"
+            }
+            if self.session === session { camera = await session.status }
+            isSwitchingMovie = false
         }
     }
 
@@ -765,6 +832,18 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// Gives the camera many settings in the order they depend on each other.
+    /// - Returns: the ones it does not have, or has only nearly.
+    func recall(_ values: [CameraSetting: SettingValue]) async -> [CameraSetting] {
+        guard let session, isConnected, !series.isRunning else { return Array(values.keys) }
+        do {
+            return try await CameraRecall.apply(values, to: session)
+        } catch {
+            if self.session === session { problem = "The camera settings were not brought back. \(error.localizedDescription)" }
+            return []
+        }
+    }
+
     /// For pickers. Nil is a value that the camera does not offer.
     func choice(of setting: CameraSetting) -> Binding<SettingValue?> {
         Binding(get: { self.value(of: setting) }, set: { if let new = $0 { self.set(setting, to: new) } })
@@ -794,7 +873,9 @@ final class ShootingModel: ObservableObject {
     func shutDown() async {
         let session = self.session
         await importer.finish()
+        client.stopSharing()
         cancelWork()
+        await copies.finish()
         await session?.close()
         finder.closeCamera()
     }
@@ -832,18 +913,21 @@ final class ShootingModel: ObservableObject {
         problem = error.localizedDescription
     }
 
+    private static let unplugged = "Check the cable. You can go on shooting onto the card, and Detent copies those photos later."
+
     private func disconnected() {
         reconnects = 0
         guard let session else {
-            status = "The camera was disconnected." + waitingNote
+            status = Self.unplugged + waitingNote
             return
         }
-        Task { await forget(session, "The camera was disconnected.") }
+        Task { await forget(session, Self.unplugged) }
     }
 
     /// Lets go of a connection, but keeps what the next one needs.
     private func forget(_ session: any RemoteCamera, _ message: String) async {
         let camera = cameraName
+        lastFrame = frame ?? lastFrame
         for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
         reset(message + waitingNote)
         guard let camera else { return }
@@ -854,8 +938,8 @@ final class ShootingModel: ObservableObject {
     private var waitingNote: String {
         switch toCopy.count {
         case 0: ""
-        case 1: " 1 photo is copied when it is back."
-        default: " \(toCopy.count) photos are copied when it is back."
+        case 1: " 1 photo is copied when the camera is back."
+        default: " \(toCopy.count) photos are copied when the camera is back."
         }
     }
 
@@ -870,6 +954,7 @@ final class ShootingModel: ObservableObject {
         isZoomed = false
         camera = CameraStatus()
         isShooting = false
+        recordingSince = nil
         isHolding = false
         holdEnd?.cancel()
         series.stop()
@@ -947,4 +1032,6 @@ private struct WaitingPhoto: Identifiable {
     let camera: String?
     /// The camera's name for the photo may have changed since, so it is checked first.
     var isFromLostConnection = false
+    /// Taken with the camera's own button while the cable was out.
+    var isCollected = false
 }

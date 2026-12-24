@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 import Testing
 @testable import Shoots
 
@@ -57,6 +60,25 @@ struct ShootsTests {
         #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums", parts: [.shoot]), camera: "") == 2)
     }
 
+    @Test func notesGoBesideTheRaw() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notes = PhotoNotes(creator: "A <B>", copyright: "© {year} A & B", caption: "{set} of {shoot}\n", keywords: "fruit, Pears,, pears ,wood")
+        #expect(notes.keywordList == ["fruit", "Pears", "wood"] && !notes.isEmpty && PhotoNotes(caption: "  ").isEmpty)
+        let folder = shoot().setFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #expect(try notes.write(beside: folder.appendingPathComponent("a.CR3"), in: shoot()) != nil)
+        let file = folder.appendingPathComponent("a.xmp"), text = try String(contentsOf: file, encoding: .utf8)
+        #expect(text.contains("<rdf:li>A &lt;B&gt;</rdf:li>") && text.contains("© 2026 A &amp; B</rdf:li>"))
+        #expect(text.contains("Pears of Winter still life</rdf:li>") && text.contains("<rdf:li>wood</rdf:li>"))
+        let parser = XMLParser(data: Data(text.utf8))
+        #expect(parser.parse())
+        // Never over a file that is there, and never for a JPEG.
+        try Data("mine".utf8).write(to: file)
+        #expect(try notes.write(beside: folder.appendingPathComponent("a.CR3"), in: shoot()) == nil)
+        #expect(try notes.write(beside: folder.appendingPathComponent("b.JPG"), in: shoot()) == nil)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "mine")
+    }
+
     @Test func stacksGetTheirOwnFolders() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var numbers = PhotoNumbers()
@@ -82,6 +104,30 @@ struct ShootsTests {
         let older = try JSONDecoder().decode(Shoot.self, from: JSONSerialization.data(withJSONObject: saved))
         #expect(older.folder.path == root.path + "/2026/2026-12-24 Winter still life")
         #expect(shoot().folder.path == root.path + "/2026.12.24 Winter still life")
+    }
+
+    @Test func findsWhatTheSecondPlaceLacks() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let second = base.appendingPathComponent("Second", isDirectory: true)
+        let shoot = Shoot(name: "Winter", set: "Pears", day: "2026-12-24", root: base.appendingPathComponent("First", isDirectory: true))
+        func write(_ name: String, _ size: Int, to folder: URL) throws -> URL {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent(name)
+            try Data(count: size).write(to: file)
+            return file
+        }
+        let names = [("a.CR3", 5), ("a.xmp", 2), ("b.JPG", 3), ("c.JPG", 4), ("notes.txt", 1)]
+        let files = try names.map { try write($0.0, $0.1, to: shoot.setFolder) }
+        let there = try #require(SecondPlace.folder(of: files[0], below: shoot.root, in: second))
+        #expect(there.path == second.path + "/2026.12.24 Winter/Pears")
+        #expect(SecondPlace.missing(from: shoot, in: second).map(\.lastPathComponent) == ["a.CR3", "a.xmp", "b.JPG", "c.JPG"])
+        // One whole copy, one cut short, and a sidecar that was changed since.
+        _ = try write("a.CR3", 5, to: there)
+        _ = try write("b.JPG", 1, to: there)
+        _ = try write("a.xmp", 9, to: there)
+        #expect(SecondPlace.missing(from: shoot, in: second).map(\.lastPathComponent) == ["b.JPG", "c.JPG"])
+        #expect(SecondPlace.folder(of: base.appendingPathComponent("x.JPG"), below: shoot.root, in: second) == nil)
     }
 
     @Test func namesAreSafe() {

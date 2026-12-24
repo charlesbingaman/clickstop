@@ -13,14 +13,20 @@ struct ShootingView: View {
     @ObservedObject private var importer: ImportModel
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
+    @ObservedObject private var client: ClientReview
+    @ObservedObject private var copies: SecondCopies
 
     @ViewState private var active = CameraSetting.shutterSpeed
+    @ViewState private var typing: CameraSetting?
     /// Where each dial is, so that scrolling changes the one under the pointer.
     @ViewState private var dialFrames: [CameraSetting: CGRect] = [:]
     @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
     @ViewState private var showsImage = false
-    @ViewState private var viewerFrame = CGRect.zero
+    /// Asked for its place when something happens there, because a reported one can be out of date.
+    @ViewState private var viewerPlace = PlaceFinder.Place()
+    private var viewerFrame: CGRect { viewerPlace.frame }
+    @Environment(\.undoManager) private var undoManager
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -31,6 +37,8 @@ struct ShootingView: View {
         importer = model.importer
         series = model.series
         focus = model.focus
+        client = model.client
+        copies = model.copies
     }
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -60,12 +68,27 @@ struct ShootingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
-        .background(WindowFinder { input.window = $0 })
+        .background(WindowFinder {
+            input.window = $0
+            if let window = $0 { client.close(with: window) }
+        })
+        // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .inspector(isPresented: showsInspector) {
+            OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+        }
+        .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear(perform: listen)
-        .onDisappear(perform: input.stop)
+        .onDisappear { input.stop() }
+        .onChange(of: undoManager) { _, manager in settings.undo = manager }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+    }
+
+    /// Overlays have no use while photos are imported.
+    private var showsInspector: Binding<Bool> {
+        Binding(get: { settings.showsInspector && !importer.isOpen }, set: { if !importer.isOpen { settings.showsInspector = $0 } })
     }
 
     // MARK: Toolbar
@@ -75,13 +98,22 @@ struct ShootingView: View {
             Button("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
                 .help("Change the set or start a new shoot (N)")
                 .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
-                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom)
+                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
         ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
         // Keeps the last two at the window's right edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
+        ToolbarItem(id: "client", placement: .primaryAction) {
+            Button("Client", systemImage: "person.2") { client.isOpen.toggle() }
+                .help("Show photos on a second display, or on the client's phone or tablet")
+                .popover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
+        }
+        ToolbarItem(id: "setups", placement: .primaryAction) {
+            Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
+                .help("Bring back saved camera settings, overlays, layout and file names")
+        }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
                 Label(cameraTitle, systemImage: needsAttention ? "exclamationmark.triangle" : "camera")
@@ -89,7 +121,7 @@ struct ShootingView: View {
                     .monospacedDigit()
             }
             .help("The camera, its connection and Lightroom Classic")
-            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, sends: sends) }
+            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, importer: importer, sends: sends) }
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
             Button("Image Settings", systemImage: "camera.filters") { showsImage.toggle() }
@@ -106,7 +138,7 @@ struct ShootingView: View {
         ToolbarItem(id: "assistants", placement: .primaryAction) {
             Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
                 .help("Exposure, focus and framing assistants (T)")
-                .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) }
+                .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
         }
     }
 
@@ -114,7 +146,7 @@ struct ShootingView: View {
 
     /// What the photographer should know about, but not be interrupted for.
     private var needsAttention: Bool {
-        model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
+        copies.isAway || copies.fault != nil || model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
     }
 
     private var cameraTitle: String {
@@ -163,7 +195,7 @@ struct ShootingView: View {
     private var viewer: some View {
         Viewer(model: model, settings: settings)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewerFrame = $0 }
+            .background(PlaceFinder(place: viewerPlace))
     }
 
     private var photos: some View {
@@ -177,7 +209,7 @@ struct ShootingView: View {
         let arrangement = isRow ? AnyLayout(HStackLayout(spacing: Theme.gap)) : AnyLayout(VStackLayout(spacing: Theme.gap))
         return arrangement {
             ForEach(dials, id: \.self) { setting in
-                ExposureDial(model: model, setting: setting, isActive: active == setting) {
+                ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
                     active = setting
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
@@ -190,9 +222,10 @@ struct ShootingView: View {
     // MARK: Keys and scrolling
 
     private func listen() {
+        settings.undo = undoManager
         model.tools = settings.choices.tools
         model.usesAutofocus = settings.choices.usesAutofocus
-        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) }
+        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) || fadesPicture(at: $0) }
         input.onScroll = { steps, place in
             if turnsLine(at: place) {
                 settings.turnLine(by: Double(steps) * 0.25)
@@ -200,6 +233,10 @@ struct ShootingView: View {
             }
             if movesLens(at: place) {
                 focus.move(steps)
+                return true
+            }
+            if fadesPicture(at: place) {
+                settings.change("Fade Picture") { $0.picture.opacity = min(max($0.picture.opacity + Double(steps) * 0.05, 0.05), 1) }
                 return true
             }
             guard let setting = dial(at: place) else { return false }
@@ -222,6 +259,11 @@ struct ShootingView: View {
 
     private func turnsLine(at place: CGPoint) -> Bool {
         settings.isEditingLines && !model.isZoomed && settings.selected != nil && !shoots.isChoosing && viewerFrame.contains(place)
+    }
+
+    private func fadesPicture(at place: CGPoint) -> Bool {
+        settings.choices.showsLastPhoto && !settings.isEditingLines && !focus.isOpen && !model.isZoomed && model.reviewed == nil
+            && !shoots.isChoosing && viewerFrame.contains(place)
     }
 
     private func movesLens(at place: CGPoint) -> Bool {
@@ -247,7 +289,7 @@ struct ShootingView: View {
     private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 
     private func press(_ event: NSEvent) -> Bool {
-        guard !shoots.isChoosing, !model.isChoosingSet else { return false }
+        guard !shoots.isChoosing, !model.isChoosingSet, typing == nil else { return false }
         if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
         // Counted from the key's place, because some keyboards need Shift for a digit.
         let number = Self.numberKeys.firstIndex(of: event.keyCode)
@@ -270,6 +312,10 @@ struct ShootingView: View {
             let autofocus = event.modifierFlags.contains(.shift) ? false : nil
             if !model.shutterHeld(autofocus: autofocus) { model.pressShutter(autofocus: autofocus) }
             return true
+        case 36, 76: // return, enter
+            guard dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
+            typing = active
+            return true
         case 43, 47: // comma, period
             focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)
             return true
@@ -282,7 +328,7 @@ struct ShootingView: View {
         case 53: // escape
             if series.isRunning { series.stop(); return true }
             if model.neutral.isPicking { model.neutral.isPicking = false; return true }
-            if series.isOpen || showsImage { series.isOpen = false; showsImage = false; return true }
+            if series.isOpen || showsImage || client.isOpen { series.isOpen = false; showsImage = false; client.isOpen = false; return true }
             if focus.isOpen, model.reviewed == nil { focus.isOpen = false; return true }
             guard showsTools || model.reviewed != nil else { return false }
             if showsTools { showsTools = false } else { model.closeReview() }
@@ -338,6 +384,8 @@ private struct ModePicker: View {
             }
             .pickerStyle(.segmented)
             .controlSize(.large)
+            // The toolbar's capsule is only as wide as its content, and rounder than the chosen mode.
+            .padding(.horizontal, 4)
             .help("Shooting mode. Press 1 to \(modes.count).")
         }
     }
@@ -347,6 +395,8 @@ private struct ModePicker: View {
 private struct CameraDetails: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var lightroom: LightroomLink
+    @ObservedObject var copies: SecondCopies
+    @ObservedObject var importer: ImportModel
     let sends: Bool
 
     var body: some View {
@@ -364,6 +414,7 @@ private struct CameraDetails: View {
                     Text(model.status).foregroundStyle(.secondary)
                 }
             }
+            Section("Copies") { SecondCopyStatus(copies: copies, importer: importer) }
             if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }
         }
         .formStyle(.grouped)
