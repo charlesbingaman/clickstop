@@ -160,14 +160,15 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
     }
 
     @available(macOS 26, *) private var glass: Glass {
-        // A touch of black or white keeps the words readable over a picture of the same brightness. White takes more of it:
-        // over a dark photo the glass would be gray, and what is on it would look switched off.
-        let veil = looked.isDark ? Color.black.opacity(0.35) : .white.opacity(0.7)
+        // A layer in the color of the chosen look keeps the words readable over a picture of the same brightness. Not black, or
+        // the buttons would be black holes in a dark photo. White takes more: over a dark photo the glass would be gray, and
+        // what is on it would look switched off.
+        let tones = looked.onGlass.tones
         switch looked.glass {
         // Apple's advice is a dark layer of 35 percent. White words on it have too little contrast over a white picture.
-        case .clear: return .clear.tint(.black.opacity(0.6))
-        case .tinted: return .regular.tint(Color(looked.tones[.ground]).opacity(0.75))
-        case .standard, .solid: return .regular.tint(veil)
+        case .clear: return .clear.tint(Color(tones[.raised]).opacity(0.68))
+        case .tinted: return .regular.tint(Color(tones[looked.isDark ? .raised : .ground]).opacity(0.75))
+        case .standard, .solid: return .regular.tint(looked.isDark ? Color(tones[.raised]).opacity(0.5) : .white.opacity(0.7))
         }
     }
 }
@@ -238,6 +239,36 @@ private struct ProminentInToolbar: ViewModifier {
     func body(content: Content) -> some View {
         // The Mac takes the blue away while another app is in front, and dims the words of a button that is off by itself.
         content.buttonStyle(.borderedProminent).foregroundStyle(isEnabled && state != .inactive ? Theme.onAccent : Theme.ink)
+    }
+}
+
+/// A button that lies on the background of the window and not over a picture. Glass has nothing to show there and turns
+/// black on black, so it has the color of the panels, and always their border.
+struct PanelButton: ButtonStyle {
+    var isOn = false
+
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, isOn: isOn) }
+
+    private struct Face: View {
+        let configuration: ButtonStyleConfiguration
+        let isOn: Bool
+
+        @ViewState private var isPointedAt = false
+        @Environment(\.isEnabled) private var isEnabled
+
+        private var ground: Tone {
+            isOn ? Theme.ink.opacity(0.85) : isEnabled && (isPointedAt || configuration.isPressed) ? Theme.raised : Theme.panel
+        }
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Theme.panelCorner)
+            configuration.label
+                .foregroundStyle(isOn ? Theme.ground : Theme.ink)
+                .opacity(isEnabled ? 1 : 0.5)
+                .background(ground, in: shape)
+                .overlay { shape.strokeBorder(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
+                .onHover { isPointedAt = $0 }
+        }
     }
 }
 
