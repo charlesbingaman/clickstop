@@ -160,6 +160,30 @@ struct ShootsTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == "mine")
     }
 
+    @Test func theCopyrightIsMadeFromNameAndYear() {
+        func line(_ copyright: String = "", name: String = "A Name", day: String = "2026-12-24") -> String {
+            PhotoNotes(creator: name, copyright: copyright).filled(for: Shoot(name: "Pears", day: day, root: root)).copyright
+        }
+        #expect(line() == "© 2026 A Name" && line(day: "2027-01-01") == "© 2027 A Name" && line(name: "  A Name ") == "© 2026 A Name")
+        #expect(line(name: " ") == "" && line("  ") == "© 2026 A Name")
+        #expect(line("All mine, {year}") == "All mine, 2026" && line("© 2020 A Studio", day: "2027-01-01") == "© 2020 A Studio")
+    }
+
+    @Test func theCreditStaysAndTheRestDoesNot() {
+        let notes = PhotoNotes(creator: "A Name ", copyright: "All mine", caption: "Pears", keywords: "fruit")
+        #expect(notes.credit == PhotoNotes(creator: "A Name", copyright: "All mine"))
+        #expect(PhotoNotes(caption: "Pears").credit == nil && PhotoNotes().credited(to: nil) == nil)
+        // The usual line, typed by hand, goes on with the next year. Any other one stays.
+        for usual in ["", "© 2025 A Name", "© {year} A Name"] {
+            #expect(PhotoNotes(creator: "A Name", copyright: usual).credit?.copyright == "")
+        }
+        for own in ["© 2025 A Studio", "© A Name", "©", "© 2025 A Name, all rights reserved"] {
+            #expect(PhotoNotes(creator: "A Name", copyright: own).credit?.copyright == own)
+        }
+        #expect(notes.credited(to: PhotoNotes(creator: "Another")) == PhotoNotes(creator: "Another", caption: "Pears", keywords: "fruit"))
+        #expect(notes.credited(to: nil) == PhotoNotes(caption: "Pears", keywords: "fruit"))
+    }
+
     @Test func stacksGetTheirOwnFolders() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var photos = PhotoNames()

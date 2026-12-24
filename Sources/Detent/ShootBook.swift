@@ -11,6 +11,8 @@ final class ShootBook: ObservableObject {
         var naming: Naming?
         var nextCount: Int?
         var nextCounts: [String: Int]?
+        /// The photographer and copyright for every shoot. Empty once they were taken out.
+        var credit: PhotoNotes?
     }
 
     private static let key = "shoots"
@@ -27,6 +29,8 @@ final class ShootBook: ObservableObject {
     /// Not published: an import names thousands of photos, and each would draw the screen again.
     private var names = PhotoNames()
     private var saved: Saved
+    /// The photographer and copyright that every shoot and import begins with.
+    @Published private(set) var credit: PhotoNotes?
 
     init() {
         saved = Storage.defaults.data(forKey: Self.key)
@@ -35,9 +39,11 @@ final class ShootBook: ObservableObject {
         recent = Storage.isTryout ? saved.shoots.filter { $0.root.path == Storage.photos.path } : saved.shoots
         chosenRoot = Storage.isTryout ? nil : saved.root
         names = PhotoNames(naming: saved.naming ?? .standard, next: saved.nextCount, nextInShoot: saved.nextCounts ?? [:])
+        // Before these were kept, they went from one shoot to the next.
+        credit = (saved.credit ?? recent.lazy.compactMap { $0.notes?.credit }.first)?.credit
         // After a restart in the middle of a shoot, carry on. On another day, ask first.
         if let last = recent.first, Date().timeIntervalSince(saved.lastUsed) < 12 * 3600 {
-            current = last
+            current = credited(last)
         } else {
             isChoosing = true
         }
@@ -84,16 +90,31 @@ final class ShootBook: ObservableObject {
 
     /// A new shoot that keeps the choices of the last one.
     func draft(sendsToLightroom: Bool) -> Shoot {
-        guard let last = recent.first else { return Shoot(name: "", root: root, sendsToLightroom: sendsToLightroom) }
+        guard let last = recent.first else { return credited(Shoot(name: "", root: root, sendsToLightroom: sendsToLightroom)) }
         var shoot = Shoot(name: "", root: root, separatesRaw: last.separatesRaw,
                           sendsToLightroom: last.sendsToLightroom)
         shoot.preset = last.preset
-        // The photographer stays the same, and the rest belongs to one shoot.
-        if let notes = last.notes { shoot.notes = PhotoNotes(creator: notes.creator, copyright: notes.copyright) }
+        // The photographer stays the same. A caption and keywords belong to one shoot.
+        return credited(shoot)
+    }
+
+    /// The shoot with the saved photographer and copyright, unless it has its own.
+    func credited(_ shoot: Shoot) -> Shoot {
+        guard let credit, shoot.notes?.credit == nil else { return shoot }
+        var shoot = shoot
+        shoot.notes = (shoot.notes ?? PhotoNotes()).credited(to: credit)
         return shoot
     }
 
+    /// Keeps the photographer and copyright for every shoot from now on. Only for what was typed.
+    func keepCredit(of notes: PhotoNotes?) {
+        guard notes?.credit != credit else { return }
+        credit = notes?.credit
+        save()
+    }
+
     func start(_ shoot: Shoot) {
+        let shoot = credited(shoot)
         if !recent.contains(where: { $0.folder == shoot.folder }) { chosenRoot = shoot.root }
         recent.removeAll { $0.folder == shoot.folder }
         recent.insert(shoot, at: 0)
@@ -108,6 +129,12 @@ final class ShootBook: ObservableObject {
         guard var shoot = current else { return }
         body(&shoot)
         start(shoot)
+    }
+
+    /// Changes what is written into the photos from now on. The photographer and copyright then stay for every shoot.
+    func describe(_ notes: PhotoNotes?) {
+        keepCredit(of: notes)
+        change { $0.notes = notes }
     }
 
     func start(set: String) {
@@ -166,7 +193,8 @@ final class ShootBook: ObservableObject {
     private func save() {
         // The counts of shoots that are long over are not worth keeping, but one can be gone on with from the list.
         let counts = names.nextInShoot.filter { count in recent.contains { $0.folder.path == count.key } || count.key == mainFolder.path }
-        saved = Saved(shoots: recent, lastUsed: current == nil ? saved.lastUsed : Date(), root: chosenRoot, naming: naming == .standard ? nil : naming, nextCount: names.next, nextCounts: counts)
+        saved = Saved(shoots: recent, lastUsed: current == nil ? saved.lastUsed : Date(), root: chosenRoot, naming: naming == .standard ? nil : naming, nextCount: names.next, nextCounts: counts,
+                      credit: credit ?? PhotoNotes())
         if let data = try? JSONEncoder().encode(saved) { Storage.defaults.set(data, forKey: Self.key) }
     }
 }
