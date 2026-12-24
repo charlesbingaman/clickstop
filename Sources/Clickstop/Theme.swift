@@ -85,6 +85,23 @@ struct KeyCap: View {
     }
 }
 
+extension View {
+    /// The text colors of the look. The second is for quieter text, because the Mac's own gray has too little contrast on a
+    /// light tint. The third has to be faint: the Mac fills buttons, sliders and the lines in a form with it.
+    func inked() -> some View { foregroundStyle(Theme.ink, Theme.soft, Theme.ink.opacity(0.15)) }
+}
+
+extension Text {
+    /// SwiftUI's own version for a text ignores what `inked` says and takes half of the first color.
+    func foregroundStyle(_ level: HierarchicalShapeStyle) -> some View { modifier(TextLevel(level: level)) }
+}
+
+private struct TextLevel: ViewModifier {
+    let level: HierarchicalShapeStyle
+
+    func body(content: Content) -> some View { content.foregroundStyle(level) }
+}
+
 // MARK: Liquid Glass
 
 /// Glass is for controls that float over the picture, and for nothing else. Toolbars, sheets,
@@ -139,8 +156,8 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
         // over a dark photo the glass would be gray, and what is on it would look switched off.
         let veil = looked.isDark ? Color.black.opacity(0.35) : .white.opacity(0.7)
         switch looked.glass {
-        // Apple's advice for clear glass over bright pictures.
-        case .clear: return .clear.tint(.black.opacity(0.35))
+        // Apple's advice is a dark layer of 35 percent. White words on it have too little contrast over a white picture.
+        case .clear: return .clear.tint(.black.opacity(0.6))
         case .tinted: return .regular.tint(Color(looked.tones[.ground]).opacity(0.75))
         case .standard, .solid: return .regular.tint(veil)
         }

@@ -84,15 +84,17 @@ struct Looked: Equatable {
     var onGlass: Looked { glass == .clear && !isDark ? Looked(look, in: place, isDark: true, isStrong: isStrong, isBesidePhoto: isBesidePhoto, glass: glass) : self }
 
     static let standard = Looked()
+    static let standardLight = Looked(isDark: false)
 }
 
 private struct LookedKey: EnvironmentKey {
-    static let defaultValue = Looked.standard
+    static let defaultValue: Looked? = nil
 }
 
 extension EnvironmentValues {
     var looked: Looked {
-        get { self[LookedKey.self] }
+        // The Mac draws the symbol of a menu without the look around it, and white on light gray it could not be seen.
+        get { self[LookedKey.self] ?? (colorScheme == .dark ? .standard : .standardLight) }
         set { self[LookedKey.self] = newValue }
     }
 }
