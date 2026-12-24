@@ -27,7 +27,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            CullColumn(desk: desk, settings: settings, flaws: model.onSet.flaws)
+            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width) }
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
@@ -65,12 +65,16 @@ struct CullView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             CloseUpsButton(settings: settings)
+            HistogramButton(settings: settings)
+            GridLinesButton(settings: settings)
             AssistantsMenu(settings: settings, desk: desk)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
                 .help("Copy the picked photos, or this one if none is picked, to another folder (⇧⌘E)")
-            Button(desk.tally.picked == 0 ? "Send Picks" : desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks", action: send)
+            Button(action: send) {
+                Text(desk.tally.picked == 0 ? "Send Picks" : desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks").toolbarWords()
+            }
                 .buttonStyle(.borderedProminent)
                 .disabled(desk.tally.picked == 0 || !model.lightroom.isInstalled)
                 .help("Add the picked photos to Lightroom Classic, where they are, with their marks")
@@ -97,6 +101,33 @@ struct CloseUpsButton: View {
     }
 }
 
+/// These two are used all the time, so they are not only in the menu beside them.
+struct HistogramButton: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        let isOn = settings.choices.cull.showsTones
+        Button(isOn ? "Hide Histogram" : "Show Histogram", systemImage: isOn ? "chart.bar.fill" : "chart.bar") { settings.choices.cull.showsTones.toggle() }
+            .help("Histogram, and the color under the pointer (H)")
+    }
+}
+
+struct GridLinesButton: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        let isOn = settings.choices.cull.showsGuides
+        Menu {
+            GridItems(settings: settings, isPhoto: true)
+        } label: {
+            Label(isOn ? "Hide Grid Lines" : "Show Grid Lines", systemImage: isOn ? "grid.circle.fill" : "grid.circle")
+        } primaryAction: {
+            settings.choices.cull.showsGuides.toggle()
+        }
+        .help("Grid lines on the photo (⇧G). The arrow lists other designs.")
+    }
+}
+
 /// In the toolbar, under the name and the symbol that the live view's assistants have.
 struct AssistantsMenu: View {
     @ObservedObject var settings: ScreenSettings
@@ -104,7 +135,7 @@ struct AssistantsMenu: View {
 
     var body: some View {
         Menu("Assistants", systemImage: "slider.horizontal.3") { PhotoAssistants(settings: settings, desk: desk) }
-            .help("Histogram (H), warnings (E, J), overlays (⇧G) and photo info (I)")
+            .help("Histogram (H), warnings (E, J), grid lines (⇧G) and photo info (I)")
     }
 }
 

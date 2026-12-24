@@ -400,7 +400,7 @@ struct ClientPanel: View {
                         .pickerStyle(.segmented)
                     Toggle("File name", isOn: choice(\.showsNames))
                     Toggle("Crop preview", isOn: choice(\.showsCrop))
-                    Toggle("Overlays on the live view", isOn: choice(\.showsOverlays))
+                    Toggle("Grid lines on the live view", isOn: choice(\.showsOverlays))
                 }
                 .disabled(!client.isDisplaying)
                 .foregroundStyle(client.isDisplaying ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
