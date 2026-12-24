@@ -20,6 +20,8 @@ final class MarkBook: ObservableObject {
         store = MarkStore(file: folder.appendingPathComponent("marks.json"))
     }
 
+    init(file: URL) { store = MarkStore(file: file) }
+
     subscript(photo: URL) -> PhotoMarks { store[photo.path] }
     /// By the path without an ending.
     var all: [String: PhotoMarks] { store.marks }
