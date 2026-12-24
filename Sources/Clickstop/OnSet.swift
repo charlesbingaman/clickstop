@@ -334,7 +334,12 @@ final class OnSet: ObservableObject {
             let found = await flaws.look(at: item, desk.loader)
             isLooking = false
             put(flawNote(found, item.id), .flaws)
-            if !found.isEmpty { show(.flaws) } else if desk.current != nil { desk.say(flaws.nothing(in: item.id), canUndo: false) }
+            if !found.isEmpty {
+                desk.hushed()
+                show(.flaws)
+            } else if desk.current != nil {
+                desk.say(flaws.nothing(in: item.id), canUndo: false)
+            }
         }
     }
 

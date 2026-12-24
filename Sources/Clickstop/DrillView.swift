@@ -206,9 +206,11 @@ struct DrillView: View {
     // MARK: The end
 
     private func result(_ drill: Drill) -> some View {
-        VStack(spacing: 24) {
-            PageHead(symbol: drill.missed.isEmpty ? "checkmark.seal" : "keyboard", title: drill.missed.isEmpty ? "You Know Them All" : "\(drill.knownAtOnce) of \(drill.count) at Once",
-                     text: drill.missed.isEmpty ? "Try another part of the app, or come back in a few days." : "These took a second look. They come first the next time.") { EmptyView() }
+        let isOne = drill.missed.count == 1
+        return VStack(spacing: 24) {
+            PageHead(symbol: drill.missed.isEmpty ? "checkmark.seal" : "keyboard", title: drill.missed.isEmpty ? "You Know Them All" : "\(drill.knownAtOnce) of \(drill.count) Right Away",
+                     text: drill.missed.isEmpty ? "Try another part of the app, or come back in a few days."
+                         : isOne ? "This one took a second look. It comes first the next time." : "These took a second look. They come first the next time.") { EmptyView() }
             if !drill.missed.isEmpty {
                 ScrollView { KeyTable(commands: drill.missed) }.frame(maxWidth: ManualPage.width, maxHeight: CGFloat(min(drill.missed.count, 7)) * 35)
             }
@@ -217,7 +219,7 @@ struct DrillView: View {
                 if drill.missed.isEmpty {
                     Button("Again") { start(keys.commands) }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button("Practice These \(drill.missed.count) Again") { start(drill.missed) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    Button(isOne ? "Practice It Again" : "Practice These \(drill.missed.count) Again") { start(drill.missed) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 }
             }
             .controlSize(.large)

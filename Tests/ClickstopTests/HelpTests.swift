@@ -91,6 +91,14 @@ struct HelpTests {
         // A popover below the toolbar pushes it away.
         let popover = CGRect(x: 20, y: 500, width: 360, height: 340)
         #expect(!place(CGRect(x: 60, y: 870, width: 40, height: 30), [popover]).intersects(popover))
+        // It goes to a corner without the histogram then, but rather lies on that than on the popover.
+        let histogram = CGRect(x: 28, y: 165, width: 284, height: 184)
+        func place(beside popover: CGRect) -> CGRect {
+            CGRect(origin: TourPanels.place(for: size, spot: picture, picture: picture, histogram: histogram, isPhotoOpen: false, room: room, others: [popover]), size: size)
+        }
+        #expect(!place(beside: popover).intersects(histogram) && !place(beside: popover).intersects(popover))
+        let wide = CGRect(x: 420, y: 0, width: 1080, height: 860)
+        #expect(!place(beside: wide).intersects(wide))
         // The sheet for a new shoot leaves no free place in a small window. Its first fields must stay in sight.
         let sheet = CGRect(x: 306, y: 150, width: 900, height: 645), small = CGRect(x: 0, y: 0, width: 1512, height: 893)
         let beside = CGRect(origin: TourPanels.place(for: size, spot: nil, picture: picture, isPhotoOpen: false, room: small, others: [sheet]), size: size)

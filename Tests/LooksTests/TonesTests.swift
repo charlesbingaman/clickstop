@@ -72,7 +72,7 @@ struct TonesTests {
 
     private func check(_ tones: Tones, _ name: String) {
         let grounds = [Tones.Role.ground, .bar, .panel, .raised]
-        for (role, least) in [(Tones.Role.ink, 7.0), (.soft, 4.5), (.words, 4.5), (.line, 3)] {
+        for (role, least) in [(Tones.Role.ink, 7.0), (.soft, 4.5), (.words, 4.5), (.alert, 4.5), (.line, 3)] {
             for ground in grounds {
                 let contrast = tones[role].contrast(with: tones[ground])
                 if contrast < least - 0.03 { Issue.record("\(name): \(role) on \(ground) has only \(contrast)") }
