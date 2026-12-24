@@ -520,7 +520,7 @@ private struct FlawList: View {
             }
             .buttonStyle(.plain)
             .help("Look at this place at 100%")
-            .contextMenu { Button("Belongs There") { flaws.dismiss(flaw, on: item.id) } }
+            .contextMenu { Button("Ignore This Spot") { flaws.dismiss(flaw, on: item.id) } }
         } else {
             Label(flaw.words, systemImage: flaw.symbol).foregroundStyle(Theme.soft)
         }

@@ -31,6 +31,7 @@ final class FlawFinder: ObservableObject {
     @Published private(set) var busy: Set<URL> = []
     /// What to say where nothing was found.
     private var reasons: [URL: String] = [:]
+    private var compared: Set<URL> = []
     /// What was there already when the photo of the set was approved.
     private var approved: (photo: URL, spots: SpotFinder.Result)?
     /// What the photographer has waved away. The same speck in the next photo is no news.
@@ -55,6 +56,7 @@ final class FlawFinder: ObservableObject {
         let folder = item.id.deletingLastPathComponent()
         let flaws = all.flaws.filter { flaw in flaw.area.map { area in !known.contains { $0.folder == folder && $0.area.isAbout(area) } } ?? true }
         found[item.id] = flaws
+        if before != nil { compared.insert(item.id) } else { compared.remove(item.id) }
         // Dust cannot be told from the specks of the surface itself.
         reasons[item.id] = before != nil ? reference.map { "No new dust or hair since \(OnSet.number($0.name))" }
             : all.isSpeckled ? "The surface is speckled. Pick a clean photo, and only new dust is shown." : nil
@@ -64,10 +66,14 @@ final class FlawFinder: ObservableObject {
             if !order.contains(old) {
                 found[old] = nil
                 reasons[old] = nil
+                compared.remove(old)
             }
         }
         return flaws
     }
+
+    /// Whether the photo was compared with the approved one, so that everything found in it is new.
+    func isCompared(_ photo: URL) -> Bool { compared.contains(photo) }
 
     func nothing(in photo: URL) -> String { reasons[photo] ?? "No dust or hair found" }
 

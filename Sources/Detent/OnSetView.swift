@@ -66,7 +66,7 @@ struct OnSetLine: View {
                 NoteButton(note: note, hasWords: !isShort || index == 0) { onSet.show(note.kind) }
                 if note.kind == .set, note.isAlert, index == 0 {
                     Button(onSet.isFlipped ? "Show Photo" : "Show Reference", action: onSet.flip).help("Go back and forth between the two (\\)")
-                    Button("It\u{2019}s Fine") { onSet.use(note.photo) }.help("Compare the next photos with this one")
+                    Button("Use as Reference") { onSet.use(note.photo) }.help("Compare the next photos with this one")
                 }
                 if note.kind == .group, let cast = onSet.cast { FacesButton(cast: cast.people, photos: cast.photos, onSet: onSet) }
             }
@@ -87,7 +87,7 @@ struct OnSetLine: View {
             .labelStyle(.iconOnly)
             .disabled(all.count < 2)
             Label(flaw.words, systemImage: flaw.symbol)
-            Button("Belongs There", action: onSet.dismissStop).help("Take it off the list, also for the next photos of this set (Delete)")
+            Button("Ignore This Spot", action: onSet.dismissStop).help("Take it off the list, also for the next photos of this set (Delete)")
             Button("Done", action: onSet.endTour).help("Back to the whole photo (Esc)")
         }
     }
@@ -105,7 +105,7 @@ private struct NoteButton: View {
                 Image(systemName: note.symbol).foregroundStyle(note.isAlert ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
                 if hasWords { Text(note.words).foregroundStyle(note.isAlert ? Theme.ink : Theme.soft).truncationMode(.tail) }
             }
-            .frame(height: 32)
+            .frame(height: OnSetLine.height)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -137,7 +137,7 @@ private struct VoiceStatus: View {
             .truncationMode(.head)
             Button(action: voice.toggle) {
                 Image(systemName: voice.isOn ? "microphone.fill" : "microphone.slash").foregroundStyle(voice.isOn ? Theme.ink : Theme.alert)
-                    .frame(width: 32, height: 32).contentShape(Rectangle())
+                    .frame(width: OnSetLine.height, height: OnSetLine.height).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(voice.isOn ? "Stop listening (⇧⌘V)" : "Listen again (⇧⌘V)")
@@ -192,6 +192,15 @@ struct GroupFaces: View {
     var body: some View {
         // The newest are the ones to decide about, and more than eight do not fit.
         let columns = Array(photos.indices.suffix(8))
+        VStack(alignment: .leading, spacing: 0) {
+            faces(columns)
+            Text("Outlined: the best of each person. Dimmed: eyes closed, or looking away.").font(Theme.text(11)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true).padding([.horizontal, .bottom], 16)
+        }
+        .frame(width: max(min(CGFloat(columns.count) * (Self.side + 6) + 32, 680), 250))
+    }
+
+    private func faces(_ columns: [Int]) -> some View {
         ScrollView([.horizontal, .vertical]) {
             Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                 ForEach(Array(cast.people.enumerated()), id: \.offset) { _, person in
@@ -209,7 +218,7 @@ struct GroupFaces: View {
             }
             .padding(16)
         }
-        .frame(width: min(CGFloat(columns.count) * (Self.side + 6) + 32, 680), height: min(CGFloat(cast.people.count) * (Self.side + 6) + 72, 560))
+        .frame(height: min(CGFloat(cast.people.count) * (Self.side + 6) + 72, 560))
     }
 
     @ViewBuilder private func face(_ person: GroupCast.Person, _ column: Int) -> some View {
@@ -223,6 +232,9 @@ struct GroupFaces: View {
                     .frame(width: Self.side, height: Self.side)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.control))
                     .opacity(isGood ? 1 : 0.4)
+                    .overlay(alignment: .bottomTrailing) {
+                        if !isGood { Image(systemName: "eye.slash.fill").font(.system(size: 11)).foregroundStyle(.white).padding(4).background(.black.opacity(0.6), in: Circle()).padding(4) }
+                    }
                     .overlay { if person.best == column { RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 3) } }
             }
             .buttonStyle(.plain)
@@ -267,7 +279,7 @@ struct OnSetButton: View {
     @ObservedObject var voice: VoiceControl
 
     var body: some View {
-        Button("On Set", systemImage: onSet.choices.isOn || voice.isOn ? "eye.fill" : "eye") { onSet.isOpen.toggle() }
+        Button("On Set", systemImage: onSet.choices.isOn || voice.isOn ? "binoculars.fill" : "binoculars") { onSet.isOpen.toggle() }
             .help("Watch the set, look for dust, follow a group, and voice control (⇧⌘O)")
             .popover(isPresented: $onSet.isOpen, arrowEdge: .bottom) { OnSetPanel(model: model, onSet: onSet, voice: voice, marks: model.marks) }
     }
