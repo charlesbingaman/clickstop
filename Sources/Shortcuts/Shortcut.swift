@@ -77,6 +77,14 @@ public struct Shortcut: Hashable, Sendable {
     func isInTheWay(of other: Shortcut) -> Bool { zip(strokes, other.strokes).allSatisfy { $0 == $1 } }
 }
 
+extension KeyStroke: ExpressibleByStringLiteral {
+    /// For keys that are written in the code. Those that people choose go through `init(code:)`.
+    public init(stringLiteral code: String) {
+        guard let stroke = KeyStroke(code: code) else { preconditionFailure("\(code) is not a key") }
+        self = stroke
+    }
+}
+
 extension Shortcut: ExpressibleByStringLiteral {
     /// For shortcuts that are written in the code. Those that people choose go through `init(code:)`.
     public init(stringLiteral code: String) {
