@@ -382,8 +382,11 @@ final class ShootingModel: ObservableObject {
         side.onPhoto = { [weak self] side, object, place in try await self?.copy(object, to: place, from: side) }
         side.copiesOnlyJPEG = { [weak self] in self?.copiesOnlyJPEG ?? false }
         side.onMovie = { [weak self] side, movie in
-            self?.log.add(.event, "\(movie.fileName) stays on the memory card of \(side.name)")
-            guard self?.copiesMovies == true else { return }
+            guard self?.copiesMovies == true else {
+                self?.log.add(.event, "\(movie.fileName) stays on the memory card of \(side.name)")
+                return
+            }
+            // The log gets every notice too.
             self?.report("\(movie.fileName) stays on the memory card of \(side.name). Movies are copied from the camera on screen, or with Import from Camera.")
         }
         side.onStay = { [weak self] raw in
