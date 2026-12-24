@@ -16,7 +16,10 @@ struct ScreenChoices: Codable, Equatable {
     /// Whether the picture overlay is on. The name is from when it could only be the last photo.
     var showsLastPhoto = false
     var picture = PictureOverlay()
-    var histogramHasColors = false
+    /// How the histogram is drawn and what it measures, for the live view and for photos.
+    var scopes = ScopeChoices()
+    /// Over the live view it is small until someone wants all the numbers.
+    var showsScopeDetails = false
     /// The exposure in words over the live view, for a screen that is seen from across the room.
     var showsExposure = false
     var histogramCorner = Corner.bottomLeft
@@ -86,7 +89,8 @@ struct ScreenChoices: Codable, Equatable {
         if overlays.isEmpty { readOldOverlays(from: decoder) } else { overlaySets = overlays }
         overlayIndex = min(max(read(.overlayIndex, 0), 0), overlaySets.count - 1)
         picture = read(.picture, picture)
-        histogramHasColors = read(.histogramHasColors, histogramHasColors)
+        scopes = read(.scopes, scopes)
+        showsScopeDetails = read(.showsScopeDetails, showsScopeDetails)
         showsExposure = read(.showsExposure, showsExposure)
         histogramCorner = read(.histogramCorner, histogramCorner)
         showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
@@ -174,11 +178,18 @@ final class ScreenSettings: ObservableObject {
     }
     private static let controlsKey = "controls"
     @Published var isNamingSetup = false
+    /// Whether the choice of dials and buttons is open.
+    @Published var isChoosingControls = false
     @Published var isEditingLines = false
     /// The marking button that is being set up on a photo.
     @Published var editedMarkSet: Int?
     @Published var selectedLine: UUID?
+    /// Whether the next click on the picture places a measuring point.
+    @Published var isPlacingPoint = false
+    /// Where the histogram is over the live view, because scrolling there is for it.
+    let scopePlace = PlaceFinder.Place()
     let night = NightMode()
+    let looks = LookBook()
     let help = HelpDesk()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()
@@ -205,6 +216,22 @@ final class ScreenSettings: ObservableObject {
             MainActor.assumeIsolated { settings.changeKeys(name, undo: undo) { $0 = before } }
         }
         undo?.setActionName(name)
+    }
+
+    /// Gives a marking button or one of its zones a key, and takes it away from the commands that had it, as one step.
+    /// - Parameter new: what the other keys do from then on.
+    func changeMarkingKey(of index: Int, zone: Int?, to key: String, _ new: KeyMap, undo: UndoManager?) {
+        // When this is undone, the button may be gone.
+        guard choices.markSets.indices.contains(index), zone.map(choices.markSets[index].buttons.indices.contains) ?? true else { return }
+        let path: WritableKeyPath<MarkSet, String> = zone.map { \MarkSet.buttons[$0].key } ?? \MarkSet.key
+        let before = (key: choices.markSets[index][keyPath: path], keys: keys)
+        guard before.key != key || before.keys != new else { return }
+        choices.markSets[index][keyPath: path] = key
+        keys = new
+        undo?.registerUndo(withTarget: self) { settings in
+            MainActor.assumeIsolated { settings.changeMarkingKey(of: index, zone: zone, to: before.key, before.keys, undo: undo) }
+        }
+        undo?.setActionName("Change Key")
     }
 
     /// The keys of the marking buttons, with the places where each of them works.

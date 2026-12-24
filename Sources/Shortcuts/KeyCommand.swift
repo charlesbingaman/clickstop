@@ -52,12 +52,12 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     case takePhoto, takeWithoutFocus, series, focusBeforeShot, recordMovie, recordLiveView, nextCamera, allCameras
     // Live view
     case switchView, newestPhoto, liveView, assistants, zoom, focusControls, focusNearer, focusFarther, focusMuchNearer, focusMuchFarther
-    case histogram, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, nextGrid, pictureOverlay, mirror, ownLines, depth
+    case histogram, nextScope, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, nextGrid, pictureOverlay, mirror, ownLines, depth
     case rotateLeft, rotateRight
     // Camera settings
     case shutterSpeed, aperture, iso, compensation, kelvin, valueUp, valueDown, typeValue, resetValue, resetExposure
     case quality, whiteBalance, drive, metering, focusMode, focusArea, pictureStyle, aspectRatio, shutterType
-    case neutral, cameraSettings
+    case neutral, cameraSettings, customizeControls
     case mode1, mode2, mode3, mode4, mode5, mode6, mode7, mode8, mode9
     // Looking at photos
     case openLarge, nextPhoto, previousPhoto, nextGroup, previousGroup, firstPhoto, lastPhoto, nextUnrated, compare, keepOnly
@@ -154,6 +154,7 @@ extension KeyCommand {
         row(.rotateRight, "Rotate right", .live, .photos, at: KeyPlace.everywhere.subtracting([.importing]), ["R R", "⌘R"], menu: true),
         row(.assistants, "All assistants", .live, at: KeyPlace.shooting, ["T"]),
         row(.histogram, "Histogram, and the color under the pointer", .live, .photos, at: KeyPlace.large.union([.live]), ["H"]),
+        row(.nextScope, "Next histogram view: waveform, parade, vectorscope, zones", .live, .photos, at: KeyPlace.large.union([.live]), ["⇧H"], menu: true),
         row(.highlights, "Blown highlights", .live, .photos, at: KeyPlace.large.union([.live]), ["E"]),
         row(.shadows, "Blocked shadows", .live, .photos, at: KeyPlace.large.union([.live]), ["J"]),
         row(.falseColor, "False color", .live, at: [.live], ["F"], menu: true),
@@ -195,6 +196,7 @@ extension KeyCommand {
         row(.aspectRatio, "Aspect ratio", .camera, at: KeyPlace.shooting),
         row(.shutterType, "Shutter type", .camera, at: KeyPlace.shooting),
         row(.cameraSettings, "All camera settings", .camera, at: KeyPlace.shooting, only: [("X", [.live])], menu: true),
+        row(.customizeControls, "Choose the dials and buttons", .camera, at: [.live], ["⇧X"], menu: true),
     ] + modes.enumerated().map { index, mode in row(mode, "Shooting mode \(index + 1)", .camera, at: [.live], [Shortcut(KeyStroke("\(index + 1)"))]) }
 
     private static let photoRows: [Row] = [
@@ -251,7 +253,7 @@ extension KeyCommand {
         row(.smallerPhotos, "Smaller photos", .library, at: [.grid], ["⌘-"], menu: true),
         row(.copyToFolder, "Copy photos to a folder", .library, at: [.grid, .culling], ["⇧⌘E"], menu: true),
         row(.showInFinder, "Show in the Finder", .library, at: KeyPlace.everywhere, ["⇧⌘R"], menu: true),
-        row(.addFolder, "Add a folder to the library", .library, at: KeyPlace.everywhere, menu: true),
+        row(.addFolder, "Add a folder to the library", .library, at: KeyPlace.everywhere, ["⌘O"], menu: true),
     ]
 
     private static let importRows: [Row] = [

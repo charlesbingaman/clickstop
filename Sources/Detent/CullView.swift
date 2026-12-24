@@ -1,5 +1,6 @@
 import AppKit
 import Library
+import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
@@ -28,7 +29,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width) }
+            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width).besidePhoto() }
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
@@ -77,7 +78,7 @@ struct CullView: View {
             Button(action: send) {
                 Text(desk.tally.picked == 0 ? "Send Picks" : desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks").toolbarWords()
             }
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .disabled(desk.tally.picked == 0 || !model.lightroom.isInstalled)
                 .help("Add the picked photos to Lightroom Classic, where they are, with their marks")
         }
@@ -120,6 +121,8 @@ struct GridLinesButton: View {
 
     var body: some View {
         let isOn = settings.choices.cull.showsGuides
+        let shown: Set<Overlay.Kind> = isOn ? settings.choices.overlaySet.shown : []
+        let unplaced: Set<Overlay.Kind> = settings.choices.lines.isEmpty ? [.lines] : []
         Menu {
             GridItems(settings: settings, isPhoto: true)
         } label: {
@@ -128,6 +131,8 @@ struct GridLinesButton: View {
             settings.choices.cull.showsGuides.toggle()
         }
         .help(keys.tip("Grid lines on the photo", .overlays, in: .culling) + ". The arrow lists other designs.")
+        // Without this, the list keeps the check marks it had when it was made.
+        .id([shown, unplaced])
     }
 }
 
@@ -189,7 +194,7 @@ final class CullKeys {
     func press(_ event: NSEvent, in place: KeyPlace, _ desk: PhotoDesk, _ settings: ScreenSettings, close: () -> Void, otherwise: (KeyCommand) -> Bool) -> Bool {
         switch event.plainKey {
         case "Esc":
-            if !desk.stepBack() { close() }
+            if settings.isPlacingPoint { settings.isPlacingPoint = false } else if !desk.stepBack() { close() }
             return true
         case "Tab" where desk.isComparing:
             desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)

@@ -72,19 +72,11 @@ struct ShootingView: View {
 
     private var layout: PanelLayout { settings.choices.layout }
 
-    /// In manual exposure the camera ignores compensation, so it makes room for the other dials. On Fv it is the main
-    /// control and stays, also while all three values are locked for a moment.
-    private var dials: [CameraSetting] {
-        var dials = settings.choices.dials.filter { !(model.camera.isManual && !isFlexible && $0 == .exposureCompensation) }
-        // The temperature appears while the white balance uses it.
-        if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin) { dials.append(.kelvin) }
-        // It is how the light is changed wherever the camera chooses, so it is there also when it was left out.
-        if ["P", "Tv", "Av", "Fv"].contains(model.value(of: .mode)?.name), !dials.contains(.exposureCompensation) { dials.append(.exposureCompensation) }
-        return dials
-    }
+    private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
     private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
+
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
@@ -107,7 +99,8 @@ struct ShootingView: View {
         // In steps, so that it does not draw everything anew for each point.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
         .background(Theme.ground)
-        .foregroundStyle(Theme.ink)
+        // The second is for quieter text. The Mac's own gray has too little contrast on a light tint.
+        .foregroundStyle(Theme.ink, Theme.soft)
         .background(WindowFinder {
             input.window = $0
             if let window = $0 { client.close(with: window) }
@@ -116,7 +109,7 @@ struct ShootingView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
@@ -143,6 +136,7 @@ struct ShootingView: View {
         .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
         .onChange(of: settings.choices.turn) { _, turn in model.turn = turn }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+        .dressed(settings.looks, in: library.isOpen || importer.isOpen ? .library : .shooting)
         // Last, so that the toolbar and what it opens know them too.
         .environment(\.keys, settings.keys)
     }
@@ -303,28 +297,32 @@ struct ShootingView: View {
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
                 if showsPhotoColumn {
-                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
                 } else {
                     ForEach(dials, id: \.self) { setting in
-                        ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
+                        ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
                             active = setting
                         }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
                         .tourSpot(.dials)
                     }
-                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)).tourSpot(.tiles) }
+                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize).tourSpot(.tiles) }
                 }
-                ShutterButton(model: model, series: series).tourSpot(.shutter).frame(width: row?.shutter, height: isRow ? nil : 164)
+                ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), canCustomize: !showsPhotoColumn)
+                    .tourSpot(.shutter)
+                    .frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
         }
         .background(PlaceFinder(place: controlsPlace))
         .onChange(of: showsPhotoColumn) { _, shows in
             // What was open on a dial or a button would take the keys without being seen.
-            if shows { (typing, openTile) = (nil, nil) }
+            if shows { (typing, openTile, settings.isChoosingControls) = (nil, nil, false) }
         }
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
     }
+
+    private func customize() { settings.isChoosingControls = true }
 
     private func controlRow(width: CGFloat) -> ControlRow {
         ControlRow(width: width, dials: dials.count, tiles: settings.choices.tiles.count)
@@ -334,7 +332,7 @@ struct ShootingView: View {
     private func shownCount(_ size: CGSize) -> Int {
         let tiles = settings.choices.tiles
         return layout.controlsBelow ? controlRow(width: size.width).shown
-            : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.contains(.quality)).shown
+            : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.hasWideTile).shown
     }
 
     private var shownTiles: ArraySlice<CameraSetting> { showsPhotoColumn ? [] : settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
@@ -392,7 +390,7 @@ struct ShootingView: View {
 
     private func fadesPicture(at place: CGPoint) -> Bool {
         settings.choices.showsLastPhoto && !settings.isEditingLines && !focus.isOpen && !model.isZoomed && desk.current == nil
-            && !shoots.isChoosing && viewerFrame.contains(place)
+            && !shoots.isChoosing && viewerFrame.contains(place) && !(settings.choices.showsHistogram && settings.scopePlace.frame.contains(place))
     }
 
     private func movesLens(at place: CGPoint) -> Bool {
@@ -446,7 +444,7 @@ struct ShootingView: View {
                 return true
             }
         }
-        return key == "Esc" && stepBack()
+        return key == "Esc" && stepBack(from: event.window)
     }
 
     private func step(_ setting: CameraSetting, across: Int, down: Int) {
@@ -457,17 +455,20 @@ struct ShootingView: View {
     }
 
     /// Escape leaves one thing after the other. False when nothing was left.
-    private func stepBack() -> Bool {
+    private func stepBack(from window: NSWindow?) -> Bool {
         if series.isRunning { series.stop(); return true }
         if openTile != nil { openTile = nil; return true }
+        if settings.isPlacingPoint { settings.isPlacingPoint = false; return true }
         if model.neutral.isPicking { model.neutral.isPicking = false; return true }
-        if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen {
-            (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen) = (false, false, false, false)
+        if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen || settings.isChoosingControls {
+            (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen, settings.isChoosingControls) = (false, false, false, false, false)
             return true
         }
         if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
-        guard showsTools || desk.current != nil else { return false }
-        if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
+        if showsTools { showsTools = false; return true }
+        // Any other panel closes by itself, and the photo behind it stays open.
+        guard desk.current != nil, window?.parent == nil else { return false }
+        if !desk.stepBack() { model.closeReview() }
         return true
     }
 
@@ -488,7 +489,7 @@ struct ShootingView: View {
         case .valueDown: model.step(active, by: -1)
         case .resetValue: model.reset(active)
         case .typeValue:
-            guard !showsPhotoColumn, dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
+            guard !showsPhotoColumn, dials.contains(active), model.camera.canTurn(active) else { return false }
             typing = active
         case .assistants: showsTools.toggle()
         case .series: series.isOpen.toggle()
@@ -503,9 +504,9 @@ struct ShootingView: View {
 
     /// Makes its dial the one that the arrow keys turn, or opens its values.
     private func choose(_ setting: CameraSetting) -> Bool {
+        // While a photo is open, what is known about it can stand in the place of the dials and buttons.
+        guard !showsPhotoColumn else { return false }
         if dials.contains(setting) {
-            // While a photo is open, what is known about it can stand in their place.
-            guard !showsPhotoColumn else { return false }
             active = setting
         } else if CameraSetting.forTiles.contains(setting) {
             // Without its button, the grid has no place to open from.

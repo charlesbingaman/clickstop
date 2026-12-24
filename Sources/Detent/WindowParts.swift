@@ -67,7 +67,7 @@ struct SidebarSplit<Sidebar: View, Content: View>: View {
     var body: some View {
         HStack(spacing: 0) {
             if isShown {
-                sidebar.frame(width: shown)
+                sidebar.matchedPane().frame(width: shown)
                 SidebarEdge(width: $width, shown: shown)
             }
             content.frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -175,14 +175,14 @@ extension ScreenSettings {
     /// - Parameter isPhoto: whether it is wanted on a photo or on the live view, which are switched on apart from each other.
     func showGrid(_ kind: Overlay.Kind, adds: Bool = false, isPhoto: Bool) {
         if kind == .lines, choices.lines.isEmpty { return isPhoto ? () : editLines() }
-        change("Change Grid Lines") {
+        change("Change Grid Lines", isStep: true) {
             $0.overlaySet.show(kind, adds: adds)
             $0.turnOnGrid(isPhoto)
         }
     }
 
     func showNextGrid(isPhoto: Bool) {
-        change("Change Grid Lines") {
+        change("Change Grid Lines", isStep: true) {
             // The first press brings back what was there.
             if isPhoto ? $0.cull.showsGuides : $0.showsGuides { $0.overlaySet.showNext() }
             $0.turnOnGrid(isPhoto)
@@ -368,7 +368,9 @@ struct OverlayInspector: View {
             Picker("Peaking strength", selection: settings.edit(\.tools.peakingStrength, "Change Peaking")) {
                 ForEach(ImageTools.PeakingStrength.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            Toggle("Histogram in color", isOn: settings.edit(\.histogramHasColors, "Change Histogram"))
+            Picker("Histogram view", selection: settings.edit(\.scopes.kind, "Change Histogram")) {
+                ForEach(ScopeKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
             Toggle("Exposure in large type", isOn: settings.edit(\.showsExposure, "Change Readout"))
             Picker("Place of the readouts", selection: settings.edit(\.histogramCorner, "Change Histogram")) {
                 ForEach(ScreenChoices.Corner.allCases, id: \.self) { Text($0.rawValue).tag($0) }

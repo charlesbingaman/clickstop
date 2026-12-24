@@ -102,6 +102,25 @@ import Testing
         #expect(settings.keys == KeyMap() && read(press("G", at: 20), .live, nil) == "overlays")
     }
 
+    @Test func aMarkingButtonGetsAKeyInOneStep() {
+        let undo = UndoManager(), before = settings.choices.markSets
+        undo.groupsByEvent = false
+        var keys = settings.keys
+        keys.remove("E", from: .highlights)
+        undo.beginUndoGrouping()
+        settings.changeMarkingKey(of: 0, zone: nil, to: "E", keys, undo: undo)
+        undo.endUndoGrouping()
+        #expect(settings.choices.markSets[0].key == "E" && settings.keys.shortcuts(for: .highlights).isEmpty)
+        undo.undo()
+        #expect(settings.choices.markSets == before && settings.keys == KeyMap())
+        undo.redo()
+        #expect(settings.choices.markSets[0].key == "E" && settings.keys.shortcuts(for: .highlights).isEmpty)
+        undo.undo()
+        // A zone that is gone by the time of the undo is left alone.
+        settings.changeMarkingKey(of: 0, zone: 99, to: "E", keys, undo: nil)
+        #expect(settings.choices.markSets == before)
+    }
+
     @Test func everyCommandDoesSomething() {
         let desk = desk()
         desk.show(at: 1)

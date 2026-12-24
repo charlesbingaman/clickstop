@@ -15,9 +15,9 @@ extension Handbook {
             ## More dials
             The **color temperature** gets a dial by itself while the white balance is on Kelvin, and **compensation** whenever the camera chooses a value: on P, Tv, Av and Fv, and on M with the ISO on Auto.
 
-            The button beside the shutter button chooses which dials and buttons there are, and in which order. A [setup](setups) brings your choice back.
+            {customizeControls}, or the button beside the shutter button, chooses which dials and buttons there are, and in which order. A [setup](setups) brings your choice back.
 
-            ! shutterSpeed aperture iso compensation kelvin valueUp valueDown typeValue
+            ! shutterSpeed aperture iso compensation kelvin valueUp valueDown typeValue customizeControls
 
             > If a dial changes when you only wanted to scroll past, turn scrolling off or slow it down in [Settings > Shortcuts](pointer).
             """),

@@ -6,7 +6,7 @@ extension Handbook {
             Over the live view it is small. Click it for all numbers, or drag it to another corner.
 
             ## Five views
-            {nextHistogram}, a swipe or scrolling over the chart goes to the next one.
+            {nextScope}, a swipe or scrolling over the chart goes to the next one.
 
             @ chart.bar.xaxis | Histogram | How much of the picture is dark, middle or bright: all colors together, brightness, or each color. The scale is in stops from middle gray.
             @ waveform | Waveform | How bright it is at each place from left to right. A flat line on the background means that it is lit evenly.
@@ -31,7 +31,7 @@ extension Handbook {
 
             > For a RAW, Clickstop measures the JPEG inside it, and says so. The RAW usually holds more in the highlights than the picture shows. The live view shows the light that is there now, so it knows nothing of your flash.
 
-            ! histogram nextHistogram highlights shadows falseColor mono assistants
+            ! histogram nextScope highlights shadows falseColor mono assistants
             """),
         Article("grid-lines", "Grid lines and crops", "grid", "Thirds, spirals, safe areas, a crop, or lines of your own.", step: "grid",
                 words: "overlay composition rule of thirds golden ratio spiral crop aspect ratio 4:5 square level horizon guides", """

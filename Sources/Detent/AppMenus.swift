@@ -111,10 +111,13 @@ struct AppMenus: Commands {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
+        item(.customizeControls, "Customize Dials and Buttons…", "switch.2")
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }
         item(.rotateLeft, "Rotate Left", "rotate.left")
         item(.rotateRight, "Rotate Right", "rotate.right")
+        Menu("Histogram View", systemImage: "chart.bar.fill") { ScopeItems(settings: settings, isAll: true) }
+        item(.nextScope, "Next Histogram View")
         Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: actions.shown.current != nil) }
         item(.nextGrid, "Next Grid Design")
         Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
@@ -125,6 +128,8 @@ struct AppMenus: Commands {
         CropPicker(settings: settings)
         item(.clientDisplay, client.isDisplaying ? "Hide Client Display" : "Show Client Display", "rectangle.on.rectangle")
         item(.shareWithClient, "Share with the Client…", "person.2")
+        Menu("Appearance", systemImage: "circle.lefthalf.filled") { LookItems(looks: settings.looks) }
+        Menu("Around the Picture", systemImage: "photo.artframe") { SurroundItems(looks: settings.looks, place: library.isOpen || desk.current != nil ? .photo : .shooting, hasTitle: false) }
         item(.nightMode, "Night Mode", "moon", isOn: night.isOn)
         if importer.isOpen {
             item(.inspector, importer.showsInspector ? "Hide Import Inspector" : "Show Import Inspector", "sidebar.right")
@@ -293,6 +298,7 @@ private struct OnSetItems: View {
             Toggle("Follow Everyone in Group Shots", isOn: $onSet.choices.followsGroups)
             Divider()
             item(.voice, "Voice Control", isOn: voice.isOn)
+            MicrophonePicker(voice: voice, microphones: voice.microphones)
         }
     }
 

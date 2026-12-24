@@ -81,7 +81,8 @@ extension ScreenSettings {
             if setup.parts.contains(.overlays) {
                 now.tools = saved.tools
                 now.showsHistogram = saved.showsHistogram
-                now.histogramHasColors = saved.histogramHasColors
+                now.scopes = saved.scopes
+                now.showsScopeDetails = saved.showsScopeDetails
                 now.histogramCorner = saved.histogramCorner
                 now.showsGuides = saved.showsGuides
                 now.showsLastPhoto = saved.showsLastPhoto
@@ -245,60 +246,5 @@ struct SetupsPane: View {
         let id = current.id
         settings.changeSetups("Move Setup", undo: undoManager) { $0.swapAt(index, index + by) }
         chosen = id
-    }
-}
-
-/// Which settings have a dial, and in which order.
-struct DialChooser: View {
-    @ObservedObject var settings: ScreenSettings
-
-    var body: some View {
-        Section {
-            ForEach(settings.choices.dials, id: \.self) { dial in
-                LabeledContent(dial.title) {
-                    HStack(spacing: 8) {
-                        Button("Move \(dial.title) Up", systemImage: "chevron.up") { move(dial, -1) }.dimmed(settings.choices.dials.first == dial)
-                        Button("Move \(dial.title) Down", systemImage: "chevron.down") { move(dial, 1) }.dimmed(settings.choices.dials.last == dial)
-                        Toggle(dial.title, isOn: shows(dial)).labelsHidden().toggleStyle(.switch).controlSize(.mini)
-                            .disabled(settings.choices.dials.count == 1)
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                }
-            }
-            .onMove { settings.choices.dials.move(fromOffsets: $0, toOffset: $1) }
-            ForEach(CameraSetting.forDials.filter { !settings.choices.dials.contains($0) }, id: \.self) { dial in
-                Toggle(dial.title, isOn: shows(dial))
-            }
-        } header: {
-            Text("Dials")
-        } footer: {
-            Text("The color temperature appears by itself while the white balance is on Kelvin.").formFooter()
-        }
-        Section {
-            ForEach(CameraSetting.forTiles, id: \.self) { tile in Toggle(tile.title, isOn: showsTile(tile)) }
-        } header: {
-            Text("Buttons Below the Dials")
-        } footer: {
-            Text("All settings are in Camera Settings and in the Camera menu.").formFooter()
-        }
-    }
-
-    private func showsTile(_ tile: CameraSetting) -> Binding<Bool> {
-        Binding(get: { settings.choices.tiles.contains(tile) }, set: { isOn in
-            let shown = settings.choices.tiles.filter { $0 != tile } + (isOn ? [tile] : [])
-            settings.choices.tiles = CameraSetting.forTiles.filter(shown.contains)
-        })
-    }
-
-    private func shows(_ dial: CameraSetting) -> Binding<Bool> {
-        Binding(get: { settings.choices.dials.contains(dial) }, set: { isOn in
-            if isOn { settings.choices.dials.append(dial) } else { settings.choices.dials.removeAll { $0 == dial } }
-        })
-    }
-
-    private func move(_ dial: CameraSetting, _ by: Int) {
-        guard let index = settings.choices.dials.firstIndex(of: dial), settings.choices.dials.indices.contains(index + by) else { return }
-        settings.choices.dials.swapAt(index, index + by)
     }
 }

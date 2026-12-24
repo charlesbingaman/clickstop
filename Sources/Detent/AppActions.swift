@@ -26,7 +26,7 @@ struct AppActions {
     /// Whether there is a photo that a command is for.
     var hasPhoto: Bool { isLarge || (isGrid && !library.selection.isEmpty) }
 
-    /// The one of the screen that is on. The main window shows the first of these that is open: the import, the marking editor or the library.
+    /// The sidebar on screen. The main window shows the first of these that is open: the import, the marking editor or the library.
     var sidebar: SidebarPlace? {
         if importer.isOpen { return nil }
         return settings.editedMarkSet != nil ? .marks : isGrid ? .library : nil
@@ -72,6 +72,7 @@ struct AppActions {
             if isGrid { return when(!importer.isOpen && !library.selection.isEmpty) { library.turn(by: degrees) } }
             return when(!importer.isOpen) { isLarge ? shown.turn(by: degrees) : settings.turnLiveView(by: degrees) }
         case .histogram: return assist(\.showsHistogram)
+        case .nextScope: return when(!isGrid) { settings.nextScope(isPhoto: isLarge) }
         case .highlights: return assist(\.tools.highlights)
         case .shadows: return assist(\.tools.shadows)
         case .focusAreas: return assist(\.showsFocus)
@@ -92,6 +93,7 @@ struct AppActions {
 
         // Camera settings
         case .cameraSettings: return when(model.isConnected) { model.showsCameraSettings = true }
+        case .customizeControls: return when(!hasSheet && !library.isOpen && settings.editedMarkSet == nil && model.desk.current == nil) { settings.isChoosingControls.toggle() }
         case .resetExposure: return when(CameraStatus.exposure.contains(where: model.camera.canBeAuto), model.resetExposure)
         case .neutral: return when(model.hasFrame, model.neutral.begin)
 
@@ -123,7 +125,7 @@ struct AppActions {
         case .copyToFolder: return when(library.isOpen && (library.isCulling || !library.choice.photos.isEmpty), library.copyPhotos)
         case .showInFinder: return model.showFolder
         case .addFolder:
-            return when(!importer.isOpen) {
+            return when(!importer.isOpen && !shoots.isChoosing) {
                 library.isOpen = true
                 library.addFolder()
             }
@@ -272,6 +274,7 @@ extension PhotoDesk {
         case .rotateLeft: turn(by: -90)
         case .rotateRight: turn(by: 90)
         case .histogram: toggle(\.showsTones)
+        case .nextScope: settings.nextScope(isPhoto: true)
         case .highlights: toggle(\.showsHighlights, "Highlights from \(Int(limits.highlights))% are red")
         case .shadows: toggle(\.showsShadows, "Shadows up to \(Int(limits.shadows))% are blue")
         case .photoInfo: toggle(\.showsDetails)

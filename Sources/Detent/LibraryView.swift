@@ -50,7 +50,12 @@ struct LibraryView: View {
                     FilterBar(library: library, size: $size)
                     Divider()
                     if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
-                    photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
+                    photos.overlay(alignment: .bottom) {
+                        VStack(spacing: -16) {
+                            MoveStatus(mover: library.mover)
+                            CopyStatus(copier: library.copier)
+                        }
+                    }
                 }
                 .background(Theme.ground)
             }
@@ -61,7 +66,7 @@ struct LibraryView: View {
             // The arrow keys go to the photos that were found.
             .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
             .inspector(isPresented: $showsInfo) {
-                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
             .onAppear {
                 library.follow(settings.choices.cull)
@@ -113,9 +118,18 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("No Photos Yet", systemImage: "photo.on.rectangle.angled")
             } description: {
-                Text("Photos you take or import appear here, by shoot. You can also add a folder of shoots you have already.")
+                Text("Photos you take or import appear here, by shoot. You can also add any folder of photos you have already.")
             } actions: {
                 Button("Add Folder…", action: library.addFolder)
+            }
+        } else if case .shoot(let folder) = library.source, !FileManager.default.fileExists(atPath: folder.path) {
+            ContentUnavailableView {
+                Label("Folder Not Found", systemImage: "questionmark.folder")
+            } description: {
+                Text("\u{201C}\(folder.lastPathComponent)\u{201D} was moved, renamed or deleted, or its drive is not connected.")
+            } actions: {
+                Button("Look Again", action: library.refresh)
+                if library.extraRoots.contains(folder) { Button("Stop Showing") { library.removeFolder(folder) } }
             }
         } else {
             let words = emptyWords
@@ -139,6 +153,8 @@ struct LibraryView: View {
         case .rejected: return ("Nothing Rejected", "xmark.circle", settings.keys.advice("on a photo to reject it. Rejected photos stay on the Mac.", .reject, else: "Rejected photos appear here. They stay on the Mac."))
         case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
         case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
+        case .shoot(let folder) where library.extraRoots.contains(folder):
+            return ("No Photos in This Folder", "photo.on.rectangle.angled", "Detent shows RAW, JPEG, HEIF, TIFF and PNG files, also in folders inside this one.")
         default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
         }
     }
@@ -178,9 +194,9 @@ struct LibraryView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.tip("What the camera wrote", .photoInfo)
             Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .disabled(library.count == 0)
-                .tip("Judge these photos one by one", .openLarge)
+                .tip("Look at these photos one by one, and mark them", .openLarge)
         }
     }
 
@@ -236,6 +252,7 @@ struct LibraryView: View {
 // MARK: Sidebar
 
 private struct LibrarySidebar: View {
+    @Environment(\.keys) private var keys
     @ObservedObject var library: LibraryModel
 
     var body: some View {
@@ -256,22 +273,11 @@ private struct LibrarySidebar: View {
                     }
                 }
             }
+            if !folders.isEmpty {
+                Section("Folders") { ForEach(folders) { row($0) } }
+            }
             ForEach(years, id: \.year) { year, shoots in
-                Section(year) {
-                    ForEach(shoots) { shoot in
-                        Label {
-                            VStack(alignment: .leading, spacing: 1) {
-                                name(shoot.title, .shoot(shoot.folder)).lineLimit(1)
-                                if let day = shoot.day { Text(LibraryModel.title(ofDay: day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
-                            }
-                        } icon: {
-                            Image(systemName: "folder")
-                        }
-                        .badge(library.counts.shoots[shoot.folder] ?? 0)
-                        .tag(LibraryModel.Source.shoot(shoot.folder))
-                        .contextMenu { menu(shoot) }
-                    }
-                }
+                Section(year) { ForEach(shoots) { row($0) } }
             }
         }
         .listStyle(.sidebar)
@@ -279,8 +285,29 @@ private struct LibrarySidebar: View {
             Button("Add Folder…", systemImage: "plus", action: library.addFolder)
                 .buttonStyle(.borderless)
                 .padding(12)
-                .help("Show shoots from another folder or drive too. They stay where they are.")
+                .help(keys.tip("Look through, cull and rate any folder of photos", .addFolder) + ". You can also drag one here.")
         }
+        .dropDestination(for: URL.self) { files, _ in
+            let folders = files.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+            library.add(folders)
+            return !folders.isEmpty
+        }
+        .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
+    }
+
+    private func row(_ shoot: ShootFolder) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 1) {
+                name(shoot.title, .shoot(shoot.folder)).lineLimit(1)
+                if let day = shoot.day { Text(LibraryModel.title(ofDay: day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
+            }
+        } icon: {
+            Image(systemName: "folder")
+        }
+        .badge(library.counts.shoots[shoot.folder] ?? 0)
+        .tag(LibraryModel.Source.shoot(shoot.folder))
+        .contextMenu { menu(shoot) }
+        .help((shoot.folder.path as NSString).abbreviatingWithTildeInPath)
     }
 
     private func row(_ source: LibraryModel.Source, _ name: String, _ symbol: String, _ count: Int) -> some View {
@@ -296,14 +323,23 @@ private struct LibrarySidebar: View {
         Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) }
         Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting([shoot.folder]) }
         if let root = library.extraRoots.first(where: { shoot.folder == $0 || shoot.folder.path.hasPrefix($0.path + "/") }) {
+            if library.isElsewhere(shoot) {
+                Button("Move to Detent Folder…", systemImage: "folder.badge.gearshape") { Task { await library.askToMove([shoot]) } }
+                    .disabled(library.mover.fraction != nil)
+            }
             Divider()
             Button("Stop Showing \u{201C}\(root.lastPathComponent)\u{201D}", systemImage: "minus.circle") { library.removeFolder(root) }
         }
     }
 
+    /// Those that were picked, and those without a date in their name.
+    private var folders: [ShootFolder] {
+        library.shoots.filter { $0.day == nil || library.extraRoots.contains($0.folder) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
     private var years: [(year: String, shoots: [ShootFolder])] {
-        Dictionary(grouping: library.shoots, by: \.year).sorted { ($0.key.first?.isNumber == true ? 1 : 0, $0.key) > ($1.key.first?.isNumber == true ? 1 : 0, $1.key) }
-            .map { ($0.key, $0.value) }
+        Dictionary(grouping: library.shoots.filter { $0.day != nil && !library.extraRoots.contains($0.folder) }, by: \.year)
+            .sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
     }
 }
 
@@ -610,7 +646,7 @@ private struct GridCell: View {
                             if groupCount > 1 {
                                 Label("\(groupCount)", systemImage: "square.stack.3d.down.right").font(.system(size: 11, weight: .semibold)).monospacedDigit()
                                     .padding(.horizontal, 7).frame(height: 20)
-                                    .background(.regularMaterial, in: Capsule())
+                                    .captionGround(in: Capsule())
                                     .padding(4)
                                     .help("\(groupCount) photos taken in one go")
                             }
@@ -630,7 +666,7 @@ private struct GridCell: View {
         }
         .padding(7)
         // As in the Finder: gray around the picture, because a color there changes how the photo looks.
-        .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.18)) } }
+        .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(0.18)) } }
         .overlay {
             PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id) }) { keys, count in
                 takeFocus()

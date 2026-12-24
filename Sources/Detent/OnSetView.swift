@@ -3,6 +3,7 @@ import Cameras
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// One line under the picture that says how the newest photo compares, what to check, and what the microphone heard.
@@ -38,6 +39,7 @@ struct OnSetLine: View {
         .padding(.horizontal, 14)
         .frame(height: Self.height)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+        .edged(10)
     }
 
     // MARK: Notes
@@ -65,7 +67,7 @@ struct OnSetLine: View {
                 if index > 0 { Divider().frame(height: 20) }
                 NoteButton(note: note, hasWords: !isShort || index == 0) { onSet.show(note.kind) }
                 if note.kind == .set, note.isAlert, index == 0 {
-                    Button(onSet.isFlipped ? "Show Photo" : "Show Reference", action: onSet.flip).help("Go back and forth between the two (\\)")
+                    Button(onSet.isFlipped ? "Show Photo" : "Show Reference", action: onSet.flip).tip("Go back and forth between the two", .flipReference)
                     Button("Use as Reference") { onSet.use(note.photo) }.help("Compare the next photos with this one")
                 }
                 if note.kind == .group, let cast = onSet.cast { FacesButton(cast: cast.people, photos: cast.photos, onSet: onSet) }
@@ -111,38 +113,6 @@ private struct NoteButton: View {
         .buttonStyle(.plain)
         .help(note.isAlert ? "\(note.words). Click to see it." : note.words)
         .accessibilityLabel(note.words)
-    }
-}
-
-/// The microphone is on, and what it heard. Always visible while it listens.
-private struct VoiceStatus: View {
-    @ObservedObject var voice: VoiceControl
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Group {
-                switch voice.state {
-                case .failed(let reason): Text(reason).foregroundStyle(Theme.alert).help(reason)
-                case .starting: Text("Turning on the microphone").foregroundStyle(Theme.soft)
-                default:
-                    if !voice.hearing.isEmpty {
-                        Text("\u{201C}\(voice.hearing)\u{201D}")
-                    } else if let answer = voice.answer {
-                        Text(answer.words).foregroundStyle(answer.isDone ? Theme.ink : Theme.alert)
-                    } else {
-                        Text(voice.choices.needsName ? "Say \u{201C}\(voice.choices.ownName), next set\u{201D}" : "Say \u{201C}Next set\u{201D}").foregroundStyle(Theme.soft)
-                    }
-                }
-            }
-            .truncationMode(.head)
-            Button(action: voice.toggle) {
-                Image(systemName: voice.isOn ? "microphone.fill" : "microphone.slash").foregroundStyle(voice.isOn ? Theme.ink : Theme.alert)
-                    .frame(width: OnSetLine.height, height: OnSetLine.height).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .tip(voice.isOn ? "Stop listening" : "Listen again", .voice)
-            .accessibilityLabel(voice.isOn ? "Stop listening" : "Listen again")
-        }
     }
 }
 
@@ -293,8 +263,6 @@ struct OnSetPanel: View {
     @ObservedObject var voice: VoiceControl
     @ObservedObject var marks: MarkBook
 
-    @ViewState private var showsPhrases = false
-
     var body: some View {
         Form {
             Section {
@@ -321,27 +289,7 @@ struct OnSetPanel: View {
                 Toggle("Follow everyone in group shots", isOn: $onSet.choices.followsGroups)
                 Picker("Tell me", selection: $onSet.choices.signal) { ForEach(OnSet.Choices.Signal.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             }
-            Section {
-                Toggle("Voice control", isOn: Binding(get: { voice.isOn }, set: { $0 ? voice.start() : voice.stop() })).disabled(!VoiceControl.isAvailable)
-                if case .failed(let reason) = voice.state { Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) }
-                if voice.isOn {
-                    Toggle(isOn: $voice.choices.needsName) {
-                        Text("Begin with \u{201C}\(voice.choices.ownName)\u{201D}")
-                        Text("Without it, talk on the set can set something off.")
-                    }
-                    if voice.choices.needsName {
-                        TextField("Name to listen for", text: $voice.choices.name, prompt: Text(SpokenCommand.usualName))
-                    }
-                    Picker("\u{201C}Two stops down\u{201D} changes", selection: $voice.choices.stops) {
-                        ForEach([CameraSetting.aperture, .shutterSpeed, .iso], id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .help("In manual exposure. Otherwise it changes the exposure compensation.")
-                    Picker("Answer with", selection: $voice.choices.answer) { ForEach(VoiceControl.Choices.Answer.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                }
-                DisclosureGroup("What you can say", isExpanded: $showsPhrases) { PhraseList(name: voice.choices.needsName ? voice.choices.ownName : nil) }
-            } footer: {
-                Text("Everything here happens on this Mac. Sound is not kept, and no photo is ever marked or changed for you.").formFooter()
-            }
+            VoiceSection(voice: voice)
         }
         .formStyle(.grouped)
         .frame(width: 420)

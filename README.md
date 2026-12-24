@@ -107,10 +107,15 @@ These" leaves out everything without stars. Close-ups and suggestions need a car
 ## Library and culling
 
 Cmd-2 opens the library: every photo in the photo folder, newest first, by day and by shoot inside
-each day, plus any folder or drive you add. A shoot that goes past midnight stays under the day it is
-named after. It reads photos where they are and never moves, renames or deletes one. Search by name,
+each day. A shoot that goes past midnight stays under the day it is named after. Search by name,
 camera, lens or exposure (`iso>800 is:pick`, `lens:50 -camera:r6`), filter by flag, stars, color, set,
 camera or lens, and save a search in the sidebar.
+
+"Add Folder to Library" (Cmd-O) opens any folder of photos on the Mac or a drive, whatever it is called, to look
+through, cull and rate. You can also drag it to the sidebar. The photos stay where they are, unless you ask for the
+folder to be moved to your Detent folder. It then gets a name with a date like every shoot, and your marks, drawings
+and captions go along. From another drive each file is copied and checked before the original goes to the Trash.
+Undo brings the folder back. Otherwise the library never moves, renames or deletes a photo.
 
 Return starts culling. The next photos are opened before you reach them, so the arrow keys show each
 one at full size at once. Home and End go to the first and the last.
@@ -136,12 +141,28 @@ blurred, a color, or a picture. It is meant for agreeing on a direction, and is 
 in the shoot.
 
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
-the live view. H shows the histogram for brightness and each color, and the color under the pointer in RGB, HSB
+the live view. H shows the histogram (see below), and the color under the pointer in RGB, HSB
 and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
 they start. Shift-G lays the grid lines and the crop of the live view over the photo, and I shows what the camera
 wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
 RAW, and say so: the RAW often holds more. Nothing is measured while they are off. While shooting, the histogram and
 the notes stand in place of the dials for as long as a photo is open. The cross closes them, and H or I brings them back.
+
+**Light and color in five views**, in the live view and beside photos. Shift-H, a swipe or scrolling over the chart
+goes to the next one:
+
+- *Histogram*, of all colors and brightness together, of brightness, or of each color on its own. The scale is in stops from middle gray.
+- *Waveform*: how bright it is at each place from left to right, for an even background or a falloff.
+- *RGB Parade*: the same for each color. On something gray, all three reach the same height.
+- *Vectorscope*: hue and saturation, with the line that skin of every tone lies near, and a zoom for quiet colors.
+- *Zones*: how much of the picture is in each of eleven steps from black to white. Click a zone to mark it in the picture.
+
+Beside them are the middle and the contrast in stops, how much of each color is blown, and where the grays lean to.
+Up to four measuring points stay in place from the live view to the photos and show the difference between them in
+stops. The measurement can be limited to the center, the crop or the focus point. In the live view the panel is small
+until you click it, and can be dragged to another corner. The live view and the JPEG inside a RAW are what is
+measured, not the RAW itself, and the live view has no flash light in it. Stops are worked out from the finished
+picture, so the camera's picture style is part of them.
 
 R then L and R then R, or Command-L and Command-R, rotate a photo on this Mac's screens, and "Open With" hands it
 to another app. Rotating never changes the file, so copies and the client's web page show it as it was taken.
@@ -177,6 +198,10 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
   blue while the camera chooses. Exposure compensation is always there on Fv, and is what the keys change first.
 - **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
   Everything else the camera lets the computer change is in Camera Settings (X).
+- **Your own dials and buttons**: the button beside the shutter opens the choice of what is there and in which order. It
+  starts with shutter, aperture, ISO and compensation. Compensation comes by itself in P, Tv, Av and Fv, and in M with
+  the ISO on Auto. In M with a fixed ISO its dial says that it has no effect. The same choice is in Settings > Layout and
+  in View > Customize Dials and Buttons, and a saved setup brings it back.
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
 - **Series** (Q): brackets of up to 19 photos by shutter speed, aperture or ISO, focus stacks between two points set on
   the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
@@ -218,7 +243,10 @@ Everything runs on this Mac, and nothing is marked, moved or changed for you.
   stone. It does not find fingerprints, or a hair that lies dead straight.
 - **Group shots**: follows everyone through the photos and says who has no good one yet.
 - **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
-  you can say. It needs macOS 26, English commands, and your permission to use the microphone.
+  you can say, lets you choose the microphone, and shows how loud it is and what was heard. If nothing is heard, the
+  line under the picture says why: no permission, a microphone that is muted or unplugged, or sound without words.
+  It needs macOS 26, English commands, and your permission to use the microphone. To try it without speaking,
+  `--demo --demo-voice <sound file>` plays a file into a simulated microphone.
 
 ## Showing photos to a client
 
@@ -226,6 +254,19 @@ Shift-Cmd-D opens a window without controls that fills a second display. "Share 
 panel opens a page for phones and tablets, with hearts and notes that arrive in the app. It is off until you turn
 it on. The page is reached only with the link, which has a new random code each time. It uses plain HTTP, so use
 it on a network you trust. Nothing is uploaded, and the page cannot change or delete a photo.
+
+## Appearance
+
+Settings > Appearance changes the colors of live shooting, of the large photo and of the library, together or each on
+its own.
+
+- **Auto, Light, Dark or Black.** Black turns the pixels of an OLED display off. In Auto, the dark half can be black too.
+- **Background**: Graphite, Neutral, Midnight, Forest, Umber, Plum, or your own color. All panels, borders and text
+  follow it, and text keeps at least the contrast that the web guidelines ask for, whatever is chosen.
+- **Around the picture**: the same color as the toolbar, or white, gray, black, or your own. A right click beside the
+  picture changes it too. Middle gray is one click away, for judging exposure and color.
+- **Contrast**, **color** and **Liquid Glass** each have a control. The Mac's own Increase Contrast and Reduce
+  Transparency count more than what is chosen here.
 
 ## Keys
 
@@ -271,6 +312,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Focus nearer in large steps | ⇧, |
 | Focus farther in large steps | ⇧. |
 | Histogram, and the color under the pointer | H |
+| Next histogram view: waveform, parade, vectorscope, zones | ⇧H |
 | Blown highlights | E |
 | Blocked shadows | J |
 | False color | F |
@@ -304,6 +346,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | White balance | W |
 | Drive | D in the live view |
 | All camera settings | X in the live view |
+| Choose the dials and buttons | ⇧X |
 | Choose the shooting mode, in the order shown | 1 to 9 |
 | In an open grid of values | ←, →, ↑, ↓ (always) |
 
@@ -354,6 +397,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Find photos | ⌘F |
 | Copy photos to a folder | ⇧⌘E |
 | Show in the Finder | ⇧⌘R |
+| Add a folder to the library | ⌘O |
 | Larger photos | ⌘+ |
 | Smaller photos | ⌘- |
 
@@ -410,12 +454,13 @@ Drag the bars between panels to resize them, and double-click a bar to reset it.
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
 - `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
 - `Sources/ClientPage`: the page for the client's phone or tablet. Builds on Linux too.
-- `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
+- `Sources/LiveTools`: false color, peaking, the histogram's views and the other live view assistants. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
 - `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
+- `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
 - `Sources/Detent`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
