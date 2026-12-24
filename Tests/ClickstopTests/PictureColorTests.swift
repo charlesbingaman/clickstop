@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
-@testable import Detent
+@testable import Clickstop
 
 /// Photos opened by the video hardware must have the colors that Preview and Lightroom show.
 @Suite struct PictureColorTests {

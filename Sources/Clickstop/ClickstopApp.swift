@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-struct DetentApp: App {
+struct ClickstopApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     init() {
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func shouldQuit(without photos: Int) -> Bool {
         let alert = NSAlert()
         alert.messageText = photos == 1 ? "1 photo isn\u{2019}t on the Mac yet" : "\(photos) photos aren\u{2019}t on the Mac yet"
-        alert.informativeText = "Connect the camera again, and Detent copies them. If you quit now, bring them over later with Import from Camera."
+        alert.informativeText = "Connect the camera again, and Clickstop copies them. If you quit now, bring them over later with Import from Camera."
         let cancel = alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Quit Anyway")
         // macOS gives a button of this name only the Escape key, and takes that away for Return.

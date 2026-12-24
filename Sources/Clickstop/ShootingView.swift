@@ -554,7 +554,7 @@ private struct CameraDetails: View {
                     if model.link?.isBehindHub == true {
                         Label("Connected through a hub. Plug it into the Mac itself if the connection drops.", systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
                     }
-                    if model.isUntried { Label("This model has not been tried with Detent.", systemImage: "questionmark.circle").foregroundStyle(.secondary) }
+                    if model.isUntried { Label("This model has not been tried with Clickstop.", systemImage: "questionmark.circle").foregroundStyle(.secondary) }
                 } else {
                     Text(model.status).foregroundStyle(.secondary)
                 }

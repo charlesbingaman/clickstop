@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The mark: a notched ring with the ball resting in its top notch.
 /// Below 24 points use the app icon instead.
-struct DetentMark: View {
+struct ClickstopMark: View {
     var ring = Theme.accent
     var ball = Theme.ink
 
@@ -12,7 +12,7 @@ struct DetentMark: View {
             BallShape().fill(ball)
         }
         .aspectRatio(1, contentMode: .fit)
-        .accessibilityLabel("Detent")
+        .accessibilityLabel("Clickstop")
     }
 }
 

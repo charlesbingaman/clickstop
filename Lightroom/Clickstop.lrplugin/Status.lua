@@ -7,14 +7,14 @@ local Inbox = require 'Inbox'
 
 LrTasks.startAsyncTask(function()
 	if Inbox.isWorking() then
-		LrDialogs.message('Detent is connected.', 'New photos from Detent are added to this catalog where they are.', 'info')
+		LrDialogs.message('Clickstop is connected.', 'New photos from Clickstop are added to this catalog where they are.', 'info')
 		return
 	end
 	LrTasks.startAsyncTask(Inbox.run)
 	LrTasks.sleep(1)
 	if Inbox.isWorking() then
-		LrDialogs.message('Detent is connected now.', 'It was not running, and has been started.', 'info')
+		LrDialogs.message('Clickstop is connected now.', 'It was not running, and has been started.', 'info')
 	else
-		LrDialogs.message('Detent could not start.', 'Lightroom cannot write to this folder:\n' .. Inbox.folder, 'warning')
+		LrDialogs.message('Clickstop could not start.', 'Lightroom cannot write to this folder:\n' .. Inbox.folder, 'warning')
 	end
 end)

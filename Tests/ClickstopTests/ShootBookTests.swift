@@ -3,7 +3,7 @@ import Cameras
 import Foundation
 import Shoots
 import Testing
-@testable import Detent
+@testable import Clickstop
 
 /// Where new shoots go.
 @MainActor @Suite struct ShootBookTests {
@@ -93,6 +93,33 @@ import Testing
     @Test func testsKeepAwayFromRealFiles() {
         let temporary = FileManager.default.temporaryDirectory.path
         #expect([Storage.folder, Storage.caches, Storage.photos].allSatisfy { $0.path.hasPrefix(temporary) })
+    }
+
+    /// Marks, drawings and the list of copied photos lie in the folder that had the app's older name.
+    @Test func folderFollowsTheNewName() throws {
+        let files = FileManager.default, root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? files.removeItem(at: root) }
+        let older = root.appendingPathComponent("Detent", isDirectory: true), folder = root.appendingPathComponent("Clickstop", isDirectory: true)
+        let marks = Data("marks".utf8)
+        // Nothing to carry over.
+        #expect(Storage.renamed(folder, from: older, isInUse: false) == folder)
+        #expect(!files.fileExists(atPath: older.path))
+
+        try files.createDirectory(at: older.appendingPathComponent("Lightroom"), withIntermediateDirectories: true)
+        try marks.write(to: older.appendingPathComponent("marks.json"))
+        // An older copy of the app is open.
+        #expect(Storage.renamed(folder, from: older, isInUse: true) == older)
+        #expect(!files.fileExists(atPath: folder.path))
+
+        #expect(Storage.renamed(folder, from: older, isInUse: false) == folder)
+        #expect(try Data(contentsOf: folder.appendingPathComponent("marks.json")) == marks)
+        // What an older copy writes later arrives in the same folder.
+        try Data("job".utf8).write(to: older.appendingPathComponent("Lightroom/1.job"), options: .atomic)
+        #expect(try files.contentsOfDirectory(atPath: folder.path).sorted() == ["Lightroom", "marks.json"])
+        #expect(files.fileExists(atPath: folder.appendingPathComponent("Lightroom/1.job").path))
+        // The next start leaves it all alone.
+        #expect(Storage.renamed(folder, from: older, isInUse: false) == folder)
+        #expect(try Data(contentsOf: folder.appendingPathComponent("marks.json")) == marks)
     }
 
     @Test func rowsHaveOneCapitalLetter() {

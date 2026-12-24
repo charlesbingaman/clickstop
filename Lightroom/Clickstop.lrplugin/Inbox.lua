@@ -1,4 +1,4 @@
--- Adds the photos that Detent has saved to the open catalog, where they are.
+-- Adds the photos that Clickstop has saved to the open catalog, where they are.
 -- Each .job file in the inbox names one photo with its shoot and set, with its marks, or with a caption and keywords.
 
 local LrApplication = import 'LrApplication'
@@ -10,7 +10,7 @@ local LrTasks = import 'LrTasks'
 local Inbox = {}
 
 local home = LrPathUtils.getStandardFilePath('home')
-local folder = home .. '/Library/Application Support/Detent/Lightroom'
+local folder = home .. '/Library/Application Support/Clickstop/Lightroom'
 Inbox.folder = folder
 local failedFolder = folder .. '/failed'
 local signOfLife = folder .. '/plugin.txt'
@@ -59,14 +59,14 @@ end
 local function collection(catalog, job)
 	local parent = named(job.shoot, catalog:getChildCollectionSets())
 	if not parent then
-		change(catalog, 'New Detent shoot', function()
+		change(catalog, 'New Clickstop shoot', function()
 			parent = catalog:createCollectionSet(job.shoot, nil, true)
 		end)
 	end
 	local name = job.set ~= '' and job.set or 'All photos'
 	local found = named(name, parent:getChildCollections())
 	if not found then
-		change(catalog, 'New Detent set', function()
+		change(catalog, 'New Clickstop set', function()
 			found = catalog:createCollection(name, parent, true)
 		end)
 	end
@@ -87,7 +87,7 @@ end
 -- Creator, copyright, caption and keywords, only where the job has them.
 local function describe(catalog, photo, job)
 	if not (job.creator or job.copyright or job.caption or job.keywords) then return end
-	change(catalog, 'Photo info from Detent', function()
+	change(catalog, 'Photo info from Clickstop', function()
 		if job.creator then photo:setRawMetadata('creator', job.creator) end
 		if job.caption then photo:setRawMetadata('caption', job.caption) end
 		if job.copyright then
@@ -105,7 +105,7 @@ local function add(catalog, job)
 	-- A job that was cut short is safe to repeat.
 	local photo = catalog:findPhotoByPath(job.photo)
 	if not photo then
-		change(catalog, 'Add photo from Detent', function()
+		change(catalog, 'Add photo from Clickstop', function()
 			local other, position = partner(catalog, job.photo)
 			if other then
 				photo = catalog:addPhoto(job.photo, other, position)
@@ -120,12 +120,12 @@ local function add(catalog, job)
 	if job.preset and isNew[job.photo] then
 		local preset = LrApplication.developPresetByUuid(job.preset)
 		if preset then
-			change(catalog, 'Preset from Detent', function() photo:applyDevelopPreset(preset) end)
+			change(catalog, 'Preset from Clickstop', function() photo:applyDevelopPreset(preset) end)
 		end
 	end
 	isNew[job.photo] = nil
 	local target = collection(catalog, job)
-	change(catalog, 'Add to Detent set', function() target:addPhotos({ photo }) end)
+	change(catalog, 'Add to Clickstop set', function() target:addPhotos({ photo }) end)
 	describe(catalog, photo, job)
 end
 
@@ -134,7 +134,7 @@ local function mark(catalog, job)
 	local photo = catalog:findPhotoByPath(job.photo)
 	if not photo then return end
 	local rating = tonumber(job.rating)
-	change(catalog, 'Marks from Detent', function()
+	change(catalog, 'Marks from Clickstop', function()
 		photo:setRawMetadata('rating', rating > 0 and rating or nil)
 		photo:setRawMetadata('colorNameForLabel', job.color)
 		photo:setRawMetadata('pickStatus', tonumber(job.pick))
@@ -158,7 +158,7 @@ local function giveUp(path, reason)
 	attempts[path] = nil
 end
 
--- Writes the develop presets down for Detent. Long lists take Lightroom a few seconds, so only when asked.
+-- Writes the develop presets down for Clickstop. Long lists take Lightroom a few seconds, so only when asked.
 function Inbox.listPresets()
 	local lines = {}
 	local function clean(text) return (string.gsub(tostring(text), '[%c]', ' ')) end

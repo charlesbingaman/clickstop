@@ -1,8 +1,7 @@
-<!-- The repository keeps its first name, open-tether. -->
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/detent-white.svg">
-    <img src="docs/detent-black.svg" width="250" alt="Detent">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/clickstop-white.svg">
+    <img src="docs/clickstop-black.svg" width="349" alt="Clickstop">
   </picture>
 </h1>
 
@@ -12,14 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/detent.md"><b>Read the case study</b></a> ·
+  <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><b>Read the case study</b></a> ·
   <a href="#run-it">Run it</a> · <a href="#shooting">Shooting</a> · <a href="#library-and-culling">Culling</a> ·
   <a href="#keys">Keys</a> · <a href="#code">Code</a>
 </p>
 
-<a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/detent.md"><img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/detent/hero.jpg" alt="Detent's shooting screen above a machined aluminum lens ring"></a>
+<a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/hero.jpg" alt="Clickstop's shooting screen above a machined aluminum lens ring"></a>
 
-Detent controls a camera over USB, files every photo as it lands and makes choosing them fast. The target bodies are the
+Clickstop controls a camera over USB, files every photo as it lands and makes choosing them fast. The target bodies are the
 EOS R5, EOS R5 C and EOS 5DS R. It uses macOS's own camera support, so it needs no Canon software or developer account.
 
 **Status:** early. Connecting, live view, exposure settings, tap to focus and copying have been tried with
@@ -31,10 +30,10 @@ camera, and the EOS R5 C and 5DS R not at all.
 Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
 
     scripts/make-app.sh
-    open dist/Detent.app
+    open dist/Clickstop.app
 
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
-the app without a camera, run `open dist/Detent.app --args --demo`.
+the app without a camera, run `open dist/Clickstop.app --args --demo`.
 
 ## Cameras
 
@@ -45,7 +44,7 @@ the app without a camera, run `open dist/Detent.app --args --demo`.
 | Other Canon EOS cameras with EOS Utility support | May work, not tried |
 | Other makers | Not supported |
 
-A model that was not tried can be used all the same. Detent says so once when it connects.
+A model that was not tried can be used all the same. Clickstop says so once when it connects.
 
 If no camera is found, the window lists what to check, and says whether the Mac sees the camera at all or another
 app may be holding it. Help > Activity Log keeps connections, photos and problems, and copies them for a bug report.
@@ -56,11 +55,11 @@ It stays on the Mac.
 Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and
 each photo is filed and named as it arrives:
 
-    ~/Pictures/Detent/2026.12.24 Winter still life/Pears/2026.12.24_Winter still life_0156.CR3
+    ~/Pictures/Clickstop/2026.12.24 Winter still life/Pears/2026.12.24_Winter still life_0156.CR3
 
 Files are named like the folder, with the camera's own number. A RAW and its JPEG get the
 same name. If another photo in the shoot has that number, the new one gets "-2"; an existing
-file is never replaced. Without a shoot, photos go to `~/Pictures/Detent/2026.12.24/` as
+file is never replaced. Without a shoot, photos go to `~/Pictures/Clickstop/2026.12.24/` as
 `2026.12.24_0156.CR3`. Imported photos and movies are named the same way.
 
 Other names can be put together in Settings > Files or in New Shoot, from parts that are clicked, dragged
@@ -71,15 +70,15 @@ will be called.
 If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
 counts them and brings them in later under the same names.
 
-If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
+If `~/Pictures/OpenTether` or `~/Pictures/Detent` exists from an earlier version, photos keep going there.
 
 ## Import from the card
 
-Press Shift-Cmd-I, or use the toolbar button. Detent reads the camera's card over USB and
+Press Shift-Cmd-I, or use the toolbar button. Clickstop reads the camera's card over USB and
 groups the photos by day and by breaks in time, so a morning and an afternoon become two
 shoots. New photos are ticked. Name each shoot, or make one of the whole day, then import.
 It only reads the card and never deletes from it. Copied photos are remembered in
-`~/Library/Application Support/Detent/Copied photos.txt`, so they are not offered twice.
+`~/Library/Application Support/Clickstop/Copied photos.txt`, so they are not offered twice.
 
 A memory card in a reader works too, and is much faster than the camera's cable. So does any
 folder (File > Import from Folder). Every copy is read back from the disk and compared before
@@ -120,7 +119,7 @@ shared zoom. The zoom stays on the same spot from photo to photo. Every mark can
 rejecting only marks. A photo stays on screen when you mark it, so it can get stars and a color; turn on
 Settings > Marking > Auto-advance on rating to see the next one at once.
 
-Detent can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
+Clickstop can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
 on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
 so take it as a hint. The suggested photo comes with its reasons, and once you have judged 25 groups the
 suggestions follow what you pick, if that does better than the usual rules. Settings > Suggestions shows how
@@ -163,7 +162,7 @@ Sets can be exported and shared.
 ## Lightroom Classic
 
 Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. Library >
-Plug-in Extras > Detent Status in Lightroom says whether it works. Each photo is then added to the open catalog
+Plug-in Extras > Clickstop Status in Lightroom says whether it works. Each photo is then added to the open catalog
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
 A shoot can have a develop preset, which each photo gets once, when it is added.
 Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
@@ -180,11 +179,11 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Series** (Q): brackets of up to 19 photos by shutter speed, aperture or ISO, focus stacks between two points set on
   the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
 - **Night Mode** (Option-Cmd-N) darkens and reddens the display, for work in the dark. The Mac's own colors come back
-  when Detent quits.
+  when Clickstop quits.
 - **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
   shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
   of overlays can be saved.
-- **Movies**: Camera > Record Movie records onto the card, and Detent copies the movie afterwards. Photos go first, and
+- **Movies**: Camera > Record Movie records onto the card, and Clickstop copies the movie afterwards. Photos go first, and
   a movie over 4 GB stays on the card. Camera > Record Live View makes a movie of what the live view shows.
 - **Zoom** (Z) magnifies 5 and then 10 times. Depth of field preview (/) closes the lens to the aperture of the photo.
 - **Several cameras**: a second camera on USB is connected beside the first, and photos of all of them go into the
@@ -200,7 +199,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Barcodes**: hold a barcode or QR code into the live view to start a set with its name.
 - **A second copy** of every photo can go to another drive a moment after the first is safe. If the drive is away,
   photos wait and follow. The camera button in the toolbar says whether your photos are in 2 places.
-- **A loose cable** loses nothing. Detent reconnects by itself, copies what was waiting, and collects the photos
+- **A loose cable** loses nothing. Clickstop reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 
 ## On set
@@ -284,7 +283,7 @@ panels to resize them, and double-click a bar to reset it.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
-- `Sources/Detent`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
+- `Sources/Clickstop`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
   menus, sheets and forms, with Liquid Glass (`floatingGlass`, `floatingButton` in `Theme.swift`)
   only on controls that float over the picture.
 

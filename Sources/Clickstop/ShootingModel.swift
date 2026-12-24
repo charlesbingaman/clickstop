@@ -35,7 +35,7 @@ final class LivePicture: ObservableObject {
 
 @MainActor
 final class ShootingModel: ObservableObject {
-    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself." {
+    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Clickstop finds it by itself." {
         didSet { if status != oldValue { log.add(.event, status) } }
     }
     @Published private(set) var cameraName: String? { didSet { stayAwake() } }
@@ -1316,14 +1316,14 @@ final class ShootingModel: ObservableObject {
         guard !told.contains(name) else { return }
         told.append(name)
         Storage.defaults.set(told, forKey: "untriedCameras")
-        problem = "Detent has not been tried with the \(name) yet. You can go on: it offers what the camera says it can do, and every photo also stays on the memory card. Take a few test photos first."
+        problem = "Clickstop has not been tried with the \(name) yet. You can go on: it offers what the camera says it can do, and every photo also stays on the memory card. Take a few test photos first."
     }
 
     /// For the top of a copied log.
     var summary: String {
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unpackaged"
-        return "Detent \(app), macOS \(system), \(cameraName ?? "no camera"), \(link?.name ?? "no USB link")"
+        return "Clickstop \(app), macOS \(system), \(cameraName ?? "no camera"), \(link?.name ?? "no USB link")"
     }
 
     func copyReport() {
@@ -1466,7 +1466,7 @@ final class ShootingModel: ObservableObject {
         problem = error.localizedDescription
     }
 
-    private static let unplugged = "Check the cable. You can go on shooting onto the card, and Detent copies those photos later."
+    private static let unplugged = "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later."
 
     private func disconnected(_ id: CameraID) {
         if let side = others.first(where: { $0.id == id }) {
@@ -1499,7 +1499,7 @@ final class ShootingModel: ObservableObject {
         lost = (camera, session)
     }
 
-    /// Photos that can only be copied when their camera is back. While Detent tries to connect, it is still away, and
+    /// Photos that can only be copied when their camera is back. While Clickstop tries to connect, it is still away, and
     /// another camera may have taken its place.
     var photosOnlyInCamera: Int { Set((toCopy + rawHold.items).filter { !isConnected || $0.camera != cameraName }.map(\.pair)).count }
 
