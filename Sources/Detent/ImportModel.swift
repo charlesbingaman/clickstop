@@ -78,7 +78,7 @@ final class ImportModel: ObservableObject {
 
     let lightroom: LightroomLink
     private let book: ShootBook
-    private var session: any RemoteCamera?
+    private var session: (any RemoteCamera)?
     /// Called with everything on the card each time it was read.
     var onListed: ([CardFile]) -> Void = { _ in }
     /// New for each launch, so that the demo starts afresh.
