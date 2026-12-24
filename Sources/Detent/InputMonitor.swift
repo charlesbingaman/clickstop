@@ -83,3 +83,27 @@ struct WindowFinder: NSViewRepresentable {
 
     func updateNSView(_ view: Finder, context: Context) {}
 }
+
+/// Says where a view is in its window right now, measured from the window's top left.
+struct PlaceFinder: NSViewRepresentable {
+    @MainActor
+    final class Place {
+        fileprivate weak var view: NSView?
+
+        var frame: CGRect {
+            guard let view, let content = view.window?.contentView else { return .zero }
+            let frame = view.convert(view.bounds, to: nil)
+            return CGRect(x: frame.minX, y: content.bounds.height - frame.maxY, width: frame.width, height: frame.height)
+        }
+    }
+
+    let place: Place
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        place.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { place.view = view }
+}

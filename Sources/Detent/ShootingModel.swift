@@ -604,6 +604,8 @@ final class ShootingModel: ObservableObject {
 
     /// What Space does: takes a photo, starts the series, or stops it.
     func pressShutter(autofocus: Bool? = nil) {
+        // The camera is changing over to movies or back.
+        guard !isSwitchingMovie else { return }
         if camera.isRecording { return toggleMovie() }
         if series.isRunning { return series.stop() }
         if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
@@ -641,7 +643,7 @@ final class ShootingModel: ObservableObject {
     /// - Returns: false when holding means nothing now, and a press should take one photo.
     @discardableResult
     func shutterHeld(autofocus: Bool? = nil) -> Bool {
-        guard holdsForBurst, let session, isConnected, !isShooting else { return false }
+        guard holdsForBurst, let session, isConnected, !isShooting, !isSwitchingMovie else { return false }
         isShooting = true
         isHolding = true
         problem = nil
@@ -687,7 +689,7 @@ final class ShootingModel: ObservableObject {
 
     /// - Parameter autofocus: nil follows the user's choice.
     func takePhoto(autofocus: Bool? = nil) {
-        guard let session, isConnected, !isShooting, !camera.isRecording else { return }
+        guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie else { return }
         isShooting = true
         problem = nil
         closeReview()

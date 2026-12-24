@@ -144,9 +144,7 @@ struct MarkEditor: View {
             }
         } footer: {
             Text("Click a quarter to change it, or drag it onto another to swap them. Marks go on to Lightroom Classic. Rejecting never deletes a photo.")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .multilineTextAlignment(.leading)
+                .formFooter()
         }
     }
 

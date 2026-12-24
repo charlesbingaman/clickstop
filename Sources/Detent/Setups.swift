@@ -234,7 +234,7 @@ struct DialChooser: View {
         } header: {
             Text("Dials")
         } footer: {
-            Text("Up to \(Self.most). All other settings are in Image Settings and in the Camera menu.").foregroundStyle(.secondary)
+            Text("Up to \(Self.most). All other settings are in Image Settings and in the Camera menu.").formFooter()
         }
     }
 

@@ -94,3 +94,10 @@ struct GlassGroup<Content: View>: View {
         if #available(macOS 26, *) { GlassEffectContainer(spacing: spacing) { content } } else { content }
     }
 }
+
+extension View {
+    /// The remark below a group in a form, which would otherwise hang at the right edge.
+    func formFooter() -> some View {
+        foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
+    }
+}

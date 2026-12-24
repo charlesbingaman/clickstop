@@ -303,7 +303,7 @@ struct OverlayInspector: View {
         } header: {
             Text("Picture")
         } footer: {
-            Text("Drop a layout on the live view to use it. Scroll over the live view to fade it.").foregroundStyle(.secondary)
+            Text("Drop a layout on the live view to use it. Scroll over the live view to fade it.").formFooter()
         }
     }
 
@@ -311,8 +311,8 @@ struct OverlayInspector: View {
 
     private var limits: some View {
         Section("Exposure and Focus Marks") {
-            amount("Highlights from", settings.edit(\.tools.highlightLimit, "Change Highlights"), 60...100)
-            amount("Shadows up to", settings.edit(\.tools.shadowLimit, "Change Shadows"), 0...30)
+            amount("Highlights", settings.edit(\.tools.highlightLimit, "Change Highlights"), 60...100)
+            amount("Shadows", settings.edit(\.tools.shadowLimit, "Change Shadows"), 0...30)
             Picker("Peaking color", selection: settings.edit(\.tools.peakingColor, "Change Peaking")) {
                 ForEach(ImageTools.PeakingColor.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
@@ -345,7 +345,7 @@ private struct SliderRow: View {
     var body: some View {
         LabeledContent(title) {
             HStack(spacing: 8) {
-                Slider(value: value, in: range).labelsHidden().frame(minWidth: 90).accessibilityLabel(title).accessibilityValue(text)
+                Slider(value: value, in: range).labelsHidden().frame(width: 112).accessibilityLabel(title).accessibilityValue(text)
                 Text(text).monospacedDigit().foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
             }
         }
