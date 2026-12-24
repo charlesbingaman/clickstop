@@ -254,6 +254,23 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(library.active == all[2].id, "The row above is shorter")
     }
 
+    @Test func photosJoinWhileAnImportGoesOn() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try await library()
+        let shoot = Shoot(name: "Plums", day: "2026-12-24", root: root)
+        try write("2026.12.24 Plums/Plums_0001.jpg", taken: "2026:12:24 15:00:00")
+        library.saved(shoot.folder.appendingPathComponent("Plums_0001.jpg"), into: shoot)
+        library.cullLastImport()
+        try await until { library.isCulling }
+        #expect(library.desk.items.map(\.name) == ["Plums_0001"] && library.desk.current?.name == "Plums_0001")
+        try write("2026.12.24 Plums/Plums_0002.jpg", taken: "2026:12:24 15:00:10")
+        library.saved(shoot.folder.appendingPathComponent("Plums_0002.jpg"), into: shoot)
+        try await until { library.desk.items.count == 2 }
+        #expect(library.desk.current?.name == "Plums_0001", "The photo on screen stays")
+        library.stopCulling()
+        try await until { names(library) == ["Plums_0001", "Plums_0002"] }
+    }
+
     @Test func leavesPhotosAlone() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         func contents() throws -> [String: Date] {

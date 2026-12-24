@@ -6,7 +6,7 @@ import Testing
 
 /// "2026-12-24 08:15" by the camera's clock.
 private func at(_ text: String) -> Date {
-    CardEntry.time(text.filter(\.isNumber).prefix(8) + "T" + text.filter(\.isNumber).dropFirst(8) + "00")!
+    PhotoHeader.time(text.filter(\.isNumber).prefix(8) + "T" + text.filter(\.isNumber).dropFirst(8) + "00")!
 }
 
 private func file(_ name: String, _ time: String, handle: UInt32, size: Int = 100) -> CardFile {
@@ -134,20 +134,20 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
 
     @Test func bothListingsAgree() async throws {
         let (camera, session) = try await session(files)
-        let fast = try await session.cardContents()
-        #expect(fast.photos.map(\.name) == ["IMG_0001.CR3", "IMG_0002.JPG"] && fast.movies == 1)
+        let fast = try await session.contents()
+        #expect(fast.photos.map(\.name) == ["IMG_0001.CR3", "IMG_0002.JPG"] && fast.movies.map(\.name) == ["MVI_0003.MP4"])
         // The times are the camera's own, although the fast listing is in another zone.
         #expect(fast.photos.map(\.taken) == [at("2026-12-24 08:15"), at("2026-12-24 23:30")])
         #expect(fast.photos[0].size == 1_500_000)
         await camera.fail(CardOperation.getFolder, with: [0x2005])
-        #expect(try await session.cardContents() == fast)
+        #expect(try await session.contents() == fast)
         #expect(try await session.thumbnail(of: fast.photos[1]) == Data([9]))
     }
 
     @Test func readingTheCardOnlyReads() async throws {
         let (camera, session) = try await session(files)
         let before = await camera.calls.count
-        let photo = try await session.cardContents().photos[0]
+        let photo = try await session.contents().photos[0]
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let copy = try await PhotoStore.save(photo.object, from: session, in: folder, as: "Morning_0001.CR3")
@@ -159,7 +159,7 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
     }
 
     @Test func anEmptyCardIsNotAnError() async throws {
-        #expect(try await session([]).1.cardContents() == CardContents())
+        #expect(try await session([]).1.contents() == CardContents())
     }
 
     @Test func aDamagedListingIsNeverTakenForAShortOne() throws {
@@ -192,9 +192,172 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(PhotoHeader.orientation(in: Data()) == nil && PhotoHeader.orientation(in: cr3.prefix(60)) == nil)
     }
 
+    private func box(_ name: String, _ body: Data) -> Data {
+        let size = UInt32(body.count + 8)
+        return Data([24, 16, 8, 0].map { UInt8(truncatingIfNeeded: size >> $0) }) + Data(name.utf8) + body
+    }
+
+    /// A RAW as the camera writes it, with the picture for looking at it after the first 128 KB.
+    private func raw(preview: Data, taken: String = "2026:12:24 08:15:00") -> Data {
+        var tiff = Data([0x49, 0x49, 42, 0])
+        tiff.append(le: UInt32(8))
+        for word: UInt16 in [1, 0x9003, 2, 20, 0, 26, 0, 0, 0] { tiff.append(le: word) }
+        tiff.append(Data(taken.utf8) + Data([0]))
+        return box("ftyp", Data(count: 16)) + box("moov", box("uuid", Data(count: 16) + box("CMT2", tiff)))
+            + box("uuid", Data(count: 200_000)) + box("uuid", PhotoHeader.previewID + Data(count: 32) + preview)
+            + box("mdat", Data(repeating: 0xFF, count: 900_000))
+    }
+
+    @Test func aRAWShowsItsPictureWithoutBeingReadWhole() async throws {
+        let picture = Data([0xFF, 0xD8, 0xFF, 1, 2, 3])
+        let (camera, session) = try await session([.init(name: "IMG_0001.CR3", taken: at("2026-12-24 08:15"), data: raw(preview: picture))])
+        let photo = try await session.contents().photos[0]
+        let before = await camera.calls.count
+        #expect(try await session.preview(of: photo).jpeg == picture)
+        let asked = await camera.calls.dropFirst(before).map { Int($0.parameters[2]) }
+        #expect(asked.reduce(0, +) < 140_000)
+    }
+
+    @Test func aMovieThatIsCutOffIsNoticed() async throws {
+        let whole = box("ftyp", Data(count: 16)) + box("mdat", Data(count: 5000)) + box("moov", Data(count: 50))
+        // The long form of a size, as in a movie of 5 GB whose size does not fit.
+        let long = box("ftyp", Data(count: 16)) + Data([0, 0, 0, 1]) + Data("mdat".utf8) + Data([0, 0, 0, 1, 0x40, 0, 0, 0]) + Data(count: 5000)
+        let (_, session) = try await session([.init(name: "A.MP4", taken: at("2026-12-24 08:15"), data: whole),
+                                              .init(name: "B.MP4", taken: at("2026-12-24 08:16"), data: long),
+                                              .init(name: "C.MP4", taken: at("2026-12-24 08:17"), data: whole.dropLast(10))])
+        let movies = try await session.contents().movies
+        var answers: [Bool] = []
+        for movie in movies { answers.append(try await session.isWhole(movie: movie)) }
+        #expect(answers == [true, false, false])
+    }
+
+    @Test func aCardInAReaderReadsLikeTheCamera() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("DCIM/100CANON", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = raw(preview: Data([0xFF, 0xD8, 0xFF, 9]))
+        for (name, content) in [("IMG_0001.CR3", data), ("IMG_0002.JPG", Data([1, 2])), ("MVI_0003.MP4", Data([3])), ("notes.txt", Data([4]))] {
+            let url = folder.appendingPathComponent(name)
+            try content.write(to: url)
+            // The camera was set nine hours ahead of this computer.
+            let taken = CameraClock.local(at("2026-12-23 23:15"))
+            try FileManager.default.setAttributes([.modificationDate: taken], ofItemAtPath: url.path)
+        }
+        let card = CardFolder(root: root)
+        #expect(CardFolder.isCard(root) && !CardFolder.isCard(folder))
+        let contents = try await card.contents()
+        #expect(contents.photos.map(\.name) == ["IMG_0001.CR3", "IMG_0002.JPG"] && contents.movies.map(\.name) == ["MVI_0003.MP4"])
+        #expect(contents.files.allSatisfy { $0.taken == at("2026-12-24 08:15") })
+        #expect(Set(contents.files.map(\.id)).count == 3)
+        let again = try await card.contents()
+        #expect(again == contents)
+        #expect(try await card.preview(of: contents.photos[0]).jpeg == Data([0xFF, 0xD8, 0xFF, 9]))
+
+        let mac = root.appendingPathComponent("Mac"), other = root.appendingPathComponent("Drive")
+        let copy = try await PhotoStore.save(contents.photos[0], from: card, in: mac, as: "Morning_0001.CR3")
+        let second = try await PhotoStore.duplicate(copy, in: other)
+        #expect(try Data(contentsOf: copy) == data)
+        #expect(try Data(contentsOf: second) == data)
+        // Again makes no third copy.
+        #expect(try await PhotoStore.duplicate(copy, in: other).path == second.path)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: other.path) == ["Morning_0001.CR3"])
+    }
+
+    /// The Mac's own programs write the high byte first, and Canon the low one.
+    @Test func bothByteOrders() throws {
+        func number(_ value: Int, _ bytes: Int, _ isBig: Bool) -> Data {
+            let low = (0..<bytes).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }
+            return Data(isBig ? low.reversed() : low)
+        }
+        for isBig in [false, true] {
+            var tiff = Data((isBig ? "MM" : "II").utf8)
+            func add(_ parts: (value: Int, bytes: Int)...) { for part in parts { tiff.append(number(part.value, part.bytes, isBig)) } }
+            add((42, 2), (8, 4))
+            // Two entries, the way up and where the second list is.
+            add((2, 2), (0x0112, 2), (3, 2), (1, 4), (8, 2), (0, 2), (0x8769, 2), (4, 2), (1, 4), (38, 4), (76, 4))
+            add((1, 2), (0x9003, 2), (2, 2), (20, 4), (56, 4), (0, 4))
+            tiff.append(Data("2026:12:24 08:15:00\0".utf8))
+            // The list for the small picture, and the picture.
+            add((2, 2), (0x0201, 2), (4, 2), (1, 4), (106, 4), (0x0202, 2), (4, 2), (1, 4), (5, 4), (0, 4))
+            tiff.append(Data([0xFF, 0xD8, 7, 8, 9]))
+            let exif = Data("Exif\0\0".utf8) + tiff
+            let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(exif.count + 2)]) + exif + Data([0xFF, 0xDA, 0, 0])
+            #expect(PhotoHeader.taken(in: jpeg) == at("2026-12-24 08:15"))
+            #expect(PhotoHeader.orientation(in: jpeg) == 8)
+            #expect(PhotoHeader.thumbnail(inJPEG: jpeg) == Data([0xFF, 0xD8, 7, 8, 9]))
+            #expect(PhotoHeader.thumbnail(inJPEG: jpeg.prefix(60)) == nil)
+        }
+    }
+
+    /// Photos that went through a program that does not keep dates all have the date they were copied.
+    @Test func aFolderWithLostDatesIsSortedByTheTimeInEachPhoto() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let taken = ["2026:12:21 08:10:00", "2026:12:22 14:40:30", "2026:12:23 16:00:00"]
+        // The same on a card, where most dates are right and only a few photos were put back later.
+        for folder in [root.appendingPathComponent("Photos"), root.appendingPathComponent("Card/DCIM/100CANON")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for (index, time) in taken.enumerated() {
+                let url = folder.appendingPathComponent("IMG_000\(index + 1).CR3")
+                try raw(preview: Data([0xFF, 0xD8, 0xFF, 9]), taken: time).write(to: url)
+                let copied = CameraClock.local(at("2026-12-24 10:00")).addingTimeInterval(Double(index))
+                try FileManager.default.setAttributes([.modificationDate: copied], ofItemAtPath: url.path)
+            }
+        }
+        for place in ["Photos", "Card"] {
+            let photos = try await CardFolder(root: root.appendingPathComponent(place)).contents().photos
+            #expect(photos.map(\.taken) == [at("2026-12-21 08:10"), at("2026-12-22 14:40").addingTimeInterval(30), at("2026-12-23 16:00")])
+        }
+    }
+
+    #if canImport(Darwin)
+    /// The part of a file that the Mac has in memory.
+    private func partInMemory(_ file: URL) throws -> Double {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        let size = Int(try handle.seekToEnd()), pages = (size + Int(getpagesize()) - 1) / Int(getpagesize())
+        let map = try #require(mmap(nil, size, PROT_READ, MAP_SHARED, handle.fileDescriptor, 0))
+        defer { munmap(map, size) }
+        var states = [CChar](repeating: 0, count: pages)
+        #expect(mincore(map, size, &states) == 0)
+        return Double(states.filter { $0 & 1 == 1 }.count) / Double(pages)
+    }
+
+    /// What is still in memory is right even if the disk got it wrong, so it proves nothing.
+    @Test func aCopyIsCheckedOnTheDiskAndNotInMemory() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let data = Data((0..<20_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        try data.write(to: file)
+        #expect(try partInMemory(file) > 0.9)
+        var checksum = Checksum()
+        checksum.add(data)
+        #expect(try Checksum.of(file) == checksum)
+        #expect(try partInMemory(file) < 0.1)
+    }
+    #endif
+
+    @Test func checksumsDoNotDependOnTheParts() {
+        let data = Data((0..<1000).map { UInt8(truncatingIfNeeded: $0 &* 7) })
+        var whole = Checksum(), parts = Checksum(), damaged = Checksum()
+        whole.add(data)
+        var rest = data[...]
+        for length in [1, 2, 9, 0, 300, 5] { parts.add(Data(rest.prefix(length))); rest = rest.dropFirst(length) }
+        parts.add(Data(rest))
+        #expect(whole == parts)
+        var other = data
+        other[500] ^= 1
+        damaged.add(other)
+        #expect(whole != damaged)
+        var short = Checksum()
+        short.add(data.dropLast())
+        #expect(whole != short)
+    }
+
     @Test func times() {
-        #expect(CardEntry.time("20261224T081500.0") == at("2026-12-24 08:15"))
-        #expect(CardEntry.time("") == nil && CardEntry.time("20260024T081500") == nil)
+        #expect(PhotoHeader.time("20261224T081500.0") == at("2026-12-24 08:15"))
+        #expect(PhotoHeader.time("") == nil && PhotoHeader.time("20260024T081500") == nil)
         #expect(CameraClock.day(of: at("2026-01-02 23:59")) == "2026-01-02")
     }
 }

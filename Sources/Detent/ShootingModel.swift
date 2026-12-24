@@ -155,8 +155,9 @@ final class ShootingModel: ObservableObject {
         importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onCopied = { [weak self] shoot in
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
-            self?.library.imported(into: shoot.folder)
         }
+        importer.onSaved = { [weak self] file, shoot in self?.library.saved(file, into: shoot) }
+        importer.onCull = { [weak self] in self?.library.cullLastImport() }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, driver in
             MainActor.assumeIsolated { self?.connect(name, driver) }
@@ -165,7 +166,17 @@ final class ShootingModel: ObservableObject {
             MainActor.assumeIsolated { self?.disconnected() }
         }
         finder.onOpenFailed = { [weak self] error in MainActor.assumeIsolated { self?.reconnect(after: error) } }
-        if ProcessInfo.processInfo.arguments.contains("--demo") { startDemo() } else { finder.start() }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--demo") {
+            startDemo()
+        } else {
+            finder.start()
+            importer.watchCards()
+        }
+        // A folder that stands in for a memory card, for trying the import without one.
+        if let index = arguments.firstIndex(of: "--card"), arguments.indices.contains(index + 1) {
+            importer.openFolder(URL(fileURLWithPath: arguments[index + 1], isDirectory: true), isDemo: true)
+        }
     }
 
     func startDemo() {

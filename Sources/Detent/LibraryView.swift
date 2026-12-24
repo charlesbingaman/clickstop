@@ -148,6 +148,7 @@ struct LibraryView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
         ToolbarItem(placement: .principal) { PlacePicker(library: library) }
         ToolbarItemGroup(placement: .primaryAction) {
             Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $library.order) {

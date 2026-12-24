@@ -48,9 +48,10 @@ struct AppMenus: Commands {
                 .disabled(shoots.current == nil)
             CodeReaderItem(codes: model.codes).disabled(shoots.current == nil)
             Divider()
-            Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
+            Button("Import Photos…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
+            Button("Import from Folder…", action: importer.chooseFolder).disabled(importer.phase == .copying || shoots.isChoosing)
             Button("Add Folder to Library…", systemImage: "folder.badge.plus") {
                 library.isOpen = true
                 library.addFolder()
@@ -67,6 +68,7 @@ struct AppMenus: Commands {
             Button("Stop Importing", action: importer.stop)
                 .keyboardShortcut(".")
                 .disabled(importer.phase != .copying)
+            Button("Cull Imported Photos", action: importer.cull).disabled(!importer.canCull)
         }
         CommandGroup(after: .newItem) {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
@@ -325,8 +327,12 @@ struct ShortcutList: View {
                 row("Choose a shoot", "Up", "Down")
                 row("Select it for import", "Space")
                 row("Name it", "N")
+                row("Look at its photos, and back", "V")
+                row("Next or previous photo", "Left", "Right")
+                row("Leave the photo out, or take it in", "Space")
                 row("Change the break between shoots", "Left", "Right")
                 row("Join or separate the day", "D")
+                row("Judge the imported photos, also while more are copied", "C")
                 row("Import", "Return")
                 row("Import while typing a name", "⌘↩")
                 row("Stop importing", "⌘.")
