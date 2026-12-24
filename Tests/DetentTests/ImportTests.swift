@@ -248,11 +248,33 @@ import Testing
         undo.undo()
         #expect(importer.chosenCount == 9)
         undo.redo()
-        #expect(importer.chosenCount == 5 && importer.leftOutCount == 5)
+        #expect(importer.chosenCount == 5 && importer.leftOut.count == 5)
         // All of them are out, so the next time takes them back in.
         importer.undo = nil
         importer.toggle(Array(shoot.shots[2...6]))
-        #expect(importer.chosenCount == 10 && importer.leftOutCount == 0)
+        #expect(importer.chosenCount == 10 && importer.leftOut.isEmpty)
+    }
+
+    @Test func leavingOutKeepsTheShootsAndUndoRestoresThem() async throws {
+        let (importer, _) = try await importer(camera(Self.photos(10, from: 8)))
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        importer.undo = undo
+        func step(_ edit: () -> Void) { undo.beginUndoGrouping(); edit(); undo.endUndoGrouping() }
+        let shots = importer.shoots[0].shots
+        step { importer.startShoot(at: shots[6]) }
+        step { importer.toggle(shots[1]) }
+        #expect(importer.shoots.map(\.shots.count) == [6, 4] && importer.chosenCount == 9)
+        // One of the two is out already. The check of the other one leaves both out.
+        step { importer.leave(out: true, Array(shots[1...2])) }
+        #expect(importer.shoots.map(\.shots.count) == [6, 4] && importer.leftOut == Array(shots[1...2]))
+        undo.undo()
+        #expect(importer.leftOut == [shots[1]])
+        undo.undo()
+        undo.undo()
+        #expect(importer.shoots.map(\.shots.count) == [10] && importer.chosenCount == 10)
+        undo.redo()
+        #expect(importer.shoots.map(\.shots.count) == [6, 4])
     }
 
     @Test func marksOnTheCardLeaveOutPhotosAndFollowTheCopies() async throws {
@@ -275,7 +297,7 @@ import Testing
         cull.close()
         importer.start()
         try await until { importer.phase == .ready && importer.summary != nil }
-        #expect(importer.summary?.photos == 2 && importer.summary?.leftOut == 2)
+        #expect(importer.summary?.photos == 2 && importer.summary?.leftOut.count == 2)
         #expect(given.count == 2 && given.values.allSatisfy { $0 == PhotoMarks(stars: 4) })
         // Marks that are given after the copy was made go to it as well.
         cull.marks.set([photos[2]: PhotoMarks(flag: .pick)], name: "Pick")

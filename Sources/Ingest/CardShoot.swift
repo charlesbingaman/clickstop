@@ -86,7 +86,7 @@ public struct CardShoot: Identifiable, Equatable, Sendable {
             }
             let rest = shot.taken.timeIntervalSince(previous.taken)
             // A party that goes on past midnight is still one shoot.
-            let isNextDay = CameraClock.day(of: shot.taken) != CameraClock.day(of: first.taken) && rest >= hour
+            let isNextDay = rest >= hour && CameraClock.day(of: shot.taken) != CameraClock.day(of: first.taken)
             let hasRested = pause.map { rest >= $0 } ?? false
             if split.contains(shot.id) || ((isNextDay || hasRested) && !joined.contains(shot.id)) {
                 groups.append([shot])
