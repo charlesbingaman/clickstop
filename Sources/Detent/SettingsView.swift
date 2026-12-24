@@ -1,5 +1,6 @@
 import Cameras
 import LiveTools
+import Shoots
 import SwiftUI
 
 struct SettingsView: View {
@@ -26,7 +27,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("For new shoots. The ones you have stay where they are, and in the library.").formFooter()
                 }
-                Section("Names of Folders and Photos") { NameFormatRows(shoots: model.shoots) }
+                Section("Names of Folders and Photos") { NameFormatRows(shoots: model.shoots, example: nameExample) }
                 Section {
                     Toggle("Copy only the JPEG of a RAW and JPEG pair", isOn: $model.copiesOnlyJPEG)
                 } header: {
@@ -67,6 +68,14 @@ struct SettingsView: View {
         }
         .frame(width: 640)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A shoot that began now would get these names.
+    private func nameExample() -> String {
+        var shoot = Shoot(name: model.shoots.current?.name ?? "", set: model.shoots.current?.set ?? "", root: model.shoots.root)
+        if shoot.name.isEmpty { shoot.name = "Pears" }
+        shoot.nameFolder(by: model.shoots.naming, began: CameraClock.now, camera: model.cameraName)
+        return "\(shoot.folderTitle) / \(model.nextName(in: shoot)).CR3"
     }
 
     private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
