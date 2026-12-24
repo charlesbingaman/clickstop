@@ -1,41 +1,41 @@
 #!/bin/bash
-# Builds dist/Detent.app, or the app at the path given. Needs Xcode or Apple's free Command Line Tools.
+# Builds dist/Clickstop.app, or the app at the path given. Needs Xcode or Apple's free Command Line Tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --product Detent
-app=${1:-dist/Detent.app}
+swift build -c release --product Clickstop
+app=${1:-dist/Clickstop.app}
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 rsync -a --delete Resources/ "$app/Contents/Resources/"
 # macOS picks the design of windows and controls by the SDK an app says it was built with. The Command
 # Line Tools write the oldest supported version there instead, which gives the app the look of macOS 14.
 sdk=$(xcrun --sdk macosx --show-sdk-version)
-xcrun vtool -set-build-version macos 14.0 "$sdk" -replace -output "$app/Contents/MacOS/Detent" \
-    "$(swift build -c release --show-bin-path)/Detent" 2> >(grep -v "code signature" >&2)
-chmod +x "$app/Contents/MacOS/Detent"
-xcrun vtool -show-build "$app/Contents/MacOS/Detent" | grep -q "sdk $sdk" || { echo "Detent is not marked as built with SDK $sdk" >&2; exit 1; }
+xcrun vtool -set-build-version macos 14.0 "$sdk" -replace -output "$app/Contents/MacOS/Clickstop" \
+    "$(swift build -c release --show-bin-path)/Clickstop" 2> >(grep -v "code signature" >&2)
+chmod +x "$app/Contents/MacOS/Clickstop"
+xcrun vtool -show-build "$app/Contents/MacOS/Clickstop" | grep -q "sdk $sdk" || { echo "Clickstop is not marked as built with SDK $sdk" >&2; exit 1; }
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleExecutable</key><string>Detent</string>
+    <key>CFBundleExecutable</key><string>Clickstop</string>
     <!-- The layered icon for macOS 26 and later, and the plain one for older versions. -->
     <key>CFBundleIconName</key><string>Detent</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>ATSApplicationFontsPath</key><string>Fonts</string>
     <!-- Kept from the first name, so that saved settings carry over. -->
     <key>CFBundleIdentifier</key><string>app.opentether.OpenTether</string>
-    <key>CFBundleName</key><string>Detent</string>
+    <key>CFBundleName</key><string>Clickstop</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>Detent listens for spoken commands such as “Camera, next set” while voice control is on. The sound stays on this Mac and is not kept.</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>Detent turns spoken commands into camera settings and marks, on this Mac.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Clickstop listens for spoken commands such as “Camera, next set” while voice control is on. The sound stays on this Mac and is not kept.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Clickstop turns spoken commands into camera settings and marks, on this Mac.</string>
 </dict>
 </plist>
 PLIST
-cp -R Lightroom/Detent.lrplugin "$app/Contents/Resources/"
+cp -R Lightroom/Clickstop.lrplugin "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 echo "Built $app"
