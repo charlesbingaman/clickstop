@@ -110,12 +110,23 @@ import Wireless
 
     @Test func aKnownCameraConnectsByItselfTheNextTime() async throws {
         let (first, camera) = try await connected(Data(count: 1_666))
+        var polls = 0
+        let began = ContinuousClock.now
+        func say(_ what: String, _ first: ShootingModel, _ second: ShootingModel?, _ camera: SimulatedWirelessCamera) {
+            print("STATE", ContinuousClock.now - began, what, "| first", first.isConnected, first.status, first.wireless.cameras.map { "\($0.stage)" },
+                  "| second", second?.isConnected ?? false, second?.status ?? "", second?.wireless.cameras.map { "\($0.stage)" } ?? [],
+                  "| camera", camera.isConnected, camera.visits, camera.goodbyes)
+        }
+        say("first is there", first, nil, camera)
         await first.shutDown()
         let second = ShootingModel()
         second.startDemo(with: camera)
-        try await until { second.isConnected }
+        say("second starts", first, second, camera)
+        try await until { polls += 1; if polls % 100 == 0 { say("waits \(polls)", first, second, camera) }; return second.isConnected }
+        say("second is there", first, second, camera)
         #expect(camera.questions == 1)
         await second.shutDown()
+        say("end", first, second, camera)
     }
 
     @Test func cancelOnTheCameraIsSaid() async throws {
