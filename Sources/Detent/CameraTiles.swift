@@ -54,6 +54,20 @@ struct ControlRow {
     }
 }
 
+/// The same for a column, where the dials would become too low.
+struct ControlColumn {
+    let shown: Int
+
+    /// - Parameter hasWide: whether one of the buttons has a line to itself.
+    init(height: CGFloat, dials: Int, tiles count: Int, hasWide: Bool) {
+        let extra = hasWide ? 1 : 0, line = CameraTiles.height + CameraTiles.gap
+        let wanted = (count + extra + 1) / 2
+        let left = height - 164 - CGFloat(dials) * (64 + Theme.gap) - Theme.gap + CameraTiles.gap
+        let lines = min(wanted, max(2, Int(left / line)))
+        shown = lines == wanted ? count : lines * 2 - extra - 1
+    }
+}
+
 /// The settings that are words: one button each, which opens all values at once.
 struct CameraTiles: View {
     @ObservedObject var model: ShootingModel
@@ -62,13 +76,15 @@ struct CameraTiles: View {
     @Binding var open: CameraSetting?
     /// Beside a row of dials. Nil below a column of them.
     let row: ControlRow?
-    private static let height: CGFloat = 48
+    /// How many have a button. "More" leads to the others.
+    let count: Int
+    fileprivate static let height: CGFloat = 48
     fileprivate static let gap: CGFloat = 6
 
     var body: some View {
         // The longest name has a row to itself where the panel is narrow.
         let wide = row != nil ? [] : settings.filter { $0 == .quality }
-        let shown = settings.prefix(row?.shown ?? settings.count)
+        let shown = settings.prefix(count)
         VStack(spacing: Self.gap) {
             ForEach(wide, id: \.self, content: tile)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: row?.columns ?? 2), spacing: Self.gap) {
@@ -101,6 +117,9 @@ struct CameraTiles: View {
     /// The name of a value where there is little room.
     private func shortName(_ value: SettingValue, of setting: CameraSetting) -> String {
         switch setting {
+        // As on the camera's own screen: L, M and S1.
+        case .quality where row != nil:
+            PhotoFormat(value).name.replacingOccurrences(of: "Large", with: "L").replacingOccurrences(of: "Medium ", with: "M ").replacingOccurrences(of: "Small ", with: "S")
         case .quality: PhotoFormat(value).name
         case .shutterType: value.name.replacingOccurrences(of: "Elec. ", with: "")
         default: value.name

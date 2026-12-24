@@ -178,6 +178,7 @@ struct ExposureDial: View {
             label(setting.narrowTitle, showsKey: false)
         }
         .frame(height: DialShape.label)
+        .padding(.horizontal, 5)
         .padding(.bottom, 6)
         .accessibilityHidden(true)
     }
