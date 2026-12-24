@@ -24,6 +24,8 @@ final class TourGuide: ObservableObject {
     @Published private(set) var chapter: TourChapter?
     @Published private(set) var index = 0
     @Published private(set) var stage = Stage.open
+    /// In a small window the toolbar has no room for the button that this step is about.
+    @Published private(set) var isInMoreMenu = false
     /// Whether it is taking a few photos by itself, so that there are some to choose from.
     @Published private(set) var isFilling = false
 
@@ -279,8 +281,11 @@ final class TourGuide: ObservableObject {
             default: break
             }
         }
-        let picture = TourSpots.frame(of: .picture, in: window)
-        panels.show(self, settings, on: window, spot: spot, picture: picture, isPhotoOpen: model?.desk.current != nil, isNew: isNew)
+        let isInMoreMenu = spot == nil && window.attachedSheet == nil && step?.spot.map { TourSpots.isInMoreMenu($0, in: window) } ?? false
+        if self.isInMoreMenu != isInMoreMenu { self.isInMoreMenu = isInMoreMenu }
+        // The import lies over the live view, which is still there below it.
+        let picture = model?.importer.isOpen == true ? nil : TourSpots.frame(of: .picture, in: window)
+        panels.show(self, settings, on: window, spot: spot, picture: picture, isPhotoOpen: model?.desk.current != nil || model?.library.isCulling == true, isNew: isNew)
         isNew = false
     }
 }

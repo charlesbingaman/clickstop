@@ -279,21 +279,22 @@ struct FocusBar: View {
             .help("How far the lens moves with each step: small, medium or large")
             HStack(spacing: 6) {
                 stepButton("Nearer", "minus", -1)
-                FocusRing(focus: focus).frame(width: 190, height: 40)
+                FocusRing(focus: focus).frame(minWidth: 90, maxWidth: 190).frame(height: 40)
                 stepButton("Farther", "plus", 1)
             }
             if focus.canAim {
-                Button("Autofocus", systemImage: "viewfinder", action: focus.focusAgain).help("Focus where you last tapped, or in the middle")
+                Button("Autofocus", systemImage: "viewfinder", action: focus.focusAgain).fixedSize().help("Focus where you last tapped, or in the middle")
             }
-            stackButton
+            stackButton.fixedSize()
             Menu("More", systemImage: "ellipsis.circle") {
                 Toggle("Magnify While Focusing", isOn: Binding(get: { focus.magnifies }, set: { focus.objectWillChange.send(); focus.magnifies = $0 }))
                 SettingPicker(model: model, setting: .focusArea, isInMenu: true)
                 SettingPicker(model: model, setting: .focusMode, isInMenu: true)
             }
             .menuStyle(.button).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
-            Button("Done") { focus.isOpen = false }.buttonStyle(.borderedProminent)
+            Button("Done") { focus.isOpen = false }.buttonStyle(.borderedProminent).fixedSize()
         }
+        // In a small window the ring gives way, not the words.
         .buttonStyle(.borderless)
         .controlSize(.large)
         .disabled(focus.isReturning)

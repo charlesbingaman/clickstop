@@ -105,7 +105,8 @@ struct DrillView: View {
             }
         }
         .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Without a smallest size the split view asks for one, gets that of the text one letter wide, and pushes the list out of the window.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .background(WindowFinder { found in
             // Not in the middle of drawing.
             DispatchQueue.main.async { window = found }
@@ -141,6 +142,7 @@ struct DrillView: View {
                     ForEach(MainUse.allCases) { Text($0.title).tag($0) }
                 }
             }
+            .equallyWide()
             .fixedSize()
             Button("Start with \(commands.count) Keys") { start(commands) }
                 .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction).disabled(commands.isEmpty)
@@ -240,5 +242,13 @@ private struct LargeKeys: View {
         }
         .accessibilityElement()
         .accessibilityLabel(shortcut.words)
+    }
+}
+
+private extension View {
+    /// Menus below each other end at the same place, however long their words are.
+    @ViewBuilder
+    func equallyWide() -> some View {
+        if #available(macOS 26.0, *) { buttonSizing(.flexible) } else { self }
     }
 }
