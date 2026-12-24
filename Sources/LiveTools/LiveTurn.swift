@@ -8,9 +8,9 @@ public enum LiveTurn: Int, Codable, CaseIterable, Sendable {
     public var name: String {
         switch self {
         case .none: "As the Camera Sends It"
-        case .right: "Turned Right"
+        case .right: "Rotated Right"
         case .half: "Upside Down"
-        case .left: "Turned Left"
+        case .left: "Rotated Left"
         }
     }
 

@@ -3,6 +3,7 @@ import Combine
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// The photos of the shoot, newest first, beside the buttons for marking them.
@@ -49,7 +50,11 @@ struct PhotoStrip: View {
                     ForEach(desk.items) { item in
                         VStack(alignment: .leading, spacing: 5) {
                             StripThumb(desk: desk, item: item).aspectRatio(1.5, contentMode: .fit)
-                            Text(item.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head).frame(height: 18)
+                            HStack(spacing: 6) {
+                                Text(item.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
+                                if item.id == desk.items.first?.id { NewestKey(desk: desk, settings: settings) }
+                            }
+                            .frame(height: 18)
                         }
                         .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
@@ -119,13 +124,28 @@ struct Filmstrip: View, Equatable {
                 }
             Color.clear.frame(height: Self.label).overlay(alignment: .leading) {
                 if isFirst {
-                    Text(isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name)
-                        .font(Theme.text(11)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head).fixedSize(horizontal: isGroup, vertical: true)
-                        .padding(.leading, 6)
+                    HStack(spacing: 6) {
+                        Text(isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name)
+                            .font(Theme.text(11)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head).fixedSize(horizontal: isGroup, vertical: true)
+                        if index == 0, place == .shooting { NewestKey(desk: desk, settings: settings) }
+                    }
+                    .padding(.leading, 6)
                 }
             }
         }
         .padding(.trailing, isLast ? 4 : 0)
+    }
+}
+
+/// Under the newest photo while the live view is on: the key that opens it. The button that leads back shows the same one.
+private struct NewestKey: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        if desk.current == nil, let shortcut = settings.keys.switchKey(isBack: false) {
+            KeyCaps(shortcut: shortcut).help("Open the newest photo (\(shortcut.title))")
+        }
     }
 }
 

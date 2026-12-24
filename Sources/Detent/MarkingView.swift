@@ -550,7 +550,9 @@ extension PhotoMarks {
 final class MarkKeys {
     /// Waits until its key is let go or has been down for long.
     private var waiting: MarkButton?
-    private var switched: (key: String, since: ContinuousClock.Instant)?
+    private var switched: String?
+    /// The last time a marking button's key was pressed, and how it was before.
+    private var before: (time: TimeInterval, set: Int?, hadPhoto: Bool)?
 
     /// 1 to 9 in the row above the letters. Counted from the key's place, because some keyboards need Shift for a digit.
     static func digit(_ event: NSEvent) -> Int? { [18, 19, 20, 21, 23, 22, 26, 28, 25].firstIndex(of: event.keyCode).map { $0 + 1 } }
@@ -575,9 +577,10 @@ final class MarkKeys {
     func pressSwitch(_ event: NSEvent, _ desk: PhotoDesk, _ choices: ScreenChoices, _ place: MarkLook.Place) -> Bool {
         guard let name = Self.name(event), let (index, set) = choices.markSets(in: place).first(where: { $0.set.key == name }) else { return false }
         guard !event.isARepeat else { return true }
+        before = (event.timestamp, desk.markSet, desk.current != nil)
         if set.look.showing == .held {
             if desk.markSet != index { desk.toggleMarking(index) }
-            switched = (name, .now)
+            switched = name
         } else {
             desk.toggleMarking(index)
         }
@@ -591,11 +594,22 @@ final class MarkKeys {
             desk.press(button)
             return true
         }
-        if switched?.key == name {
+        if switched == name {
             switched = nil
-            if let set = desk.markSet { desk.toggleMarking(set) }
+            desk.stopMarking()
             return true
         }
         return false
+    }
+
+    /// Another key came right after and made one shortcut of the two, so what the first one did here is undone.
+    /// - Parameter time: when the first key was pressed.
+    func takeBack(from time: TimeInterval, on desk: PhotoDesk) {
+        guard let before, before.time == time else { return }
+        (self.before, switched) = (nil, nil)
+        // In the live view, a marking button also opens the newest photo.
+        guard before.hadPhoto else { return desk.close() }
+        guard desk.markSet != before.set else { return }
+        if let set = before.set { desk.toggleMarking(set) } else { desk.stopMarking() }
     }
 }

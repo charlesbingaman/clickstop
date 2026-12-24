@@ -1,5 +1,6 @@
 import Cameras
 import LiveTools
+import Shortcuts
 import SwiftUI
 
 /// The live view, or a photo being looked at, with the chosen assistants on top.
@@ -54,7 +55,7 @@ struct Viewer: View {
             if !settings.isEditingLines, !focus.isOpen, desk.current == nil { Readouts(model: model, live: model.live, choices: choices).padding(16) }
         }
         .overlay(alignment: .bottom) {
-            if settings.isEditingLines, !model.isZoomed {
+            if settings.isEditingLines, !model.isZoomed, desk.current == nil {
                 GuideBar(settings: settings).padding(16)
             } else if focus.isOpen, model.hasFrame, desk.current == nil {
                 FocusBar(model: model, focus: focus).padding(16)
@@ -69,7 +70,10 @@ struct Viewer: View {
             // Where the way back is in every window.
             if desk.current != nil {
                 Button(action: model.closeReview) {
-                    Label("Back to Live View", systemImage: "camera.viewfinder")
+                    HStack(spacing: 8) {
+                        Label("Back to Live View", systemImage: "camera.viewfinder")
+                        if let shortcut = settings.keys.switchKey(isBack: true) { KeyCaps(shortcut: shortcut).accessibilityHidden(true) }
+                    }
                         .font(Theme.text(13, .medium))
                         .padding(.horizontal, 16)
                         .frame(height: 44)

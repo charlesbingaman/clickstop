@@ -140,7 +140,7 @@ private struct VoiceStatus: View {
                     .frame(width: OnSetLine.height, height: OnSetLine.height).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(voice.isOn ? "Stop listening (⇧⌘V)" : "Listen again (⇧⌘V)")
+            .tip(voice.isOn ? "Stop listening" : "Listen again", .voice)
             .accessibilityLabel(voice.isOn ? "Stop listening" : "Listen again")
         }
     }
@@ -281,7 +281,7 @@ struct OnSetButton: View {
 
     var body: some View {
         Button("On Set", systemImage: onSet.choices.isOn || voice.isOn ? "binoculars.fill" : "binoculars") { onSet.isOpen.toggle() }
-            .help("Watch the set, look for dust, follow a group, and voice control (⇧⌘O)")
+            .tip("Watch the set, look for dust, follow a group, and voice control", .onSet)
             .popover(isPresented: $onSet.isOpen, arrowEdge: .bottom) { OnSetPanel(model: model, onSet: onSet, voice: voice, marks: model.marks) }
     }
 }

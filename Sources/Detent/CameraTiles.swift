@@ -1,4 +1,5 @@
 import Cameras
+import Shortcuts
 import SwiftUI
 
 extension CameraSetting {
@@ -110,7 +111,7 @@ struct CameraTiles: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("All Camera Settings (X)")
+        .tip("All Camera Settings", .cameraSettings)
         .accessibilityLabel("More Camera Settings")
     }
 
@@ -144,12 +145,20 @@ struct CameraTiles: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(setting.key.map { "\(setting.title) (\($0))" } ?? setting.title)
+        .modifier(SettingTip(setting: setting))
         .accessibilityLabel(setting.title)
         .accessibilityValue(value?.name ?? "")
         .popover(isPresented: Binding(get: { open == setting }, set: { if !$0, open == setting { open = nil } }), arrowEdge: row != nil ? .top : .leading) {
             ChoicePopover(model: model, setting: setting) { open = nil }
         }
+    }
+}
+
+private struct SettingTip: ViewModifier {
+    let setting: CameraSetting
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let command = KeyCommand(setting) { content.tip(setting.title, command) } else { content.help(setting.title) }
     }
 }
 

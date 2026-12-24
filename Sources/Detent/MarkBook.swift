@@ -88,7 +88,7 @@ final class MarkBook: ObservableObject {
         return true
     }
 
-    // MARK: Turning
+    // MARK: Rotating
 
     /// How far a photo is turned on screen. Its file is as it was.
     func turn(of photo: URL) -> LiveTurn { turns[photo.path] }
@@ -97,7 +97,7 @@ final class MarkBook: ObservableObject {
     @discardableResult
     func turn(_ photos: [URL], by degrees: Int) -> Bool {
         let new = Dictionary(photos.map { ($0, turn(of: $0).turned(by: degrees)) }) { first, _ in first }
-        return turn(new, name: "Turn \(degrees < 0 ? "Left" : "Right")")
+        return turn(new, name: "Rotate \(degrees < 0 ? "Left" : "Right")")
     }
 
     private func turn(_ new: [URL: LiveTurn], name: String) -> Bool {

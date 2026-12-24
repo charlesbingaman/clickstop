@@ -1,4 +1,5 @@
 import Cameras
+import Shortcuts
 import SwiftUI
 
 extension CameraSetting {
@@ -59,18 +60,6 @@ extension CameraSetting {
         }
     }
 
-    /// Chooses the dial, where a letter was left for it.
-    var key: String? {
-        switch self {
-        case .shutterSpeed: "S"
-        case .aperture: "A"
-        case .iso: "I"
-        case .exposureCompensation: "C"
-        case .whiteBalance: "W"
-        case .drive: "D"
-        default: nil
-        }
-    }
 }
 
 /// One camera setting on a lens ring. The ring turns and the blue dot stays: it marks where
@@ -199,9 +188,9 @@ struct ExposureDial: View {
                         .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
-                .help(isAutomatic ? "Lock the value the camera has chosen" : "Let the camera choose (Delete)")
+                .tip(isAutomatic ? "Lock the value the camera has chosen" : "Let the camera choose", .resetValue)
             }
-            if showsKey, let key = setting.key { KeyCap(key: key).allowsHitTesting(false) }
+            if showsKey, let command = KeyCommand(setting) { CommandKey(command: command) }
         }
     }
 

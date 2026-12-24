@@ -2,6 +2,7 @@ import AppKit
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// The photo being judged, as large as it gets, or several side by side. The marking buttons are on the filmstrip, so that nothing is in the way here.
@@ -39,11 +40,11 @@ struct PhotoStage: View {
             if let item = desk.current, !desk.isComparing {
                 GeometryReader { space in
                     // Between the buttons in the corners if there is room for it in the middle, and else below the left one.
-                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 900
+                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 980
                     PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
                         .padding(.top, isBelow ? 16 + cornerRoom : 16)
-                        .padding(.leading, hasCorners && !isBelow ? 194 : 16)
-                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 194) : 16)
+                        .padding(.leading, hasCorners && !isBelow ? 234 : 16)
+                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 234) : 16)
                         .frame(maxWidth: .infinity, alignment: isBelow ? .leading : .center)
                 }
             }
@@ -53,7 +54,7 @@ struct PhotoStage: View {
             if place == .shooting, desk.current != nil, !desk.isDrawing {
                 VStack(spacing: 10) {
                     if !desk.isComparing {
-                        BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing)
+                        BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing)
                             .floatingGlass(in: Circle(), isInteractive: true)
                     }
                     Menu { PhotoAssistants(settings: settings, desk: desk) } label: {
@@ -320,16 +321,23 @@ private struct CullBar: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var zoom: ZoomState
     @ObservedObject var marks: MarkBook
+    @Environment(\.keys) private var keys
+
+    /// "Color label (6, 7, 8, 9)"
+    private var colorTip: String {
+        let all = [KeyCommand.red, .yellow, .green, .blue, .purple].compactMap { keys.shortcut(for: $0)?.title }
+        return all.isEmpty ? "Color label" : "Color label (\(all.joined(separator: ", ")))"
+    }
 
     var body: some View {
         if let current = desk.current {
             let marks = marks[current.id]
             HStack(spacing: 2) {
-                BarButton(name: "Reject", symbol: "xmark", key: "X", isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
-                BarButton(name: "Pick", symbol: "flag.fill", key: "P", isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
+                BarButton(name: "Reject", symbol: "xmark", command: .reject, isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
+                BarButton(name: "Pick", symbol: "flag.fill", command: .pick, isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
                 BarDivider()
                 ForEach(1...5, id: \.self) { star in
-                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", key: "\(star)", width: 34) { desk.run(.stars(star)) }
+                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", command: KeyCommand.stars[star], width: 34) { desk.run(.stars(star)) }
                 }
                 BarDivider()
                 Menu {
@@ -341,17 +349,17 @@ private struct CullBar: View {
                         .frame(width: 18, height: 18).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                .help("Color label (6 to 9)")
+                .help(colorTip)
                 .accessibilityLabel("Color label")
                 BarDivider()
                 if desk.group(of: current.id).count > 1 {
-                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", key: "K") { desk.keepOnly() }
+                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
                 }
-                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", key: "C", isOn: desk.isComparing) { desk.toggleCompare() }
-                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", key: "Z") {
+                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", command: .compare, isOn: desk.isComparing) { desk.toggleCompare() }
+                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", command: .zoom) {
                     desk.toggleZoom()
                 }
-                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing) }
+                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing) }
             }
             .padding(.horizontal, 10)
             .frame(height: 56)

@@ -3,6 +3,7 @@ import ImageIO
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -14,6 +15,7 @@ struct TonesCard: View {
     let pointed: PointedColor
     @ObservedObject var settings: ScreenSettings
     let item: CullItem
+    @Environment(\.keys) private var keys
 
     private var cull: CullChoices { settings.choices.cull }
 
@@ -22,10 +24,10 @@ struct TonesCard: View {
             ToneChart(tones: meter.tones, choices: $settings.choices.cull).frame(height: 96)
             HStack {
                 warning("Shadows", meter.tones?.blocked(at: cull.limits), $settings.choices.cull.showsShadows, TonePaint.shadowColor,
-                        "Paint blocked shadows blue (J). All three colors are at \(Int(cull.limits.shadows))% or below there.")
+                        keys.tip("Paint blocked shadows blue", .shadows) + ". All three colors are at \(Int(cull.limits.shadows))% or below there.")
                 Spacer()
                 warning("Highlights", meter.tones?.blown(at: cull.limits), $settings.choices.cull.showsHighlights, TonePaint.highlightColor,
-                        "Paint blown highlights red (E). At least one color is at \(Int(cull.limits.highlights))% or above there.")
+                        keys.tip("Paint blown highlights red", .highlights) + ". At least one color is at \(Int(cull.limits.highlights))% or above there.")
             }
             ColorLine(pointed: pointed)
             Text(source).font(Theme.text(11)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
@@ -355,8 +357,8 @@ struct PhotoAssistants: View {
         }
         CropPicker(settings: settings).disabled(!settings.choices.cull.showsGuides)
         Divider()
-        Button("Turn Left", systemImage: "rotate.left") { desk.turn(by: -90) }
-        Button("Turn Right", systemImage: "rotate.right") { desk.turn(by: 90) }
+        Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }
+        Button("Rotate Right", systemImage: "rotate.right") { desk.turn(by: 90) }
     }
 
     /// Nothing is chosen while overlays are off, and choosing one shows it.
@@ -366,31 +368,6 @@ struct PhotoAssistants: View {
             settings.choices.overlayIndex = new
             settings.choices.cull.showsGuides = true
         })
-    }
-}
-
-extension CullKeys {
-    /// The keys of the live view's assistants, for the photo on show. They stay on from photo to photo.
-    static func assist(_ event: NSEvent, _ desk: PhotoDesk, _ settings: ScreenSettings, _ place: MarkLook.Place) -> Bool {
-        let hasShift = event.modifierFlags.contains(.shift)
-        func toggle(_ choice: WritableKeyPath<CullChoices, Bool>, _ words: String? = nil) {
-            guard !event.isARepeat else { return }
-            settings.choices.cull[keyPath: choice].toggle()
-            // On a photo without any there would be nothing to see.
-            if let words, settings.choices.cull[keyPath: choice] { desk.say(words, canUndo: false) }
-        }
-        let limits = settings.choices.cull.limits
-        switch MarkKeys.name(event) {
-        case "H": toggle(\.showsTones)
-        case "E": toggle(\.showsHighlights, "Highlights from \(Int(limits.highlights))% are red")
-        case "J": toggle(\.showsShadows, "Shadows up to \(Int(limits.shadows))% are blue")
-        case "I": toggle(\.showsDetails)
-        case "Y": toggle(\.showsFocusPoints)
-        // In the library G alone goes back to all photos, as in Lightroom.
-        case "G" where hasShift || place == .shooting: toggle(\.showsGuides)
-        default: return false
-        }
-        return true
     }
 }
 

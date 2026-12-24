@@ -1,52 +1,53 @@
 import LiveTools
+import Shortcuts
 import SwiftUI
 
-/// One assistant: its name, its key, and what it switches.
+/// One assistant: its name, the command for its key, and what it switches.
 struct ShootingTool: Identifiable {
     let name: String
-    let key: String
+    let command: KeyCommand
     let symbol: String
     let isOn: Bool
     let toggle: () -> Void
-    var id: String { key }
+    var id: KeyCommand { command }
 }
 
 extension ScreenSettings {
-    private func tool(_ name: String, _ key: String, _ symbol: String,
+    private func tool(_ name: String, _ command: KeyCommand, _ symbol: String,
                       _ path: WritableKeyPath<ScreenChoices, Bool>) -> ShootingTool {
-        ShootingTool(name: name, key: key, symbol: symbol, isOn: choices[keyPath: path]) { [weak self] in
+        ShootingTool(name: name, command: command, symbol: symbol, isOn: choices[keyPath: path]) { [weak self] in
             self?.choices[keyPath: path].toggle()
         }
     }
 
     var exposureTools: [ShootingTool] {
-        [tool("False Color", "F", "swatchpalette", \.tools.falseColor),
-         tool("Highlights", "E", "square.lefthalf.filled", \.tools.highlights),
-         tool("Shadows", "J", "square.righthalf.filled", \.tools.shadows),
-         tool("Tones", "H", "chart.bar.fill", \.showsHistogram),
-         tool("Mono", "M", "circle.lefthalf.filled", \.tools.mono)]
+        [tool("False Color", .falseColor, "swatchpalette", \.tools.falseColor),
+         tool("Highlights", .highlights, "square.lefthalf.filled", \.tools.highlights),
+         tool("Shadows", .shadows, "square.righthalf.filled", \.tools.shadows),
+         tool("Tones", .histogram, "chart.bar.fill", \.showsHistogram),
+         tool("Mono", .mono, "circle.lefthalf.filled", \.tools.mono)]
     }
 
     var framingTools: [ShootingTool] {
-        [tool("Peaking", "P", "scope", \.tools.peaking),
-         tool("Picture", "O", "square.on.square", \.showsLastPhoto),
-         tool("Mirror", "V", "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
-         tool("Overlays", "G", "grid", \.showsGuides),
-         tool("Focus Areas", "Y", "viewfinder.rectangular", \.showsFocus),
-         tool("Focus Before Shot", "U", "camera.metering.center.weighted", \.usesAutofocus)]
+        [tool("Peaking", .peaking, "scope", \.tools.peaking),
+         tool("Picture", .pictureOverlay, "square.on.square", \.showsLastPhoto),
+         tool("Mirror", .mirror, "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
+         tool("Overlays", .overlays, "grid", \.showsGuides),
+         tool("Focus Areas", .focusAreas, "viewfinder.rectangular", \.showsFocus),
+         tool("Focus Before Shot", .focusBeforeShot, "camera.metering.center.weighted", \.usesAutofocus)]
     }
 }
 
 extension ShootingModel {
     var zoomTool: ShootingTool {
-        ShootingTool(name: isZoomed ? "Zoom \(Int(zoomFactor))×" : "Zoom", key: "Z", symbol: nextZoom == nil ? "minus.magnifyingglass" : "plus.magnifyingglass",
+        ShootingTool(name: isZoomed ? "Zoom \(Int(zoomFactor))×" : "Zoom", command: .zoom, symbol: nextZoom == nil ? "minus.magnifyingglass" : "plus.magnifyingglass",
                      isOn: isZoomed) { [weak self] in self?.toggleZoom() }
     }
 
     /// Nil when the camera cannot do it from the computer.
     var depthTool: ShootingTool? {
         guard camera.abilities.contains(.depthPreview) else { return nil }
-        return ShootingTool(name: "Depth of Field", key: "/", symbol: "camera.aperture", isOn: showsDepth) { [weak self] in self?.toggleDepth() }
+        return ShootingTool(name: "Depth of Field", command: .depth, symbol: "camera.aperture", isOn: showsDepth) { [weak self] in self?.toggleDepth() }
     }
 }
 
@@ -67,7 +68,7 @@ struct ToolRail: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("\(tool.name) (\(tool.key))")
+                .tip(tool.name, tool.command, in: .live)
                 .accessibilityLabel(tool.name)
                 .accessibilityAddTraits(tool.isOn ? .isSelected : [])
             }
@@ -82,6 +83,7 @@ struct ToolTray: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     let close: () -> Void
+    @Environment(\.keys) private var keys
 
     var body: some View {
         Form {
@@ -92,16 +94,16 @@ struct ToolTray: View {
                     ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
                 }
                 CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly)
-                Picker("Turned", selection: $settings.choices.turn) { ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag($0) } }
-                    .help("For a camera that is held upright or hangs over a table (Command-L, Command-R)")
+                Picker("Rotated", selection: $settings.choices.turn) { ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag($0) } }
+                    .help("For a camera that is held upright or hangs over a table (left \(keys.shortcut(for: .rotateLeft)?.title ?? "in the View menu"), right \(keys.shortcut(for: .rotateRight)?.title ?? "in the View menu"))")
                 HStack {
                     Button(settings.choices.lines.isEmpty ? "Place Your Own Lines" : "Edit Your Own Lines", systemImage: "line.diagonal",
                            action: settings.editLines)
                         .disabled(!model.hasFrame)
-                        .help("Press L")
+                        .tip("Lines at any place and angle", .ownLines)
                     Spacer()
                     Button("Customize…") { settings.showsInspector = true; close() }
-                        .help("Colors, grids, crops, pictures and limits (Command-Option-I)")
+                        .tip("Colors, grids, crops, pictures and limits", .inspector)
                 }
             }
             Section { NightRows(night: settings.night) }
@@ -129,7 +131,7 @@ struct ToolTray: View {
                         Image(systemName: tool.symbol).frame(width: 22)
                         Text(tool.name).lineLimit(1)
                         Spacer(minLength: 0)
-                        Text(tool.key).opacity(0.6).accessibilityHidden(true)
+                        Text(keys.shortcut(for: tool.command, in: .live)?.title ?? "").opacity(0.6).accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 26)
                 }

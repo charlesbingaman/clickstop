@@ -294,7 +294,7 @@ struct ShutterButton: View {
             HStack(spacing: 8) {
                 TimelineView(.periodic(from: .now, by: series.isRunning ? 0.5 : 60)) { Text(caption(at: $0.date)).monospacedDigit() }
                     .font(Theme.text(14)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
-                KeyCap(key: series.isRunning ? "Esc" : "Space")
+                if series.isRunning { KeyCap(key: "Esc") } else { CommandKey(command: .takePhoto) }
             }
         }
         .opacity(model.isConnected ? 1 : 0.45)

@@ -1,6 +1,7 @@
 import Cameras
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// A way of working under one name: how the camera is set, what lies over the picture, how the
@@ -142,13 +143,14 @@ struct SetupItems: View {
         ForEach(Array(settings.setups.enumerated()), id: \.element.id) { index, setup in
             let button = Button(setup.name) { settings.use(setup, on: model) }
             if hasKeys, index < 9 {
-                button.keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .option)
+                button.menuKey(KeyCommand.setups[index], settings.keys)
             } else {
                 button
             }
         }
         if !settings.setups.isEmpty { Divider() }
-        Button("Save Current Setup…") { settings.isNamingSetup = true }
+        let save = Button("Save Current Setup…") { settings.isNamingSetup = true }
+        if hasKeys { save.menuKey(.saveSetup, settings.keys) } else { save }
         Button("Edit Setups…") { pane = "Setups"; openSettings() }.disabled(settings.setups.isEmpty)
     }
 }
@@ -194,7 +196,7 @@ struct SetupsPane: View {
                         ForEach(Array(settings.setups.enumerated()), id: \.element.id) { index, setup in Text(setup.name).tag(index) }
                     }
                     TextField("Name", text: $settings.setups[index].name)
-                    LabeledContent("Shortcut", value: index < 9 ? "⌥\(index + 1)" : "None")
+                    LabeledContent("Shortcut", value: (index < 9 ? settings.keys.shortcut(for: KeyCommand.setups[index])?.title : nil) ?? "None")
                 }
                 Section("Brings Back") {
                     ForEach(Setup.Part.allCases, id: \.self) { part in
