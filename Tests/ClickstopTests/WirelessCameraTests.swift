@@ -14,12 +14,7 @@ import Wireless
     init() { Storage.defaults.removeObject(forKey: "wirelessCameras") }
 
     private func until(_ isDone: () -> Bool, _ place: SourceLocation = #_sourceLocation) async throws {
-        let began = ContinuousClock.now
-        for number in 0..<1500 where !isDone() {
-            if number % 250 == 249 { print("STATE until line \(place.line) poll \(number) after \(ContinuousClock.now - began)") }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        print("STATE until line \(place.line) is \(isDone()) after \(ContinuousClock.now - began)")
+        for _ in 0..<1500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isDone(), sourceLocation: place)
     }
 
@@ -35,16 +30,8 @@ import Wireless
     /// Finds the camera and connects to it, as someone does in the window.
     private func connected(_ photo: Data) async throws -> (model: ShootingModel, camera: SimulatedWirelessCamera) {
         let model = ShootingModel(), camera = try SimulatedWirelessCamera(SimulatedCamera(photo: photo, frame: frame))
-        print("STATE known before", Storage.defaults.data(forKey: "wirelessCameras").map { String(decoding: $0, as: UTF8.self) } ?? "none")
         model.startDemo(with: camera)
         model.wireless.show(true)
-        let watch = Task { @MainActor in
-            for _ in 0..<12 {
-                try await Task.sleep(for: .seconds(4))
-                print("STATE watch", model.isConnected, model.status, model.wireless.cameras.map { "\($0.stage)" }, camera.isConnected, camera.visits, camera.questions)
-            }
-        }
-        defer { watch.cancel() }
         try await until { model.wireless.cameras.first?.stage == .ready }
         #expect(!model.isConnected)
         model.wireless.connect(try #require(model.wireless.cameras.first).id)
@@ -123,23 +110,12 @@ import Wireless
 
     @Test func aKnownCameraConnectsByItselfTheNextTime() async throws {
         let (first, camera) = try await connected(Data(count: 1_666))
-        var polls = 0
-        let began = ContinuousClock.now
-        func say(_ what: String, _ first: ShootingModel, _ second: ShootingModel?, _ camera: SimulatedWirelessCamera) {
-            print("STATE", ContinuousClock.now - began, what, "| first", first.isConnected, first.status, first.wireless.cameras.map { "\($0.stage)" },
-                  "| second", second?.isConnected ?? false, second?.status ?? "", second?.wireless.cameras.map { "\($0.stage)" } ?? [],
-                  "| camera", camera.isConnected, camera.visits, camera.goodbyes)
-        }
-        say("first is there", first, nil, camera)
         await first.shutDown()
         let second = ShootingModel()
         second.startDemo(with: camera)
-        say("second starts", first, second, camera)
-        try await until { polls += 1; if polls % 100 == 0 { say("waits \(polls)", first, second, camera) }; return second.isConnected }
-        say("second is there", first, second, camera)
+        try await until { second.isConnected }
         #expect(camera.questions == 1)
         await second.shutDown()
-        say("end", first, second, camera)
     }
 
     @Test func cancelOnTheCameraIsSaid() async throws {

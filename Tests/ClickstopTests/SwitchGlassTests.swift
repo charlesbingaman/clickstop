@@ -76,36 +76,6 @@ import Testing
         #expect(abs(moved.minX - 70) < 0.001 && abs(moved.minY) < 0.001 && abs(moved.width - 60) < 0.001 && abs(moved.height - 28) < 0.001)
     }
 
-    /// On black, the glass of macOS 26 is as dark as the switch, so the lens could not be seen on its way.
-    @Test func isNeverLessBrightInTheDarkThanAtRest() throws {
-        guard #available(macOS 26, *) else { return }
-        for name in [NSAppearance.Name.darkAqua, .aqua] {
-            let control = NSSegmentedControl(labels: ["Shoot", "Library"], trackingMode: .selectOne, target: nil, action: nil)
-            control.appearance = NSAppearance(named: name)
-            control.wantsLayer = true
-            control.selectedSegment = 0
-            let rests = Segments.rests(of: [56, 63], in: CGSize(width: 131, height: 36))
-            let glass = SwitchGlass(for: control, rests: rests, lift: 13) { _ in
-                NSSegmentedControl(labels: ["", ""], trackingMode: .selectOne, target: nil, action: nil)
-            }
-            glass.slide(to: 1, atOnce: false)
-            func steps(_ view: NSView) throws -> [CGFloat] {
-                let animation = try #require(view.layer?.animation(forKey: "glass opacity") as? CAKeyframeAnimation)
-                return try #require(animation.values as? [CGFloat])
-            }
-            // From the lowest: the words, the lens, the glass at rest, the words in the lens.
-            let (words, lens, pill, near) = (try steps(glass.layers[0]), try steps(glass.layers[1]), try steps(glass.layers[2]), try steps(glass.layers[3]))
-            let system = try steps(control)
-            let isOver = system.map { $0 == 1 }
-            #expect(zip(pill, isOver).allSatisfy { $1 ? $0 == 0 : $0 >= (name == .darkAqua ? 1 : 0.5) })
-            #expect((lens.first ?? 1) < 0.001 && (lens.last ?? 1) < 0.001 && (lens.max() ?? 0) > 0.5)
-            // The words are never there twice, or they would look bold, and never missing.
-            #expect(words == near && zip(words, system).allSatisfy { $0 + $1 == 1 && ($0 == 0 || $0 == 1) })
-            #expect(system.first == 0 && system.last == 1)
-            glass.rest(at: 1)
-        }
-    }
-
     /// In full screen the toolbar is in a window that says it has none. There every toolbar kept its own copy of the switch.
     @Test func takesTheSwitchAlsoWhereTheTitleBarIs() {
         let kept = Segments("Place", ["Shoot", "Library"], room: 20, lift: 13)

@@ -14,25 +14,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: [4, 5]
-        named: [0, 1]
+        load: [0, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - run: swift build --build-tests 2>&1 | tail -3
       - run: |
           for _ in $(seq ${{ matrix.load }}); do yes > /dev/null & done
-          end=$(( $(date +%s) + 900 )); n=0; bad=0
+          end=$(( $(date +%s) + 1200 )); n=0; bad=0
           while [ $(date +%s) -lt $end ] && [ $bad -lt 3 ]; do
             n=$((n+1)); start=$(date +%s)
-            BY_NAME=${{ matrix.named }} swift test --skip-build --filter "WirelessCameraTests/(aKnown|disconnected)" > out.txt 2>&1 & t=$!
+            swift test --skip-build --filter "WirelessCameraTests" > out.txt 2>&1 & t=$!
             while kill -0 $t 2>/dev/null; do
               sleep 1
-              if [ $(( $(date +%s) - start )) -eq 40 ] || [ $(( $(date +%s) - start )) -eq 41 ]; then
+              if [ $(( $(date +%s) - start )) -eq 90 ] || [ $(( $(date +%s) - start )) -eq 91 ]; then
                 p=$(pgrep -f "xctest|swiftpm-testing-helper" | tail -1); sudo sample $p 3 -file sample.txt >/dev/null 2>&1; bad=$((bad+1)); sleep 2
               fi
             done
             took=$(( $(date +%s) - start ))
-            if [ $took -gt 14 ] || grep -q "✘" out.txt; then echo "run $n took $took"; grep -aE "STATE|✘|✔ Test" out.txt | cut -c1-600; fi
+            if [ $took -gt 60 ] || grep -q "✘" out.txt; then echo "run $n took $took"; grep -aE "STATE|✘|✔ Test" out.txt | cut -c1-600; fi
             if [ -f sample.txt ]; then grep -nE 'Thread_|ClickstopPackageTests' sample.txt | head -150 | cut -c1-200; rm sample.txt; fi
           done
           echo "runs $n bad $bad"; sleep 15; ls -la ~/Library/Preferences | grep opentether | head
