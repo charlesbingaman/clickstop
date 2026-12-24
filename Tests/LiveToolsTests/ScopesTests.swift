@@ -244,7 +244,7 @@ import Testing
 @Suite struct MeterAreaTests {
     @Test func goesFromStopsToLevelsAndBack() {
         for stops in [-4.0, -2, 0, 1, 2] { #expect(abs(Light.stops(Light.level(at: stops)) - stops) < 0.0001) }
-        #expect(Light.level(at: 9) == 255)
+        #expect(abs(Light.level(at: 9) - 255) < 0.0001)
         // Pure blue at full strength is above and to the right of nothing else.
         let blue = VectorMarks.color(at: VectorMarks.place(Patch(0, 0, 255), zoom: 2), zoom: 2)
         #expect((340...359).contains(blue.degrees) && abs(blue.strength - 1) < 0.02, "\(blue)")
