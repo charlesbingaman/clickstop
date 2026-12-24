@@ -71,8 +71,9 @@ struct ImportView: View {
     }
 
     @ToolbarContentBuilder private var cullToolbar: some ToolbarContent {
+        MarkItem()
         ToolbarItem(placement: .navigation) {
-            Button("Back to Shoots", systemImage: "chevron.left", action: stopCulling).help("Back to the shoots on the card (Esc)")
+            LeadingButton("Back to Shoots", systemImage: "chevron.left", action: stopCulling).help("Back to the shoots on the card (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if importer.source?.photos.isFast == true {
@@ -91,8 +92,9 @@ struct ImportView: View {
     }
 
     @ToolbarContentBuilder private var importToolbar: some ToolbarContent {
+        MarkItem()
         ToolbarItem(placement: .navigation) {
-            Button("Close", systemImage: "xmark") { importer.isOpen = false }
+            LeadingButton("Close", systemImage: "xmark") { importer.isOpen = false }
                 .help(isCopying ? "Go back to shooting while the import goes on (Esc)" : "Go back to shooting (Esc)")
         }
         ToolbarItem(placement: .primaryAction) {
