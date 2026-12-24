@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Cameras
+import Combine
 import CoreImage
 import ImageIO
 import Ingest
@@ -144,6 +145,8 @@ final class ImportModel: ObservableObject {
 
     let lightroom: LightroomLink
     private let book: ShootBook
+    /// The folder names on the screen follow the way they are set.
+    private var bookChanges: AnyCancellable?
     /// Called with every photo on a camera's card each time it was read.
     var onListed: ([CardFile]) -> Void = { _ in }
     /// The file name of the last photo on the camera's card, which tells the number of the next one.
@@ -203,6 +206,10 @@ final class ImportModel: ObservableObject {
         includesMovies = Storage.defaults.object(forKey: Self.moviesKey) as? Bool ?? true
         ejects = Storage.defaults.bool(forKey: Self.ejectKey)
         secondRoot = Storage.defaults.string(forKey: Self.secondKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        bookChanges = shoots.objectWillChange.sink { [weak self] in
+            guard let self, isOpen, phase != .copying else { return }
+            objectWillChange.send()
+        }
         cull.onReject = { [weak self] rejected, wanted in
             guard let self else { return }
             // An import that is under way copies what was chosen when it began. What it leaves behind goes by the marks again.

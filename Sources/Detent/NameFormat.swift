@@ -30,14 +30,13 @@ struct NameFormatRows: View {
     @StateObject private var pen = PatternPen()
 
     var body: some View {
-        LabeledContent("Folder") {
-            HStack(spacing: 6) {
-                Text(Shoot.folderDate(Shoot.day(of: Date()))).monospacedDigit().foregroundStyle(.secondary)
-                    .help("Every folder starts with the date")
-                PatternField("Folder name", pattern: $shoots.naming.folder, tokens: NameToken.forFolders, pen: pen)
-            }
+        // Not labeled content, which gives the two fields different widths.
+        row("Folder") {
+            Text(Shoot.folderDate(Shoot.day(of: Date()))).monospacedDigit().foregroundStyle(.secondary)
+                .help("Every folder starts with the date")
+            PatternField("Folder name", pattern: $shoots.naming.folder, tokens: NameToken.forFolders, pen: pen)
         }
-        LabeledContent("Photo") {
+        row("Photo") {
             PatternField("File name", pattern: $shoots.naming.file, tokens: NameToken.allCases, pen: pen, isFirst: true)
         }
         VStack(alignment: .leading, spacing: 10) {
@@ -61,6 +60,13 @@ struct NameFormatRows: View {
         } label: {
             Text("Standard")
             Text("2026.12.24_Pears_0156")
+        }
+    }
+
+    private func row<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 6) {
+            Text(title).frame(width: 52, alignment: .leading).accessibilityHidden(true)
+            content()
         }
     }
 
@@ -167,7 +173,8 @@ private struct PatternEditor: NSViewRepresentable {
     func makeNSView(context: Context) -> PatternTextView {
         let view = PatternTextView()
         view.tokens = tokens
-        view.setAccessibilityLabel(title)
+        view.title = title
+        view.isFirst = isFirst
         view.show(pattern.text)
         if isFirst { DispatchQueue.main.async { if pen.view == nil { pen.take(view) } } }
         return view
@@ -196,19 +203,24 @@ final class PatternTextView: NSTextView {
     fileprivate var tokens = NameToken.allCases
     fileprivate var onChange: (String) -> Void = { _ in }
     fileprivate var onFocus: (Bool) -> Void = { _ in }
+    fileprivate var title = ""
+    /// Whether it has the cursor when its window opens.
+    fileprivate var isFirst = false
     private var isTidying = false
+    private static let lineHeight: CGFloat = 24
 
     private static let look: [NSAttributedString.Key: Any] = {
         let line = NSMutableParagraphStyle()
-        (line.minimumLineHeight, line.maximumLineHeight) = (22, 22)
+        (line.minimumLineHeight, line.maximumLineHeight) = (lineHeight, lineHeight)
         return [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor, .paragraphStyle: line]
     }()
 
     fileprivate convenience init() {
-        self.init(frame: CGRect(x: 0, y: 0, width: 300, height: 22))
+        self.init(frame: CGRect(x: 0, y: 0, width: 300, height: Self.lineHeight))
         isRichText = true
         importsGraphics = false
-        allowsUndo = true
+        // The text view's own Undo loses its place when a pasted "{shoot}" turns into a capsule. See noteChange().
+        allowsUndo = false
         drawsBackground = false
         isVerticallyResizable = false
         isHorizontallyResizable = false
@@ -244,13 +256,67 @@ final class PatternTextView: NSTextView {
         return text
     }
 
+    /// Shows a name that was changed elsewhere, so what was typed before cannot be undone here any more.
     fileprivate func show(_ pattern: String) {
+        undoManager?.removeAllActions(withTarget: self)
+        replaceAll(with: pattern)
+    }
+
+    private func replaceAll(with pattern: String) {
         isTidying = true
         textStorage?.setAttributedString(Self.drawn(pattern))
         isTidying = false
         typingAttributes = Self.look
-        undoManager?.removeAllActions(withTarget: textStorage as Any)
+        setSelectedRange(NSRange(location: textStorage?.length ?? 0, length: 0))
+        noted = self.pattern
+        typedTo = nil
+        describe()
         invalidateIntrinsicContentSize()
+    }
+
+    /// VoiceOver cannot look into a capsule, so the name is read out with the field.
+    private func describe() {
+        let parts = NamePattern(noted).pieces.map { piece in
+            switch piece {
+            case .text(let plain): plain
+            case .token(let token): " \(token.title) "
+            }
+        }
+        setAccessibilityLabel("\(title): \(parts.joined())")
+    }
+
+    // MARK: Undo
+
+    /// The name as Undo last knew it.
+    private var noted = ""
+    /// Where the cursor was after a typed letter. Letters typed in a row are undone together.
+    private var typedTo: Int?
+
+    private func noteChange(wasTidied: Bool, length before: Int) {
+        let now = pattern
+        guard now != noted else { return }
+        let cursor = selectedRange(), length = textStorage?.length ?? 0
+        let isTyped = !wasTidied && length == before + 1 && cursor.length == 0
+        if !(isTyped && typedTo == cursor.location - 1) { canUndo(to: noted) }
+        typedTo = isTyped ? cursor.location : nil
+        noted = now
+        describe()
+    }
+
+    private func canUndo(to before: String) {
+        undoManager?.registerUndo(withTarget: self) { view in
+            MainActor.assumeIsolated {
+                view.canUndo(to: view.noted)
+                view.replaceAll(with: before)
+                view.onChange(before)
+            }
+        }
+        undoManager?.setActionName("Change \(title)")
+    }
+
+    override func viewWillMove(toWindow new: NSWindow?) {
+        super.viewWillMove(toWindow: new)
+        if new == nil { undoManager?.removeAllActions(withTarget: self) }
     }
 
     private static func drawn(_ pattern: String) -> NSAttributedString {
@@ -272,8 +338,9 @@ final class PatternTextView: NSTextView {
 
     fileprivate func height(for width: CGFloat) -> CGFloat {
         let text = textStorage.map { $0.length > 0 ? NSAttributedString(attributedString: $0) : NSAttributedString(string: " ", attributes: Self.look) }
-        let size = text?.boundingRect(with: CGSize(width: width, height: 1000), options: [.usesLineFragmentOrigin]).height ?? 22
-        return max(22, (size / 22).rounded(.up) * 22)
+        let size = text?.boundingRect(with: CGSize(width: width, height: 1000), options: [.usesLineFragmentOrigin]).height ?? Self.lineHeight
+        // A capsule can make a line a little higher than it should be, and that is not another line.
+        return max(1, ((size - 4) / Self.lineHeight).rounded(.up)) * Self.lineHeight
     }
 
     /// Puts a part where the cursor is, or at the end if there never was one.
@@ -292,8 +359,11 @@ final class PatternTextView: NSTextView {
     /// Turns "{shoot}" into its capsule, however it got here, and takes out what cannot be in this name.
     override func didChangeText() {
         super.didChangeText()
-        guard !isTidying, let textStorage else { return }
+        // Letters that are still being put together, as in Japanese, are left alone.
+        guard !isTidying, !hasMarkedText(), let textStorage else { return }
         isTidying = true
+        var wasTidied = false
+        let before = lengthBefore
         // From the end, so that the places before stay true.
         let found = (textStorage.string as NSString)
         for match in Self.written.matches(in: textStorage.string, range: NSRange(location: 0, length: found.length)).reversed() {
@@ -304,10 +374,18 @@ final class PatternTextView: NSTextView {
             guard shouldChangeText(in: match.range, replacementString: new.string) else { continue }
             textStorage.replaceCharacters(in: match.range, with: new)
             super.didChangeText()
+            wasTidied = true
         }
         isTidying = false
         typingAttributes = Self.look
+        noteChange(wasTidied: wasTidied, length: before)
         onChange(pattern)
+    }
+
+    private var lengthBefore = 0
+    override func shouldChangeText(in range: NSRange, replacementString: String?) -> Bool {
+        if !isTidying { lengthBefore = textStorage?.length ?? 0 }
+        return super.shouldChangeText(in: range, replacementString: replacementString)
     }
 
     private static let written = try! NSRegularExpression(pattern: #"\{[a-z]+\}|[\n\r\t/:]"#)
@@ -315,6 +393,8 @@ final class PatternTextView: NSTextView {
     // MARK: Pasteboard
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
+    /// Has to be said as well, or nothing can be dropped here.
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [.string] }
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
     override func writeSelection(to board: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         type == .string && board.setString(pattern(in: selectedRange()), forType: .string)
@@ -326,6 +406,17 @@ final class PatternTextView: NSTextView {
     override func insertTab(_ sender: Any?) { window?.selectNextKeyView(self) }
     override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(self) }
 
+    /// A window that opens gives its cursor to the first field that takes it. That should be the photo's name, which is lower down.
+    private var isReady = false
+    override var acceptsFirstResponder: Bool { (isFirst || isReady) && super.acceptsFirstResponder }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        isReady = false
+        guard window != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.isReady = true }
+    }
+
     override func becomeFirstResponder() -> Bool {
         let isTaken = super.becomeFirstResponder()
         if isTaken { (hasCursor, _) = (true, onFocus(true)) }
@@ -334,12 +425,13 @@ final class PatternTextView: NSTextView {
 
     override func resignFirstResponder() -> Bool {
         let isGiven = super.resignFirstResponder()
-        if isGiven { onFocus(false) }
+        if isGiven { (typedTo, _) = (nil, onFocus(false)) }
         return isGiven
     }
 
     /// A click on a capsule selects it, so that it can be dragged elsewhere or deleted.
     override func mouseDown(with event: NSEvent) {
+        isReady = true
         let place = convert(event.locationInWindow, from: nil)
         let index = characterIndexForInsertion(at: place)
         let hit = [index, index - 1].first { index in
