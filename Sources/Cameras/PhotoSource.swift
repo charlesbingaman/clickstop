@@ -73,6 +73,42 @@ extension PhotoSource {
         }
     }
 
+    /// The stars that a photo was given on the back of the camera, or in another program that wrote
+    /// them into the file. Only a few small parts of the file are read.
+    public func stars(of file: CardFile) async throws -> Int {
+        // The notes are padded with empty space, and what matters is at the front.
+        let most = 1 << 13
+        switch (file.name as NSString).pathExtension.uppercased() {
+        case "CR3":
+            var offset = 0
+            for _ in 0..<8 where offset < file.size {
+                guard let box = try await box(of: file, at: offset, start: Data()) else { return 0 }
+                if box.name == "uuid", box.id == PhotoHeader.notesID {
+                    return PhotoHeader.stars(in: try await bytes(of: file, from: offset, upTo: min(box.size, most, file.size - offset)))
+                }
+                offset += box.size
+            }
+        case "CR2":
+            let tiff = TIFF(try await bytes(of: file, from: 0, upTo: min(file.size, 1 << 12)))
+            guard let place = tiff.firstDirectory.flatMap({ tiff.offset(0x02BC, in: $0) }), place < file.size else { return 0 }
+            return PhotoHeader.stars(in: try await bytes(of: file, from: place, upTo: min(most, file.size - place)))
+        case "JPG", "JPEG":
+            var offset = 2
+            for _ in 0..<16 where offset + 4 < file.size {
+                let head = try await bytes(of: file, from: offset, upTo: min(40, file.size - offset))
+                let marker = [UInt8](head.prefix(4))
+                guard marker[0] == 0xFF, marker[1] != 0xDA else { return 0 }
+                let length = Int(marker[2]) << 8 | Int(marker[3])
+                if marker[1] == 0xE1, head.dropFirst(4).starts(with: Data("http://ns.adobe.com/xap/1.0/".utf8)) {
+                    return PhotoHeader.stars(in: try await bytes(of: file, from: offset, upTo: min(length + 2, most, file.size - offset)))
+                }
+                offset += 2 + max(length, 2)
+            }
+        default: break
+        }
+        return 0
+    }
+
     /// Whether the size that the source gives for a movie is the true one. A camera has 32 bits
     /// for it, so a movie over 4 GB would be cut off without a word. The parts of the movie each
     /// say how long they are, and together they must fill it exactly.

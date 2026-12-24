@@ -361,6 +361,44 @@ import Testing
         #expect(files().count == 19 && importer.leftOut == [shots[19]] && importer.chosenCount == 0)
     }
 
+    @Test func starsFromTheCameraGoToTheCopies() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        func photo(_ number: Int, _ stars: Int) -> SimulatedCamera.StoredFile {
+            let notes = Data("http://ns.adobe.com/xap/1.0/\0<rdf:Description xmp:Rating=\"\(stars)\"/>".utf8)
+            let data = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(notes.count + 2)]) + notes + Data([0xFF, 0xDA]) + Data(repeating: UInt8(number), count: 900 + number)
+            return .init(name: "IMG_000\(number).JPG", taken: Self.midnight + 36_000 + Double(number), data: data)
+        }
+        let (importer, _) = try await importer(camera([photo(1, 0), photo(2, 3), photo(3, 5), photo(4, 1)]))
+        var given: [Int] = []
+        importer.onMarked = { marks, _, _ in given.append(marks.stars) }
+        let shots = importer.shoots[0].shots
+        // Over a cable nobody looks for them without being asked.
+        #expect(importer.rated.isEmpty && importer.canFindStars)
+        importer.cull.marks.set([importer.cull.address(of: shots[1]): PhotoMarks(stars: 4)], name: "Rate")
+        importer.findStars()
+        try await until { importer.starsToFind == 0 }
+        #expect(importer.rated == Array(shots[1...3]) && !importer.canFindStars)
+        // What was given here counts more than what the camera says.
+        #expect(shots.map { importer.cull.marks(of: $0).stars } == [0, 4, 5, 1])
+        importer.keepOnlyRated()
+        #expect(importer.chosenCount == 3)
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(given.sorted() == [1, 4, 5])
+    }
+
+    @Test func starsComeAlongWithoutBeingLookedFor() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notes = Data("http://ns.adobe.com/xap/1.0/\0<rdf:Description xmp:Rating=\"3\"/>".utf8)
+        let data = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(notes.count + 2)]) + notes + Data([0xFF, 0xDA]) + Data(count: 900)
+        let (importer, _) = try await importer(camera([.init(name: "IMG_0001.JPG", taken: Self.midnight + 36_000, data: data)]))
+        var given: [Int] = []
+        importer.onMarked = { marks, _, _ in given.append(marks.stars) }
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(given == [3])
+    }
+
     @Test func keepsOnlyThePicks() async throws {
         let (importer, _) = try await importer(camera(Self.photos(3, from: 8) + Self.photos(2, from: 14.5, first: 4)))
         let shots = importer.shoots.flatMap(\.shots), cull = importer.cull

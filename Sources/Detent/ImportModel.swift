@@ -169,6 +169,9 @@ final class ImportModel: ObservableObject {
     private var parts: [String: [UInt32]] = [:]
     private var thumbnails: [UInt32: CGImage] = [:]
     private var reading: Task<Void, Never>?
+    private var findingStars: Task<Void, Never>?
+    /// How many photos are still to be looked at for stars that were given on the camera.
+    @Published private(set) var starsToFind = 0
     private var copying: Task<Void, Never>?
 
     private static let pauseKey = "importPause"
@@ -280,6 +283,7 @@ final class ImportModel: ObservableObject {
     func choose(_ id: String?) {
         guard phase != .copying else { return }
         reading?.cancel()
+        stopFindingStars()
         keep()
         source = sources.first { $0.id == id }
         (files, shots, thumbnails, choices) = ([], [], [:], Choices())
@@ -332,6 +336,8 @@ final class ImportModel: ObservableObject {
                 list()
                 // The same card can have been culled before another one was in the reader.
                 if isNew { choices.excluded = cull.rejected(among: shots) }
+                // Over a cable this takes seconds, in which the pictures would wait.
+                if source.photos.isFast { findStars() }
                 if interrupted == source.id {
                     interrupted = nil
                     start()
@@ -341,6 +347,51 @@ final class ImportModel: ObservableObject {
                 guard !Task.isCancelled, phase != .copying else { return }
                 phase = .failed(error.localizedDescription)
             }
+        }
+    }
+
+    // MARK: Stars from the camera
+
+    /// Photos with stars that are not on the Mac yet.
+    var rated: [CardShot] { shots.filter { !wasCopied($0) && cull.marks(of: $0).stars > 0 } }
+    var canFindStars: Bool { starsToFind == 0 && phase == .ready && shots.contains { !$0.isMovie && !cull.knowsStars(of: $0) } }
+
+    func findStars() {
+        findingStars?.cancel()
+        let waiting = shots.filter { !$0.isMovie && !cull.knowsStars(of: $0) }
+        starsToFind = waiting.count
+        guard let source, !waiting.isEmpty else { return }
+        findingStars = Task {
+            for start in stride(from: 0, to: waiting.count, by: 60) {
+                let some = Array(waiting[start..<min(start + 60, waiting.count)])
+                let found = await Self.stars(of: some, from: source.photos)
+                guard !Task.isCancelled else { return }
+                for shot in some { if let stars = found[shot.id] { cull.adopt(stars, of: shot) } }
+                starsToFind = waiting.count - start - some.count
+            }
+        }
+    }
+
+    private func stopFindingStars() {
+        findingStars?.cancel()
+        starsToFind = 0
+    }
+
+    /// Leaves out the photos that could not be read.
+    nonisolated private static func stars(of shots: [CardShot], from source: any PhotoSource) async -> [UInt32: Int] {
+        await withTaskGroup(of: (UInt32, Int?).self) { group in
+            var rest = shots.makeIterator()
+            func add() {
+                guard !Task.isCancelled, let shot = rest.next() else { return }
+                group.addTask(priority: .utility) { (shot.id, try? await source.stars(of: shot.files[0])) }
+            }
+            for _ in 0..<max(1, source.width) { add() }
+            var found: [UInt32: Int] = [:]
+            while let (id, stars) = await group.next() {
+                found[id] = stars
+                add()
+            }
+            return found
         }
     }
 
@@ -508,9 +559,12 @@ final class ImportModel: ObservableObject {
     func toggle(_ shot: CardShot) { toggle([shot]) }
 
     /// Leaves out every photo without a flag, so that only the picks are imported.
-    func keepOnlyPicks() {
+    func keepOnlyPicks() { keepOnly { $0.flag == .pick } }
+    func keepOnlyRated() { keepOnly { $0.stars > 0 } }
+
+    private func keepOnly(_ isWanted: (PhotoMarks) -> Bool) {
         guard phase != .copying else { return }
-        let picks = Set(shots.filter { cull.marks(of: $0).flag == .pick }.map(\.id))
+        let picks = Set(shots.filter { isWanted(cull.marks(of: $0)) }.map(\.id))
         guard !picks.isEmpty else { return }
         change {
             for shoot in shoots {
@@ -697,10 +751,14 @@ final class ImportModel: ObservableObject {
         var error: (any Error)?
         var secondError: (any Error)?
         var notesError: (any Error)?
+        /// Given on the camera.
+        var stars: Int?
     }
 
     func start() {
         safe = []
+        // The copies tell their stars themselves.
+        stopFindingStars()
         // An import counts on the room there is now.
         room = [:]
         guard let source, canStart else { return }
@@ -782,6 +840,7 @@ final class ImportModel: ObservableObject {
                     }
                     touched[job.shoot.folder] = job.shoot
                     if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
+                    if let stars = outcome.stars, let shot = partners[job.file.id] { cull.adopt(stars, of: shot) }
                     note(url, of: job, shot: partners[job.file.id], in: &result)
                 } else if let error = outcome.error {
                     result.left += 1
@@ -871,6 +930,8 @@ final class ImportModel: ObservableObject {
             let taken = CameraClock.local(file.taken)
             try? FileManager.default.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: url.path)
             outcome.url = url
+            // Read from the copy, which takes no time, also when the camera is on a cable.
+            if !file.isMovie { outcome.stars = try? await CardFolder(root: place.folder).stars(of: CardFile(object: file.object, taken: file.taken, url: url)) }
             var sidecar: URL?
             do { sidecar = try shoot.notes?.write(beside: url, in: shoot) } catch { outcome.notesError = error }
             if let second {

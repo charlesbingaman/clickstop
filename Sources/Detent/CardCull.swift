@@ -25,6 +25,7 @@ final class CardCull: ObservableObject {
     private var rejected: Set<URL> = []
     private var addresses: [Photo: URL] = [:]
     private var used: Set<URL> = []
+    private var starred: Set<URL> = []
     private var learning: Task<Void, Never>?
     private var counting: AnyCancellable?
 
@@ -57,6 +58,18 @@ final class CardCull: ObservableObject {
     private static func address(_ name: String, _ card: Int) -> URL { URL(fileURLWithPath: "/card/\(card)/\(name)", isDirectory: false) }
 
     func marks(of shot: CardShot) -> PhotoMarks { marks[address(of: shot)] }
+    /// Whether the camera's own stars for a photo are in the marks already.
+    func knowsStars(of shot: CardShot) -> Bool { starred.contains(address(of: shot)) }
+
+    /// Takes over stars that were given on the camera. A rating given here counts more.
+    func adopt(_ stars: Int, of shot: CardShot) {
+        let photo = address(of: shot)
+        guard starred.insert(photo).inserted, stars > 0, marks[photo].stars == 0 else { return }
+        var new = marks[photo]
+        new.stars = stars
+        marks.set(new, for: photo)
+    }
+
     func rejected(among shots: [CardShot]) -> Set<UInt32> { Set(shots.filter { marks(of: $0).flag == .reject }.map(\.id)) }
 
     /// - Parameter shots: in the order of the screen.

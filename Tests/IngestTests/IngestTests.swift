@@ -284,6 +284,32 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(try FileManager.default.contentsOfDirectory(atPath: other.path) == ["Morning_0001.CR3"])
     }
 
+    @Test func readsTheStarsThatTheCameraWrote() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        func big(_ value: Int, _ bytes: Int) -> Data { Data((0..<bytes).reversed().map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }) }
+        func box(_ name: String, _ body: Data) -> Data { big(body.count + 8, 4) + Data(name.utf8) + body }
+        func notes(_ rating: String) -> Data {
+            Data("<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?><x:xmpmeta><rdf:Description \(rating)</x:xmpmeta>".utf8) + Data(repeating: 0x20, count: 9000)
+        }
+        let element = notes("xmlns:xmp='http://ns.adobe.com/xap/1.0/'><xmp:Rating>4</xmp:Rating>")
+        let cr3 = box("ftyp", Data("crx ".utf8)) + box("moov", Data(count: 50_000)) + box("uuid", PhotoHeader.notesID + element) + box("mdat", Data(count: 900))
+        let start = Data("http://ns.adobe.com/xap/1.0/\0".utf8), attribute = notes("xmp:Rating=\"2\"/>")
+        func jpeg(_ notes: Data) -> Data {
+            Data([0xFF, 0xD8, 0xFF, 0xE1]) + big(302, 2) + Data("Exif\0\0".utf8) + Data(count: 294)
+                + Data([0xFF, 0xE1]) + big(start.count + notes.count + 2, 2) + start + notes + Data([0xFF, 0xDA, 0, 2, 1, 2, 3])
+        }
+        // One entry, whose value is a text further back.
+        let cr2 = Data("II".utf8) + Data([42, 0, 8, 0, 0, 0, 1, 0, 0xBC, 2, 1, 0, 0, 0x20, 0, 0, 0x40, 0, 0, 0, 0, 0, 0, 0]) + Data(count: 38) + element
+        let files = ["A.CR3": cr3, "B.JPG": jpeg(attribute), "C.CR2": cr2, "D.JPG": jpeg(notes("xmp:Rating=\"0\"/>")), "E.JPG": Data([0xFF, 0xD8, 1])]
+        for (name, data) in files { try data.write(to: root.appendingPathComponent(name)) }
+        let card = CardFolder(root: root)
+        var stars: [String: Int] = [:]
+        for photo in try await card.contents().photos { stars[photo.name] = try await card.stars(of: photo) }
+        #expect(stars == ["A.CR3": 4, "B.JPG": 2, "C.CR2": 4, "D.JPG": 0, "E.JPG": 0])
+    }
+
     /// The Mac's own programs write the high byte first, and Canon the low one.
     @Test func bothByteOrders() throws {
         func number(_ value: Int, _ bytes: Int, _ isBig: Bool) -> Data {

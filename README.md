@@ -61,7 +61,8 @@ A double-click or V opens the culling view on the card, with the same keys as in
 Rejected photos are left out of the import, "Keep Only Picks" leaves out all others too, and
 marks go to the copies, also marks given while the photos are being copied. Nothing on the
 card changes. The marks are forgotten when the app quits, except those of copied photos.
-Close-ups and suggestions need a card reader, because the cable is too slow for them.
+Stars that you gave on the camera are shown on the photos and go to the copies too, and "Keep Only
+These" leaves out everything without stars. Close-ups and suggestions need a card reader, because the cable is too slow for them.
 
 ## Library and culling
 

@@ -5,6 +5,15 @@ package enum PhotoHeader {
     /// Marks the part of a CR3 that holds the picture for looking at it.
     package static let previewID = Data([0xEA, 0xF4, 0x2B, 0x5E, 0x1C, 0x98, 0x4B, 0x88, 0xB9, 0xFB, 0xB7, 0xDC, 0x40, 0x6E, 0x4D, 0x16])
 
+    /// Marks the part of a CR3 with notes in the form that Adobe's programs use too.
+    package static let notesID = Data([0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8, 0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF, 0xAC])
+
+    /// The rating in those notes, from 1 to 5, or 0 for none. It is written in one of two ways.
+    package static func stars(in notes: Data) -> Int {
+        let match = String(decoding: notes, as: UTF8.self).firstMatch(of: #/xmp:Rating\s*(?:=\s*["']|>)\s*([1-5])\b/#)
+        return match.flatMap { Int($0.1) } ?? 0
+    }
+
     /// When a photo was taken, by the camera's clock. See `CardFile.taken`.
     /// - Parameter start: the first part of a JPEG, CR3 or CR2.
     package static func taken(in start: Data) -> Date? {

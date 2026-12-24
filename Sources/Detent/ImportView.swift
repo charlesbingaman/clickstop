@@ -317,7 +317,7 @@ struct ImportView: View {
                         ForEach(shoot.shots) { shot in
                             let isSelected = selected.contains(shot.id)
                             ShotPicture(importer: importer, shot: shot, shoot: shoot, isChosen: isChosen, isSelected: isSelected,
-                                        together: isSelected ? selected.count : 1,
+                                        together: isSelected ? selected.count : 1, stars: cull.marks(of: shot).stars,
                                         select: { select(shot, in: shoot) }, view: { startCulling(at: shot) }, toggle: { toggle(shot) })
                                 .equatable()
                         }
@@ -511,6 +511,7 @@ private struct ImportPlan: View {
                     }
                 }
             }
+            if !isCopying { stars }
             Section("Shoots") {
                 PauseControl(importer: importer) { pauseFrame = $0 }.disabled(isCopying)
             }
@@ -569,6 +570,27 @@ private struct ImportPlan: View {
 
     private func warning(_ text: String) -> some View {
         Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+    }
+
+    /// Photos can be rated on the back of the camera while there is time.
+    @ViewBuilder private var stars: some View {
+        let rated = importer.rated
+        if importer.starsToFind > 0, importer.source?.photos.isFast == false {
+            Section { ProgressView { Text("Looking for stars, \(count(importer.starsToFind, "photo")) to go").monospacedDigit() } }
+        } else if !rated.isEmpty {
+            Section {
+                LabeledContent {
+                    Button("Keep Only These", action: importer.keepOnlyRated).help("Leave out every photo without stars")
+                } label: {
+                    Label("\(contents(rated)) with stars", systemImage: "star").monospacedDigit()
+                }
+            }
+        } else if importer.canFindStars, importer.source?.photos.isFast == false {
+            Section {
+                Button("Find Photos Rated on the Camera", systemImage: "star", action: importer.findStars)
+                    .help("Looks into each photo for the stars you gave it on the camera")
+            }
+        }
     }
 
     /// How far the import is, and then what it did.
@@ -739,6 +761,7 @@ private struct ShotPicture: View, Equatable {
     let isSelected: Bool
     /// How many photos the check and the menu act on.
     let together: Int
+    let stars: Int
     let select: () -> Void
     let view: () -> Void
     let toggle: () -> Void
@@ -747,7 +770,7 @@ private struct ShotPicture: View, Equatable {
 
     /// Selecting one photo must not draw the others again. What the actions need, they read when they run.
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.shot == b.shot && a.shoot == b.shoot && a.isChosen == b.isChosen && a.isSelected == b.isSelected && a.together == b.together
+        a.shot == b.shot && a.shoot == b.shoot && a.isChosen == b.isChosen && a.isSelected == b.isSelected && a.together == b.together && a.stars == b.stars
     }
 
     var body: some View {
@@ -766,10 +789,11 @@ private struct ShotPicture: View, Equatable {
             HStack(spacing: 4) {
                 if shot.isMovie { Image(systemName: "video.fill") }
                 if isOnMac { Image(systemName: "internaldrive.fill").help("On this Mac") }
+                if stars > 0 { HStack(spacing: 2) { Text(stars.formatted()); Image(systemName: "star.fill") } }
             }
             .font(.system(size: 10))
             .padding(4)
-            .background { if shot.isMovie || isOnMac { Capsule().fill(.regularMaterial) } }
+            .background { if shot.isMovie || isOnMac || stars > 0 { Capsule().fill(.regularMaterial) } }
             .padding(4)
         }
         .contentShape(Rectangle())
@@ -795,7 +819,8 @@ private struct ShotPicture: View, Equatable {
         .help("\(shot.name), \(ClockText.time(shot.taken))\(isOnMac ? ", on this Mac" : "")")
         .accessibilityElement()
         .accessibilityLabel(shot.name)
-        .accessibilityValue(isOut ? "Left out" : isOnMac ? "On this Mac" : isChosen ? "Included" : "In a shoot that is not chosen")
+        .accessibilityValue((isOut ? "Left out" : isOnMac ? "On this Mac" : isChosen ? "Included" : "In a shoot that is not chosen")
+            + (stars > 0 ? ", \(count(stars, "star"))" : ""))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, select)
         .accessibilityAction(named: "View Large", view)
