@@ -327,6 +327,8 @@ struct ImportView: View {
                 if importer.source?.kind == .card { Toggle("Eject the card when everything is copied", isOn: $importer.ejects) }
             }
             .disabled(isCopying)
+            Section("Photo Info") { PhotoNotesFields(notes: $importer.options.notes) }
+                .disabled(isCopying)
         }
         .formStyle(.grouped)
     }

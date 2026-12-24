@@ -45,6 +45,7 @@ enum ClientPageHTML {
     .bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 4px;
       background: rgba(26, 29, 34, .82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 30px; padding: 4px 8px; max-width: calc(100vw - 20px); }
     .bar button { min-width: 52px; height: 52px; display: flex; gap: 8px; align-items: center; justify-content: center; padding: 0 12px; border-radius: 26px; white-space: nowrap; }
+    .bar button:disabled { opacity: .35; cursor: default; }
     .bar button.on { background: var(--blue); }
     #place { color: var(--soft); font-size: 15px; padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     #back { position: absolute; left: 14px; top: calc(max(14px, env(safe-area-inset-top)) + var(--strip)); height: 48px; padding: 0 18px; border-radius: 24px; background: rgba(26, 29, 34, .82); }
