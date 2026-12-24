@@ -102,6 +102,26 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(again.status(of: file("IMG_0009.JPG", "2026-12-24 09:00", handle: 1, size: 5)) == .copied)
     }
 
+    /// The card of a second camera with photos from before the last import.
+    @Test func judgesEachCameraByItself() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var log = CopyLog(file: folder.appendingPathComponent("copied.txt"))
+        let first = file("3Q7A0001.JPG", "2026-12-24 12:00", handle: 1)
+        try log.add(name: first.name, size: first.size, taken: first.taken, copy: folder)
+        func shoot(_ name: String, _ time: String) -> CardShoot {
+            CardShoot.shoots(from: CardShot.shots(from: [file(name, time, handle: 7)]), pause: nil)[0]
+        }
+        func advice(_ shoot: CardShoot) -> Advice { .on(shoot, copied: [], newest: log.newest(for: shoot), lastDay: "2026-12-24") }
+        #expect(advice(shoot("3Q7A0002.JPG", "2026-12-24 09:00")) == .leftBehind)
+        #expect(advice(shoot("3Q7A0003.JPG", "2026-12-24 13:00")) == .newSinceLastImport)
+        #expect(advice(shoot("8R2C0001.CR3", "2026-12-24 09:00")) == .latestDay)
+        #expect(advice(shoot("8R2C0001.CR3", "2026-12-20 09:00")) == .leftBehind)
+        // Canon puts a line in front of Adobe RGB photos. It is still the same camera.
+        #expect(log.newest(for: shoot("_Q7A0004.JPG", "2026-12-24 09:00")) == first.taken)
+        // A movie may have a name of its own.
+        #expect(log.newest(for: shoot("MVI_0005.MP4", "2026-12-24 09:00")) == first.taken)
+    }
+
     @Test func suggestsWhatIsNew() {
         let old = CardShoot.shoots(from: flurry("2026-12-20 08:00", count: 3, firstHandle: 1), pause: nil)[0]
         let new = CardShoot.shoots(from: flurry("2026-12-24 08:00", count: 3, firstHandle: 10), pause: nil)[0]

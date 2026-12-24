@@ -19,13 +19,16 @@ final class LightroomLink: ObservableObject {
     @Published private(set) var failed = 0
     @Published private(set) var problem: String?
 
-    private let inbox = LightroomInbox(folder: support.appendingPathComponent("Detent/Lightroom", isDirectory: true))
+    private let inbox = LightroomInbox(folder: Storage.folder.appendingPathComponent("Lightroom", isDirectory: true))
     private var watch: Task<Void, Never>?
+    private var marksToSend: [URL: PhotoMarks] = [:]
+    private var marking: Task<Void, Never>?
 
     init() { refresh() }
 
     func start() {
-        guard watch == nil else { return }
+        // Made-up photos have no place in a real catalog, and the plug-in belongs to the app that is really used.
+        guard watch == nil, !Storage.isTryout else { return }
         moveFromFirstName()
         // A newer app brings a newer plug-in, but only where the user has set it up before.
         if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
@@ -41,6 +44,7 @@ final class LightroomLink: ObservableObject {
     var isInstalled: Bool { state != .notInstalled }
 
     func setUp() {
+        guard !Storage.isTryout else { return }
         problem = nil
         do {
             guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
@@ -55,7 +59,7 @@ final class LightroomLink: ObservableObject {
     }
 
     func open() {
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) else { return }
+        guard !Storage.isTryout, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) else { return }
         NSWorkspace.shared.openApplication(at: app, configuration: .init())
     }
 
@@ -64,9 +68,29 @@ final class LightroomLink: ObservableObject {
         refresh()
     }
 
-    func mark(_ photo: URL, with marks: PhotoMarks) throws {
-        try inbox.mark(photo: photo, with: marks)
-        refresh()
+    /// Marks can come faster than files are written, so this happens in the background. Only the newest marks of a photo count.
+    func mark(_ photos: [URL: PhotoMarks]) {
+        marksToSend.merge(photos) { $1 }
+        guard marking == nil else { return }
+        marking = Task {
+            while !marksToSend.isEmpty {
+                let batch = marksToSend
+                marksToSend = [:]
+                if let error = await Self.write(batch, to: inbox) {
+                    problem = "The marks were not sent to Lightroom. \(error.localizedDescription)"
+                }
+            }
+            marking = nil
+            refresh()
+        }
+    }
+
+    /// Call before the app quits.
+    func finish() async { await marking?.value }
+
+    nonisolated private static func write(_ marks: [URL: PhotoMarks], to inbox: LightroomInbox) async -> (any Error)? {
+        do { try inbox.mark(marks) } catch { return error }
+        return nil
     }
 
     func retryFailed() {
@@ -96,7 +120,9 @@ final class LightroomLink: ObservableObject {
 
     private func refresh() {
         let now: State
-        if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
+        if Storage.isTryout {
+            now = .ready
+        } else if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
             now = .notInstalled
         } else if !FileManager.default.fileExists(atPath: Self.plugin.path) {
             now = .needsSetup

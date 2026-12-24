@@ -1,86 +1,227 @@
 import AppKit
+import Combine
+import Library
+import Shoots
 import SwiftUI
 
 /// The photos of the shoot, newest first, beside the buttons for marking them.
 struct PhotoStrip: View {
     @ObservedObject var model: ShootingModel
+    @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
-    @ObservedObject var marks: MarkBook
+    @ObservedObject var shoots: ShootBook
     let isVertical: Bool
     let size: CGFloat
 
     var body: some View {
         let arrangement = isVertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         arrangement {
-            MarkSwitches(model: model, settings: settings, isRow: isVertical).frame(width: isVertical ? nil : 104)
-            strip
-        }
-    }
-
-    private var strip: some View {
-        ScrollViewReader { scroller in
-            ScrollView(isVertical ? .vertical : .horizontal, showsIndicators: false) {
-                if isVertical {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: min(size, 140)), spacing: 10)], spacing: 10) { photos }
-                } else {
-                    LazyHStack(spacing: 10) { photos }
-                }
+            if !settings.choices.markSets(in: .shooting).isEmpty {
+                MarkSwitches(desk: desk, settings: settings, place: .shooting, isRow: isVertical).frame(width: isVertical ? nil : 104)
             }
-            .onChange(of: model.reviewed?.id) { _, id in
-                if let id { withAnimation(.easeOut(duration: 0.15)) { scroller.scrollTo(id) } }
+            Group {
+                if isVertical { column } else { Filmstrip(desk: desk, settings: settings, place: .shooting, height: size).equatable() }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay {
-            if model.photos.isEmpty {
-                Text("Your photos appear here")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                if desk.items.isEmpty {
+                    VStack(spacing: 4) {
+                        Text(emptyTitle).font(.headline)
+                        Text("Press the shutter, or Space.").foregroundStyle(.secondary)
+                    }
                     .font(Theme.text(13))
-                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                }
             }
         }
     }
 
-    private var photos: some View {
-        ForEach(model.photos) { photo in
-            Button { model.review(photo) } label: {
-                VStack(alignment: .leading, spacing: 5) {
-                    ZStack {
-                        Theme.panel
-                        if let preview = photo.preview {
-                            Image(decorative: preview, scale: 1).resizable().scaledToFit()
-                                .opacity(marks[photo].flag == .reject ? 0.35 : 1)
+    private var emptyTitle: String {
+        guard let shoot = shoots.current else { return "No Photos Today" }
+        return "No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)"
+    }
+
+    private var column: some View {
+        ScrollViewReader { scroller in
+            ScrollView(showsIndicators: false) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: min(size, 140)), spacing: 10)], spacing: 10) {
+                    ForEach(desk.items) { item in
+                        VStack(alignment: .leading, spacing: 5) {
+                            StripThumb(desk: desk, item: item).aspectRatio(1.5, contentMode: .fit)
+                            Text(item.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head).frame(height: 18)
                         }
-                    }
-                    .aspectRatio(1.5, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.control))
-                    .overlay(alignment: .bottomLeading) { MarkBadge(marks: marks[photo]).padding(5) }
-                    .overlay {
-                        if model.reviewed?.id == photo.id {
-                            RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 3)
-                        }
-                    }
-                    Text(photo.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
-                        .frame(height: 18)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(model.reviewed?.id == photo.id ? .isSelected : [])
-            .id(photo.id)
-            .task { await model.loadPreview(of: photo) }
-            .onDisappear { model.dropPreview(of: photo) }
-            .contextMenu {
-                Button("Open", systemImage: "photo") { model.review(photo) }
-                ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
-                    Button("Mark with \(set.name)", systemImage: set.symbol) {
-                        model.review(photo)
-                        if model.markSet != index { model.toggleMarking(index) }
+                        .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
                 }
-                Divider()
-                Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting(photo.files) }
             }
+            .onChange(of: desk.current?.id) { _, id in if let id { scroller.scrollTo(id) } }
+        }
+    }
+}
+
+/// Photos in a row, with those of one moment on a common ground.
+struct Filmstrip: View, Equatable {
+    /// Not watched as a whole: going to the next photo must not lay out the row again. The photos in view watch it themselves.
+    let desk: PhotoDesk
+    let settings: ScreenSettings
+    let place: MarkLook.Place
+    let height: CGFloat
+    private let version: Int
+
+    init(desk: PhotoDesk, settings: ScreenSettings, place: MarkLook.Place, height: CGFloat) {
+        (self.desk, self.settings, self.place, self.height) = (desk, settings, place, height)
+        version = desk.version
+    }
+
+    nonisolated static func == (a: Filmstrip, b: Filmstrip) -> Bool { a.desk === b.desk && a.version == b.version && a.height == b.height }
+
+    private static let label: CGFloat = 18
+
+    var body: some View {
+        let thumb = max(40, height - Self.label - 12)
+        ScrollViewReader { scroller in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 0) {
+                    ForEach(Array(desk.items.enumerated()), id: \.element.id) { index, item in
+                        cell(index, item, thumb)
+                            .modifier(StripTouch(desk: desk, settings: settings, item: item, place: place))
+                    }
+                }
+            }
+            // Without an animation, which a key that is held down would have to wait for.
+            .onReceive(desk.$current.map(\.?.id).removeDuplicates()) { id in if let id { scroller.scrollTo(id, anchor: .center) } }
+            .onAppear { if let id = desk.current?.id { scroller.scrollTo(id, anchor: .center) } }
+        }
+    }
+
+    private func cell(_ index: Int, _ item: CullItem, _ thumb: CGFloat) -> some View {
+        let group = desk.groups.group(of: index) ?? index..<index + 1
+        let (isFirst, isLast, isGroup) = (index == group.lowerBound, index == group.upperBound - 1, group.count > 1)
+        return VStack(alignment: .leading, spacing: 0) {
+            StripThumb(desk: desk, item: item)
+                .frame(width: thumb * 1.5, height: thumb)
+                .padding(.vertical, 6)
+                .padding(.leading, isFirst ? 6 : 3)
+                .padding(.trailing, isLast ? 6 : 3)
+                .background {
+                    if isGroup {
+                        UnevenRoundedRectangle(topLeadingRadius: isFirst ? 10 : 0, bottomLeadingRadius: isFirst ? 10 : 0,
+                                               bottomTrailingRadius: isLast ? 10 : 0, topTrailingRadius: isLast ? 10 : 0)
+                            .fill(Theme.raised)
+                    }
+                }
+            Color.clear.frame(height: Self.label).overlay(alignment: .leading) {
+                if isFirst {
+                    Text(isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name)
+                        .font(Theme.text(11)).foregroundStyle(Theme.soft).lineLimit(1).fixedSize(horizontal: isGroup, vertical: true)
+                        .padding(.leading, 6)
+                }
+            }
+        }
+        .padding(.trailing, isLast ? 4 : 0)
+    }
+}
+
+/// One photo in a strip, with its marks. It draws anew only when something about this photo changes.
+struct StripThumb: View {
+    let desk: PhotoDesk
+    let item: CullItem
+
+    @ViewState private var look: PhotoDesk.Look
+
+    init(desk: PhotoDesk, item: CullItem) {
+        (self.desk, self.item) = (desk, item)
+        _look = ViewState(initialValue: desk.look(of: item.id))
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.panel
+            PhotoThumb(item: item, loader: desk.loader).opacity(look.marks.flag == .reject ? 0.38 : 1)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.control))
+        .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks).padding(5) }
+        .overlay(alignment: .topTrailing) {
+            if look.isBest {
+                Text("Best").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 7).frame(height: 20)
+                    .background(.regularMaterial, in: Capsule()).padding(5)
+            } else if !look.remarks.isEmpty {
+                Image(systemName: "eye.trianglebadge.exclamationmark").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 6).frame(height: 20)
+                    .background(.regularMaterial, in: Capsule()).padding(5)
+                    .help(look.remarks.map(\.rawValue).joined(separator: ", "))
+            }
+        }
+        .overlay {
+            if look.isCurrent || look.isCompared {
+                RoundedRectangle(cornerRadius: Theme.control).strokeBorder(look.isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.soft), lineWidth: 3)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(([item.name, look.marks.spoken] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAddTraits(look.isCurrent ? [.isButton, .isSelected] : .isButton)
+        .onAppear(perform: update)
+        .onReceive(desk.touched.merge(with: desk.marks.changed.map(Optional.some)).filter { [id = item.id] in $0?.contains(id) ?? true }) { _ in update() }
+    }
+
+    private func update() {
+        let new = desk.look(of: item.id)
+        if new != look { look = new }
+    }
+}
+
+/// Clicks, dragging and the menu of a photo in a strip.
+private struct StripTouch: ViewModifier {
+    let desk: PhotoDesk
+    @ObservedObject var settings: ScreenSettings
+    let item: CullItem
+    let place: MarkLook.Place
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                PhotoHandle(files: { item.record.files }, picture: { desk.loader.thumbnail(item.id) }) { keys, _ in
+                    if keys.contains(.command) { desk.toggleCompared(item.id) } else { desk.show(item.id) }
+                } menu: {
+                    Button("Open", systemImage: "photo") { desk.show(item.id) }
+                    Button("Compare", systemImage: "rectangle.split.2x1") { desk.toggleCompared(item.id) }
+                    Divider()
+                    ForEach(settings.choices.markSets(in: place), id: \.index) { index, set in
+                        Button("Mark with \(set.name)", systemImage: set.symbol) {
+                            desk.show(item.id)
+                            if desk.markSet != index { desk.toggleMarking(index) }
+                        }
+                    }
+                    Divider()
+                    Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting(item.record.files) }
+                }
+            }
+            .accessibilityAction { desk.show(item.id) }
+    }
+}
+
+/// A small picture that is made when it comes into view.
+struct PhotoThumb: View {
+    let item: CullItem
+    let loader: PhotoLoader
+
+    @ViewState private var picture: CGImage?
+
+    var body: some View {
+        ZStack {
+            if let picture = picture ?? loader.thumbnail(item.id) {
+                Image(decorative: picture, scale: 1).resizable().scaledToFit()
+            } else {
+                Color.clear
+            }
+        }
+        .task(id: item.record.size) {
+            guard picture == nil else { return }
+            if loader.thumbnail(item.id) == nil {
+                // Photos that only fly past while scrolling are not opened.
+                try? await Task.sleep(for: .milliseconds(40))
+                guard !Task.isCancelled else { return }
+            }
+            picture = await loader.loadThumbnail(item)
         }
     }
 }

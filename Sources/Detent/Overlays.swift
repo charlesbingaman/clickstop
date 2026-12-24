@@ -32,8 +32,7 @@ final class OverlayPicture: ObservableObject {
     @Published private(set) var image: CGImage?
     private var file: String?
 
-    private static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Detent/Overlays", isDirectory: true)
+    private static let folder = Storage.folder.appendingPathComponent("Overlays", isDirectory: true)
 
     func load(_ choice: PictureOverlay) {
         guard choice.file != file else { return }

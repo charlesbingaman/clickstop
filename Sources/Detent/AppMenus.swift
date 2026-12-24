@@ -13,8 +13,14 @@ struct AppMenus: Commands {
     @ObservedObject private var marks: MarkBook
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
+    @ObservedObject private var desk: PhotoDesk
+    @ObservedObject private var library: LibraryModel
+    @ObservedObject private var culled: PhotoDesk
+    @ObservedObject private var choice: LibraryChoice
     @ObservedObject private var client: ClientReview
 
+    @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
+    @AppStorage("gridSize", store: Storage.defaults) private var gridSize = 190.0
     @Environment(\.openWindow) private var openWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
@@ -25,6 +31,10 @@ struct AppMenus: Commands {
         marks = model.marks
         series = model.series
         focus = model.focus
+        desk = model.desk
+        library = model.library
+        culled = model.library.desk
+        choice = model.library.choice
         client = model.client
     }
 
@@ -41,17 +51,37 @@ struct AppMenus: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
             Button("Import from Folder…", action: importer.chooseFolder).disabled(importer.phase == .copying || shoots.isChoosing)
+            Button("Add Folder to Library…", systemImage: "folder.badge.plus") {
+                library.isOpen = true
+                library.addFolder()
+            }
+            .disabled(importer.isOpen)
+            Button("Copy Photos to Folder…") { library.copyPhotos() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!library.isOpen || (!library.isCulling && choice.photos.isEmpty))
+            Button("Save Search…") { library.isNamingSearch = true }.disabled(!library.isOpen || library.isCulling || !library.isFiltered)
+            Divider()
             Button("Start Importing", action: importer.start)
                 .keyboardShortcut(.return)
                 .disabled(!importer.isOpen || !importer.canStart)
             Button("Stop Importing", action: importer.stop)
                 .keyboardShortcut(".")
                 .disabled(importer.phase != .copying)
+            Button("Cull Imported Photos", action: importer.cull).disabled(!importer.canCull)
         }
         CommandGroup(after: .newItem) {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
                 .keyboardShortcut("r", modifiers: [.command, .shift])
         }
+        CommandGroup(after: .textEditing) {
+            Button("Find Photos…", systemImage: "magnifyingglass") {
+                library.isOpen = true
+                library.isSearching = true
+            }
+            .keyboardShortcut("f")
+            .disabled(hasSheet || (library.isOpen && library.isCulling))
+        }
+        SidebarCommands()
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
         CommandMenu("Camera") { camera }
@@ -63,7 +93,23 @@ struct AppMenus: Commands {
 
     // MARK: View
 
+    /// The screen must not change behind what is being filled in.
+    private var hasSheet: Bool { importer.isOpen || shoots.isChoosing || model.isChoosingSet }
+
     @ViewBuilder private var view: some View {
+        Button("Shoot", systemImage: "camera") { library.isOpen = false }.keyboardShortcut("1").disabled(hasSheet)
+        Button("Library", systemImage: "photo.on.rectangle.angled") { library.isOpen = true }.keyboardShortcut("2").disabled(hasSheet)
+        Divider()
+        Group {
+            Picker("Sort Library", systemImage: "arrow.up.arrow.down", selection: $library.order) {
+                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Button("Larger Photos", systemImage: "plus.magnifyingglass") { gridSize = min(gridSize + 40, LibraryView.sizes.upperBound) }.keyboardShortcut("+")
+            Button("Smaller Photos", systemImage: "minus.magnifyingglass") { gridSize = max(gridSize - 40, LibraryView.sizes.lowerBound) }.keyboardShortcut("-")
+        }
+        .disabled(!library.isOpen || library.isCulling)
+        Toggle("Close-Ups", isOn: $settings.choices.cull.showsCloseUps).disabled(!library.isCulling)
+        Divider()
         Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
         }
@@ -89,6 +135,10 @@ struct AppMenus: Commands {
                 importer.showsInspector.toggle()
             }
             .keyboardShortcut("i", modifiers: [.command, .option])
+        } else if library.isOpen {
+            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(library.isCulling)
         } else {
             Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
                 settings.showsInspector.toggle()
@@ -136,42 +186,66 @@ struct AppMenus: Commands {
 
     // MARK: Photo
 
-    @ViewBuilder private var photo: some View {
-        let marks = model.reviewed.map { self.marks[$0] } ?? PhotoMarks()
-        Button("Open Newest Photo", systemImage: "photo") { model.photos.first.map(model.review) }.disabled(model.photos.isEmpty)
-        Button("Next Photo", systemImage: "arrow.right") { model.reviewNext(1) }.disabled(model.reviewed == nil)
-        Button("Previous Photo", systemImage: "arrow.left") { model.reviewNext(-1) }.disabled(model.reviewed == nil)
-        Button("Lay Over Live View") {
-            guard let photo = model.reviewed, let image = model.reviewImage else { return }
-            do { try settings.overlay(image, title: photo.name) } catch { model.report("The photo could not be used. \(error.localizedDescription)") }
-            model.closeReview()
+    /// The photos on screen, in the library or beside the live view.
+    private var shown: PhotoDesk { library.isOpen ? library.desk : desk }
+
+    /// Compares the next shot with the photo on screen.
+    private func layOver() {
+        guard let item = desk.current else { return }
+        Task {
+            do {
+                guard let image = await item.image(maxPixels: 2400) else { throw CocoaError(.fileReadCorruptFile) }
+                try settings.overlay(image, title: item.name)
+                desk.close()
+            } catch {
+                model.report("The photo could not be used. \(error.localizedDescription)")
+            }
         }
-        .disabled(model.reviewed == nil)
-        Button("Back to Live View", systemImage: "camera.viewfinder", action: model.closeReview).disabled(model.reviewed == nil)
+    }
+
+    @ViewBuilder private var photo: some View {
+        let isLarge = shown.current != nil, isGrid = library.isOpen && !library.isCulling
+        let marks = (shown.current?.id ?? (isGrid ? library.activeItem?.id : nil)).map { self.marks[$0] } ?? PhotoMarks()
+        if library.isOpen {
+            Button("Cull", systemImage: "rectangle.inset.filled") { library.cull() }.disabled(!isGrid || library.count == 0)
+        } else {
+            Button("Open Newest Photo", systemImage: "photo") { desk.show(at: 0) }.disabled(desk.items.isEmpty)
+        }
+        Button("Next Photo", systemImage: "arrow.right") { shown.next(1) }.disabled(!isLarge)
+        Button("Previous Photo", systemImage: "arrow.left") { shown.next(-1) }.disabled(!isLarge)
+        Button("Next Group") { shown.nextGroup(1) }.disabled(!isLarge)
+        Button("Previous Group") { shown.nextGroup(-1) }.disabled(!isLarge)
+        Button("Next Unrated Photo") { shown.nextUnrated() }.disabled(!isLarge)
+        if library.isOpen {
+            Button("Back to Library", systemImage: "square.grid.2x2", action: library.stopCulling).disabled(isGrid)
+        } else {
+            Button("Lay Over Live View", action: layOver).disabled(!isLarge)
+            Button("Back to Live View", systemImage: "camera.viewfinder", action: desk.close).disabled(!isLarge)
+        }
         Divider()
-        ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
-            Toggle(isOn: Binding(get: { model.markSet == index }, set: { _ in model.toggleMarking(index) })) {
+        Button("Zoom", systemImage: "plus.magnifyingglass") { shown.toggleZoom() }.disabled(!isLarge)
+        Button(shown.isComparing ? "Stop Comparing" : "Compare", systemImage: "rectangle.split.2x1") { shown.toggleCompare() }.disabled(!isLarge)
+        Button("Keep This, Reject Others", systemImage: "checkmark.rectangle.stack") { shown.keepOnly() }.disabled(!isLarge)
+        Divider()
+        ForEach(settings.choices.markSets(in: library.isOpen ? .culling : .shooting), id: \.index) { index, set in
+            Toggle(isOn: Binding(get: { shown.markSet == index }, set: { _ in shown.toggleMarking(index) })) {
                 Label("Mark with \(set.name)", systemImage: set.symbol)
             }
-            .disabled(model.photos.isEmpty)
+            .disabled(shown.items.isEmpty)
         }
+        Button("Edit Marking Buttons…", systemImage: "slider.horizontal.below.rectangle") { settings.editedMarkSet = shown.markSet ?? 0 }
+            .disabled(settings.editedMarkSet != nil || importer.isOpen)
         Divider()
-        Group {
-            Picker("Flag", selection: Binding(get: { marks.flag }, set: { flag in model.mark { $0.flag = flag } })) {
-                Text("Pick").tag(PhotoMarks.Flag?.some(.pick))
-                Text("Reject").tag(PhotoMarks.Flag?.some(.reject))
-                Text("None").tag(PhotoMarks.Flag?.none)
-            }
-            Picker("Rating", selection: Binding(get: { marks.stars }, set: { stars in model.mark { $0.stars = stars } })) {
-                Text("None").tag(0)
-                ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0)).tag($0) }
-            }
-            Picker("Color Label", selection: Binding(get: { marks.color }, set: { color in model.mark { $0.color = color } })) {
-                ForEach(PhotoMarks.Color.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(PhotoMarks.Color?.some($0)) }
-                Text("None").tag(PhotoMarks.Color?.none)
-            }
+        MarkPickers(marks: marks) { name, change in
+            if isGrid { library.mark(name, change) } else { shown.mark(name, change) }
         }
-        .disabled(model.reviewed == nil)
+        .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
+        Divider()
+        Button("Send to Lightroom Classic", systemImage: "photo.stack") {
+            if isGrid { library.run(.lightroom) } else { shown.run(.lightroom) }
+        }
+        .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
+        Menu("Culling Options") { CullOptions(settings: settings) }
     }
 }
 
@@ -225,11 +299,34 @@ struct ShortcutList: View {
             }
             Section("Looking at Photos") {
                 row("Next or previous photo", "Arrow keys")
+                row("Pick, reject, or clear all marks", "P", "X", "U")
+                row("Stars, or none", "1", "to", "5", "0")
+                row("Keep this one, reject the rest of its group", "K")
+                row("Compare side by side", "C")
+                row("Zoom in, and back", "Z")
                 ForEach(settings.choices.markSets, id: \.key) { set in
                     row("Mark with \(set.name)", set.key)
-                    row("Its four buttons", set.buttons.map(\.key))
+                    row("Its zones", set.buttons.map(\.key))
                 }
                 row("Back to live view", "Esc")
+            }
+            Section("Library and Culling") {
+                row("Shooting, or the library", "⌘1", "⌘2")
+                row("Find photos", "⌘F")
+                row("Open the photo large", "Return")
+                row("Next or previous photo", "Left", "Right")
+                row("Next or previous group", "Up", "Down")
+                row("Next unrated photo", "N")
+                row("Pick, reject, or clear all marks", "P", "X", "U")
+                row("Stars, or none", "1", "to", "5", "0")
+                row("Color label", "6", "to", "9")
+                row("Keep this one, reject the rest of its group", "K")
+                row("Zoom in, and back", "Space")
+                row("Compare side by side", "C")
+                row("Next photo of those side by side", "Tab")
+                row("Close-ups of faces", "F")
+                row("Undo", "⌘Z")
+                row("Back to all photos", "Esc")
             }
             Section("Live View") {
                 row("All assistants", "T")
@@ -251,6 +348,7 @@ struct ShortcutList: View {
                 row("Leave the selected photos out, or take them in", "Space")
                 row("Change the break between shoots", "Left", "Right")
                 row("Join or separate the day", "D")
+                row("Judge the imported photos, also while more are copied", "C")
                 row("Import", "Return")
                 row("Import while typing a name", "⌘↩")
                 row("Stop importing", "⌘.")

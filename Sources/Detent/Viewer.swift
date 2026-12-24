@@ -7,6 +7,7 @@ struct Viewer: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
 
+    @ObservedObject private var desk: PhotoDesk
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var neutral: NeutralPicker
     @ObservedObject private var client: ClientReview
@@ -19,6 +20,7 @@ struct Viewer: View {
     init(model: ShootingModel, settings: ScreenSettings) {
         self.model = model
         self.settings = settings
+        desk = model.desk
         focus = model.focus
         neutral = model.neutral
         client = model.client
@@ -32,7 +34,7 @@ struct Viewer: View {
     var body: some View {
         ZStack {
             // Photos sit on a neutral gray, so that nothing colored touches them.
-            if model.hasFrame || model.reviewed != nil || model.lastFrame != nil { Theme.photoGround } else { Theme.panel }
+            if model.hasFrame || desk.current != nil || model.lastFrame != nil { Theme.photoGround } else { Theme.panel }
             picture
             if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
@@ -44,40 +46,23 @@ struct Viewer: View {
             return true
         } isTargeted: { isDropping = $0 }
         .overlay(alignment: choices.histogramCorner.alignment) {
-            if !settings.isEditingLines, !focus.isOpen, model.reviewed == nil { Readouts(model: model, live: model.live, choices: choices).padding(16) }
+            if !settings.isEditingLines, !focus.isOpen, desk.current == nil { Readouts(model: model, live: model.live, choices: choices).padding(16) }
         }
         .overlay(alignment: .bottom) {
             if settings.isEditingLines, !model.isZoomed {
                 GuideBar(settings: settings).padding(16)
-            } else if focus.isOpen, model.hasFrame, model.reviewed == nil {
+            } else if focus.isOpen, model.hasFrame, desk.current == nil {
                 FocusBar(model: model, focus: focus).padding(16)
             }
         }
         .overlay(alignment: .topTrailing) {
-            if model.isConnected, !settings.isEditingLines, model.reviewed == nil {
+            if model.isConnected, !settings.isEditingLines, desk.current == nil {
                 ToolRail(model: model, settings: settings).padding(16)
-            }
-        }
-        .overlay {
-            if let photo = model.reviewed, let set = model.markSet {
-                MarkOverlay(model: model, marks: model.marks, photo: photo, set: settings.choices.markSets[set])
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let photo = model.reviewed, let place = model.photos.firstIndex(where: { $0.id == photo.id }) {
-                Text("\(photo.name), \(place + 1) of \(model.photos.count)" + (copies.hasBoth(photo) ? ", in 2 places" : ""))
-                    .font(Theme.text(13)).monospacedDigit().lineLimit(1).truncationMode(.middle)
-                    .padding(.horizontal, 14).frame(height: 32)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(16)
-                    // Leaves the corners to the marking buttons.
-                    .padding(.horizontal, model.markSet == nil ? 0 : 190)
-                    .allowsHitTesting(false)
             }
         }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
-                if model.reviewed != nil {
+                if desk.current != nil {
                     Button(action: model.closeReview) {
                         Label("Back to Live View", systemImage: "camera.viewfinder")
                             .font(Theme.text(13, .medium))
@@ -88,14 +73,14 @@ struct Viewer: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if !model.isConnected, model.lastFrame != nil, model.reviewed == nil {
+                if !model.isConnected, model.lastFrame != nil, desk.current == nil {
                     strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
                 } else if model.collecting > 0 {
                     strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
                           "Taken while the cable was out. They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
                 }
                 if model.camera.isRecording { recording }
-                if codes.isOn, model.hasFrame, model.reviewed == nil { codeHint }
+                if codes.isOn, model.hasFrame, desk.current == nil { codeHint }
                 if let problem = model.problem { notice(problem) }
                 if neutral.isPicking || neutral.isWorking { neutralHint }
             }
@@ -179,13 +164,11 @@ struct Viewer: View {
     }
 
     @ViewBuilder private var picture: some View {
-        if model.reviewed != nil {
-            if let image = model.reviewImage {
-                Image(decorative: image, scale: 1).resizable().scaledToFit()
-                    .overlay { if let photo = model.reviewed { ClientPins(notes: client[photo].notes) } }
-            } else {
-                ProgressView()
-            }
+        if desk.current != nil {
+            // Room for the button that leads back.
+            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, topRoom: 54,
+                       note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
+                .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
         } else if model.hasFrame {
             LiveFrame(live: model.live)
                 .overlay { LiveTouch(model: model, focus: model.focus, neutral: model.neutral, showsFrames: choices.showsFocus) }
