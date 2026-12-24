@@ -153,11 +153,13 @@ final class ShootingModel: ObservableObject {
         didSet {
             let count = toCopy.count { $0.isCollected }
             if count != collecting { collecting = count }
-            if toCopy.isEmpty != oldValue.isEmpty { stayAwake() }
+            if hasOwn(toCopy) != hasOwn(oldValue) { stayAwake() }
         }
     }
     private var copier: Task<Void, Never>?
     private var movieCopier: Task<Void, Never>?
+    /// The movies that are not on the Mac yet, with the one on its way.
+    private(set) var moviesToCopy = 0
     /// The movie on its way to the Mac.
     @Published private(set) var moviePart: (name: String, percent: Int)? { didSet { if (moviePart == nil) != (oldValue == nil) { stayAwake() } } }
     @Published var copiesMovies = Storage.defaults.object(forKey: "copiesMovies") as? Bool ?? true {
@@ -414,7 +416,7 @@ final class ShootingModel: ObservableObject {
     private func isOnScreen(_ id: CameraID) -> Bool { shown?.name == id || (session == nil && shown == nil) }
 
     /// The first camera comes on screen, and others beside it.
-    private func found(_ id: CameraID, _ driver: CameraDriver) {
+    func found(_ id: CameraID, _ driver: CameraDriver) {
         // While the camera on screen is away, another one takes its place, as after a change of the body.
         guard session != nil, shown?.name != id else { return connect(id, driver) }
         sideFaults[id] = nil
@@ -426,16 +428,10 @@ final class ShootingModel: ObservableObject {
         side.place = { [weak self] object, side in
             self?.shoots.place(for: object.fileName, camera: side.name) ?? Place(folder: Storage.photos, fileName: object.fileName, shoot: nil)
         }
-        side.onPhoto = { [weak self] side, object, place in try await self?.copy(object, to: place, from: side) }
+        side.onPhoto = { [weak self] side, photo in try await self?.copy(photo, from: side) }
+        side.onReady = { [weak self] side in self?.bringBack(to: side) }
         side.copiesOnlyJPEG = { [weak self] in self?.copiesOnlyJPEG ?? false }
-        side.onMovie = { [weak self] side, movie in
-            guard self?.copiesMovies == true else {
-                self?.log.add(.event, "\(movie.fileName) stays on the memory card of \(side.name)")
-                return
-            }
-            // The log gets every notice too.
-            self?.report("\(movie.fileName) stays on the memory card of \(side.name). Movies are copied from the camera on screen, or with Import from Camera.")
-        }
+        side.onMovie = { [weak self] side, movie in self?.copy(movie: movie, from: side.session, of: side.name) }
         side.onStay = { [weak self] raw in
             self?.importer.staysOnCard(raw)
             self?.log.add(.event, "\(raw.fileName) stays on the memory card, because its JPEG is saved")
@@ -444,12 +440,28 @@ final class ShootingModel: ObservableObject {
             guard let self else { return }
             others.removeAll { $0 === side }
             if side.camera.photosLeft != nil { problem = "\(side.name) is not connected any more. Photos that were not copied are on its card. \(error.localizedDescription)" }
-            Task { await side.pause(isLost: true) }
+            Task { self.keep(await side.pause(isLost: true), of: side) }
             if side.driver.isDemo { return }
             reopen(side: side.id, after: error)
         }
         others.append(side)
         side.start()
+    }
+
+    /// Photos of a camera that is away wait until it is back, on screen or beside it.
+    private func keep(_ photos: [SideCamera.Waiting], of side: SideCamera) {
+        guard !photos.isEmpty else { return }
+        toCopy += photos.map { WaitingPhoto(object: $0.object, place: $0.place, camera: side.name, isFromLostConnection: true) }
+        // It can be back already.
+        if let again = others.first(where: { $0.name == side.name && $0.isReady }) { bringBack(to: again) }
+        if let session, isConnected { copyWaiting(from: session) }
+    }
+
+    private func bringBack(to side: SideCamera) {
+        let photos = toCopy.filter { $0.camera == side.name }
+        guard !photos.isEmpty else { return }
+        toCopy.removeAll { $0.camera == side.name }
+        side.take(photos.map { ($0.object, $0.place) })
     }
 
     private func reopen(side id: CameraID, after error: any Error) {
@@ -460,17 +472,22 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    private func copy(_ object: CameraObject, to place: Place, from side: SideCamera) async throws {
+    private func copy(_ waiting: SideCamera.Waiting, from side: SideCamera) async throws {
+        let object = waiting.object, place = waiting.place
         for attempt in 1... {
             do {
+                if waiting.isReturning, try await !side.session.stillHas(object) { throw UnknownPhoto() }
                 let url = try await PhotoStore.save(object, from: side.session, in: place.folder) { [shoots, name = side.name] in await shoots.fileName(for: place, at: $0, camera: name) }
                 describe(url, in: place.shoot)
                 try? await side.session.confirmStored(object)
                 await finish(object, savedAs: url, in: place, from: side.name)
                 return
             } catch {
-                if CameraError.isLinkLost(error) || attempt == 3 {
-                    problem = "\(object.fileName) of \(side.name) was not copied. It is still on the memory card. \(error.localizedDescription)"
+                // It waits for the camera to come back.
+                if CameraError.isLinkLost(error) { throw error }
+                if error is UnknownPhoto || attempt == 3 {
+                    let card = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
+                    problem = "\(object.fileName) of \(side.name) was not copied. \(card) \(error.localizedDescription)"
                     throw error
                 }
                 try? await Task.sleep(for: .milliseconds(300))
@@ -489,7 +506,7 @@ final class ShootingModel: ObservableObject {
     }
 
     var canSwitchCamera: Bool {
-        !isSwitchingCamera && !series.isRunning && !isShooting && !camera.isRecording && !isSwitchingMovie && moviePart == nil && (session == nil || isConnected)
+        !isSwitchingCamera && !series.isRunning && !isShooting && !camera.isRecording && !isSwitchingMovie && (session == nil || isConnected)
     }
 
     /// Goes round the cameras that are ready.
@@ -503,7 +520,7 @@ final class ShootingModel: ObservableObject {
         isSwitchingCamera = true
         Task {
             defer { isSwitchingCamera = false }
-            await side.pause()
+            keep(await side.pause(), of: side)
             // The loops end first, so that no photo comes in between. The photos that they found are copied.
             let loops = work
             loops.forEach { $0.cancel() }
@@ -686,7 +703,7 @@ final class ShootingModel: ObservableObject {
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
         for object in objects { log.add(.photo, "The camera announced \(object.fileName), \(object.size / 1_000_000) MB") }
-        for movie in objects where movie.isMovie { copy(movie: movie, from: session) }
+        for movie in objects where movie.isMovie { copy(movie: movie, from: session, of: cameraName) }
         let objects = objects.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
         for object in objects { coming.arrived(object.fileName) }
@@ -700,20 +717,21 @@ final class ShootingModel: ObservableObject {
     }
 
     /// Movies are large, so they wait whenever a photo has to be copied. They stay on the card in any case.
-    private func copy(movie: CameraObject, from session: any RemoteCamera) {
+    private func copy(movie: CameraObject, from session: any RemoteCamera, of camera: String?) {
         guard copiesMovies else {
-            log.add(.event, "\(movie.fileName) stays on the memory card")
+            log.add(.event, "\(movie.fileName) stays on the memory card of \(camera ?? "the camera")")
             return
         }
-        let place = shoots.place(for: movie.fileName, camera: cameraName)
-        let taken = CameraClock.now, camera = cameraName
+        let place = shoots.place(for: movie.fileName, camera: camera)
+        let taken = CameraClock.now
         let previous = movieCopier
+        moviesToCopy += 1
         movieCopier = Task { [self] in
             await previous?.value
-            guard self.session === session else { return }
-            moviePart = (movie.fileName, 0)
-            defer { moviePart = nil }
+            defer { (moviePart, moviesToCopy) = (nil, moviesToCopy - 1) }
             do {
+                try await waitForPhotos(session)
+                moviePart = (movie.fileName, 0)
                 // A movie past 4 GB has more bytes than the camera can say here, and half a movie must not pass for a whole one.
                 guard movie.size < Int(UInt32.max), try await session.stillHas(movie) else { throw CameraError.tooLarge }
                 let count = Count()
@@ -733,18 +751,34 @@ final class ShootingModel: ObservableObject {
 
     /// Lets waiting photos go first.
     private func movieTurn(_ part: Int, of movie: CameraObject, over session: any RemoteCamera) async throws {
-        while isCopying, self.session === session { try await Task.sleep(for: .milliseconds(50)) }
-        guard self.session === session else { throw CameraError.disconnected }
+        try await waitForPhotos(session)
         // Each part is a megabyte. The screen needs to know only of whole percents.
         let percent = min(100, part * 104_857_600 / max(movie.size, 1))
         if moviePart?.percent != percent { moviePart = (movie.fileName, percent) }
     }
 
+    /// Waits until no camera has a photo to copy.
+    private func waitForPhotos(_ session: any RemoteCamera) async throws {
+        // While another camera comes on screen, neither of the two is anywhere for a moment.
+        while isSwitchingCamera || (isInUse(session) && (isCopying || others.contains { !$0.waiting.isEmpty })) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard isInUse(session) else { throw CameraError.disconnected }
+    }
+
+    /// Whether the connection is that of the camera on screen or of one beside it.
+    private func isInUse(_ session: any RemoteCamera) -> Bool {
+        self.session === session || others.contains { $0.session === session }
+    }
+
+    private func hasOwn(_ photos: [WaitingPhoto]) -> Bool { photos.contains { $0.camera == cameraName } }
+
     /// Photos taken with the camera's own button while the cable was out follow in the order they were taken.
     private func collectMissed(from card: [CardFile]) {
         guard let since = lostAt, let session, lost?.camera == cameraName else { return }
         lostAt = nil
-        let waiting = Set((toCopy + rawHold.items).map(\.object.fileName))
+        // Another camera can have photos of the same names.
+        let waiting = Set((toCopy + rawHold.items).filter { $0.camera == cameraName }.map(\.object.fileName))
         let missed = MissedPhotos.find(on: card, shot: shotNames, lostAt: since) { waiting.contains($0.name) || importer.isKnown($0) }
         guard !missed.isEmpty else { return }
         // After a long break they may belong to another shoot, and that is for the photographer to say.
@@ -1459,7 +1493,7 @@ final class ShootingModel: ObservableObject {
     // MARK: Staying ready
 
     private func stayAwake() {
-        let isWorking = series.isRunning || recordingSince != nil || recorder.since != nil || moviePart != nil || (isConnected && !toCopy.isEmpty)
+        let isWorking = series.isRunning || recordingSince != nil || recorder.since != nil || moviePart != nil || (isConnected && hasOwn(toCopy))
         awake.keep(for: isWorking ? .work : isConnected ? .connection : .nothing)
         if isConnected, !series.isRunning { awake.used() }
     }
@@ -1581,12 +1615,12 @@ final class ShootingModel: ObservableObject {
 
     private static let unplugged = "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later."
 
-    private func disconnected(_ id: CameraID) {
+    func disconnected(_ id: CameraID) {
         if let side = others.first(where: { $0.id == id }) {
             others.removeAll { $0 === side }
             let left = side.photosWaiting
-            problem = "\(side.name) was unplugged." + (left == 0 ? "" : left == 1 ? " 1 of its photos is only on its card." : " \(left) of its photos are only on its card.")
-            Task { await side.pause(isLost: true) }
+            problem = "\(side.name) was unplugged." + (left == 0 ? "" : left == 1 ? " 1 photo is copied when it is back." : " \(left) photos are copied when it is back.")
+            Task { keep(await side.pause(isLost: true), of: side) }
             return
         }
         guard isOnScreen(id) else { return }
@@ -1702,6 +1736,10 @@ final class ShootingModel: ObservableObject {
         return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                          space: color, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
     }
+}
+
+private struct UnknownPhoto: LocalizedError {
+    var errorDescription: String? { "The camera did not recognize it after reconnecting." }
 }
 
 /// Counts the parts of a movie, which come one after the other.

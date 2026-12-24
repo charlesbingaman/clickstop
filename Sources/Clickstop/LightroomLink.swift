@@ -13,9 +13,9 @@ final class LightroomLink: ObservableObject {
     }
 
     private static let lightroomID = "com.adobe.LightroomClassicCC7"
-    private static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    private nonisolated static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     /// Lightroom Classic looks here for plug-ins when it opens.
-    private static let modules = support.appendingPathComponent("Adobe/Lightroom/Modules", isDirectory: true)
+    private nonisolated static let modules = support.appendingPathComponent("Adobe/Lightroom/Modules", isDirectory: true)
     private static let plugin = modules.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
     /// From when the app was called Detent, and OpenTether before that.
     private static func olderPlugins(in modules: URL = LightroomLink.modules) -> [URL] {

@@ -13,13 +13,22 @@ final class SideCamera: ObservableObject, Identifiable {
     @Published private(set) var camera = CameraStatus()
     @Published private(set) var isReady: Bool
     /// Photos that are not on the Mac yet.
-    @Published private(set) var waiting: [(object: CameraObject, place: Place, since: ContinuousClock.Instant)] = []
+    @Published private(set) var waiting: [Waiting] = []
+
+    struct Waiting {
+        let object: CameraObject
+        let place: Place
+        let since = ContinuousClock.now
+        /// The connection was lost in between. The camera's name for the photo may have changed since, so it is checked first.
+        var isReturning = false
+    }
 
     /// Copies a photo, and says whether that worked.
-    var onPhoto: ((SideCamera, CameraObject, Place) async throws -> Void)?
+    var onPhoto: ((SideCamera, Waiting) async throws -> Void)?
+    /// The camera can be used from now on.
+    var onReady: ((SideCamera) -> Void)?
     var place: ((CameraObject, SideCamera) -> Place)?
     var onLost: ((SideCamera, any Error) -> Void)?
-    /// Movies are copied only from the camera on screen.
     var onMovie: ((SideCamera, CameraObject) -> Void)?
     var copiesOnlyJPEG: (() -> Bool)?
     /// A RAW stays on the card, because its JPEG is on the Mac.
@@ -29,6 +38,7 @@ final class SideCamera: ObservableObject, Identifiable {
     /// Goes with the camera when it comes on screen.
     private(set) var coming: ComingPhotos
     private var isShooting = false
+    private var isLinkLost = false
     private var watcher: Task<Void, Never>?
     private var copier: Task<Void, Never>?
 
@@ -45,13 +55,21 @@ final class SideCamera: ObservableObject, Identifiable {
 
     /// Ends the work here once all photos are copied, but not the connection.
     /// - Parameter isLost: whether the connection is gone, and nothing more can be copied.
-    func pause(isLost: Bool = false) async {
+    /// - Returns: the photos that could not be copied, because the connection is gone.
+    @discardableResult func pause(isLost: Bool = false) async -> [Waiting] {
         watcher?.cancel()
         await watcher?.value
-        if isLost { waiting = [] }
-        while !waiting.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+        if isLost { isLinkLost = true }
+        while !waiting.isEmpty, !isLinkLost { try? await Task.sleep(for: .milliseconds(50)) }
         copier?.cancel()
         await copier?.value
+        defer { waiting = [] }
+        return waiting
+    }
+
+    /// Photos that waited while the camera was away.
+    func take(_ photos: [(object: CameraObject, place: Place)]) {
+        waiting += photos.map { Waiting(object: $0.object, place: $0.place, isReturning: true) }
     }
 
     /// The button is pressed at the same time on every camera, as far as USB allows.
@@ -81,6 +99,7 @@ final class SideCamera: ObservableObject, Identifiable {
         do {
             if !isReady { try await session.open() }
             isReady = true
+            onReady?(self)
         } catch {
             if !Task.isCancelled { onLost?(self, error) }
             return
@@ -96,7 +115,7 @@ final class SideCamera: ObservableObject, Identifiable {
                         continue
                     }
                     coming.arrived(object.fileName)
-                    if let place = place?(object, self) { waiting.append((object, place, .now)) }
+                    if let place = place?(object, self) { waiting.append(Waiting(object: object, place: place)) }
                 }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
@@ -120,10 +139,12 @@ final class SideCamera: ObservableObject, Identifiable {
                 continue
             }
             do {
-                try await onPhoto?(self, next.object, next.place)
+                try await onPhoto?(self, next)
                 if !Self.isRaw(next.object) { saved = saved.suffix(4) + [Self.photo(next.object)] }
             } catch {
-                if CameraError.isLinkLost(error) { waiting = []; return }
+                // What is left waits for the camera to come back.
+                if CameraError.isLinkLost(error) { isLinkLost = true }
+                if isLinkLost { return }
             }
             waiting.removeAll { $0.object.fileName == next.object.fileName && $0.since == next.since }
         }
@@ -134,7 +155,7 @@ final class SideCamera: ObservableObject, Identifiable {
     private static func photo(_ object: CameraObject) -> String { (object.fileName as NSString).deletingPathExtension }
 
     /// The next file to copy. If only JPEGs are wanted, a RAW waits for its JPEG, and is copied if none comes.
-    private func next() -> (object: CameraObject, place: Place, since: ContinuousClock.Instant)? {
+    private func next() -> Waiting? {
         guard copiesOnlyJPEG?() == true else { return waiting.first }
         // A file that is only in the camera's memory would be lost.
         let raws = waiting.map(\.object).filter { Self.isRaw($0) && !$0.isHeldForHost }
