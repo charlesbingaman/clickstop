@@ -1,4 +1,5 @@
 import AppKit
+import Automation
 import SwiftUI
 
 @main
@@ -20,7 +21,7 @@ struct ClickstopApp: App {
         .commands { AppMenus(model: delegate.model, settings: delegate.settings) }
 
         Settings {
-            SettingsView(model: delegate.model, settings: delegate.settings)
+            SettingsView(model: delegate.model, settings: delegate.settings, events: delegate.automation.events)
         }
 
         Window("Client Display", id: "client") {
@@ -66,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = ScreenSettings()
     let model = ShootingModel()
     let input = InputMonitor()
+    /// What Apple's Shortcuts and AppleScript talk to.
+    private(set) lazy var automation = AutomationDesk(model, settings, input)
     private var isEnding = false
 
     /// Before there is a window, so that none opens in the wrong appearance.
@@ -76,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         input.settings = settings
         model.start()
+        Scripted.app = automation
         settings.help.begin(model, settings, input)
     }
 

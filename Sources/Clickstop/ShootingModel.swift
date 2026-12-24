@@ -160,6 +160,8 @@ final class ShootingModel: ObservableObject {
     private var copier: Task<Void, Never>?
     private var movieCopier: Task<Void, Never>?
     private var shower: Task<Void, Never>?
+    /// Photos that are safe on the Mac and not on screen yet.
+    private var toShow = 0
     /// The movies that are not on the Mac yet, with the one on its way.
     private(set) var moviesToCopy = 0
     /// The movie on its way to the Mac.
@@ -234,6 +236,9 @@ final class ShootingModel: ObservableObject {
     private var hasWarnedOfBattery = false
 
     var isConnected: Bool { cameraName != nil }
+    var isConnecting: Bool { session != nil && !isConnected }
+    /// Told about each file that has arrived, and whether it completes its photo. A RAW and its JPEG come one after the other.
+    var onPhoto: ((PhotoRecord, _ isWhole: Bool) -> Void)?
     /// Whether the connected model was never tried with this app.
     @Published private(set) var isUntried = false
     /// The camera, for the parts of the app that talk to it themselves.
@@ -510,11 +515,16 @@ final class ShootingModel: ObservableObject {
         importer.remember(object, copy: url)
         send(url, to: place.shoot)
         copies.add(url, of: place.shoot)
+        // Now, because more photos can arrive while this one waits to be shown.
+        let pair = WaitingPhoto(object: object, place: place, camera: camera).pair
+        let isWhole = !toCopy.contains { $0.pair == pair }
         // Read and drawn while the next photo is on its way, and still one after the other.
         let previous = shower
+        toShow += 1
         shower = Task {
             await previous?.value
-            await show(url, in: place, from: camera)
+            await show(url, in: place, from: camera, isWhole: isWhole)
+            toShow -= 1
         }
     }
 
@@ -936,7 +946,7 @@ final class ShootingModel: ObservableObject {
     /// When the last photo came. Heavy work waits a while after it.
     private var lastArrival = ContinuousClock.now - .seconds(60)
 
-    private func show(_ url: URL, in place: Place, from camera: String?) async {
+    private func show(_ url: URL, in place: Place, from camera: String?, isWhole: Bool) async {
         lastArrival = .now
         // A RAW and its JPEG can be in different folders, but belong to one set.
         let id = ShootFiles.setFolder(of: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent)
@@ -944,6 +954,7 @@ final class ShootingModel: ObservableObject {
         let record = await Self.record(of: url, id: id, beside: known)
         desk.add(CullItem(record), at: 0)
         library.arrived(record)
+        onPhoto?(record, isWhole)
         if known == nil, camera == cameraName, let facts = record.facts {
             rotation.photo(orientation: facts.orientation)
             photoTurns = photoTurns.suffix(7) + ["\(facts.orientation) at \(turn.rawValue)"]
@@ -1129,7 +1140,7 @@ final class ShootingModel: ObservableObject {
         if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
     }
 
-    private func startSeries(autofocus: Bool?) {
+    func startSeries(autofocus: Bool?) {
         guard let session, isConnected, !isShooting, !focus.isMoving else { return }
         if let reason = series.plan.problem(on: camera) {
             problem = "The series did not start. \(reason)"
@@ -1213,8 +1224,10 @@ final class ShootingModel: ObservableObject {
     func report(_ problem: String) { self.problem = problem }
 
     /// - Parameter autofocus: nil follows the user's choice.
-    func takePhoto(autofocus: Bool? = nil) {
-        guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie, !isQuitting else { return }
+    /// - Returns: what will have gone wrong once the camera has taken the photo. Nil if it cannot take one now.
+    @discardableResult
+    func takePhoto(autofocus: Bool? = nil) -> Task<(any Error)?, Never>? {
+        guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie, !isQuitting else { return nil }
         isShooting = true
         coming.pressed(on: camera)
         awake.used()
@@ -1232,12 +1245,14 @@ final class ShootingModel: ObservableObject {
                 }
             }
         }
-        Task {
+        return Task {
+            var fault: (any Error)?
             do {
                 try await session.takePhoto(autofocus: autofocus ?? usesAutofocus)
                 coming.released(on: camera)
                 timings.add(.shutter, since: began)
             } catch {
+                fault = error
                 coming.failed()
                 shutterTimes.removeAll()
                 problem = "No photo was taken. \(error.localizedDescription)"
@@ -1245,6 +1260,7 @@ final class ShootingModel: ObservableObject {
             }
             notes = await session.notes
             isShooting = false
+            return fault
         }
     }
 
@@ -1566,10 +1582,10 @@ final class ShootingModel: ObservableObject {
 
     // MARK: Ending
 
-    private var hasPhotosOnTheWay: Bool {
+    var hasPhotosOnTheWay: Bool {
         // Right after connecting, the photos that waited are not being copied yet.
         let isWaiting = isConnected && (toCopy + rawHold.items).contains { $0.camera == cameraName }
-        return isShooting || series.isRunning || isCopying || isWaiting || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
+        return isShooting || series.isRunning || isCopying || toShow > 0 || isWaiting || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
     }
 
     /// Every photo that is announced and not on the Mac, whichever camera took it.

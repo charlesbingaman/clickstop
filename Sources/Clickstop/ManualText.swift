@@ -196,6 +196,18 @@ private struct BlockView: View {
                 KeyTable(commands: commands)
                 Button("Change Shortcuts\u{2026}", action: changeKeys).buttonStyle(.link).font(.callout)
             }
+        case .script(let script):
+            VStack(alignment: .trailing, spacing: 8) {
+                Text(script).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                    .padding(.horizontal, 12).padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(script, forType: .string)
+                }
+                .buttonStyle(.link).font(.callout).accessibilityLabel("Copy the script")
+            }
         }
     }
 

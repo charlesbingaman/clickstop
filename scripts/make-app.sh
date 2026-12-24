@@ -29,6 +29,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
+    <!-- The words for AppleScript are in Resources/Clickstop.sdef. -->
+    <key>NSAppleScriptEnabled</key><true/>
+    <key>OSAScriptingDefinition</key><string>Clickstop.sdef</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Clickstop listens for spoken commands such as “Camera, next set” while voice control is on. The sound stays on this Mac and is not kept.</string>
@@ -37,5 +40,6 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 cp -R Lightroom/Clickstop.lrplugin "$app/Contents/Resources/"
-codesign --force --sign - "$app"
+# Without a certificate from Apple, macOS 27 lists the actions for Shortcuts but does not run them.
+codesign --force --sign "${CLICKSTOP_SIGNATURE:--}" "$app"
 echo "Built $app"
