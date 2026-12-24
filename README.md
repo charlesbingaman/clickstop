@@ -136,12 +136,28 @@ blurred, a color, or a picture. It is meant for agreeing on a direction, and is 
 in the shoot.
 
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
-the live view. H shows the histogram for brightness and each color, and the color under the pointer in RGB, HSB
+the live view. H shows the histogram (see below), and the color under the pointer in RGB, HSB
 and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
 they start. Shift-G lays the grid lines and the crop of the live view over the photo, and I shows what the camera
 wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
 RAW, and say so: the RAW often holds more. Nothing is measured while they are off. While shooting, the histogram and
 the notes stand in place of the dials for as long as a photo is open. The cross closes them, and H or I brings them back.
+
+**Light and color in five views**, in the live view and beside photos. Shift-H, a swipe or scrolling over the chart
+goes to the next one:
+
+- *Histogram*, of all colors and brightness together, of brightness, or of each color on its own. The scale is in stops from middle gray.
+- *Waveform*: how bright it is at each place from left to right, for an even background or a falloff.
+- *RGB Parade*: the same for each color. On something gray, all three reach the same height.
+- *Vectorscope*: hue and saturation, with the line that skin of every tone lies near, and a zoom for quiet colors.
+- *Zones*: how much of the picture is in each of eleven steps from black to white. Click a zone to mark it in the picture.
+
+Beside them are the middle and the contrast in stops, how much of each color is blown, and where the grays lean to.
+Up to four measuring points stay in place from the live view to the photos and show the difference between them in
+stops. The measurement can be limited to the center, the crop or the focus point. In the live view the panel is small
+until you click it, and can be dragged to another corner. The live view and the JPEG inside a RAW are what is
+measured, not the RAW itself, and the live view has no flash light in it. Stops are worked out from the finished
+picture, so the camera's picture style is part of them.
 
 Command-L and Command-R turn a photo on this Mac's screens, and "Open With" hands it to another app. Turning never
 changes the file, so copies and the client's web page show it as it was taken.
@@ -242,6 +258,7 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 | Z, G, O, V, Y, U | Zoom, grid lines, picture overlay, mirror, focus areas, focusing before each shot |
 | F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
 | L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
+| Shift-H | Next view of the histogram: waveform, RGB parade, vectorscope, zones |
 | R, B, then 1 to 4 | Mark photos with the first or second set of zones. Everything about them can be changed under Photo > Edit Marking Buttons |
 | Cmd-1, Cmd-2 | Shoot, or library |
 | N, Cmd-N, Shift-Cmd-N | Change the set, new shoot, new set |
@@ -265,6 +282,7 @@ While a photo is on screen, in the library or beside the live view:
 | C, Tab | Compare side by side, go round them |
 | D, Shift-D | Draw on the photo, with Shift held for straight arrows and round circles; show or hide drawings |
 | H, E, J, Y, I | Histogram with the color under the pointer, blown highlights, blocked shadows, focus points, photo info |
+| Shift-H | Next view of the histogram, as in the live view |
 | Shift-G | The live view's grid lines on the photo (beside the live view G does the same) |
 | Cmd-L, Cmd-R | Turn the photo on screen; the file stays as it is |
 | N, F, G (library) | Next unrated photo, close-ups of faces, back to all photos |
@@ -278,7 +296,7 @@ panels to resize them, and double-click a bar to reset it.
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
 - `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
 - `Sources/ClientPage`: the page for the client's phone or tablet. Builds on Linux too.
-- `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
+- `Sources/LiveTools`: false color, peaking, the histogram's views and the other live view assistants. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
