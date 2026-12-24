@@ -18,16 +18,16 @@ jobs:
         run: |
           mkdir shots
           defaults write app.opentether.tryout wirelessCameras -data 5b7b226964223a22303132333435363738393031222c226e616d65223a2243616e6f6e20454f53205235222c22686f7374223a223132372e302e302e31227d5d
+          defaults write com.apple.dock autohide -bool true; killall Dock
           open -n dist/Clickstop.app --args --demo --demo-wifi --demo-faults
           shot() { screencapture -x -t jpg "shots/app-$1.jpg"; }
-          sleep 5; shot 1-asking
-          sleep 9; shot 2-connected
-          osascript -e 'tell application "System Events" to tell process "Clickstop" to click menu item "Take Photo" of menu 1 of menu bar item "Camera" of menu bar 1' || true
-          osascript -e 'tell application "System Events" to tell process "Clickstop" to click menu item "Connect over Wi-Fi…" of menu 1 of menu bar item "Camera" of menu bar 1' || true
-          sleep 3; shot 3-window
-          osascript -e 'tell application "System Events" to tell process "Clickstop" to click button 1 of window "Connect over Wi-Fi"' || true
-          sleep 1; shot 4-photo
-          for n in 1 2 3 4 5 6 7 8 9; do sleep 3; shot "5-away-$n"; done
+          menu() { osascript -e "tell application \"System Events\" to tell process \"Clickstop\" to click menu item \"$2\" of menu 1 of menu bar item \"$1\" of menu bar 1" || true; }
+          sleep 3; osascript -e 'tell application "System Events" to key code 53'
+          sleep 2; shot 1-asking
+          sleep 6; shot 2-connected
+          menu Camera "Take Photo"
+          sleep 2; shot 3-photo
+          for n in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 2; shot "4-away-$n"; done
           ps -axo rss,pcpu,args | grep "[C]lickstop.app/Contents" | tee shots/ps.txt
           pkill -f "dist/Clickstop.app" || true
       - name: Each state of the window
