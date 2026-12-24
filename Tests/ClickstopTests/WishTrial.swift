@@ -9,22 +9,22 @@ import Testing
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["TRY_WISHES"] != nil)) struct WishTrial {
     /// Each choice in plain words, and other ways to say it for the comparison by meaning.
     static let wishes: [(name: String, says: [String])] = [
-        ("brighter picture", ["the picture is too dark", "I need more light in the photo", "I can't see detail in the shadows", "it looks gloomy"]),
-        ("darker picture", ["the picture is too bright", "the highlights are blown out", "the whites are burning out"]),
-        ("blurrier background", ["blur the background", "only the front should be sharp", "separate the person from the background"]),
-        ("more of the scene sharp", ["everything should be in focus", "the back is out of focus"]),
-        ("freeze movement", ["freeze the splash", "the drops should be frozen in the air"]),
-        ("show movement as blur", ["the water should look silky", "I want to see motion blur"]),
-        ("less grain", ["there is too much noise", "the photo is grainy"]),
+        ("brighter picture", ["the picture is too dark", "I need more light in the photo", "the shadows are black"]),
+        ("darker picture", ["the picture is too bright", "the white shirt has no texture left"]),
+        ("blurrier background", ["blur the background", "I do not want to see the wall behind"]),
+        ("more of the scene sharp", ["everything should be in focus"]),
+        ("freeze movement", ["freeze the splash", "stop the dancer in the jump"]),
+        ("show movement as blur", ["I want to see motion blur"]),
+        ("less grain", ["the photo is noisy"]),
         ("warmer colors", ["the photo looks cold and blue", "make it feel cozy"]), ("cooler colors", ["the photo looks too orange", "the skin is too yellow"]),
-        ("white balance for daylight", ["we are outside in the sun"]), ("white balance for shade", ["we moved into the shade"]), ("white balance for clouds", ["it is overcast now"]), ("white balance for tungsten lamps", ["we turned on the tungsten lamps"]), ("white balance for flash", ["we are using the strobes now"]),
-        ("take a photo", ["get this moment", "press the shutter"]), ("focus again", ["it is not sharp, focus once more"]),
-        ("photographer controls everything by hand", ["let me control everything myself"]), ("photographer sets the aperture, camera the rest", ["I set the aperture and you do the rest"]), ("photographer sets the shutter speed, camera the rest", ["I set the shutter speed and you do the rest"]), ("camera decides all settings", ["you decide on the settings"]),
-        ("compare photos side by side", ["which of these two is better", "put them up together"]), ("zoom into the photo", ["can I see the label up close"]), ("show the whole photo", ["show all of it again"]),
-        ("next photo", ["show me the one after that"]), ("previous photo", ["show me the one before that"]), ("newest photo", ["what did we just shoot"]), ("live view", ["I want to see what the camera sees"]),
-        ("mark the photo as good", ["that's a good one, save it"]), ("mark the photo as bad", ["her eyes are closed, get rid of this one", "that one's no good"]),
-        ("look for dust and hair in the photo", ["did we get any lint on the jacket"]), ("start the next set", ["we're done with this plate, on to dessert"]), ("make this photo the reference", ["everything should match this photo"]),
-        ("undo", ["oops, that was wrong"]), ("start recording a movie", ["start rolling"]), ("stop recording", ["that's enough video"]),
+        ("white balance for daylight", ["we are outside in the sun"]), ("white balance for shade", ["the sun is behind the house"]), ("white balance for clouds", ["it is overcast now"]), ("white balance for tungsten lamps", ["the light bulbs are the only light now"]), ("white balance for flash", ["the studio lights fire now"]),
+        ("take a photo", ["press the shutter", "now, that is the picture"]), ("focus again", ["it is not sharp, focus once more"]),
+        ("photographer controls everything by hand", ["full control for me, please"]), ("photographer sets the aperture, camera the rest", ["the aperture is mine, the rest is yours"]), ("photographer sets the shutter speed, camera the rest", ["the shutter speed is mine, the rest is yours"]), ("camera decides all settings", ["pick whatever settings you like"]),
+        ("compare photos side by side", ["I cannot choose between these two"]), ("zoom into the photo", ["I want to check the details"]), ("show the whole photo", ["show all of it again"]),
+        ("next photo", ["show me the one after that"]), ("previous photo", ["go one back"]), ("newest photo", ["what did we just shoot"]), ("live view", ["back to the picture that moves"]),
+        ("mark the photo as good", ["we should keep this"]), ("mark the photo as bad", ["this one is useless, she blinked"]),
+        ("look for dust and hair in the photo", ["is there something on the lens or the plate"]), ("start the next set", ["bring the next product, this one is done"]), ("make this photo the reference", ["this is the look I want for all of them"]),
+        ("undo", ["I did not mean to do that"]), ("start recording a movie", ["film this"]), ("stop recording", ["the clip is long enough"]),
     ]
     static let nothing = "nothing for the camera"
 
