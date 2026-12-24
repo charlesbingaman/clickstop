@@ -59,7 +59,13 @@ final class SideCamera: ObservableObject, Identifiable {
     @discardableResult func pause(isLost: Bool = false) async -> [Waiting] {
         watcher?.cancel()
         await watcher?.value
-        if isLost { isLinkLost = true }
+        if isLost {
+            isLinkLost = true
+            // Announced in the last moment, and not taken over yet.
+            for object in await session.takePendingObjects() where !object.isMovie {
+                if let place = place?(object, self) { waiting.append(Waiting(object: object, place: place, isReturning: true)) }
+            }
+        }
         while !waiting.isEmpty, !isLinkLost { try? await Task.sleep(for: .milliseconds(50)) }
         copier?.cancel()
         await copier?.value
