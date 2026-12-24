@@ -33,6 +33,14 @@ enum CanonValue {
         }
     }
 
+    /// The code that leaves a setting to the camera on Fv. No list of Canon's names it for the shutter speed, so a
+    /// single code without a name among the offered ones is taken for it.
+    static func autoCode(of property: CanonProperty, offered: [UInt32]) -> UInt32 {
+        if let known = offered.first(where: { value($0, of: property).isAuto }) { return known }
+        let nameless = offered.filter { !isNamed($0, of: property) }
+        return nameless.count == 1 ? nameless[0] : 0
+    }
+
     /// Whether a value has a name here. One without shows its number, such as "Type 2".
     static func isNamed(_ code: UInt32, of property: CanonProperty) -> Bool {
         if property == .quality { return !ImageQuality(code: code).name.contains("Size ") }

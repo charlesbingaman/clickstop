@@ -160,6 +160,7 @@ struct ExposureDial: View {
                 Divider()
                 Button("Type a Value…") { typing = setting }
             }
+            if hasAuto, isAutomatic { Button("Lock This Value") { model.lock(setting) } }
             if CameraStatus.exposure.contains(where: model.camera.canBeAuto) { Button("Set All to Auto", action: model.resetExposure) }
         }
         .accessibilityElement(children: .ignore)
@@ -168,7 +169,7 @@ struct ExposureDial: View {
         .accessibilityAdjustableAction { direction in
             model.step(setting, by: direction == .increment ? 1 : -1)
         }
-        .accessibilityActions { if hasAuto { Button(isAutomatic ? "Lock" : "Set to Auto") { model.toggleAuto(setting) } } }
+        .accessibilityActions { if hasAuto { Button(isAutomatic ? "Lock" : "Set to Auto") { if isAutomatic { model.lock(setting) } else { model.reset(setting) } } } }
     }
 
     private var label: some View {
@@ -188,7 +189,8 @@ struct ExposureDial: View {
         HStack(spacing: 7) {
             Text(name).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft).lineLimit(1).allowsHitTesting(false)
             if hasAuto {
-                Button { model.toggleAuto(setting) } label: {
+                // Only ever to Auto, as the trash button on the camera. Turning the dial is what locks a value.
+                Button { model.reset(setting) } label: {
                     Text("Auto").font(Theme.text(11, .semibold))
                         .foregroundStyle(isAutomatic ? Theme.onAccent : Theme.soft)
                         .fixedSize()
@@ -200,7 +202,7 @@ struct ExposureDial: View {
                         .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
-                .help(isAutomatic ? "Lock the value the camera has chosen" : "Let the camera choose (Delete)")
+                .help(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : "Let the camera choose again (Delete)")
             }
             if showsKey, let key = setting.key { KeyCap(key: key).allowsHitTesting(false) }
         }
