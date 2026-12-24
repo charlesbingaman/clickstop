@@ -1,0 +1,15 @@
+[22/26] Compiling Manual Checking.swift
+[23/27] Compiling Cameras AutomaticExposure.swift
+[24/28] Compiling Library ByteSource.swift
+[25/29] Compiling Automation Actions.swift
+[26/30] Compiling Ingest CardShoot.swift
+[27/30] Compiling CanonPTP CameraSession.swift
+[28/31] Compiling Wireless NetworkChannel.swift
+[29/32] Compiling CameraSimulator SimulatedCamera.swift
+[30/32] Compiling Assist CameraMove.swift
+[31/33] Compiling Clickstop ActivityLog.swift
+[31/33] Write Objects.LinkFileList
+[32/33] Linking Clickstop
+Build of product 'Clickstop' complete! (273.12s)
+dist/Clickstop.app: replacing existing signature
+Built dist/Clickstop.app
