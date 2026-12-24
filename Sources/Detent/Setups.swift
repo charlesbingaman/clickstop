@@ -15,6 +15,8 @@ struct Setup: Codable, Equatable, Identifiable {
     }
 
     struct Files: Codable, Equatable {
+        /// Only for versions of the app from when names could be put together. They cannot read a setup without it.
+        var nameParts: [String]? = Shoot.oldNameParts
         var separatesRaw: Bool
         var sendsToLightroom: Bool
         var notes: PhotoNotes?
@@ -163,7 +165,7 @@ struct SetupNaming: ViewModifier {
             }
             Button("Cancel", role: .cancel) { name = "" }
         } message: {
-            Text("Keeps the camera settings, overlays, layout, series and file names. Choose what it brings back in Settings.")
+            Text("Keeps the camera settings, overlays, layout, series and how files are kept. Choose what it brings back in Settings.")
         }
     }
 }

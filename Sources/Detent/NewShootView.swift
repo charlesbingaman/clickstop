@@ -31,7 +31,7 @@ struct NewShootView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(shoots.current == nil ? "Skip" : "Cancel") { shoots.isChoosing = false }
-                    .help(shoots.current == nil ? "Photos go to a folder for today, with the camera's own file names." : "")
+                    .help(shoots.current == nil ? "Photos go to a folder for today, named by the date and the camera's number." : "")
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Start Shooting") { model.startShoot(draft) }.buttonStyle(.borderedProminent)

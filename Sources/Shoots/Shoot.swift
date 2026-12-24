@@ -16,6 +16,9 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public var preset: LightroomPreset?
     /// Nil for a shoot from before the date was written with dots, whose folder stays where it is.
     private var dateStyle: String?
+    /// Only for versions of the app from when names could be put together. They cannot read a shoot without it.
+    private var nameParts: [String]? = oldNameParts
+    public static let oldNameParts = ["Shoot", "Set"]
 
     public init(name: String, set: String = "", day: String = Shoot.day(of: Date()), root: URL,
                 separatesRaw: Bool = false, sendsToLightroom: Bool = false) {

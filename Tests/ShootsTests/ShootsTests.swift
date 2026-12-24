@@ -109,9 +109,12 @@ struct ShootsTests {
     @Test func olderShootsKeepTheirFolder() throws {
         // As saved before the date was written with dots.
         var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(shoot())) as? [String: Any])
+        #expect(saved["nameParts"] as? [String] == ["Shoot", "Set"], "Earlier versions need it")
         saved["dateStyle"] = nil
+        saved["nameParts"] = ["Date", "Camera"]
         let older = try JSONDecoder().decode(Shoot.self, from: JSONSerialization.data(withJSONObject: saved))
         #expect(older.folder.path == root.path + "/2026/2026-12-24 Winter still life")
+        #expect(older.exampleName == shoot().exampleName)
         #expect(shoot().folder.path == root.path + "/2026.12.24 Winter still life")
     }
 
