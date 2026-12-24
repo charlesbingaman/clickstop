@@ -404,6 +404,15 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(status.inUse(.shutterSpeed)?.name == "1/125" && !status.canBeAuto(.shutterSpeed) && status.canBeAuto(.iso))
     }
 
+    /// Which code stands for Auto on Fv is not known for every camera, so the list it offers decides.
+    @Test func findsAutoAmongWhatIsOffered() {
+        #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0, 0x70, 0x73]) == 0)
+        #expect(CanonValue.autoCode(of: .aperture, offered: [0x30, 0xB0]) == 0xB0)
+        #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0xFFFF, 0x70, 0x73]) == 0xFFFF)
+        #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0x70, 0x73]) == 0)
+        #expect(CanonValue.autoCode(of: .shutterSpeed, offered: [0xFE, 0xFF, 0x70]) == 0, "Two unknown codes say nothing")
+    }
+
     @Test(arguments: [CaptureDestination.card, .computer])
     func takesAPhotoOnTwoCardsOnce(_ destination: CaptureDestination) async throws {
         let camera = makeCamera()
