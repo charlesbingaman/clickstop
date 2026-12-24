@@ -6,6 +6,9 @@ public enum CameraSetting: String, Codable, CaseIterable, Sendable {
     case whiteBalance, kelvin
     case quality, metering, drive, pictureStyle
     case focusMode, focusArea
+    case colorSpace, aspectRatio, noiseReduction, autoLighting
+    case shutterType, silentShutter, continuousFocus
+    case reviewTime, autoPowerOff
 }
 
 /// One value of a setting in the units photographers use, so that a saved setup made with one

@@ -4,11 +4,12 @@ return {
 	LrToolkitIdentifier = 'app.detent.lightroom',
 	LrPluginName = 'Detent',
 	LrPluginInfoUrl = 'https://github.com/charlesbingaman/open-tether',
-	-- Starts with Lightroom, not only when a menu item is chosen.
+	-- Starts with Lightroom, not only when a menu item is chosen. Lightroom does this only for a plug-in that has one.
 	LrInitPlugin = 'Start.lua',
 	LrForceInitPlugin = true,
+	LrLibraryMenuItems = { { title = 'Detent Status', file = 'Status.lua' } },
 	LrEnablePlugin = 'Start.lua',
 	LrDisablePlugin = 'Stop.lua',
 	LrShutdownPlugin = 'Stop.lua',
-	VERSION = { major = 0, minor = 2, revision = 0 },
+	VERSION = { major = 0, minor = 3, revision = 0 },
 }

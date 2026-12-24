@@ -17,6 +17,8 @@ public enum CameraAbility: Sendable, Hashable, CaseIterable {
     case movie
     /// Gives its shutter count when asked.
     case shutterCount
+    /// Says what it has chosen itself, such as the shutter speed in aperture priority.
+    case meter
 }
 
 /// Everything known about a connected camera.
@@ -24,6 +26,8 @@ public struct CameraStatus: Sendable, Equatable {
     public var values: [CameraSetting: SettingValue] = [:]
     /// What can be chosen now. A setting that the camera controls itself has none.
     public var choices: [CameraSetting: [SettingValue]] = [:]
+    /// What the camera would use for a photo now, by its meter.
+    public var metered: [CameraSetting: Metered] = [:]
     public var abilities: Set<CameraAbility> = []
     public var photosLeft: Int?
     /// In percent, as roughly as the camera gives it.
@@ -33,7 +37,17 @@ public struct CameraStatus: Sendable, Equatable {
 
     public init() {}
 
-    public var isManual: Bool { values[.mode]?.name == "M" }
+    public struct Metered: Sendable, Equatable {
+        public let value: SettingValue
+        /// False when the meter rests, so that the value can be an old one.
+        public let isLive: Bool
+
+        public init(value: SettingValue, isLive: Bool) {
+            self.value = value
+            self.isLive = isLive
+        }
+    }
+
     public var isContinuous: Bool { values[.drive]?.name.localizedCaseInsensitiveContains("continuous") == true }
 }
 
@@ -60,6 +74,11 @@ public struct CameraObject: Sendable, Equatable {
         self.size = size
         self.name = name
         self.isHeldForHost = isHeldForHost
+    }
+
+    /// A second announcement of the same file has the same handle, or on another card the same name and size.
+    package func isSameFile(as other: CameraObject) -> Bool {
+        handle == other.handle ? size == other.size : name != nil && name != "" && name == other.name && size == other.size
     }
 
     package static let folderFormat: UInt16 = 0x3001

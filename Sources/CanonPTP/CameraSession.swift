@@ -6,6 +6,8 @@ struct CanonState: Sendable, Equatable {
     var values: [CanonProperty: UInt32] = [:]
     var choices: [CanonProperty: [UInt32]] = [:]
     var shutterCount: ShutterCount?
+    /// What the camera would use for a photo now, by its meter.
+    var readings: [CanonProperty: CanonDisplay.Reading] = [:]
 }
 
 /// Where the camera puts a new photo.
@@ -30,6 +32,10 @@ public actor CameraSession: RemoteCamera {
     /// `state` in plain words. It is asked for many times a second and seldom changes.
     var translated: CameraStatus?
     private var pendingObjects: [CameraObject] = []
+    /// The newest files the camera announced, to know one that it announces again.
+    private(set) var announced: [CameraObject] = []
+    /// Other announcements of the same files, for the timing report too.
+    private(set) var repeats: [CameraObject] = []
     /// What the camera was set to before this app changed it.
     struct Originals: Sendable, Equatable {
         var output: UInt32?
@@ -44,6 +50,8 @@ public actor CameraSession: RemoteCamera {
     public private(set) var isShuttingDown = false
     /// What the camera answered to the last press of the shutter, for the timing report.
     private(set) var lastShot = ""
+    /// The last report of the camera's displays as it came, for the timing report.
+    private(set) var lastDisplay = Data()
     /// How long each part of `open()` took, for the timing report.
     private(set) var openSteps: [(name: String, duration: Duration)] = []
 
@@ -81,6 +89,12 @@ public actor CameraSession: RemoteCamera {
             try await Task.sleep(for: .milliseconds(50))
         }
         finish("read settings (\(attempts) tries)")
+        // Without this the camera never says which shutter speed, aperture or ISO it has chosen itself.
+        if info.operations.contains(CanonOperation.reportDisplay) {
+            _ = try? await run(CanonOperation.reportDisplay, [CanonDisplay.wanted], busyRetries: 5)
+            try await pollEvents()
+            finish("turn on the meter")
+        }
     }
 
     /// Puts back what was changed and returns control to the camera body.
@@ -112,8 +126,9 @@ public actor CameraSession: RemoteCamera {
         // A camera that never runs dry must not hold the caller here.
         for _ in 0..<50 {
             let events = CanonEvent.parse(try await run(CanonOperation.getEvents).data)
-            if events.isEmpty { return }
             events.forEach(apply)
+            // The meter can change all the time, so its reports alone are no reason to ask again.
+            if events.allSatisfy({ if case .displayChanged = $0 { true } else { false } }) { return }
         }
     }
 
@@ -133,16 +148,31 @@ public actor CameraSession: RemoteCamera {
             let value = property == .quality ? ImageQuality(reader, at: &start)?.code
                 : property.valueSize == 4 ? reader.u32(0) : reader.u16(0).map(UInt32.init)
             if let value { state.values[property] = value }
+            if property == .displayVersion { readDisplay() }
         case .choicesChanged(let id, let choices):
             guard let property = CanonProperty(rawValue: id) else { return }
             state.choices[property] = choices
         case .objectReady(let object):
-            pendingObjects.append(object)
+            // A camera that writes to both of its cards announces each photo twice, under two handles.
+            if announced.contains(where: { $0.isSameFile(as: object) }) {
+                repeats = repeats.suffix(99) + [object]
+            } else {
+                announced = announced.suffix(499) + [object]
+                pendingObjects.append(object)
+            }
+        case .displayChanged(let body):
+            lastDisplay = body
+            readDisplay()
         case .shuttingDown:
             isShuttingDown = true
         case .other:
             break
         }
+    }
+
+    private func readDisplay() {
+        guard let version = state.values[.displayVersion], !lastDisplay.isEmpty else { return }
+        state.readings.merge(CanonDisplay.read(lastDisplay, version: version)) { $1 }
     }
 
     // MARK: Settings
@@ -391,8 +421,10 @@ public actor CameraSession: RemoteCamera {
 
     /// Tells the camera that a photo held in its memory is safely stored.
     public func confirmStored(_ object: CameraObject) async throws {
-        guard object.isHeldForHost else { return }
-        try await run(CanonOperation.transferComplete, [object.handle])
+        for copy in [object] + repeats where copy.isHeldForHost && (copy.handle == object.handle || copy.isSameFile(as: object)) {
+            try await run(CanonOperation.transferComplete, [copy.handle])
+        }
+        repeats.removeAll { $0.isHeldForHost && $0.isSameFile(as: object) }
     }
 
     // MARK: Transactions

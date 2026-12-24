@@ -49,38 +49,3 @@ final class NeutralPicker: ObservableObject {
         var errorDescription: String? { if case .text(let text) = self { text } else { nil } }
     }
 }
-
-/// The camera settings that need words more than a dial.
-struct ImagePanel: View {
-    @ObservedObject var model: ShootingModel
-    @ObservedObject var neutral: NeutralPicker
-    let close: () -> Void
-
-    var body: some View {
-        Form {
-            Section("Color") {
-                SettingPicker(model: model, setting: .whiteBalance)
-                if model.value(of: .whiteBalance)?.name == "Kelvin" { SettingPicker(model: model, setting: .kelvin) }
-                LabeledContent("From something gray") {
-                    Button("Pick in Live View", systemImage: "eyedropper") {
-                        neutral.begin()
-                        close()
-                    }
-                    .disabled(!model.hasFrame || neutral.isWorking)
-                }
-                SettingPicker(model: model, setting: .pictureStyle)
-            }
-            Section("Files") { SettingPicker(model: model, setting: .quality) }
-            Section("Metering, Drive and Focus") {
-                SettingPicker(model: model, setting: .metering)
-                SettingPicker(model: model, setting: .drive)
-                SettingPicker(model: model, setting: .focusMode)
-                SettingPicker(model: model, setting: .focusArea)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 400)
-        .fixedSize(horizontal: false, vertical: true)
-        .disabled(!model.isConnected)
-    }
-}
