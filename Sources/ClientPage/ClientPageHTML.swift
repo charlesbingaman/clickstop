@@ -9,7 +9,10 @@ enum ClientPageHTML {
     <meta name="theme-color" content="#101215">
     <title>Photos</title>
     <style>
-    :root { color-scheme: dark; --ground: #101215; --panel: #1a1d22; --ink: #f4f5f6; --soft: #a9b0b9; --blue: #1a50ff; }
+    :root { color-scheme: dark; --ground: #101215; --panel: #1a1d22; --ink: #f4f5f6; --soft: #a9b0b9; --blue: #1a50ff; --strip: 0px; }
+    body.offline { --strip: 44px; }
+    body.offline #offline { display: block; }
+    body.offline header { padding-top: calc(max(20px, env(safe-area-inset-top)) + 44px); }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body { background: var(--ground); color: var(--ink); font: 17px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
@@ -27,7 +30,8 @@ enum ClientPageHTML {
     .tile > button:first-child { display: block; width: 100%; height: 100%; }
     .tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .love { position: absolute; right: 4px; bottom: 4px; width: 48px; height: 48px; display: grid; place-items: center; }
-    .love svg, #loved svg { width: 28px; height: 28px; fill: rgba(0, 0, 0, .35); stroke: #fff; stroke-width: 1.8; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+    .love::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: rgba(16, 18, 21, .6); }
+    .love svg, #loved svg { position: relative; width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 1.8; }
     [aria-pressed=true] svg { fill: #fff !important; }
     .count { position: absolute; left: 8px; bottom: 8px; background: rgba(16, 18, 21, .8); border-radius: 9px; padding: 2px 8px; font-size: 13px; pointer-events: none; }
     #empty { color: var(--soft); padding: 60px 24px; text-align: center; }
@@ -36,23 +40,26 @@ enum ClientPageHTML {
     #stage { position: absolute; inset: 0; display: grid; place-items: center; }
     #frame { position: relative; line-height: 0; }
     #picture { max-width: 100vw; max-height: 100vh; max-height: 100dvh; display: block; }
+    .pin::after { content: ""; position: absolute; inset: -8px; }
     .pin { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 15px; line-height: 30px; text-align: center; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, .4); }
     .bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 4px;
       background: rgba(26, 29, 34, .82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 30px; padding: 4px 8px; max-width: calc(100vw - 20px); }
     .bar button { min-width: 52px; height: 52px; display: flex; gap: 8px; align-items: center; justify-content: center; padding: 0 12px; border-radius: 26px; white-space: nowrap; }
     .bar button.on { background: var(--blue); }
     #place { color: var(--soft); font-size: 15px; padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    #back { position: absolute; left: 14px; top: max(14px, env(safe-area-inset-top)); height: 48px; padding: 0 18px; border-radius: 24px; background: rgba(26, 29, 34, .82); }
-    #hint { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: var(--panel); border-radius: 22px; padding: 10px 18px; display: none; }
+    #back { position: absolute; left: 14px; top: calc(max(14px, env(safe-area-inset-top)) + var(--strip)); height: 48px; padding: 0 18px; border-radius: 24px; background: rgba(26, 29, 34, .82); }
+    #hint { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 58px + var(--strip)); left: 50%; white-space: nowrap; pointer-events: none; transform: translateX(-50%); background: var(--panel); border-radius: 22px; padding: 10px 18px; display: none; }
     dialog { border: 0; border-radius: 18px; background: var(--panel); color: var(--ink); width: min(440px, calc(100vw - 32px)); padding: 20px; }
     dialog::backdrop { background: rgba(0, 0, 0, .5); }
     dialog h2 { font-size: 20px; margin: 0 0 12px; }
+    #read { overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
+    #unsent { color: #ffb340; margin: 10px 0 0; }
     dialog ol { margin: 0 0 14px; padding-left: 24px; }
     textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; background: var(--ground); border: 1px solid #7a828d; border-radius: 10px; padding: 10px 12px; }
     .choices { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
     .choices button { min-height: 44px; padding: 0 18px; border-radius: 11px; background: #343942; }
     .choices .main { background: var(--blue); color: #fff; }
-    #offline { position: fixed; inset: auto 0 0; background: #ff9f0a; color: #000; text-align: center; padding: 10px; display: none; }
+    #offline { position: fixed; inset: 0 0 auto; z-index: 2; background: #ff9f0a; color: #000; text-align: center; padding: max(10px, env(safe-area-inset-top)) 10px 10px; display: none; }
     @media (max-width: 560px) { .bar .word { display: none; } #place { padding: 0 4px; } }
     </style>
     </head>
@@ -79,10 +86,12 @@ enum ClientPageHTML {
         <button id="next" aria-label="Next photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
       </div>
     </section>
+    <dialog id="reading"><h2>Note</h2><p id="read"></p><div class="choices"><button class="main" id="readDone">Done</button></div></dialog>
     <dialog id="writing"><form method="dialog"><h2>Note for the photographer</h2><ol id="written"></ol>
       <textarea id="words" maxlength="500" aria-label="Your note"></textarea>
-      <div class="choices"><button value="cancel" formnovalidate>Cancel</button><button value="send" class="main">Send</button></div></form></dialog>
-    <div id="offline" role="status">The studio Mac cannot be reached. Trying again.</div>
+      <p id="unsent" role="alert" hidden>Not sent. Try again.</p>
+      <div class="choices"><button value="cancel" formnovalidate>Cancel</button><button value="send" class="main" id="send">Send</button></div></form></dialog>
+    <div id="offline" role="status">No connection to the studio. Trying again.</div>
     <script>
     'use strict';
     const $ = id => document.getElementById(id);
@@ -91,11 +100,13 @@ enum ClientPageHTML {
     const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.500 15.600 3.500 9.400A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.800c0 6.200-8.500 11.100-8.500 11.100Z"/></svg>';
     let state = { title: '', photos: [], hasLiveView: false }, tab = 'all', open = null, placing = false, spot = null, drawn = '', live = false;
     const url = (id, size) => base + 'photo/' + encodeURIComponent(id) + '?size=' + size;
-    const list = () => tab === 'loved' ? state.photos.filter(p => p.isLoved) : state.photos;
+    // In Favorites, a photo that is open stays until it is left, so that a wrong tap can be taken back.
+    let kept = new Set();
+    const list = () => tab === 'loved' ? state.photos.filter(p => p.isLoved || kept.has(p.id)) : state.photos;
     const send = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(r => { if (!r.ok) throw new Error(r.status); refresh(); }).catch(() => { $('offline').style.display = 'block'; });
+      .then(r => { if (!r.ok) throw new Error(r.status); refresh(); return true; }).catch(() => { refresh(); return false; });
 
-    function love(photo) { photo.isLoved = !photo.isLoved; draw(); send('love/' + encodeURIComponent(photo.id), { isLoved: photo.isLoved }); }
+    function love(photo) { if (open) kept.add(photo.id); photo.isLoved = !photo.isLoved; draw(); send('love/' + encodeURIComponent(photo.id), { isLoved: photo.isLoved }); }
 
     function tile(photo) {
       const box = document.createElement('div'); box.className = 'tile';
@@ -129,7 +140,9 @@ enum ClientPageHTML {
       $('place').textContent = (at + 1) + ' of ' + photos.length;
       $('previous').disabled = at === 0; $('next').disabled = at === photos.length - 1;
       $('pins').replaceChildren(...photo.notes.map((note, i) => {
-        const pin = document.createElement('div'); pin.className = 'pin'; pin.textContent = i + 1; pin.title = note.text;
+        const pin = document.createElement('button'); pin.className = 'pin'; pin.textContent = i + 1;
+        pin.setAttribute('aria-label', 'Note ' + (i + 1) + ': ' + note.text);
+        pin.onclick = event => { if (placing) return; event.stopPropagation(); $('read').textContent = note.text; $('reading').showModal(); };
         pin.style.left = note.x * 100 + '%'; pin.style.top = note.y * 100 + '%'; return pin;
       }));
     }
@@ -137,7 +150,7 @@ enum ClientPageHTML {
     function controls(on) { for (const id of ['previous', 'loved', 'note', 'next', 'place']) $(id).style.display = on ? '' : 'none'; document.querySelector('.bar').style.display = on ? '' : 'none'; }
     function look(id) { live = false; open = id; place(false); controls(true); $('viewer').className = 'open'; $('picture').src = url(id, 2048); draw();
       const photos = list(), at = photos.findIndex(p => p.id === id); for (const p of [photos[at + 1], photos[at - 1]]) if (p) new Image().src = url(p.id, 2048); }
-    function close() { open = null; live = false; place(false); $('viewer').className = ''; $('picture').removeAttribute('src'); if (tab === 'live') tab = 'all'; draw(); }
+    function close() { open = null; kept.clear(); live = false; place(false); $('viewer').className = ''; $('picture').removeAttribute('src'); if (tab === 'live') tab = 'all'; draw(); }
     function step(by) { const photos = list(), p = photos[photos.findIndex(p => p.id === open) + by]; if (p && !live) look(p.id); }
     function place(on) { placing = on; $('hint').style.display = on ? 'block' : 'none'; $('note').className = on ? 'on' : ''; }
 
@@ -166,18 +179,25 @@ enum ClientPageHTML {
       if (!placing) return;
       const box = $('picture').getBoundingClientRect();
       spot = { x: Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1), y: Math.min(Math.max((event.clientY - box.top) / box.height, 0), 1) };
-      place(false); $('words').value = '';
+      place(false); $('words').value = ''; $('unsent').hidden = true;
       const photo = state.photos.find(p => p.id === open);
       $('written').replaceChildren(...photo.notes.map(n => { const item = document.createElement('li'); item.textContent = n.text; return item; }));
       $('writing').showModal(); $('words').focus();
     };
-    $('writing').onclose = () => {
+    $('readDone').onclick = () => $('reading').close();
+    // The note stays on screen until the Mac has it.
+    $('writing').querySelector('form').onsubmit = async event => {
+      if (event.submitter && event.submitter.value === 'cancel') return;
+      event.preventDefault();
       const text = $('words').value.trim();
-      if ($('writing').returnValue === 'send' && text && open) send('note/' + encodeURIComponent(open), { x: spot.x, y: spot.y, text });
-      $('writing').returnValue = '';
+      if (!text || !open || $('send').disabled) return;
+      $('send').disabled = true; $('unsent').hidden = true;
+      const isSent = await send('note/' + encodeURIComponent(open), { x: spot.x, y: spot.y, text });
+      $('send').disabled = false;
+      if (isSent) $('writing').close(); else $('unsent').hidden = false;
     };
     addEventListener('keydown', event => {
-      if (!open && !live || $('writing').open) return;
+      if (!open && !live || $('writing').open || $('reading').open) return;
       if (event.key === 'ArrowLeft') step(-1); if (event.key === 'ArrowRight') step(1); if (event.key === 'Escape') close();
     });
     let from = null;
@@ -190,8 +210,8 @@ enum ClientPageHTML {
     async function refresh() {
       try {
         const r = await fetch(base + 'state'); if (!r.ok) throw 0;
-        state = await r.json(); $('offline').style.display = 'none'; draw();
-      } catch { $('offline').style.display = 'block'; }
+        state = await r.json(); document.body.classList.remove('offline'); draw();
+      } catch { document.body.classList.add('offline'); }
     }
     (async () => { for (;;) { if (!document.hidden) await refresh(); await new Promise(done => setTimeout(done, 1500)); } })();
     </script>
