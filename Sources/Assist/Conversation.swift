@@ -23,6 +23,8 @@ public struct Conversation: Sendable {
         public var commands: [SpokenCommand] = []
         /// Words that are no command, though they were said to the app.
         public var unclear: [String] = []
+        /// The words after the name, if the rules do not know all of them. Empty otherwise, or if they were surely talk.
+        public var question = ""
         /// Whether the name was said.
         public var isNamed = false
         /// Whether it was meant for the app, by the name or because it goes on after a command.
@@ -192,6 +194,9 @@ public struct Conversation: Sendable {
         if moment == .final {
             open = orders.last.flatMap { $0.open.isEmpty ? nil : ($0.open, end) }
             if let last = orders.last { result.unclear = last.commands.isEmpty || last.isWorthDoing ? last.unclear : [Self.text(calls?.last ?? words)] }
+            // "Put the camera over there": only who calls it by its name wants something from it.
+            let isCalled = result.isNamed && words.first.map { ["hey", "ok", "okay", "so", "now", "and", "then"].contains($0.text) || SpokenCommand.calls(in: [$0], name) != nil || name.contains(" ") } == true
+            if !result.unclear.isEmpty, orders.count == 1, isCalled || !result.isNamed && open != nil { result.question = Self.text(calls?.last ?? words) }
         }
         if !commands.isEmpty { awakeUntil = max(awakeUntil, min(end + Self.pause, named + Self.longest)) }
         return result

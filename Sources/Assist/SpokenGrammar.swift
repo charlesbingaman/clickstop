@@ -114,8 +114,8 @@ struct SpokenGrammar {
     }
 
     /// "Take a photo when I say so" is no order for now.
-    private static let conditions: Set<String> = ["if", "when", "unless", "until", "while", "once", "whenever", "before"]
-    private static let negations: Set<String> = ["don't", "dont", "not", "never", "without", "wait", "didn't", "isn't", "doesn't", "won't", "shouldn't", "can't", "cannot", "no"]
+    static let conditions: Set<String> = ["if", "when", "unless", "until", "while", "once", "whenever", "before"]
+    static let negations: Set<String> = ["don't", "dont", "not", "never", "without", "wait", "didn't", "isn't", "doesn't", "won't", "shouldn't", "can't", "cannot", "no"]
 
     /// Whether only the value is missing.
     private static func isOpen(_ words: ArraySlice<String>) -> Bool {

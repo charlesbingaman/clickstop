@@ -75,7 +75,15 @@ final class VoiceControl: ObservableObject {
     private var work: Task<Void, Never>?
     /// What the last sentence turned on the camera, and what it was before. For "undo that".
     private(set) var lastTurned: [CameraSetting: SettingValue] = [:]
-    private var waiting: [(commands: [SpokenCommand], unclear: [String])] = []
+    private var waiting: [Sentence] = []
+    private let mind = SpeechMind()
+
+    private struct Sentence {
+        var commands: [SpokenCommand]
+        var unclear: [String]
+        /// For the language model, if the rules were not enough.
+        var question = ""
+    }
 
     /// Where the sound goes, once the speech recognition is ready.
     private var speech: Speech?
@@ -132,6 +140,7 @@ final class VoiceControl: ObservableObject {
                 try connect()
                 state = .listening
                 watch()
+                mind.warmUp()
                 for try await (words, isFinal) in words where run == mine { hear(words, isFinal) }
                 if run == mine { fail(VoiceFault.ended) }
             } catch {
@@ -327,11 +336,9 @@ final class VoiceControl: ObservableObject {
 
     private func obey(_ result: Conversation.Result) {
         if let stop = result.commands.first, stop.isStop { return obey(stop: stop) }
-        if !result.commands.isEmpty { return carryOut(result.commands, unclear: result.unclear) }
-        // "The camera is over there" was meant for someone else, so a long sentence is no reason for a sound.
-        guard result.isNamed, let words = result.unclear.first else { return }
-        model?.log.add(.event, "By voice: the name was heard, and then no command")
-        tell("\u{201C}\(words)\u{201D} is not a command", isHeard: words.split(separator: " ").count <= 4)
+        let question = mind.isReady && PlainWords.isWorthAsking(result.question) ? result.question : ""
+        guard !result.commands.isEmpty || !question.isEmpty || result.isNamed && !result.unclear.isEmpty else { return }
+        carryOut(Sentence(commands: result.commands, unclear: result.unclear, question: question))
     }
 
     private func obey(stop: SpokenCommand) {
@@ -354,20 +361,36 @@ final class VoiceControl: ObservableObject {
     }
 
     /// One order after the other, so that a photo is taken with the settings that were said before it.
-    private func carryOut(_ commands: [SpokenCommand], unclear: [String]) {
-        waiting.append((commands, unclear))
+    private func carryOut(_ sentence: Sentence) {
+        waiting.append(sentence)
         guard work == nil else { return }
         hearing = ""
         work = Task {
             while !Task.isCancelled, let model, !waiting.isEmpty {
-                let (commands, unclear) = waiting.removeFirst()
-                let report = await VoiceOrders(model: model, voice: self).carryOut(commands)
+                var sentence = waiting.removeFirst()
+                if !sentence.question.isEmpty {
+                    if sentence.commands.isEmpty { answer = ("\u{201C}\(sentence.question)\u{201D}\u{2026}", true) }
+                    // What the rules did understand is certain, so an answer without it is wrong.
+                    if let better = await mind.read(sentence.question), !better.isEmpty, sentence.commands.allSatisfy(better.contains) { (sentence.commands, sentence.unclear) = (better, []) }
+                }
+                guard !Task.isCancelled else { return }
+                if sentence.commands.isEmpty {
+                    notUnderstood(sentence.unclear.first ?? sentence.question)
+                    continue
+                }
+                let report = await VoiceOrders(model: model, voice: self).carryOut(sentence.commands)
                 // "Stop" has said its own word.
                 guard !Task.isCancelled else { return }
-                self.report(report, unclear)
+                self.report(report, sentence.unclear)
             }
             if !Task.isCancelled { work = nil }
         }
+    }
+
+    /// "The camera is over there" was meant for someone else, so a long sentence is no reason for a sound.
+    private func notUnderstood(_ words: String) {
+        model?.log.add(.event, "By voice: the name was heard, and then no command")
+        tell("\u{201C}\(words)\u{201D} is not a command", isHeard: words.split(separator: " ").count <= 4)
     }
 
     /// Says once what came of it, in as few words as possible.
