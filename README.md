@@ -62,11 +62,12 @@ Clickstop is early. 587 tests run on every change, but only a real camera proves
 
 | How | What |
 |---|---|
-| **On a real EOS R5** | Connecting, live view, exposure settings, tap to focus, taking and copying photos, shutter count |
-| **On a real phone** | The remote control. Its encryption came afterwards and has run in Chromium, Firefox and WebKit |
-| **Simulated camera only** | Wi-Fi, the meter's values, other focus control, series, movies, image quality, several cameras, reconnecting |
+| **On a real EOS R5** | Control by cable and over Wi-Fi, live view that turns with vertical photos, exposure settings, tap to focus, taking and copying photos, shutter count, photos arriving in Lightroom |
+| **On a real iPhone** | The remote control |
+| **In Chromium, Firefox and WebKit** | The encryption of the remote and the client page |
+| **Simulated camera only** | Wi-Fi with a poor connection, the meter's values, other focus control, series, movies, image quality, several cameras, reconnecting |
 | **Sample photos or recordings only** | Import, culling, the library, everything under On set, voice control |
-| **Not yet** | The EOS R5 C and 5DS R with a camera in hand, photos arriving in a working Lightroom catalog |
+| **Not yet** | The EOS R5 C and 5DS R with a camera in hand |
 
 ## Code
 
@@ -257,7 +258,7 @@ Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. Librar
 Plug-in Extras > Clickstop Status in Lightroom says whether it works. Each photo is then added to the open catalog
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
 A shoot can have a develop preset, which each photo gets once, when it is added.
-Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
+Photos wait if Lightroom is closed. It works with a real catalog; the develop preset is still to be checked there.
 
 ## Shooting
 
@@ -302,7 +303,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Wi-Fi instead of the cable**: Camera > Connect over Wi-Fi finds a Canon camera that waits for a computer, without
   Canon's software. Someone chooses OK on the camera once. Live view, settings, series and copying work as on the cable,
   only slower. Out of reach, photos stay on the card and are copied when the camera is back. If both are there, the
-  cable goes first. It has been tried with a simulated camera behind real network connections, not yet with a real one.
+  cable goes first. It works with a real EOS R5; poor connections have been tried with a simulated camera.
 - **A loose cable** loses nothing. Clickstop reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 
