@@ -58,7 +58,7 @@ the app without a camera, run `open dist/Clickstop.app --args --demo`.
 
 ## What is tested
 
-Clickstop is early. 587 tests run on every change, but only a real camera proves a camera app:
+Clickstop is early. More than 580 tests run on every change, but only a real camera proves a camera app:
 
 | How | What |
 |---|---|
