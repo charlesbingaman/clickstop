@@ -5,11 +5,12 @@ import Foundation
 /// copied, read back and compared, and the original stays until all copies are found to be good.
 public struct FolderMove: Sendable {
     public enum Problem: Error, LocalizedError, Equatable {
-        case taken, changed, damaged(String)
+        case taken, changed, damaged(String), disconnected(String)
 
         public var errorDescription: String? {
             switch self {
             case .taken: "There is a folder with this name already."
+            case .disconnected(let drive): "Connect the drive \u{201C}\(drive)\u{201D} and try again."
             case .changed: "Something in the folder changed while it was copied."
             case .damaged(let name): "The copy of \u{201C}\(name)\u{201D} differs from the original. The drive may be faulty."
             }
@@ -28,6 +29,15 @@ public struct FolderMove: Sendable {
         while !FileManager.default.fileExists(atPath: home.path), home.pathComponents.count > 1 { home.deleteLastPathComponent() }
         guard let from = drive(old), let to = drive(home) else { return false }
         return from.isEqual(to)
+    }
+
+    /// Whether it can begin: both drives are there, and the name is free.
+    public func check() throws {
+        for place in [old, new] where place.pathComponents.starts(with: ["/", "Volumes"]) && place.pathComponents.count > 2 {
+            let drive = place.pathComponents[2]
+            guard FileManager.default.fileExists(atPath: "/Volumes/" + drive) else { throw Problem.disconnected(drive) }
+        }
+        guard !Self.isTaken(new) else { throw Problem.taken }
     }
 
     /// Anything of this name counts, also a link that leads nowhere.
@@ -65,6 +75,7 @@ public struct FolderMove: Sendable {
                 case .link: try files.copyItem(at: original, to: copy)
                 case .file:
                     try files.copyItem(at: original, to: copy)
+                    Self.copyDates(from: original, to: copy)
                     if let handle = try? FileHandle(forReadingFrom: copy) {
                         try? handle.synchronize()
                         try? handle.close()
@@ -124,7 +135,10 @@ public struct FolderMove: Sendable {
 
     private static func copyDates(from original: URL, to copy: URL) {
         let files = FileManager.default
-        guard let dates = try? files.attributesOfItem(atPath: original.path).filter({ [.creationDate, .modificationDate].contains($0.key) }) else { return }
-        try? files.setAttributes(dates, ofItemAtPath: copy.path)
+        guard let dates = try? files.attributesOfItem(atPath: original.path) else { return }
+        // In this order, because an older change also makes a file older.
+        for date in [FileAttributeKey.modificationDate, .creationDate] {
+            if let value = dates[date] { try? files.setAttributes([date: value], ofItemAtPath: copy.path) }
+        }
     }
 }

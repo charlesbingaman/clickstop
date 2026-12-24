@@ -61,10 +61,7 @@ struct AppMenus: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
             Button("Import from Folder…", action: importer.chooseFolder).disabled(importer.phase == .copying || shoots.isChoosing)
-            Button("Add Folder to Library…", systemImage: "folder.badge.plus") {
-                library.isOpen = true
-                library.addFolder()
-            }
+            Button("Add Folder to Library…", systemImage: "folder.badge.plus", action: library.addFolder)
             .keyboardShortcut("o")
             .disabled(importer.isOpen || shoots.isChoosing)
             Button("Copy Photos to Folder…") { library.copyPhotos() }

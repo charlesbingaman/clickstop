@@ -469,11 +469,14 @@ final class LibraryModel: ObservableObject {
         panel.prompt = "Add"
         panel.message = "Choose a folder of photos to look through, cull and rate in the library."
         // Never remembered: photos only leave their place if that is asked for each time.
-        let moves = NSButton(checkboxWithTitle: "Move the folder into \(rootName), your Detent folder", target: nil, action: nil)
-        let hint = NSTextField(labelWithString: "Otherwise the photos stay where they are.")
+        let moves = NSButton(checkboxWithTitle: "Move the folder into your Detent folder", target: nil, action: nil)
+        let hint = NSTextField(labelWithString: "It goes to \(rootName). Otherwise the photos stay where they are.")
         hint.textColor = .secondaryLabelColor
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        let options = NSStackView(views: [moves, hint])
+        // Under the words, not under the box.
+        let lower = NSStackView(views: [hint])
+        lower.edgeInsets.left = 20
+        let options = NSStackView(views: [moves, lower])
         options.orientation = .vertical
         options.alignment = .leading
         options.spacing = 4
@@ -505,7 +508,7 @@ final class LibraryModel: ObservableObject {
                 let path = folder.resolvingSymlinksInPath().path + "/"
                 if Self.isSame(folder, root) { continue }
                 // One that is here already is only opened, and so is the shoot that a set belongs to.
-                if let same = shown.first(where: { Self.isSame($0.folder, folder) || $0.day != nil && path.hasPrefix($0.folder.resolvingSymlinksInPath().path + "/") }) {
+                if !extraRoots.contains(where: { Self.isSame($0, folder) }), let same = shown.first(where: { Self.isSame($0.folder, folder) || $0.day != nil && path.hasPrefix($0.folder.resolvingSymlinksInPath().path + "/") }) {
                     opened.append(.shoot(same.folder))
                     added.append(same)
                     continue
@@ -574,9 +577,9 @@ final class LibraryModel: ObservableObject {
         marks.undo?.registerUndo(withTarget: mover) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if isBack { run(moved.steps.reversed().map { ($0.new, $0.old) }, roots: moved.roots, again: moved) } else { run(moved.steps, roots: nil, again: moved) }
+                if isBack { self.run(moved.steps.reversed().map { ($0.new, $0.old) }, roots: moved.roots, again: moved) } else { self.run(moved.steps, roots: nil, again: moved) }
                 // Now, as only what comes while a step is taken back counts as its opposite.
-                offer(moved, isBack: !isBack)
+                self.offer(moved, isBack: !isBack)
             }
         }
         marks.undo?.setActionName(moved.steps.count == 1 ? "Move Folder" : "Move \(moved.steps.count) Folders")
@@ -645,7 +648,7 @@ final class LibraryModel: ObservableObject {
     private func relocate(_ old: URL, to new: URL) async throws -> (place: URL, isAlsoThere: Bool) {
         let move = FolderMove(from: old, to: new)
         // Before anything else, as marks of the shoot that has this name must not be touched.
-        guard !FolderMove.isTaken(new) else { throw FolderMove.Problem.taken }
+        try move.check()
         let copy = move.staysOnDrive ? nil : try await Self.copy(move, mover)
         // The marks are kept for both places until the folder has arrived, so that they survive whatever happens now.
         try marks.copy(from: old, to: new)
@@ -662,7 +665,10 @@ final class LibraryModel: ObservableObject {
         take(old, to: place)
         describer.move(ShootFolder(folder: old), to: ShootFolder(folder: place))
         let isGone = copy == nil || move.trashOriginal()
-        if isGone { marks.forget(old) }
+        if isGone {
+            marks.forget(old)
+            describer.forget(ShootFolder(folder: old))
+        }
         book.forget(old)
         return (place, !isGone)
     }
@@ -855,9 +861,10 @@ final class LibraryModel: ObservableObject {
     }
 
     /// "December 24" or "Thursday, December 24, 2026", in the Mac's own way of writing.
-    nonisolated static func title(ofDay day: String, isLong: Bool = false) -> String {
+    nonisolated static func title(ofDay day: String, isLong: Bool = false, hasYear: Bool = false) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return day }
+        if hasYear { return date.formatted(.dateTime.day().month(.wide).year()) }
         return date.formatted(isLong ? .dateTime.weekday(.wide).day().month(.wide).year() : .dateTime.day().month(.wide))
     }
 

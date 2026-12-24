@@ -107,14 +107,14 @@ struct CopyStatus: View {
             StatusStrip {
                 ProgressView(value: Double(progress.done), total: Double(progress.all)).frame(width: 120)
                 Text("Copying \(min(progress.done + 1, progress.all)) of \(progress.all)").monospacedDigit()
-                Button("Stop") { Task { await copier.stop() } }.buttonStyle(.borderless)
+                Button("Stop") { Task { await copier.stop() } }.modifier(StripButton())
             }
         } else if let result = copier.result {
             StatusStrip {
                 Image(systemName: result.failed.isEmpty ? "checkmark.circle" : "exclamationmark.triangle")
                 Text(result.summary).help(result.failed.joined(separator: ", "))
                 if !result.newest.isEmpty {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(result.newest) }.buttonStyle(.borderless)
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(result.newest) }.modifier(StripButton())
                 }
                 Button("Close", systemImage: "xmark", action: copier.dismiss).labelStyle(.iconOnly).buttonStyle(.borderless)
             }
@@ -134,4 +134,9 @@ struct StatusStrip<Content: View>: View {
             .padding(16)
             .accessibilityElement(children: .contain)
     }
+}
+
+/// A button in such a line, which must not read like a part of the sentence before it.
+struct StripButton: ViewModifier {
+    func body(content: Content) -> some View { content.buttonStyle(.bordered).buttonBorderShape(.capsule) }
 }
