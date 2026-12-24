@@ -23,6 +23,19 @@ import Testing
         #expect(photo.picture(filling: 20_000)?.longSide == 8192)
     }
 
+    @Test func readsTheDetailsWhenAsked() throws {
+        #expect(PhotoFile(SampleFiles.cr3()).details == nil)
+        for data in [SampleFiles.cr3(), SampleFiles.cr2(), SampleFiles.exifJPEG()] {
+            let details = try #require(PhotoFile(data, isDetailed: true).details)
+            // Exif has no number for Fv. Canon's own notes do.
+            #expect(details.program == "Flexible priority (Fv)" && details.metering == "Evaluative" && details.flash == "Did not fire")
+            #expect(details.whiteBalance == "5600 K" && details.pictureStyle == "Fine Detail" && details.colorSpace == "Adobe RGB")
+            // A lens without a number, and an empty copyright, are left out.
+            #expect(details.serialNumber == "012345678901" && details.lensSerialNumber == nil && details.firmware == "2.1.0")
+            #expect(details.artist == "A Photographer" && details.copyright == nil)
+        }
+    }
+
     @Test func readsACR2() {
         let data = SampleFiles.cr2()
         let photo = PhotoFile(data)
@@ -54,12 +67,12 @@ import Testing
 
     @Test func survivesDamagedFiles() {
         for data in [SampleFiles.cr3(), SampleFiles.cr2(), SampleFiles.exifJPEG()] {
-            for length in stride(from: 0, to: data.count, by: 37) { _ = PhotoFile(data.prefix(length)) }
+            for length in stride(from: 0, to: data.count, by: 37) { _ = PhotoFile(data.prefix(length), isDetailed: true) }
             var random = SystemRandomNumberGenerator()
             for _ in 0..<400 {
                 var broken = data
                 for _ in 0..<6 { broken[Int.random(in: 0..<min(broken.count, 2500), using: &random)] = UInt8.random(in: 0...255, using: &random) }
-                for picture in PhotoFile(broken).pictures { #expect(picture.offset >= 0 && picture.offset + picture.count <= broken.count) }
+                for picture in PhotoFile(broken, isDetailed: true).pictures { #expect(picture.offset >= 0 && picture.offset + picture.count <= broken.count) }
             }
         }
         #expect(!PhotoFile(Data("not a photo at all".utf8)).isUnderstood)

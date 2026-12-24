@@ -27,7 +27,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            if cull.showsCloseUps { CloseUps(desk: desk) }
+            CullColumn(desk: desk, settings: settings)
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
@@ -65,6 +65,7 @@ struct CullView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             CloseUpsButton(settings: settings)
+            AssistantsMenu(settings: settings, desk: desk)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
@@ -93,6 +94,17 @@ struct CloseUpsButton: View {
             settings.choices.cull.showsCloseUps.toggle()
         }
         .help("Faces and the focus point, large (F)")
+    }
+}
+
+/// In the toolbar, under the name and the symbol that the live view's assistants have.
+struct AssistantsMenu: View {
+    @ObservedObject var settings: ScreenSettings
+    let desk: PhotoDesk
+
+    var body: some View {
+        Menu("Assistants", systemImage: "slider.horizontal.3") { PhotoAssistants(settings: settings, desk: desk) }
+            .help("Histogram (H), warnings (E, J), overlays (⇧G) and photo info (I)")
     }
 }
 
@@ -141,7 +153,7 @@ final class CullKeys {
         case 51, 117: return false
         default:
             if zones.pressSwitch(event, desk, settings.choices, .culling) { return true }
-            if Self.judge(event, desk) { return true }
+            if Self.judge(event, desk) || Self.assist(event, desk, settings, .culling) { return true }
             switch MarkKeys.name(event) {
             case "N": desk.nextUnrated()
             case "G": library.stopCulling()

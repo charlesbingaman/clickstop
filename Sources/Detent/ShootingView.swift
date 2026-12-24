@@ -339,7 +339,7 @@ struct ShootingView: View {
         if desk.current != nil {
             if markKeys.pressZone(event, desk, settings.choices) { return true }
             // The same keys as in the library. They must not change the camera while a photo is being judged.
-            if !settings.isEditingLines, CullKeys.judge(event, desk) { return true }
+            if !settings.isEditingLines, CullKeys.judge(event, desk) || CullKeys.assist(event, desk, settings, .shooting) { return true }
         }
         switch event.keyCode {
         case 123...126 where desk.current != nil:

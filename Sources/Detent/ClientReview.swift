@@ -302,8 +302,9 @@ struct ClientDisplay: View {
                         }
                     }
             } else if let photo = desk.current {
-                PhotoCanvas(picture: desk.picture, full: nil, size: photo.record.pictureSize, zoom: zoom)
-                    .aspectRatio(photo.record.pictureSize ?? CGSize(width: 3, height: 2), contentMode: .fit)
+                let turn = model.marks.turn(of: photo.id)
+                PhotoCanvas(picture: desk.picture, full: nil, size: photo.record.pictureSize, zoom: zoom, turn: turn)
+                    .aspectRatio(photo.record.shape(turned: turn), contentMode: .fit)
                     .overlay { if client.showsCrop { CropDrawing(crop: settings.choices.overlaySet.crop) } }
                     .allowsHitTesting(false)
             } else if let image = model.lastPhotoImage {
@@ -347,17 +348,19 @@ private struct ClientLive: View {
 /// What the client wrote, at the places they tapped.
 struct ClientPins: View {
     let notes: [ClientNote]
+    var turn = LiveTurn.none
 
     var body: some View {
         GeometryReader { space in
             ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
+                let place = turn.shown(CGPoint(x: note.x, y: note.y))
                 Text("\(index + 1)").font(Theme.text(14, .semibold)).foregroundStyle(Theme.onAccent)
                     .frame(width: 28, height: 28)
                     .background(Theme.accent, in: Circle())
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                     .help(note.text)
                     .accessibilityLabel("Client's note \(index + 1): \(note.text)")
-                    .position(x: note.x * space.size.width, y: note.y * space.size.height)
+                    .position(x: place.x * space.size.width, y: place.y * space.size.height)
             }
         }
     }
@@ -371,8 +374,9 @@ struct ClientRemarks: View {
 
     var body: some View {
         if let photo = desk.current, !zoom.isZoomed, !desk.isComparing, !client[photo].notes.isEmpty {
-            ClientPins(notes: client[photo].notes)
-                .aspectRatio(photo.record.pictureSize ?? CGSize(width: 3, height: 2), contentMode: .fit)
+            let turn = desk.marks.turn(of: photo.id)
+            ClientPins(notes: client[photo].notes, turn: turn)
+                .aspectRatio(photo.record.shape(turned: turn), contentMode: .fit)
         }
     }
 }

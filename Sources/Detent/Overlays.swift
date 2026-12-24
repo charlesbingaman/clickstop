@@ -86,7 +86,7 @@ struct OverlayDrawing: View {
                 for points in overlay.strokes(in: size) {
                     var path = Path()
                     path.addLines(points)
-                    let dash: [CGFloat] = overlay.isDashed ? [overlay.width * 5 + 3, overlay.width * 3 + 3] : []
+                    let dash = overlay.dash
                     // A dark edge keeps a light line visible on a white wall.
                     context.stroke(path, with: .color(.black.opacity(0.35 * overlay.opacity)),
                                    style: StrokeStyle(lineWidth: overlay.width + 1.5, dash: dash))
@@ -98,6 +98,11 @@ struct OverlayDrawing: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
+
+extension Overlay {
+    /// The lengths of a dash and a gap, or nothing for a whole line.
+    var dash: [CGFloat] { isDashed ? [width * 5 + 3, width * 3 + 3] : [] }
 }
 
 struct CropDrawing: View {
@@ -359,7 +364,7 @@ struct OverlayInspector: View {
     }
 }
 
-private struct SliderRow: View {
+struct SliderRow: View {
     let title: String
     let value: Binding<Double>
     let range: ClosedRange<Double>

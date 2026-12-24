@@ -298,7 +298,7 @@ private struct HistogramView: View {
     }
 }
 
-private extension ScreenChoices.Corner {
+extension ScreenChoices.Corner {
     var alignment: Alignment {
         switch self {
         case .topLeft: .topLeading
