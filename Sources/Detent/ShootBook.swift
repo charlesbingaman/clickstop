@@ -21,7 +21,7 @@ final class ShootBook: ObservableObject {
 
     /// The folder that was chosen for new shoots. Going on with an older shoot does not change it.
     @Published private var chosenRoot: URL?
-    private var numbers = PhotoNumbers()
+    private var names = PhotoNames()
     private var saved: Saved
 
     init() {
@@ -50,7 +50,7 @@ final class ShootBook: ObservableObject {
     /// A new shoot that keeps the choices of the last one.
     func draft(sendsToLightroom: Bool) -> Shoot {
         guard let last = recent.first else { return Shoot(name: "", root: root, sendsToLightroom: sendsToLightroom) }
-        var shoot = Shoot(name: "", root: root, nameParts: last.nameParts, separatesRaw: last.separatesRaw,
+        var shoot = Shoot(name: "", root: root, separatesRaw: last.separatesRaw,
                           sendsToLightroom: last.sendsToLightroom)
         shoot.preset = last.preset
         // The photographer stays the same, and the rest belongs to one shoot.
@@ -81,18 +81,16 @@ final class ShootBook: ObservableObject {
         start(shoot)
     }
 
-    func nextName(in shoot: Shoot, camera: String?) -> String {
-        numbers.nextName(in: shoot, camera: camera ?? "Camera")
-    }
-
     func place(for fileName: String, camera: String?, group: String? = nil) -> Place {
         guard let current else {
-            let day = dayFolder
-            return Place(folder: group.map { day.appendingPathComponent($0, isDirectory: true) } ?? day, fileName: fileName, shoot: nil)
+            return names.place(for: fileName, day: Shoot.day(of: Date()), in: dayFolder, source: camera ?? "Camera", group: group)
         }
         save()
-        return numbers.place(for: fileName, in: current, camera: camera ?? "Camera", group: group)
+        return names.place(for: fileName, in: current, source: camera ?? "Camera", group: group)
     }
+
+    /// Before an import, because files may have been deleted in Finder.
+    func rereadNames() { names.reread() }
 
     /// Where photos go without a shoot.
     private var dayFolder: URL { root.appendingPathComponent(Shoot.folderDate(Shoot.day(of: Date())), isDirectory: true) }
@@ -101,9 +99,10 @@ final class ShootBook: ObservableObject {
     /// Where the next photo goes.
     var folder: URL { current?.setFolder ?? dayFolder }
 
-    /// For photos that are already on the card. They share the count with new ones, so numbers never clash.
-    func place(importing fileName: String, in shoot: Shoot, camera: String?) -> Place {
-        numbers.place(for: fileName, in: shoot, camera: camera ?? "Camera")
+    /// For photos that are already on the card. They share their names with new ones, so these never clash.
+    /// - Parameter photo: tells the photos on the card apart, because file names come back after 9999 photos.
+    func place(importing fileName: String, in shoot: Shoot, source: String, photo: String) -> Place {
+        names.place(for: fileName, in: shoot, source: source, photo: photo)
     }
 
     /// The sets that already have a folder in the current shoot.
@@ -111,12 +110,12 @@ final class ShootBook: ObservableObject {
         guard let current else { return [] }
         let items = (try? FileManager.default.contentsOfDirectory(at: current.folder, includingPropertiesForKeys: [.isDirectoryKey],
                                                                   options: .skipsHiddenFiles)) ?? []
-        var names = items
+        var sets = items
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
             .map(\.lastPathComponent)
             .filter { !["RAW", "JPEG"].contains($0) && !SeriesFolders.isSeries($0) }
-        if !current.setTitle.isEmpty, !names.contains(current.setTitle) { names.append(current.setTitle) }
-        return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        if !current.setTitle.isEmpty, !sets.contains(current.setTitle) { sets.append(current.setTitle) }
+        return sets.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     private func save() {
