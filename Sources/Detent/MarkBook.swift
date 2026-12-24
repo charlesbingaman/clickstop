@@ -13,12 +13,7 @@ final class MarkBook: ObservableObject {
     var onUndo: ([URL], String) -> Void = { _, _ in }
     var onProblem: (Error) -> Void = { _ in }
 
-    /// - Parameter isDemo: keeps the marks of made-up photos apart from real ones.
-    init(isDemo: Bool = Tryout.isOn) {
-        let folder = isDemo ? Tryout.folder
-            : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Detent", isDirectory: true)
-        store = MarkStore(file: folder.appendingPathComponent("marks.json"))
-    }
+    init(file: URL = Storage.folder.appendingPathComponent("marks.json")) { store = MarkStore(file: file) }
 
     subscript(photo: URL) -> PhotoMarks { store[photo.path] }
     /// By the path without an ending.

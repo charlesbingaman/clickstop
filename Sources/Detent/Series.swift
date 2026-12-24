@@ -7,7 +7,7 @@ final class SeriesControl: ObservableObject {
     private static let key = "series"
 
     @Published var plan: SeriesPlan {
-        didSet { if plan != oldValue, let data = try? JSONEncoder().encode(plan) { Tryout.defaults.set(data, forKey: Self.key) } }
+        didSet { if plan != oldValue, let data = try? JSONEncoder().encode(plan) { Storage.defaults.set(data, forKey: Self.key) } }
     }
     /// Nil while nothing is being shot.
     @Published private(set) var progress: SeriesProgress?
@@ -18,7 +18,7 @@ final class SeriesControl: ObservableObject {
     private var task: Task<Void, Never>?
 
     init() {
-        plan = Tryout.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SeriesPlan.self, from: $0) } ?? SeriesPlan()
+        plan = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SeriesPlan.self, from: $0) } ?? SeriesPlan()
     }
 
     var isRunning: Bool { progress != nil }
@@ -213,7 +213,7 @@ struct ShutterButton: View {
     private var face: some View {
         ZStack {
             Circle().fill(Theme.accent.opacity(model.isShooting ? 0.5 : 1)).padding(6)
-            if series.isRunning { RoundedRectangle(cornerRadius: 6).fill(Theme.onAccent).frame(width: 34, height: 34) }
+            if series.isRunning || model.camera.isRecording { RoundedRectangle(cornerRadius: 6).fill(Theme.onAccent).frame(width: 34, height: 34) }
         }
         .overlay {
             ZStack {
@@ -235,6 +235,7 @@ struct ShutterButton: View {
         if series.isStopping { return "Stopping" }
         guard let progress = series.progress else {
             if model.isShooting { return "Shooting" }
+            if model.camera.isRecording { return "Stop Recording" }
             return series.plan.isJustOnePhoto ? "Take Photo" : series.summary
         }
         let count = progress.total.map { "\(progress.taken) of \($0)" } ?? "\(progress.taken)"

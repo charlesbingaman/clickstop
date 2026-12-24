@@ -17,8 +17,12 @@ struct AppMenus: Commands {
     @ObservedObject private var library: LibraryModel
     @ObservedObject private var culled: PhotoDesk
     @ObservedObject private var choice: LibraryChoice
+    @ObservedObject private var client: ClientReview
 
+    @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
+    @AppStorage("gridSize", store: Storage.defaults) private var gridSize = 190.0
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
         self.model = model
@@ -32,6 +36,7 @@ struct AppMenus: Commands {
         library = model.library
         culled = model.library.desk
         choice = model.library.choice
+        client = model.client
     }
 
     var body: some Commands {
@@ -41,10 +46,21 @@ struct AppMenus: Commands {
             Button("New Set…", systemImage: "plus.rectangle.on.folder") { model.isChoosingSet = true }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(shoots.current == nil)
+            CodeReaderItem(codes: model.codes).disabled(shoots.current == nil)
             Divider()
             Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
+            Button("Add Folder to Library…", systemImage: "folder.badge.plus") {
+                library.isOpen = true
+                library.addFolder()
+            }
+            .disabled(importer.isOpen)
+            Button("Copy Photos to Folder…") { library.copyPhotos() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!library.isOpen || (!library.isCulling && choice.photos.isEmpty))
+            Button("Save Search…") { library.isNamingSearch = true }.disabled(!library.isOpen || library.isCulling || !library.isFiltered)
+            Divider()
             Button("Start Importing", action: importer.start)
                 .keyboardShortcut(.return)
                 .disabled(!importer.isOpen || !importer.canStart)
@@ -56,6 +72,7 @@ struct AppMenus: Commands {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
                 .keyboardShortcut("r", modifiers: [.command, .shift])
         }
+        SidebarCommands()
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
         CommandMenu("Camera") { camera }
@@ -71,22 +88,45 @@ struct AppMenus: Commands {
         Button("Shoot", systemImage: "camera") { library.isOpen = false }.keyboardShortcut("1").disabled(importer.isOpen)
         Button("Library", systemImage: "photo.on.rectangle.angled") { library.isOpen = true }.keyboardShortcut("2").disabled(importer.isOpen)
         Divider()
+        Group {
+            Picker("Sort Library", systemImage: "arrow.up.arrow.down", selection: $library.order) {
+                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Button("Larger Photos", systemImage: "plus.magnifyingglass") { gridSize = min(gridSize + 40, LibraryView.sizes.upperBound) }.keyboardShortcut("+")
+            Button("Smaller Photos", systemImage: "minus.magnifyingglass") { gridSize = max(gridSize - 40, LibraryView.sizes.lowerBound) }.keyboardShortcut("-")
+        }
+        .disabled(!library.isOpen || library.isCulling)
+        Toggle("Close-Ups", isOn: $settings.choices.cull.showsCloseUps).disabled(!library.isCulling)
+        Divider()
         Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
-        Picker("Grid Lines", systemImage: "grid", selection: $settings.choices.guides) {
-            ForEach(GuideLines.presets, id: \.self) { Text($0.rawValue).tag($0) }
-            if !settings.choices.lines.isEmpty { Text("Your Own").tag(GuideLines.custom) }
+        Picker("Overlay Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
+            ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
         }
+        Menu("Add Overlay") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
         Button(settings.isEditingLines ? "Finish Editing Lines" : "Edit Your Own Lines") {
             if settings.isEditingLines { settings.stopEditingLines() } else { settings.editLines() }
         }
         .disabled(!model.hasFrame)
-        Picker("Crop Preview", systemImage: "crop", selection: $settings.choices.crop) {
-            ForEach(CropPreview.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        CropPicker(settings: settings)
+        Button(client.isDisplaying ? "Hide Client Display" : "Show Client Display", systemImage: "rectangle.on.rectangle") {
+            if client.isDisplaying { dismissWindow(id: "client") } else { openWindow(id: "client") }
+        }
+        .keyboardShortcut("d", modifiers: [.command, .shift])
+        Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }
+        if library.isOpen {
+            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(library.isCulling)
+        } else {
+            Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
+                settings.showsInspector.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
         }
         Divider()
     }
@@ -99,6 +139,9 @@ struct AppMenus: Commands {
         Button("Take Photo Without Focusing") { model.takePhoto(autofocus: false) }.disabled(!model.isConnected)
         ForEach(settings.framingTools.filter { $0.key == "U" }) { ToolItem(tool: $0) }
         Button("Series…") { series.isOpen = true }.disabled(!model.isConnected)
+        Button(model.camera.isRecording ? "Stop Recording" : "Record Movie", systemImage: model.camera.isRecording ? "stop.circle" : "record.circle",
+               action: model.toggleMovie)
+            .disabled(!model.canRecord)
         Divider()
         ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
         Button(focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls") { focus.isOpen.toggle() }.disabled(!focus.canMove)
@@ -108,6 +151,8 @@ struct AppMenus: Commands {
         Divider()
         choice(of: .mode)
         ForEach(CameraSetting.forDials, id: \.self, content: choice)
+        Divider()
+        Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings, hasKeys: true) }
         Divider()
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
         Button("Copy Timing Report", action: model.copyReport)
@@ -127,6 +172,20 @@ struct AppMenus: Commands {
     /// The photos on screen, in the library or beside the live view.
     private var shown: PhotoDesk { library.isOpen ? library.desk : desk }
 
+    /// Compares the next shot with the photo on screen.
+    private func layOver() {
+        guard let item = desk.current else { return }
+        Task {
+            do {
+                guard let image = await item.image(maxPixels: 2400) else { throw CocoaError(.fileReadCorruptFile) }
+                try settings.overlay(image, title: item.name)
+                desk.close()
+            } catch {
+                model.report("The photo could not be used. \(error.localizedDescription)")
+            }
+        }
+    }
+
     @ViewBuilder private var photo: some View {
         let isLarge = shown.current != nil, isGrid = library.isOpen && !library.isCulling
         let marks = (shown.current?.id ?? (isGrid ? library.activeItem?.id : nil)).map { self.marks[$0] } ?? PhotoMarks()
@@ -143,6 +202,7 @@ struct AppMenus: Commands {
         if library.isOpen {
             Button("Back to Library", systemImage: "square.grid.2x2", action: library.stopCulling).disabled(isGrid)
         } else {
+            Button("Lay Over Live View", action: layOver).disabled(!isLarge)
             Button("Back to Live View", systemImage: "camera.viewfinder", action: desk.close).disabled(!isLarge)
         }
         Divider()
@@ -169,6 +229,14 @@ struct AppMenus: Commands {
         }
         .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
         Menu("Culling Options") { CullOptions(settings: settings) }
+    }
+}
+
+private struct CodeReaderItem: View {
+    @ObservedObject var codes: CodeReader
+
+    var body: some View {
+        Toggle(isOn: $codes.isOn) { Label("Name Sets from Barcodes", systemImage: "barcode.viewfinder") }
     }
 }
 
@@ -208,10 +276,16 @@ struct ShortcutList: View {
                 row("Choose the shooting mode", "1", "to", "8")
                 row("Choose a setting", "S", "A", "I", "C", "W", "D")
                 row("Change the chosen setting", "Arrow keys")
+                row("Type a value for it", "Return")
                 row("Next set", "N")
+                row("Bring back a saved setup", "Option", "1", "to", "9")
             }
             Section("Looking at Photos") {
                 row("Next or previous photo", "Arrow keys")
+                row("Pick, reject, or clear all marks", "P", "X", "U")
+                row("Stars, or none", "1", "to", "5", "0")
+                row("Keep this one, reject the rest of its group", "K")
+                row("Compare side by side", "C")
                 row("Zoom in, and back", "Z")
                 ForEach(settings.choices.markSets, id: \.key) { set in
                     row("Mark with \(set.name)", set.key)
@@ -244,6 +318,8 @@ struct ShortcutList: View {
                 row("Focus controls", "K")
                 row("Focus nearer or farther", ",", ".")
                 row("In large steps", "Shift", ",", ".")
+                row("Second display for the client", "⇧⌘D")
+                row("Customize the overlays", "⌥⌘I")
             }
             Section("Importing") {
                 row("Choose a shoot", "Up", "Down")

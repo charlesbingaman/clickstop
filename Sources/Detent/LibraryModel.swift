@@ -82,6 +82,8 @@ final class LibraryModel: ObservableObject {
         set { if newValue != choice.active { choice.active = newValue } }
     }
     @Published private(set) var isCulling = false
+    @Published var isNamingSearch = false
+    let copier = PhotoCopier()
     @Published private(set) var saved: [Saved]
     /// Folders the user has added beside the photo folder.
     @Published private(set) var extraRoots: [URL]
@@ -96,6 +98,7 @@ final class LibraryModel: ObservableObject {
     var sendToLightroom: ([PhotoRecord]) -> Void = { _ in }
 
     private let book: ShootBook
+    private let onlyRoot: URL?
     private let cache: FactsCache
     private var records: [URL: [PhotoRecord]] = [:]
     private var checks: [URL: PhotoCheck] = [:]
@@ -110,14 +113,14 @@ final class LibraryModel: ObservableObject {
     private var keepingChecks: Task<Void, Never>?
     private var pauses: Double? = 1
 
-    init(shoots book: ShootBook, marks: MarkBook, loader: PhotoLoader) {
+    /// - Parameter only: a folder to use in place of the user's own.
+    init(shoots book: ShootBook, marks: MarkBook, loader: PhotoLoader, only: URL? = nil) {
         self.book = book
         self.marks = marks
         self.loader = loader
         desk = PhotoDesk(marks: marks, loader: loader)
-        let defaults = Tryout.defaults
-        let caches = Tryout.isOn ? Tryout.folder
-            : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Detent", isDirectory: true)
+        let defaults = Storage.defaults, caches = only == nil ? Storage.caches : FileManager.default.temporaryDirectory
+        onlyRoot = only
         cache = FactsCache(place: caches.appendingPathComponent("Library", isDirectory: true))
         order = defaults.string(forKey: "libraryOrder").flatMap(Order.init) ?? .oldest
         saved = defaults.data(forKey: "savedSearches").flatMap { try? JSONDecoder().decode([Saved].self, from: $0) } ?? []
@@ -126,11 +129,11 @@ final class LibraryModel: ObservableObject {
         desk.onCheck = { [weak self] item, check in self?.learned(check, of: item) }
     }
 
-    private func keep(_ value: Any, _ key: String) { if !Tryout.isOn { Tryout.defaults.set(value, forKey: key) } }
+    private func keep(_ value: Any, _ key: String) { if onlyRoot == nil { Storage.defaults.set(value, forKey: key) } }
 
     // MARK: Finding photos
 
-    private var roots: [URL] { Tryout.photos.map { [$0] } ?? [book.root] + extraRoots.filter { $0 != book.root } }
+    private var roots: [URL] { onlyRoot.map { [$0] } ?? [book.root] + extraRoots.filter { $0 != book.root } }
 
     /// Looks for new shoots and photos. What was found before stays on screen in the meantime.
     func refresh() {
@@ -459,9 +462,23 @@ final class LibraryModel: ObservableObject {
     }
 
     func removeSaved(_ id: UUID) {
+        guard let place = saved.firstIndex(where: { $0.id == id }) else { return }
         if source == .saved(id) { source = .all }
-        saved.removeAll { $0.id == id }
+        let search = saved.remove(at: place)
         keepSaved()
+        marks.undo?.registerUndo(withTarget: self) { library in
+            MainActor.assumeIsolated { library.bringBack(search, at: place) }
+        }
+        marks.undo?.setActionName("Remove Search")
+    }
+
+    private func bringBack(_ search: Saved, at place: Int) {
+        saved.insert(search, at: min(place, saved.count))
+        keepSaved()
+        marks.undo?.registerUndo(withTarget: self) { library in
+            MainActor.assumeIsolated { library.removeSaved(search.id) }
+        }
+        marks.undo?.setActionName("Remove Search")
     }
 
     private func keepSaved() { if let data = try? JSONEncoder().encode(saved) { keep(data, "savedSearches") } }
@@ -596,6 +613,12 @@ final class LibraryModel: ObservableObject {
 
     /// Every picked photo of those being judged.
     var picks: [CullItem] { (isCulling ? desk.items : items).filter { marks[$0.id].flag == .pick } }
+
+    /// Copies the selected photos to another folder. While culling, the picks go, or the photo on show if there are none.
+    func copyPhotos() {
+        let photos = isCulling ? (picks.isEmpty ? [desk.current].compactMap { $0 } : picks) : selectedItems
+        copier.copy(photos, marks: marks) { [weak self] in self?.shoot(of: $0)?.folder.lastPathComponent ?? "" }
+    }
 
     // MARK: Suggestions
 

@@ -17,6 +17,8 @@ public enum CanonOperation {
     public static let releaseOff: UInt16 = 0x9129
     public static let startBulb: UInt16 = 0x9125
     public static let endBulb: UInt16 = 0x9126
+    public static let movieModeOn: UInt16 = 0x9133
+    public static let movieModeOff: UInt16 = 0x9134
     public static let getLiveView: UInt16 = 0x9153
     public static let focus: UInt16 = 0x9154
     public static let moveFocus: UInt16 = 0x9155
@@ -46,6 +48,8 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case focusArea = 0xD1BA
     case liveViewOutput = 0xD1B0
     case liveViewMode = 0xD1B1
+    /// 4 while a movie goes to the card, 0 otherwise.
+    case recording = 0xD1B8
 
     /// The shooting modes to offer, in the order photographers know them. Bulb, movie and
     /// the automatic scenes are left out because the app cannot run them properly yet.

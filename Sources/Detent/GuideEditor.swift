@@ -2,11 +2,13 @@ import LiveTools
 import SwiftUI
 
 extension ScreenSettings {
-    /// Starts from the grid on screen, so its lines can be moved or removed one by one.
+    /// Starts with one line, ready to be dragged.
     func editLines() {
-        if choices.lines.isEmpty, choices.showsGuides { choices.lines = choices.guides.lines }
-        choices.guides = .custom
-        choices.showsGuides = true
+        change("Add Line") {
+            if $0.lines.isEmpty { $0.lines = [.vertical(at: 1 / 3)] }
+            if let index = $0.overlaySet.overlays.firstIndex(where: { $0.kind == .lines }) { $0.overlaySet.overlays[index].isOn = true }
+            $0.showsGuides = true
+        }
         selectedLine = choices.lines.last?.id
         isEditingLines = true
     }
@@ -17,7 +19,7 @@ extension ScreenSettings {
     }
 
     func addLine(_ line: GuideLine) {
-        choices.lines.append(line)
+        change("Add Line") { $0.lines.append(line) }
         selectedLine = line.id
     }
 
@@ -28,13 +30,15 @@ extension ScreenSettings {
     }
 
     func removeLine() {
-        choices.lines.removeAll { $0.id == selectedLine }
+        let id = selectedLine
+        change("Remove Line") { $0.lines.removeAll { $0.id == id } }
         selectedLine = choices.lines.last?.id
     }
 
-    func changeLine(_ change: (GuideLine) -> GuideLine) {
+    func changeLine(_ body: (GuideLine) -> GuideLine) {
         guard let index = choices.lines.firstIndex(where: { $0.id == selectedLine }) else { return }
-        choices.lines[index] = change(choices.lines[index])
+        let line = body(choices.lines[index])
+        change("Move Line") { $0.lines[index] = line }
     }
 
     func turnLine(by degrees: Double) { changeLine { $0.turned(by: degrees, in: pictureSize) } }
@@ -155,7 +159,7 @@ struct GuideBar: View {
                 Button("Diagonal") { settings.addLine(.init(from: CGPoint(x: 0.3, y: 0.7), to: CGPoint(x: 0.7, y: 0.3))) }
                 if !settings.choices.lines.isEmpty {
                     Divider()
-                    Button("Remove All Lines", role: .destructive) { settings.choices.lines.removeAll() }
+                    Button("Remove All Lines", role: .destructive) { settings.change("Remove All Lines") { $0.lines.removeAll() } }
                 }
             }
             .menuStyle(.button)

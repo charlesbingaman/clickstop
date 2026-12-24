@@ -7,7 +7,7 @@ struct SettingsView: View {
     @ObservedObject var settings: ScreenSettings
 
     /// The last pane comes back the next time.
-    @AppStorage("settingsPane", store: Tryout.defaults) private var pane = "Layout"
+    @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Layout"
 
     var body: some View {
         TabView(selection: $pane) {
@@ -18,8 +18,10 @@ struct SettingsView: View {
                     }
                     LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
+                DialChooser(settings: settings)
             }
             MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
+            SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
             tab("Camera", "camera") {
                 Section("Shutter Count") {

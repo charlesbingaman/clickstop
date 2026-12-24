@@ -16,9 +16,10 @@ struct MarkEditor: View {
     @ViewState private var problem: String?
     /// What it was like before, for Reset.
     @ViewState private var before: [MarkSet] = []
+    @ViewState private var showsInspector = true
 
     /// Keys that no other control uses, on the shooting screen or while culling.
-    private static let freeKeys = ["R", "B", "D", "[", "]", "\\", "-", "="]
+    private static let freeKeys = ["R", "B", "[", "]", "\\", "-", "="]
     static let symbols = ["star", "tag", "flag", "bolt", "person.2", "heart", "checkmark.seal", "eye", "square.stack.3d.down.right",
                           "circle.grid.2x2", "square.grid.2x2", "hand.thumbsup", "hand.thumbsdown", "bookmark", "paintpalette", "tray.full",
                           "star.leadinghalf.filled", "xmark", "checkmark", "questionmark", "photo.stack", "sparkles", "person", "camera", "crown", "scissors"]
@@ -26,8 +27,9 @@ struct MarkEditor: View {
     private var sets: [MarkSet] { settings.choices.markSets }
     private var index: Int { min(settings.editedMarkSet ?? 0, sets.count - 1) }
     private var set: Binding<MarkSet> {
-        Binding(get: { sets[index] }, set: { settings.choices.markSets[index] = $0 })
+        Binding(get: { sets[index] }, set: { new in change("Change Marking Button") { $0[index] = new } })
     }
+    private func change(_ name: String, _ body: (inout [MarkSet]) -> Void) { settings.change(name) { body(&$0.markSets) } }
     private var button: Binding<MarkButton> {
         let zone = min(zone, set.wrappedValue.buttons.count - 1)
         return Binding(get: { set.wrappedValue.buttons[zone] }, set: { set.wrappedValue.buttons[zone] = $0 })
@@ -52,7 +54,7 @@ struct MarkEditor: View {
             .navigationTitle("Marking Buttons")
             .navigationSubtitle(set.wrappedValue.name)
             .toolbar { toolbar }
-            .inspector(isPresented: .constant(true)) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
+            .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
         }
         .onAppear {
             before = sets
@@ -98,9 +100,10 @@ struct MarkEditor: View {
                 Button("Import…", systemImage: "square.and.arrow.down") { isImporting = true }.disabled(sets.count >= MarkSet.most)
                 Button("Export \(set.wrappedValue.name)…", systemImage: "square.and.arrow.up") { isExporting = true }
                 Divider()
-                Button("Go Back to How It Was") { settings.choices.markSets = before }.disabled(sets == before)
-                Button("Reset to the First Two") { settings.choices.markSets = MarkSet.standard; settings.editedMarkSet = 0 }
+                Button("Go Back to How It Was") { change("Go Back") { $0 = before } }.disabled(sets == before)
+                Button("Reset to the First Two") { change("Reset Marking Buttons") { $0 = MarkSet.standard }; settings.editedMarkSet = 0 }
             }
+            Toggle("Inspector", systemImage: "sidebar.right", isOn: $showsInspector).help("What the chosen zone does")
             Button("Done", action: close).buttonStyle(.borderedProminent).help("Back to the photos (Esc)")
         }
     }
@@ -116,7 +119,7 @@ struct MarkEditor: View {
                         Spacer()
                         KeyCap(key: each.key)
                         Button(each.look.places.isEmpty ? "Show \(each.name)" : "Hide \(each.name)", systemImage: each.look.places.isEmpty ? "eye.slash" : "eye") {
-                            settings.choices.markSets[index].look.places = each.look.places.isEmpty ? Set(MarkLook.Place.allCases) : []
+                            change(each.look.places.isEmpty ? "Show Button" : "Hide Button") { $0[index].look.places = each.look.places.isEmpty ? Set(MarkLook.Place.allCases) : [] }
                         }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                         .help(each.look.places.isEmpty ? "Show this button beside the photos" : "Hide this button")
@@ -127,7 +130,7 @@ struct MarkEditor: View {
                         Button("Remove", systemImage: "minus.circle") { remove(index) }.disabled(sets.count == 1)
                     }
                 }
-                .onMove { settings.choices.markSets.move(fromOffsets: $0, toOffset: $1) }
+                .onMove { from, to in change("Move Marking Button") { $0.move(fromOffsets: from, toOffset: to) } }
             }
         }
         .listStyle(.sidebar)
@@ -151,7 +154,7 @@ struct MarkEditor: View {
         guard sets.count < MarkSet.most else { return }
         var new = ready
         new.key = freeKey(for: ready.key)
-        settings.choices.markSets.append(new)
+        change("Add Marking Button") { $0.append(new) }
         settings.editedMarkSet = sets.count - 1
         zone = 0
     }
@@ -160,7 +163,7 @@ struct MarkEditor: View {
         guard sets.count > 1 else { return }
         model.desk.stopMarking()
         model.library.desk.stopMarking()
-        settings.choices.markSets.remove(at: index)
+        change("Remove Marking Button") { $0.remove(at: index) }
         settings.editedMarkSet = min(self.index, sets.count - 1)
     }
 

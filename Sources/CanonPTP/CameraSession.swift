@@ -39,6 +39,7 @@ public actor CameraSession: RemoteCamera {
     private var previous: CameraSession?
     private var isOpen = false
     private var isZoomed = false
+    private var isInMovieMode = false
     private var focusFrames: [FocusFrame] = []
     public private(set) var isShuttingDown = false
     /// What the camera answered to the last press of the shutter, for the timing report.
@@ -86,6 +87,7 @@ public actor CameraSession: RemoteCamera {
     public func close() async {
         guard isOpen else { return }
         isOpen = false
+        if isInMovieMode { try? await stopMovie() }
         await stopLiveView()
         if let destination = originals.destination {
             try? await set(.captureDestination, to: destination)
@@ -298,6 +300,38 @@ public actor CameraSession: RemoteCamera {
 
     /// Tries for a while, because the shutter would stay open.
     public func endBulb() async throws { try await run(CanonOperation.endBulb, busyRetries: 200) }
+
+    // MARK: Movies
+
+    public func startMovie() async throws {
+        try await run(CanonOperation.movieModeOn, busyRetries: 20)
+        isInMovieMode = true
+        do {
+            // The camera needs a moment to change over.
+            for attempt in 1... {
+                do {
+                    try await set(.recording, to: 4)
+                    break
+                } catch CameraError.refused where attempt < 10 {
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+            }
+            state.values[.recording] = 4
+        } catch {
+            try? await stopMovie()
+            throw error
+        }
+    }
+
+    /// Not cancelled with the caller, because the camera would go on recording.
+    public func stopMovie() async throws {
+        try await Task {
+            if state.values[.recording] == 4 { try await set(.recording, to: 0) }
+            state.values[.recording] = 0
+            if isInMovieMode { try await run(CanonOperation.movieModeOff, busyRetries: 100) }
+            isInMovieMode = false
+        }.value
+    }
 
     private func press(_ name: String, _ parameters: [UInt32], busyRetries: Int) async throws {
         let began = ContinuousClock.now

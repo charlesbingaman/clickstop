@@ -99,15 +99,14 @@ final class ImportModel: ObservableObject {
     private var copying: Task<Void, Never>?
 
     private static let pauseKey = "importPause"
-    private static let logFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Detent/Copied photos.txt")
+    private static let logFile = Storage.folder.appendingPathComponent("Copied photos.txt")
 
     init(shoots: ShootBook, lightroom: LightroomLink) {
         book = shoots
         self.lightroom = lightroom
         offered = shoots.draft(sendsToLightroom: lightroom.isInstalled)
         options = offered
-        let saved = Tryout.defaults.object(forKey: Self.pauseKey) as? Int
+        let saved = Storage.defaults.object(forKey: Self.pauseKey) as? Int
         pauseIndex = saved.flatMap { Self.pauses.indices.contains($0) ? $0 : nil } ?? 3
     }
 
@@ -206,7 +205,7 @@ final class ImportModel: ObservableObject {
         let index = min(max(index, 0), Self.pauses.count - 1)
         guard index != pauseIndex, phase != .copying else { return }
         pauseIndex = index
-        Tryout.defaults.set(index, forKey: Self.pauseKey)
+        Storage.defaults.set(index, forKey: Self.pauseKey)
         joined = []
         regroup()
     }

@@ -19,8 +19,7 @@ final class LightroomLink: ObservableObject {
     @Published private(set) var failed = 0
     @Published private(set) var problem: String?
 
-    private let inbox = LightroomInbox(folder: Tryout.isOn ? Tryout.folder.appendingPathComponent("Lightroom", isDirectory: true)
-        : support.appendingPathComponent("Detent/Lightroom", isDirectory: true))
+    private let inbox = LightroomInbox(folder: Storage.folder.appendingPathComponent("Lightroom", isDirectory: true))
     private var watch: Task<Void, Never>?
     private var marksToSend: [URL: PhotoMarks] = [:]
     private var marking: Task<Void, Never>?
@@ -29,7 +28,7 @@ final class LightroomLink: ObservableObject {
 
     func start() {
         // Made-up photos have no place in a real catalog, and the plug-in belongs to the app that is really used.
-        guard watch == nil, !Tryout.isOn else { return }
+        guard watch == nil, !Storage.isTryout else { return }
         moveFromFirstName()
         // A newer app brings a newer plug-in, but only where the user has set it up before.
         if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
@@ -45,6 +44,7 @@ final class LightroomLink: ObservableObject {
     var isInstalled: Bool { state != .notInstalled }
 
     func setUp() {
+        guard !Storage.isTryout else { return }
         problem = nil
         do {
             guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
@@ -59,7 +59,7 @@ final class LightroomLink: ObservableObject {
     }
 
     func open() {
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) else { return }
+        guard !Storage.isTryout, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) else { return }
         NSWorkspace.shared.openApplication(at: app, configuration: .init())
     }
 
@@ -120,7 +120,7 @@ final class LightroomLink: ObservableObject {
 
     private func refresh() {
         let now: State
-        if Tryout.isOn {
+        if Storage.isTryout {
             now = .ready
         } else if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
             now = .notInstalled

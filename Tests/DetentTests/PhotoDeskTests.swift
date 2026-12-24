@@ -1,0 +1,276 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Library
+import Shoots
+import Testing
+import UniformTypeIdentifiers
+@testable import Detent
+
+@MainActor private func until(_ isDone: () -> Bool) async throws {
+    for _ in 0..<500 {
+        if isDone() { return }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    Issue.record("Waited for too long")
+}
+
+private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImage {
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    context.setFillColor(gray: gray, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    return context.makeImage()!
+}
+
+/// Going through photos and marking them, without a window.
+@MainActor @Suite struct PhotoDeskTests {
+    private let marks = MarkBook(file: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "/marks.json"))
+    private let undo = UndoManager()
+
+    /// Three photos in a second, one alone, two in a second.
+    private func desk(_ seconds: [Double] = [0, 0.3, 0.6, 60, 120, 120.4]) -> PhotoDesk {
+        undo.groupsByEvent = false
+        marks.undo = undo
+        let desk = PhotoDesk(marks: marks, loader: PhotoLoader())
+        desk.fill(seconds.enumerated().map { index, second in
+            var facts = PhotoFacts()
+            facts.taken = Date(timeIntervalSince1970: 1_797_984_000 + second)
+            (facts.width, facts.height) = (300, 200)
+            let photo = PhotoRecord(id: URL(fileURLWithPath: "/shoot/P\(index)"), files: [], size: 1, modified: Date(), facts: facts)
+            return CullItem(photo) { _ in picture(300, 200) }
+        })
+        return desk
+    }
+
+    private func name(_ desk: PhotoDesk) -> String? { desk.current?.name }
+    private func flags(_ desk: PhotoDesk) -> [PhotoMarks.Flag?] { desk.items.map { marks[$0.id].flag } }
+
+    /// Every mark is a step of its own, as it is when keys are pressed one after the other.
+    private func step(_ body: () -> Void) {
+        undo.beginUndoGrouping()
+        body()
+        undo.endUndoGrouping()
+    }
+
+    @Test func goesFromPhotoToPhotoAndGroupToGroup() async throws {
+        let desk = desk()
+        desk.show(at: 0)
+        try await until { desk.picture?.width == 300 }
+        desk.next(1)
+        #expect(name(desk) == "P1")
+        desk.nextGroup(1)
+        #expect(name(desk) == "P3")
+        desk.nextGroup(1)
+        #expect(name(desk) == "P4")
+        desk.next(1)
+        desk.next(1)
+        #expect(name(desk) == "P5", "It stays on the last photo")
+        desk.nextGroup(-1)
+        #expect(["P3", "P4"].contains(name(desk) ?? ""))
+        desk.close()
+        #expect(desk.current == nil && desk.picture == nil)
+    }
+
+    @Test func marksGoOnAndComeBack() throws {
+        let desk = desk()
+        desk.movesOn = true
+        desk.show(at: 0)
+        step { desk.run(.flag(.pick)) }
+        #expect(marks[desk.items[0].id].flag == .pick && name(desk) == "P1")
+        step { desk.run(.stars(4)) }
+        #expect(marks[desk.items[1].id].stars == 4 && name(desk) == "P2")
+        #expect(desk.said?.text == "4 stars")
+        // The same again takes it away, and the photo stays.
+        desk.next(-1)
+        step { desk.run(.stars(4)) }
+        #expect(marks[desk.items[1].id].isEmpty && name(desk) == "P1")
+        undo.undo()
+        #expect(marks[desk.items[1].id].stars == 4)
+        undo.undo()
+        undo.undo()
+        #expect(desk.items.allSatisfy { marks[$0.id].isEmpty })
+        undo.redo()
+        #expect(marks[desk.items[0].id].flag == .pick)
+    }
+
+    @Test func keepsOneOfAGroupInOneStep() {
+        let desk = desk()
+        desk.show(at: 1)
+        step { desk.keepOnly() }
+        #expect(flags(desk) == [.reject, .pick, .reject, nil, nil, nil])
+        #expect(name(desk) == "P3")
+        undo.undo()
+        #expect(flags(desk) == [nil, nil, nil, nil, nil, nil])
+        // One photo alone is picked and nothing else.
+        step { desk.keepOnly() }
+        #expect(flags(desk) == [nil, nil, nil, .pick, nil, nil])
+    }
+
+    @Test func findsWhatIsLeft() {
+        let desk = desk()
+        for place in [1, 2, 3, 5] { marks.set(PhotoMarks(stars: 1), for: desk.items[place].id) }
+        desk.show(at: 0)
+        desk.nextUnrated()
+        #expect(name(desk) == "P4")
+        desk.nextUnrated()
+        #expect(name(desk) == "P0", "It starts again from the front")
+        marks.set(PhotoMarks(flag: .reject), for: desk.items[0].id)
+        marks.set(PhotoMarks(flag: .reject), for: desk.items[4].id)
+        desk.nextUnrated()
+        #expect(name(desk) == "P0" && desk.said?.canUndo == false)
+    }
+
+    @Test func comparesAGroup() {
+        let desk = desk()
+        desk.show(at: 1)
+        desk.toggleCompare()
+        #expect(desk.compared.map(\.name) == ["P0", "P1", "P2"])
+        desk.nextCompared(1)
+        desk.nextCompared(1)
+        #expect(name(desk) == "P0", "Tab goes round")
+        desk.nextGroup(1)
+        #expect(desk.isComparing && desk.compared.contains { $0.name == "P3" })
+        desk.toggleCompare()
+        #expect(!desk.isComparing)
+        // A photo that stands alone is compared with its neighbor.
+        desk.show(at: 5)
+        desk.toggleCompare()
+        #expect(desk.compared.map(\.name) == ["P4", "P5"])
+    }
+
+    @Test func runsAMarkingButton() {
+        let desk = desk()
+        desk.toggleMarking(0)
+        #expect(name(desk) == "P0" && desk.markSet == 0)
+        let button = MarkButton(.flag(.pick), .stars(5), .next, hold: [.color(.red)])
+        step { desk.press(button) }
+        #expect(marks[desk.items[0].id] == PhotoMarks(flag: .pick, stars: 5) && name(desk) == "P1")
+        step { desk.press(button, isHeld: true) }
+        #expect(marks[desk.items[1].id] == PhotoMarks(color: .red) && name(desk) == "P1")
+        desk.toggleMarking(0)
+        #expect(desk.markSet == nil)
+    }
+
+    @Test func staysOnThePhotoWhileOthersArrive() {
+        let desk = desk([0, 60])
+        desk.show(at: 0)
+        let new = PhotoRecord(id: URL(fileURLWithPath: "/shoot/New"), files: [], size: 1, modified: Date())
+        desk.add(CullItem(new), at: 0)
+        #expect(desk.items.map(\.name) == ["New", "P0", "P1"] && name(desk) == "P0" && desk.currentPlace == 1)
+        desk.fill([desk.items[0], desk.items[2]])
+        #expect(name(desk) == "P1", "A photo that is gone gives way to the one in its place")
+        desk.fill([])
+        #expect(desk.current == nil)
+    }
+}
+
+/// The library on made-up shoots in a folder of its own.
+@MainActor @Suite struct LibraryModelTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    private let marks = MarkBook(file: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "/marks.json"))
+
+    private func write(_ path: String, taken: String) throws {
+        let file = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let target = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(target, picture(120, 80), [
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: taken, kCGImagePropertyExifISOSpeedRatings: [400]],
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFModel: "Canon EOS R5"],
+        ] as CFDictionary)
+        #expect(CGImageDestinationFinalize(target))
+    }
+
+    private func library() async throws -> LibraryModel {
+        for index in 1...5 { try write("2026.12.23 Pears/Bowl/Pears_000\(index).jpg", taken: "2026:12:23 10:0\(index):00") }
+        for index in 1...3 { try write("2026.12.24 Apples/Apples_000\(index).jpg", taken: "2026:12:24 11:00:0\(index)") }
+        let library = LibraryModel(shoots: ShootBook(), marks: marks, loader: PhotoLoader(), only: root)
+        marks.onChange = { [weak library] _ in library?.marksChanged() }
+        library.isOpen = true
+        try await until { library.shelves.count == 2 && library.cameras == ["Canon EOS R5"] }
+        return library
+    }
+
+    private func names(_ library: LibraryModel) -> [String] { library.shelves.flatMap { $0.items.map(\.name) } }
+
+    @Test func showsShootsNewestFirst() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try await library()
+        #expect(library.shelves.map(\.title) == ["Apples", "Pears"])
+        #expect(library.counts.all == 8 && library.counts.unrated == 8)
+        #expect(names(library).prefix(3) == ["Apples_0001", "Apples_0002", "Apples_0003"])
+        library.source = .shoot(library.shoots[1].folder)
+        try await until { names(library).count == 5 }
+        #expect(library.sets == ["Bowl"])
+        library.order = .newest
+        try await until { names(library).first == "Pears_0005" }
+    }
+
+    @Test func searchesAndFilters() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try await library()
+        library.filter.text = "pears"
+        try await until { names(library).count == 5 }
+        library.filter = PhotoFilter()
+        try await until { names(library).count == 8 }
+        library.select([library.shelves[0].items[1].id])
+        library.run(.flag(.pick))
+        library.source = .picks
+        try await until { names(library) == ["Apples_0002"] }
+        #expect(library.counts.picks == 1 && library.picks.count == 1)
+    }
+
+    @Test func marksManyAndCullsThem() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try await library()
+        let first = library.shelves[0].items
+        library.click(first[0].id, [])
+        library.click(first[2].id, .shift)
+        #expect(library.selection.count == 3)
+        library.run(.stars(3))
+        #expect(first.allSatisfy { marks[$0.id].stars == 3 })
+        library.run(.stars(3))
+        #expect(first.allSatisfy { marks[$0.id].isEmpty }, "All had it, so it goes away")
+        library.cull()
+        #expect(library.isCulling && library.desk.items.count == 3)
+        library.desk.next(1)
+        library.stopCulling()
+        #expect(library.active != nil && library.desk.items.isEmpty)
+    }
+
+    @Test func movesThroughTheGrid() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try await library()
+        let all = library.shelves.flatMap(\.items)
+        library.click(all[0].id, [])
+        // Two columns: three photos in the first shoot, five in the second.
+        library.move(.down, columns: 2, extends: false)
+        #expect(library.active == all[2].id)
+        library.move(.down, columns: 2, extends: false)
+        #expect(library.active == all[3].id)
+        library.move(.right, columns: 2, extends: true)
+        #expect(library.selection == [all[3].id, all[4].id])
+        library.move(.up, columns: 2, extends: false)
+        #expect(library.active == all[2].id, "The row above is shorter")
+    }
+
+    @Test func leavesPhotosAlone() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        func contents() throws -> [String: Date] {
+            let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey]))
+            return Dictionary(uniqueKeysWithValues: files.compactMap { $0 as? URL }.map {
+                ($0.path, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
+            })
+        }
+        let library = try await library()
+        let before = try contents()
+        library.selectAll()
+        library.run(.flag(.reject))
+        library.cull()
+        library.desk.nextUnrated()
+        library.stopCulling()
+        library.refresh()
+        try await until { library.counts.rejected == 8 }
+        #expect(try contents() == before)
+    }
+}

@@ -14,7 +14,7 @@ final class FocusControl: ObservableObject {
         // Steps of different sizes cannot be added up.
         didSet { if step != oldValue { nearMark = nil } }
     }
-    @AppStorage("focusMagnifies", store: Tryout.defaults) var magnifies = true
+    @AppStorage("focusMagnifies", store: Storage.defaults) var magnifies = true
     /// Where the camera was last told to focus.
     @Published private(set) var target: (place: CGPoint, result: Result)?
     /// How far the lens has moved, in steps. Turns the ring on screen.
