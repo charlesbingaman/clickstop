@@ -10,14 +10,14 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 /// the dials and the few large words.
 /// https://claude.ai/artifact/1X5Rg2gJdkb56zvCfsqhEw
 enum Theme {
-    static let ground = color(0x101215)
-    static let panel = color(0x1A1D22)
+    static let ground = color(0x101215, highContrast: 0x000000)
+    static let panel = color(0x1A1D22, highContrast: 0x101215)
     static let raised = color(0x262A31)
-    static let line = color(0x7A828D)
-    static let soft = color(0xA9B0B9)
-    static let ink = color(0xF4F5F6)
+    static let line = color(0x7A828D, highContrast: 0xB4BAC2)
+    static let soft = color(0xA9B0B9, highContrast: 0xD3D7DB)
+    static let ink = color(0xF4F5F6, highContrast: 0xFFFFFF)
     /// Marks where to read and what to press next, and nothing else.
-    static let accent = color(0x1A50FF)
+    static let accent = color(0x1A50FF, highContrast: 0x2F62FF)
     static let onAccent = Color.white
     static let alert = Color.orange
     /// Neutral, because a tinted surround changes how a photo's color is judged.
@@ -26,7 +26,7 @@ enum Theme {
     static let gap: CGFloat = 12
     static let notch: CGFloat = 3
     static let control: CGFloat = 6
-    static let panelCorner: CGFloat = 10
+    static let panelCorner: CGFloat = 14
 
     /// The Mac's own typeface.
     static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
@@ -35,7 +35,20 @@ enum Theme {
     static func display(_ size: CGFloat) -> Font { .custom("BarlowSemiCondensed-SemiBold", fixedSize: size) }
 
     private static func color(_ hex: Int) -> Color {
-        Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+        Color(nsColor: solid(hex))
+    }
+
+    /// Follows Increase Contrast in the Mac's accessibility settings.
+    private static func color(_ hex: Int, highContrast: Int) -> Color {
+        let normal = solid(hex), strong = solid(highContrast)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+            return match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua ? strong : normal
+        })
+    }
+
+    private static func solid(_ hex: Int) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
     }
 }
 
@@ -45,10 +58,10 @@ struct KeyCap: View {
 
     var body: some View {
         Text(key)
-            .font(Theme.text(12))
+            .font(Theme.text(11))
             .padding(.horizontal, 5)
             .frame(minWidth: 18, minHeight: 18)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: Theme.notch))
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
             .accessibilityHidden(true)
     }
 }
