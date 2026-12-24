@@ -1,5 +1,6 @@
 import AppKit
 import Library
+import Shoots
 import SwiftUI
 
 /// How closely photos are looked at. It stays the same from one photo to the next, and every photo
@@ -54,6 +55,11 @@ struct PhotoCanvas: NSViewRepresentable {
     let size: CGSize?
     let zoom: ZoomState
     var focusAreas: [PhotoFacts.Area] = []
+    var sketch = Sketch()
+    /// Draws instead of zooming and moving. Pinching and scrolling go on as before.
+    var pen: Pen?
+    /// A finished line. False if it could not be kept.
+    var onDraw: (Sketch.Line) -> Bool = { _ in false }
     var onClick: (() -> Void)?
     /// A swipe to the next photo (1) or the previous one (-1), while the whole photo shows.
     var onSwipe: (Int) -> Void = { _ in }
@@ -67,13 +73,16 @@ struct PhotoCanvas: NSViewRepresentable {
     func updateNSView(_ view: PhotoCanvasView, context: Context) {
         view.onClick = onClick
         view.onSwipe = onSwipe
+        view.onDraw = onDraw
         view.show(picture, full, size, focusAreas)
+        view.show(sketch, pen)
     }
 }
 
 final class PhotoCanvasView: NSView {
     fileprivate var onClick: (() -> Void)?
     fileprivate var onSwipe: (Int) -> Void = { _ in }
+    fileprivate var onDraw: (Sketch.Line) -> Bool = { _ in false }
 
     private let zoom: ZoomState
     private let photo = CALayer()
@@ -86,6 +95,13 @@ final class PhotoCanvasView: NSView {
     /// How far a swipe has gone, and whether it has turned the page already.
     private var swipe: CGFloat = 0
     private var hasSwiped = false
+    /// The drawing, and above it the line that is being drawn.
+    private let ink = CALayer()
+    private let wet = CALayer()
+    private var sketch = Sketch()
+    private var pen: Pen?
+    private var stroke: Sketch.Line?
+    private var isStroking = false
     private var pressed: NSPoint?
     private var last: NSPoint?
 
@@ -101,6 +117,8 @@ final class PhotoCanvasView: NSView {
         focus.lineWidth = 1.5
         layer?.addSublayer(photo)
         layer?.addSublayer(focus)
+        layer?.addSublayer(ink)
+        layer?.addSublayer(wet)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
     }
@@ -115,6 +133,30 @@ final class PhotoCanvasView: NSView {
         guard picture != self.picture || full != self.full || new != self.size || areas != self.areas else { return }
         (self.picture, self.full, self.size, self.areas) = (picture, full, new, areas)
         arrange()
+    }
+
+    fileprivate func show(_ sketch: Sketch, _ pen: Pen?) {
+        if pen != self.pen {
+            self.pen = pen
+            if pen == nil, isStroking { (stroke, isStroking) = (nil, false) }
+            window?.invalidateCursorRects(for: self)
+        }
+        if sketch != self.sketch {
+            self.sketch = sketch
+            // The finished line is part of the drawing now.
+            if !isStroking { stroke = nil }
+            quietly { dryInk(); wetInk() }
+        }
+    }
+
+    private func dryInk() { ink.sublayers = sketch.lines.flatMap { $0.layers(in: ink.bounds.size) } }
+    private func wetInk() { wet.sublayers = stroke?.layers(in: wet.bounds.size) }
+
+    private func quietly(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
     }
 
     override func layout() {
@@ -162,6 +204,10 @@ final class PhotoCanvasView: NSView {
             path.addRect(CGRect(x: place.minX + area.x * place.width, y: place.minY + area.y * place.height,
                                 width: area.width * place.width, height: area.height * place.height))
         }
+        let isResized = ink.bounds.size != photo.frame.size
+        ink.frame = photo.frame
+        wet.frame = photo.frame
+        if isResized { dryInk(); wetInk() }
         focus.frame = bounds
         focus.path = path
         focus.contentsScale = scale
@@ -185,12 +231,51 @@ final class PhotoCanvasView: NSView {
     // MARK: Pointer
 
     override func mouseDown(with event: NSEvent) {
-        pressed = convert(event.locationInWindow, from: nil)
+        let point = convert(event.locationInWindow, from: nil)
+        if let pen, size.width > 0 {
+            // As thick on screen at any zoom, but never too thin to see on the whole photo.
+            let width = min(max(4 / max(place.width, place.height), 0.0012), 0.01), start = spot(point)
+            stroke = Sketch.Line(pen.tool, pen.color, width: width, points: [.init(x: start.x, y: start.y)])
+            isStroking = true
+            return
+        }
+        pressed = point
         last = pressed
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        if pen != nil { addCursorRect(bounds, cursor: .crosshair) }
+    }
+
+    /// A pen follows the pointer. An arrow and a circle go from where it was pressed to where it is now;
+    /// Shift keeps an arrow straight and a circle round.
+    private func draw(to point: NSPoint, isEven: Bool) {
+        guard var line = stroke, let first = line.points.first, let last = line.points.last else { return }
+        let place = self.place
+        func seen(_ spot: Sketch.Point) -> CGPoint { CGPoint(x: place.minX + spot.x * place.width, y: place.minY + spot.y * place.height) }
+        var target = point
+        if line.tool == .pen {
+            guard hypot(point.x - seen(last).x, point.y - seen(last).y) >= 2 else { return }
+        } else if isEven {
+            let start = seen(first), (across, down) = (point.x - start.x, point.y - start.y)
+            if line.tool == .circle {
+                let side = max(abs(across), abs(down))
+                target = CGPoint(x: start.x + (across < 0 ? -side : side), y: start.y + (down < 0 ? -side : side))
+            } else {
+                let turn = (atan2(down, across) / (.pi / 4)).rounded() * .pi / 4, length = hypot(across, down)
+                target = CGPoint(x: start.x + cos(turn) * length, y: start.y + sin(turn) * length)
+            }
+        }
+        let spot = spot(target), new = Sketch.Point(x: spot.x, y: spot.y)
+        if line.tool == .pen { line.points.append(new) } else { line.points = [first, new] }
+        stroke = line
+        quietly(wetInk)
     }
 
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if isStroking { return draw(to: point, isEven: event.modifierFlags.contains(.shift)) }
         guard let last else { return }
         if zoom.level != nil { move(by: CGSize(width: point.x - last.x, height: point.y - last.y)) }
         self.last = point
@@ -198,6 +283,13 @@ final class PhotoCanvasView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if isStroking {
+            isStroking = false
+            if let stroke, stroke.isLarge(width: place.width, height: place.height), onDraw(stroke) { return }
+            stroke = nil
+            quietly(wetInk)
+            return
+        }
         guard let pressed else { return }
         self.pressed = nil
         let travel = CGSize(width: point.x - pressed.x, height: point.y - pressed.y)

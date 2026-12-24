@@ -82,8 +82,12 @@ Detent can point out closed eyes, missed focus, blown highlights and the best of
 on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
 so take it as a hint.
 
+Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
+are kept apart from the photo, which never changes.
+
 "Copy Photos to Folder" (Shift-Cmd-E) copies chosen photos for a client or another program, with
-their flags, stars and colors in a sidecar file beside each RAW.
+their flags, stars and colors in a sidecar file beside each RAW, and a JPEG with the drawing on it for
+each photo you drew on.
 
 **Marking buttons** lie over the photo as large zones for touch or keys, while shooting and while
 culling. Up to six sets, each with two to six zones of any size, can be changed on a real photo: what a
@@ -159,6 +163,7 @@ While a photo is on screen, in the library or beside the live view:
 | K | Keep this photo, reject the rest of its group |
 | Z, or Space in the library | Zoom in on the face or focus point, and back |
 | C, Tab | Compare side by side, go round them |
+| D, Shift-D | Draw on the photo, with Shift held for straight arrows and round circles; show or hide drawings |
 | N, F, G (library) | Next unrated photo, close-ups of faces, back to all photos |
 | Cmd-Z | Undo |
 

@@ -14,6 +14,10 @@ struct PhotoStage: View {
     /// Said after the photo's name.
     var note: String?
 
+    @AppStorage(Pen.tool, store: Storage.defaults) private var tool = Sketch.Tool.pen
+    @AppStorage(Pen.color, store: Storage.defaults) private var color = PhotoMarks.Color.red
+    @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
+
     private var cull: CullChoices { settings.choices.cull }
     private var set: MarkSet? { desk.markSet.flatMap { settings.choices.markSets.indices.contains($0) ? settings.choices.markSets[$0] : nil } }
 
@@ -24,8 +28,10 @@ struct PhotoStage: View {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
             } else if let item = desk.current {
                 PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
-                            focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], onSwipe: { desk.next($0) })
-                    .accessibilityLabel([item.name, marks[item.id].spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+                            focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
+                            sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
+                            pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil, onDraw: { draw($0, on: item.id) }, onSwipe: { desk.next($0) })
+                    .accessibilityLabel(spoken(item))
                 if desk.picture == nil { ProgressView() }
             }
         }
@@ -42,15 +48,38 @@ struct PhotoStage: View {
                     .padding(.horizontal, cornerRoom > 0 ? 194 : 16)
             }
         }
+        .overlay(alignment: .topTrailing) {
+            // Beside the live view there is no bar that could hold it.
+            if place == .shooting, desk.current != nil, !desk.isComparing, !desk.isDrawing {
+                BarButton(name: "Draw on the photo", symbol: "pencil", key: "D", action: desk.toggleDrawing)
+                    .floatingGlass(in: Circle(), isInteractive: true)
+                    .padding(16)
+            }
+        }
         .overlay(alignment: .bottom) {
             VStack(spacing: 10) {
                 if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
-                if place == .culling, set == nil, cull.showsBar { CullBar(desk: desk, zoom: desk.zoom, marks: marks) }
+                if desk.isDrawing {
+                    DrawBar(desk: desk, marks: marks)
+                } else if place == .culling, set == nil, cull.showsBar {
+                    CullBar(desk: desk, zoom: desk.zoom, marks: marks)
+                }
             }
             .padding(.bottom, set.map { $0.zones.contains { $0.side == .middle && !$0.isTop } } == true ? 84 : 16)
             .animation(.easeOut(duration: 0.15), value: desk.said)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+    }
+
+    private func spoken(_ item: CullItem) -> String {
+        let drawing = marks.sketch(on: item.id).isEmpty ? "" : "with a drawing"
+        return [item.name, marks[item.id].spoken, drawing].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    private func draw(_ line: Sketch.Line, on photo: URL) -> Bool {
+        var sketch = marks.sketch(on: photo)
+        sketch.lines.append(line)
+        return marks.draw(sketch, on: photo, name: "Draw \(line.tool == .pen ? "Line" : line.tool.rawValue)")
     }
 }
 
@@ -176,11 +205,12 @@ private struct ComparedPhoto: View {
 
     @ViewState private var picture: Picture?
     @ViewState private var full: Picture?
+    @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
 
     var body: some View {
         let isCurrent = desk.current?.id == item.id
         PhotoCanvas(picture: picture ?? desk.loader.best(item.id), full: full ?? desk.loader.ready(item.id, .full), size: item.record.pictureSize,
-                    zoom: desk.zoom, focusAreas: showsFocus ? item.record.facts?.focusAreas ?? [] : [],
+                    zoom: desk.zoom, focusAreas: showsFocus ? item.record.facts?.focusAreas ?? [] : [], sketch: showsDrawings ? marks.sketch(on: item.id) : Sketch(),
                     // The first click chooses the photo, the next one zooms.
                     onClick: isCurrent ? nil : { desk.show(item.id) })
             .opacity(marks[item.id].flag == .reject ? 0.38 : 1)
@@ -220,13 +250,13 @@ private struct CullBar: View {
         if let current = desk.current {
             let marks = marks[current.id]
             HStack(spacing: 2) {
-                button("Reject", "xmark", "X", isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
-                button("Pick", "flag.fill", "P", isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
-                separator
+                BarButton(name: "Reject", symbol: "xmark", key: "X", isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
+                BarButton(name: "Pick", symbol: "flag.fill", key: "P", isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
+                BarDivider()
                 ForEach(1...5, id: \.self) { star in
-                    button(MarkAction.stars(star).title, marks.stars >= star ? "star.fill" : "star", "\(star)", width: 34) { desk.run(.stars(star)) }
+                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", key: "\(star)", width: 34) { desk.run(.stars(star)) }
                 }
-                separator
+                BarDivider()
                 Menu {
                     ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
                         Toggle(color.rawValue.capitalized, isOn: Binding(get: { marks.color == color }, set: { _ in desk.run(.color(color)) }))
@@ -238,33 +268,20 @@ private struct CullBar: View {
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .help("Color label (6 to 9)")
                 .accessibilityLabel("Color label")
-                separator
+                BarDivider()
                 if desk.group(of: current.id).count > 1 {
-                    button("Keep this, reject others", "checkmark.rectangle.stack", "K") { desk.keepOnly() }
+                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", key: "K") { desk.keepOnly() }
                 }
-                button(desk.isComparing ? "Stop comparing" : "Compare", "rectangle.split.2x1", "C", isOn: desk.isComparing) { desk.toggleCompare() }
-                button(zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", "Z") { desk.toggleZoom() }
+                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", key: "C", isOn: desk.isComparing) { desk.toggleCompare() }
+                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", key: "Z") {
+                    desk.toggleZoom()
+                }
+                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil", key: "D", action: desk.toggleDrawing) }
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
             .floatingGlass(in: Capsule(), isInteractive: true)
         }
-    }
-
-    private var separator: some View { Divider().frame(height: 24).padding(.horizontal, 6) }
-
-    private func button(_ name: String, _ symbol: String, _ key: String, width: CGFloat = 44, isOn: Bool = false, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
-                .frame(width: width, height: 44)
-                .background { if isOn { Circle().fill(.white.opacity(0.85)).frame(width: 36, height: 36) } }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("\(name) (\(key))")
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

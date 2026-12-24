@@ -5,12 +5,23 @@ import SwiftUI
 extension PhotoMarks.Color {
     /// The colors Lightroom uses for its labels.
     var shade: Color {
+        let mix = mix
+        return Color(red: mix.red, green: mix.green, blue: mix.blue)
+    }
+
+    /// The same for drawing.
+    var ink: CGColor {
+        let mix = mix
+        return CGColor(srgbRed: mix.red, green: mix.green, blue: mix.blue, alpha: 1)
+    }
+
+    private var mix: (red: Double, green: Double, blue: Double) {
         switch self {
-        case .red: return Color(red: 0.90, green: 0.30, blue: 0.28)
-        case .yellow: return Color(red: 0.93, green: 0.79, blue: 0.25)
-        case .green: return Color(red: 0.36, green: 0.75, blue: 0.36)
-        case .blue: return Color(red: 0.33, green: 0.55, blue: 0.93)
-        case .purple: return Color(red: 0.65, green: 0.45, blue: 0.88)
+        case .red: return (0.90, 0.30, 0.28)
+        case .yellow: return (0.93, 0.79, 0.25)
+        case .green: return (0.36, 0.75, 0.36)
+        case .blue: return (0.33, 0.55, 0.93)
+        case .purple: return (0.65, 0.45, 0.88)
         }
     }
 }
@@ -310,22 +321,24 @@ struct MarkBadge: View {
     let marks: PhotoMarks
     /// Off below a photo, where nothing has to be kept readable.
     var hasGround = true
+    var isDrawnOn = false
 
     var body: some View {
-        if !marks.isEmpty {
+        if !marks.isEmpty || isDrawnOn {
             HStack(spacing: 5) {
                 if let flag = marks.flag { Image(systemName: flag == .pick ? "flag.fill" : "xmark") }
                 if marks.stars > 0 {
                     HStack(spacing: 2) { Text("\(marks.stars)").monospacedDigit(); Image(systemName: "star.fill") }
                 }
                 if let color = marks.color { Circle().fill(color.shade).frame(width: 10, height: 10) }
+                if isDrawnOn { Image(systemName: "pencil") }
             }
             .font(.system(size: 11, weight: .semibold))
             .padding(.horizontal, hasGround ? 7 : 0)
             .frame(height: hasGround ? 20 : 14)
             .background { if hasGround { Capsule().fill(.regularMaterial) } }
             .accessibilityElement()
-            .accessibilityLabel(marks.spoken)
+            .accessibilityLabel([marks.spoken, isDrawnOn ? "with a drawing" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         }
     }
 }

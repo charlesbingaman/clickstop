@@ -29,11 +29,11 @@ final class PhotoCopier: ObservableObject {
         let defaults = Storage.defaults
         let copies = PhotoCopies(folder: folder, files: defaults.string(forKey: CopyOptions.files).flatMap(PhotoCopies.Files.init) ?? .all,
                                  writesMarks: defaults.object(forKey: CopyOptions.marks) as? Bool ?? true)
-        let keepsShoots = defaults.bool(forKey: CopyOptions.shoots)
-        run(copies, photos.map { ($0.record, marks[$0.id], keepsShoots ? shoot($0.id) : "") })
+        let keepsShoots = defaults.bool(forKey: CopyOptions.shoots), addsDrawings = defaults.object(forKey: CopyOptions.drawings) as? Bool ?? true
+        run(copies, photos.map { ($0.record, marks[$0.id], addsDrawings ? marks.sketch(on: $0.id) : Sketch(), keepsShoots ? shoot($0.id) : "") })
     }
 
-    func run(_ copies: PhotoCopies, _ photos: [(record: PhotoRecord, marks: PhotoMarks, subfolder: String)]) {
+    func run(_ copies: PhotoCopies, _ photos: [(record: PhotoRecord, marks: PhotoMarks, sketch: Sketch, subfolder: String)]) {
         hush?.cancel()
         result = nil
         progress = (0, photos.count)
@@ -41,7 +41,7 @@ final class PhotoCopier: ObservableObject {
             var result = PhotoCopies.Result()
             for (index, photo) in photos.enumerated() {
                 guard !Task.isCancelled else { break }
-                result = await Self.copy(photo.record, photo.marks, photo.subfolder, copies, result)
+                result = await Self.copy(photo.record, photo.marks, photo.sketch, photo.subfolder, copies, result)
                 progress = (index + 1, photos.count)
             }
             progress = nil
@@ -55,10 +55,11 @@ final class PhotoCopier: ObservableObject {
         }
     }
 
-    nonisolated private static func copy(_ record: PhotoRecord, _ marks: PhotoMarks, _ subfolder: String, _ copies: PhotoCopies,
+    nonisolated private static func copy(_ record: PhotoRecord, _ marks: PhotoMarks, _ sketch: Sketch, _ subfolder: String, _ copies: PhotoCopies,
                                          _ result: PhotoCopies.Result) async -> PhotoCopies.Result {
         var result = result
-        copies.copy(record, marks: marks, subfolder: subfolder, into: &result)
+        let drawn: (() throws -> Data)? = sketch.isEmpty ? nil : { try SketchPicture.jpeg(of: record.quickest, with: sketch) }
+        copies.copy(record, marks: marks, subfolder: subfolder, drawn: drawn, into: &result)
         return result
     }
 
@@ -72,11 +73,12 @@ final class PhotoCopier: ObservableObject {
 }
 
 private struct CopyOptions: View {
-    static let files = "copyFiles", marks = "copyMarks", shoots = "copyShoots"
+    static let files = "copyFiles", marks = "copyMarks", shoots = "copyShoots", drawings = "copyDrawings"
 
     @AppStorage(files, store: Storage.defaults) private var wanted = PhotoCopies.Files.all
     @AppStorage(marks, store: Storage.defaults) private var writesMarks = true
     @AppStorage(shoots, store: Storage.defaults) private var keepsShoots = false
+    @AppStorage(drawings, store: Storage.defaults) private var addsDrawings = true
 
     var body: some View {
         Form {
@@ -84,6 +86,7 @@ private struct CopyOptions: View {
             Toggle("Keep each shoot in a folder of its own", isOn: $keepsShoots)
             Toggle("Write flags, stars and colors beside RAW files, for Adobe\u{2019}s and other programs", isOn: $writesMarks)
                 .disabled(wanted == .finished)
+            Toggle("Add a JPEG with the drawing on it, for photos you drew on", isOn: $addsDrawings)
         }
         .padding(16)
     }

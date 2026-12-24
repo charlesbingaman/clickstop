@@ -80,6 +80,8 @@ struct MarkEditor: View {
         }
         .onChange(of: set.wrappedValue.layout) { zone = min(zone, set.wrappedValue.buttons.count - 1) }
         .onChange(of: sets) { old, new in if new != latest { show(from: old, to: new) } }
+        // Undo can reach back to a mark or a drawing from before. What it changes should be seen.
+        .onReceive(model.marks.undone) { close() }
         .task { await open() }
         .fileExporter(isPresented: $isExporting, document: MarkSetFile(set: set.wrappedValue), contentType: .json, defaultFilename: "\(set.wrappedValue.name) marking buttons") {
             if case .failure(let error) = $0 { problem = ("The Marking Button Could Not Be Exported", error.localizedDescription) }

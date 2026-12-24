@@ -40,8 +40,10 @@ public struct PhotoCopies: Sendable {
         (self.folder, self.files, self.writesMarks) = (folder, files, writesMarks)
     }
 
-    /// - Parameter subfolder: where inside the folder the photo goes. Empty for the folder itself.
-    public func copy(_ photo: PhotoRecord, marks: PhotoMarks, subfolder: String = "", into result: inout Result) {
+    /// - Parameters:
+    ///   - subfolder: where inside the folder the photo goes. Empty for the folder itself.
+    ///   - drawn: makes a JPEG of the photo with the drawing on it, which goes beside the copy.
+    public func copy(_ photo: PhotoRecord, marks: PhotoMarks, subfolder: String = "", drawn: (() throws -> Data)? = nil, into result: inout Result) {
         let wanted = photo.files.filter { file in
             switch files {
             case .all: return true
@@ -63,17 +65,39 @@ public struct PhotoCopies: Sendable {
                     number += 1
                     continue
                 }
-                guard states.contains(.free) else { return result.known += 1 }
                 for ((file, place), state) in zip(zip(wanted, places), states) where state == .free {
                     try Self.copy(file, to: place)
                     if PhotoKinds.isRaw(file) { try addNotes(of: file, marks, beside: place) }
                     if result.newest.count < 20 { result.newest.append(place) }
                 }
+                let drawing = try drawn.flatMap { try Self.add($0(), named: "\(name) drawing", in: target) }
+                if let drawing, result.newest.count < 20 { result.newest.append(drawing) }
+                guard states.contains(.free) || drawing != nil else { return result.known += 1 }
                 return result.copied += 1
             }
         } catch {
             result.failed.append(photo.name)
         }
+    }
+
+    /// An older drawing stays, and the new one gets a number. Nil if the same one is there already.
+    private static func add(_ picture: Data, named name: String, in folder: URL) throws -> URL? {
+        for number in 1... {
+            let place = folder.appendingPathComponent(number == 1 ? name : "\(name) \(number)").appendingPathExtension("jpg")
+            guard let there = size(of: place) else {
+                let part = folder.appendingPathComponent(".\(UUID().uuidString).part")
+                do {
+                    try picture.write(to: part)
+                    try FileManager.default.moveItem(at: part, to: place)
+                } catch {
+                    try? FileManager.default.removeItem(at: part)
+                    throw error
+                }
+                return place
+            }
+            if there == picture.count, try Data(contentsOf: place) == picture { return nil }
+        }
+        return nil
     }
 
     private enum State { case free, same, other }

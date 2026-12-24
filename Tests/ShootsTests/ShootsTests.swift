@@ -282,11 +282,43 @@ struct MarkTests {
         try handle.write(contentsOf: Data(#"{"photo":"/d","ma"#.utf8))
         try handle.close()
         store = MarkStore(file: file)
-        #expect(store.marks == ["/b": PhotoMarks(stars: 3), "/c\n\"é": PhotoMarks(color: .red)])
+        #expect(store.all == ["/b": PhotoMarks(stars: 3), "/c\n\"é": PhotoMarks(color: .red)])
         #expect(!FileManager.default.fileExists(atPath: journal.path))
-        #expect(MarkStore(file: file).marks == store.marks)
+        #expect(MarkStore(file: file).all == store.all)
         try store.set(["/e": PhotoMarks(stars: 1)])
         #expect(MarkStore(file: file)["/e"].stars == 1 && MarkStore(file: file)["/none"].isEmpty)
+    }
+
+    // MARK: Drawings
+
+    @Test func keepsDrawings() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("drawings.json")
+        var store = PhotoStore<Sketch>(file: file)
+        let sketch = Sketch([.init(.pen, .red, width: 0.004, points: [.init(x: 0.1, y: 0.2), .init(x: 1 / 3, y: 1.7)]), .init(.circle, .blue, width: 0.01)])
+        #expect(sketch.lines[0].points[1] == .init(x: 0.33333, y: 1), "Nothing lies outside the photo")
+        try store.set(["/a": sketch, "/b": sketch])
+        try store.set(["/b": Sketch()])
+        #expect(PhotoStore<Sketch>(file: file).all == ["/a": sketch])
+        try store.tidy()
+        #expect(PhotoStore<Sketch>(file: file)["/a"] == sketch && PhotoStore<Sketch>(file: file)["/b"].isEmpty)
+    }
+
+    @Test func drawsLines() {
+        func line(_ tool: Sketch.Tool, _ places: (Double, Double)...) -> Sketch.Line { .init(tool, .red, width: 0.005, points: places.map { .init(x: $0.0, y: $0.1) }) }
+        #expect(line(.pen, (0.1, 0.1), (0.2, 0.1), (0.2, 0.3)).steps(width: 1000, height: 500)
+            == [.move(x: 100, y: 50), .curve(x: 200, y: 100, bendX: 200, bendY: 50), .line(x: 200, y: 150)])
+        #expect(line(.circle, (0.5, 0.6), (0.2, 0.2)).steps(width: 1000, height: 500) == [.oval(x: 200, y: 100, width: 300, height: 200)])
+        // The head points where the arrow goes, with one wing on each side.
+        let arrow = line(.arrow, (0.1, 0.5), (0.6, 0.5)).steps(width: 1000, height: 500)
+        guard arrow.count == 5, case .move(let leftX, let leftY) = arrow[2], case .line(let rightX, let rightY) = arrow[4] else { Issue.record("No arrow"); return }
+        #expect(arrow[1] == .line(x: 600, y: 250) && arrow[3] == arrow[1])
+        #expect(abs(leftX - rightX) < 0.001 && leftX < 600 && abs(leftY + rightY - 500) < 0.001 && leftY != rightY)
+        #expect(abs(hypot(leftX - 600, leftY - 250) - 30) < 0.001)
+
+        #expect(line(.pen, (0.1, 0.1)).steps(width: 1000, height: 500).isEmpty && line(.arrow, (0.1, 0.1), (0.1, 0.1)).steps(width: 1000, height: 500).isEmpty)
+        #expect(!line(.pen, (0.1, 0.1), (0.105, 0.1)).isLarge(width: 1000, height: 500) && line(.pen, (0.1, 0.1), (0.1, 0.2)).isLarge(width: 1000, height: 500))
     }
 
     @Test func findsPhotosOfAShoot() throws {

@@ -140,7 +140,7 @@ struct StripThumb: View {
             PhotoThumb(item: item, loader: desk.loader).opacity(look.marks.flag == .reject ? 0.38 : 1)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
-        .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks).padding(5) }
+        .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks, isDrawnOn: look.isDrawnOn).padding(5) }
         .overlay(alignment: .topTrailing) {
             if look.isBest {
                 Text("Best").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 7).frame(height: 20)

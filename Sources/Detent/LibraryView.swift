@@ -532,12 +532,13 @@ private struct GridCell: View {
     private struct Look: Equatable {
         var marks = PhotoMarks()
         var isSelected = false
+        var isDrawnOn = false
     }
 
     @ViewState private var look = Look()
 
     private func update() {
-        let new = Look(marks: marks[item.id], isSelected: library.selection.contains(item.id))
+        let new = Look(marks: marks[item.id], isSelected: library.selection.contains(item.id), isDrawnOn: !marks.sketch(on: item.id).isEmpty)
         if new != look { look = new }
     }
 
@@ -566,7 +567,7 @@ private struct GridCell: View {
                     .background { if isSelected { RoundedRectangle(cornerRadius: 4).fill(.selection) } }
                     .padding(.horizontal, -4)
                 Spacer(minLength: 0)
-                MarkBadge(marks: marks, hasGround: false)
+                MarkBadge(marks: marks, hasGround: false, isDrawnOn: look.isDrawnOn)
             }
             .font(Theme.text(11))
             .frame(height: 16)

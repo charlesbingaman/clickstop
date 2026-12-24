@@ -183,6 +183,73 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(desk.markSet == nil)
     }
 
+    @Test func drawsOnAPhotoAndTakesItBack() {
+        let desk = desk()
+        desk.toggleDrawing()
+        #expect(!desk.isDrawing, "There is no photo to draw on")
+        desk.show(at: 1)
+        desk.toggleCompare()
+        desk.toggleDrawing()
+        #expect(desk.isDrawing && !desk.isComparing)
+        let photo = desk.items[1].id
+        let arrow = Sketch.Line(.arrow, .red, width: 0.004, points: [.init(x: 0.1, y: 0.1), .init(x: 0.5, y: 0.5)])
+        step { marks.draw(Sketch([arrow]), on: photo, name: "Draw Arrow") }
+        step { marks.draw(Sketch([arrow, arrow]), on: photo, name: "Draw Arrow") }
+        #expect(desk.look(of: photo).isDrawnOn && !desk.look(of: desk.items[0].id).isDrawnOn && marks[photo].isEmpty)
+        undo.undo()
+        #expect(marks.sketch(on: photo) == Sketch([arrow]))
+        undo.undo()
+        #expect(!desk.look(of: photo).isDrawnOn)
+        undo.redo()
+        #expect(marks.sketch(on: photo) == Sketch([arrow]))
+        // The next photo can be drawn on at once. Marking zones and Escape end it.
+        desk.next(1)
+        #expect(desk.isDrawing)
+        desk.toggleMarking(0)
+        #expect(!desk.isDrawing && desk.markSet == 0)
+        desk.toggleDrawing()
+        #expect(desk.isDrawing && desk.markSet == nil)
+        #expect(desk.stepBack() && !desk.isDrawing && desk.current != nil)
+        desk.isOnCard = true
+        desk.toggleDrawing()
+        #expect(!desk.isDrawing && desk.said != nil)
+    }
+
+    @Test func putsTheDrawingOnACopy() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let target = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        // A photo taken with the camera on its side: stored 200 by 300, seen 300 by 200.
+        CGImageDestinationAddImage(target, picture(200, 300), [
+            kCGImagePropertyOrientation: 6,
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:12:24 09:12:00"],
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFModel: "Canon EOS R5"],
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 42.36, kCGImagePropertyGPSLatitudeRef: "N"],
+        ] as [CFString: Any] as CFDictionary)
+        try #require(CGImageDestinationFinalize(target))
+        let before = try Data(contentsOf: file)
+        // Across the upper part, so that a drawing upside down would show.
+        let line = Sketch.Line(.pen, .red, width: 0.05, points: [.init(x: 0.1, y: 0.25), .init(x: 0.5, y: 0.25), .init(x: 0.9, y: 0.25)])
+        let copy = try SketchPicture.jpeg(of: file, with: Sketch([line]))
+        let source = try #require(CGImageSourceCreateWithData(copy as CFData, nil)), image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(image.width == 300 && image.height == 200)
+        let notes = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        #expect(notes[kCGImagePropertyOrientation] as? Int ?? 1 == 1 && notes[kCGImagePropertyGPSDictionary] == nil)
+        #expect((notes[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:12:24 09:12:00")
+        #expect((notes[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFModel] as? String == "Canon EOS R5")
+        func pixel(_ x: Int, _ y: Int) throws -> [UInt8] {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try #require(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.draw(try #require(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1))), in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return pixel
+        }
+        let (drawn, plain) = (try pixel(150, 50), try pixel(150, 150))
+        #expect(drawn[0] > 200 && drawn[1] < 110 && drawn[2] < 110)
+        #expect(plain.prefix(3).allSatisfy { abs(Int($0) - 128) < 6 })
+        #expect(try Data(contentsOf: file) == before, "The photo itself stays as it is")
+    }
+
     @Test func staysOnThePhotoWhileOthersArrive() {
         let desk = desk([0, 60])
         desk.show(at: 0)

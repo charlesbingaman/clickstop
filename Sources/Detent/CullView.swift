@@ -164,6 +164,8 @@ final class CullKeys {
         case "Z": if !event.isARepeat { desk.toggleZoom() }
         case "C": if !event.isARepeat { desk.toggleCompare() }
         case "K": if !event.isARepeat { desk.keepOnly() }
+        case "D" where event.modifierFlags.contains(.shift): if !event.isARepeat { Pen.toggleShown(desk) }
+        case "D": if !event.isARepeat { desk.toggleDrawing() }
         default: return false
         }
         return true
