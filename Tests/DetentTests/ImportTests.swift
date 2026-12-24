@@ -139,7 +139,6 @@ import Testing
         let camera = await camera(Self.photos(4, from: 8))
         let (importer, _) = try await importer(camera)
         importer.isOpen = true
-        importer.options = Shoot(name: "", root: root)
         try await until { importer.phase == .ready }
         await camera.setReadDelay(.milliseconds(20))
         await camera.fail(CanonOperation.getPartialObject, with: [0x2009])
@@ -148,6 +147,8 @@ import Testing
         try await until { importer.phase == .ready }
         importer.isOpen = true
         #expect(importer.summary?.photos == 3 && importer.summary?.problems.count == 1)
+        // What is left must not go to another folder than the rest.
+        #expect(importer.options.root == root && importer.chosenCount == 1)
         importer.isOpen = false
         importer.isOpen = true
         #expect(importer.summary == nil)

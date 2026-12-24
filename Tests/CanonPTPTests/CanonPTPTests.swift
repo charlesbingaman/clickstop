@@ -189,6 +189,20 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(left.isEmpty)
     }
 
+    /// The camera reports a change a moment later, and live view can be wanted back before that.
+    @Test func liveViewComesBackAtOnce() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.startLiveView()
+        try await session.pollEvents()
+        await session.stopLiveView()
+        #expect(await camera.values[.liveViewOutput] == 0)
+        try await session.startLiveView()
+        #expect(await camera.values[.liveViewOutput] == 2)
+        await session.close()
+        #expect(await camera.values[.liveViewOutput] == 0)
+    }
+
     @Test func closingRestoresTheCamera() async throws {
         let camera = makeCamera()
         let session = try await openSession(camera)

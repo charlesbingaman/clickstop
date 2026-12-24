@@ -31,7 +31,12 @@ struct AppMenus: Commands {
             Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
-            Button("Stop Importing", action: importer.stop).disabled(importer.phase != .copying)
+            Button("Start Importing", action: importer.start)
+                .keyboardShortcut(.return)
+                .disabled(!importer.isOpen || !importer.canStart)
+            Button("Stop Importing", action: importer.stop)
+                .keyboardShortcut(".")
+                .disabled(importer.phase != .copying)
         }
         CommandGroup(after: .newItem) {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
@@ -182,6 +187,8 @@ struct ShortcutList: View {
                 row("Change the break between shoots", "Left", "Right")
                 row("Join or separate the day", "D")
                 row("Import", "Return")
+                row("Import while typing a name", "⌘↩")
+                row("Stop importing", "⌘.")
                 row("Back to shooting", "Esc")
             }
         }
