@@ -7,9 +7,9 @@ import Testing
 
 @MainActor
 struct HelpTests {
-    /// A store that nothing else uses.
+    /// A store that nothing else uses. With a place for a name it is written there and not among the user's own settings.
     private func store() throws -> UserDefaults {
-        let name = "app.opentether.tests.\(UUID().uuidString)"
+        let name = FileManager.default.temporaryDirectory.appendingPathComponent("app.opentether.tests.\(UUID().uuidString)").path
         let store = try #require(UserDefaults(suiteName: name))
         store.removePersistentDomain(forName: name)
         return store
