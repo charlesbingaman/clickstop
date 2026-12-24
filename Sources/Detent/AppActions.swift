@@ -125,7 +125,7 @@ struct AppActions {
         // Importing
         case .importPhotos: return when(!importer.isOpen && !shoots.isChoosing) { importer.isOpen = true }
         case .importFolder: return when(importer.phase != .copying && !shoots.isChoosing, importer.chooseFolder)
-        case .startImport: return when(importer.isOpen && importer.canStart, importer.start)
+        case .startImport: return when(importer.isOpen && importer.canStart, importer.startOrAsk)
         case .stopImport: return when(importer.phase == .copying, importer.stop)
         case .cullImported: return when(importer.canCull, importer.cullImported)
 
