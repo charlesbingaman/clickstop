@@ -27,6 +27,20 @@ import Testing
         #expect(!finds("dress", nil) && finds("IMG_1", nil) && finds("IMG_1", cups))
     }
 
+    @Test func keepsColorsWithTheirThings() {
+        let mug = SearchWords(PhotoDescription(caption: "A black mug with white text on a wooden table in a blue kitchen.", keywords: ["mug"]))
+        for text in ["black mug", "white text", "wooden table", "blue kitchen", "black cup"] { #expect(finds(text, mug), "\(text)") }
+        for text in ["white mug", "white table", "black text", "blue table"] { #expect(!finds(text, mug), "\(text)") }
+        let pear = SearchWords(PhotoDescription(caption: "A yellow pear on a purple background.", keywords: ["pear"]))
+        #expect(finds("yellow pear", pear) && finds("purple background", pear) && !finds("purple pear", pear) && !finds("yellow background", pear))
+        #expect(finds("red dress", SearchWords(PhotoDescription(caption: "A dress in red.", keywords: []))))
+    }
+
+    @Test func findsPortraits() {
+        let person = SearchWords(PhotoDescription(caption: "A person in a white suit against a blue backdrop.", keywords: ["suit"], gazes: [.camera]))
+        #expect(finds("portrait blue background", person) && !finds("portrait white background", person) && !finds("portrait", cups))
+    }
+
     @Test func knowsWhatNeedsAnAnswerFromThePicture() {
         #expect(SearchText("red dress").needsWords && SearchText("looking left").needsWords)
         #expect(!SearchText("iso>800 is:pick").needsWords && !SearchText("").needsWords)

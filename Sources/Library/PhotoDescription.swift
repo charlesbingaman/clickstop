@@ -93,8 +93,9 @@ public struct SearchWords: Sendable {
     let hasClosedEyes: Bool
 
     public init(_ description: PhotoDescription) {
-        order = ([description.caption] + description.keywords + description.details).flatMap { Self.stems($0) + [""] }
-        words = Set(order).subtracting([""])
+        order = ([description.caption] + description.keywords + description.details).flatMap(Self.parts)
+        // A photo of someone is a portrait, though the Mac seldom says so.
+        words = Set(order).subtracting([""]).union(description.gazes.isEmpty ? [] : ["portrait"])
         (gazes, faces, hasClosedEyes) = (Set(description.gazes), description.gazes.count, description.hasClosedEyes)
     }
 
@@ -106,7 +107,9 @@ public struct SearchWords: Sendable {
     func has(_ color: Set<String>, on thing: Set<String>) -> Bool {
         order.indices.contains { place in
             guard color.contains(order[place]) else { return false }
-            return order[(place + 1)...].prefix(3).prefix { !$0.isEmpty }.contains(where: thing.contains) || place > 0 && thing.contains(order[place - 1])
+            // The color of "a cup in a white kitchen" is that of the kitchen.
+            let isLast = order[place + 1].isEmpty
+            return order[(place + 1)...].prefix(3).prefix { !$0.isEmpty }.contains(where: thing.contains) || isLast && place > 0 && thing.contains(order[place - 1])
         }
     }
 
@@ -114,6 +117,12 @@ public struct SearchWords: Sendable {
 
     static let small: Set<String> = ["a", "an", "the", "of", "in", "on", "at", "with", "and", "or", "to", "is", "are", "her", "his", "their", "its", "wearing", "while", "from", "by", "some"]
     static let colors: Set<String> = ["red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "black", "white", "gray", "grey", "gold", "silver", "beige"]
+
+    /// With an empty word where something else begins, so that "a black mug with white text on a table" has neither a white mug nor a white table.
+    private static func parts(_ text: String) -> [String] {
+        text.split(whereSeparator: \.isWhitespace).split { ["with", "on", "at", "by", "from", "while"].contains($0.lowercased()) }
+            .flatMap { stems($0.joined(separator: " ")) + [""] }
+    }
 
     static func stems(_ text: String) -> [String] {
         text.lowercased().folding(options: .diacriticInsensitive, locale: nil).split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { !small.contains($0) }.map(stem)
@@ -144,7 +153,7 @@ public struct SearchWords: Sendable {
         // Each of the first words finds the others of its row.
         let same = ["laughing smiling grinning laughter smile", "happy joyful cheerful smiling laughing", "sad serious somber", "woman lady female", "man male gentleman guy", "kid child boy girl toddler children",
                     "baby infant newborn", "sunglasses shades", "glasses eyeglasses spectacles", "outdoors outside outdoor", "indoors inside indoor", "couch sofa", "cup mug teacup", "sneakers trainers shoes",
-                    "phone smartphone cellphone", "gray grey", "bottle flask vial", "dish plate bowl", "dessert cake pastry", "closeup macro", "sea ocean", "photographer camera", "wood wooden", "hat cap beanie", "dress gown"]
+                    "phone smartphone cellphone", "gray grey", "bottle flask vial", "dish plate bowl", "dessert cake pastry", "closeup macro", "sea ocean", "photographer camera", "wood wooden", "hat cap beanie", "dress gown", "background backdrop"]
         // The Mac writes "person" for everyone, so these find all people it described.
         let wide = ["woman person people", "man person people", "women people person", "men people person", "girl child children", "boy child children",
                     "person woman man girl boy child lady people model bride groom", "people person woman man group crowd couple family women men", "portrait headshot face", "food dish meal fruit vegetable bread cake dessert pastry meat fish pasta soup salad cheese pizza burger",
