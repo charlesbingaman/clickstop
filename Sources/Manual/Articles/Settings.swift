@@ -30,8 +30,8 @@ extension Handbook {
         Article("layout", "Arrange the screen", "rectangle.split.2x1", "Large picture, or large controls: four layouts and your own sizes.", words: "panels size position left right window toolbar dials buttons customize", """
             @ rectangle.split.2x1 | Layout | Four arrangements in **Settings > Layout**: controls right or left with photos below, or photos left or right with controls below.
             @ arrow.left.and.right | Sizes | Drag the bars between the panels. **Reset** brings back the usual sizes.
-            @ dial.medium | Dials | Which there are, and in which order. Fewer dials are larger.
-            @ square.grid.2x2 | Buttons | Which camera settings have a button below the dials.
+            @ dial.medium | Dials | The button beside the shutter button chooses which there are, and in which order. Fewer dials are larger.
+            @ square.grid.2x2 | Buttons | In the same place: which camera settings have a button below the dials.
             @ menubar.rectangle | Toolbar | **View > Customize Toolbar** adds, removes and moves buttons.
 
             Save an arrangement in a [setup](setups) to change between two of them with one key.
