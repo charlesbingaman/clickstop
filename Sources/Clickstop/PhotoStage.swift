@@ -1,0 +1,630 @@
+import AppKit
+import Library
+import LiveTools
+import Shoots
+import Shortcuts
+import SwiftUI
+
+/// The photo being judged, as large as it gets, or several side by side. The marking buttons are on the filmstrip, so that nothing is in the way here.
+struct PhotoStage: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var marks: MarkBook
+    @ObservedObject var settings: ScreenSettings
+    let place: MarkLook.Place
+    /// How much height something else takes in the top left corner.
+    var cornerRoom: CGFloat = 0
+    /// Said after the photo's name.
+    var note: String?
+
+    @AppStorage(Pen.tool, store: Storage.defaults) private var tool = Sketch.Tool.pen
+    @AppStorage(Pen.color, store: Storage.defaults) private var color = PhotoMarks.Color.red
+    @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
+
+    private var cull: CullChoices { settings.choices.cull }
+
+    var body: some View {
+        ZStack {
+            Theme.photoGround
+            if desk.isComparing {
+                CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
+            } else if let item = desk.current {
+                StagePhoto(desk: desk, meter: desk.meter, marks: marks, settings: settings, item: item, outlined: desk.outlined,
+                           sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
+                           pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
+                    .accessibilityLabel(spoken(item))
+                if desk.picture == nil { ProgressView() }
+            }
+        }
+        .overlay {
+            // Side by side, each photo has its own words.
+            if let item = desk.current, !desk.isComparing {
+                GeometryReader { space in
+                    // Between the buttons in the corners if there is room for it in the middle, and else below the left one.
+                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 980
+                    PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
+                        .padding(.top, isBelow ? 16 + cornerRoom : 16)
+                        .padding(.leading, hasCorners && !isBelow ? 234 : 16)
+                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 234) : 16)
+                        .frame(maxWidth: .infinity, alignment: isBelow ? .leading : .center)
+                }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            // Beside the live view there is no bar that could hold them.
+            if place == .shooting, desk.current != nil, !desk.isDrawing { PhotoRail(settings: settings, desk: desk).padding(16) }
+        }
+        .task(id: wish) { await desk.meter.follow(wish) }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 10) {
+                if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
+                if desk.isDrawing {
+                    DrawBar(desk: desk, marks: marks)
+                } else if place == .culling, cull.showsBar {
+                    CullBar(desk: desk, zoom: desk.zoom, marks: marks)
+                }
+            }
+            .padding(.bottom, 16)
+            .animation(.easeOut(duration: 0.15), value: desk.said)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .contextMenu { SurroundItems(looks: settings.looks, place: .photo) }
+    }
+
+    /// Every pixel if they are there. Nothing is measured that no one has asked for.
+    private var wish: PhotoMeter.Wish {
+        let paint = desk.isComparing ? nil : settings.choices.photoPaint
+        guard cull.showsTones || paint != nil else { return PhotoMeter.Wish() }
+        return PhotoMeter.Wish(photo: desk.current?.id, picture: desk.fullPicture ?? desk.picture, scope: cull.showsTones ? scope : nil, paint: paint)
+    }
+
+    /// Areas and points count in the photo as it is turned on screen.
+    private var scope: ScopeWish? {
+        guard let item = desk.current else { return nil }
+        let turn = marks.turn(of: item.id)
+        return ScopeWish(settings.choices.scopes, area: settings.choices.meterArea(of: item, turned: turn), turn: turn)
+    }
+
+    private func spoken(_ item: CullItem) -> String {
+        let drawing = marks.sketch(on: item.id).isEmpty ? "" : "with a drawing"
+        return [item.name, marks[item.id].spoken, drawing].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    private func draw(_ line: Sketch.Line, on photo: URL) -> Bool {
+        var sketch = marks.sketch(on: photo)
+        sketch.lines.append(line)
+        return marks.draw(sketch, on: photo, name: "Draw \(line.tool == .pen ? "Line" : line.tool.rawValue)")
+    }
+}
+
+/// The photo with what is laid on it. Apart from the rest, so that a new measurement draws only this.
+private struct StagePhoto: View {
+    let desk: PhotoDesk
+    @ObservedObject var meter: PhotoMeter
+    let marks: MarkBook
+    @ObservedObject var settings: ScreenSettings
+    let item: CullItem
+    let outlined: [PhotoFacts.Area]
+    let sketch: Sketch
+    let pen: Pen?
+    let draw: (Sketch.Line) -> Bool
+
+    var body: some View {
+        let choices = settings.choices
+        PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
+                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
+                    paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: choices.photoGuides,
+                    pointed: choices.cull.showsTones ? desk.pointed : nil,
+                    spots: choices.cull.showsTones ? spots : nil, onPlace: { settings.placePoint(at: $0) }, onMove: { settings.choices.scopes.movePoint($0, to: $1) },
+                    sketch: sketch, pen: pen, onDraw: draw, onSwipe: { desk.next($0) })
+    }
+
+    private var spots: MeterSpots? {
+        let scopes = settings.choices.scopes
+        // A crop shows by itself while grid lines are on.
+        let area = scopes.area == .whole || (scopes.area == .crop && settings.choices.cull.showsGuides) ? nil
+            : settings.choices.meterArea(of: item, turned: marks.turn(of: item.id))
+        return MeterSpots(points: scopes.points, area: area, isPlacing: settings.isPlacingPoint)
+    }
+}
+
+extension ScreenChoices {
+    /// The part of a photo that is measured, as it is turned on screen. Nil for all of it.
+    func meterArea(of item: CullItem, turned turn: LiveTurn) -> CGRect? {
+        let focus = (item.record.facts?.focusAreas ?? []).map { turn.shown(CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height)) }
+        return scopes.area.part(of: item.record.shape(turned: turn), crop: overlaySet.crop.ratio, focus: focus)
+    }
+
+    /// The grid lines of the live view, for photos that have been taken.
+    var photoGuides: PhotoGuides? { cull.showsGuides ? PhotoGuides(overlays: overlaySet.overlays, crop: overlaySet.crop) : nil }
+}
+
+extension PhotoRecord {
+    /// Known before the picture is open, so that the zoom does not jump when it comes.
+    var pictureSize: CGSize? {
+        guard let width = facts?.width, let height = facts?.height else { return nil }
+        return CGSize(width: width, height: height)
+    }
+
+    /// Its shape on screen.
+    func shape(turned turn: LiveTurn) -> CGSize {
+        let size = pictureSize ?? CGSize(width: 3, height: 2)
+        return turn.isSideways ? CGSize(width: size.height, height: size.width) : size
+    }
+}
+
+extension PhotoCheck.Remark {
+    /// The eye is only for eyes.
+    var symbol: String {
+        switch self {
+        case .closedEyes: return "eye.trianglebadge.exclamationmark"
+        case .focusElsewhere, .softer, .soft: return "viewfinder.trianglebadge.exclamationmark"
+        case .burnt: return "sun.max.trianglebadge.exclamationmark"
+        }
+    }
+}
+
+/// "Winter_0012, 3 of 120, RAW + JPEG, 1/200 s, f/2.8, ISO 400", and what the Mac noticed. It is read, not pressed.
+private struct PhotoCaption: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var zoom: ZoomState
+    let item: CullItem
+    @ObservedObject var marks: MarkBook
+    let info: CullChoices.Info
+    let note: String?
+
+    var body: some View {
+        let hint = hint
+        // A place that is looked at up close may lie right below it.
+        if info != .none || hint != nil, desk.outlined.isEmpty || zoom.level == nil {
+            // In a small window the exposure goes below the name. The name and the remark matter most.
+            ViewThatFits(in: .horizontal) {
+                line(hint, hasExposure: info == .exposure)
+                if info == .exposure, let exposure {
+                    line(hint, hasExposure: false, below: exposure)
+                    line(hint, hasExposure: false, hasPlace: false, below: exposure)
+                }
+                line(hint, hasExposure: false)
+                line(hint, hasExposure: false, hasPlace: false)
+            }
+        }
+    }
+
+    /// Only ever words, never a mark.
+    private var hint: (symbol: String, words: String)? {
+        let remarks = desk.remarks(on: item.id), words = remarks.map(\.rawValue)
+        if desk.suggestedBest(of: item.id) == item.id {
+            let why = desk.reasons(for: item.id)
+            return ("sparkles", (["Suggested best of \(desk.group(of: item.id).count)" + (why.isEmpty ? "" : ": \(why.joined(separator: ", "))")] + words).joined(separator: ", "))
+        }
+        return remarks.first.map { ($0.symbol, words.joined(separator: ", ")) }
+    }
+
+    private var exposure: String? { (item.record.facts?.exposure).flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") } }
+
+    /// The usual gray is hard to read over a mid-tone photo.
+    private var quiet: Tone { Theme.ink.opacity(0.85) }
+
+    private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true, below: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                if info != .none {
+                    MarkBadge(marks: marks[item.id], hasGround: false)
+                    Text(item.name).truncationMode(.middle).fontWeight(.semibold)
+                    if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(quiet) }
+                    if hasExposure, !item.record.files.isEmpty { Text(item.record.kind).foregroundStyle(quiet) }
+                    if hasExposure, let exposure { Text(exposure).foregroundStyle(quiet) }
+                    if let note { Text(note).foregroundStyle(quiet) }
+                    if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(quiet) }
+                    if hint != nil { Divider().frame(height: 14) }
+                }
+                if let hint {
+                    HStack(spacing: 6) { Image(systemName: hint.symbol); Text(hint.words) }.fontWeight(.medium)
+                }
+            }
+            if let below { Text(below).foregroundStyle(quiet) }
+        }
+        .font(Theme.text(13)).monospacedDigit().lineLimit(1)
+        .padding(.horizontal, 14).frame(height: below == nil ? 32 : 50)
+        .captionGround(in: RoundedRectangle(cornerRadius: 16))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Pick, Undo" for a moment after each mark.
+private struct SaidLabel: View {
+    let said: PhotoDesk.Said
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(said.text).lineLimit(1)
+            if said.canUndo { Button("Undo", action: undo).buttonStyle(.plain).foregroundStyle(.primary).underline().fontWeight(.semibold).help("Undo (⌘Z)") }
+        }
+        .font(Theme.text(13))
+        .padding(.horizontal, 16).frame(height: 36)
+        .floatingGlass(in: Capsule())
+    }
+}
+
+// MARK: Side by side
+
+/// Two to four photos with one zoom, so that the same spot is seen in each.
+private struct CompareView: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var zoom: ZoomState
+    @ObservedObject var marks: MarkBook
+    let choices: ScreenChoices
+    let topRoom: CGFloat
+
+    var body: some View {
+        // On the way out there are none left for a moment, and a step of zero would end the app.
+        let all = desk.compared, columns = all.count == 3 ? 3 : max(min(all.count, 2), 1)
+        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+            ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
+                GridRow {
+                    ForEach(all[start..<min(start + columns, all.count)]) { item in
+                        ComparedPhoto(desk: desk, marks: marks, item: item, choices: choices, topRoom: start == 0 ? topRoom : 0)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ComparedPhoto: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var marks: MarkBook
+    let item: CullItem
+    let choices: ScreenChoices
+    let topRoom: CGFloat
+
+    @ViewState private var picture: Picture?
+    @ViewState private var full: Picture?
+    /// Each photo has its own, to see which one is blown.
+    @StateObject private var meter = PhotoMeter()
+    @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
+
+    var body: some View {
+        let isCurrent = desk.current?.id == item.id
+        let every = full ?? desk.loader.ready(item, .full)
+        let wish = choices.photoPaint.map { PhotoMeter.Wish(photo: item.id, picture: every ?? picture, paint: $0) } ?? PhotoMeter.Wish()
+        PhotoCanvas(picture: picture ?? desk.loader.best(item), full: every, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
+                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
+                    paint: meter.paint?.picture, guides: choices.photoGuides, pointed: choices.cull.showsTones ? desk.pointed : nil,
+                    sketch: showsDrawings ? marks.sketch(on: item.id) : Sketch(),
+                    // The first click chooses the photo, the next one zooms.
+                    onClick: isCurrent ? nil : { desk.show(item.id) })
+            .opacity(marks[item.id].flag == .reject ? 0.38 : 1)
+            // At the top, because the marking bar lies over the bottom.
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 8) {
+                    MarkBadge(marks: marks[item.id], hasGround: false)
+                    // The number at the end of a name tells photos apart, so it is never what is cut.
+                    Text(item.name).truncationMode(.head).layoutPriority(1)
+                    let remarks = desk.remarks(on: item.id).map(\.rawValue).joined(separator: ", ")
+                    if !remarks.isEmpty { Text(remarks) }
+                }
+                .font(Theme.text(12)).lineLimit(1)
+                .padding(.horizontal, 12).frame(height: 28)
+                .captionGround(in: Capsule())
+                .padding(10)
+                .padding(.top, topRoom)
+                .allowsHitTesting(false)
+            }
+            .overlay { if isCurrent { Rectangle().strokeBorder(.tint, lineWidth: 3).allowsHitTesting(false) } }
+            .accessibilityLabel(item.name)
+            .accessibilityAddTraits(isCurrent ? [.isImage, .isSelected] : .isImage)
+            .task(id: item.record.shown) {
+                picture = await desk.loader.load(item, .screen)
+                full = await desk.loader.load(item, .full)
+            }
+            .task(id: wish) { await meter.follow(wish) }
+    }
+}
+
+// MARK: Marking bar
+
+/// The marks everyone needs, within reach of a finger.
+private struct CullBar: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var zoom: ZoomState
+    @ObservedObject var marks: MarkBook
+    @Environment(\.keys) private var keys
+
+    /// "Color label (6, 7, 8, 9)"
+    private var colorTip: String {
+        let all = [KeyCommand.red, .yellow, .green, .blue, .purple].compactMap { keys.shortcut(for: $0)?.title }
+        return all.isEmpty ? "Color label" : "Color label (\(all.joined(separator: ", ")))"
+    }
+
+    var body: some View {
+        if let current = desk.current {
+            let marks = marks[current.id]
+            HStack(spacing: 2) {
+                BarButton(name: "Reject", symbol: "xmark", command: .reject, isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
+                BarButton(name: "Pick", symbol: "flag.fill", command: .pick, isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
+                BarDivider()
+                ForEach(1...5, id: \.self) { star in
+                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", command: KeyCommand.stars[star], width: 34) { desk.run(.stars(star)) }
+                }
+                BarDivider()
+                Menu {
+                    ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
+                        Toggle(color.rawValue.capitalized, isOn: Binding(get: { marks.color == color }, set: { _ in desk.run(.color(color)) }))
+                    }
+                } label: {
+                    Circle().fill(marks.color?.shade ?? .clear).overlay(Circle().strokeBorder(.primary.opacity(0.6), lineWidth: 1.5))
+                        .frame(width: 18, height: 18).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .help(colorTip)
+                .accessibilityLabel("Color label")
+                BarDivider()
+                if desk.group(of: current.id).count > 1 {
+                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
+                }
+                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", command: .compare, isOn: desk.isComparing) { desk.toggleCompare() }
+                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", command: .zoom) {
+                    desk.toggleZoom()
+                }
+                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing) }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 56)
+            .floatingGlass(in: Capsule(), isInteractive: true)
+        }
+    }
+}
+
+// MARK: Close-ups
+
+/// Beside the photo, because nothing may lie over it: how it is exposed, its faces, and what the camera wrote.
+/// While shooting it takes the place of the dials.
+struct PhotoColumn: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var settings: ScreenSettings
+    /// Finding faces takes too long for photos on a cable, and beside the live view F is false color.
+    var hasCloseUps = true
+    /// Nil for photos that are still on a card.
+    var flaws: FlawFinder?
+    /// Along the bottom of the window, where the dials can be too.
+    var isRow = false
+    @Environment(\.keys) private var keys
+
+    /// Where nothing else decides it.
+    static let width: CGFloat = 320
+
+    static func isShown(_ cull: CullChoices, hasCloseUps: Bool = true) -> Bool {
+        (hasCloseUps && cull.showsCloseUps) || cull.showsTones || cull.showsDetails
+    }
+
+    private static let fade: CGFloat = 28
+    private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.panelCorner) }
+
+    private var cull: CullChoices { settings.choices.cull }
+
+    var body: some View {
+        if let item = desk.current {
+            if isRow {
+                HStack(alignment: .top, spacing: Theme.gap) {
+                    if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
+                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
+                    close
+                }
+            } else {
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("Photo").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        close
+                    }
+                    .padding(.leading, 12)
+                    VStack(spacing: Theme.gap) {
+                        // First what it needs, and the rest is for what goes on below.
+                        if cull.showsTones { tones(item).layoutPriority(1) }
+                        if (hasCloseUps && cull.showsCloseUps) || cull.showsDetails {
+                            scroller {
+                                VStack(spacing: 16) {
+                                    if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
+                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
+                                }
+                            }
+                            .frame(minHeight: 120)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+        }
+    }
+
+    private func tones(_ item: CullItem) -> some View {
+        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isLow: isRow).background(Theme.panel, in: Self.shape).edged()
+    }
+
+    /// What goes on below fades out, so that one can tell.
+    private func scroller<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView { content().padding(.bottom, Self.fade) }
+            .scrollIndicators(.never)
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                }
+            }
+    }
+
+    /// "Close. H or I brings it back."
+    private var closeTip: String {
+        let back = [KeyCommand.histogram, .photoInfo].compactMap { keys.shortcut(for: $0, in: desk.isOnCard ? .card : .photo)?.title }
+        return back.isEmpty ? "Close" : "Close. \(back.joined(separator: " or ")) brings it back."
+    }
+
+    private var close: some View {
+        Button { settings.choices.cull.showsColumn = false } label: {
+            Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
+                .frame(width: 32, height: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(closeTip)
+        .accessibilityLabel("Close the column beside the photo")
+    }
+}
+
+/// Every face of the photo, or else what the camera focused on, large enough to judge without zooming.
+private struct CloseUps: View {
+    @ObservedObject var desk: PhotoDesk
+    /// Nil for photos that are still on a card.
+    let flaws: FlawFinder?
+
+    var body: some View {
+        Group {
+            if let item = desk.current {
+                let check = desk.checks[item.id], faces = check?.faces ?? []
+                VStack(alignment: .leading, spacing: 16) {
+                    if faces.count > 2 {
+                        LazyVGrid(columns: [GridItem(.fixed(154), spacing: 12), GridItem(.fixed(154))], alignment: .leading, spacing: 12) {
+                            ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 154) }
+                        }
+                    } else {
+                        ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 320) }
+                    }
+                    if !faces.isEmpty, desk.group(of: item.id).count > 1 { GroupFacesButton(desk: desk, photo: item.id) }
+                    if faces.count < 2 { focusPoint(item, check) }
+                    if let flaws { FlawList(desk: desk, flaws: flaws, item: item) }
+                }
+                .frame(width: 320, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Close-ups")
+    }
+
+    /// Said of the main face, as over the photo.
+    private var isSofter: Bool { desk.current.map { desk.remarks(on: $0.id).contains(.softer) } ?? false }
+
+    @ViewBuilder private func face(_ face: PhotoCheck.Face, _ check: PhotoCheck?, side: CGFloat) -> some View {
+        if let picture = desk.fullPicture ?? desk.picture {
+            // A little more than the face, so that hair and chin are in it.
+            let pixels = max(face.area.width * picture.size.width, face.area.height * picture.size.height) * 1.35
+            closeUp(picture, at: CGPoint(x: face.area.centerX, y: face.area.centerY), pixels, side, check?.words(for: face, isSofter: face == check?.faces.first && isSofter) ?? "")
+        }
+    }
+
+    @ViewBuilder private func focusPoint(_ item: CullItem, _ check: PhotoCheck?) -> some View {
+        if let picture = desk.fullPicture ?? desk.picture {
+            let point = item.record.facts?.focusPoint
+            // Two pixels for each point show every pixel on a Retina screen.
+            let pixels = 640 * picture.size.width / (item.record.pictureSize?.width ?? picture.size.width)
+            closeUp(picture, at: point.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.5), pixels, 320, point == nil ? "Middle, at 100%" : "Focus point, at 100%")
+        }
+    }
+
+    private func closeUp(_ picture: Picture, at spot: CGPoint, _ pixels: CGFloat, _ side: CGFloat, _ words: String) -> some View {
+        let width = min(pixels / picture.size.width, 1), height = min(pixels / picture.size.height, 1)
+        let area = CGRect(x: min(max(spot.x - width / 2, 0), 1 - width), y: min(max(spot.y - height / 2, 0), 1 - height), width: width, height: height)
+        let turn = desk.current.map { desk.marks.turn(of: $0.id) } ?? LiveTurn.none
+        return Button { desk.zoom.zoom(to: 1, at: turn.shown(spot)) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                PictureCrop(picture: picture, area: area, turn: turn).frame(width: side, height: side).clipShape(RoundedRectangle(cornerRadius: 10))
+                HStack(spacing: 5) {
+                    if ["Eyes closed", "Soft", PhotoCheck.Remark.softer.rawValue].contains(words) { Image(systemName: "exclamationmark.triangle") }
+                    Text(words)
+                }
+                .font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Look at this spot at 100%")
+        .accessibilityLabel(words)
+    }
+}
+
+/// Dust, hairs and a crooked label, each close up. Only looked for when asked, because it takes a moment for each photo.
+private struct FlawList: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var flaws: FlawFinder
+    let item: CullItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if flaws.busy.contains(item.id) {
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking for dust and hair") }.foregroundStyle(Theme.soft)
+            } else if let found = flaws.found[item.id] {
+                Text(found.isEmpty ? flaws.nothing(in: item.id) : found.count == 1 ? "1 place to check" : "\(found.count) places to check").font(Theme.text(13, .semibold))
+                LazyVGrid(columns: [GridItem(.fixed(154), spacing: 12), GridItem(.fixed(154))], alignment: .leading, spacing: 12) {
+                    ForEach(found) { flaw in place(flaw) }
+                }
+            } else {
+                Button("Look for Dust and Hair", systemImage: "sparkle.magnifyingglass") { Task { await flaws.look(at: item, desk.loader) } }
+            }
+        }
+        .font(Theme.text(12))
+    }
+
+    @ViewBuilder private func place(_ flaw: Flaw) -> some View {
+        if let area = flaw.area, let picture = desk.fullPicture ?? desk.picture {
+            // Enough around it to see where on the product it is.
+            let width = min(max(area.width * 1.6, 0.06), 1), height = min(width * picture.size.width / picture.size.height, 1)
+            let shown = CGRect(x: min(max(area.centerX - width / 2, 0), 1 - width), y: min(max(area.centerY - height / 2, 0), 1 - height), width: width, height: height)
+            let turn = desk.marks.turn(of: item.id)
+            Button {
+                desk.zoom.zoom(to: 1, at: turn.shown(CGPoint(x: area.centerX, y: area.centerY)))
+                desk.outlined = [area]
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    PictureCrop(picture: picture, area: shown, turn: turn).frame(width: 154, height: 154).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Text(flaw.words).foregroundStyle(Theme.soft).lineLimit(2, reservesSpace: true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Look at this place at 100%")
+            .contextMenu { Button("Ignore This Spot") { flaws.dismiss(flaw, on: item.id) } }
+        } else {
+            Label(flaw.words, systemImage: flaw.symbol).foregroundStyle(Theme.soft)
+        }
+    }
+}
+
+/// Part of a photo that is in memory already. Nothing is copied.
+struct PictureCrop: NSViewRepresentable {
+    let picture: Picture
+    let area: CGRect
+    var turn = LiveTurn.none
+
+    /// A layer counts the part it shows from the bottom, unless its view counts from the top.
+    final class FromTheTop: NSView {
+        let photo = CALayer()
+
+        override var isFlipped: Bool { true }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            photo.bounds = CGRect(origin: .zero, size: bounds.size)
+            photo.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            CATransaction.commit()
+        }
+    }
+
+    func makeNSView(context: Context) -> FromTheTop {
+        let view = FromTheTop()
+        view.wantsLayer = true
+        view.photo.contentsGravity = .resizeAspect
+        view.layer?.addSublayer(view.photo)
+        return view
+    }
+
+    func updateNSView(_ view: FromTheTop, context: Context) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        view.photo.contents = picture.surface
+        view.photo.contentsRect = area
+        view.photo.setAffineTransform(turn.transform)
+        CATransaction.commit()
+    }
+}

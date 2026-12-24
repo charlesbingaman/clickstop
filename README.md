@@ -1,8 +1,7 @@
-<!-- The repository keeps its first name, open-tether. -->
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/detent-white.svg">
-    <img src="docs/detent-black.svg" width="250" alt="Detent">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/clickstop-white.svg">
+    <img src="docs/clickstop-black.svg" width="349" alt="Clickstop">
   </picture>
 </h1>
 
@@ -12,14 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/detent.md"><b>Read the case study</b></a> ·
+  <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><b>Read the case study</b></a> ·
   <a href="#run-it">Run it</a> · <a href="#shooting">Shooting</a> · <a href="#library-and-culling">Culling</a> ·
   <a href="#keys">Keys</a> · <a href="#code">Code</a>
 </p>
 
-<a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/detent.md"><img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/detent/hero.jpg" alt="Detent's shooting screen above a machined aluminum lens ring"></a>
+<a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/hero.jpg" alt="Clickstop's shooting screen above a machined aluminum lens ring"></a>
 
-Detent controls a camera over USB, files every photo as it lands and makes choosing them fast. The target bodies are the
+Clickstop controls a camera over USB, files every photo as it lands and makes choosing them fast. The target bodies are the
 EOS R5, EOS R5 C and EOS 5DS R. It uses macOS's own camera support, so it needs no Canon software or developer account.
 
 **Status:** early. Connecting, live view, exposure settings, tap to focus and copying have been tried with
@@ -31,10 +30,10 @@ camera, and the EOS R5 C and 5DS R not at all.
 Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
 
     scripts/make-app.sh
-    open dist/Detent.app
+    open dist/Clickstop.app
 
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
-the app without a camera, run `open dist/Detent.app --args --demo`.
+the app without a camera, run `open dist/Clickstop.app --args --demo`.
 
 ## Cameras
 
@@ -45,7 +44,7 @@ the app without a camera, run `open dist/Detent.app --args --demo`.
 | Other Canon EOS cameras with EOS Utility support | May work, not tried |
 | Other makers | Not supported |
 
-A model that was not tried can be used all the same. Detent says so once when it connects.
+A model that was not tried can be used all the same. Clickstop says so once when it connects.
 
 If no camera is found, the window lists what to check, and says whether the Mac sees the camera at all or another
 app may be holding it. Help > Activity Log keeps connections, photos and problems, and copies them for a bug report.
@@ -56,11 +55,11 @@ It stays on the Mac.
 Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and
 each photo is filed and named as it arrives:
 
-    ~/Pictures/Detent/2026.12.24 Winter still life/Pears/2026.12.24_Winter still life_0156.CR3
+    ~/Pictures/Clickstop/2026.12.24 Winter still life/Pears/2026.12.24_Winter still life_0156.CR3
 
 Files are named like the folder, with the camera's own number. A RAW and its JPEG get the
 same name. If another photo in the shoot has that number, the new one gets "-2"; an existing
-file is never replaced. Without a shoot, photos go to `~/Pictures/Detent/2026.12.24/` as
+file is never replaced. Without a shoot, photos go to `~/Pictures/Clickstop/2026.12.24/` as
 `2026.12.24_0156.CR3`. Imported photos and movies are named the same way.
 
 Other names can be put together in Settings > Files or in New Shoot, from parts that are clicked, dragged
@@ -71,15 +70,15 @@ will be called.
 If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
 counts them and brings them in later under the same names.
 
-If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
+If `~/Pictures/OpenTether` or `~/Pictures/Detent` exists from an earlier version, photos keep going there.
 
 ## Import from the card
 
-Press Shift-Cmd-I, or use the toolbar button. Detent reads the camera's card over USB and
+Press Shift-Cmd-I, or use the toolbar button. Clickstop reads the camera's card over USB and
 groups the photos by day and by breaks in time, so a morning and an afternoon become two
 shoots. New photos are ticked. Name each shoot, or make one of the whole day, then import.
 It only reads the card and never deletes from it. Copied photos are remembered in
-`~/Library/Application Support/Detent/Copied photos.txt`, so they are not offered twice.
+`~/Library/Application Support/Clickstop/Copied photos.txt`, so they are not offered twice.
 
 A memory card in a reader works too, and is much faster than the camera's cable. So does any
 folder (File > Import from Folder). Every copy is read back from the disk and compared before
@@ -107,10 +106,15 @@ These" leaves out everything without stars. Close-ups and suggestions need a car
 ## Library and culling
 
 Cmd-2 opens the library: every photo in the photo folder, newest first, by day and by shoot inside
-each day, plus any folder or drive you add. A shoot that goes past midnight stays under the day it is
-named after. It reads photos where they are and never moves, renames or deletes one. Search by name,
+each day. A shoot that goes past midnight stays under the day it is named after. Search by name,
 camera, lens or exposure (`iso>800 is:pick`, `lens:50 -camera:r6`), filter by flag, stars, color, set,
 camera or lens, and save a search in the sidebar.
+
+"Add Folder to Library" (Cmd-O) opens any folder of photos on the Mac or a drive, whatever it is called, to look
+through, cull and rate. You can also drag it to the sidebar. The photos stay where they are, unless you ask for the
+folder to be moved to your Clickstop folder. It then gets a name with a date like every shoot, and your marks, drawings
+and captions go along. From another drive each file is copied and checked before the original goes to the Trash.
+Undo brings the folder back. Otherwise the library never moves, renames or deletes a photo.
 
 Return starts culling. The next photos are opened before you reach them, so the arrow keys show each
 one at full size at once. Home and End go to the first and the last.
@@ -120,7 +124,7 @@ shared zoom. The zoom stays on the same spot from photo to photo. Every mark can
 rejecting only marks. A photo stays on screen when you mark it, so it can get stars and a color; turn on
 Settings > Marking > Auto-advance on rating to see the next one at once.
 
-Detent can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
+Clickstop can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
 on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
 so take it as a hint. The suggested photo comes with its reasons, and once you have judged 25 groups the
 suggestions follow what you pick, if that does better than the usual rules. Settings > Suggestions shows how
@@ -136,15 +140,31 @@ blurred, a color, or a picture. It is meant for agreeing on a direction, and is 
 in the shoot.
 
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
-the live view. H shows the histogram for brightness and each color, and the color under the pointer in RGB, HSB
+the live view. H shows the histogram (see below), and the color under the pointer in RGB, HSB
 and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
 they start. Shift-G lays the grid lines and the crop of the live view over the photo, and I shows what the camera
 wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
 RAW, and say so: the RAW often holds more. Nothing is measured while they are off. While shooting, the histogram and
 the notes stand in place of the dials for as long as a photo is open. The cross closes them, and H or I brings them back.
 
-Command-L and Command-R turn a photo on this Mac's screens, and "Open With" hands it to another app. Turning never
-changes the file, so copies and the client's web page show it as it was taken.
+**Light and color in five views**, in the live view and beside photos. Shift-H, a swipe or scrolling over the chart
+goes to the next one:
+
+- *Histogram*, of all colors and brightness together, of brightness, or of each color on its own. The scale is in stops from middle gray.
+- *Waveform*: how bright it is at each place from left to right, for an even background or a falloff.
+- *RGB Parade*: the same for each color. On something gray, all three reach the same height.
+- *Vectorscope*: hue and saturation, with the line that skin of every tone lies near, and a zoom for quiet colors.
+- *Zones*: how much of the picture is in each of eleven steps from black to white. Click a zone to mark it in the picture.
+
+Beside them are the middle and the contrast in stops, how much of each color is blown, and where the grays lean to.
+Up to four measuring points stay in place from the live view to the photos and show the difference between them in
+stops. The measurement can be limited to the center, the crop or the focus point. In the live view the panel is small
+until you click it, and can be dragged to another corner. The live view and the JPEG inside a RAW are what is
+measured, not the RAW itself, and the live view has no flash light in it. Stops are worked out from the finished
+picture, so the camera's picture style is part of them.
+
+R then L and R then R, or Command-L and Command-R, rotate a photo on this Mac's screens, and "Open With" hands it
+to another app. Rotating never changes the file, so copies and the client's web page show it as it was taken.
 
 Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
 are kept apart from the photo, which never changes.
@@ -164,7 +184,7 @@ Sets can be exported and shared.
 ## Lightroom Classic
 
 Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. Library >
-Plug-in Extras > Detent Status in Lightroom says whether it works. Each photo is then added to the open catalog
+Plug-in Extras > Clickstop Status in Lightroom says whether it works. Each photo is then added to the open catalog
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
 A shoot can have a develop preset, which each photo gets once, when it is added.
 Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
@@ -177,16 +197,20 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
   blue while the camera chooses. Exposure compensation is always there on Fv, and is what the keys change first.
 - **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
   Everything else the camera lets the computer change is in Camera Settings (X).
+- **Your own dials and buttons**: the button beside the shutter opens the choice of what is there and in which order. It
+  starts with shutter, aperture, ISO and compensation. Compensation comes by itself in P, Tv, Av and Fv, and in M with
+  the ISO on Auto. In M with a fixed ISO its dial says that it has no effect. The same choice is in Settings > Layout and
+  in View > Customize Dials and Buttons, and a saved setup brings it back.
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
 - **Series** (Q): brackets of up to 19 photos by shutter speed, aperture or ISO, focus stacks between two points set on
   the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
 - **Night Mode** (Option-Cmd-N) darkens and reddens the display, for work in the dark. The Mac's own colors come back
-  when Detent quits.
+  when Clickstop quits.
 - **Grid lines** (G): the button at the top right turns them on, and the arrow below it changes the design: thirds,
   golden ratio, spirals, diagonals, grids, safe areas, frames, or your own lines at any angle. Colors, thickness and
   opacity are yours, sets can be saved, and crops of any shape, a layout or an earlier photo can lie over the live
   view too (Option-Cmd-I).
-- **Movies**: Camera > Record Movie records onto the card, and Detent copies the movie afterwards. Photos go first, and
+- **Movies**: Camera > Record Movie records onto the card, and Clickstop copies the movie afterwards. Photos go first, and
   a movie over 4 GB stays on the card. Camera > Record Live View makes a movie of what the live view shows.
 - **Zoom** (Z) magnifies 5 and then 10 times. Depth of field preview (/) closes the lens to the aperture of the photo.
 - **Several cameras**: a second camera on USB is connected beside the first, and photos of all of them go into the
@@ -195,14 +219,14 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Setups** (Option-1 to 9) bring back camera settings, grid lines, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.
-- **Turned live view** (Command-L, Command-R): for a camera that is upright or hangs over a table.
+- **Rotated live view** (R then L, R then R): for a camera that is upright or hangs over a table.
 - **Photo info**: photographer, copyright, caption and keywords go into a sidecar file beside each RAW and into
   Lightroom. Type your name once: it stays for every shoot and import until you change it, and the copyright line
   is made from it and the year, as in "© 2026 A Name". A line you type yourself stays as you typed it.
 - **Barcodes**: hold a barcode or QR code into the live view to start a set with its name.
 - **A second copy** of every photo can go to another drive a moment after the first is safe. If the drive is away,
   photos wait and follow. The camera button in the toolbar says whether your photos are in 2 places.
-- **A loose cable** loses nothing. Detent reconnects by itself, copies what was waiting, and collects the photos
+- **A loose cable** loses nothing. Clickstop reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 
 ## On set
@@ -218,7 +242,10 @@ Everything runs on this Mac, and nothing is marked, moved or changed for you.
   stone. It does not find fingerprints, or a hair that lies dead straight.
 - **Group shots**: follows everyone through the photos and says who has no good one yet.
 - **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
-  you can say. It needs macOS 26, English commands, and your permission to use the microphone.
+  you can say, lets you choose the microphone, and shows how loud it is and what was heard. If nothing is heard, the
+  line under the picture says why: no permission, a microphone that is muted or unplugged, or sound without words.
+  It needs macOS 26, English commands, and your permission to use the microphone. To try it without speaking,
+  `--demo --demo-voice <sound file>` plays a file into a simulated microphone.
 
 ## Showing photos to a client
 
@@ -242,65 +269,200 @@ its own.
 
 ## Keys
 
-| Key | Action |
+These are the keys that the app comes with. Settings > Shortcuts finds them by name or by key and changes them:
+click one and press the new keys, one key or two one after the other. If the keys do something else already, it
+says what, and asks before it takes them away from there. Tips on buttons, the menu bar and Help > Keyboard
+Shortcuts always show the keys as they are now. Those marked "always" stay the same.
+
+- **The newest photo** opens from the live view with Tab, and Tab goes back. The key stands below the photo in the filmstrip.
+- **R then L** and **R then R** rotate the live view or the open photo. R alone still marks: its zones appear at once,
+  or in the live view after a third of a second, and are put back as they were when L or R follows within 0.8 seconds.
+  Command-L and Command-R do the same in one press.
+- **R** and **B**, then **1** to **4**, mark photos with the first or second set of zones. Everything about them can be
+  changed under Photo > Edit Marking Buttons.
+- **The mouse and the trackpad** have their own part of the page: whether scrolling changes a dial, in which direction
+  and how fast.
+
+<!-- keys: written by the app's own table, see Tests/ShortcutsTests -->
+
+**Taking Photos**
+
+| Action | Keys |
 |---|---|
-| Space | Take a photo, or start or stop a series. Hold it for a burst in a continuous drive mode |
-| Shift-Space | Take a photo without focusing first |
-| S, A, I, C | Choose shutter speed, aperture, ISO or exposure compensation |
-| Delete, Option-Delete | Set the chosen value to Auto, or all of them, where the camera allows it, as on Fv |
-| W, D | Open white balance or drive |
-| Arrow keys, Return | Change the chosen setting, or type its value |
-| 1 to 8 | Choose the shooting mode, in the order shown |
-| K; comma and period | Focus controls; focus nearer and farther, with Shift in large steps |
-| Q, X, T | Series, camera settings, all assistants |
-| Z, G, O, V, Y, U | Zoom, grid lines, picture overlay, mirror, focus areas, focusing before each shot |
-| F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
-| L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
-| R, B, then 1 to 4 | Mark photos with the first or second set of zones. Everything about them can be changed under Photo > Edit Marking Buttons |
-| Cmd-1, Cmd-2 | Shoot, or library |
-| N, Cmd-N, Shift-Cmd-N | Change the set, new shoot, new set |
-| Option-1 to 9 | Bring back a setup |
-| Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
-| Shift-Cmd-D, Option-Cmd-I | Client display, inspector |
-| Shift-Cmd-O, Shift-Cmd-V | What is watched on set, voice control |
-| Option-Cmd-L, then Left, Right, Delete | Look for dust and hair, go from place to place, take one off the list |
-| Backslash | The new photo and the reference, back and forth |
-| Esc | Close what is open, or go back to live view |
+| Take a photo, or start and stop a series | Space |
+| Take a photo without focusing | ⇧Space |
+| Series: bracket, stack, interval, Bulb | Q |
+| Focus before each shot | U |
+| Show the next camera | ⌥⌘C |
+| Stop a series, or close what is open | Esc (always) |
 
-While a photo is on screen, in the library or beside the live view:
+**Live View**
 
-| Key | Action |
+| Action | Keys |
 |---|---|
-| Arrow keys | Next or previous photo; in the library, Up and Down go to the next group |
-| P, X, U | Pick, reject, clear all marks |
-| 1 to 5, 0; 6 to 9 | Stars; color label |
-| K | Keep this photo, reject the rest of its group |
-| Z, or Space in the library | Zoom in on the face or focus point, and back |
-| C, Tab | Compare side by side, go round them |
-| D, Shift-D | Draw on the photo, with Shift held for straight arrows and round circles; show or hide drawings |
-| H, E, J, Y, I | Histogram with the color under the pointer, blown highlights, blocked shadows, focus points, photo info |
-| Shift-G | The live view's grid lines on the photo (beside the live view G does the same) |
-| Cmd-L, Cmd-R | Turn the photo on screen; the file stays as it is |
-| N, F, G (library) | Next unrated photo, close-ups of faces, back to all photos |
-| Cmd-Z | Undo |
+| Open the newest photo, and go back to the live view | Tab |
+| Open the newest photo | ⌘↓ |
+| Back to the live view | ⌘↑ |
+| All assistants | T |
+| Zoom in, and back | Z, Space while culling |
+| Focus controls | K |
+| Focus nearer | , |
+| Focus farther | . |
+| Focus nearer in large steps | ⇧, |
+| Focus farther in large steps | ⇧. |
+| Histogram, and the color under the pointer | H |
+| Next histogram view: waveform, parade, vectorscope, zones | ⇧H |
+| Blown highlights | E |
+| Blocked shadows | J |
+| False color | F |
+| Mono, in black and white | M |
+| Focus peaking | P |
+| Focus areas | Y |
+| Grid lines | G while shooting, ⇧G while culling |
+| Next grid design | ⇧G while shooting |
+| Picture over the live view | O |
+| Mirror | V |
+| Your own lines | L |
+| Depth of field preview | / |
+| Rotate left | R then L, ⌘L |
+| Rotate right | R then R, ⌘R |
+| Move one of your lines, or rotate it with Shift | ←, →, ↑, ↓ (always) |
+| Remove one of your lines | Delete (always) |
 
-Every command is in the menu bar too, and Help > Keyboard Shortcuts lists the keys. Settings also change when you scroll over them or drag them. Drag the bars between
-panels to resize them, and double-click a bar to reset it.
+**Camera Settings**
+
+| Action | Keys |
+|---|---|
+| Choose the shutter speed | S |
+| Choose the aperture | A |
+| Choose the ISO | I in the live view |
+| Choose the exposure compensation | C in the live view |
+| Raise the chosen value | →, ↑ |
+| Lower the chosen value | ←, ↓ |
+| Type the chosen value | Return |
+| Set the chosen value to Auto | Delete |
+| Set all values to Auto | ⌥Delete |
+| White balance | W |
+| Drive | D in the live view |
+| All camera settings | X in the live view |
+| Choose the dials and buttons | ⇧X |
+| Choose the shooting mode, in the order shown | 1 to 9 |
+| In an open grid of values | ←, →, ↑, ↓ (always) |
+
+**Looking at Photos**
+
+| Action | Keys |
+|---|---|
+| Cull, or open the photo large | Return, Space |
+| Next photo | →, ↓ beside the live view |
+| Previous photo | ←, ↑ beside the live view |
+| Next group | ↓ while culling |
+| Previous group | ↑ while culling |
+| First photo | Home |
+| Last photo | End |
+| Next unrated photo | N while culling |
+| Compare side by side | C |
+| Keep this one, reject the rest of its group | K |
+| Draw on the photo | D |
+| Show or hide drawings | ⇧D |
+| Close-ups of faces | F |
+| Photo info, as the camera wrote it | I |
+| Back to all photos | G |
+| Make a client preview | ⌥⌘P |
+| Choose a photo in the library, or several with Shift | ←, →, ↑, ↓, Home, End (always) |
+| Go round the photos side by side | Tab (always) |
+
+**Flags, Stars and Colors**
+
+| Action | Keys |
+|---|---|
+| Pick | P |
+| Reject | X |
+| Clear all marks | U |
+| No stars | 0 |
+| 1 to 5 stars | 1 to 5 |
+| Red, yellow, green or blue label | 6 to 9 |
+| Undo | ⌘Z (always) |
+
+**Shoots and Library**
+
+| Action | Keys |
+|---|---|
+| New shoot | ⌘N |
+| New set | ⇧⌘N |
+| Change the set | N |
+| Go to Shoot | ⌘1 |
+| Go to Library | ⌘2 |
+| Find photos | ⌘F |
+| Copy photos to a folder | ⇧⌘E |
+| Show in the Finder | ⇧⌘R |
+| Add a folder to the library | ⌘O |
+| Larger photos | ⌘+ |
+| Smaller photos | ⌘- |
+
+**Importing**
+
+| Action | Keys |
+|---|---|
+| Import photos | ⇧⌘I |
+| Import, also while typing a name | ⌘Return |
+| Stop importing | ⌘. |
+| Name the shoot | N |
+| Cull the photos of a shoot, and back | V |
+| Join or separate the day | D |
+| Cull the imported photos, also while more are copied | C |
+| Choose a shoot | ↑, ↓ (always) |
+| Select a shoot, or leave out the selected photos | Space (always) |
+| Next or previous photo, or change the break between shoots | ←, → (always) |
+| Import | Return (always) |
+
+**On Set**
+
+| Action | Keys |
+|---|---|
+| On Set: what is watched, and the microphone | ⇧⌘O |
+| Photo and reference, back and forth | \ |
+| Look for dust and hair now | ⌥⌘L |
+| Voice control | ⇧⌘V |
+| Next or previous place, while looking for dust | ←, → (always) |
+| It belongs there | Delete (always) |
+
+**Setups**
+
+| Action | Keys |
+|---|---|
+| Bring back a saved setup | ⌥1 to ⌥9 |
+
+**Windows and Display**
+
+| Action | Keys |
+|---|---|
+| Inspector | ⌥⌘I |
+| Sidebar | ⌃⌘S |
+| Second display for the client | ⇧⌘D |
+| Night Mode | ⌥⌘N |
+| List of keyboard shortcuts | ? |
+| Settings | ⌘, (always) |
+
+<!-- end of keys -->
+
+Drag the bars between panels to resize them, and double-click a bar to reset it.
 
 ## Code
 
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
 - `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
 - `Sources/ClientPage`: the page for the client's phone or tablet. Builds on Linux too.
-- `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
+- `Sources/LiveTools`: false color, peaking, the histogram's views and the other live view assistants. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
+- `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
-- `Sources/Detent`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
+- `Sources/Clickstop`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
   menus, sheets and forms, with Liquid Glass (`floatingGlass`, `floatingButton` in `Theme.swift`)
   only on controls that float over the picture.
 

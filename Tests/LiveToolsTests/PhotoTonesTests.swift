@@ -40,7 +40,8 @@ import Testing
         let tones = sample.read { PhotoTones(of: $0) }
         #expect(tones.blown(at: ToneLimits()) == 1.0 / 60_000)
         #expect(tones.blocked(at: ToneLimits()) == 1.0 / 60_000)
-        #expect(tones.brightness.reduce(0, +) == 15_000)
+        // All of them in a small picture, one in four in a large one.
+        #expect(tones.brightness.reduce(0, +) == 60_000)
     }
 
     @Test func oneColorAtTheTopIsBlownAndAllAtTheBottomAreBlocked() {
@@ -132,6 +133,18 @@ import Testing
         let heights = sample.read { PhotoTones(of: $0) }.heights()
         #expect(heights.brightness.count == 128 && heights.brightness[50] == 1 && heights.brightness[127] == 1)
         #expect(Sample(64, 64, 0).read { PhotoTones(of: $0) }.heights().red[0] == 1)
+    }
+
+    @Test func oneTallColumnDoesNotFlattenTheRest() {
+        // A dark backdrop on three quarters of the photo, and an even ramp on the rest.
+        var sample = Sample(256, 128, 12)
+        for y in 0..<32 { for x in 0..<256 { sample.set(x, y, UInt8(x), UInt8(x), UInt8(x)) } }
+        let brightness = sample.read { PhotoTones(of: $0) }.heights().brightness
+        #expect(brightness[6] == 1 && brightness[60] < 1 && brightness[60] > 0.01)
+        // A smooth hill keeps its top.
+        var hill = Sample(256, 128, 0)
+        for y in 0..<128 { for x in 0..<256 { let level = UInt8(128 + 60 * sin(Double(x * 128 + y) / 5200)); hill.set(x, y, level, level, level) } }
+        #expect(hill.read { PhotoTones(of: $0) }.heights().brightness.filter { $0 == 1 }.count <= 6)
     }
 
     @Test func percentsAreShort() {

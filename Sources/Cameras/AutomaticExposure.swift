@@ -17,6 +17,26 @@ extension CameraStatus {
         ["M", "Fv"].contains(values[.mode]?.name) && !Self.exposure.contains(where: isAutomatic)
     }
 
+    /// Whether compensation changes a photo now: wherever the camera chooses, which is also M with the ISO on Auto. On Fv it
+    /// always does, because each of the three values can be handed back at any moment.
+    public var usesCompensation: Bool {
+        switch values[.mode]?.name {
+        case "P", "Tv", "Av", "Fv": true
+        case "M": Self.exposure.contains(where: isAutomatic)
+        case nil, "Bulb": false
+        // A full automatic mode takes none, and the camera's own modes are as their owner has made them.
+        default: Self.exposure.contains(where: isAutomatic) && choices[.exposureCompensation]?.isEmpty == false
+        }
+    }
+
+    /// Whether everything is set by hand, so that the camera would keep a compensation and do nothing with it.
+    public var ignoresCompensation: Bool { ["M", "Bulb"].contains(values[.mode]?.name) && !usesCompensation }
+
+    /// Whether turning the dial of a setting does anything.
+    public func canTurn(_ setting: CameraSetting) -> Bool {
+        choices[setting]?.isEmpty == false && !(setting == .exposureCompensation && ignoresCompensation)
+    }
+
     /// Whether the photographer can hand this one setting to the camera and take it back.
     public func canBeAuto(_ setting: CameraSetting) -> Bool {
         Self.exposure.contains(setting) && choices[setting]?.contains(where: \.isAuto) == true
