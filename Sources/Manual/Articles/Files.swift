@@ -55,7 +55,7 @@ extension Handbook {
             ! library shoot sidebar largerPhotos smallerPhotos photoInfo openLarge
             """),
         Article("folders", "Add a folder", "folder.badge.plus", "Look through any folder of photos, wherever it is.", words: "external drive import existing archive old photos open", """
-            Press {addFolder}, or drag a folder to the sidebar. It opens at once, whatever it is called and on whichever drive it is, and you can look through it, cull it and rate it like any shoot. The photos stay where they are.
+            Press {addFolder}, or drag a folder to the sidebar. It opens at once, whatever it is called and on whichever drive it is, and you can look through it, cull it and rate it like any shoot. The photos stay where they are. A folder that holds several shoots shows the photos of all of them.
 
             To take a folder out of the sidebar, Control-click it and choose **Stop Showing**. Nothing happens to the photos.
 

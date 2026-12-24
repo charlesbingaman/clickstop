@@ -1127,7 +1127,7 @@ The library only looks. It does not move, rename or delete photos, unless you as
 
 Look through any folder of photos, wherever it is.
 
-Press `⌘O`, or drag a folder to the sidebar. It opens at once, whatever it is called and on whichever drive it is, and you can look through it, cull it and rate it like any shoot. The photos stay where they are.
+Press `⌘O`, or drag a folder to the sidebar. It opens at once, whatever it is called and on whichever drive it is, and you can look through it, cull it and rate it like any shoot. The photos stay where they are. A folder that holds several shoots shows the photos of all of them.
 
 To take a folder out of the sidebar, Control-click it and choose **Stop Showing**. Nothing happens to the photos.
 
