@@ -471,8 +471,10 @@ struct ShootingView: View {
                 return true
             }
             if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
-            guard showsTools || desk.current != nil else { return false }
-            if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
+            if showsTools { showsTools = false; return true }
+            // Any other panel closes by itself, and the photo behind it stays open.
+            guard desk.current != nil, event.window?.parent == nil else { return false }
+            if !desk.stepBack() { model.closeReview() }
             return true
         default:
             break
