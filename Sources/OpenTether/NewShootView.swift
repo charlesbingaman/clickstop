@@ -123,14 +123,15 @@ struct NewShootView: View {
     }
 
     private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            Text(title).font(.system(size: 17)).frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 16) {
+            // Only the words take a tap here. The switch handles its own, so one click is one change.
+            Text(title).font(.system(size: 17))
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { isOn.wrappedValue.toggle() }
+                .accessibilityHidden(true)
+            Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.large)
         }
-        .toggleStyle(.switch)
-        .controlSize(.large)
-        .frame(minHeight: 64)
-        .contentShape(Rectangle())
-        .onTapGesture { isOn.wrappedValue.toggle() }
     }
 
     private func partButton(_ part: Shoot.NamePart) -> some View {
