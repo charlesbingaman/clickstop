@@ -135,7 +135,9 @@ final class FlawFinder: ObservableObject {
             for y in 0..<height {
                 for x in 0..<width {
                     let place = y * row + x * 4
-                    levels[y * width + x] = UInt8((Int(start[place]) * 18 + Int(start[place + 1]) * 183 + Int(start[place + 2]) * 54) / 255)
+                    let blue = Int(start[place]), green = Int(start[place + 1]), red = Int(start[place + 2])
+                    let sum: Int = 18 * blue + 183 * green + 54 * red
+                    levels[y * width + x] = UInt8(sum / 255)
                 }
             }
             return GrayPicture(width: width, height: height, levels: levels)

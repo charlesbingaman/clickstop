@@ -184,6 +184,10 @@ final class Describer: ObservableObject {
         (new.caption, new.keywords, new.isEdited) = (caption, keywords, true)
         asked.remove(photo)
         keep(new, for: photo, of: shoot)
+        // Someone's own words do not wait for others.
+        saving?.cancel()
+        saving = nil
+        disk.async(execute: unsaved())
     }
 
     /// Lets the Mac look again, also at a photo with words of one's own. Those stay until there are new ones.

@@ -85,7 +85,7 @@ enum PreviewStudio {
         switch backdrop.kind {
         case .clean:
             behind = grounded(own(cut, blur: long * (0.004 + 0.05 * backdrop.smoothness)), cut, reach: long * (0.045 - 0.03 * backdrop.smoothness))
-        case .blur: behind = own(cut, blur: long * (0.01 + 0.06 * backdrop.smoothness))
+        case .blur: behind = grounded(own(cut, blur: long * (0.01 + 0.06 * backdrop.smoothness)), cut, reach: long * 0.04)
         case .plain: behind = shaded(CIImage(color: CIColor(red: backdrop.red, green: backdrop.green, blue: backdrop.blue)).cropped(to: size), cut, backdrop.shadow)
         case .picture:
             guard let picture, picture.extent.width > 0, picture.extent.height > 0 else { return cut.photo }
@@ -96,7 +96,7 @@ enum PreviewStudio {
             behind = shaded(placed, cut, backdrop.shadow)
         }
         let blend = CIFilter.blendWithMask()
-        (blend.inputImage, blend.backgroundImage, blend.maskImage) = (backdrop.kind == .clean ? cut.photo : clearEdge(cut), behind, cut.mask)
+        (blend.inputImage, blend.backgroundImage, blend.maskImage) = ([.clean, .blur].contains(backdrop.kind) ? cut.photo : clearEdge(cut), behind, cut.mask)
         return (blend.outputImage ?? cut.photo).cropped(to: size)
     }
 
@@ -123,11 +123,11 @@ enum PreviewStudio {
     /// They get the color from a little further inside.
     private static func clearEdge(_ cut: Cut) -> CIImage {
         let size = cut.photo.extent, step = max(size.width, size.height) / 2400
-        let inner = cut.mask.clampedToExtent().applyingFilter("CIMorphologyMinimum", parameters: [kCIInputRadiusKey: max(step * 1.6, 1)]).cropped(to: size)
+        let inner = cut.mask.clampedToExtent().applyingFilter("CIMorphologyMinimum", parameters: [kCIInputRadiusKey: max(step * 2.8, 1)]).cropped(to: size)
         let clear = CIImage(color: .clear).cropped(to: size)
         let inside = CIFilter.blendWithMask(), whole = CIFilter.blendWithMask()
         (inside.inputImage, inside.backgroundImage, inside.maskImage) = (cut.photo, clear, inner)
-        let spread = (inside.outputImage ?? cut.photo).clampedToExtent().applyingGaussianBlur(sigma: max(step * 2, 1)).cropped(to: size).unpremultiplyingAlpha().settingAlphaOne(in: size)
+        let spread = (inside.outputImage ?? cut.photo).clampedToExtent().applyingGaussianBlur(sigma: max(step * 3, 1)).cropped(to: size).unpremultiplyingAlpha().settingAlphaOne(in: size)
         (whole.inputImage, whole.backgroundImage, whole.maskImage) = (cut.photo, spread, inner)
         return whole.outputImage ?? cut.photo
     }
