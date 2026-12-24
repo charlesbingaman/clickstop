@@ -137,6 +137,8 @@ struct ExposureDial: View {
                 .textFieldStyle(.roundedBorder).controlSize(.large)
                 .focused($hasFocus)
                 .onSubmit {
+                    // Read again, because the text can be newer than this view.
+                    let found = choices.typed(typed, in: setting)
                     if let found { model.set(setting, to: found) }
                     if found != nil || typed.isEmpty { typing = nil }
                 }

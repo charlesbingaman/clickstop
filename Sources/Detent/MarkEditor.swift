@@ -223,7 +223,7 @@ struct MarkEditor: View {
             }
             Section {
             } footer: {
-                Text("Marks go on to Lightroom Classic for shoots that use it. Rejecting never deletes a photo.").foregroundStyle(.secondary)
+                Text("Marks go on to Lightroom Classic for shoots that use it. Rejecting never deletes a photo.").formFooter()
             }
         }
         .formStyle(.grouped)

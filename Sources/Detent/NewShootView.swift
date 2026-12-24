@@ -68,7 +68,7 @@ struct NewShootView: View {
             }
             Section { PhotoNotesFields(notes: $draft.notes) } header: { Text("Photo Info") } footer: {
                 Text("Written beside RAW files, and into Lightroom for every photo. {shoot}, {set} and {year} are filled in.")
-                    .foregroundStyle(.secondary)
+                    .formFooter()
             }
             Section("Lightroom Classic") {
                 Toggle("Send photos as I shoot", isOn: $draft.sendsToLightroom).disabled(!lightroom.isInstalled)

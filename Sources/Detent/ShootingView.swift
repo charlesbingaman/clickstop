@@ -24,10 +24,11 @@ struct ShootingView: View {
     @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
     @ViewState private var showsImage = false
-    @ViewState private var viewerFrame = CGRect.zero
+    /// Asked for its place when something happens there, because a reported one can be out of date.
+    @ViewState private var viewerPlace = PlaceFinder.Place()
+    private var viewerFrame: CGRect { viewerPlace.frame }
     @ViewState private var markKeys = MarkKeys()
     @Environment(\.undoManager) private var undoManager
-    @Environment(\.dismissWindow) private var dismissWindow
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -77,7 +78,10 @@ struct ShootingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
-        .background(WindowFinder { input.window = $0 })
+        .background(WindowFinder {
+            input.window = $0
+            if let window = $0 { client.close(with: window) }
+        })
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear {
@@ -85,11 +89,7 @@ struct ShootingView: View {
             desk.follow(settings.choices.cull)
             listen()
         }
-        .onDisappear {
-            input.stop()
-            // The client's window has no use of its own, and would keep the app open.
-            dismissWindow(id: "client")
-        }
+        .onDisappear { input.stop() }
         .onChange(of: undoManager) { _, manager in useUndo(manager) }
         .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
@@ -206,7 +206,7 @@ struct ShootingView: View {
     private var viewer: some View {
         Viewer(model: model, settings: settings)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewerFrame = $0 }
+            .background(PlaceFinder(place: viewerPlace))
     }
 
     private var photos: some View {
