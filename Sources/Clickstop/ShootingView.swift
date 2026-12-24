@@ -213,7 +213,7 @@ struct ShootingView: View {
         }
         .customizationBehavior(.disabled)
         // At the same places in the library, so nothing can go before them.
-        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
+        PlaceItem(library: library)
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) {
@@ -524,6 +524,21 @@ private struct ModePicker: View {
     @ObservedObject var model: ShootingModel
     @Environment(\.keys) private var keys
 
+    /// Another camera can have other modes.
+    private static var kept: (names: [String], segments: Segments)?
+
+    private static func segments(for names: [String]) -> Segments {
+        if let kept, kept.names == names { return kept.segments }
+        let segments = Segments("Shooting Mode", names, room: 16)
+        kept = (names, segments)
+        return segments
+    }
+
+    private func chosen(of modes: [SettingValue]) -> Binding<Int> {
+        Binding(get: { modes.firstIndex { $0 == model.value(of: .mode) } ?? -1 },
+                set: { if modes.indices.contains($0) { model.set(.mode, to: modes[$0]) } })
+    }
+
     /// "Shooting mode. Press 1 to 8."
     private var tip: String {
         let all = KeyCommand.modes.prefix(model.shootingModes.count).compactMap { keys.shortcut(for: $0)?.title }
@@ -540,14 +555,7 @@ private struct ModePicker: View {
                     .help("Turn the dial on the camera to change the shooting mode.")
             }
         } else {
-            Picker("Shooting Mode", selection: model.choice(of: .mode)) {
-                ForEach(modes, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
-            }
-            .pickerStyle(.segmented)
-            .controlSize(.large)
-            // The toolbar's capsule is only as wide as its content, and rounder than the chosen mode.
-            .padding(.horizontal, 4)
-            .help(tip)
+            KeptPicker(segments: Self.segments(for: modes.map(\.name)), chosen: chosen(of: modes), tip: tip)
         }
     }
 }

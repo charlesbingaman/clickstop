@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The first place of every toolbar in the main window. It is there in each mode, so what follows it never moves.
@@ -32,6 +33,137 @@ struct LeadingButton: View {
     var body: some View {
         Button(action: action) {
             Label { Text(title) } icon: { Image(systemName: symbol).frame(width: 20) }
+        }
+    }
+}
+
+/// A segmented picker for the main window's toolbar, made once and handed from toolbar to toolbar. Each mode has a toolbar
+/// of its own, and with it SwiftUI's picker is built anew: its words then slide to their places while they are on screen.
+struct KeptPicker: View {
+    let segments: Segments
+    let chosen: Binding<Int>
+    let tip: String
+
+    var body: some View {
+        ZStack {
+            // Never seen or pressed. From it the toolbar takes the name for Customize Toolbar, and the menu for when it is full.
+            Picker(segments.name, selection: chosen) {
+                ForEach(segments.words.indices, id: \.self) { Text(segments.words[$0]).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: segments.size.width, height: segments.size.height)
+            .opacity(0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            KeptSegments(segments: segments, chosen: chosen, tip: tip)
+        }
+    }
+}
+
+private struct KeptSegments: NSViewRepresentable {
+    let segments: Segments
+    let chosen: Binding<Int>
+    let tip: String
+
+    func makeNSView(context: Context) -> SegmentSeat { SegmentSeat(for: segments) }
+    func updateNSView(_ seat: SegmentSeat, context: Context) { seat.show(chosen, tip: tip) }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: SegmentSeat, context: Context) -> CGSize? { segments.size }
+}
+
+/// Where the picker sits in one toolbar. View > Customize Toolbar draws all items once more, outside of a window.
+/// They get a copy there, so that the picker itself stays in the toolbar.
+final class SegmentSeat: NSView {
+    private let kept: Segments
+    private var shown: Segments
+    private var chosen = Binding.constant(-1)
+    private var tip = ""
+
+    init(for kept: Segments) {
+        (self.kept, shown) = (kept, kept.copied())
+        super.init(frame: CGRect(origin: .zero, size: kept.size))
+        addSubview(shown)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override var isFlipped: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window?.toolbar != nil, kept.superview !== self else { return }
+        shown.removeFromSuperview()
+        shown = kept
+        shown.show(chosen, tip: tip)
+        shown.setFrameOrigin(.zero)
+        addSubview(shown)
+    }
+
+    /// The place of the chosen word, or -1.
+    func show(_ chosen: Binding<Int>, tip: String) {
+        (self.chosen, self.tip) = (chosen, tip)
+        if shown.superview === self { shown.show(chosen, tip: tip) }
+    }
+}
+
+/// The picker itself. It keeps its size whatever room it has: a new toolbar starts with none, and the words would follow.
+final class Segments: NSView {
+    let size: CGSize
+    let name: String
+    let words: [String]
+    private let room: CGFloat
+    private let control: NSSegmentedControl
+    private var chosen = Binding.constant(-1)
+
+    /// With this much room around each word.
+    init(_ name: String, _ words: [String], room: CGFloat) {
+        (self.name, self.words, self.room) = (name, words, room)
+        control = NSSegmentedControl(labels: words, trackingMode: .selectOne, target: nil, action: nil)
+        control.controlSize = .large
+        control.setAccessibilityLabel(name)
+        if #available(macOS 26, *) {
+            // As the system's own picker in a toolbar, which is as high as the buttons beside it.
+            control.controlSize = .extraLarge
+            let font = control.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+            let widths = words.map { ($0 as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + room }
+            for (index, width) in widths.enumerated() { control.setWidth(width, forSegment: index) }
+            size = CGSize(width: widths.reduce(CGFloat(4 + 4 * words.count), +), height: 36)
+        } else {
+            size = control.fittingSize
+        }
+        super.init(frame: CGRect(origin: .zero, size: size))
+        control.target = self
+        control.action = #selector(press)
+        control.frame = bounds
+        addSubview(control)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func copied() -> Segments { Segments(name, words, room: room) }
+
+    func show(_ chosen: Binding<Int>, tip: String) {
+        self.chosen = chosen
+        select(chosen.wrappedValue)
+        if control.toolTip != tip { control.toolTip = tip }
+    }
+
+    private func select(_ index: Int) { if control.selectedSegment != index { control.selectedSegment = index } }
+
+    @objc private func press() {
+        chosen.wrappedValue = control.selectedSegment
+        // What was not taken does not look chosen.
+        select(chosen.wrappedValue)
+    }
+}
+
+extension View {
+    /// The glass of a toolbar button, for what does without that of the toolbar.
+    @ViewBuilder func ownGlass() -> some View {
+        if #available(macOS 26, *) {
+            // The toolbar leaves less room beside what has no glass from it.
+            glassEffect(.regular, in: .capsule).padding(.horizontal, 4)
+        } else {
+            self
         }
     }
 }
