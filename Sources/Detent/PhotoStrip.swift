@@ -113,7 +113,7 @@ struct Filmstrip: View, Equatable {
             Color.clear.frame(height: Self.label).overlay(alignment: .leading) {
                 if isFirst {
                     Text(isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name)
-                        .font(Theme.text(11)).foregroundStyle(Theme.soft).lineLimit(1).fixedSize(horizontal: isGroup, vertical: true)
+                        .font(Theme.text(11)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head).fixedSize(horizontal: isGroup, vertical: true)
                         .padding(.leading, 6)
                 }
             }

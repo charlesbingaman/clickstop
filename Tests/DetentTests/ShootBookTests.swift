@@ -30,6 +30,12 @@ import Testing
         #expect(ShootBook().root == second, "The choice is there after a restart")
     }
 
+    /// A test that opens the marks of the app in use could lose one.
+    @Test func testsKeepAwayFromRealFiles() {
+        let temporary = FileManager.default.temporaryDirectory.path
+        #expect([Storage.folder, Storage.caches, Storage.photos].allSatisfy { $0.path.hasPrefix(temporary) })
+    }
+
     @Test func rowsHaveOneCapitalLetter() {
         #expect([CameraSetting.whiteBalance, .iso, .pictureStyle].map(\.rowTitle) == ["White balance", "ISO", "Picture style"])
     }

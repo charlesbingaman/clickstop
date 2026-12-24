@@ -1,5 +1,6 @@
 import AppKit
 import Cameras
+import CoreImage
 import CameraSimulator
 import ImageIO
 import Ingest
@@ -215,11 +216,22 @@ final class ShootingModel: ObservableObject {
             await camera.setReadDelay(.milliseconds(100))
             // Drawing the card takes longer than connecting, so it may have looked empty at first.
             await importer.read()
-            var phase = 0.0
+            var phase = 0.0, shown = -1
+            var scene: CIImage?
             while true {
                 phase += 0.02
                 let look = await DemoPicture.Look(of: camera, showing: self.camera)
-                await camera.setFrame(DemoPicture.jpeg(width: 960, phase: phase, look: look))
+                let shots = await camera.exposures.count, scenes = DemoPicture.scenes
+                if !scenes.isEmpty, shots != shown {
+                    // The last photo is still being copied.
+                    if shown >= 0 { try? await Task.sleep(for: .seconds(3)) }
+                    shown = shots
+                    let file = scenes[shots % scenes.count]
+                    scene = CIImage(contentsOf: file, options: [.applyOrientationProperty: true])
+                    if let photo = try? Data(contentsOf: file) { await camera.setPhoto(photo) }
+                }
+                await camera.setFrame(scene.map { DemoPicture.view(of: $0, width: 1440, look: look) }
+                    ?? DemoPicture.jpeg(width: 960, phase: phase, look: look))
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
