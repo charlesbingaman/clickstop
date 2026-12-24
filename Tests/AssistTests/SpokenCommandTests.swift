@@ -74,19 +74,30 @@ import Testing
     }
 
     @Test func listensForItsName() {
-        #expect(SpokenCommand.order(in: "Hold still. Camera, next set!", after: "Camera") == "next set")
-        #expect(SpokenCommand.order(in: "Move the camera over here. Camera shoot", after: "Camera") == "shoot")
-        #expect(SpokenCommand.order(in: "hey camera", after: "Camera") == "")
-        #expect(SpokenCommand.order(in: "next set", after: "Camera") == nil)
-        #expect(SpokenCommand.order(in: "Hey Lens, shoot", after: "hey lens") == "shoot")
+        #expect(SpokenCommand.orders(in: "Hold still. Camera, next set!", after: "Camera") == ["next set"])
+        #expect(SpokenCommand.orders(in: "Move the camera over here. Camera shoot", after: "Camera") == ["shoot"])
+        #expect(SpokenCommand.orders(in: "hey camera", after: "Camera") == [""])
+        #expect(SpokenCommand.orders(in: "next set", after: "Camera") == nil)
+        #expect(SpokenCommand.orders(in: "Hey Lens, shoot", after: "hey lens") == ["shoot"])
+    }
+
+    /// Without a pause, the Mac writes several sentences down as one.
+    @Test func hearsEveryOrderInOneBreath() {
+        #expect(SpokenCommand.orders(in: "Camera, next set. Camera, two stops down.", after: "Camera") == ["next set", "two stops down"])
+        #expect(SpokenCommand.orders(in: "Camera, next set, lipstick. Hey camera, ISO 400. And camera, shoot", after: "Camera") == ["next set lipstick", "iso 400", "shoot"])
+        // Talk about a camera is no order, and what came before it is not either.
+        #expect(SpokenCommand.orders(in: "Put the camera back. Camera, shoot", after: "Camera") == ["shoot"])
+        #expect(SpokenCommand.orders(in: "Camera two is broken. Camera, shoot", after: "Camera") == ["shoot"])
+        #expect(SpokenCommand.orders(in: "Camera, camera, shoot", after: "Camera") == ["shoot"])
+        #expect(SpokenCommand.orders(in: "Camera, next set. Camera", after: "Camera") == ["next set", ""])
     }
 
     /// How the Mac may write the name down.
     @Test func forgivesTheNameOneLetter() {
-        for heard in ["Cameras, next set", "Kamera next set", "camera's next set", "Camra, next set", "Hey Camara next set"] { #expect(SpokenCommand.order(in: heard, after: "Camera") == "next set", "\(heard)") }
-        for heard in ["Cam next set", "Pamela next set", "Cameraman next set", "came next set"] { #expect(SpokenCommand.order(in: heard, after: "Camera") == nil, "\(heard)") }
+        for heard in ["Cameras, next set", "Kamera next set", "camera's next set", "Camra, next set", "Hey Camara next set"] { #expect(SpokenCommand.orders(in: heard, after: "Camera") == ["next set"], "\(heard)") }
+        for heard in ["Cam next set", "Pamela next set", "Cameraman next set", "came next set"] { #expect(SpokenCommand.orders(in: heard, after: "Camera") == nil, "\(heard)") }
         // A short name has too many neighbors.
-        #expect(SpokenCommand.order(in: "Ben, next set", after: "Ken") == nil)
+        #expect(SpokenCommand.orders(in: "Ben, next set", after: "Ken") == nil)
     }
 
     @Test func saysWhatItDid() {

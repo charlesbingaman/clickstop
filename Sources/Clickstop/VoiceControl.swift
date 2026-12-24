@@ -270,24 +270,24 @@ final class VoiceControl: ObservableObject {
         guard model?.onSet.isSpeaking != true else { return }
         sentence = text
         if talk != text, !text.isEmpty { talk = text }
-        let order = order(in: fresh), shown = order ?? ""
+        let orders = orders(in: fresh), shown = (orders ?? []).filter { !$0.isEmpty }.joined(separator: ", ")
         if hearing != shown { hearing = shown }
         pausing?.cancel()
         if isFinal {
             count.all += 1
-            if order != nil { count.meant += 1 }
-            obey(order)
+            if orders != nil { count.meant += 1 }
+            obey(orders)
             // Said without the name, and it would have been a command: the one thing nobody can guess.
-            if order == nil, !isKnown, SpokenCommand.read(text) != nil {
+            if orders == nil, !isKnown, SpokenCommand.read(text) != nil {
                 reply("Say \u{201C}\(choices.ownName)\u{201D} first: \u{201C}\(choices.ownName), \(text.prefix(1).lowercased() + text.dropFirst())\u{201D}", isDone: false, isHeard: false)
             }
             (sentence, used) = ("", 0)
             forget()
-        } else if let order, !order.isEmpty {
+        } else if let orders, orders.last?.isEmpty == false {
             // In a noisy room the end may not be noticed. While someone speaks, new words come at least once a second.
             pausing = Task {
                 try? await Task.sleep(for: .milliseconds(2500))
-                if !Task.isCancelled { obey(order) }
+                if !Task.isCancelled { obey(orders) }
             }
         }
     }
@@ -295,24 +295,28 @@ final class VoiceControl: ObservableObject {
     private var fresh: String { sentence.split(whereSeparator: \.isWhitespace).dropFirst(used).joined(separator: " ") }
 
     /// Nil if the words were not meant for the camera.
-    private func order(in text: String) -> String? {
-        guard choices.needsName else { return text }
-        if let order = SpokenCommand.order(in: text, after: choices.ownName) {
-            if order.isEmpty { awakeUntil = .now + .seconds(6) }
-            return order
+    private func orders(in text: String) -> [String]? {
+        guard choices.needsName else { return [text] }
+        if let orders = SpokenCommand.orders(in: text, after: choices.ownName) {
+            if orders.last?.isEmpty == true { awakeUntil = .now + .seconds(6) }
+            return orders
         }
-        return ContinuousClock.now < awakeUntil ? text : nil
+        return ContinuousClock.now < awakeUntil ? [text] : nil
     }
 
-    private func obey(_ order: String?) {
-        guard let order, !order.isEmpty else { return }
+    private func obey(_ orders: [String]?) {
+        let orders = (orders ?? []).filter { !$0.isEmpty }
+        guard let last = orders.last else { return }
         used = sentence.split(whereSeparator: \.isWhitespace).count
         hearing = ""
-        guard let commands = SpokenCommand.read(order, isAddressed: choices.needsName) else {
+        let commands = orders.flatMap { SpokenCommand.read($0, isAddressed: choices.needsName) ?? [] }
+        // Only the last one can be something else. What came before it still counts.
+        let isClear = SpokenCommand.read(last, isAddressed: choices.needsName) != nil, unclear = "\u{201C}\(last)\u{201D} is not a command"
+        guard !commands.isEmpty else {
             // Without the name, everything that is no command is just talk.
-            if choices.needsName, SpokenCommand.order(in: sentence, after: choices.ownName) != nil {
+            if choices.needsName, SpokenCommand.orders(in: sentence, after: choices.ownName) != nil {
                 // "The camera is over there" was meant for someone else, so a long sentence is no reason for a sound.
-                reply("\u{201C}\(order)\u{201D} is not a command", isDone: false, isHeard: order.split(separator: " ").count <= 4)
+                reply(unclear, isDone: false, isHeard: last.split(separator: " ").count <= 4)
                 model?.log.add(.event, "By voice: the name was heard, and then no command")
             }
             return
@@ -330,7 +334,9 @@ final class VoiceControl: ObservableObject {
             }
         }
         (isKnown, count.done) = (true, count.done + 1)
-        reply(done.joined(separator: ", "), isDone: true)
+        if isClear { return reply(done.joined(separator: ", "), isDone: true) }
+        model?.log.add(.event, "By voice: \(done.joined(separator: ", "))")
+        reply((done + [unclear]).joined(separator: ". "), isDone: false)
     }
 
     private func reply(_ words: String, isDone: Bool, isHeard: Bool = true) {
