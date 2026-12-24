@@ -193,7 +193,7 @@ import Testing
         try await session.open()
         importer.connect(session, camera: "Canon EOS R5", isDemo: true)
         try await until { importer.summary?.left == 0 && importer.phase == .ready }
-        #expect(files() == (1...11).map { "2026.12.23 Market/" + String(format: "Market_%04d.JPG", $0) })
+        #expect(files() == (1...11).map { "2026.12.23 Market/" + String(format: "2026.12.23_Market_%04d.JPG", $0) })
     }
 
     @Test func copiesACardFolderToTwoPlaces() async throws {

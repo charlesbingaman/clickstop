@@ -98,8 +98,8 @@ struct ShootsTests {
         folders.limit = 3
         #expect(folders.folder(for: "IMG_0004.JPG") == nil && folders.folder(for: "IMG_0002.CR3") == "Stack 01")
         let files = try FileManager.default.subpathsOfDirectory(atPath: shoot().setFolder.path).filter { $0.contains(".") }.sorted()
-        #expect(files == ["Stack 01/JPEG/2026.12.24_Winter still life_0001.JPG", "Stack 01/RAW/2026.12.24_Winter still life_0001.CR3",
-                          "Stack 01/2026.12.24_Winter still life_0002.JPG", "Stack 02/2026.12.24_Winter still life_0003.JPG"])
+        #expect(files == ["Stack 01/2026.12.24_Winter still life_0002.JPG", "Stack 01/JPEG/2026.12.24_Winter still life_0001.JPG",
+                          "Stack 01/RAW/2026.12.24_Winter still life_0001.CR3", "Stack 02/2026.12.24_Winter still life_0003.JPG"])
         // The next series goes on counting.
         var next = SeriesFolders(kind: "Stack", size: 2, in: shoot().setFolder)
         #expect(next.folder(for: "9.JPG") == "Stack 03")
