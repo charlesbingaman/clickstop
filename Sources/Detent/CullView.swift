@@ -1,5 +1,6 @@
 import AppKit
 import Library
+import LiveTools
 import Shoots
 import SwiftUI
 
@@ -118,6 +119,8 @@ struct GridLinesButton: View {
 
     var body: some View {
         let isOn = settings.choices.cull.showsGuides
+        let shown: Set<Overlay.Kind> = isOn ? settings.choices.overlaySet.shown : []
+        let unplaced: Set<Overlay.Kind> = settings.choices.lines.isEmpty ? [.lines] : []
         Menu {
             GridItems(settings: settings, isPhoto: true)
         } label: {
@@ -126,6 +129,8 @@ struct GridLinesButton: View {
             settings.choices.cull.showsGuides.toggle()
         }
         .help("Grid lines on the photo (⇧G). The arrow lists other designs.")
+        // Without this, the list keeps the check marks it had when it was made.
+        .id([shown, unplaced])
     }
 }
 
