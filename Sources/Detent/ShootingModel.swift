@@ -35,7 +35,7 @@ final class LivePicture: ObservableObject {
 @MainActor
 final class ShootingModel: ObservableObject {
     @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself."
-    @Published private(set) var cameraName: String?
+    @Published private(set) var cameraName: String? { didSet { stayAwake() } }
     /// The picture changes 28 times a second, so only the views that draw it follow it.
     let live = LivePicture()
     @Published private(set) var hasFrame = false
@@ -52,7 +52,7 @@ final class ShootingModel: ObservableObject {
     /// Photos that were taken without the cable and are being copied now.
     @Published private(set) var collecting = 0
     /// What the camera has said about itself.
-    @Published private(set) var camera = CameraStatus()
+    @Published private(set) var camera = CameraStatus() { didSet { if camera.battery != oldValue.battery { batteryChanged() } } }
     /// The newest photo, large enough to lay over the live view.
     @Published private(set) var lastPhotoImage: CGImage?
     @Published private(set) var isZoomed = false
@@ -67,7 +67,7 @@ final class ShootingModel: ObservableObject {
     @Published private var wanted: [CameraSetting: SettingValue] = [:]
     private(set) var timings = Timings()
     @Published private(set) var isShooting = false
-    @Published private(set) var recordingSince: Date?
+    @Published private(set) var recordingSince: Date? { didSet { stayAwake() } }
     @Published private(set) var isSwitchingMovie = false
     @Published private(set) var problem: String? {
         didSet { canSkipFocus = false }
@@ -93,6 +93,8 @@ final class ShootingModel: ObservableObject {
     let client = ClientReview()
     let codes = CodeReader()
     let copies = SecondCopies()
+    let space = DriveSpace()
+    private let awake = Awake()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
 
@@ -107,6 +109,7 @@ final class ShootingModel: ObservableObject {
         didSet {
             let count = toCopy.count { $0.isCollected }
             if count != collecting { collecting = count }
+            if toCopy.isEmpty != oldValue.isEmpty { stayAwake() }
         }
     }
     private var copier: Task<Void, Never>?
@@ -131,6 +134,11 @@ final class ShootingModel: ObservableObject {
     /// The assistants that are drawn into the live view.
     var tools = ImageTools()
     var usesAutofocus = true
+    /// How far the live view is turned on screen. All places in this class count in the turned picture.
+    var turn = LiveTurn.none {
+        didSet { if turn != oldValue { zoomCenter = turn.shown(oldValue.sent(zoomCenter)) } }
+    }
+    private var hasWarnedOfBattery = false
 
     var isConnected: Bool { cameraName != nil }
     /// The camera, for the parts of the app that talk to it themselves.
@@ -152,6 +160,9 @@ final class ShootingModel: ObservableObject {
         client.model = self
         codes.model = self
         copies.start(importer, shoots)
+        series.onChange = { [weak self] in self?.stayAwake() }
+        space.onLess = { [weak self] in self?.report(less: $0) }
+        lookAtSpace()
         lightroom.start()
         connectPhotos()
         loadPhotos()
@@ -208,6 +219,15 @@ final class ShootingModel: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
+        // To check by eye what a camera that runs out of power looks like.
+        if ProcessInfo.processInfo.arguments.contains("--demo-battery") {
+            Task.detached {
+                for level: UInt32 in [5, 0] { // about a quarter, then almost empty
+                    try? await Task.sleep(for: .seconds(15))
+                    await camera.change(.battery, to: level)
+                }
+            }
+        }
         // To check by eye that the app comes back from a loose cable.
         guard ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
         Task.detached {
@@ -242,6 +262,8 @@ final class ShootingModel: ObservableObject {
                 cameraName = name
                 link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
+                space.warnAgain()
+                lookAtSpace()
                 lastFrame = nil
                 do {
                     if !isLiveViewResting { try await session.startLiveView() }
@@ -276,11 +298,12 @@ final class ShootingModel: ObservableObject {
                 }
                 faults = 0
                 let probe = live.probe
-                guard let shown = await Self.draw(news.jpeg, with: tools, probe: probe) else { continue }
+                let turn = turn
+                guard let shown = await Self.draw(news.jpeg, turn, with: tools, probe: probe) else { continue }
                 live.histogram = shown.1
                 live.patch = shown.2
                 live.count += 1
-                live.focus = news.focus
+                live.focus = turn == .none ? news.focus : news.focus.map { FocusFrame(area: turn.shown($0.area), state: $0.state) }
                 live.jpeg = news.jpeg
                 frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
@@ -330,6 +353,7 @@ final class ShootingModel: ObservableObject {
                 if await session.isShuttingDown { return await forget(session, "The camera turned itself off.") }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
+                    lookAtSpace()
                     try await session.keepAwake()
                 }
                 faults = 0
@@ -350,6 +374,7 @@ final class ShootingModel: ObservableObject {
         }
         let objects = objects.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
+        if !series.isRunning { awake.used() }
         // Numbers follow the order the photos were taken in, not the order they are copied in.
         let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName, group: seriesFolders?.folder(for: $0.fileName))) }
         for (object, place) in places.sorted(by: { $0.0.size < $1.0.size }) {
@@ -411,6 +436,7 @@ final class ShootingModel: ObservableObject {
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
                 shotNames.insert(object.fileName)
+                space.saved(url, size: object.size)
                 importer.remember(object, copy: url)
                 send(url, to: place.shoot)
                 copies.add(url, of: place.shoot)
@@ -654,6 +680,7 @@ final class ShootingModel: ObservableObject {
     func takePhoto(autofocus: Bool? = nil) {
         guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie else { return }
         isShooting = true
+        awake.used()
         problem = nil
         closeReview()
         let began = ContinuousClock.now
@@ -700,6 +727,7 @@ final class ShootingModel: ObservableObject {
     func set(_ setting: CameraSetting, to value: SettingValue) {
         guard let session, isConnected else { return }
         wanted[setting] = value
+        awake.used()
         guard sending.insert(setting).inserted else { return }
         work.append(Task {
             defer {
@@ -735,7 +763,8 @@ final class ShootingModel: ObservableObject {
         guard let session, isConnected else { return }
         let center = Self.zoomCenter(near: place ?? CGPoint(x: 0.5, y: 0.5))
         do {
-            try await session.zoom(zooms ? Int(Self.zoomFactor) : 1, center: zooms ? center : nil)
+            try await session.zoom(zooms ? Int(Self.zoomFactor) : 1, center: zooms ? turn.sent(center) : nil)
+            awake.used()
             if zooms { zoomCenter = center }
             isZoomed = zooms
         } catch {
@@ -752,7 +781,7 @@ final class ShootingModel: ObservableObject {
             var sent: CGPoint?
             while isZoomed, sent != zoomCenter, self.session === session {
                 sent = zoomCenter
-                try? await session.zoom(Int(Self.zoomFactor), center: zoomCenter)
+                try? await session.zoom(Int(Self.zoomFactor), center: turn.sent(zoomCenter))
             }
             zoomMove = nil
         }
@@ -817,6 +846,48 @@ final class ShootingModel: ObservableObject {
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
     }
 
+    // MARK: Staying ready
+
+    private func stayAwake() {
+        let isWorking = series.isRunning || recordingSince != nil || (isConnected && !toCopy.isEmpty)
+        awake.keep(for: isWorking ? .work : isConnected ? .connection : .nothing)
+        if isConnected, !series.isRunning { awake.used() }
+    }
+
+    private func batteryChanged() {
+        guard let level = camera.battery else { return }
+        if level > 25 { hasWarnedOfBattery = false }
+        guard level <= 10, !hasWarnedOfBattery else { return }
+        hasWarnedOfBattery = true
+        problem = "The camera's battery is almost empty. Change it before the next photos."
+    }
+
+    var hasLowBattery: Bool { camera.battery.map { $0 <= 25 } ?? false }
+
+    private func lookAtSpace() { space.look(at: [shoots.root] + (importer.secondRoot.map { [$0] } ?? [])) }
+
+    private func report(less room: DriveRoom) {
+        let photos = room.photos == 1 ? "1 more photo" : "\(room.photos.formatted()) more photos"
+        problem = room.level == .almostFull
+            ? "\(room.name) is almost full, with room for \(photos). After that, photos stay on the memory card only."
+            : "\(room.name) has room for about \(photos)."
+    }
+
+    /// What could end the planned series early.
+    var seriesDoubts: [String] {
+        var doubts: [String] = []
+        let plan = series.plan, time = plan.duration(on: camera)
+        // A plan without an end counts as a long one.
+        let needed = plan.isJustOnePhoto ? 0 : (time ?? .infinity) > 3600 ? 50 : (time ?? .infinity) > 300 ? 25 : 10
+        if let battery = camera.battery, battery <= needed {
+            doubts.append("The camera's battery is at about \(battery) percent. It may not last.")
+        }
+        if let room = space.fullest, let photos = plan.photos, photos > room.photos {
+            doubts.append("\(room.name) has room for about \(room.photos.formatted()) photos.")
+        }
+        return doubts
+    }
+
     // MARK: Ending
 
     /// Returns the camera to normal before the app quits.
@@ -825,6 +896,7 @@ final class ShootingModel: ObservableObject {
         await importer.finish()
         client.stopSharing()
         cancelWork()
+        awake.keep(for: .nothing)
         marks.tidy()
         await library.copier.stop()
         await lightroom.finish()
@@ -944,17 +1016,22 @@ final class ShootingModel: ObservableObject {
     nonisolated private static func picture(of file: URL) async -> CGImage? { PhotoDecoder.picture(of: file, maxPixels: 1620) }
 
     /// Unpacks a live view picture and draws the assistants into it.
-    nonisolated private static func draw(_ jpeg: Data, with tools: ImageTools, probe: CGPoint?) async -> (CGImage, Histogram, Patch?)? {
+    nonisolated private static func draw(_ jpeg: Data, _ turn: LiveTurn, with tools: ImageTools, probe: CGPoint?) async -> (CGImage, Histogram, Patch?)? {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              let context = canvas(width: image.width, height: image.height, space: image.colorSpace) else { return nil }
+              let context = canvas(width: turn.isSideways ? image.height : image.width,
+                                   height: turn.isSideways ? image.width : image.height, space: image.colorSpace) else { return nil }
+        let (width, height) = (context.width, context.height)
+        // Core Graphics counts from the bottom, where turning right is a negative angle.
+        context.translateBy(x: turn == .left || turn == .half ? CGFloat(width) : 0, y: turn == .right || turn == .half ? CGFloat(height) : 0)
+        context.rotate(by: -CGFloat(turn.rawValue) * .pi / 180)
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         guard let memory = context.data else { return nil }
-        let count = image.width * image.height * 4
+        let count = width * height * 4
         let pixels = UnsafeMutableBufferPointer(start: memory.bindMemory(to: UInt8.self, capacity: count), count: count)
         // Measured before the assistants change the colors.
-        let patch = probe.map { LiveImage.patch(at: ($0.x, $0.y), in: pixels, width: image.width, height: image.height) }
-        let histogram = LiveImage.apply(tools, to: pixels, width: image.width, height: image.height)
+        let patch = probe.map { LiveImage.patch(at: ($0.x, $0.y), in: pixels, width: width, height: height) }
+        let histogram = LiveImage.apply(tools, to: pixels, width: width, height: height)
         return context.makeImage().map { ($0, histogram, patch) }
     }
 

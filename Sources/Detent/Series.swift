@@ -10,7 +10,11 @@ final class SeriesControl: ObservableObject {
         didSet { if plan != oldValue, let data = try? JSONEncoder().encode(plan) { Storage.defaults.set(data, forKey: Self.key) } }
     }
     /// Nil while nothing is being shot.
-    @Published private(set) var progress: SeriesProgress?
+    @Published private(set) var progress: SeriesProgress? {
+        didSet { if (oldValue == nil) != (progress == nil) { onChange?() } }
+    }
+    /// Called when a series starts or ends.
+    var onChange: (() -> Void)?
     @Published private(set) var isStopping = false
     /// Whether the series panel is open.
     @Published var isOpen = false
@@ -103,6 +107,9 @@ struct SeriesPanel: View {
                 if let left = model.camera.photosLeft { LabeledContent("Room on the card", value: "\(left.formatted()) photos") }
                 if model.isConnected, let problem = series.plan.problem(on: model.camera) {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+                }
+                if model.isConnected {
+                    ForEach(model.seriesDoubts, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) }
                 }
                 HStack {
                     Button("Reset to One Photo") { series.plan = SeriesPlan() }.disabled(series.plan.isJustOnePhoto)

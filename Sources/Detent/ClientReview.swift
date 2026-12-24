@@ -186,7 +186,7 @@ final class ClientReview: ObservableObject {
         return data
     }
 
-    fileprivate func liveView() -> Data? { model?.live.jpeg }
+    fileprivate func liveView() -> Data? { model.flatMap { model in model.live.jpeg.map(model.turn.noted) } }
 
     fileprivate func love(_ id: String, _ isLoved: Bool) -> Bool {
         guard let model, let photo = photo(id) else { return false }

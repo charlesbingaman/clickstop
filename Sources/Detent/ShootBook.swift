@@ -42,6 +42,7 @@ final class ShootBook: ObservableObject {
         guard let last = recent.first else { return Shoot(name: "", root: root, sendsToLightroom: sendsToLightroom) }
         var shoot = Shoot(name: "", root: root, nameParts: last.nameParts, separatesRaw: last.separatesRaw,
                           sendsToLightroom: last.sendsToLightroom)
+        shoot.preset = last.preset
         // The photographer stays the same, and the rest belongs to one shoot.
         if let notes = last.notes { shoot.notes = PhotoNotes(creator: notes.creator, copyright: notes.copyright) }
         return shoot
