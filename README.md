@@ -242,6 +242,161 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
   and how fast.
 
 <!-- keys: written by the app's own table, see Tests/ShortcutsTests -->
+
+**Taking Photos**
+
+| Action | Keys |
+|---|---|
+| Take a photo, or start and stop a series | Space |
+| Take a photo without focusing | ⇧Space |
+| Series: bracket, stack, interval, Bulb | Q |
+| Focus before each shot | U |
+| Show the next camera | ⌥⌘C |
+| Stop a series, or close what is open | Esc (always) |
+
+**Live View**
+
+| Action | Keys |
+|---|---|
+| Open the newest photo, and go back to the live view | Tab |
+| Open the newest photo | ⌘↓ |
+| Back to the live view | ⌘↑ |
+| All assistants | T |
+| Zoom in, and back | Z, Space while culling |
+| Focus controls | K |
+| Focus nearer | , |
+| Focus farther | . |
+| Focus nearer in large steps | ⇧, |
+| Focus farther in large steps | ⇧. |
+| Histogram, and the color under the pointer | H |
+| Blown highlights | E |
+| Blocked shadows | J |
+| False color | F |
+| Black and white | M |
+| Focus peaking | P |
+| Focus areas | Y |
+| Overlays | G while shooting, ⇧G with a photo open |
+| Picture over the live view | O |
+| Mirror | V |
+| Your own lines | L |
+| Depth of field preview | / |
+| Rotate left | R then L, ⌘L |
+| Rotate right | R then R, ⌘R |
+| Move one of your lines, or rotate it with Shift | ←, →, ↑, ↓ (always) |
+| Remove one of your lines | Delete (always) |
+
+**Camera Settings**
+
+| Action | Keys |
+|---|---|
+| Choose the shutter speed | S |
+| Choose the aperture | A |
+| Choose the ISO | I in the live view |
+| Choose the exposure compensation | C in the live view |
+| Raise the chosen value | →, ↑ |
+| Lower the chosen value | ←, ↓ |
+| Type the chosen value | Return |
+| Set the chosen value to Auto | Delete |
+| Set all values to Auto | ⌥Delete |
+| White balance | W |
+| Drive | D in the live view |
+| All camera settings | X in the live view |
+| Choose the shooting mode, in the order shown | 1 to 9 |
+| In an open grid of values | ←, →, ↑, ↓ (always) |
+
+**Looking at Photos**
+
+| Action | Keys |
+|---|---|
+| Open the photo large | Return, Space |
+| Next photo | →, ↓ beside the live view |
+| Previous photo | ←, ↑ beside the live view |
+| Next group | ↓ while culling |
+| Previous group | ↑ while culling |
+| First photo | Home |
+| Last photo | End |
+| Next unrated photo | N while culling |
+| Compare side by side | C |
+| Keep this one, reject the rest of its group | K |
+| Draw on the photo | D |
+| Show or hide drawings | ⇧D |
+| Close-ups of faces | F |
+| What the camera wrote | I |
+| Back to all photos | G |
+| Make a client preview | ⌥⌘P |
+| Choose a photo in the library, or several with Shift | ←, →, ↑, ↓, Home, End (always) |
+| Go round the photos side by side | Tab (always) |
+
+**Flags, Stars and Colors**
+
+| Action | Keys |
+|---|---|
+| Pick | P |
+| Reject | X |
+| Clear all marks | U |
+| No stars | 0 |
+| 1 to 5 stars | 1 to 5 |
+| Red, yellow, green or blue label | 6 to 9 |
+| Undo | ⌘Z (always) |
+
+**Shoots and Library**
+
+| Action | Keys |
+|---|---|
+| New shoot | ⌘N |
+| New set | ⇧⌘N |
+| Change the set | N |
+| Go to Shoot | ⌘1 |
+| Go to Library | ⌘2 |
+| Find photos | ⌘F |
+| Copy photos to a folder | ⇧⌘E |
+| Show in the Finder | ⇧⌘R |
+| Larger photos | ⌘+ |
+| Smaller photos | ⌘- |
+
+**Importing**
+
+| Action | Keys |
+|---|---|
+| Import photos | ⇧⌘I |
+| Import, also while typing a name | ⌘Return |
+| Stop importing | ⌘. |
+| Name the shoot | N |
+| Look at its photos and judge them, and back | V |
+| Join or separate the day | D |
+| Judge the imported photos, also while more are copied | C |
+| Choose a shoot | ↑, ↓ (always) |
+| Select a shoot, or leave out the selected photos | Space (always) |
+| Next or previous photo, or change the break between shoots | ←, → (always) |
+| Import | Return (always) |
+
+**On Set**
+
+| Action | Keys |
+|---|---|
+| What is watched, and the microphone | ⇧⌘O |
+| Photo and reference, back and forth | \ |
+| Look for dust and hair now | ⌥⌘L |
+| Voice control | ⇧⌘V |
+| Next or previous place, while looking for dust | ←, → (always) |
+| It belongs there | Delete (always) |
+
+**Setups**
+
+| Action | Keys |
+|---|---|
+| Bring back a saved setup | ⌥1 to ⌥9 |
+
+**Windows and Display**
+
+| Action | Keys |
+|---|---|
+| Inspector | ⌥⌘I |
+| Second display for the client | ⇧⌘D |
+| Night Mode | ⌥⌘N |
+| List of keyboard shortcuts | ? |
+| Settings | ⌘, (always) |
+
 <!-- end of keys -->
 
 Drag the bars between panels to resize them, and double-click a bar to reset it.
