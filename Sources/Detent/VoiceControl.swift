@@ -117,6 +117,7 @@ final class VoiceControl: ObservableObject {
         listening = Task {
             // Not asked in a try-out with a simulated microphone.
             if DemoVoice.shared == nil, await !AVCaptureDevice.requestAccess(for: .audio) { return fail(VoiceFault.forbidden) }
+            await microphones.look()
             let reader = SpeechReader(names: [choices.ownName])
             do {
                 let (speech, words) = try await reader.open { [weak self] share in if self?.run == mine { self?.state = .fetching(share) } }

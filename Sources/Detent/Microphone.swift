@@ -18,34 +18,36 @@ final class Microphones: ObservableObject {
     private var watchers: [any NSObjectProtocol] = []
 
     init() {
-        look()
+        // Asking for the first time can take a while, and may not hold up the start of the app.
+        Task { await look() }
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
-            watchers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.look() } })
+            watchers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in await self?.look() } })
         }
         var address = Self.usualAddress
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in Task { @MainActor in await self?.look() } }
     }
 
     /// The chosen one, or the Mac's own choice if there is none or it is not connected.
     func best(for choice: Microphone?) -> Microphone? { choice.flatMap { choice in all.first { $0.id == choice.id } } ?? usual ?? all.first }
 
-    private func look() {
-        let found: [Microphone]
-        if let demo = DemoVoice.shared {
-            found = [demo.microphone]
-        } else {
-            found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-                .map { Microphone(id: $0.uniqueID, name: $0.localizedName) }
-        }
-        let id = Self.usualID() ?? AVCaptureDevice.default(for: .audio)?.uniqueID, usual = found.first { $0.id == id } ?? found.first
+    func look() async {
+        let (found, usual) = await Task.detached { Self.find() }.value
         if found != all { all = found }
         if usual != self.usual { self.usual = usual }
     }
 
-    private static let usualAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    private nonisolated static func find() -> (all: [Microphone], usual: Microphone?) {
+        if let demo = DemoVoice.shared { return ([demo.microphone], demo.microphone) }
+        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
+            .map { Microphone(id: $0.uniqueID, name: $0.localizedName) }
+        let id = usualID() ?? AVCaptureDevice.default(for: .audio)?.uniqueID
+        return (found, found.first { $0.id == id } ?? found.first)
+    }
+
+    private nonisolated static let usualAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
     /// What is chosen in System Settings, under Sound.
-    private static func usualID() -> String? {
+    private nonisolated static func usualID() -> String? {
         var address = usualAddress, device = AudioDeviceID(0), size = UInt32(MemoryLayout<AudioDeviceID>.size)
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr, device != 0 else { return nil }
         address.mSelector = kAudioDevicePropertyDeviceUID
