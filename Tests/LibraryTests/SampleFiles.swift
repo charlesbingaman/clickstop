@@ -107,8 +107,8 @@ enum SampleFiles {
         var tags = photo(orientation: orientation)
         tags.exif[0x927C] = .notes(tags.canon)
         let exif = Data("Exif\0\0".utf8) + tiff(tags.main.merging([0x8769: .table(tags.exif)]) { $1 }, thumbnail: jpeg(300, fill: 1))
-        return Data([0xFF, 0xD8, 0xFF, 0xE1]) + big(exif.count + 2, 2) + exif
-            + Data([0xFF, 0xC0]) + big(11, 2) + Data([8]) + big(5464, 2) + big(8192, 2) + Data([1, 0, 0, 0])
-            + Data([0xFF, 0xDA]) + big(2, 2) + Data(repeating: 7, count: 500)
+        return join([Data([0xFF, 0xD8, 0xFF, 0xE1]), big(exif.count + 2, 2), exif,
+                     Data([0xFF, 0xC0]), big(11, 2), Data([8]), big(5464, 2), big(8192, 2), Data([1, 0, 0, 0]),
+                     Data([0xFF, 0xDA]), big(2, 2), Data(repeating: 7, count: 500)])
     }
 }
