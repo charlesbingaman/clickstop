@@ -67,6 +67,48 @@ import Testing
         #expect(say("One stop brighter", at: 10.2, to: &talk).commands.isEmpty)
     }
 
+    /// The text goes on growing behind a breath, and every order is handed out once, as soon as it is complete.
+    @Test func goesOnAfterABreath() {
+        var talk = Conversation(name: "Camera", needsName: true)
+        #expect(talk.hear(words("Camera, f/2.8,", at: 0), isFinal: false).isWaiting)
+        #expect(talk.breathes().commands == [.change(.aperture, "2.8")])
+        #expect(talk.breathes().commands.isEmpty)
+        // Nothing is left to wait for, so nobody has to end the sentence.
+        #expect(!talk.hear(words("Camera, f/2.8,", at: 0), isFinal: false).isWaiting)
+        let more = words("Camera, f/2.8,", at: 0) + words("ISO 400.", at: 2)
+        #expect(talk.hear(more, isFinal: false).isWaiting)
+        let next = talk.breathes()
+        #expect(next.commands == [.change(.iso, "400")] && !next.isWaiting)
+        #expect(talk.hear(more + words("1/100th of a second", at: 4.5), isFinal: true).commands == [.change(.shutterSpeed, "1/100")])
+    }
+
+    /// What was read too early is put right.
+    @Test func correctsAValueReadAtABreath() {
+        var talk = Conversation(name: "Camera", needsName: true)
+        _ = talk.hear(words("Camera, ISO 40", at: 0), isFinal: false)
+        _ = talk.breathes()
+        #expect(talk.hear(words("Camera, ISO 400.", at: 0), isFinal: true).commands == [.change(.iso, "400")])
+    }
+
+    /// The name of a set, and what is still unclear, waits for the end of the sentence.
+    @Test func waitsForAName() {
+        var talk = Conversation(name: "Camera", needsName: true)
+        _ = talk.hear(words("Camera, next set Li", at: 0), isFinal: false)
+        let result = talk.breathes()
+        #expect(result.commands.isEmpty && result.isWaiting)
+        #expect(talk.hear(words("Camera, next set lipstick.", at: 0), isFinal: true).commands == [.nextSet("Lipstick")])
+        _ = talk.hear(words("Camera, ISO 400 and the wobbly thing", at: 10), isFinal: false)
+        #expect(talk.breathes().commands.isEmpty)
+    }
+
+    /// After a breath within "ISO, eight hundred" the Mac writes the number twice.
+    @Test func readsANumberWrittenTwiceOnce() {
+        var talk = Conversation(name: "Camera", needsName: true)
+        let result = talk.hear(words("Camera ISO 800. 800.", at: 0), isFinal: true)
+        #expect(result.commands == [.change(.iso, "800")] && result.unclear.isEmpty)
+        #expect(talk.hear(words("Camera ISO 125, 1/125", at: 10), isFinal: true).commands.count == 2)
+    }
+
     /// Talk that sounds like commands cannot keep it awake.
     @Test func fallsAsleep() {
         var talk = Conversation(name: "Camera", needsName: true)

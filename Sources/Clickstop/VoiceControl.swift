@@ -177,12 +177,14 @@ final class VoiceControl: ObservableObject {
     /// The Escape key, or "stop". False if nothing was being said or carried out.
     @discardableResult
     func interrupt() -> Bool {
-        guard speaker.isSpeaking || isBusy else { return false }
+        guard speaker.isSpeaking || isBusy || !aloud.done.isEmpty || !aloud.problems.isEmpty else { return false }
         halt()
         return true
     }
 
     private func halt() {
+        speaking?.cancel()
+        aloud = ([], [])
         speaker.stop()
         waiting = []
         work?.cancel()
@@ -305,15 +307,27 @@ final class VoiceControl: ObservableObject {
     /// Whether words came that were meant for the app, and the end of their sentence is still to come.
     private var isWaiting = false
 
-    /// As soon as the voice pauses. Someone who only took a breath can go on: a command needs no name for a few seconds.
+    /// Whether the orders of the text so far were looked at in this pause.
+    private var isRead = false
+
+    /// As soon as the voice pauses and the text has caught up with it, the orders in it are carried out, while the speech
+    /// recognition goes on listening. It is told to finish only if something is still unclear long after the voice: what
+    /// someone says right after that comes back as nonsense, and "ISO 400" was lost behind a breath.
     private func finishSentence() {
-        guard isWaiting, let pause = ears.pause, pause > 0.8 else { return }
+        guard isWaiting, let pause = ears.pause else { return }
+        if pause > 0.8, !isRead, let end = conversation.end, end > clock.now - pause - 0.3 {
+            isRead = true
+            let result = conversation.breathes()
+            obey(result)
+            isWaiting = result.isWaiting
+        }
+        guard isWaiting, pause > 1.8 else { return }
         isWaiting = false
         speech?.finish()
     }
 
     /// The text grows while someone speaks, and is corrected on the way. Acting on it early once made a set called "Li",
-    /// on the way to "lipstick". So a command counts once the Mac says that the sentence is over, about a second after it.
+    /// on the way to "lipstick". So a command waits until the voice pauses, and a name until the sentence is over.
     /// Only "stop" does not wait.
     func hear(_ words: [HeardWord], _ isFinal: Bool) {
         let text = words.map(\.text).joined(separator: " ")
@@ -326,7 +340,7 @@ final class VoiceControl: ObservableObject {
         if talk != text, !text.isEmpty, !speaker.isSpeaking { talk = text }
         if hearing != result.shown { hearing = result.shown }
         pausing?.cancel()
-        isWaiting = !isFinal && result.isWaiting
+        (isWaiting, isRead) = (!isFinal && result.isWaiting, false)
         obey(result)
         if isFinal {
             count.all += 1
@@ -339,7 +353,7 @@ final class VoiceControl: ObservableObject {
             finishSentence()
             // In a noisy room the pause may not be noticed. While someone speaks, new words come at least once a second.
             pausing = Task {
-                try? await Task.sleep(for: .milliseconds(1300))
+                try? await Task.sleep(for: .milliseconds(2300))
                 guard !Task.isCancelled else { return }
                 if isWaiting { speech?.finish() }
                 isWaiting = false
@@ -414,12 +428,29 @@ final class VoiceControl: ObservableObject {
         case .none: break
         case .sound: if !problems.isEmpty { speaker.play("Funk") } else if !report.isObvious { speaker.play("Tink") }
         case .voice:
-            // Two seconds at most. Everything is on screen, and whoever speaks over a voice is hardly understood.
-            let isLong = report.spoken.count > 2 || !problems.isEmpty && !report.spoken.isEmpty
-            let words = problems.prefix(1) + (report.isObvious ? [] : !isLong ? report.spoken : problems.isEmpty ? ["All done"] : ["The rest is done"])
-            // Whoever goes on talking is not interrupted. The words stand on screen.
-            let isTalking = (ears.pause ?? 1) < 0.25
-            if !words.isEmpty, !isTalking { speaker.say(words.joined(separator: ". ")) }
+            aloud.done += report.isObvious ? [] : report.spoken
+            aloud.problems += problems
+            speakUp()
+        }
+    }
+
+    /// What is still to be said aloud.
+    private var aloud = (done: [String](), problems: [String]())
+    private var speaking: Task<Void, Never>?
+
+    /// One answer to everything that was said, once the photographer is done. While two voices speak at once, the Mac
+    /// understands neither, so it waits longer than for a breath, and speaks for two seconds at most. Everything is on screen, too.
+    private func speakUp() {
+        speaking?.cancel()
+        guard !aloud.done.isEmpty || !aloud.problems.isEmpty else { return }
+        speaking = Task {
+            for _ in 0..<60 where !Task.isCancelled && (isBusy || (ears.pause ?? 9) < 1.4) { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !Task.isCancelled else { return }
+            let (done, problems) = aloud
+            aloud = ([], [])
+            guard !isBusy, (ears.pause ?? 9) >= 1.4 else { return }
+            let isLong = done.count > 2 || !problems.isEmpty && !done.isEmpty
+            speaker.say((problems.prefix(1) + (!isLong ? done : problems.isEmpty ? ["All done"] : ["The rest is done"])).joined(separator: ". "))
         }
     }
 

@@ -140,6 +140,18 @@ import Testing
         #expect(course.speeches.count == (answer == .voice ? 2 : 0))
     }
 
+    /// A breath between the values, and one within a value. The app must not end the sentence, and not talk into it.
+    @Test(arguments: [1.0, 1.6, 2.2], [VoiceControl.Choices.Answer.none, .voice]) func waitsForWhoeverHesitates(_ breath: Double, _ answer: VoiceControl.Choices.Answer) async throws {
+        let course = try await listen(to: [
+            ("Camera, manual mode.", 5), ("Camera, f two point eight,", breath), ("I S O four hundred,", breath), ("one one hundredth of a second.", 7), ("Camera, I S O", breath), ("eight hundred.", 7), ("Camera, f", breath), ("eight.", 7),
+        ], answer: answer)
+        course.tell("a breath of \(breath) s, answer: \(answer.rawValue)")
+        #expect(course.answers.contains { $0.words.contains("ISO 400") }, "Nothing is lost after a breath")
+        #expect(course.answers.allSatisfy(\.isDone))
+        #expect(names(course.model, .aperture, .shutterSpeed) == ["f/8", "1/100"])
+        #expect(names(course.model, .iso).first?.contains("800") == true)
+    }
+
     /// Without the name, while the camera takes one photo after the other.
     @Test func isStoppedAtOnce() async throws {
         let course = try await listen(to: [("Camera, take twenty photos.", 3), ("Stop.", 6), ("Camera, ISO 100.", 6)], answer: .voice, shutter: .milliseconds(400))

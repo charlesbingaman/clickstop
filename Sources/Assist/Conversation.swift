@@ -126,7 +126,14 @@ public struct Conversation: Sendable {
     /// Nobody has said anything for a while, and the Mac did not notice that the sentence is over.
     public mutating func pauses() -> Result { understand(.paused) }
 
-    private enum Moment { case growing, paused, final }
+    /// It is quiet for a moment, and the text goes up to there. Whatever is complete need not wait for the end of the sentence,
+    /// and someone who only took a breath goes on: the text keeps growing, and each order is handed out once.
+    public mutating func breathes() -> Result { understand(.quiet) }
+
+    /// When the last word ended that arrived, in seconds of sound.
+    public var end: Double? { heard.last?.end }
+
+    private enum Moment { case growing, quiet, paused, final }
 
     private mutating func understand(_ moment: Moment) -> Result {
         let mine = withoutEcho(heard), end = mine.last?.end ?? heard.last?.end ?? finished
@@ -183,16 +190,17 @@ public struct Conversation: Sendable {
             if stop == .halt { (awakeUntil, continuesUntil, open) = (end - 1, end, nil) }
             return result
         }
-        guard moment != .growing else {
-            result.isWaiting = orders.last.map { !$0.commands.isEmpty || !$0.unclear.isEmpty } ?? false
+        let open = new(in: commands), isUnclear = orders.last.map { !$0.unclear.isEmpty || !$0.commands.isEmpty && !$0.isWorthDoing } ?? false
+        // Unclear words may still be corrected, and a name may still grow: "Li" became "lipstick". A value can be corrected
+        // later, but a set is made once.
+        if moment == .growing || moment != .final && isUnclear || moment == .quiet && open.contains(where: \.hasName) {
+            result.isWaiting = isUnclear || !open.isEmpty
             return result
         }
-        // Unclear words may still be corrected.
-        guard moment == .final || orders.last?.unclear.isEmpty == true else { return result }
-        result.commands = new(in: commands)
+        result.commands = open
         done += result.commands
         if moment == .final {
-            open = orders.last.flatMap { $0.open.isEmpty ? nil : ($0.open, end) }
+            self.open = orders.last.flatMap { $0.open.isEmpty ? nil : ($0.open, end) }
             if let last = orders.last { result.unclear = last.commands.isEmpty || last.isWorthDoing ? last.unclear : [Self.text(calls?.last ?? words)] }
         }
         if !commands.isEmpty { awakeUntil = max(awakeUntil, min(end + Self.pause, named + Self.longest)) }
@@ -217,6 +225,8 @@ public struct Conversation: Sendable {
 }
 
 extension SpokenCommand {
+    fileprivate var hasName: Bool { if case .nextSet(let name) = self { !(name ?? "").isEmpty } else { false } }
+
     /// Whether it is about the same thing, so that one can be a correction of the other.
     fileprivate func isSame(as other: SpokenCommand) -> Bool {
         switch (self, other) {

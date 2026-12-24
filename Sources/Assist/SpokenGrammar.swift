@@ -820,8 +820,11 @@ struct SpokenGrammar {
     /// Lower case, without marks between sentences. "2.8" and "1/250" stay whole.
     static func words(in text: String) -> [Word] {
         let plain = forms.reduce(text.lowercased()) { $0.replacingOccurrences(of: $1.0, with: $1.1, options: .regularExpression) }
-        var all: [Word] = []
+        var all: [Word] = [], last: Substring = ""
         for piece in plain.split(whereSeparator: \.isWhitespace) {
+            // After a breath in "ISO, eight hundred" the Mac writes "ISO 800. 800."
+            defer { last = piece }
+            if last.last == ".", piece.dropLast(piece.last == "." ? 1 : 0) == last.dropLast(), last.count > 2, last.dropLast().allSatisfy(\.isNumber) { continue }
             let bare = piece.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'()-\u{2026}\u{201C}\u{201D}"))
             let isEnd = piece.last.map { ".,;:!?\u{2026}".contains($0) } ?? false
             guard !bare.isEmpty else {
