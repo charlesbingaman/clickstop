@@ -146,6 +146,9 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var isSwitchingCamera = false
     /// Whether the app quits as soon as the last photos are saved.
     @Published private(set) var isFinishing = false
+    /// From then on the app takes no more photos.
+    private var isQuitting = false
+    private var coming = ComingPhotos()
     /// Whether one press of the shutter is for all cameras.
     @Published var firesAll = false
     private var sideFaults: [CameraID: Int] = [:]
@@ -418,7 +421,7 @@ final class ShootingModel: ObservableObject {
 
     /// Brings another camera on screen. The one that was there goes on beside it.
     func use(_ side: SideCamera) {
-        guard canSwitchCamera, side.isReady else { return }
+        guard canSwitchCamera, side.isReady, !isQuitting else { return }
         isSwitchingCamera = true
         Task {
             defer { isSwitchingCamera = false }
@@ -435,12 +438,14 @@ final class ShootingModel: ObservableObject {
             }
             others.removeAll { $0 === side }
             if let session, let shown {
+                let coming = coming
                 reset("Changing to \(side.name)…")
                 lastFrame = nil
                 self.shown = nil
                 await session.stopLiveView()
-                add(SideCamera(id: shown.name, name: shown.name, driver: shown.driver, session: session, isOpen: true))
+                add(SideCamera(id: shown.name, name: shown.name, driver: shown.driver, session: session, isOpen: true, coming: coming))
             }
+            coming = side.coming
             // The names of the other camera's photos say nothing about this one's.
             shotNames = []
             connect(side.name, side.driver, open: side.session)
@@ -547,6 +552,7 @@ final class ShootingModel: ObservableObject {
         for movie in objects where movie.isMovie { copy(movie: movie, from: session) }
         let objects = objects.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
+        for object in objects { coming.arrived(object.fileName) }
         if !series.isRunning { awake.used() }
         // Numbers follow the order the photos were taken in, not the order they are copied in.
         let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName, group: seriesFolders?.folder(for: $0.fileName))) }
@@ -816,6 +822,7 @@ final class ShootingModel: ObservableObject {
         guard !isSwitchingMovie else { return }
         if camera.isRecording { return toggleMovie() }
         if series.isRunning { return series.stop() }
+        guard !isQuitting else { return }
         if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
     }
 
@@ -833,8 +840,10 @@ final class ShootingModel: ObservableObject {
         seriesFolders = kind.flatMap {
             plan.ownFolders.contains(plan.shot) ? SeriesFolders(kind: $0, size: plan.photosInRound, in: shoots.folder) : nil
         }
+        series.onPress = { [weak self] in if let self { coming.pressed(on: camera) } }
         series.run(on: session, autofocus: autofocus ?? usesAutofocus) { [weak self] last, fault in
             guard let self else { return }
+            if last.started > 0 { coming.released(on: camera, exposure: plan.shot == .bulb ? plan.bulbSeconds : nil) }
             seriesFolders?.limit = last.taken
             log.add(.event, "Series ended after \(last.taken) photos")
             if self.session !== session {
@@ -853,8 +862,9 @@ final class ShootingModel: ObservableObject {
     /// - Returns: false when holding means nothing now, and a press should take one photo.
     @discardableResult
     func shutterHeld(autofocus: Bool? = nil) -> Bool {
-        guard holdsForBurst, let session, isConnected, !isShooting, !isSwitchingMovie else { return false }
+        guard holdsForBurst, let session, isConnected, !isShooting, !isSwitchingMovie, !isQuitting else { return false }
         isShooting = true
+        coming.pressed(on: camera)
         isHolding = true
         problem = nil
         closeReview()
@@ -862,6 +872,7 @@ final class ShootingModel: ObservableObject {
             do {
                 try await session.holdShutter(autofocus: autofocus ?? usesAutofocus)
             } catch {
+                coming.failed()
                 problem = "No photo was taken. \(error.localizedDescription)"
                 canSkipFocus = error as? CameraError == .notFocused
             }
@@ -882,6 +893,7 @@ final class ShootingModel: ObservableObject {
         Task {
             await hold?.value
             await session.letGo()
+            coming.released(on: camera)
             notes = await session.notes
             isShooting = false
         }
@@ -899,8 +911,9 @@ final class ShootingModel: ObservableObject {
 
     /// - Parameter autofocus: nil follows the user's choice.
     func takePhoto(autofocus: Bool? = nil) {
-        guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie else { return }
+        guard let session, isConnected, !isShooting, !camera.isRecording, !isSwitchingMovie, !isQuitting else { return }
         isShooting = true
+        coming.pressed(on: camera)
         awake.used()
         problem = nil
         closeReview()
@@ -908,8 +921,9 @@ final class ShootingModel: ObservableObject {
         shutterTimes = [began]
         if firesAll {
             for side in others where side.isReady {
+                let shot = side.takePhoto(autofocus: autofocus ?? usesAutofocus)
                 Task {
-                    do { try await side.takePhoto(autofocus: autofocus ?? usesAutofocus) } catch {
+                    do { try await shot.value } catch {
                         report("\(side.name) took no photo. \(error.localizedDescription)")
                     }
                 }
@@ -918,8 +932,10 @@ final class ShootingModel: ObservableObject {
         Task {
             do {
                 try await session.takePhoto(autofocus: autofocus ?? usesAutofocus)
+                coming.released(on: camera)
                 timings.add(.shutter, since: began)
             } catch {
+                coming.failed()
                 shutterTimes.removeAll()
                 problem = "No photo was taken. \(error.localizedDescription)"
                 canSkipFocus = error as? CameraError == .notFocused
@@ -1239,10 +1255,16 @@ final class ShootingModel: ObservableObject {
 
     // MARK: Ending
 
-    private var hasPhotosOnTheWay: Bool { isCopying || others.contains { !$0.waiting.isEmpty } }
+    private var hasPhotosOnTheWay: Bool {
+        isShooting || series.isRunning || isCopying || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
+    }
 
-    /// Photos that the cameras have announced are saved before the app quits. After a minute they stay on the card.
+    /// Ends a series and a held shutter, and saves every photo that was taken before the app quits. After a minute the
+    /// rest stays on the card.
     func saveLastPhotos() async {
+        isQuitting = true
+        series.stop()
+        shutterLetGo()
         isFinishing = hasPhotosOnTheWay
         let end = ContinuousClock.now + .seconds(60)
         while hasPhotosOnTheWay, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
@@ -1362,6 +1384,7 @@ final class ShootingModel: ObservableObject {
         focus.reset()
         neutral.isPicking = false
         isCopying = false
+        coming = ComingPhotos()
         status = message
     }
 

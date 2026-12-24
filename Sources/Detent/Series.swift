@@ -15,6 +15,8 @@ final class SeriesControl: ObservableObject {
     }
     /// Called when a series starts or ends.
     var onChange: (() -> Void)?
+    /// Called right before each photo.
+    var onPress: (() -> Void)?
     @Published private(set) var isStopping = false
     /// Whether the series panel is open.
     @Published var isOpen = false
@@ -58,7 +60,9 @@ final class SeriesControl: ObservableObject {
     }
 
     private func show(_ news: SeriesProgress) {
-        if progress != nil { progress = news }
+        guard let progress else { return }
+        if news.started > progress.started { onPress?() }
+        self.progress = news
     }
 
     /// The camera still finishes the photo it is taking and gets its settings back.

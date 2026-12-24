@@ -18,12 +18,15 @@ final class SideCamera: ObservableObject, Identifiable {
     var onPhoto: ((SideCamera, CameraObject, Place) async throws -> Void)?
     var place: ((CameraObject, SideCamera) -> Place)?
     var onLost: ((SideCamera, any Error) -> Void)?
+    /// Goes with the camera when it comes on screen.
+    private(set) var coming: ComingPhotos
+    private var isShooting = false
     private var watcher: Task<Void, Never>?
     private var copier: Task<Void, Never>?
 
     /// - Parameter isOpen: whether the session was in use already.
-    init(id: CameraID, name: String, driver: CameraDriver, session: any RemoteCamera, isOpen: Bool) {
-        (self.id, self.name, self.driver, self.session) = (id, name, driver, session)
+    init(id: CameraID, name: String, driver: CameraDriver, session: any RemoteCamera, isOpen: Bool, coming: ComingPhotos = ComingPhotos()) {
+        (self.id, self.name, self.driver, self.session, self.coming) = (id, name, driver, session, coming)
         isReady = isOpen
     }
 
@@ -44,7 +47,22 @@ final class SideCamera: ObservableObject, Identifiable {
     }
 
     /// The button is pressed at the same time on every camera, as far as USB allows.
-    func takePhoto(autofocus: Bool) async throws { try await session.takePhoto(autofocus: autofocus) }
+    func takePhoto(autofocus: Bool) -> Task<Void, any Error> {
+        isShooting = true
+        coming.pressed(on: camera)
+        return Task {
+            defer { isShooting = false }
+            do {
+                try await session.takePhoto(autofocus: autofocus)
+                coming.released(on: camera)
+            } catch {
+                coming.failed()
+                throw error
+            }
+        }
+    }
+
+    var hasPhotosOnTheWay: Bool { isShooting || !waiting.isEmpty || coming.areExpected() }
 
     private func watch() async {
         var lastKeepAwake = ContinuousClock.now
@@ -62,6 +80,7 @@ final class SideCamera: ObservableObject, Identifiable {
                 let latest = await session.status
                 if latest != camera { camera = latest }
                 for object in await session.takePendingObjects() where !object.isMovie {
+                    coming.arrived(object.fileName)
                     if let place = place?(object, self) { waiting.append((object, place)) }
                 }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
