@@ -1,6 +1,7 @@
 import CameraSimulator
 import Cameras
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 import Ingest
@@ -54,6 +55,38 @@ enum DemoPicture {
             corner = await camera.zoomCorner
             corner = CGPoint(x: corner.x / 8192, y: corner.y / 5464)
         }
+    }
+
+    /// `--demo-photos <folder>` puts the JPEGs in a folder, in the order of their names, in front of the simulated
+    /// camera in place of the drawing: the next one after each shot.
+    static let scenes: [URL] = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "--demo-photos"), arguments.indices.contains(index + 1) else { return [] }
+        let folder = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }()
+    private static let painter = CIContext()
+
+    /// A photo as the live view shows it: filling the camera's 3:2 picture, in the light and zoom that are set.
+    static func view(of scene: CIImage, width: Int, look: Look) -> Data {
+        let size = CGSize(width: width, height: width * 2 / 3)
+        let zoom = look.zoom
+        let scale = max(size.width / scene.extent.width, size.height / scene.extent.height) * zoom
+        var picture = scene.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let left = zoom > 1 ? look.corner.x * picture.extent.width : (picture.extent.width - size.width) / 2
+        let bottom = zoom > 1 ? (1 - look.corner.y) * picture.extent.height - size.height : (picture.extent.height - size.height) / 2
+        picture = picture.transformed(by: CGAffineTransform(translationX: -left - picture.extent.minX, y: -bottom - picture.extent.minY))
+        if look.blur > 0 { picture = picture.clampedToExtent().applyingGaussianBlur(sigma: look.blur * size.height / 3) }
+        // The photo is right at the demo's first settings, so only what is changed from there shows.
+        picture = picture.applyingFilter("CIExposureAdjust", parameters: ["inputEV": look.exposure])
+        if look.warmth != 0 {
+            let red = pow(2, look.warmth / 2.2)
+            picture = picture.applyingFilter("CIColorMatrix", parameters: ["inputRVector": CIVector(x: red, y: 0, z: 0, w: 0),
+                                                                          "inputBVector": CIVector(x: 0, y: 0, z: 1 / red, w: 0)])
+        }
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        return painter.jpegRepresentation(of: picture.cropped(to: CGRect(origin: .zero, size: size)), colorSpace: space) ?? Data()
     }
 
     static func jpeg(width: Int, phase: Double, look: Look = Look()) -> Data {
