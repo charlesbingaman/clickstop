@@ -10,7 +10,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   try:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +32,8 @@ jobs:
       - if: ${{ !cancelled() }}
         name: Why it stopped
         run: |
+          pid=$(pgrep -f 'Clickstop Demo --demo' | head -1); [ -z "$pid" ] || { sample "$pid" 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/^$/p' | cut -c1-200 | head -60; }
+          log show --last 5m --predicate 'process == "tccd" AND eventMessage CONTAINS "AutomationTest"' --style compact | cut -c1-500 | tail -15
           for _ in $(seq 20); do ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | grep -q Clickstop && break; sleep 2; done
           ls -la ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports
           sudo find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name 'Clickstop*.ips' | while read -r file; do sudo python3 - "$file" <<'PY'

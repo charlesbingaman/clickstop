@@ -15,12 +15,13 @@ chmod +x "$app/Contents/MacOS/Clickstop"
 codesign --force --deep --sign - "$app"
 process() { pgrep -f "$app/Contents/MacOS/Clickstop Demo --demo" || true; }
 faults=0
-tell() { osascript -e "tell application \"$app\"" -e "$1" -e "end tell" 2>&1; }
+tell() { osascript -e "with timeout of 30 seconds" -e "tell application \"$app\"" -e "$1" -e "end tell" -e "end timeout" 2>&1; }
 # expect "what it is" "script" "pattern for its answer"
 expect() {
     local answer; answer=$(tell "$2") || true
     # shellcheck disable=SC2053
     if [[ $answer == $3 ]]; then echo "✓ $1: ${answer:-done}"; else echo "✘ $1: \"$answer\" instead of \"$3\""; faults=$((faults + 1)); fi
+    [[ $answer != *"(-1712)"* ]] || { echo "✘ The app or macOS does not answer. Is a question about permission on the screen?" >&2; exit 1; }
     [ -z "$3" ] || [ "$(process)" = "$began" ] || { echo "✘ The app stopped here" >&2; tail -40 "$said" >&2; exit 1; }
 }
 said=$(mktemp)
@@ -29,7 +30,8 @@ for _ in $(seq 60); do [ -n "$(process)" ] && break; sleep 0.5; done
 began=$(process)
 [ -n "$began" ] || { echo "The app did not start" >&2; exit 1; }
 name="Script $(date +%H%M%S)"
-expect "is there" 'name' 'Clickstop*'
+expect "is there" 'version' '0.1*'
+expect "a setting" 'recording' 'false'
 expect "waits for the camera" 'take photo without focusing
     camera connected' 'true'
 expect "camera" 'camera name' 'Demo*'
