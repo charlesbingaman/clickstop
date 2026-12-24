@@ -1507,7 +1507,7 @@ final class ShootingModel: ObservableObject {
 
     private func writeReport() {
         NSPasteboard.general.clearContents()
-        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + notes
+        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + finder.notes + notes
         lines.append("Rotation: \(turn.rawValue), \(followsCamera ? "with the camera" : "by hand"), camera \(rotation.held.map { "held for \($0.rawValue)" } ?? "said nothing")"
             + "\(rotation.isSteep ? ", steep" : "")\(rotation.isReversed ? ", reversed" : ""), photos \(photoTurns.isEmpty ? "none" : photoTurns.joined(separator: ", "))")
         lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
