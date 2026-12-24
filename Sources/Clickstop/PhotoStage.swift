@@ -47,20 +47,22 @@ struct PhotoStage: View {
             if let item = desk.current, !desk.isComparing {
                 GeometryReader { space in
                     // Beside an upright photo, because a face may be right at the top of it, or low on it if there is too little
-                    // room. For other photos between the buttons in the corners, or below the left one.
+                    // room. For other photos level with the button in the corner and never below it: faces are there.
                     let margin = Readouts.margin(of: item.record.shape(turned: marks.turn(of: item.id)), in: space.size)
-                    let hasCorners = cornerRoom > 0, isBeside = (margin ?? 0) >= 180, isLow = margin != nil && !isBeside && hasCorners
-                    let isBelow = isBeside || hasCorners && space.size.width < 980
+                    let hasCorners = cornerRoom > 0, isBeside = (margin ?? 0) >= 180
+                    let isLow = hasCorners && !isBeside && (margin != nil || space.size.width < 234 + 300 + BarSize.room)
                     let shift = shift(in: space.size)
+                    // In the middle of the photo, as long as there is enough room at both sides of it.
+                    let right = space.size.width < 980 ? BarSize.room : 234 + shift
                     let width: CGFloat? = isBeside ? min((margin ?? 0) - 28, 320) : isLow ? 200 : nil
                     // The bar for drawing is down there too.
                     if !isLow || !desk.isDrawing {
                         PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note, width: width)
-                            .padding(.top, isBelow ? 16 + cornerRoom : 16)
-                            .padding(.leading, isBelow || isLow ? 16 : hasCorners ? 234 : max(16, BarSize.room - shift))
-                            .padding(.trailing, isBelow || isLow ? BarSize.room : hasCorners ? 234 + shift : max(16 + shift, BarSize.room))
+                            .padding(.top, isBeside ? 16 + cornerRoom : hasCorners ? 22 : 16)
+                            .padding(.leading, isBeside || isLow ? 16 : hasCorners ? 234 : max(16, BarSize.room - shift))
+                            .padding(.trailing, isBeside || isLow ? BarSize.room : hasCorners ? right : max(16 + shift, BarSize.room))
                             .padding(.bottom, 16)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isLow ? .bottomLeading : isBelow ? .topLeading : .top)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isLow ? .bottomLeading : isBeside ? .topLeading : .top)
                     }
                 }
             }

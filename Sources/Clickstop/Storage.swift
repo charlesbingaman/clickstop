@@ -14,6 +14,8 @@ enum Storage {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
         // Here because everything that is kept is read from this folder, so nothing can have been read before.
         if isPractice { try? FileManager.default.removeItem(at: folder) }
+        // Hundreds of test runs would fill the disk.
+        if isTest { atexit { try? FileManager.default.removeItem(at: Storage.demo) } }
         return folder
     }()
 
@@ -24,7 +26,8 @@ enum Storage {
     /// May be deleted at any time.
     static let caches = isTryout || isTest ? demo : ownPlace(.cachesDirectory)
     static let defaults: UserDefaults = {
-        let name = isTest ? "app.opentether.tests" : isPractice ? "app.opentether.practice" : "app.opentether.tryout"
+        // In the test's own folder, because two test runs at the same time would find each other's cameras.
+        let name = isTest ? demo.appendingPathComponent("settings").path : isPractice ? "app.opentether.practice" : "app.opentether.tryout"
         guard isTryout || isTest, let own = UserDefaults(suiteName: name) else { return .standard }
         if isTest || isPractice { own.removePersistentDomain(forName: name) }
         // Practice is of no use with other keys and another layout than one's own.

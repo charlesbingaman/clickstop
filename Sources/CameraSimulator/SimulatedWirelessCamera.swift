@@ -317,7 +317,7 @@ public final class SimulatedWirelessCamera: @unchecked Sendable {
             while self != nil {
                 if (try? NetworkChannel.wait(for: socket, Int16(POLLIN), within: .milliseconds(200))) == true, let self { work(self) }
             }
-            _ = NetworkChannel.closeSocket(socket)
+            NetworkChannel.closeSocket(socket)
         }
     }
 

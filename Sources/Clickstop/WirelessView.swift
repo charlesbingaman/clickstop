@@ -100,6 +100,8 @@ struct WirelessView: View {
                     Text(problem).font(.callout).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // The group cuts off what reaches its edge, such as the frame of the field.
+            .padding([.horizontal, .bottom], 2)
             .padding(.top, 8)
         }
         .frame(width: 420, alignment: .leading)
