@@ -38,6 +38,7 @@ struct NewShootView: View {
             }
         }
         .onAppear { isNaming = true }
+        .allowsQuitting()
     }
 
     // MARK: Choices
@@ -155,6 +156,13 @@ struct NewShootView: View {
         Text(name).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             .frame(minHeight: 24)
             .padding(.leading, CGFloat(level) * 20 + 8)
+    }
+}
+
+private extension View {
+    /// A sheet keeps the app from quitting. This one opens by itself at the start and holds nothing that could be lost.
+    @ViewBuilder func allowsQuitting() -> some View {
+        if #available(macOS 15.4, *) { presentationPreventsAppTermination(false) } else { self }
     }
 }
 
