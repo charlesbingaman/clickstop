@@ -1,6 +1,7 @@
 # OpenTether
 
-A tethered shooting app for the Canon EOS R5 on the Mac, controlled over USB.
+A tethered shooting app for Canon EOS cameras on the Mac, controlled over USB.
+The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
 It uses macOS's own camera support, so it needs no Canon software or developer
 account.
 

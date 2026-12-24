@@ -17,7 +17,7 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var calls: [Call] = []
     public private(set) var values: [CanonProperty: UInt32] = [
         .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3,
-        .focusMode: 0, .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
+        .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
     ]
     public private(set) var photo: Data
     public private(set) var remoteMode: UInt32 = 0
@@ -66,8 +66,6 @@ public actor SimulatedCamera: PTPTransport {
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
             values[property] = word(8)
             announce(property, word(8))
-        case CanonOperation.releaseOn where parameters[0] == 1:
-            announce(.focusInfo, 0)
         case CanonOperation.releaseOn where parameters[0] == 2:
             shoot()
         case CanonOperation.getLiveView:

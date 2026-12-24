@@ -5,7 +5,6 @@ public struct CameraState: Sendable, Equatable {
     public var choices: [CanonProperty: [UInt32]] = [:]
 
     public init() {}
-    public var isManualFocus: Bool { values[.focusMode] == 3 }
 }
 
 /// Where the camera puts a new photo.
@@ -27,7 +26,6 @@ public actor CameraSession {
     private let transport: any PTPTransport
     public private(set) var state = CameraState()
     private var pendingObjects: [CameraObject] = []
-    private var focusReports = 0
     private var originalOutput: UInt32?
     private var originalDestination: UInt32?
     private var isOpen = false
@@ -67,8 +65,9 @@ public actor CameraSession {
         }
     }
 
+    /// Not every body has this operation, so a refusal is not a fault.
     public func keepAwake() async throws {
-        try await run(CanonOperation.keepDeviceOn)
+        do { try await run(CanonOperation.keepDeviceOn) } catch CameraError.refused {}
     }
 
     // MARK: Events
@@ -93,10 +92,6 @@ public actor CameraSession {
         switch event {
         case .propertyChanged(let id, let data):
             guard let property = CanonProperty(rawValue: id) else { return }
-            if property == .focusInfo {
-                focusReports += 1
-                return
-            }
             let reader = ByteReader(data)
             let value = property.valueSize == 4 ? reader.u32(0) : reader.u16(0).map(UInt32.init)
             if let value { state.values[property] = value }
@@ -170,18 +165,11 @@ public actor CameraSession {
     // MARK: Shooting
 
     /// Focuses if asked, then takes one photo. The button is always let go again.
+    /// The half press answers only once focusing has ended, so nothing waits in between.
     public func takePhoto(autofocus: Bool = true) async throws {
         let withoutFocus: UInt32 = autofocus ? 0 : 1
-        let reportsBefore = focusReports
         try await run(CanonOperation.releaseOn, [1, withoutFocus], busyRetries: 5)
         do {
-            if autofocus && !state.isManualFocus {
-                let deadline = ContinuousClock.now + .milliseconds(500)
-                while focusReports == reportsBefore && ContinuousClock.now < deadline {
-                    try await pollEvents()
-                    if focusReports == reportsBefore { try await Task.sleep(for: .milliseconds(10)) }
-                }
-            }
             try await run(CanonOperation.releaseOn, [2, withoutFocus])
         } catch {
             await letGo()

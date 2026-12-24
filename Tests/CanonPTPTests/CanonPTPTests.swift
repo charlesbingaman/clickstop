@@ -111,6 +111,13 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         }
     }
 
+    @Test func bodiesWithoutKeepAwakeStayConnected() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        await camera.fail(CanonOperation.keepDeviceOn, with: [0x2005])
+        try await session.keepAwake()
+    }
+
     @Test func liveView() async throws {
         let session = try await openSession(makeCamera())
         #expect(try await session.liveViewFrame() == nil)

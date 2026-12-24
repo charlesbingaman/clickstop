@@ -22,19 +22,17 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case iso = 0xD103
     case exposureCompensation = 0xD104
     case exposureMode = 0xD105
-    case focusMode = 0xD108
     case availableShots = 0xD11B
     case captureDestination = 0xD11C
     case liveViewOutput = 0xD1B0
     case liveViewMode = 0xD1B1
-    case focusInfo = 0xD1D3
 
     /// The controls that appear in the exposure panel.
     public static let exposureControls: [CanonProperty] = [.shutterSpeed, .aperture, .iso, .exposureCompensation]
 
     var valueSize: Int {
         switch self {
-        case .availableShots, .captureDestination, .liveViewOutput, .focusMode: return 4
+        case .availableShots, .captureDestination, .liveViewOutput: return 4
         default: return 2
         }
     }
