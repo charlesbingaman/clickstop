@@ -173,6 +173,69 @@ import Testing
         #expect(importer.leftOnCard.isEmpty)
     }
 
+    @Test func asksBeforeCopyingTwice() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Two in the morning, two in the afternoon.
+        let (importer, _) = try await importer(camera(Self.photos(2, from: 8) + Self.photos(2, from: 14.5, first: 3)))
+        #expect(importer.shoots.count == 2)
+        importer.toggle(importer.shoots[1])
+        importer.startOrAsk()
+        #expect(!importer.asksAboutDuplicates, "All are new")
+        try await until { importer.phase == .ready }
+        let first = files()
+        #expect(first.count == 2 && importer.duplicates.isEmpty)
+
+        if !importer.isChosen(importer.shoots[0]) { importer.toggle(importer.shoots[0]) }
+        if !importer.isChosen(importer.shoots[1]) { importer.toggle(importer.shoots[1]) }
+        #expect(importer.duplicates.count == 2 && importer.chosenCount == 4)
+        importer.startOrAsk()
+        #expect(importer.asksAboutDuplicates && importer.phase == .ready && files() == first)
+        #expect(importer.duplicateFolders == ["2026.12.23 Morning"])
+
+        importer.asksAboutDuplicates = false
+        importer.startWithoutDuplicates()
+        try await until { importer.phase == .ready }
+        #expect(files().count == 4 && importer.chosenCount == 0 && importer.duplicates.isEmpty)
+    }
+
+    /// Brought over with Finder, say, under another name.
+    @Test func findsPhotosThatCameAnotherWay() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        func photo(_ time: String) -> Data {
+            var tiff = Data([0x49, 0x49, 42, 0, 8, 0, 0, 0])
+            for word: UInt16 in [1, 0x0132, 2, 20, 0, 26, 0, 0, 0] { tiff += Data([UInt8(word & 255), UInt8(word >> 8)]) }
+            let exif = Data("Exif\0\0".utf8) + tiff + Data("2026:12:23 \(time)\0".utf8)
+            return Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(exif.count + 2)]) + exif + Data([0xFF, 0xDA]) + Data(count: 900)
+        }
+        let files = [("08:00:00", 28_800.0), ("08:01:00", 28_860), ("08:02:00", 28_920)].enumerated().map { index, time in
+            SimulatedCamera.StoredFile(name: "IMG_000\(index + 1).JPG", taken: Self.midnight + time.1, data: photo(time.0))
+        }
+        let other = root.appendingPathComponent("From Finder", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        // All three have the same size, so only the time tells them apart.
+        try photo("08:01:00").write(to: other.appendingPathComponent("Pears.jpg"))
+        let (importer, _) = try await importer(camera(files))
+        let shots = importer.shoots[0].shots
+        #expect(shots.map(importer.wasCopied) == [false, true, false] && importer.chosenCount == 2)
+    }
+
+    /// Selected for a new photo, which then arrives over the cable: Return must not copy the shoot again.
+    @Test func aSelectionEndsWhenAllIsCopied() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(2, from: 8)))
+        // Off and on again, so that it is selected by hand.
+        importer.toggle(importer.shoots[0])
+        importer.toggle(importer.shoots[0])
+        #expect(importer.chosenCount == 2)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        for shot in importer.shoots[0].shots {
+            let copy = root.appendingPathComponent(shot.files[0].name)
+            try Data([1]).write(to: copy)
+            importer.remember(shot.files[0].object, copy: copy)
+        }
+        #expect(importer.chosenCount == 0 && importer.duplicates.isEmpty && !importer.canStart)
+    }
+
     @Test func goesOnAfterAStop() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let camera = await camera(Self.photos(20, from: 8, kinds: ["CR3", "JPG"]))
