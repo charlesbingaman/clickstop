@@ -143,10 +143,10 @@ final class ShootBook: ObservableObject {
     }
 
     /// The name of a photo that has arrived, for a pattern that says something only the photo can tell.
-    func name(of place: Place, _ details: PhotoDetails) -> String { names.name(of: place, details) }
+    func name(of place: Place, _ details: NameDetails) -> String { names.name(of: place, details) }
 
     /// What the next photo will be called.
-    func nextName(in shoot: Shoot?, camera: String?, newest: String?, details: PhotoDetails) -> String {
+    func nextName(in shoot: Shoot?, camera: String?, newest: String?, details: NameDetails) -> String {
         names.preview(in: shoot, day: Shoot.day(of: Date()), folder: dayFolder, source: camera ?? "Camera", newest: newest, details: details)
     }
 

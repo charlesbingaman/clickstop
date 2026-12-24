@@ -56,11 +56,11 @@ struct ShootsTests {
         #expect(filled("{shoot}/{iso}: x", [.shoot: "a/b", .iso: "ISO100"]) == "a-b-ISO100- x" && filled("{set}", [:]).isEmpty)
         #expect(NamePattern("{shoot}").tellsPhotosApart == false && NamePattern("{shoot}{counter}").tellsPhotosApart)
         let day = Date(timeIntervalSince1970: 1_798_122_605)
-        let details = PhotoDetails(taken: day, camera: "Canon EOS R5", iso: 400, shutter: 1 / 250, aperture: 2.8)
+        let details = NameDetails(taken: day, camera: "Canon EOS R5", iso: 400, shutter: 1 / 250, aperture: 2.8)
         #expect([NameToken.time, .hours, .minutes, .seconds, .camera, .iso, .shutter, .aperture].map(details.text)
             == ["14.30.05", "14", "30", "05", "EOS R5", "ISO400", "1-250s", "f2.8"])
-        #expect(PhotoDetails(shutter: 30, aperture: 8).text(.shutter) == "30s" && PhotoDetails(shutter: 0.5).text(.shutter) == "0.5s")
-        for token in NameToken.allCases { #expect(PhotoDetails().text(token) == "" && NamePattern(token.text).tokens == [token]) }
+        #expect(NameDetails(shutter: 30, aperture: 8).text(.shutter) == "30s" && NameDetails(shutter: 0.5).text(.shutter) == "0.5s")
+        for token in NameToken.allCases { #expect(NameDetails().text(token) == "" && NamePattern(token.text).tokens == [token]) }
     }
 
     @Test func foldersAlwaysStartWithTheDate() throws {
@@ -83,8 +83,8 @@ struct ShootsTests {
         let first = (place(&names, "IMG_0001.JPG"), place(&names, "IMG_0001.CR3")), second = place(&names, "IMG_0002.JPG")
         #expect(first.0.slot != nil && first.0.slot == first.1.slot && second.slot != first.0.slot)
         // The second photo arrives first, and the RAW does not say what the JPEG did.
-        #expect(names.name(of: second, PhotoDetails(iso: 200)) == "Pears_ISO200_0002.JPG")
-        #expect(names.name(of: first.0, PhotoDetails(iso: 100)) == "Pears_ISO100_0001.JPG" && names.name(of: first.1, PhotoDetails()) == "Pears_ISO100_0001.CR3")
+        #expect(names.name(of: second, NameDetails(iso: 200)) == "Pears_ISO200_0002.JPG")
+        #expect(names.name(of: first.0, NameDetails(iso: 100)) == "Pears_ISO100_0001.JPG" && names.name(of: first.1, NameDetails()) == "Pears_ISO100_0001.CR3")
         #expect(place(&names, "IMG_0002.CR3").fileName == "Pears_ISO200_0002.CR3", "Its name is settled already")
         #expect(names.next == 3)
         // The same name for all.
@@ -110,14 +110,14 @@ struct ShootsTests {
     @Test func showsTheNextName() {
         var names = PhotoNames()
         func next(_ newest: String? = nil) -> String {
-            names.preview(in: shoot("Pears"), day: "", folder: root, source: "R5", newest: newest, details: PhotoDetails(iso: 100))
+            names.preview(in: shoot("Pears"), day: "", folder: root, source: "R5", newest: newest, details: NameDetails(iso: 100))
         }
         #expect(next() == "2026.12.24_Pears_XXXX" && next("IMG_0155.CR3") == "2026.12.24_Pears_0156")
         _ = names.place(for: "IMG_9999.JPG", in: shoot("Pears"), source: "R5")
         #expect(next("IMG_0155.CR3") == "2026.12.24_Pears_0001")
         names.naming.file = NamePattern("{file} {iso} {counter}")
         #expect(next("IMG_0155.CR3") == "IMG_0001 ISO100 0001")
-        #expect(names.preview(in: nil, day: "2026-12-25", folder: root, source: "", newest: nil, details: PhotoDetails()) == "IMG_XXXX 0001")
+        #expect(names.preview(in: nil, day: "2026-12-25", folder: root, source: "", newest: nil, details: NameDetails()) == "IMG_XXXX 0001")
     }
 
     @Test func aRepeatedNumberKeepsThePairTogether() throws {
@@ -220,7 +220,7 @@ struct ShootsTests {
         #expect(shoot("a\nb").folderTitle == "2026.12.24 a-b")
         #expect(shoot(set: "/").setFolder.deletingLastPathComponent().path == shoot().folder.path)
         let long = shoot(String(repeating: "雪", count: 200), set: String(repeating: "é", count: 200))
-        #expect(long.folderTitle.utf8.count < 255 && PhotoNames().preview(in: long, day: "", folder: root, source: "", newest: "IMG_0155.JPG", details: PhotoDetails()).utf8.count < 240)
+        #expect(long.folderTitle.utf8.count < 255 && PhotoNames().preview(in: long, day: "", folder: root, source: "", newest: "IMG_0155.JPG", details: NameDetails()).utf8.count < 240)
     }
 
     @Test func lightroomNotesWaitOnDisk() throws {

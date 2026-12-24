@@ -905,7 +905,7 @@ final class ShootingModel: ObservableObject {
 
     func nextName(in shoot: Shoot?) -> String {
         func amount(_ setting: CameraSetting) -> Double? { value(of: setting)?.amount }
-        let now = PhotoDetails(taken: CameraClock.now, camera: cameraName, iso: amount(.iso).map { Int($0) }, shutter: amount(.shutterSpeed), aperture: amount(.aperture))
+        let now = NameDetails(taken: CameraClock.now, camera: cameraName, iso: amount(.iso).map { Int($0) }, shutter: amount(.shutterSpeed), aperture: amount(.aperture))
         return shoots.nextName(in: shoot, camera: cameraName, newest: importer.newestOnCamera, details: now)
     }
 
@@ -1086,7 +1086,7 @@ final class ShootingModel: ObservableObject {
         let time = Date().formatted(.verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
                                               timeZone: .current, calendar: .current))
         let place = shoots.place(for: "Live \(time).mov", camera: "Live view")
-        let name = place.slot == nil ? place.fileName : shoots.name(of: place, PhotoDetails(taken: Date(), camera: cameraName))
+        let name = place.slot == nil ? place.fileName : shoots.name(of: place, NameDetails(taken: Date(), camera: cameraName))
         recorder.start(in: place.folder, as: name, turnedBy: turn.rawValue)
         stayAwake()
     }
