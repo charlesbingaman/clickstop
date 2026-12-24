@@ -81,12 +81,13 @@ enum PhotoChecker {
     }
 
     /// Where the larger faces look and whether their eyes are shut, for finding a photo by it.
-    static func looks(in picture: Picture) -> [(gaze: PhotoDescription.Gaze, hasClosedEyes: Bool)] {
+    static func looks(in picture: Picture) -> [(gaze: PhotoDescription.Gaze, hasClosedEyes: Bool, isSmiling: Bool?)] {
         heads(VNImageRequestHandler(cvPixelBuffer: picture.buffer)).prefix(24).map { face in
             let turn = (face.yaw?.doubleValue ?? 0) * 180 / .pi, tip = (face.pitch?.doubleValue ?? 0) * 180 / .pi
             // Someone at the edge of a group turns the head by up to 29 degrees and still looks into the camera.
             let gaze: PhotoDescription.Gaze = abs(turn) < 32 && abs(tip) < 25 ? .camera : abs(turn) >= abs(tip) ? (turn < 0 ? .left : .right) : tip > 0 ? .down : .up
-            return (gaze, openness(of: face, in: picture.size).map { $0 < PhotoCheck.shutEyes } ?? false)
+            let known = PhotoCheck.Face(area: Seeing.area(face.boundingBox), eyes: openness(of: face, in: picture.size), sharpness: nil, smile: smile(of: face, in: picture.size))
+            return (gaze, known.hasClosedEyes, known.isSmiling)
         }
     }
 

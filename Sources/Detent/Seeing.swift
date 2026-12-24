@@ -6,6 +6,19 @@ import VideoToolbox
 
 /// What the Mac can make out in a picture with its own Vision framework. Nothing leaves the Mac.
 enum Seeing {
+    /// Has every model look at an empty picture once, so that macOS loads them.
+    static func warmUp() {
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 512, 512, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary, &buffer)
+        guard let buffer else { return }
+        let words = VNRecognizeTextRequest()
+        words.recognitionLevel = .accurate
+        words.usesLanguageCorrection = false
+        // One after the other, so that a slow one does not hold up what is ready.
+        let requests: [VNRequest] = [VNDetectFaceRectanglesRequest(), VNDetectHumanRectanglesRequest(), VNGenerateForegroundInstanceMaskRequest(), words]
+        for request in requests { try? VNImageRequestHandler(cvPixelBuffer: buffer).perform([request]) }
+    }
+
     // MARK: Comparing
 
     /// A small copy in plain amounts of light. Always from the same kind of file, because a camera's JPEG and the

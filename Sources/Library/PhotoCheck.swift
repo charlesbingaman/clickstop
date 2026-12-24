@@ -4,7 +4,7 @@ import Foundation
 public struct PhotoCheck: Codable, Equatable, Sendable {
     public struct Face: Codable, Equatable, Sendable {
         public var area: PhotoFacts.Area
-        /// How far the eyes are open: about 0.3 is open, below 0.15 is shut. Nil if the eyes could not be found.
+        /// How far the eyes are open: about 0.3 is open, below 0.15 is mostly shut. Nil if the eyes could not be found.
         public var eyes: Double?
         /// Nil if there is too little detail to judge.
         public var sharpness: Double?
@@ -19,10 +19,13 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
             (self.area, self.eyes, self.sharpness, self.turn, self.quality, self.smile) = (area, eyes, sharpness, turn, quality, smile)
         }
 
-        public var hasClosedEyes: Bool { eyes.map { $0 < PhotoCheck.shutEyes } ?? false }
+        public var hasClosedEyes: Bool { eyes.map { $0 < PhotoCheck.shutEyes(smile: smile) } ?? false }
+        /// Nil if the mouth could not be found.
+        public var isSmiling: Bool? { smile.map { $0 > 0.9 } }
     }
 
-    public static let shutEyes = 0.15
+    /// Below this the eyes count as shut. Laughing narrows them, down to 0.127 on eyes that are open.
+    static func shutEyes(smile: Double?) -> Double { smile.map { $0 > 1.05 } ?? false ? 0.11 : 0.145 }
 
     /// Main people first.
     public var faces: [Face]

@@ -74,9 +74,10 @@ final class OnSet: ObservableObject {
     private var watch = SetWatch()
     /// What the watch has been following.
     private var watched: URL?
-    private var waiting: CullItem?
-    private var looking: Task<Void, Never>?
+    private var waiting: CullItem?, unsearched: CullItem?
+    private var looking: Task<Void, Never>?, searching: Task<Void, Never>?
     private var links: Set<AnyCancellable> = []
+    private var isWarm = false
     private let speaker = AVSpeechSynthesizer()
     /// The words that were said last, so that nothing is said twice in a row.
     private var spoken = ""
@@ -93,6 +94,7 @@ final class OnSet: ObservableObject {
         links = []
         guard let desk else { return }
         desk.looksForFaces = choices.followsGroups
+        warmUp()
         // The faces of a photo are known a moment after it has arrived.
         desk.$checks.dropFirst().debounce(for: .milliseconds(60), scheduler: RunLoop.main).sink { [weak self] _ in self?.updateGroup() }.store(in: &links)
         desk.$current.map { $0?.id }.removeDuplicates().sink { [weak self] photo in self?.moved(to: photo) }.store(in: &links)
@@ -110,7 +112,15 @@ final class OnSet: ObservableObject {
         if !choices.findsFlaws { notes.removeAll { $0.kind == .flaws } }
         if choices.followsGroups { updateGroup() } else { notes.removeAll { $0.kind == .group } }
         let isNew = choices.watchesSet != old.watchesSet || choices.watching != old.watching || choices.care != old.care || choices.findsFlaws != old.findsFlaws
+        warmUp()
         if isNew, choices.watchesSet || choices.findsFlaws, let newest = desk?.items.first { look(at: newest, isNews: false) }
+    }
+
+    /// The first time after an update, macOS takes half a minute to get its models ready. That is better over before the first photo.
+    private func warmUp() {
+        guard !isWarm, choices.isOn else { return }
+        isWarm = true
+        Task.detached(priority: .utility) { Seeing.warmUp() }
     }
 
     // MARK: The reference
@@ -156,23 +166,37 @@ final class OnSet: ObservableObject {
         if choices.watchesSet || choices.findsFlaws { look(at: item, isNews: true) }
     }
 
-    /// In a burst only the newest matters. The others are skipped until there is time again.
+    /// In a burst only the newest matters. The others are skipped until there is time again. The set and the flaws do not
+    /// wait for each other, as the flaws take longer.
     private func look(at item: CullItem, isNews: Bool) {
-        waiting = item
-        guard looking == nil else { return }
-        looking = Task {
-            isLooking = true
-            while let next = waiting {
-                waiting = nil
-                if choices.watchesSet { await compare(next, isNews: isNews) }
-                if choices.findsFlaws, let loader = desk?.loader {
-                    let found = await flaws.look(at: next, loader)
-                    if waiting == nil, choices.findsFlaws { put(flawNote(found, next.id), .flaws) }
+        if choices.watchesSet {
+            waiting = item
+            if looking == nil {
+                looking = Task {
+                    while let next = waiting {
+                        waiting = nil
+                        await compare(next, isNews: isNews)
+                    }
+                    looking = nil
+                    isLooking = searching != nil
                 }
             }
-            isLooking = false
-            looking = nil
         }
+        if choices.findsFlaws {
+            unsearched = item
+            if searching == nil {
+                searching = Task {
+                    while let next = unsearched, let loader = desk?.loader {
+                        unsearched = nil
+                        let found = await flaws.look(at: next, loader)
+                        if unsearched == nil, choices.findsFlaws { put(flawNote(found, next.id), .flaws) }
+                    }
+                    searching = nil
+                    isLooking = looking != nil
+                }
+            }
+        }
+        isLooking = looking != nil || searching != nil
     }
 
     private func compare(_ item: CullItem, isNews: Bool) async {

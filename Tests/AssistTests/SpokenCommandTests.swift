@@ -14,6 +14,7 @@ import Testing
         "a third of a stop brighter": (nil, 0.333), "two thirds of a stop down": (nil, -0.667), "half a stop up": (nil, 0.5), "1/3 stop up": (nil, 0.333),
         "one and a half stops down": (nil, -1.5), "one and a third stops up": (nil, 1.333), "aperture one stop down": (.aperture, -1), "one stop faster": (.shutterSpeed, -1),
         "ISO two stops up": (.iso, 2), "open up one stop": (.aperture, 1), "stop down half a stop": (.aperture, -0.5), "stop down": (.aperture, -1),
+        "a 3rd of a stop up": (nil, 0.333), "A 3rd of a stock up.": (nil, 0.333), "2 3rds of a stop down": (nil, -0.667),
     ]
 
     @Test(arguments: stops.keys.sorted()) func understandsStops(_ text: String) {
@@ -28,7 +29,7 @@ import Testing
     /// What is said, the dial, and what would be typed into it.
     private static let values: [String: (CameraSetting, String)] = [
         "f 5.6": (.aperture, "5.6"), "F8": (.aperture, "8"), "f/2.8": (.aperture, "2.8"), "aperture five point six": (.aperture, "5.6"), "f eleven": (.aperture, "11"), "f-stop eight": (.aperture, "8"),
-        "ISO 400": (.iso, "400"), "ISO four hundred": (.iso, "400"), "ISO sixteen hundred": (.iso, "1600"), "iso 1,600": (.iso, "1600"), "ISO to one hundred": (.iso, "100"),
+        "F H.": (.aperture, "8"), "ISO 400": (.iso, "400"), "ISO four hundred": (.iso, "400"), "ISO sixteen hundred": (.iso, "1600"), "iso 1,600": (.iso, "1600"), "ISO to one hundred": (.iso, "100"),
         "ISO two thousand five hundred": (.iso, "2500"), "ISO auto": (.iso, "Auto"), "shutter 1/250": (.shutterSpeed, "1/250"), "shutter one two-fiftieth": (.shutterSpeed, "1/250"),
         "one sixtieth": (.shutterSpeed, "1/60"), "1/200th of a second": (.shutterSpeed, "1/200"), "1 125th": (.shutterSpeed, "1/125"), "shutter speed one twenty-five": (.shutterSpeed, "125"),
         "one over two hundred": (.shutterSpeed, "1/200"), "shutter two seconds": (.shutterSpeed, "2s"), "5600 kelvin": (.kelvin, "5600"), "fifty-six hundred kelvin": (.kelvin, "5600"),
@@ -49,6 +50,15 @@ import Testing
         #expect(SpokenCommand.read("use this as the reference") == [.makeReference])
         #expect(SpokenCommand.read("Undo that") == [.undo])
         #expect(SpokenCommand.read("stop listening") == [.stopListening])
+    }
+
+    @Test func namesASetWithoutCalled() {
+        #expect(SpokenCommand.read("Next set, lipstick.", isAddressed: true) == [.nextSet("Lipstick")])
+        #expect(SpokenCommand.read("new set blue cups", isAddressed: true) == [.nextSet("Blue cups")])
+        #expect(SpokenCommand.read("Next set, 2 stops down. Mark the one.", isAddressed: true) == [.nextSet(nil), .stops(nil, -2), .act(.flag(.pick))])
+        #expect(SpokenCommand.read("next set please", isAddressed: true) == [.nextSet(nil)])
+        for text in ["next set mark", "next set two stops", "next set is where the lamp goes over there", "next set everyone"] { #expect(SpokenCommand.read(text, isAddressed: true) == nil, "\(text)") }
+        #expect(SpokenCommand.read("Next set, lipstick.") == nil)
     }
 
     @Test func everyExampleWorks() {

@@ -35,7 +35,7 @@ public enum SpokenCommand: Equatable, Sendable {
         let table: [(SpokenCommand, [String])] = [
             (.shoot, ["shoot", "take a photo", "take the photo", "take a picture", "take the picture", "take one", "take another", "take another one", "one more", "fire", "capture"]),
             (.focus, ["focus", "autofocus", "auto focus", "focus again", "refocus"]),
-            (.act(.flag(.pick)), ["pick", "pick it", "pick that", "pick this", "pick that one", "pick this one", "mark it", "mark that", "mark this", "mark that one", "mark this one",
+            (.act(.flag(.pick)), ["pick", "pick it", "pick that", "pick this", "pick that one", "pick this one", "mark it", "mark that", "mark this", "mark that one", "mark this one", "mark the one",
                                   "keep it", "keep that", "keep that one", "keep this one", "flag it", "flag that one", "that's the one", "love it"]),
             (.act(.flag(.reject)), ["reject", "reject it", "reject that", "reject this", "reject that one", "reject this one", "not that one", "not this one"]),
             (.act(.flag(nil)), ["unflag", "no flag", "remove the flag", "unmark", "unmark it", "unmark that one"]),
@@ -85,14 +85,27 @@ public enum SpokenCommand: Equatable, Sendable {
     ]
 
     /// What the words mean, or nil if any part of them is something else: half understood is not understood.
-    public static func read(_ text: String) -> [SpokenCommand]? {
+    /// - Parameter isAddressed: whether it was surely meant for the app. Then "next set, lipstick" names the set, too.
+    public static func read(_ text: String, isAddressed: Bool = false) -> [SpokenCommand]? {
         let words = words(in: text)
         // Nobody gives a camera twenty orders in a breath.
         guard !words.isEmpty, words.count <= 24 else { return nil }
         var dead: Set<Int> = []
-        guard let commands = read(words[...], &dead), !commands.isEmpty else { return nil }
-        return commands
+        if let commands = read(words[...], &dead), !commands.isEmpty { return commands }
+        guard isAddressed, let start = newSet.first(where: words.starts(with:)) else { return nil }
+        let name = words.dropFirst(start.count).drop { fillers.contains($0) }
+        // A long rest is a sentence that was misheard, and no name.
+        return (1...3).contains(name.count) && !name.contains(where: orders.contains) ? [.nextSet(named(name))] : nil
     }
+
+    private static func named(_ words: ArraySlice<String>) -> String {
+        let name = words.joined(separator: " ")
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+
+    private static let newSet = [["start", "a", "new", "set"], ["start", "new", "set"], ["next", "set"], ["new", "set"], ["next", "look"], ["new", "look"]]
+    /// Words that belong to other commands. With them, it was more likely a command that was misheard than a name.
+    private static let orders: Set<String> = Set(phrases.flatMap(\.words)).union(["stop", "stops", "stars", "star", "iso", "aperture", "shutter", "kelvin", "guys", "everyone", "everybody"]).subtracting(PhotoMarks.Color.allCases.map(\.rawValue))
 
     /// What was said after the name. Nil if the name was not said; empty if nothing came after it yet.
     public static func order(in text: String, after name: String) -> String? {
@@ -129,11 +142,8 @@ public enum SpokenCommand: Equatable, Sendable {
     /// "next set", "new set called blue cups": a name goes on to the end.
     private static func set(_ words: ArraySlice<String>) -> [(SpokenCommand, Int)]? {
         let words = Array(words)
-        guard let start = [["start", "a", "new", "set"], ["start", "new", "set"], ["next", "set"], ["new", "set"], ["next", "look"], ["new", "look"]].first(where: words.starts(with:)) else { return nil }
-        if words.count > start.count + 1, ["called", "named"].contains(words[start.count]) {
-            let name = words[(start.count + 1)...].joined(separator: " ")
-            return [(.nextSet(name.prefix(1).uppercased() + name.dropFirst()), words.count)]
-        }
+        guard let start = newSet.first(where: words.starts(with:)) else { return nil }
+        if words.count > start.count + 1, ["called", "named"].contains(words[start.count]) { return [(.nextSet(named(words[(start.count + 1)...])), words.count)] }
         return [(.nextSet(nil), start.count)]
     }
 
@@ -175,6 +185,8 @@ public enum SpokenCommand: Equatable, Sendable {
             isMinus = rest.first == "minus"
             rest = rest.dropFirst()
         }
+        // "f eight" is often written as "F H".
+        if setting == .aperture, rest.first == "h" { rest = (["8"] + rest.dropFirst())[...] }
         guard var number = SpokenNumber(rest) else { return nil }
         rest = rest.dropFirst(number.words)
         if rest.first == "kelvin" || rest.first == "k", setting == nil || setting == .kelvin { return (.change(.kelvin, text(number, .kelvin)), words.count - rest.count + 1) }
@@ -190,7 +202,16 @@ public enum SpokenCommand: Equatable, Sendable {
 
     /// "two stops", "a third of a stop", "one and a half stops", "half a stop"
     private static func stops(_ all: ArraySlice<String>) -> (Double, Int)? {
-        let words = heard(all)
+        var words = heard(all)
+        // The Mac writes "a 3rd of a stop", and some voices say "stock".
+        for (place, word) in zip(words.indices, words) {
+            switch word {
+            case "3rd": words[place] = "third"
+            case "stock": words[place] = "stop"
+            case "stocks": words[place] = "stops"
+            default: break
+            }
+        }
         var rest = words, amount = 0.0
         if rest.starts(with: ["a", "stop"]) { return (1, 2) }
         if let number = SpokenNumber(rest) {

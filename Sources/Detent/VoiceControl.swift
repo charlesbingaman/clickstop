@@ -40,7 +40,7 @@ final class VoiceControl: ObservableObject {
     /// How much of the sentence that is being said was carried out already.
     private var used = 0
     private var sentence = ""
-    /// Someone said only the name and may go on after a breath.
+    /// Until then the name is not needed: someone said only the name, or goes on after a command.
     private var awakeUntil = ContinuousClock.now
 
     init() {
@@ -85,24 +85,22 @@ final class VoiceControl: ObservableObject {
 
     // MARK: Understanding
 
-    /// The text grows while someone speaks, and is corrected on the way. A short pause ends a command.
+    /// The text grows while someone speaks, and is corrected on the way. Acting on it early once made a set called "Li",
+    /// on the way to "lipstick". So a command counts once the Mac says that the sentence is over, about a second after it.
     func hear(_ text: String, _ isFinal: Bool) {
         // The Mac's own voice is not a command.
         guard model?.onSet.isSpeaking != true else { return }
         sentence = text
-        let fresh = fresh
-        let order = order(in: fresh)
-        let shown = order ?? ""
+        let order = order(in: fresh), shown = order ?? ""
         if hearing != shown { hearing = shown }
         pausing?.cancel()
         if isFinal {
             obey(order)
             (sentence, used) = ("", 0)
         } else if let order, !order.isEmpty {
-            // Quick where the words make sense already, and patient where more may come: a name for the set, or the rest of a command.
-            let commands = SpokenCommand.read(order), wait = commands == nil ? 1600 : commands?.last == .nextSet(nil) ? 1100 : 600
+            // In a noisy room the end may not be noticed. While someone speaks, new words come at least once a second.
             pausing = Task {
-                try? await Task.sleep(for: .milliseconds(wait))
+                try? await Task.sleep(for: .milliseconds(2500))
                 if !Task.isCancelled { obey(order) }
             }
         }
@@ -124,15 +122,16 @@ final class VoiceControl: ObservableObject {
         guard let order, !order.isEmpty else { return }
         used = sentence.split(whereSeparator: \.isWhitespace).count
         hearing = ""
-        guard let commands = SpokenCommand.read(order) else {
+        guard let commands = SpokenCommand.read(order, isAddressed: choices.needsName) else {
             // Without the name, everything that is no command is just talk.
-            if choices.needsName {
+            if choices.needsName, SpokenCommand.order(in: sentence, after: choices.ownName) != nil {
                 // "The camera is over there" was meant for someone else, so a long sentence is no reason for a sound.
                 reply("\u{201C}\(order)\u{201D} is not a command", isDone: false, isHeard: order.split(separator: " ").count <= 4)
             }
             return
         }
-        awakeUntil = .now
+        // "Two stops down." And after a breath: "Mark that one."
+        awakeUntil = .now + .seconds(4)
         var done: [String] = []
         for command in commands {
             switch model?.obey(command, choices) {

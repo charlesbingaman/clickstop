@@ -29,7 +29,7 @@ enum PhotoTeller {
         #if compiler(>=6.4)
         if #available(macOS 27, *) {
             guard SystemLanguageModel.default.isAvailable else { throw Fault.notReady }
-            description = try await tell(picture, hasFaces: !faces.isEmpty)
+            description = try await tell(picture, hasFaces: !faces.isEmpty, isSmiling: faces.first?.isSmiling)
         }
         #endif
         var words = description ?? PhotoDescription(caption: "", keywords: kinds(in: picture))
@@ -54,7 +54,7 @@ enum PhotoTeller {
 
     /// Nil if the model does not want to describe this photo. Then the keywords of Vision have to do.
     @available(macOS 27, *)
-    private static func tell(_ picture: Picture, hasFaces: Bool) async throws -> PhotoDescription? {
+    private static func tell(_ picture: Picture, hasFaces: Bool, isSmiling: Bool?) async throws -> PhotoDescription? {
         let session = LanguageModelSession(instructions: task)
         do {
             let answer = try await session.respond(schema: form(hasFaces: hasFaces), options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 400)) {
@@ -64,7 +64,9 @@ enum PhotoTeller {
             func list(_ name: String) -> [String] { (try? answer.value([String].self, forProperty: name)) ?? [] }
             func text(_ name: String) -> String { (try? answer.value(String.self, forProperty: name)) ?? "" }
             let details = list("clothing") + [text("setting")] + (hasFaces ? [text("expression")] : []) + list("colors")
-            return PhotoDescription(caption: PhotoDescription.withoutGuesses(text("caption")), keywords: list("keywords").map(PhotoDescription.withoutGuesses), details: details)
+            // The model says "smiling" for nearly every face. The width of the mouth knows better.
+            func isTrue(_ word: String) -> Bool { isSmiling != false || !["smil", "laugh", "grin", "happy"].contains(where: word.lowercased().contains) }
+            return PhotoDescription(caption: PhotoDescription.withoutGuesses(text("caption")), keywords: list("keywords").filter(isTrue).map(PhotoDescription.withoutGuesses), details: details.filter(isTrue))
         } catch let error as LanguageModelError {
             switch error {
             case .guardrailViolation, .refusal, .unsupportedLanguageOrLocale: return nil
