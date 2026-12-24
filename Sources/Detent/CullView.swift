@@ -183,7 +183,7 @@ final class CullKeys {
         case 119: desk.showEnd(isLast: true) // end
         case 49: if !event.isARepeat { desk.toggleZoom() } // space
         case 53: // escape
-            if !desk.stepBack() { library.stopCulling() }
+            if settings.isPlacingPoint { settings.isPlacingPoint = false } else if !desk.stepBack() { library.stopCulling() }
         case 51, 117: return false
         default:
             if zones.pressSwitch(event, desk, settings.choices, .culling) { return true }

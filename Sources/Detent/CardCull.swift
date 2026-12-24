@@ -226,7 +226,7 @@ final class CardCullKeys {
         case 126: desk.nextGroup(-1) // up
         case 125: desk.nextGroup(1) // down
         case 49: if !event.isARepeat { desk.toggleZoom() } // space
-        case 53: if !desk.stepBack() { close() } // escape
+        case 53: if settings.isPlacingPoint { settings.isPlacingPoint = false } else if !desk.stepBack() { close() } // escape
         default:
             if zones.pressSwitch(event, desk, settings.choices, .culling) || CullKeys.judge(event, desk) { return true }
             if CullKeys.assist(event, desk, settings, .culling) { return true }

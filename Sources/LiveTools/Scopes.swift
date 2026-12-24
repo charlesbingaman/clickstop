@@ -33,6 +33,23 @@ public enum MeterArea: String, Codable, CaseIterable, Sendable {
         return CGRect(x: focus.midX - width / 2, y: focus.midY - height / 2, width: width, height: height)
             .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     }
+
+    /// The part to measure, as fractions of the picture on screen. Nil for all of it, also where there is no crop or focus point.
+    /// - Parameter size: the shape of the picture on screen.
+    public func part(of size: CGSize, crop: FrameRatio?, focus: [CGRect]) -> CGRect? {
+        switch self {
+        case .whole: return nil
+        case .center: return Self.middle
+        case .crop:
+            guard let crop, crop.value != nil, size.width > 0, size.height > 0 else { return nil }
+            let inside = crop.frame(in: size)
+            return CGRect(x: inside.minX / size.width, y: inside.minY / size.height, width: inside.width / size.width, height: inside.height / size.height)
+        case .focus:
+            // A face that is followed can come with several frames.
+            guard let first = focus.first else { return nil }
+            return Self.around(focus.dropFirst().reduce(first) { $0.union($1) })
+        }
+    }
 }
 
 /// A place on the picture whose light and color are always read.
@@ -107,11 +124,15 @@ public struct ScopeChoices: Codable, Equatable, Sendable {
 
     public var canAddPoint: Bool { points.count < MeterPoint.most }
 
-    /// Takes the first free letter. Does nothing once all are placed.
-    public mutating func addPoint(at place: CGPoint) {
-        guard let id = (0..<MeterPoint.most).first(where: { id in !points.contains { $0.id == id } }) else { return }
+    /// The levels to mark on the picture. Only the zones have them.
+    public var markedLevels: ClosedRange<Int>? { kind == .zones ? zone.map(PhotoTones.levels) : nil }
+
+    /// Takes the first free letter, and returns nil once all are placed.
+    @discardableResult public mutating func addPoint(at place: CGPoint) -> Int? {
+        guard let id = (0..<MeterPoint.most).first(where: { id in !points.contains { $0.id == id } }) else { return nil }
         points.append(MeterPoint(id: id, x: Self.inside(place.x), y: Self.inside(place.y)))
         points.sort { $0.id < $1.id }
+        return id
     }
 
     public mutating func movePoint(_ id: Int, to place: CGPoint) {
@@ -134,6 +155,12 @@ public enum Light {
     static func linear(_ level: Double) -> Double {
         let part = min(max(level / 255, 0), 1)
         return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
+    }
+
+    /// The level between 0 and 255 that lies so many stops from middle gray.
+    public static func level(at stops: Double) -> Double {
+        let part = min(0.18 * pow(2, stops), 1)
+        return 255 * (part <= 0.0031308 ? part * 12.92 : 1.055 * pow(part, 1 / 2.4) - 0.055)
     }
 
     /// "+1.3", "−0.7" or "0".
@@ -210,6 +237,8 @@ public struct ScopeImage: Equatable, Sendable {
 
 /// Everything that was measured in one picture.
 public struct ScopeReading: Sendable {
+    /// What was asked for. By the time it is drawn, someone may want something else.
+    public let wish: ScopeWish
     public let tones: PhotoTones
     public let grays: GrayLean
     /// For the kinds that are not drawn from the tones alone.
@@ -218,6 +247,7 @@ public struct ScopeReading: Sendable {
     public let patches: [Patch]
 
     public init(of pixels: PhotoPixels, _ wish: ScopeWish) {
+        self.wish = wish
         let area = wish.area.map { pixels.part(wish.turn.sent($0)) } ?? pixels
         tones = PhotoTones(of: area)
         let (grays, image) = Self.walk(area, wish)
@@ -232,7 +262,9 @@ public struct ScopeReading: Sendable {
 
     /// More would not change the drawing.
     private static let samples = 1_500_000
-    static let levels = 256, columns = 256, paradeColumns = 96, paradeGap = 6
+    static let levels = 256, columns = 256
+    /// How wide each color is in the drawing, and what is between them.
+    public static let paradeColumns = 96, paradeGap = 6
 
     private static func walk(_ pixels: PhotoPixels, _ wish: ScopeWish) -> (GrayLean, ScopeImage?) {
         let step = max(1, Int((Double(pixels.width * pixels.height) / Double(samples)).squareRoot()))
@@ -432,6 +464,12 @@ public enum VectorMarks {
         return all.map { name, r, g, b in
             Target(name: name, color: (r, g, b), place: place(Patch(r * 191, g * 191, b * 191), zoom: zoom))
         }
+    }
+
+    /// The direction and the strength of the color at a place, in degrees and as a part of the strongest that video allows.
+    public static func color(at place: CGPoint, zoom: Int) -> (degrees: Int, strength: Double) {
+        let turn = atan2(place.y, place.x) * 180 / .pi
+        return (Int((turn < 0 ? turn + 360 : turn).rounded()) % 360, (place.x * place.x + place.y * place.y).squareRoot() / Double(zoom) / Chroma.scale)
     }
 
     /// Skin of every tone lies close to this direction, because the blood below it has the same color. Counted from the right, against the clock.

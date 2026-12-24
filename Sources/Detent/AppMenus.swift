@@ -127,6 +127,7 @@ struct AppMenus: Commands {
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
         Button(turnsPhoto ? "Turn Photo Left" : "Turn Live View Left", systemImage: "rotate.left") { turn(by: -90) }.keyboardShortcut("l").disabled(!canTurn)
         Button(turnsPhoto ? "Turn Photo Right" : "Turn Live View Right", systemImage: "rotate.right") { turn(by: 90) }.keyboardShortcut("r").disabled(!canTurn)
+        Menu("Histogram View", systemImage: "chart.bar.fill") { ScopeItems(settings: settings, isAll: true) }
         Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: shown.current != nil) }
         Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
@@ -424,6 +425,7 @@ struct ShortcutList: View {
                 row("All assistants", "T")
                 row("Zoom in to check focus", "Z")
                 ForEach(settings.exposureTools + settings.framingTools) { row($0.name, $0.key) }
+                row("Next histogram view", "Shift", "H")
                 row("Turn left or right", "⌘L", "⌘R")
                 row("Your own lines", "L")
                 row("Focus controls", "K")
@@ -455,6 +457,7 @@ struct ShortcutList: View {
     /// The same beside the live view and in the library.
     @ViewBuilder private var assistantRows: some View {
         row("Histogram, and the color under the pointer", "H")
+        row("Next view: waveform, parade, vectorscope, zones", "Shift", "H")
         row("Blown highlights in red", "E")
         row("Blocked shadows in blue", "J")
         row("Focus points", "Y")

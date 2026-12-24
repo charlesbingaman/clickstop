@@ -69,7 +69,7 @@ import UniformTypeIdentifiers
         let file = try photo()
         defer { try? FileManager.default.removeItem(at: file) }
         let picture = try #require(PhotoDecoder.surface(of: file, isPreview: false))
-        let tones = try #require(picture.tones())
+        let tones = try #require(picture.read(ScopeWish())).tones
         // Two squares of a quarter of the height. The edges of a JPEG are not quite sharp.
         let part = 320.0 * 320 / (1920 * 1280)
         #expect(abs(tones.blown(at: ToneLimits()) - part) < 0.002 && abs(tones.blocked(at: ToneLimits()) - part) < 0.002)
@@ -86,10 +86,10 @@ import UniformTypeIdentifiers
         let picture = PhotoDecoder.surface(of: file, isPreview: false), meter = PhotoMeter(), other = URL(fileURLWithPath: "/other")
         await meter.follow(PhotoMeter.Wish(photo: file, picture: picture))
         #expect(meter.tones == nil && meter.paint == nil)
-        await meter.follow(PhotoMeter.Wish(photo: file, picture: picture, hasTones: true, paint: PhotoMeter.Paint()))
+        await meter.follow(PhotoMeter.Wish(photo: file, picture: picture, scope: ScopeWish(), paint: PhotoMeter.Paint()))
         #expect(meter.tones != nil && meter.paint?.photo == file)
         // The next photo is not open yet. The histogram waits, but nothing may be painted.
-        await meter.follow(PhotoMeter.Wish(photo: other, picture: nil, hasTones: true, paint: PhotoMeter.Paint()))
+        await meter.follow(PhotoMeter.Wish(photo: other, picture: nil, scope: ScopeWish(), paint: PhotoMeter.Paint()))
         #expect(meter.tones != nil && meter.paint == nil)
         await meter.follow(PhotoMeter.Wish())
         #expect(meter.tones == nil)

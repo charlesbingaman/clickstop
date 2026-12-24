@@ -15,7 +15,10 @@ struct ScreenChoices: Codable, Equatable {
     /// Whether the picture overlay is on. The name is from when it could only be the last photo.
     var showsLastPhoto = false
     var picture = PictureOverlay()
-    var histogramHasColors = false
+    /// How the histogram is drawn and what it measures, for the live view and for photos.
+    var scopes = ScopeChoices()
+    /// Over the live view it is small until someone wants all the numbers.
+    var showsScopeDetails = false
     /// The exposure in words over the live view, for a screen that is seen from across the room.
     var showsExposure = false
     var histogramCorner = Corner.bottomLeft
@@ -85,7 +88,8 @@ struct ScreenChoices: Codable, Equatable {
         if overlays.isEmpty { readOldOverlays(from: decoder) } else { overlaySets = overlays }
         overlayIndex = min(max(read(.overlayIndex, 0), 0), overlaySets.count - 1)
         picture = read(.picture, picture)
-        histogramHasColors = read(.histogramHasColors, histogramHasColors)
+        scopes = read(.scopes, scopes)
+        showsScopeDetails = read(.showsScopeDetails, showsScopeDetails)
         showsExposure = read(.showsExposure, showsExposure)
         histogramCorner = read(.histogramCorner, histogramCorner)
         showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
@@ -129,6 +133,10 @@ final class ScreenSettings: ObservableObject {
     /// The marking button that is being set up on a photo.
     @Published var editedMarkSet: Int?
     @Published var selectedLine: UUID?
+    /// Whether the next click on the picture places a measuring point.
+    @Published var isPlacingPoint = false
+    /// Where the histogram is over the live view, because scrolling there is for it.
+    let scopePlace = PlaceFinder.Place()
     let night = NightMode()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()

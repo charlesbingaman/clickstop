@@ -368,7 +368,7 @@ struct ShootingView: View {
 
     private func fadesPicture(at place: CGPoint) -> Bool {
         settings.choices.showsLastPhoto && !settings.isEditingLines && !focus.isOpen && !model.isZoomed && desk.current == nil
-            && !shoots.isChoosing && viewerFrame.contains(place)
+            && !shoots.isChoosing && viewerFrame.contains(place) && !(settings.choices.showsHistogram && settings.scopePlace.frame.contains(place))
     }
 
     private func movesLens(at place: CGPoint) -> Bool {
@@ -451,6 +451,7 @@ struct ShootingView: View {
         case 53: // escape
             if series.isRunning { series.stop(); return true }
             if openTile != nil { openTile = nil; return true }
+            if settings.isPlacingPoint { settings.isPlacingPoint = false; return true }
             if model.neutral.isPicking { model.neutral.isPicking = false; return true }
             if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen {
                 (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen) = (false, false, false, false)
@@ -479,6 +480,8 @@ struct ShootingView: View {
         } else if desk.current != nil, key == "L" || tools.contains(where: { $0.key == key }) {
             // They would change the live view behind the photo, where no one sees it.
             return false
+        } else if key == "H", event.modifierFlags.contains(.shift) {
+            if !event.isARepeat { settings.nextScope(isPhoto: false) }
         } else if key == "L" {
             if settings.isEditingLines { settings.stopEditingLines() } else { showsTools = false; settings.editLines() }
         } else if key == "K" {

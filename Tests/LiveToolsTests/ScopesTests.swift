@@ -240,3 +240,33 @@ import Testing
         #expect(ScopeKind.zones.next() == .histogram && ScopeKind.histogram.next(-1) == .zones && ScopeKind.waveform.next() == .parade)
     }
 }
+
+@Suite struct MeterAreaTests {
+    @Test func goesFromStopsToLevelsAndBack() {
+        for stops in [-4.0, -2, 0, 1, 2] { #expect(abs(Light.stops(Light.level(at: stops)) - stops) < 0.0001) }
+        #expect(Light.level(at: 9) == 255)
+        // Pure blue at full strength is above and to the right of nothing else.
+        let blue = VectorMarks.color(at: VectorMarks.place(Patch(0, 0, 255), zoom: 2), zoom: 2)
+        #expect((340...359).contains(blue.degrees) && abs(blue.strength - 1) < 0.02, "\(blue)")
+    }
+
+    @Test func findsThePartToMeasure() {
+        let size = CGSize(width: 900, height: 600), face = CGRect(x: 0.4, y: 0.3, width: 0.1, height: 0.1)
+        #expect(MeterArea.whole.part(of: size, crop: FrameRatio(1, 1), focus: [face]) == nil)
+        #expect(MeterArea.center.part(of: size, crop: nil, focus: []) == MeterArea.middle)
+        let square = MeterArea.crop.part(of: size, crop: FrameRatio(1, 1), focus: [])
+        #expect(square.map { abs($0.minX - 1.0 / 6) < 0.0001 && abs($0.width - 2.0 / 3) < 0.0001 && $0.minY == 0 && $0.height == 1 } == true)
+        // Without a crop or a focus point, all of it.
+        #expect(MeterArea.crop.part(of: size, crop: nil, focus: []) == nil && MeterArea.focus.part(of: size, crop: nil, focus: []) == nil)
+        let both = MeterArea.focus.part(of: size, crop: nil, focus: [face, CGRect(x: 0.55, y: 0.35, width: 0.1, height: 0.1)])
+        #expect(both.map { $0.minX < 0.4 && $0.maxX > 0.65 && $0.minY < 0.3 && $0.maxY > 0.45 } == true, "\(String(describing: both))")
+    }
+
+    @Test func marksAZoneOnlyWhileZonesShow() {
+        var choices = ScopeChoices()
+        choices.zone = 5
+        #expect(choices.markedLevels == nil)
+        choices.kind = .zones
+        #expect(choices.markedLevels == PhotoTones.levels(of: 5))
+    }
+}

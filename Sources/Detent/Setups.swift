@@ -80,7 +80,8 @@ extension ScreenSettings {
             if setup.parts.contains(.overlays) {
                 now.tools = saved.tools
                 now.showsHistogram = saved.showsHistogram
-                now.histogramHasColors = saved.histogramHasColors
+                now.scopes = saved.scopes
+                now.showsScopeDetails = saved.showsScopeDetails
                 now.histogramCorner = saved.histogramCorner
                 now.showsGuides = saved.showsGuides
                 now.showsLastPhoto = saved.showsLastPhoto
