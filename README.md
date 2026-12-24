@@ -139,6 +139,11 @@ and those of the Mac if you ask for them. Captions need macOS 27 with Apple Inte
 blurred, a color, or a picture. It is meant for agreeing on a direction, and is saved under "Client Previews"
 in the shoot.
 
+**The same buttons on every large picture**: the live view, a photo beside it, and each photo while you cull. Zoom,
+histogram, grid lines and info come first and all assistants last, always at the top right and in this order, and a photo
+stands beside them, not below them. Info over the live view (Shift-I) is what the camera is set to, with the exposure in large
+type, the battery, the room on the card and the name of the next photo.
+
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
 the live view. H shows the histogram (see below), and the color under the pointer in RGB, HSB
 and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
@@ -206,7 +211,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
   the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
 - **Night Mode** (Option-Cmd-N) darkens and reddens the display, for work in the dark. The Mac's own colors come back
   when Clickstop quits.
-- **Grid lines** (G): the button at the top right turns them on, and the arrow below it changes the design: thirds,
+- **Grid lines** (G): the third button at the top right turns them on, and the arrow below it changes the design: thirds,
   golden ratio, spirals, diagonals, grids, safe areas, frames, or your own lines at any angle. Colors, thickness and
   opacity are yours, sets can be saved, and crops of any shape, a layout or an earlier photo can lie over the live
   view too (Option-Cmd-I).
@@ -416,7 +421,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Draw on the photo | D |
 | Show or hide drawings | ⇧D |
 | Close-ups of faces | F |
-| Photo info, as the camera wrote it | I |
+| Info: what the camera is set to, or wrote into the photo | I, ⇧I in the live view |
 | Back to all photos | G |
 | Make a client preview | ⌥⌘P |
 | Choose a photo in the library, or several with Shift | ←, →, ↑, ↓, Home, End (always) |

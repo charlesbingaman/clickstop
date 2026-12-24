@@ -72,6 +72,10 @@ struct AppActions {
             if isGrid { return when(!importer.isOpen && !library.selection.isEmpty) { library.turn(by: degrees) } }
             return when(!importer.isOpen) { isLarge ? shown.turn(by: degrees) : settings.turnLiveView(by: degrees, on: model) }
         case .autoRotate: return { settings.toggleAutoRotation(of: model) }
+        // Where the bar beside the picture is, which it opens from.
+        case .assistants:
+            let isLive = model.isConnected && !library.isOpen && !settings.isEditingLines
+            return when(importer.isOpen ? importer.cull.isOpen : isLarge || isLive) { settings.showsAssistants.toggle() }
         case .histogram: return assist(\.showsHistogram)
         case .nextScope: return when(!isGrid) { settings.nextScope(isPhoto: isLarge) }
         case .highlights: return assist(\.tools.highlights)
@@ -104,7 +108,7 @@ struct AppActions {
         case .openLarge: return when(isGrid && library.count > 0) { library.cull() }
         case .backToLibrary: return when(library.isOpen && !isGrid, library.stopCulling)
         case .closeUps: return when(library.isCulling || importer.cull.isOpen) { settings.choices.cull.showsCloseUps.toggle() }
-        case .photoInfo: return isLarge ? { shown.perform(command, settings) } : when(isGrid) { Self.flipDefault("showsPhotoInfo", usual: false) }
+        case .photoInfo: return isGrid ? { Self.flipDefault("showsPhotoInfo", usual: false) } : assist(\.showsExposure)
         case .showDrawings: return { Pen.toggleShown(shown) }
         case .layOver: return when(!library.isOpen && isLarge, layOver)
         case .sendToLightroom: return when(hasPhoto) { isGrid ? library.run(.lightroom) : shown.run(.lightroom) }

@@ -142,14 +142,26 @@ private struct NotesList: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(name).font(Theme.text(12, .semibold)).accessibilityAddTraits(.isHeader)
             ForEach(lines.filter { $0.1 != nil }, id: \.0) { line in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(line.0).foregroundStyle(Theme.soft).frame(width: 116, alignment: .leading)
-                    Text(line.1 ?? "").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .font(Theme.text(12))
-                .accessibilityElement(children: .combine)
+                InfoRow(name: line.0, value: line.1 ?? "")
             }
         }
+    }
+}
+
+/// One line of what is known about a photo, or about the camera over the live view.
+struct InfoRow: View {
+    let name: String
+    let value: String
+    var width: CGFloat = 116
+    var quiet: Tone = Theme.soft
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(name).foregroundStyle(quiet).frame(width: width, alignment: .leading)
+            Text(value).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(Theme.text(12))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -193,59 +205,26 @@ private struct GroupFlow: Layout {
 
 // MARK: Buttons and menus
 
-/// On the photo, beside the live view. The histogram and the grid lines are where the live view has them.
-struct PhotoRail: View {
-    @ObservedObject var settings: ScreenSettings
-    @ObservedObject var desk: PhotoDesk
-
-    var body: some View {
-        VStack(spacing: 2) {
-            BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing).dimmed(desk.isComparing)
-            BarButton(name: "Histogram", symbol: "chart.bar.fill", command: .histogram, isOn: settings.choices.cull.showsTones) { settings.choices.cull.showsTones.toggle() }
-            GridRailButton(settings: settings, isPhoto: true)
-            Menu { PhotoAssistants(settings: settings, desk: desk) } label: {
-                Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).contentShape(Circle())
-            }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-            .help("Warnings, focus points, photo info, crops and more")
-            .accessibilityLabel("Assistants for the photo")
-        }
-        .padding(4)
-        .floatingGlass(in: Capsule(), isInteractive: true)
-    }
-}
-
-/// What helps to judge a photo, for the toolbar, the menu bar and the button on the photo.
+/// What helps to judge a photo, for the menu bar.
 struct PhotoAssistants: View {
     @ObservedObject var settings: ScreenSettings
     let desk: PhotoDesk
 
     var body: some View {
-        Toggle(isOn: $settings.choices.cull.showsTones) { Label("Histogram and Color", systemImage: "chart.bar.fill") }
+        Toggle(isOn: $settings.choices.cull.showsTones) { Label("Histogram and Color", systemImage: ToolSymbol.histogram) }
         Menu("Histogram View") { ScopeItems(settings: settings) }
         Toggle(isOn: $settings.choices.cull.showsHighlights) { Label("Blown Highlights", systemImage: "square.lefthalf.filled") }
         Toggle(isOn: $settings.choices.cull.showsShadows) { Label("Blocked Shadows", systemImage: "square.righthalf.filled") }
         Toggle(isOn: $settings.choices.cull.showsFocusPoints) { Label("Focus Points", systemImage: "viewfinder.rectangular") }
-        Toggle(isOn: $settings.choices.cull.showsDetails) { Label("Photo Info", systemImage: "info.circle") }
+        Toggle(isOn: $settings.choices.cull.showsDetails) { Label("Info", systemImage: ToolSymbol.info) }
         Divider()
-        Toggle(isOn: $settings.choices.cull.showsGuides) { Label("Grid Lines", systemImage: "grid") }
+        Toggle(isOn: $settings.choices.cull.showsGuides) { Label("Grid Lines", systemImage: ToolSymbol.grid) }
         Menu("Grid Design") { GridItems(settings: settings, isPhoto: true) }
-        Picker("Grid Line Set", selection: set) {
-            ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
-        }
+        GridSetPicker(settings: settings, isPhoto: true, title: "Grid Line Set")
         CropPicker(settings: settings).disabled(!settings.choices.cull.showsGuides)
         Divider()
         Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }
         Button("Rotate Right", systemImage: "rotate.right") { desk.turn(by: 90) }
-    }
-
-    /// Nothing is chosen while grid lines are off, and choosing one shows it.
-    private var set: Binding<Int?> {
-        Binding(get: { settings.choices.cull.showsGuides ? settings.choices.overlayIndex : nil }, set: { new in
-            guard let new else { return }
-            settings.choices.overlayIndex = new
-            settings.choices.cull.showsGuides = true
-        })
     }
 }
 

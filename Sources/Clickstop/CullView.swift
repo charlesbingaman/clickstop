@@ -67,10 +67,6 @@ struct CullView: View {
             LeadingButton("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            CloseUpsButton(settings: settings)
-            HistogramButton(settings: settings)
-            GridLinesButton(settings: settings)
-            AssistantsMenu(settings: settings, desk: desk)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
@@ -88,69 +84,6 @@ struct CullView: View {
         let picks = library.picks.map(\.record)
         library.sendToLightroom(picks)
         desk.say(picks.count == 1 ? "1 photo sent to Lightroom" : "\(picks.count) photos sent to Lightroom", canUndo: false)
-    }
-}
-
-/// A filled icon when on, and not a blue button, which would compete with the main one.
-struct CloseUpsButton: View {
-    @ObservedObject var settings: ScreenSettings
-
-    var body: some View {
-        let isOn = settings.choices.cull.showsCloseUps
-        Button(isOn ? "Hide Close-Ups" : "Show Close-Ups", systemImage: isOn ? "person.crop.square.fill" : "person.crop.square") {
-            settings.choices.cull.showsCloseUps.toggle()
-        }
-        .tip("Faces and the focus point, large", .closeUps)
-    }
-}
-
-/// These two are used all the time, so they are not only in the menu beside them.
-struct HistogramButton: View {
-    @ObservedObject var settings: ScreenSettings
-
-    var body: some View {
-        let isOn = settings.choices.cull.showsTones
-        Button(isOn ? "Hide Histogram" : "Show Histogram", systemImage: isOn ? "chart.bar.fill" : "chart.bar") { settings.choices.cull.showsTones.toggle() }
-            .tip("Histogram, and the color under the pointer", .histogram, in: .culling)
-    }
-}
-
-struct GridLinesButton: View {
-    @ObservedObject var settings: ScreenSettings
-    @Environment(\.keys) private var keys
-
-    var body: some View {
-        let isOn = settings.choices.cull.showsGuides
-        let shown: Set<Overlay.Kind> = isOn ? settings.choices.overlaySet.shown : []
-        let unplaced: Set<Overlay.Kind> = settings.choices.lines.isEmpty ? [.lines] : []
-        Menu {
-            GridItems(settings: settings, isPhoto: true)
-        } label: {
-            Label(isOn ? "Hide Grid Lines" : "Show Grid Lines", systemImage: isOn ? "grid.circle.fill" : "grid.circle")
-        } primaryAction: {
-            settings.choices.cull.showsGuides.toggle()
-        }
-        .help(keys.tip("Grid lines on the photo", .overlays, in: .culling) + ". The arrow lists other designs.")
-        // Without this, the list keeps the check marks it had when it was made.
-        .id([shown, unplaced])
-    }
-}
-
-/// In the toolbar, under the name and the symbol that the live view's assistants have.
-struct AssistantsMenu: View {
-    @ObservedObject var settings: ScreenSettings
-    let desk: PhotoDesk
-    @Environment(\.keys) private var keys
-
-    /// "Histogram (H), highlights (E), shadows (J), grid lines (⇧G) and photo info (I)"
-    private var tip: String {
-        [keys.tip("Histogram", .histogram, in: .culling), keys.tip("highlights", .highlights, in: .culling), keys.tip("shadows", .shadows, in: .culling),
-         keys.tip("grid lines", .overlays, in: .culling)].joined(separator: ", ") + " and " + keys.tip("photo info", .photoInfo, in: .culling)
-    }
-
-    var body: some View {
-        Menu("Assistants", systemImage: "slider.horizontal.3") { PhotoAssistants(settings: settings, desk: desk) }
-            .help(tip)
     }
 }
 
@@ -194,7 +127,7 @@ final class CullKeys {
     func press(_ event: NSEvent, in place: KeyPlace, _ desk: PhotoDesk, _ settings: ScreenSettings, close: () -> Void, otherwise: (KeyCommand) -> Bool) -> Bool {
         switch event.plainKey {
         case "Esc":
-            if settings.isPlacingPoint { settings.isPlacingPoint = false } else if !desk.stepBack() { close() }
+            if settings.showsAssistants { settings.showsAssistants = false } else if settings.isPlacingPoint { settings.isPlacingPoint = false } else if !desk.stepBack() { close() }
             return true
         case "Tab" where desk.isComparing:
             desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)
