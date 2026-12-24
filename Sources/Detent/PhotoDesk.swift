@@ -54,6 +54,9 @@ final class PhotoDesk: ObservableObject {
     /// Whether faces are wanted for close-ups.
     var looksForFaces = false { didSet { if looksForFaces != oldValue { check() } } }
 
+    /// Photos on a card go to Lightroom only as copies.
+    var isOnCard = false
+
     let marks: MarkBook
     let loader: PhotoLoader
     let zoom = ZoomState()
@@ -360,6 +363,7 @@ final class PhotoDesk: ObservableObject {
             case .previousGroup: nextGroup(-1)
             case .zoom: toggleZoom()
             case .compare: toggleCompare()
+            case .lightroom where isOnCard: say("Import the photo first, then it can go to Lightroom", canUndo: false)
             case .lightroom:
                 sendToLightroom([current])
                 say("Sent to Lightroom", canUndo: false)
@@ -392,11 +396,11 @@ final class PhotoDesk: ObservableObject {
         }
     }
 
-    /// Goes back to the photo that an undo changed.
-    func returnTo(_ photos: [URL], undid name: String) {
+    /// Goes back to the photo that an undo or redo changed.
+    func returnTo(_ photos: [URL], saying text: String) {
         guard current != nil, let first = photos.compactMap({ places[$0] }).min() else { return }
         if !photos.contains(where: { $0 == current?.id }) { show(at: first) }
-        say("Undone: \(name)", canUndo: false)
+        say(text, canUndo: false)
     }
 
     // MARK: Suggestions

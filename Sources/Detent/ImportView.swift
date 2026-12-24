@@ -8,20 +8,27 @@ import SwiftUI
 /// shows which folders the import will make.
 struct ImportView: View {
     @ObservedObject var importer: ImportModel
-    @ObservedObject private var lightroom: LightroomLink
+    @ObservedObject private var cull: CardCull
+    @ObservedObject private var settings: ScreenSettings
     let input: InputMonitor
     @Environment(\.undoManager) private var undo
 
     @ViewState private var active: UInt32?
-    /// The photo that is shown large.
-    @ViewState private var viewed: CardShot?
+    /// Photos that were clicked, all in one shoot, and the two ends of the run: where it starts, and
+    /// the photo that was reached last.
+    @ViewState private var selected: Set<UInt32> = []
+    @ViewState private var anchor: UInt32?
+    @ViewState private var head: UInt32?
+    @ViewState private var shown = Shown()
+    @ViewState private var keys = CardCullKeys()
     @ViewState private var pauseFrame = CGRect.zero
     @FocusState private var naming: UInt32?
 
-    init(importer: ImportModel, input: InputMonitor) {
+    init(importer: ImportModel, settings: ScreenSettings, input: InputMonitor) {
         self.importer = importer
         self.input = input
-        lightroom = importer.lightroom
+        cull = importer.cull
+        self.settings = settings
     }
 
     private var isCopying: Bool { importer.phase == .copying }
@@ -29,19 +36,61 @@ struct ImportView: View {
     var body: some View {
         card
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .inspector(isPresented: .constant(true)) { plan.inspectorColumnWidth(min: 320, ideal: 360, max: 460) }
-            .navigationTitle("Import")
-            .navigationSubtitle(overview)
+            .inspector(isPresented: Binding { importer.showsInspector && !cull.isOpen } set: { if !cull.isOpen { importer.showsInspector = $0 } }) {
+                ImportPlan(importer: importer, lightroom: importer.lightroom, pauseFrame: $pauseFrame)
+                    .inspectorColumnWidth(min: 320, ideal: 360, max: 460)
+            }
+            .navigationTitle(!cull.isOpen ? "Import" : isCopying || importer.uncopiedCount == 0 ? "Cull Photos" : "Cull Before Importing")
+            .navigationSubtitle(cull.isOpen ? cullOverview : overview)
             .toolbar { toolbar }
             .onAppear(perform: listen)
-            .onChange(of: undo, initial: true) { _, undo in importer.undo = undo }
+            .onChange(of: undo, initial: true) { _, undo in
+                importer.undo = undo
+                cull.marks.undo = undo
+            }
+            .onChange(of: importer.source?.id) { cull.close() }
+            .onDisappear {
+                cull.close()
+                // On another screen, Undo would change marks and choices that are out of sight.
+                importer.undo?.removeAllActions(withTarget: cull.marks)
+                importer.undo?.removeAllActions(withTarget: importer)
+            }
             .onChange(of: importer.shoots.map(\.id)) { _, ids in
-                if let photo = viewed, shoot(with: photo) == nil { viewed = nil }
+                if selectedShots.isEmpty { selected = [] }
                 if active.map({ !ids.contains($0) }) ?? true { active = importer.shoots.last(where: importer.isChosen)?.id ?? ids.last }
             }
     }
 
+    private var cullOverview: String {
+        let tally = cull.desk.tally, out = importer.leftOut.count
+        return "\(tally.marked) of \(cull.desk.items.count) marked, \(tally.picked) picked\(out > 0 ? ", \(out) left out" : "")"
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if cull.isOpen { cullToolbar } else { importToolbar }
+    }
+
+    @ToolbarContentBuilder private var cullToolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button("Back to Shoots", systemImage: "chevron.left", action: stopCulling).help("Back to the shoots on the card (Esc)")
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            if importer.source?.photos.isFast == true {
+                Toggle("Close-Ups", systemImage: "person.crop.square", isOn: $settings.choices.cull.showsCloseUps)
+                    .help("Faces and the focus point, large (F)")
+            }
+            Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
+                .help("Moving on, groups and suggestions")
+            Button("Keep Only Picks") { importer.keepOnlyPicks(); stopCulling() }
+                .disabled(isCopying || cull.desk.tally.picked == 0)
+                .help("Leave out every photo that is not picked, and go back to name the shoots")
+            Button("Done", action: stopCulling)
+                .buttonStyle(.borderedProminent)
+                .help("Back to the shoots. Rejected photos are left out (Esc)")
+        }
+    }
+
+    @ToolbarContentBuilder private var importToolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Button("Close", systemImage: "xmark") { importer.isOpen = false }
                 .help(isCopying ? "Go back to shooting while the import goes on (Esc)" : "Go back to shooting (Esc)")
@@ -51,12 +100,12 @@ struct ImportView: View {
                 // The menu has the same shortcut, but can be a moment behind.
                 Button("Stop", action: importer.stop).keyboardShortcut(".").help("Stop here. The originals stay where they are (⌘.)")
             } else {
-                Button(importLabel, action: importer.start)
-                    .buttonStyle(.borderedProminent)
-                    // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
-                    .keyboardShortcut(naming == nil ? .defaultAction : nil)
-                    .disabled(!importer.canStart)
+                StartButton(importer: importer, isNaming: naming != nil)
             }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Toggle("Inspector", systemImage: "sidebar.right", isOn: $importer.showsInspector)
+                .help("\(importer.showsInspector ? "Hide" : "Show") folders and options (⌥⌘I)")
         }
     }
 
@@ -64,6 +113,7 @@ struct ImportView: View {
 
     private var overview: String {
         guard !importer.shoots.isEmpty else { return importer.sourceName }
+        if isCopying { return "\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied" }
         let all = importer.shoots.reduce(0) { $0 + $1.shots.count }
         let new = importer.suggestedCount, left = importer.uncopiedCount
         let news = new > 0 ? "\(new.formatted()) new" : left > 0 ? "\(left.formatted()) not copied yet" : "nothing new"
@@ -94,45 +144,100 @@ struct ImportView: View {
             if importer.shoots.isEmpty {
                 ContentUnavailableView("No Photos Here", systemImage: "photo.on.rectangle",
                                        description: Text("There are no photos from a camera on \(importer.sourceName)."))
-            } else if let viewed, let shoot = shoot(with: viewed) {
-                CardViewer(importer: importer, shot: viewed, shoot: shoot, step: step) { self.viewed = nil }
             } else {
-                days
+                ZStack {
+                    // Stays there under the large photos, so that the way back leads to the same place.
+                    Resting(isHidden: cull.isOpen) { days }.equatable()
+                        .opacity(cull.isOpen ? 0 : 1).disabled(cull.isOpen).accessibilityHidden(cull.isOpen)
+                    if cull.isOpen { CardCullView(importer: importer, cull: cull, desk: cull.desk, settings: settings) }
+                }
             }
         }
     }
 
     private func shoot(with shot: CardShot) -> CardShoot? { importer.shoots.first { $0.shots.contains(shot) } }
 
-    /// Shows the next photo. It goes on into the next shoot, in the order of the screen.
-    private func step(_ step: Int) {
-        guard let viewed, let shoot = shoot(with: viewed) else { return }
-        if let next = importer.shot(after: viewed, by: step, in: shoot) {
-            self.viewed = next
-        } else if let index = order.firstIndex(where: { $0.id == shoot.id }), let other = order[safe: index + step] {
-            active = other.id
-            self.viewed = step > 0 ? other.shots.first : other.shots.last
+    /// Shows the photos large, for judging them before they are copied.
+    private func startCulling(at shot: CardShot?) {
+        guard let shot, let source = importer.source else { return }
+        cull.open(order.flatMap(\.shots), at: shot, from: source.photos)
+    }
+
+    private func stopCulling() {
+        if let id = cull.current, let shoot = importer.shoots.first(where: { $0.shots.contains { $0.id == id } }) {
+            active = shoot.id
+            if !selected.contains(id) { (selected, anchor) = ([id], id) }
+            head = id
+            show(Line.place(of: shoot.id), photo: id)
         }
+        cull.close()
     }
 
     private var days: some View {
-        let groups = Dictionary(grouping: importer.shoots, by: \.day)
+        let lines = lines
         return ScrollViewReader { reader in
             ScrollView {
-                // The newest day is the one people come for.
-                LazyVStack(alignment: .leading, spacing: 36) {
-                    ForEach(groups.keys.sorted(by: >), id: \.self) { day in section(day, groups[day]!) }
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(lines) { line in
+                        switch line {
+                        case .day(let shoots): heading(shoots).padding(.top, line.id == lines.first?.id ? 0 : 24)
+                        case .rest(let shoot, let previous): rest(before: shoot, after: previous)
+                        case .shoot(let shoot): row(shoot)
+                        }
+                    }
                 }
                 .padding(24)
             }
-            .onChange(of: active) { _, id in
-                if let id { withAnimation(.easeOut(duration: 0.15)) { reader.scrollTo(id) } }
+            .onChange(of: shown) { _, shown in reader.scrollTo(shown.line) }
+        }
+    }
+
+    /// What the keyboard moved to. It scrolls into view, but what is clicked stays where it is, or
+    /// the second click of a double-click would meet the next photo.
+    private struct Shown: Equatable {
+        var line = ""
+        var photo: UInt32?
+        /// Makes the same place count again after someone has scrolled away from it.
+        var turn = 0
+    }
+
+    private func show(_ line: String, photo: UInt32? = nil) {
+        shown = Shown(line: line, photo: photo, turn: shown.turn + 1)
+    }
+
+    /// One flat list, because it can only scroll to lines that it knows before they are drawn.
+    private enum Line: Identifiable {
+        case day([CardShoot])
+        case rest(before: CardShoot, after: CardShoot)
+        case shoot(CardShoot)
+
+        var id: String {
+            switch self {
+            case .day(let shoots): Self.place(of: shoots[0].day)
+            case .rest(let shoot, _): "rest \(shoot.id)"
+            case .shoot(let shoot): Self.place(of: shoot.id)
+            }
+        }
+
+        /// A shoot has the number of its first photo, and the list must not scroll to that photo instead.
+        static func place(of shoot: UInt32) -> String { "shoot \(shoot)" }
+        static func place(of day: String) -> String { "day \(day)" }
+    }
+
+    private var lines: [Line] {
+        let groups = Dictionary(grouping: importer.shoots, by: \.day)
+        // The newest day is the one people come for.
+        return groups.keys.sorted(by: >).flatMap { day -> [Line] in
+            let shoots = groups[day]!
+            return [.day(shoots)] + shoots.enumerated().flatMap { index, shoot -> [Line] in
+                index > 0 ? [.rest(before: shoot, after: shoots[index - 1]), .shoot(shoot)] : [.shoot(shoot)]
             }
         }
     }
 
-    private func section(_ day: String, _ shoots: [CardShoot]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func heading(_ shoots: [CardShoot]) -> some View {
+        let day = shoots[0].day
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
                 Text(ClockText.day(shoots[0].start)).font(Theme.display(24)).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -151,11 +256,7 @@ struct ImportView: View {
             }
             // Keeps the day in place when the switch comes and goes.
             .frame(minHeight: 36)
-            DayLine(shoots: shoots, isChosen: importer.isChosen) { active = $0 }
-            ForEach(Array(shoots.enumerated()), id: \.element.id) { index, shoot in
-                if index > 0 { rest(before: shoot, after: shoots[index - 1]) }
-                row(shoot).id(shoot.id)
-            }
+            DayLine(shoots: shoots, isChosen: importer.isChosen) { active = $0; show(Line.place(of: $0)) }
         }
     }
 
@@ -203,18 +304,32 @@ struct ImportView: View {
                     .disabled(isCopying)
                     .help("Add these photos to a shoot from this day that is already on the Mac")
                 }
-                Button("View Photos", systemImage: "eye") { active = shoot.id; viewed = shoot.shots.first }
+                Button("Cull Photos", systemImage: "eye") { startCulling(at: shoot.shots.first) }
                     .labelStyle(.iconOnly)
-                    .help("Look at these photos large (V)")
+                    .help("Look at these photos large, and choose which to import (V)")
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 4) {
-                    ForEach(shoot.shots) { ShotPicture(importer: importer, shot: $0, shoot: shoot) { active = shoot.id; viewed = $0 } }
+            ScrollViewReader { strip in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 4) {
+                        ForEach(shoot.shots) { shot in
+                            let isSelected = selected.contains(shot.id)
+                            ShotPicture(importer: importer, shot: shot, shoot: shoot, isChosen: isChosen, isSelected: isSelected,
+                                        together: isSelected ? selected.count : 1,
+                                        select: { select(shot, in: shoot) }, view: { startCulling(at: shot) }, toggle: { toggle(shot) })
+                                .equatable()
+                        }
+                    }
+                }
+                .onChange(of: shown) { _, shown in
+                    if active == shoot.id, let photo = shown.photo { strip.scrollTo(photo) }
+                }
+                // The side panel takes room from the strip when it comes back, for instance after culling.
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                    if active == shoot.id, let photo = shown.photo, photo == head { strip.scrollTo(photo) }
                 }
             }
             .frame(height: 60)
             .padding(.leading, 52)
-            .disabled(isCopying)
             // Only the photos step back, so that the checkbox and the name stay easy to read.
             .opacity(isChosen || active == shoot.id ? 1 : 0.5)
         }
@@ -235,7 +350,7 @@ struct ImportView: View {
 
     private func note(on shoot: CardShoot) -> String {
         let kept = shoot.shots.filter { !importer.choices.excluded.contains($0.id) }
-        let all = Self.contents(shoot.shots)
+        let all = contents(shoot.shots)
         let photos = kept.count == shoot.shots.count ? all : "\(kept.count.formatted()) of \(all)"
         switch importer.advice[shoot.id] {
         case .copied: return "\(all), all copied before"
@@ -245,15 +360,130 @@ struct ImportView: View {
         }
     }
 
-    private static func contents(_ shots: [CardShot]) -> String {
-        let movies = shots.filter(\.isMovie).count
-        if movies == 0 { return count(shots.count, "photo") }
-        return movies == shots.count ? count(movies, "movie") : "\(count(shots.count - movies, "photo")), \(count(movies, "movie"))"
+    // MARK: Keys and scrolling
+
+    private func listen() {
+        active = active ?? importer.shoots.last(where: importer.isChosen)?.id
+        input.wantsScroll = { importer.showsInspector && pauseFrame.contains($0) && !isCopying && !cull.isOpen }
+        input.onScroll = { steps, _ in
+            importer.setPause(importer.pauseIndex + steps)
+            return true
+        }
+        input.onKey = press
+        input.onKeyUp = { keys.release($0, cull.desk) }
+        input.start()
     }
 
-    // MARK: What will happen
+    /// The order on the screen: newest day first, and each day from morning to evening.
+    private var order: [CardShoot] {
+        importer.shoots.sorted { $0.day == $1.day ? $0.start < $1.start : $0.day > $1.day }
+    }
 
-    private var plan: some View {
+    private func nameNext(after shoot: CardShoot) {
+        let chosen = order.filter { importer.isChosen($0) || $0.id == shoot.id }
+        let next = chosen.firstIndex { $0.id == shoot.id }.map { $0 + 1 } ?? 0
+        naming = chosen.indices.contains(next) ? chosen[next].id : nil
+        if let naming { show(Line.place(of: naming)) }
+    }
+
+    // MARK: Selecting photos
+
+    private var selectedShots: [CardShot] {
+        selected.isEmpty ? [] : importer.shoots.flatMap(\.shots).filter { selected.contains($0.id) }
+    }
+
+    /// As in Finder: a click selects one photo, with Command another one, and with Shift a run.
+    private func select(_ shot: CardShot, in shoot: CardShoot) {
+        let keys = NSEvent.modifierFlags
+        if active != shoot.id || selected.isDisjoint(with: shoot.shots.map(\.id)) { (selected, anchor) = ([], nil) }
+        active = shoot.id
+        head = shot.id
+        if keys.contains(.shift), let start = shoot.shots.firstIndex(where: { $0.id == anchor }), let end = shoot.shots.firstIndex(of: shot) {
+            selected = Set(shoot.shots[min(start, end)...max(start, end)].map(\.id))
+            return
+        }
+        if keys.contains(.command) { selected.formSymmetricDifference([shot.id]) } else { selected = [shot.id] }
+        anchor = shot.id
+    }
+
+    /// The arrow keys. With Shift they make the run longer or shorter.
+    private func move(_ step: Int, extends: Bool) {
+        let shots = selectedShots
+        let end = extends ? shots.first { $0.id == head } : nil
+        guard let from = end ?? (step < 0 ? shots.first : shots.last), let shoot = shoot(with: from) else { return }
+        let next = importer.shot(after: from, by: step, in: shoot) ?? from
+        head = next.id
+        show(Line.place(of: shoot.id), photo: next.id)
+        if extends, let start = shoot.shots.firstIndex(where: { $0.id == anchor }), let end = shoot.shots.firstIndex(of: next) {
+            selected = Set(shoot.shots[min(start, end)...max(start, end)].map(\.id))
+        } else {
+            (selected, anchor) = ([next.id], next.id)
+        }
+    }
+
+    /// The check on a selected photo is for all that are selected, and does to them what it does to this one.
+    private func toggle(_ shot: CardShot) {
+        importer.leave(out: !importer.choices.excluded.contains(shot.id), selected.contains(shot.id) ? selectedShots : [shot])
+    }
+
+    private func press(_ event: NSEvent) -> Bool {
+        let shoots = order
+        let index = shoots.firstIndex { $0.id == active }
+        if cull.isOpen { return keys.press(event, cull.desk, settings, close: stopCulling) }
+        switch event.keyCode {
+        case 53 where !selected.isEmpty: selected = [] // escape
+        case 53: importer.isOpen = false
+        case 123 where !selected.isEmpty: move(-1, extends: event.modifierFlags.contains(.shift)) // left
+        case 124 where !selected.isEmpty: move(1, extends: event.modifierFlags.contains(.shift)) // right
+        case 49 where !selected.isEmpty: if !event.isARepeat { importer.toggle(selectedShots) } // space
+        case 125, 126: // down, up
+            selected = []
+            let step = event.keyCode == 125 ? 1 : -1
+            let next = index.map { $0 + step } ?? 0
+            guard let shoot = shoots[safe: next] else { break }
+            active = shoot.id
+            // On the way up the day comes into view with its first shoot.
+            let isFirst = step < 0 && shoots[safe: next - 1]?.day != shoot.day
+            show(isFirst ? Line.place(of: shoot.day) : Line.place(of: shoot.id))
+        case 123: importer.setPause(importer.pauseIndex - 1)
+        case 124: importer.setPause(importer.pauseIndex + 1)
+        case 49: if !event.isARepeat, let index { importer.toggle(shoots[index]) }
+        default:
+            let key = event.charactersIgnoringModifiers?.uppercased()
+            if key == "N", active != nil { naming = active; return true }
+            if key == "C", importer.canCull { importer.cullImported(); return true }
+            if key == "V", let index { startCulling(at: selectedShots.first ?? shoots[index].shots.first); return true }
+            guard let index, key == "D" else { return false }
+            let day = shoots[index].day
+            if !event.isARepeat, importer.partCount(of: day) > 1 { importer.setWhole(day, !importer.isWhole(day)) }
+        }
+        return true
+    }
+}
+
+// MARK: Parts
+
+/// Holds still while something covers it. A mark on a full card would otherwise draw every shoot again, unseen.
+private struct Resting<Content: View>: View, Equatable {
+    let isHidden: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+
+    nonisolated static func == (old: Self, new: Self) -> Bool { old.isHidden && new.isHidden }
+}
+
+/// The side panel: what the import will do, how far it is, and what it did. It is a view of its own
+/// so that selecting a photo does not draw it again.
+private struct ImportPlan: View {
+    @ObservedObject var importer: ImportModel
+    @ObservedObject var lightroom: LightroomLink
+    /// Where the break slider is.
+    @Binding var pauseFrame: CGRect
+
+    private var isCopying: Bool { importer.phase == .copying }
+
+    var body: some View {
         Form {
             status
             if importer.sources.count > 1 || importer.canEject || importer.problem != nil {
@@ -272,14 +502,14 @@ struct ImportView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(size(importer.chosenBytes)) to copy").monospacedDigit()
+                        let out = importer.leftOut
+                        if !out.isEmpty { Label("\(contents(out)) left out", systemImage: "minus.circle").monospacedDigit() }
                         Text("The originals stay where they are. Every copy is checked against them.").font(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
             Section("Shoots") {
-                PauseControl(importer: importer)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pauseFrame = $0 }
-                    .disabled(isCopying)
+                PauseControl(importer: importer) { pauseFrame = $0 }.disabled(isCopying)
             }
             Section("Folders on This Mac") {
                 LabeledContent {
@@ -347,18 +577,12 @@ struct ImportView: View {
                     Text(importer.progress.secondsLeft.map(ClockText.wait) ?? " ")
                 }
                 .monospacedDigit()
-                Button("Start Culling", action: importer.cull).disabled(!importer.canCull)
+                Button("Start Culling", action: importer.cullImported).disabled(!importer.canCull)
                     .help("Judge the photos that are here already. The others join them as they arrive (C)")
             }
         } else if let summary = importer.summary {
             Section("Last Import") { result(summary) }
         }
-    }
-
-    private var importLabel: String {
-        let all = importer.chosenCount, movies = importer.chosenMovies
-        if all == 0 { return "Import" }
-        return movies == 0 ? "Import \(count(all, "Photo"))" : movies == all ? "Import \(count(all, "Movie"))" : "Import \(all.formatted()) Items"
     }
 
     @ViewBuilder private func result(_ summary: ImportModel.Summary) -> some View {
@@ -369,6 +593,7 @@ struct ImportView: View {
             if summary.left > 0 {
                 Text("\(count(summary.left, "file")) not copied yet. The originals are untouched.").foregroundStyle(.secondary)
             }
+            if !summary.leftOut.isEmpty { Label("\(contents(summary.leftOut)) left out, not on this Mac", systemImage: "minus.circle") }
             if summary.bytes > 0 {
                 Text("Each copy was read back and checked.").foregroundStyle(.secondary)
                 Text("\(size(summary.bytes)) at \(size(Int(Double(summary.bytes) / max(summary.seconds, 0.001))))/s")
@@ -384,70 +609,30 @@ struct ImportView: View {
             warning(problem)
         }
         if summary.problems.count > 3 { Text("And \(count(summary.problems.count - 3, "more problem")).").foregroundStyle(Theme.alert) }
-        if importer.canCull { Button("Cull These Photos", action: importer.cull).help("Judge them one by one (C)") }
+        if importer.canCull { Button("Cull These Photos", action: importer.cullImported).help("Judge them one by one (C)") }
         if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
-    }
-
-    // MARK: Keys and scrolling
-
-    private func listen() {
-        active = active ?? importer.shoots.last(where: importer.isChosen)?.id
-        input.wantsScroll = { pauseFrame.contains($0) && !isCopying }
-        input.onScroll = { steps, _ in
-            importer.setPause(importer.pauseIndex + steps)
-            return true
-        }
-        input.onKey = press
-        input.start()
-    }
-
-    /// The order on the screen: newest day first, and each day from morning to evening.
-    private var order: [CardShoot] {
-        importer.shoots.sorted { $0.day == $1.day ? $0.start < $1.start : $0.day > $1.day }
-    }
-
-    private func nameNext(after shoot: CardShoot) {
-        let chosen = order.filter { importer.isChosen($0) || $0.id == shoot.id }
-        let next = chosen.firstIndex { $0.id == shoot.id }.map { $0 + 1 } ?? 0
-        naming = chosen.indices.contains(next) ? chosen[next].id : nil
-    }
-
-    private func press(_ event: NSEvent) -> Bool {
-        let shoots = order
-        let index = shoots.firstIndex { $0.id == active }
-        if let viewed {
-            switch event.keyCode {
-            case 53: self.viewed = nil
-            case 123, 126: step(-1)
-            case 124, 125: step(1)
-            case 49: if !event.isARepeat { importer.toggle(viewed) }
-            default:
-                guard event.charactersIgnoringModifiers?.uppercased() == "V" else { return false }
-                self.viewed = nil
-            }
-            return true
-        }
-        switch event.keyCode {
-        case 53: importer.isOpen = false // escape
-        case 125: active = shoots[safe: index.map { $0 + 1 } ?? 0]?.id ?? active // down
-        case 126: active = shoots[safe: index.map { $0 - 1 } ?? 0]?.id ?? active // up
-        case 123: importer.setPause(importer.pauseIndex - 1) // left
-        case 124: importer.setPause(importer.pauseIndex + 1) // right
-        case 49: if !event.isARepeat, let index { importer.toggle(shoots[index]) } // space
-        default:
-            let key = event.charactersIgnoringModifiers?.uppercased()
-            if key == "N", active != nil { naming = active; return true }
-            if key == "C", importer.canCull { importer.cull(); return true }
-            if key == "V", let index { viewed = shoots[index].shots.first; return true }
-            guard let index, key == "D" else { return false }
-            let day = shoots[index].day
-            if !event.isARepeat, importer.partCount(of: day) > 1 { importer.setWhole(day, !importer.isWhole(day)) }
-        }
-        return true
     }
 }
 
-// MARK: Parts
+/// Starts the import, and says how much it will copy.
+private struct StartButton: View {
+    @ObservedObject var importer: ImportModel
+    let isNaming: Bool
+
+    var body: some View {
+        Button(label, action: importer.start)
+            .buttonStyle(.borderedProminent)
+            // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
+            .keyboardShortcut(isNaming ? nil : .defaultAction)
+            .disabled(!importer.canStart)
+    }
+
+    private var label: String {
+        let all = importer.chosenCount, movies = importer.chosenMovies
+        if all == 0 { return "Import" }
+        return movies == 0 ? "Import \(count(all, "Photo"))" : movies == all ? "Import \(count(all, "Movie"))" : "Import \(all.formatted()) Items"
+    }
+}
 
 /// A day from midnight to midnight, with a bar for every ten minutes that has photos. The
 /// empty stretches are the reason for each suggestion.
@@ -508,6 +693,8 @@ private struct DayLine: View {
 /// the left and right arrows.
 private struct PauseControl: View {
     @ObservedObject var importer: ImportModel
+    /// Told where the slider is. Only there does scrolling change it.
+    let place: (CGRect) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -516,8 +703,8 @@ private struct PauseControl: View {
                    in: 0...Double(ImportModel.pauses.count - 1), step: 1) { Text("Break that starts a new shoot") }
                 .labelsHidden()
                 .accessibilityValue(title)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place($0) }
         }
-        .contentShape(Rectangle())
     }
 
     private var title: String {
@@ -525,137 +712,84 @@ private struct PauseControl: View {
     }
 }
 
-/// One photo. A click leaves it out, and another takes it back in.
-private struct ShotPicture: View {
+/// One photo. A click selects it, a double-click shows it large, and the check in its corner
+/// says whether it is imported.
+private struct ShotPicture: View, Equatable {
     @ObservedObject var importer: ImportModel
     let shot: CardShot
     let shoot: CardShoot
-    let view: (CardShot) -> Void
+    /// Whether its shoot will be imported.
+    let isChosen: Bool
+    let isSelected: Bool
+    /// How many photos the check and the menu act on.
+    let together: Int
+    let select: () -> Void
+    let view: () -> Void
+    let toggle: () -> Void
 
     @ViewState private var picture: CGImage?
 
+    /// Selecting one photo must not draw the others again. What the actions need, they read when they run.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.shot == b.shot && a.shoot == b.shoot && a.isChosen == b.isChosen && a.isSelected == b.isSelected && a.together == b.together
+    }
+
     var body: some View {
         let isOut = importer.choices.excluded.contains(shot.id)
-        // With Shift, everything from the last photo to this one, as in Finder.
-        Button { importer.toggle(shot, throughIn: NSEvent.modifierFlags.contains(.shift) ? shoot : nil) } label: {
-            ZStack {
-                Theme.raised
-                if let picture { Image(decorative: picture, scale: 1).resizable().scaledToFit() }
-            }
-            .opacity(isOut ? 0.25 : 1)
-            .frame(width: 90, height: 60)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.notch))
-            .overlay(alignment: .bottomTrailing) {
-                if isOut || importer.wasCopied(shot) {
-                    Image(systemName: isOut ? "xmark" : "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .frame(width: 18, height: 18)
-                        .background(.regularMaterial, in: Circle())
-                        .padding(3)
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                if shot.isMovie {
-                    Image(systemName: "video.fill").font(.system(size: 10)).padding(4).background(.regularMaterial, in: Capsule()).padding(3)
-                }
-            }
-            .contentShape(Rectangle())
+        let wasCopied = importer.wasCopied(shot)
+        let isCopying = importer.phase == .copying
+        let change = together > 1 ? (isOut ? "Include \(together) Photos" : "Leave \(together) Photos Out") : isOut ? "Include Photo" : "Leave Photo Out"
+        ZStack {
+            Theme.raised
+            if let picture { Image(decorative: picture, scale: 1).resizable().scaledToFit().opacity(isOut ? 0.3 : 1) }
         }
-        .buttonStyle(.plain)
-        .help("\(shot.name), \(ClockText.time(shot.taken))")
+        .frame(width: 90, height: 60)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.notch))
+        .overlay { if isSelected { RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Color.accentColor, lineWidth: 3) } }
+        .overlay(alignment: .bottomLeading) {
+            HStack(spacing: 4) {
+                if shot.isMovie { Image(systemName: "video.fill") }
+                if wasCopied { Image(systemName: "internaldrive.fill") }
+            }
+            .font(.system(size: 10))
+            .padding(4)
+            .background { if shot.isMovie || wasCopied { Capsule().fill(.regularMaterial) } }
+            .padding(4)
+        }
+        .contentShape(Rectangle())
+        // At the same time, so that selecting does not wait for a second click.
+        .simultaneousGesture(TapGesture().onEnded(select))
+        .simultaneousGesture(TapGesture(count: 2).onEnded(view))
+        .overlay(alignment: .bottomTrailing) {
+            if !wasCopied || isOut {
+                Button(action: toggle) {
+                    Image(systemName: isOut ? "circle" : "checkmark.circle.fill")
+                        .font(.system(size: 16))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, isOut ? .white : isChosen ? Color.accentColor : Color(white: 0.45))
+                        .shadow(color: .black.opacity(0.5), radius: 2)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isCopying)
+                .help(isOut ? "Include (Space)" : "Leave out (Space)")
+            }
+        }
+        .help("\(shot.name), \(ClockText.time(shot.taken))\(wasCopied ? ", copied before" : "")")
+        .accessibilityElement()
         .accessibilityLabel(shot.name)
-        .accessibilityValue(isOut ? "Left out" : "Included")
+        .accessibilityValue(isOut ? "Left out" : wasCopied ? "Copied before" : isChosen ? "Included" : "In a shoot that is not chosen")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, select)
+        .accessibilityAction(named: "View Large", view)
+        .accessibilityAction(named: change, toggle)
         .contextMenu {
-            Button("View Large") { view(shot) }
-            if shot.id != shoot.id { Button("Start New Shoot Here") { importer.startShoot(at: shot) } }
-            Button(isOut ? "Include Photo" : "Leave Photo Out") { importer.toggle(shot) }
+            Button("View Large", action: view)
+            if shot.id != shoot.id { Button("Start New Shoot Here") { importer.startShoot(at: shot) }.disabled(isCopying) }
+            Button(change, action: toggle).disabled(isCopying)
         }
         .task(id: shot.id) { picture = await importer.thumbnail(of: shot) }
-    }
-}
-
-/// One photo, large, straight from the card. It can be left out before anything is copied.
-private struct CardViewer: View {
-    @ObservedObject var importer: ImportModel
-    let shot: CardShot
-    let shoot: CardShoot
-    let step: (Int) -> Void
-    let close: () -> Void
-
-    /// Kept with the photo it belongs to, so that a slow one never shows under the next one's name.
-    @ViewState private var loaded: (photo: UInt32, picture: CGImage?, isLarge: Bool)?
-
-    var body: some View {
-        let isOut = importer.choices.excluded.contains(shot.id)
-        let ready = loaded?.photo == shot.id ? loaded : nil
-        let picture = ready?.picture ?? importer.picture(of: shot)
-        let isLoading = ready?.isLarge != true
-        ZStack {
-            Theme.photoGround
-            if let picture {
-                Image(decorative: picture, scale: 1).resizable().scaledToFit().opacity(isOut ? 0.35 : 1)
-            } else if !isLoading {
-                Text(shot.isMovie ? "Movies can be played after importing." : "This photo has no picture to show.")
-            }
-            if isLoading { ProgressView().controlSize(.small) }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-            step(drag.translation.width < 0 ? 1 : -1)
-        })
-        .overlay(alignment: .top) {
-            Text("\(shot.name), \(ClockText.time(shot.taken)), \((shoot.shots.firstIndex(of: shot) ?? 0) + 1) of \(shoot.shots.count)\(isOut ? ", left out" : "")")
-                .monospacedDigit()
-                .padding(.horizontal, 14)
-                .frame(height: 32)
-                .background(.regularMaterial, in: Capsule())
-                .padding(16)
-        }
-        .overlay(alignment: .bottom) {
-            GlassGroup {
-                HStack(spacing: 8) {
-                    Button("Previous Photo", systemImage: "chevron.left") { step(-1) }.labelStyle(.iconOnly).buttonStyle(FloatingButton())
-                    Button(isOut ? "Include Photo" : "Leave Photo Out", systemImage: isOut ? "plus" : "minus") { importer.toggle(shot) }
-                        .buttonStyle(FloatingButton())
-                        .disabled(importer.phase == .copying)
-                    Button("Back to Shoots", systemImage: "square.grid.2x2", action: close).buttonStyle(FloatingButton())
-                    Button("Next Photo", systemImage: "chevron.right") { step(1) }.labelStyle(.iconOnly).buttonStyle(FloatingButton())
-                }
-            }
-            .padding(16)
-        }
-        .padding(Theme.gap)
-        .task(id: shoot.id) { await importer.prepare(shoot, from: shot) }
-        .task(id: shot.id) {
-            let small = await importer.thumbnail(of: shot)
-            guard !Task.isCancelled else { return }
-            loaded = (shot.id, small, false)
-            let large = await importer.preview(of: shot)
-            guard !Task.isCancelled else { return }
-            loaded = (shot.id, large ?? small, true)
-            // The next key press should not have to wait.
-            for near in [1, -1].compactMap({ importer.shot(after: shot, by: $0, in: shoot) }) where !Task.isCancelled {
-                _ = await importer.preview(of: near)
-            }
-        }
-    }
-}
-
-/// A control over a photo, large enough for a finger.
-private struct FloatingButton: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.text(13, .medium))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Capsule())
-            .floatingGlass(in: Capsule(), isInteractive: true)
-            .opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.8 : 1)
     }
 }
 
@@ -699,6 +833,12 @@ struct ImportRow: View {
 // MARK: Words
 
 private func count(_ number: Int, _ word: String) -> String { "\(number.formatted()) \(word)\(number == 1 ? "" : "s")" }
+
+private func contents(_ shots: [CardShot]) -> String {
+    let movies = shots.filter(\.isMovie).count
+    if movies == 0 { return count(shots.count, "photo") }
+    return movies == shots.count ? count(movies, "movie") : "\(count(shots.count - movies, "photo")), \(count(movies, "movie"))"
+}
 
 private func size(_ bytes: Int) -> String { Int64(bytes).formatted(.byteCount(style: .file)) }
 

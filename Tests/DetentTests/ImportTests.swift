@@ -1,5 +1,6 @@
 import CameraSimulator
 import Foundation
+import Ingest
 import Shoots
 import Testing
 @testable import CanonPTP
@@ -241,13 +242,115 @@ import Testing
         importer.toggle(shoot.shots[2])
         undo.endUndoGrouping()
         undo.beginUndoGrouping()
-        importer.toggle(shoot.shots[6], throughIn: shoot)
+        importer.toggle(Array(shoot.shots[2...6]))
         undo.endUndoGrouping()
         #expect(importer.chosenCount == 5)
         undo.undo()
         #expect(importer.chosenCount == 9)
         undo.redo()
+        #expect(importer.chosenCount == 5 && importer.leftOut.count == 5)
+        // All of them are out, so the next time takes them back in.
+        importer.undo = nil
+        importer.toggle(Array(shoot.shots[2...6]))
+        #expect(importer.chosenCount == 10 && importer.leftOut.isEmpty)
+    }
+
+    @Test func leavingOutKeepsTheShootsAndUndoRestoresThem() async throws {
+        let (importer, _) = try await importer(camera(Self.photos(10, from: 8)))
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        importer.undo = undo
+        func step(_ edit: () -> Void) { undo.beginUndoGrouping(); edit(); undo.endUndoGrouping() }
+        let shots = importer.shoots[0].shots
+        step { importer.startShoot(at: shots[6]) }
+        step { importer.toggle(shots[1]) }
+        #expect(importer.shoots.map(\.shots.count) == [6, 4] && importer.chosenCount == 9)
+        // One of the two is out already. The check of the other one leaves both out.
+        step { importer.leave(out: true, Array(shots[1...2])) }
+        #expect(importer.shoots.map(\.shots.count) == [6, 4] && importer.leftOut == Array(shots[1...2]))
+        undo.undo()
+        #expect(importer.leftOut == [shots[1]])
+        undo.undo()
+        undo.undo()
+        #expect(importer.shoots.map(\.shots.count) == [10] && importer.chosenCount == 10)
+        undo.redo()
+        #expect(importer.shoots.map(\.shots.count) == [6, 4])
+    }
+
+    @Test func marksOnTheCardLeaveOutPhotosAndFollowTheCopies() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(4, from: 8, kinds: ["CR3", "JPG"])))
+        var given: [String: PhotoMarks] = [:]
+        importer.onMarked = { marks, _, copy in given[copy.lastPathComponent] = marks }
+        let shots = importer.shoots[0].shots, cull = importer.cull
+        let photos = shots.map(cull.address)
+        cull.open(shots, at: shots[0], from: try #require(importer.source).photos)
+        #expect(cull.current == shots[0].id && cull.desk.items.map(\.name) == ["IMG_0001", "IMG_0002", "IMG_0003", "IMG_0004"])
+        cull.marks.set([photos[0]: PhotoMarks(flag: .reject), photos[1]: PhotoMarks(flag: .reject)], name: "Reject")
+        #expect(importer.chosenCount == 2)
+        cull.marks.set([photos[1]: PhotoMarks(stars: 4)], name: "Rate")
+        #expect(importer.chosenCount == 3)
+        // Left out by hand, a photo does not come back for a star.
+        importer.toggle(shots[3])
+        cull.marks.set([photos[3]: PhotoMarks(stars: 1)], name: "Rate")
+        #expect(importer.chosenCount == 2)
+        cull.close()
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(importer.summary?.photos == 2 && importer.summary?.leftOut.count == 2)
+        #expect(given.count == 2 && given.values.allSatisfy { $0 == PhotoMarks(stars: 4) })
+        // Marks that are given after the copy was made go to it as well.
+        cull.marks.set([photos[2]: PhotoMarks(flag: .pick)], name: "Pick")
+        #expect(given.count == 4)
+    }
+
+    @Test func aRejectDuringAnImportCountsAfterAStop() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let camera = await camera(Self.photos(20, from: 8))
+        let (importer, _) = try await importer(camera)
+        var given: [String: PhotoMarks] = [:]
+        importer.onMarked = { marks, _, copy in given[copy.lastPathComponent] = marks }
+        await camera.setReadDelay(.milliseconds(10))
+        let shots = importer.shoots[0].shots, cull = importer.cull
+        cull.open(shots, at: shots[0], from: try #require(importer.source).photos)
+        cull.marks.set([cull.address(of: shots[18]): PhotoMarks(flag: .reject)], name: "Reject")
+        #expect(importer.chosenCount == 19)
+        importer.start()
+        try await until { importer.progress.files >= 4 }
+        // One that is copied, one that is still on the card, and one that is wanted after all.
+        cull.marks.set([cull.address(of: shots[0]): PhotoMarks(stars: 5), cull.address(of: shots[19]): PhotoMarks(flag: .reject),
+                        cull.address(of: shots[18]): PhotoMarks()], name: "Mark")
+        #expect(given == ["Morning_0001.JPG": PhotoMarks(stars: 5)])
+        importer.stop()
+        try await until { importer.phase == .ready }
+        #expect(importer.leftOut == [shots[19]])
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(files().count == 19 && importer.leftOut == [shots[19]] && importer.chosenCount == 0)
+    }
+
+    @Test func keepsOnlyThePicks() async throws {
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8) + Self.photos(2, from: 14.5, first: 4)))
+        let shots = importer.shoots.flatMap(\.shots), cull = importer.cull
+        importer.keepOnlyPicks()
         #expect(importer.chosenCount == 5)
+        cull.open(shots, at: shots[0], from: try #require(importer.source).photos)
+        cull.marks.set([cull.address(of: shots[1]): PhotoMarks(flag: .pick), cull.address(of: shots[4]): PhotoMarks(flag: .pick)], name: "Pick")
+        importer.keepOnlyPicks()
+        #expect(importer.chosenCount == 2 && importer.choices.excluded == [shots[0].id, shots[2].id, shots[3].id])
+        cull.marks.set([cull.address(of: shots[2]): PhotoMarks(flag: .pick)], name: "Pick")
+        #expect(importer.chosenCount == 3)
+    }
+
+    @Test func photosOfTwoCardsKeepTheirOwnMarks() {
+        let cull = CardCull()
+        func shot(_ size: Int) -> CardShot {
+            let object = CameraObject(handle: 1, format: 0xB108, size: size, name: "IMG_0001.CR3", isHeldForHost: false)
+            return CardShot.shots(from: [CardFile(object: object, taken: Self.midnight)])[0]
+        }
+        cull.marks.set([cull.address(of: shot(10)): PhotoMarks(flag: .reject)], name: "Reject")
+        #expect(cull.marks(of: shot(11)).isEmpty && cull.marks(of: shot(10)).flag == .reject)
+        #expect(cull.address(of: shot(10)).lastPathComponent == cull.address(of: shot(11)).lastPathComponent)
     }
 
     @Test func undoKeepsANameTypedMeanwhileAndEndsWithAnImport() async throws {
