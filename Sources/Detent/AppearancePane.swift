@@ -55,6 +55,7 @@ struct AppearancePane: View {
             }
         }
         .formStyle(.grouped)
+        .modifier(HardTopEdge())
         .atMost(height: 780)
     }
 
@@ -170,6 +171,13 @@ struct AppearancePane: View {
     }
 }
 
+/// Bright pictures would shine through the names of the tabs.
+private struct HardTopEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) { content.scrollEdgeEffectStyle(.hard, for: .top) } else { content }
+    }
+}
+
 // MARK: Choosing colors
 
 /// A swatch with its name, and a ring if it is the one.
@@ -204,7 +212,7 @@ private struct SwatchName: View {
 
     var body: some View {
         Text(name).font(.caption).fontWeight(isOn ? .semibold : .regular).multilineTextAlignment(.center)
-            .lineLimit(2, reservesSpace: name.contains(" ")).frame(width: 62).frame(maxHeight: .infinity, alignment: .top)
+            .lineLimit(2, reservesSpace: name.contains(" ")).frame(width: 70).frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -232,7 +240,7 @@ private struct TintRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Background")
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(Look.Tint.all, id: \.self) { each in
                     Swatch(name: each.name, isOn: tint == each) { tint = each } fill: { Color(each.swatch) }
                 }

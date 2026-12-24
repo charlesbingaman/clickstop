@@ -92,7 +92,7 @@ struct ImportView: View {
                 .disabled(isCopying || cull.desk.tally.picked == 0)
                 .help("Leave out every photo that is not picked, and go back to name the shoots")
             Button("Done", action: stopCulling)
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .help("Back to the shoots. Rejected photos are left out (Esc)")
         }
     }
@@ -743,7 +743,7 @@ private struct StartButton: View {
 
     var body: some View {
         Button(label, action: importer.startOrAsk)
-            .buttonStyle(.borderedProminent)
+            .prominentInToolbar()
             // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
             .keyboardShortcut(isNaming ? nil : .defaultAction)
             .disabled(!importer.canStart)

@@ -73,7 +73,7 @@ struct CullView: View {
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
                 .help("Copy the picked photos, or this one if none is picked, to another folder (⇧⌘E)")
             Button(desk.tally.picked == 0 ? "Send Picks" : desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks", action: send)
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .disabled(desk.tally.picked == 0 || !model.lightroom.isInstalled)
                 .help("Add the picked photos to Lightroom Classic, where they are, with their marks")
         }

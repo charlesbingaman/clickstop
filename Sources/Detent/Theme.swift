@@ -173,6 +173,21 @@ extension View {
     }
 }
 
+extension View {
+    /// The one button in a toolbar that goes on. Toolbars take over the window's text color, which is dark in the light appearance.
+    func prominentInToolbar() -> some View { modifier(ProminentInToolbar()) }
+}
+
+private struct ProminentInToolbar: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlActiveState) private var state
+
+    func body(content: Content) -> some View {
+        // The Mac takes the blue away while another app is in front.
+        content.buttonStyle(.borderedProminent).foregroundStyle(!isEnabled ? Theme.soft : state == .inactive ? Theme.ink : Theme.onAccent)
+    }
+}
+
 /// The toolbar in the color that `Tones` gives it, or what is around a photo could not be the same in every look.
 struct MatchedToolbar: ViewModifier {
     @Environment(\.looked) private var looked

@@ -134,7 +134,7 @@ public struct Tones: Equatable, Sendable {
         let tone = Perceived(around)
         if tone.chroma > 0.02 { return "A colored surround changes how the colors of a photo look." }
         if tone.lightness < 0.35 { return "On a dark surround, photos look brighter and flatter than they will in print." }
-        if tone.lightness > 0.9 { return "On white, photos look darker than on middle gray, much like a print on paper." }
+        if tone.lightness > 0.9 { return "On a light surround, photos look darker than on middle gray, much like a print on paper." }
         return nil
     }
 }

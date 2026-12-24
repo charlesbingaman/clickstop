@@ -74,7 +74,8 @@ private struct ToneChart: View {
         GeometryReader { space in
             let width = space.size.width
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: Theme.control).fill(.black.opacity(0.35))
+                // Dark in every appearance, because its colors add up to white.
+                RoundedRectangle(cornerRadius: Theme.control).fill(Color(hex: 0x111316))
                 Canvas { context, size in draw(context, size) }.clipShape(RoundedRectangle(cornerRadius: Theme.control))
                 if choices.showsShadows { line(TonePaint.shadowColor, "Limit for shadows", choices.limits.shadows, width) { change(.shadows, to: $0) } }
                 if choices.showsHighlights { line(TonePaint.highlightColor, "Limit for highlights", choices.limits.highlights, width) { change(.highlights, to: $0) } }

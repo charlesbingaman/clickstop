@@ -99,7 +99,8 @@ struct ShootingView: View {
         // In steps, so that it does not draw everything anew for each point.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
         .background(Theme.ground)
-        .foregroundStyle(Theme.ink)
+        // The second is for quieter text. The Mac's own gray has too little contrast on a light tint.
+        .foregroundStyle(Theme.ink, Theme.soft)
         .background(WindowFinder {
             input.window = $0
             if let window = $0 { client.close(with: window) }
@@ -108,7 +109,7 @@ struct ShootingView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink).matchedPane().inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane().inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .modifier(MatchedToolbar())
         .modifier(SetupNaming(model: model, settings: settings))

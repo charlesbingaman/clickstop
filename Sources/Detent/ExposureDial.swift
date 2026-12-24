@@ -349,7 +349,8 @@ private struct DialRing: View, Animatable {
                 var turned = context
                 turned.translateBy(x: center.x, y: center.y)
                 turned.rotate(by: .radians(angle))
-                turned.opacity = fade
+                // Fainter than this, the next value could not be read.
+                turned.opacity = max(fade, 0.75)
                 turned.draw(label, at: .zero)
             }
 

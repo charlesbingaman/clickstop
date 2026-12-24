@@ -156,7 +156,7 @@ struct MarkEditor: View {
                 Button("Reset to the First Two") { change("Reset Marking Buttons") { $0 = MarkSet.standard }; settings.editedMarkSet = 0 }
             }
             Button(showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { showsInspector.toggle() }.help("What the chosen zone does")
-            Button("Done", action: close).buttonStyle(.borderedProminent).help("Back to the photos (Esc)")
+            Button("Done", action: close).prominentInToolbar().help("Back to the photos (Esc)")
         }
     }
 

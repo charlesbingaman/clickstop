@@ -186,7 +186,7 @@ struct LibraryView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.help("What the camera wrote (I)")
             Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .disabled(library.count == 0)
                 .help("Judge these photos one by one (Return)")
         }
