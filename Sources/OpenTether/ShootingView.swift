@@ -16,6 +16,7 @@ struct ShootingView: View {
     @ViewState private var dialFrames: [CanonProperty: CGRect] = [:]
     @ViewState private var showsTools = false
     @ViewState private var showsSets = false
+    @ViewState private var viewerFrame = CGRect.zero
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -52,6 +53,7 @@ struct ShootingView: View {
         .onAppear(perform: listen)
         .onDisappear(perform: input.stop)
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
+        .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
     }
 
     private var header: some View {
@@ -130,6 +132,7 @@ struct ShootingView: View {
     private var viewer: some View {
         Viewer(model: model, settings: settings, showsTools: $showsTools)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewerFrame = $0 }
     }
 
     private var photos: some View {
@@ -181,8 +184,13 @@ struct ShootingView: View {
 
     private func listen() {
         model.tools = settings.choices.tools
-        input.wantsScroll = { dial(at: $0) != nil }
+        model.usesAutofocus = settings.choices.usesAutofocus
+        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) }
         input.onScroll = { steps, place in
+            if turnsLine(at: place) {
+                settings.turnLine(by: Double(steps) * 0.25)
+                return true
+            }
             guard let property = dial(at: place) else { return false }
             active = property
             model.step(property, by: steps)
@@ -196,11 +204,31 @@ struct ShootingView: View {
         shoots.isChoosing ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
     }
 
+    private func turnsLine(at place: CGPoint) -> Bool {
+        settings.isEditingLines && settings.selected != nil && !shoots.isChoosing && viewerFrame.contains(place)
+    }
+
+    /// Keys that work on the chosen line while lines are being edited.
+    private func pressForLines(_ event: NSEvent) -> Bool {
+        let turns = event.modifierFlags.contains(.shift)
+        switch event.keyCode {
+        case 123: turns ? settings.turnLine(by: 0.1) : settings.nudgeLine(x: -1, y: 0)
+        case 124: turns ? settings.turnLine(by: -0.1) : settings.nudgeLine(x: 1, y: 0)
+        case 125: settings.nudgeLine(x: 0, y: 1)
+        case 126: settings.nudgeLine(x: 0, y: -1)
+        case 51, 117: settings.removeLine() // backspace, delete
+        case 36, 53: settings.stopEditingLines() // return, escape
+        default: return false
+        }
+        return true
+    }
+
     private func press(_ event: NSEvent) -> Bool {
         guard !shoots.isChoosing else { return false }
+        if settings.isEditingLines, pressForLines(event) { return true }
         switch event.keyCode {
         case 49: // space
-            if !event.isARepeat { model.takePhoto() }
+            if !event.isARepeat { model.takePhoto(autofocus: event.modifierFlags.contains(.shift) ? false : nil) }
             return true
         case 124, 126: // right, up
             model.step(active, by: 1)
@@ -222,6 +250,8 @@ struct ShootingView: View {
             active = property
         } else if key == "N", shoots.current != nil {
             showsSets = true
+        } else if key == "L" {
+            if settings.isEditingLines { settings.stopEditingLines() } else { showsTools = false; settings.editLines() }
         } else if key == "T" {
             showsTools.toggle()
         } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools).first(where: { $0.key == key }) {

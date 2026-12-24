@@ -134,6 +134,27 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(released == [[2], [1]])
     }
 
+    @Test func waitsWhenBusyAndTellsWhenFocusFails() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        let busy = PTPResponse.deviceBusy
+        await camera.fail(CanonOperation.releaseOn, with: Array(repeating: busy, count: 15) + [PTPResponse.ok, busy, busy])
+        try await session.takePhoto()
+
+        await camera.fail(CanonOperation.releaseOn, with: [PTPResponse.ok] + Array(repeating: busy, count: 21))
+        await #expect(throws: CameraError.notFocused) { try await session.takePhoto() }
+        #expect(await session.lastShot.contains("full press refused with 0x2019"))
+        #expect(await camera.calls.last == .init(operation: CanonOperation.releaseOff, parameters: [1]))
+
+        // Without autofocus, focus cannot be the reason.
+        await camera.fail(CanonOperation.releaseOn, with: [PTPResponse.ok] + Array(repeating: busy, count: 21))
+        await #expect(throws: CameraError.refused(operation: CanonOperation.releaseOn, response: busy)) {
+            try await session.takePhoto(autofocus: false)
+        }
+        try await session.takePhoto(autofocus: false)
+        #expect(await camera.calls.contains(.init(operation: CanonOperation.releaseOn, parameters: [2, 1])))
+    }
+
     @Test(arguments: [CaptureDestination.card, .computer])
     func shootsAndSaves(_ destination: CaptureDestination) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

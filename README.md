@@ -40,6 +40,9 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 | Key | Action |
 |---|---|
 | Space | Take a photo |
+| Shift-Space | Take a photo without focusing first |
+| U | Autofocus before each photo, on or off |
+| L | Place your own guide lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
 | S, A, I, C, W | Choose shutter speed, aperture, ISO, exposure compensation or white balance |
 | 1 to 8 | Choose the shooting mode, in the order shown |
 | Arrow keys | Change the chosen setting |

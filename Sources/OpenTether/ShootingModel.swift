@@ -33,7 +33,11 @@ final class ShootingModel: ObservableObject {
     @Published private var wanted: [CanonProperty: UInt32] = [:]
     @Published private(set) var timings = Timings()
     @Published private(set) var isShooting = false
-    @Published private(set) var problem: String?
+    @Published private(set) var problem: String? {
+        didSet { canSkipFocus = false }
+    }
+    /// True after a photo failed because the camera could not focus.
+    @Published private(set) var canSkipFocus = false
     @Published private(set) var link: (name: String, isFast: Bool)?
 
     /// Every photo the camera has ever taken, as written in the newest copied one.
@@ -50,9 +54,11 @@ final class ShootingModel: ObservableObject {
     private var hasStarted = false
     private var lastCopy: Task<Void, Never>?
     private var openSteps = ""
+    private var lastShot = ""
     private var sending: Set<CanonProperty> = []
     /// The assistants that are drawn into the live view.
     var tools = ImageTools()
+    var usesAutofocus = true
 
     var isConnected: Bool { cameraName != nil }
 
@@ -258,7 +264,8 @@ final class ShootingModel: ObservableObject {
         shoots.start(shoot)
     }
 
-    func takePhoto() {
+    /// - Parameter autofocus: nil follows the user's choice.
+    func takePhoto(autofocus: Bool? = nil) {
         guard let session, isConnected, !isShooting else { return }
         isShooting = true
         problem = nil
@@ -267,12 +274,14 @@ final class ShootingModel: ObservableObject {
         shutterTimes = [began]
         Task {
             do {
-                try await session.takePhoto()
+                try await session.takePhoto(autofocus: autofocus ?? usesAutofocus)
                 timings.add(.shutter, since: began)
             } catch {
                 shutterTimes.removeAll()
                 problem = "No photo was taken. \(error.localizedDescription)"
+                canSkipFocus = error as? CameraError == .notFocused
             }
+            lastShot = await session.lastShot
             isShooting = false
         }
     }
@@ -360,6 +369,7 @@ final class ShootingModel: ObservableObject {
         let shown = CanonProperty.exposureControls.map { property in
             state.values[property].map { ExposureLabel.text(for: $0, of: property) } ?? "none"
         }
+        lines.append("Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")")
         lines.append("Shutter count: \(state.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
         lines.append("Settings: \(shown.joined(separator: ", "))")
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)

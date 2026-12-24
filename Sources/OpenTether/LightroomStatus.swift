@@ -48,6 +48,7 @@ struct LightroomStatus: View {
 struct WideButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(configuration.isPressed ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1))

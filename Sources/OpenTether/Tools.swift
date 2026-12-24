@@ -29,7 +29,8 @@ extension ScreenSettings {
         [tool("Peaking", "P", "scope", \.tools.peaking),
          tool("Last photo", "O", "square.on.square", \.showsLastPhoto),
          tool("Mirror", "V", "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
-         tool("Grid", "G", "grid", \.showsGuides)]
+         tool("Grid", "G", "grid", \.showsGuides),
+         tool("Autofocus", "U", "viewfinder", \.usesAutofocus)]
     }
 }
 
@@ -111,13 +112,21 @@ struct ToolTray: View {
             group("Exposure", settings.exposureTools)
             group("Focus and framing", [model.zoomTool] + settings.framingTools)
             row("Lines") {
-                ForEach(GuideLines.allCases, id: \.self) { lines in
+                ForEach(GuideLines.presets, id: \.self) { lines in
                     segment(lines.rawValue, isOn: settings.choices.showsGuides && settings.choices.guides == lines) {
                         settings.choices.guides = lines
                         settings.choices.showsGuides = true
                     }
                 }
             }
+            Button(action: settings.editLines) {
+                HStack {
+                    Text(settings.choices.lines.isEmpty ? "Place your own lines" : "Edit your own lines")
+                    Spacer()
+                    KeyCap(key: "L")
+                }
+            }
+            .buttonStyle(WideButton())
             row("Crop") {
                 ForEach(CropPreview.allCases, id: \.self) { crop in
                     segment(crop.rawValue, isOn: settings.choices.crop == crop) { settings.choices.crop = crop }

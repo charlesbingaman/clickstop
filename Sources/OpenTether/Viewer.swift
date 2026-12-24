@@ -16,9 +16,10 @@ struct Viewer: View {
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
         .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(alignment: .bottomLeading) { readouts.padding(16) }
+        .overlay(alignment: .bottomLeading) { if !settings.isEditingLines { readouts.padding(16) } }
+        .overlay(alignment: .bottom) { if settings.isEditingLines { GuideBar(settings: settings).padding(16) } }
         .overlay(alignment: .topTrailing) {
-            if model.isConnected {
+            if model.isConnected, !settings.isEditingLines {
                 HStack(alignment: .top, spacing: 10) {
                     if showsTools { ToolTray(model: model, settings: settings) }
                     ToolRail(model: model, settings: settings, showsTools: $showsTools)
@@ -38,6 +39,9 @@ struct Viewer: View {
                     }
                     .buttonStyle(PillButton(fill: Theme.accent, ink: Theme.ground))
                     .help("Click to hide")
+                    if model.canSkipFocus {
+                        Button("Take it without focusing") { model.takePhoto(autofocus: false) }.buttonStyle(PillButton())
+                    }
                 }
             }
             .padding(16)
@@ -61,7 +65,16 @@ struct Viewer: View {
                     }
                 }
                 .scaleEffect(x: choices.isMirrored ? -1 : 1)
-                .overlay { if choices.showsGuides { Guides(lines: choices.guides) } }
+                .overlay {
+                    // The lines belong to the whole picture, so they mean nothing in a magnified part.
+                    if model.isZoomed {
+                        EmptyView()
+                    } else if settings.isEditingLines {
+                        GuideEditor(settings: settings)
+                    } else if choices.showsGuides {
+                        GuideDrawing(lines: choices.guides == .custom ? choices.lines : choices.guides.lines)
+                    }
+                }
                 .overlay { if let ratio = choices.crop.ratio { CropMask(ratio: ratio) } }
         } else {
             Text(model.status).font(.title3).foregroundStyle(Theme.soft)
@@ -129,36 +142,6 @@ private struct HistogramView: View {
             context.fill(path, with: .color(Theme.ink))
         }
         .accessibilityLabel("Histogram")
-    }
-}
-
-private struct Guides: View {
-    let lines: GuideLines
-
-    var body: some View {
-        Canvas { context, size in
-            var path = Path()
-            func cross(at fractions: [CGFloat]) {
-                for fraction in fractions {
-                    path.move(to: CGPoint(x: size.width * fraction, y: 0))
-                    path.addLine(to: CGPoint(x: size.width * fraction, y: size.height))
-                    path.move(to: CGPoint(x: 0, y: size.height * fraction))
-                    path.addLine(to: CGPoint(x: size.width, y: size.height * fraction))
-                }
-            }
-            switch lines {
-            case .thirds: cross(at: [1 / 3, 2 / 3])
-            case .golden: cross(at: [0.382, 0.618])
-            case .center: cross(at: [0.5])
-            case .diagonal:
-                path.move(to: .zero)
-                path.addLine(to: CGPoint(x: size.width, y: size.height))
-                path.move(to: CGPoint(x: size.width, y: 0))
-                path.addLine(to: CGPoint(x: 0, y: size.height))
-            }
-            context.stroke(path, with: .color(.white.opacity(0.45)), lineWidth: 1)
-        }
-        .allowsHitTesting(false)
     }
 }
 

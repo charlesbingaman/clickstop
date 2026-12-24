@@ -2,8 +2,25 @@ import Foundation
 import LiveTools
 
 /// Lines drawn over the picture to help with composition.
-enum GuideLines: String, Codable, CaseIterable {
+enum GuideLines: String, Codable {
     case thirds = "Thirds", golden = "Golden", center = "Center", diagonal = "Diagonal"
+    /// The lines the user has placed.
+    case custom = "Custom"
+
+    static let presets: [GuideLines] = [.thirds, .golden, .center, .diagonal]
+
+    var lines: [GuideLine] {
+        func cross(at places: [Double]) -> [GuideLine] { places.map(GuideLine.vertical) + places.map(GuideLine.horizontal) }
+        switch self {
+        case .thirds: return cross(at: [1 / 3, 2 / 3])
+        case .golden: return cross(at: [0.382, 0.618])
+        case .center: return cross(at: [0.5])
+        case .diagonal:
+            return [GuideLine(from: CGPoint(x: 0.2, y: 0.2), to: CGPoint(x: 0.8, y: 0.8)),
+                    GuideLine(from: CGPoint(x: 0.2, y: 0.8), to: CGPoint(x: 0.8, y: 0.2))]
+        case .custom: return []
+        }
+    }
 }
 
 /// Shows how the picture will look in another shape. The photo itself is not cut.
@@ -30,6 +47,29 @@ struct ScreenChoices: Codable, Equatable {
     var crop = CropPreview.full
     var showsLastPhoto = false
     var isMirrored = false
+    var usesAutofocus = true
+    var lines: [GuideLine] = []
+
+    init() {}
+
+    /// Choices saved by an older version lack the newer ones, which then keep their defaults.
+    init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys, _ standard: Value) -> Value {
+            (try? saved.decodeIfPresent(Value.self, forKey: key)) ?? standard
+        }
+        layout = read(.layout, layout)
+        sizes = read(.sizes, sizes)
+        tools = read(.tools, tools)
+        showsHistogram = read(.showsHistogram, showsHistogram)
+        showsGuides = read(.showsGuides, showsGuides)
+        guides = read(.guides, guides)
+        crop = read(.crop, crop)
+        showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
+        isMirrored = read(.isMirrored, isMirrored)
+        usesAutofocus = read(.usesAutofocus, usesAutofocus)
+        lines = read(.lines, lines)
+    }
 }
 
 /// How the shooting screen is arranged, kept between launches.
@@ -44,6 +84,11 @@ final class ScreenSettings: ObservableObject {
             defaults.set(data, forKey: Self.key)
         }
     }
+
+    @Published var isEditingLines = false
+    @Published var selectedLine: UUID?
+    /// How large the live view is drawn, for angles.
+    var pictureSize = CGSize(width: 900, height: 600)
 
     init() {
         choices = defaults.data(forKey: Self.key)

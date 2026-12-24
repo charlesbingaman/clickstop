@@ -59,7 +59,7 @@ struct NewShootView: View {
                             .foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer()
-                    Button("Change", action: chooseRoot).buttonStyle(PillButton())
+                    Button("Change", action: chooseRoot).buttonStyle(SmallButton())
                 }
                 .frame(minHeight: 64)
                 line
@@ -253,7 +253,7 @@ struct ShootMenu: View {
                 Text("Next set").foregroundStyle(Theme.soft)
                 HStack(spacing: 8) {
                     LargeField(title: "Next set", text: $newSet, prompt: "Name").focused($isNaming).onSubmit(startSet)
-                    Button("Start", action: startSet).buttonStyle(PillButton()).disabled(newSet.isEmpty)
+                    Button("Start", action: startSet).buttonStyle(SmallButton()).disabled(newSet.isEmpty)
                 }
                 let sets = shoots.sets()
                 if !sets.isEmpty {
@@ -323,7 +323,7 @@ struct LargeField: View {
     }
 }
 
-struct PillButton: ButtonStyle {
+struct SmallButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 18)
