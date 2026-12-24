@@ -14,6 +14,7 @@ struct ShootingView: View {
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var client: ClientReview
+    @ObservedObject private var copies: SecondCopies
 
     @ViewState private var active = CameraSetting.shutterSpeed
     @ViewState private var typing: CameraSetting?
@@ -36,6 +37,7 @@ struct ShootingView: View {
         series = model.series
         focus = model.focus
         client = model.client
+        copies = model.copies
     }
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -112,7 +114,7 @@ struct ShootingView: View {
                     .monospacedDigit()
             }
             .help("The camera, its connection and Lightroom Classic")
-            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, sends: sends) }
+            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, importer: importer, sends: sends) }
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
             Button("Image Settings", systemImage: "camera.filters") { showsImage.toggle() }
@@ -137,7 +139,7 @@ struct ShootingView: View {
 
     /// What the photographer should know about, but not be interrupted for.
     private var needsAttention: Bool {
-        model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
+        copies.isAway || copies.fault != nil || model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
     }
 
     private var cameraTitle: String {
@@ -384,6 +386,8 @@ private struct ModePicker: View {
 private struct CameraDetails: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var lightroom: LightroomLink
+    @ObservedObject var copies: SecondCopies
+    @ObservedObject var importer: ImportModel
     let sends: Bool
 
     var body: some View {
@@ -401,6 +405,7 @@ private struct CameraDetails: View {
                     Text(model.status).foregroundStyle(.secondary)
                 }
             }
+            Section("Copies") { SecondCopyStatus(copies: copies, importer: importer) }
             if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }
         }
         .formStyle(.grouped)

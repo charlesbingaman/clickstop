@@ -11,6 +11,7 @@ struct Viewer: View {
     @ObservedObject private var neutral: NeutralPicker
     @ObservedObject private var client: ClientReview
     @ObservedObject private var codes: CodeReader
+    @ObservedObject private var copies: SecondCopies
     @ObservedObject private var shoots: ShootBook
 
     @ViewState private var isDropping = false
@@ -22,6 +23,7 @@ struct Viewer: View {
         neutral = model.neutral
         client = model.client
         codes = model.codes
+        copies = model.copies
         shoots = model.shoots
     }
 
@@ -63,7 +65,7 @@ struct Viewer: View {
         }
         .overlay(alignment: .bottom) {
             if let photo = model.reviewed, let place = model.photos.firstIndex(where: { $0.id == photo.id }) {
-                Text("\(photo.name), \(place + 1) of \(model.photos.count)")
+                Text("\(photo.name), \(place + 1) of \(model.photos.count)" + (copies.hasBoth(photo) ? ", in 2 places" : ""))
                     .font(Theme.text(13)).monospacedDigit().lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal, 14).frame(height: 32)
                     .background(.regularMaterial, in: Capsule())
