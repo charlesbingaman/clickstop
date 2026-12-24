@@ -164,9 +164,13 @@ private struct PhotoCaption: View {
     var body: some View {
         let hint = hint
         if info != .none || hint != nil {
-            // In a small window the name and the remark matter most.
+            // In a small window the exposure goes below the name. The name and the remark matter most.
             ViewThatFits(in: .horizontal) {
                 line(hint, hasExposure: info == .exposure)
+                if info == .exposure, let exposure {
+                    line(hint, hasExposure: false, below: exposure)
+                    line(hint, hasExposure: false, hasPlace: false, below: exposure)
+                }
                 line(hint, hasExposure: false)
                 line(hint, hasExposure: false, hasPlace: false)
             }
@@ -182,28 +186,33 @@ private struct PhotoCaption: View {
         return remarks.first.map { ($0.symbol, words.joined(separator: ", ")) }
     }
 
+    private var exposure: String? { (item.record.facts?.exposure).flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") } }
+
     /// The usual gray is hard to read over a mid-tone photo.
     private var quiet: Color { .white.opacity(0.8) }
 
-    private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true) -> some View {
-        HStack(spacing: 10) {
-            if info != .none {
-                MarkBadge(marks: marks[item.id], hasGround: false)
-                Text(item.name).truncationMode(.middle).fontWeight(.semibold)
-                if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(quiet) }
-                if hasExposure, !item.record.files.isEmpty { Text(item.record.kind).foregroundStyle(quiet) }
-                if hasExposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(quiet) }
-                if let note { Text(note).foregroundStyle(quiet) }
-                if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(quiet) }
-                if hint != nil { Divider().frame(height: 14) }
+    private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true, below: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                if info != .none {
+                    MarkBadge(marks: marks[item.id], hasGround: false)
+                    Text(item.name).truncationMode(.middle).fontWeight(.semibold)
+                    if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(quiet) }
+                    if hasExposure, !item.record.files.isEmpty { Text(item.record.kind).foregroundStyle(quiet) }
+                    if hasExposure, let exposure { Text(exposure).foregroundStyle(quiet) }
+                    if let note { Text(note).foregroundStyle(quiet) }
+                    if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(quiet) }
+                    if hint != nil { Divider().frame(height: 14) }
+                }
+                if let hint {
+                    HStack(spacing: 6) { Image(systemName: hint.symbol); Text(hint.words) }.fontWeight(.medium)
+                }
             }
-            if let hint {
-                HStack(spacing: 6) { Image(systemName: hint.symbol); Text(hint.words) }.fontWeight(.medium)
-            }
+            if let below { Text(below).foregroundStyle(quiet) }
         }
         .font(Theme.text(13)).monospacedDigit().lineLimit(1)
-        .padding(.horizontal, 14).frame(height: 32)
-        .background(.regularMaterial, in: Capsule())
+        .padding(.horizontal, 14).frame(height: below == nil ? 32 : 50)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
     }

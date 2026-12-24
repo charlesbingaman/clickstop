@@ -93,8 +93,8 @@ struct Viewer: View {
                 if neutral.isPicking || neutral.isWorking { neutralHint }
             }
             .padding(16)
-            // Below the photo's name.
-            .padding(.top, desk.current == nil ? 0 : 88)
+            // Below the photo's name, also where it takes two rows.
+            .padding(.top, desk.current == nil ? 0 : 106)
         }
     }
 
