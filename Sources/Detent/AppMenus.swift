@@ -311,6 +311,7 @@ struct ShortcutList: View {
                 row("Open the photo large", "Return")
                 row("Next or previous photo", "Left", "Right")
                 row("Next or previous group", "Up", "Down")
+                row("First or last photo", "Home", "End")
                 row("Next unrated photo", "N")
                 row("Pick, reject, or clear all marks", "P", "X", "U")
                 row("Stars, or none", "1", "to", "5", "0")
