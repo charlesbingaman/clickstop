@@ -10,6 +10,7 @@ struct Viewer: View {
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var neutral: NeutralPicker
     @ObservedObject private var client: ClientReview
+    @ObservedObject private var codes: CodeReader
     @ObservedObject private var shoots: ShootBook
 
     @ViewState private var isDropping = false
@@ -20,6 +21,7 @@ struct Viewer: View {
         focus = model.focus
         neutral = model.neutral
         client = model.client
+        codes = model.codes
         shoots = model.shoots
     }
 
@@ -90,6 +92,7 @@ struct Viewer: View {
                     strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
                           "Taken while the cable was out. They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
                 }
+                if codes.isOn, model.hasFrame, model.reviewed == nil { codeHint }
                 if let problem = model.problem { notice(problem) }
                 if neutral.isPicking || neutral.isWorking { neutralHint }
             }
@@ -114,6 +117,17 @@ struct Viewer: View {
         .frame(maxWidth: 480)
         .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
+    }
+
+    private var codeHint: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "barcode.viewfinder")
+            Text(codes.last.map { "The set is now \($0)" } ?? "Hold a barcode or QR code in the picture").lineLimit(1).truncationMode(.middle)
+            Button("Done") { codes.isOn = false }.buttonStyle(.borderless)
+        }
+        .font(Theme.text(13))
+        .padding(.horizontal, 16).frame(height: 44)
+        .floatingGlass(in: Capsule())
     }
 
     private var neutralHint: some View {

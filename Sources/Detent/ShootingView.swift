@@ -24,6 +24,7 @@ struct ShootingView: View {
     @ViewState private var showsImage = false
     @ViewState private var viewerFrame = CGRect.zero
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.dismissWindow) private var dismissWindow
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -71,7 +72,11 @@ struct ShootingView: View {
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear(perform: listen)
-        .onDisappear(perform: input.stop)
+        .onDisappear {
+            input.stop()
+            // The client's window has no use of its own, and would keep the app open.
+            dismissWindow(id: "client")
+        }
         .onChange(of: undoManager) { _, manager in settings.undo = manager }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
@@ -84,7 +89,7 @@ struct ShootingView: View {
             Button("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
                 .help("Change the set or start a new shoot (N)")
                 .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
-                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom)
+                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }

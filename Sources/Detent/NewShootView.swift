@@ -183,6 +183,7 @@ struct ShootMenu: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var shoots: ShootBook
     @ObservedObject var lightroom: LightroomLink
+    @ObservedObject var codes: CodeReader
 
     @ViewState private var newSet = ""
     @ViewState private var showsNotes = false
@@ -205,6 +206,8 @@ struct ShootMenu: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: min(CGFloat(sets.count) * 36, 216))
                 }
+                Toggle("Name sets from barcodes", isOn: $codes.isOn)
+                    .help("Hold a barcode or QR code into the live view to start a set with its name")
                 Divider()
                 DisclosureGroup("Photo Info", isExpanded: $showsNotes) {
                     VStack(spacing: 8) {

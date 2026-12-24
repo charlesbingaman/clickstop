@@ -98,6 +98,7 @@ final class ShootingModel: ObservableObject {
     let series = SeriesControl()
     let neutral = NeutralPicker()
     let client = ClientReview()
+    let codes = CodeReader()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
@@ -150,6 +151,7 @@ final class ShootingModel: ObservableObject {
         hasStarted = true
         focus.model = self
         client.model = self
+        codes.model = self
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
         importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
