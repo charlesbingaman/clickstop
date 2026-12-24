@@ -15,6 +15,8 @@ import Testing
 
     private func connected() async throws -> ShootingModel {
         let model = ShootingModel()
+        // As start() does, which would look for real cameras too.
+        (model.client.model, model.phone.model) = (model, model)
         model.startDemo(with: SimulatedCamera(photo: Data([1]), frame: DemoPicture.jpeg(width: 480, phase: 0)))
         try await until { model.isConnected && model.hasFrame }
         return model
