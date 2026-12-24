@@ -9,10 +9,11 @@ struct SettingsView: View {
     @ObservedObject var settings: ScreenSettings
 
     /// The last pane comes back the next time.
-    @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Layout"
+    @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Appearance"
 
     var body: some View {
         TabView(selection: $pane) {
+            AppearancePane(looks: settings.looks).tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }.tag("Appearance")
             tab("Layout", "rectangle.split.2x1") {
                 Section {
                     LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {

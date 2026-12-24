@@ -312,13 +312,13 @@ struct ClientDisplay: View {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
                     .overlay { if client.showsCrop { CropDrawing(crop: settings.choices.overlaySet.crop) } }
             } else {
-                Text(model.shoots.current?.title ?? "").font(Theme.display(44)).foregroundStyle(.white)
+                Text(model.shoots.current?.title ?? "").font(Theme.display(44)).foregroundStyle(Theme.onPhotoGround)
             }
         }
         .overlay(alignment: .bottom) {
             if client.showsNames, client.source == .photo, let name = (desk.current ?? desk.items.first)?.name {
                 Text(name).font(Theme.text(15)).padding(.horizontal, 16).frame(height: 36)
-                    .background(.regularMaterial, in: Capsule()).padding(20)
+                    .captionGround(in: Capsule()).padding(20)
             }
         }
         .ignoresSafeArea()

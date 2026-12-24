@@ -27,7 +27,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width) }
+            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width).besidePhoto() }
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)

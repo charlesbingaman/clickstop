@@ -227,7 +227,7 @@ struct LiveTouch: View {
         let color: Color = switch target.result {
         case .working: .white
         case .focused: .green
-        case .failed: Theme.alert
+        case .failed: .orange
         }
         return RoundedRectangle(cornerRadius: 6)
             // A broken line, so that the color is not the only sign.
@@ -325,6 +325,8 @@ private struct FocusRing: View {
     @ViewState private var sent = 0
     private let pitch: CGFloat = 11
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         Canvas { context, size in
             let shift = CGFloat(focus.position) * pitch
@@ -334,13 +336,13 @@ private struct FocusRing: View {
                 let isLong = mark % 5 == 0
                 let fade = 1 - abs(x - size.width / 2) / (size.width / 2)
                 context.fill(Path(CGRect(x: x - 1, y: isLong ? 8 : 13, width: 2, height: size.height - (isLong ? 16 : 26))),
-                             with: .color(Theme.ink.opacity(0.25 + 0.6 * fade)))
+                             with: .color(looked[.ink].opacity(0.25 + 0.6 * fade)))
             }
             if let near = focus.nearMark {
                 let x = min(max(size.width / 2 + CGFloat(near) * pitch - shift, 2), size.width - 2)
-                context.fill(Path(CGRect(x: x - 1.5, y: 2, width: 3, height: size.height - 4)), with: .color(Theme.alert))
+                context.fill(Path(CGRect(x: x - 1.5, y: 2, width: 3, height: size.height - 4)), with: .color(.orange))
             }
-            context.fill(Path(ellipseIn: CGRect(x: size.width / 2 - 4, y: 0, width: 8, height: 8)), with: .color(Theme.accent))
+            context.fill(Path(ellipseIn: CGRect(x: size.width / 2 - 4, y: 0, width: 8, height: 8)), with: .color(looked[.mark]))
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 2)

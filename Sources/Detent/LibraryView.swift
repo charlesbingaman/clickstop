@@ -46,7 +46,7 @@ struct LibraryView: View {
             // They stay where they are while shooting, however wide the sidebar is.
             HSplitView {
                 if showsSidebar {
-                    LibrarySidebar(library: library)
+                    LibrarySidebar(library: library).matchedPane()
                         .frame(minWidth: 200, idealWidth: sidebarWidth, maxWidth: 340, maxHeight: .infinity)
                         .onGeometryChange(for: Double.self) { $0.size.width.rounded() } action: { if $0 >= 200 { sidebarWidth = $0 } }
                 }
@@ -67,7 +67,7 @@ struct LibraryView: View {
             // The arrow keys go to the photos that were found.
             .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
             .inspector(isPresented: $showsInfo) {
-                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane().inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
             .onAppear {
                 library.follow(settings.choices.cull)
@@ -618,7 +618,7 @@ private struct GridCell: View {
                             if groupCount > 1 {
                                 Label("\(groupCount)", systemImage: "square.stack.3d.down.right").font(.system(size: 11, weight: .semibold)).monospacedDigit()
                                     .padding(.horizontal, 7).frame(height: 20)
-                                    .background(.regularMaterial, in: Capsule())
+                                    .captionGround(in: Capsule())
                                     .padding(4)
                                     .help("\(groupCount) photos taken in one go")
                             }
@@ -638,7 +638,7 @@ private struct GridCell: View {
         }
         .padding(7)
         // As in the Finder: gray around the picture, because a color there changes how the photo looks.
-        .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.18)) } }
+        .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(0.18)) } }
         .overlay {
             PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id) }) { keys, count in
                 takeFocus()

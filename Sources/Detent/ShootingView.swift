@@ -108,8 +108,9 @@ struct ShootingView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink).matchedPane().inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
+        .modifier(MatchedToolbar())
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
         .sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: desk.loader, folder: model.previewFolder(of: $0.id)) }
@@ -129,6 +130,7 @@ struct ShootingView: View {
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.turn) { _, turn in model.turn = turn }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+        .dressed(settings.looks, in: library.isOpen || importer.isOpen ? .library : .shooting)
     }
 
     /// Grid lines belong to the live view. The library and the marking editor bring inspectors of their own.
@@ -283,7 +285,7 @@ struct ShootingView: View {
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
                 if showsPhotoColumn {
-                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
                 } else {
                     ForEach(dials, id: \.self) { setting in
                         ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {

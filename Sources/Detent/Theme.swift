@@ -13,7 +13,7 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 ///
 /// The colors are worked out in `Tones` from what was chosen in Settings, for the part of the app that they are used in.
 enum Theme {
-    static let ground = Tone(.ground), panel = Tone(.panel), raised = Tone(.raised)
+    static let ground = Tone(.ground), bar = Tone(.bar), panel = Tone(.panel), raised = Tone(.raised)
     static let edge = Tone(.edge), line = Tone(.line), soft = Tone(.soft), ink = Tone(.ink)
     /// The dot on a dial and the shutter, with a ring around them. It marks where to read and what to press next, and nothing else.
     static let accent = Tone(.accent)
@@ -21,7 +21,7 @@ enum Theme {
     static let mark = Tone(.mark)
     static let onAccent = Tone(.onAccent)
     static let alert = Tone.alert
-    /// Around photos and around the live view. Neutral unless someone wants it otherwise, because a tinted surround changes how a photo's color is judged.
+    /// Around photos and around the live view: like the toolbar, unless something else was chosen.
     static let photoGround = Tone(.aroundPhoto), onPhotoGround = Tone(.onAroundPhoto), liveGround = Tone(.aroundLive)
 
     static let gap: CGFloat = 12
@@ -99,6 +99,9 @@ extension View {
     /// Below words over a photo, which are read and not pressed.
     func captionGround<Outline: Shape>(in shape: Outline) -> some View { modifier(CaptionGround(shape: shape)) }
 
+    /// A list or a form at the side of the window, which would otherwise be gray in every look.
+    func matchedPane() -> some View { scrollContentBackground(.hidden).background(Theme.bar) }
+
     /// A border where a panel would melt into the background: on black, and with strong contrast.
     func edged(_ corner: CGFloat = Theme.panelCorner) -> some View { modifier(Edged(corner: corner)) }
 }
@@ -167,6 +170,15 @@ extension View {
     /// for symbols and leaves words 6 points. Belongs on the label, so that the whole capsule can be clicked.
     @ViewBuilder func toolbarWords() -> some View {
         if #available(macOS 26, *) { padding(.horizontal, 6) } else { self }
+    }
+}
+
+/// The toolbar in the color that `Tones` gives it, or what is around a photo could not be the same in every look.
+struct MatchedToolbar: ViewModifier {
+    @Environment(\.looked) private var looked
+
+    func body(content: Content) -> some View {
+        content.toolbarBackground(looked[.bar], for: .windowToolbar).toolbarBackground(.visible, for: .windowToolbar)
     }
 }
 

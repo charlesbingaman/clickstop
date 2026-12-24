@@ -4,7 +4,7 @@ import Testing
 
 struct TonesTests {
     private func hexes(_ tones: Tones) -> [Int] {
-        [Tones.Role.ground, .panel, .raised, .edge, .line, .soft, .ink, .accent, .words].map { tones[$0].hex }
+        [Tones.Role.ground, .bar, .panel, .raised, .edge, .line, .soft, .ink, .accent, .words].map { tones[$0].hex }
     }
 
     private func look(_ change: (inout Look) -> Void) -> Look {
@@ -17,14 +17,25 @@ struct TonesTests {
     @Test func standardIsTheDesignSystem() {
         let look = Look()
         #expect(hexes(Tones(look, in: .shooting, isDark: true))
-            == [0x101215, 0x1A1D22, 0x262A31, 0x30343B, 0x7A828D, 0xA9B0B9, 0xF4F5F6, 0x1A50FF, 0x8EA6FF])
+            == [0x101215, 0x1C1C1C, 0x1A1D22, 0x262A31, 0x30343B, 0x7A828D, 0xA9B0B9, 0xF4F5F6, 0x1A50FF, 0x8EA6FF])
         #expect(hexes(Tones(look, in: .library, isDark: false))
-            == [0xF4F5F6, 0xFFFFFF, 0xE6E8EA, 0xD0D4D8, 0x6F7781, 0x4B525B, 0x101215, 0x1A50FF, 0x0B3FE0])
+            == [0xF4F5F6, 0xEAEAEA, 0xFFFFFF, 0xE6E8EA, 0xD0D4D8, 0x6F7781, 0x4B525B, 0x101215, 0x1A50FF, 0x0B3FE0])
         #expect(hexes(Tones(look, in: .shooting, isDark: true, isStrong: true))
-            == [0x000000, 0x101215, 0x262A31, 0x7A828D, 0xB4BAC2, 0xD3D7DB, 0xFFFFFF, 0x2F62FF, 0xB8C6FF])
+            == [0x000000, 0x000000, 0x101215, 0x262A31, 0x7A828D, 0xB4BAC2, 0xD3D7DB, 0xFFFFFF, 0x2F62FF, 0xB8C6FF])
         #expect(hexes(Tones(look, in: .shooting, isDark: false, isStrong: true))
-            == [0xFFFFFF, 0xFFFFFF, 0xE6E8EA, 0x6F7781, 0x3A4049, 0x2E343B, 0x000000, 0x0B3FE0, 0x0831B0])
-        #expect(Tones(look, in: .photo, isDark: true)[.aroundPhoto].hex == 0x777777)
+            == [0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xE6E8EA, 0x6F7781, 0x3A4049, 0x2E343B, 0x000000, 0x0B3FE0, 0x0831B0])
+    }
+
+    /// Around the live view and around a photo it looks like the title and the toolbar, whatever the look.
+    @Test func aroundThePictureIsTheToolbar() {
+        for tint in Look.Tint.all {
+            for appearance in Look.Appearance.allCases {
+                for isDark in [true, false] {
+                    let tones = Tones(look { ($0.tint, $0.appearance) = (tint, appearance) }, in: .shooting, isDark: isDark)
+                    #expect(tones[.aroundLive] == tones[.bar] && tones[.aroundPhoto] == tones[.bar])
+                }
+            }
+        }
     }
 
     @Test func namedColorsAreAsDrawn() {
@@ -60,7 +71,7 @@ struct TonesTests {
     }
 
     private func check(_ tones: Tones, _ name: String) {
-        let grounds = [Tones.Role.ground, .panel, .raised]
+        let grounds = [Tones.Role.ground, .bar, .panel, .raised]
         for (role, least) in [(Tones.Role.ink, 7.0), (.soft, 4.5), (.words, 4.5), (.line, 3)] {
             for ground in grounds {
                 let contrast = tones[role].contrast(with: tones[ground])
@@ -111,6 +122,7 @@ struct TonesTests {
     }
 
     @Test func surroundsThatFollow() {
+        #expect(Tones(look { $0.surround = .middleGray }, in: .photo, isDark: false)[.aroundPhoto].hex == 0x777777)
         let match = Tones(look { ($0.surround, $0.tint) = (.background, .midnight) }, in: .library, isDark: true)
         #expect(match[.aroundPhoto] == match[.ground])
         // A strong color around the photo sets the hue of the panels beside it, and a gray one does not.

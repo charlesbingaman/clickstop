@@ -33,13 +33,14 @@ struct Viewer: View {
 
     var body: some View {
         ZStack {
-            // Photos sit on a neutral gray, so that nothing colored touches them.
-            if model.hasFrame || desk.current != nil || model.lastFrame != nil { Theme.photoGround } else { Theme.panel }
+            if desk.current != nil { Theme.photoGround } else if model.hasFrame || model.lastFrame != nil { Theme.liveGround } else { Theme.panel }
             picture
             if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        // Where other apps for photos have it: a right click beside the picture.
+        .contextMenu { SurroundItems(looks: settings.looks, place: .shooting) }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
             do { try settings.overlay(url) } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
@@ -105,7 +106,7 @@ struct Viewer: View {
     }
 
     /// How things stand, for as long as they do.
-    private func strip(_ title: String, _ text: String, _ symbol: String, _ color: Color) -> some View {
+    private func strip(_ title: String, _ text: String, _ symbol: String, _ color: Tone) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(color)
             VStack(alignment: .leading, spacing: 1) {
@@ -267,13 +268,13 @@ private struct Readouts: View {
                 if choices.showsExposure, !exposure.isEmpty {
                     Text(exposure).font(Theme.display(28)).monospacedDigit().fixedSize()
                         .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .captionGround(in: RoundedRectangle(cornerRadius: 14))
                 }
                 if choices.showsHistogram {
                     HistogramView(histogram: live.histogram, hasColors: choices.histogramHasColors)
                         .frame(width: 184, height: 56)
                         .padding(12)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .captionGround(in: RoundedRectangle(cornerRadius: 14))
                 }
                 if choices.tools.falseColor {
                     HStack(spacing: 14) {
@@ -288,7 +289,7 @@ private struct Readouts: View {
                         }
                     }
                     .padding(12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .captionGround(in: RoundedRectangle(cornerRadius: 14))
                 }
             }
             .allowsHitTesting(false)
@@ -299,6 +300,8 @@ private struct Readouts: View {
 private struct HistogramView: View {
     let histogram: Histogram
     let hasColors: Bool
+
+    @Environment(\.looked) private var looked
 
     var body: some View {
         Canvas { context, size in
@@ -313,7 +316,7 @@ private struct HistogramView: View {
                 path.closeSubpath()
                 return path
             }
-            guard hasColors else { return context.fill(shape(histogram.heights), with: .color(Theme.ink)) }
+            guard hasColors else { return context.fill(shape(histogram.heights), with: .color(looked[.ink])) }
             context.blendMode = .plusLighter
             for (bins, color) in [(histogram.red, 0xE0392F), (histogram.green, 0x2FB457), (histogram.blue, 0x2F62FF)] {
                 context.fill(shape(Histogram.heights(bins)), with: .color(Color(hex: color)))

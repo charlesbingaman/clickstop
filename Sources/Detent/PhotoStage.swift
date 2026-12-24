@@ -66,6 +66,7 @@ struct PhotoStage: View {
             .animation(.easeOut(duration: 0.15), value: desk.said)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .contextMenu { SurroundItems(looks: settings.looks, place: .photo) }
     }
 
     /// Every pixel if they are there. Nothing is measured that no one has asked for.
@@ -177,7 +178,7 @@ private struct PhotoCaption: View {
     private var exposure: String? { (item.record.facts?.exposure).flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") } }
 
     /// The usual gray is hard to read over a mid-tone photo.
-    private var quiet: Color { .white.opacity(0.8) }
+    private var quiet: Tone { Theme.ink.opacity(0.8) }
 
     private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true, below: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -200,7 +201,7 @@ private struct PhotoCaption: View {
         }
         .font(Theme.text(13)).monospacedDigit().lineLimit(1)
         .padding(.horizontal, 14).frame(height: below == nil ? 32 : 50)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .captionGround(in: RoundedRectangle(cornerRadius: 16))
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
     }
@@ -282,7 +283,7 @@ private struct ComparedPhoto: View {
                 }
                 .font(Theme.text(12)).lineLimit(1)
                 .padding(.horizontal, 12).frame(height: 28)
-                .background(.regularMaterial, in: Capsule())
+                .captionGround(in: Capsule())
                 .padding(10)
                 .padding(.top, topRoom)
                 .allowsHitTesting(false)
@@ -376,7 +377,7 @@ struct PhotoColumn: View {
             if isRow {
                 HStack(alignment: .top, spacing: Theme.gap) {
                     if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
-                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape) }
+                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
                     close
                 }
             } else {
@@ -393,7 +394,7 @@ struct PhotoColumn: View {
                             scroller {
                                 VStack(spacing: 16) {
                                     if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
-                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape) }
+                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
                                 }
                             }
                         }
@@ -405,7 +406,7 @@ struct PhotoColumn: View {
     }
 
     private func tones(_ item: CullItem) -> some View {
-        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isLow: isRow).background(Theme.panel, in: Self.shape)
+        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isLow: isRow).background(Theme.panel, in: Self.shape).edged()
     }
 
     /// What goes on below fades out, so that one can tell.

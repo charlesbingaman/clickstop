@@ -165,9 +165,9 @@ struct BarButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+                .foregroundStyle(isOn ? AnyShapeStyle(Theme.ground) : AnyShapeStyle(.primary))
                 .frame(width: width, height: 44)
-                .background { if isOn { Circle().fill(.white.opacity(0.85)).frame(width: 36, height: 36) } }
+                .background { if isOn { Circle().fill(Theme.ink.opacity(0.85)).frame(width: 36, height: 36) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -25,12 +25,12 @@ public struct Look: Codable, Equatable, Sendable {
 
     /// What is around a photo.
     public enum Surround: Codable, Hashable, Sendable {
+        /// The same as the toolbar, or as the background of the window.
+        case toolbar, background
         case white, lightGray, middleGray, darkGray, black
-        /// The same as the background of the window.
-        case background
         case own(Shade)
 
-        public static let all: [Surround] = [.white, .lightGray, .middleGray, .darkGray, .black, .background]
+        public static let all: [Surround] = [.toolbar, .background, .white, .lightGray, .middleGray, .darkGray, .black]
     }
 
     /// The controls that float over a photo.
@@ -45,12 +45,12 @@ public struct Look: Codable, Equatable, Sendable {
     /// Whether the dark half of Auto is black.
     public var darkIsBlack = false
     public var tint = Tint.graphite
-    public var surround = Surround.middleGray
+    public var surround = Surround.toolbar
 
     /// Whether each place has a background of its own. The choices below wait until then.
     public var isPerPlace = false
     public var libraryTint = Tint.graphite
-    public var liveSurround = Surround.middleGray
+    public var liveSurround = Surround.toolbar
 
     /// From the standard, 0, to the values for the Mac's Increase Contrast, 1.
     public var contrast = 0.0
@@ -111,6 +111,13 @@ extension Look.Tint {
         }
     }
 
+    /// To choose it by. The background itself is so dark or so light that nobody could tell one from another.
+    public var swatch: Shade {
+        var tone = ground(isDark: true) ?? Perceived(Shade(0x101215))
+        (tone.lightness, tone.chroma) = (0.46, min(tone.chroma * 4, 0.12))
+        return tone.shade
+    }
+
     /// The most a color of one's own may tint the background at standard strength.
     static let mostChroma = (dark: 0.03, light: 0.01)
 
@@ -136,25 +143,26 @@ extension Look.Tint {
 extension Look.Surround {
     public var name: String {
         switch self {
+        case .toolbar: "Match Toolbar"
+        case .background: "Match Background"
         case .white: "White"
         case .lightGray: "Light Gray"
         case .middleGray: "Middle Gray"
         case .darkGray: "Dark Gray"
         case .black: "Black"
-        case .background: "Match Background"
         case .own: "Custom Color"
         }
     }
 
-    /// Nil where it depends on the background.
+    /// Nil where it follows the rest of the window.
     public var shade: Shade? {
         switch self {
+        case .toolbar, .background: nil
         case .white: .white
         case .lightGray: Shade(0xBFBFBF)
         case .middleGray: Shade(0x777777)
         case .darkGray: Shade(0x333333)
         case .black: .black
-        case .background: nil
         case .own(let shade): shade
         }
     }

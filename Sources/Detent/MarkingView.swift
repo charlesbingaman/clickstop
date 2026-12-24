@@ -81,9 +81,9 @@ struct MarkSwitches: View {
             .lineLimit(1)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 44, maxHeight: height == nil ? Self.side : .infinity)
-            .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+            .foregroundStyle(isOn ? AnyShapeStyle(Theme.ground) : AnyShapeStyle(.primary))
             .contentShape(Rectangle())
-            .floatingGlass(in: RoundedRectangle(cornerRadius: 14), tint: isOn ? .white.opacity(0.85) : nil, isInteractive: true)
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 14), fill: isOn ? AnyShapeStyle(Theme.ink.opacity(0.85)) : nil, isInteractive: true)
         }
         .buttonStyle(.plain)
         .disabled(desk.items.isEmpty)
@@ -400,12 +400,13 @@ struct MarkLabel: View {
     private var name: String { button.title(for: marks) }
 
     var body: some View {
-        let isOn = button.isOn(marks)
+        let isOn = button.isOn(marks), label = button.shade(for: marks)?.shade
         Group {
             if let small { line(small.detail, in: small.width) } else { large }
         }
-        .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
-        .floatingGlass(in: Capsule(), tint: isOn ? button.shade(for: marks)?.shade ?? .white.opacity(0.85) : nil, isInteractive: true)
+        // The color labels are bright in every appearance.
+        .foregroundStyle(!isOn ? AnyShapeStyle(.primary) : label == nil ? AnyShapeStyle(Theme.ground) : AnyShapeStyle(.black))
+        .floatingGlass(in: Capsule(), fill: !isOn ? nil : label.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Theme.ink.opacity(0.85)), isInteractive: true)
         // The tip belongs to the whole label, not only to its words.
         .contentShape(Capsule())
         .help(button.words)

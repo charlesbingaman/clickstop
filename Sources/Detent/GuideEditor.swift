@@ -130,6 +130,8 @@ struct GuideDrawing: View {
     let lines: [GuideLine]
     var selected: UUID?
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         Canvas { context, size in
             for line in lines {
@@ -139,7 +141,7 @@ struct GuideDrawing: View {
                 path.addLine(to: end)
                 // A dark edge keeps a white line visible on a white wall.
                 context.stroke(path, with: .color(.black.opacity(0.35)), lineWidth: line.id == selected ? 4 : 2.5)
-                context.stroke(path, with: .color(line.id == selected ? Theme.accent : .white.opacity(0.7)),
+                context.stroke(path, with: .color(line.id == selected ? looked[.accent] : .white.opacity(0.7)),
                                lineWidth: line.id == selected ? 2 : 1)
             }
         }

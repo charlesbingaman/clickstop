@@ -38,6 +38,7 @@ struct ImportView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .inspector(isPresented: Binding { importer.showsInspector && !cull.isOpen } set: { if !cull.isOpen { importer.showsInspector = $0 } }) {
                 ImportPlan(importer: importer, lightroom: importer.lightroom, pauseFrame: $pauseFrame)
+                    .matchedPane()
                     .inspectorColumnWidth(min: 320, ideal: 360, max: 460)
             }
             .navigationTitle(!cull.isOpen ? "Import" : isCopying || importer.shoots.allSatisfy { importer.advice[$0.id] == .copied } ? "Cull Photos" : "Cull Before Importing")
@@ -353,6 +354,7 @@ struct ImportView: View {
         .controlSize(.large)
         .padding(12)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .edged()
         .overlay {
             if active == shoot.id { RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(Theme.line, lineWidth: 1) }
         }
@@ -764,6 +766,8 @@ private struct DayLine: View {
     let isChosen: (CardShoot) -> Bool
     let choose: (UInt32) -> Void
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         let midnight = CameraClock.calendar.startOfDay(for: shoots[0].start)
         // A shoot that runs past midnight makes the line longer.
@@ -772,7 +776,7 @@ private struct DayLine: View {
             GeometryReader { space in
                 Canvas { context, size in
                     let width = size.width / (hours * 6)
-                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(Theme.raised))
+                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(looked[.raised]))
                     let counts = shoots.map { shoot in
                         Dictionary(grouping: shoot.shots) { Int($0.taken.timeIntervalSince(midnight) / 600) }.mapValues(\.count)
                     }
@@ -782,7 +786,7 @@ private struct DayLine: View {
                             // The root keeps a single photo visible next to a long burst.
                             let height = max(4, size.height * (Double(count) / Double(highest)).squareRoot())
                             context.fill(Path(CGRect(x: Double(slot) * width, y: size.height - height, width: max(width - 1, 2), height: height)),
-                                         with: .color(isChosen(shoot) ? Theme.accent : Theme.line))
+                                         with: .color(looked[isChosen(shoot) ? .mark : .line]))
                         }
                     }
                 }
