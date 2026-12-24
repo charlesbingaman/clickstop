@@ -80,7 +80,7 @@ final class KeyReader {
         let strokes = KeyStroke.readings(of: event), keys = settings.keys, before = first
         guard let stroke = strokes.first else { return .nothing }
         // With Full Keyboard Access, Tab goes from one control to the next.
-        if stroke.withoutShift == KeyStroke("Tab"), NSApp.isFullKeyboardAccessEnabled { return .nothing }
+        if stroke.withoutShift == KeyStroke("Tab"), NSApplication.shared.isFullKeyboardAccessEnabled { return .nothing }
         /// Most commands happen once, however long the key is held down.
         func reading(_ command: KeyCommand) -> Reading { event.isARepeat && !command.repeats ? .used : .command(command) }
         // A key that is held down is not pressed twice.
@@ -164,7 +164,7 @@ extension KeyMap {
     /// What to press for the newest photo, or to get back. With Full Keyboard Access, Tab goes from one control to the next.
     @MainActor
     func switchKey(isBack: Bool) -> Shortcut? {
-        shortcuts(for: .switchView).first { !NSApp.isFullKeyboardAccessEnabled || $0.single != KeyStroke("Tab") } ?? shortcut(for: isBack ? .liveView : .newestPhoto)
+        shortcuts(for: .switchView).first { !NSApplication.shared.isFullKeyboardAccessEnabled || $0.single != KeyStroke("Tab") } ?? shortcut(for: isBack ? .liveView : .newestPhoto)
     }
 
     /// "Press P on a photo to pick it.", as long as there is a key for it.

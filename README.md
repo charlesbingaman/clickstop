@@ -140,8 +140,8 @@ they start. Shift-G lays the overlay set and the crop of the live view over the 
 wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
 RAW, and say so: the RAW often holds more. Nothing is measured while they are off.
 
-Command-L and Command-R turn a photo on this Mac's screens, and "Open With" hands it to another app. Turning never
-changes the file, so copies and the client's web page show it as it was taken.
+R then L and R then R, or Command-L and Command-R, rotate a photo on this Mac's screens, and "Open With" hands it
+to another app. Rotating never changes the file, so copies and the client's web page show it as it was taken.
 
 Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
 are kept apart from the photo, which never changes.
@@ -190,7 +190,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.
-- **Turned live view** (Command-L, Command-R): for a camera that is upright or hangs over a table.
+- **Rotated live view** (R then L, R then R): for a camera that is upright or hangs over a table.
 - **Photo info**: photographer, copyright, caption and keywords go into a sidecar file beside each RAW and into
   Lightroom. Type your name once: it stays for every shoot and import until you change it, and the copyright line
   is made from it and the year, as in "© 2026 A Name". A line you type yourself stays as you typed it.
@@ -224,50 +224,23 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 
 ## Keys
 
-| Key | Action |
-|---|---|
-| Space | Take a photo, or start or stop a series. Hold it for a burst in a continuous drive mode |
-| Shift-Space | Take a photo without focusing first |
-| S, A, I, C | Choose shutter speed, aperture, ISO or exposure compensation |
-| Delete, Option-Delete | Set the chosen value to Auto, or all of them, where the camera allows it, as on Fv |
-| W, D | Open white balance or drive |
-| Arrow keys, Return | Change the chosen setting, or type its value |
-| 1 to 8 | Choose the shooting mode, in the order shown |
-| K; comma and period | Focus controls; focus nearer and farther, with Shift in large steps |
-| Q, X, T | Series, camera settings, all assistants |
-| Z, G, O, V, Y, U | Zoom, overlays, picture overlay, mirror, focus areas, focusing before each shot |
-| F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
-| L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
-| R, B, then 1 to 4 | Mark photos with the first or second set of zones. Everything about them can be changed under Photo > Edit Marking Buttons |
-| Cmd-1, Cmd-2 | Shoot, or library |
-| N, Cmd-N, Shift-Cmd-N | Change the set, new shoot, new set |
-| Option-1 to 9 | Bring back a setup |
-| Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
-| Shift-Cmd-D, Option-Cmd-I | Client display, inspector |
-| Shift-Cmd-O, Shift-Cmd-V | What is watched on set, voice control |
-| Option-Cmd-L, then Left, Right, Delete | Look for dust and hair, go from place to place, take one off the list |
-| Backslash | The new photo and the reference, back and forth |
-| Esc | Close what is open, or go back to live view |
+These are the keys that the app comes with. Settings > Shortcuts finds them by name or by key and changes them:
+click one and press the new keys, one key or two one after the other. If the keys do something else already, it
+says what, and asks before it takes them away from there. Tips on buttons, the menu bar and Help > Keyboard
+Shortcuts always show the keys as they are now. Those marked "always" stay the same.
 
-While a photo is on screen, in the library or beside the live view:
+- **The newest photo** opens from the live view with Tab, and Tab goes back. The key stands below the photo in the filmstrip.
+- **R then L** and **R then R** rotate the live view or the open photo. R alone still marks: its zones appear at once,
+  and are put back as they were when L or R follows within 0.8 seconds. Command-L and Command-R do the same in one press.
+- **R** and **B**, then **1** to **4**, mark photos with the first or second set of zones. Everything about them can be
+  changed under Photo > Edit Marking Buttons.
+- **The mouse and the trackpad** have their own part of the page: whether scrolling changes a dial, in which direction
+  and how fast.
 
-| Key | Action |
-|---|---|
-| Arrow keys | Next or previous photo; in the library, Up and Down go to the next group |
-| P, X, U | Pick, reject, clear all marks |
-| 1 to 5, 0; 6 to 9 | Stars; color label |
-| K | Keep this photo, reject the rest of its group |
-| Z, or Space in the library | Zoom in on the face or focus point, and back |
-| C, Tab | Compare side by side, go round them |
-| D, Shift-D | Draw on the photo, with Shift held for straight arrows and round circles; show or hide drawings |
-| H, E, J, Y, I | Histogram with the color under the pointer, blown highlights, blocked shadows, focus points, photo info |
-| Shift-G | The live view's overlays on the photo (beside the live view G does the same) |
-| Cmd-L, Cmd-R | Turn the photo on screen; the file stays as it is |
-| N, F, G (library) | Next unrated photo, close-ups of faces, back to all photos |
-| Cmd-Z | Undo |
+<!-- keys: written by the app's own table, see Tests/ShortcutsTests -->
+<!-- end of keys -->
 
-Every command is in the menu bar too, and Help > Keyboard Shortcuts lists the keys. Settings also change when you scroll over them or drag them. Drag the bars between
-panels to resize them, and double-click a bar to reset it.
+Drag the bars between panels to resize them, and double-click a bar to reset it.
 
 ## Code
 
@@ -278,6 +251,7 @@ panels to resize them, and double-click a bar to reset it.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
+- `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
