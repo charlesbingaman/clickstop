@@ -51,7 +51,12 @@ struct AutomationPane: View {
 
     private func open(_ app: String, with file: URL? = nil) {
         guard let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return }
-        if let file { NSWorkspace.shared.open([file], withApplicationAt: place, configuration: .init()) } else { NSWorkspace.shared.openApplication(at: place, configuration: .init()) }
+        let choices = NSWorkspace.OpenConfiguration()
+        if let file {
+            NSWorkspace.shared.open([file], withApplicationAt: place, configuration: choices, completionHandler: nil)
+        } else {
+            NSWorkspace.shared.openApplication(at: place, configuration: choices, completionHandler: nil)
+        }
     }
 }
 

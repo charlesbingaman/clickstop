@@ -246,8 +246,8 @@ Shortcuts run beside the app, one after the other, so shooting never waits for t
     end tell
 
 Script Editor shows the whole dictionary. macOS reads the actions from `Resources/Metadata.appintents`, which
-`scripts/make-actions.sh` writes with a tool that only comes with Xcode. A check on GitHub fails if it is old and keeps the
-new files for a day.
+`scripts/make-actions.sh` writes with a tool that only comes with Xcode. A check on GitHub fails if it is old and prints
+the command that renews it without Xcode.
 
 ## On set
 

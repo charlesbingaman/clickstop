@@ -1,8 +1,8 @@
 #!/bin/bash
 # Writes down in Resources/Metadata.appintents which actions Clickstop has for Apple's Shortcuts. macOS reads that file, not the app.
-# Run it after a change in Sources/Automation. It needs Xcode, because Apple's Command Line Tools lack the tool for it. Without Xcode,
-# take the files that the checks on GitHub keep for a day after they fail here.
-# With --check it changes nothing in the repository and fails if the actions there are not those of the code.
+# Run it after a change in Sources/Automation. It needs Xcode, because Apple's Command Line Tools lack the tool for it.
+# With --check, as on GitHub, it changes nothing and fails if the actions there are not those of the code. It then prints a command
+# that puts the new files in place, for whoever has no Xcode.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 kept=Resources/Metadata.appintents
@@ -35,8 +35,7 @@ if [ "${1:-}" != --check ]; then
     echo "Wrote $kept"
 # Another version of Xcode may write more about the same actions, so only what matters for people's shortcuts is compared.
 elif ! python3 scripts/compare-actions.py "$new/extract.actionsdata" "$kept/extract.actionsdata"; then
-    mkdir -p .build/actions
-    rsync -a --delete "$new/" .build/actions/Metadata.appintents/
-    echo "The actions in $kept are old. Run scripts/make-actions.sh, or copy .build/actions/Metadata.appintents there." >&2
+    echo "The actions in $kept are old. Run scripts/make-actions.sh, or without Xcode this:"
+    echo "base64 -d <<< $(tar -c -C "$work/out" Metadata.appintents | xz -9 | base64 | tr -d '\n') | tar -xJ -C Resources"
     exit 1
 fi

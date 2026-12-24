@@ -2,6 +2,7 @@ import AppKit
 import Assist
 import Automation
 import Cameras
+import Ingest
 import Library
 import Shoots
 import Shortcuts
