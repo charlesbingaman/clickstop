@@ -48,6 +48,9 @@ final class OverlayPicture: ObservableObject {
 
     /// Copies a file into the app's own folder and returns the name of the copy.
     static func keep(_ url: URL) throws -> String {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0 else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "“\(url.lastPathComponent)” is not a picture."])
+        }
         let name = UUID().uuidString + "." + url.pathExtension.lowercased()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: url, to: folder.appendingPathComponent(name))
@@ -348,6 +351,22 @@ private struct SliderRow: View {
     }
 }
 
+/// A whole number with its value next to the arrows.
+struct NumberRow: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 6) {
+                Text(value.formatted()).monospacedDigit()
+                Stepper(title, value: $value, in: range).labelsHidden()
+            }
+        }
+    }
+}
+
 /// One overlay: a switch, and behind it everything that can be changed about it.
 private struct OverlayRow: View {
     @ObservedObject var settings: ScreenSettings
@@ -360,8 +379,8 @@ private struct OverlayRow: View {
         DisclosureGroup(isExpanded: $isOpen) {
             switch overlay.kind {
             case .grid:
-                Stepper(value: $overlay.columns, in: 1...40) { LabeledContent("Columns", value: "\(overlay.columns)") }
-                Stepper(value: $overlay.rows, in: 1...40) { LabeledContent("Rows", value: "\(overlay.rows)") }
+                NumberRow(title: "Columns", value: $overlay.columns, range: 1...40)
+                NumberRow(title: "Rows", value: $overlay.rows, range: 1...40)
             case .safeArea:
                 SliderRow(title: "Margin", value: $overlay.inset, range: 1...40, text: "\(Int(overlay.inset.rounded()))%")
             case .frame:
