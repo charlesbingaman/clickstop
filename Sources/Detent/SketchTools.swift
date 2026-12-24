@@ -100,11 +100,12 @@ enum SketchPicture {
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
               let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return [:] }
         var notes = all.filter { [kCGImagePropertyExifDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyIPTCDictionary].contains($0.key) }
-        // The picture is upright already.
-        if var tiff = notes[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
-            tiff[kCGImagePropertyTIFFOrientation] = nil
-            notes[kCGImagePropertyTIFFDictionary] = tiff
+        // The picture is upright already, and a RAW counts more pixels than the picture in it.
+        func leaveOut(_ names: [CFString], of part: CFString) {
+            notes[part] = (notes[part] as? [CFString: Any])?.filter { !names.contains($0.key) }
         }
+        leaveOut([kCGImagePropertyTIFFOrientation], of: kCGImagePropertyTIFFDictionary)
+        leaveOut([kCGImagePropertyExifPixelXDimension, kCGImagePropertyExifPixelYDimension], of: kCGImagePropertyExifDictionary)
         notes[kCGImagePropertyOrientation] = 1
         return notes
     }
