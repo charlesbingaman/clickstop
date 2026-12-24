@@ -166,7 +166,7 @@ struct TourCard: View {
                 Button("Stop Here", action: tour.end).buttonStyle(.bordered)
             }
             if next != nil {
-                Button("Go On", action: tour.next).buttonStyle(.borderedProminent)
+                Button("Continue", action: tour.next).buttonStyle(.borderedProminent)
             } else if !Storage.isPractice {
                 Button("Done", action: tour.end).buttonStyle(.borderedProminent)
             }

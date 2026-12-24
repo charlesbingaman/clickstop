@@ -288,7 +288,15 @@ final class TourGuide: ObservableObject {
             default: break
             }
         }
-        let isInMoreMenu = spot == nil && window.attachedSheet == nil && step?.spot.map { TourSpots.isInMoreMenu($0, in: window) } ?? false
+        // The way to a button is no use to someone who has already opened what it opens.
+        let opened: TourState.Fact? = switch step?.spot {
+        case .onSet: .onSet
+        case .client: .clientPanel
+        case .cameraSettings: .cameraSettings
+        default: nil
+        }
+        let isOpen = opened.map { last[has: $0] } ?? false
+        let isInMoreMenu = spot == nil && !isOpen && window.attachedSheet == nil && step?.spot.map { TourSpots.isInMoreMenu($0, in: window) } ?? false
         if self.isInMoreMenu != isInMoreMenu { self.isInMoreMenu = isInMoreMenu }
         // The import lies over the live view, which is still there below it.
         let picture = model?.importer.isOpen == true ? nil : TourSpots.frame(of: .picture, in: window)

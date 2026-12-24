@@ -144,7 +144,7 @@ private struct StartPage: View {
 
     // MARK: Starting
 
-    private var word: String { help.hasFinished ? "Start Again" : help.hasBegun ? "Go On" : "Start" }
+    private var word: String { help.hasFinished ? "Start Again" : help.hasBegun ? "Continue" : "Start" }
 
     @ViewBuilder private var begin: some View {
         VStack(spacing: 10) {
@@ -204,7 +204,8 @@ private struct ChapterRow: View {
             } else {
                 Text(learned == 0 ? "\(chapter.steps.count) steps" : "\(learned) of \(chapter.steps.count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
-            Button(isDone ? "Again" : learned > 0 ? "Go On" : "Start", action: start).accessibilityLabel("Start \(chapter.title)")
+            let word = isDone ? "Start Again" : learned > 0 ? "Continue" : "Start"
+            Button(word, action: start).accessibilityLabel("\(word): \(chapter.title)")
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .accessibilityElement(children: .contain)

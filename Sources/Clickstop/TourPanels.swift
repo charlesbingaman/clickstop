@@ -26,13 +26,15 @@ final class TourPanels {
     private var isOnPicture = false
     /// Where the card is, from the window's lower left.
     private var place = CGPoint.zero
+    /// While it glides to another place, nothing else moves it.
+    private var glidesUntil = Date.distantPast
 
     func close() {
         for panel in [card, veil].compactMap({ $0 }) {
             panel.parent?.removeChildWindow(panel)
             panel.orderOut(nil)
         }
-        (card, host, veil, ring.frame, isPlacedByHand, isAside) = (nil, nil, nil, nil, false, false)
+        (card, host, veil, ring.frame, isPlacedByHand, isAside, glidesUntil) = (nil, nil, nil, nil, false, false, .distantPast)
     }
 
     /// - Parameters:
@@ -48,7 +50,9 @@ final class TourPanels {
         let shown = spot.map { CGRect(x: $0.minX, y: window.frame.height - $0.maxY, width: $0.width, height: $0.height) }
         if ring.frame != shown { ring.frame = shown }
 
+        guard isNew || Date() >= glidesUntil else { return }
         let isFirst = card == nil
+        var isMoved = false
         let card = self.card ?? makeCard(tour, settings, on: window)
         guard let host else { return }
         card.appearance = window.effectiveAppearance
@@ -63,7 +67,7 @@ final class TourPanels {
             // It does not wander while someone reads, unless something else needs the place. After the last click it goes on
             // in a moment, and does not go back before that.
             if isNew || isFirst || others.contains(where: now.intersects) || (isAside && others.isEmpty && tour.stage != .done) || isOnPicture != (picture != nil) {
-                (isAside, isOnPicture) = (!others.isEmpty, picture != nil)
+                (isAside, isOnPicture, isMoved) = (!others.isEmpty, picture != nil, true)
                 place = Self.place(for: size, spot: spot, picture: picture, histogram: histogram, isPhotoOpen: isPhotoOpen, room: window.contentLayoutRect, others: others)
             } else {
                 place = CGPoint(x: place.x, y: card.frame.maxY - window.frame.minY - size.height)
@@ -71,11 +75,13 @@ final class TourPanels {
         }
         let new = CGRect(origin: CGPoint(x: window.frame.minX + place.x, y: window.frame.minY + place.y), size: size)
         guard abs(new.minX - card.frame.minX) > 0.5 || abs(new.minY - card.frame.minY) > 0.5 || abs(new.width - card.frame.width) > 0.5 || abs(new.height - card.frame.height) > 0.5 else { return }
-        if isFirst || !isNew || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if isFirst || !isMoved || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             card.setFrame(new, display: true)
         } else {
+            let duration = 0.28
+            glidesUntil = Date(timeIntervalSinceNow: duration + 0.05)
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.28
+                context.duration = duration
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 card.animator().setFrame(new, display: true)
             }
