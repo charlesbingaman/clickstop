@@ -107,14 +107,20 @@ final class PhotoMeter: ObservableObject {
         if wish.photo == nil || !wish.hasTones, tones != nil { tones = nil }
         if paint != nil, wish.paint == nil || paint?.photo != wish.photo { paint = nil }
         guard let picture = wish.picture, let photo = wish.photo, wish.hasTones || wish.paint != nil else { return }
-        let found = await Self.measure(picture, wish)
+        let found = await Self.bench.measure(picture, wish)
         guard !Task.isCancelled else { return }
         if wish.hasTones, tones != found.tones { tones = found.tones }
         if wish.paint != nil { paint = found.paint.map { (photo, $0) } }
     }
 
-    nonisolated private static func measure(_ picture: Picture, _ wish: Wish) async -> (tones: PhotoTones?, paint: Picture?) {
-        await Task.detached(priority: .userInitiated) { (wish.hasTones ? picture.tones() : nil, wish.paint.flatMap(picture.paint)) }.value
+    private static let bench = Bench()
+
+    /// One photo at a time, on all cores. While an arrow key is held down, the photos that have gone by are left out.
+    private actor Bench {
+        func measure(_ picture: Picture, _ wish: Wish) -> (tones: PhotoTones?, paint: Picture?) {
+            guard !Task.isCancelled else { return (nil, nil) }
+            return (wish.hasTones ? picture.tones() : nil, wish.paint.flatMap(picture.paint))
+        }
     }
 }
 
