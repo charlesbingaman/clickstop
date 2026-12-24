@@ -28,7 +28,7 @@ struct PhotoStrip: View {
                 if desk.items.isEmpty {
                     VStack(spacing: 4) {
                         Text(emptyTitle).font(.headline)
-                        Text("Press the shutter, or Space.").foregroundStyle(.secondary)
+                        Text(model.isConnected ? "Press the shutter, or Space." : "Photos appear here once a camera is connected.").foregroundStyle(.secondary)
                     }
                     .font(Theme.text(13))
                     .multilineTextAlignment(.center)
