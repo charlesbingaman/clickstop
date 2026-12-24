@@ -22,7 +22,7 @@ extension CameraSetting {
         case .focusMode: return ["One Shot": "scope", "Servo": "figure.run", "Manual": "hand.draw"][name] ?? "sparkles"
         case .focusArea:
             if name.contains("Zone") { return "rectangle.dashed" }
-            return ["Spot": "smallcircle.filled.circle", "1 Point": "square", "Expand Cross": "plus", "Expand Around": "square.grid.3x3",
+            return ["Spot": "smallcircle.filled.circle", "1 Point": "dot.square", "Expand Cross": "plus", "Expand Around": "square.grid.3x3",
                     "Face and Tracking": "face.dashed"][name] ?? "viewfinder"
         case .pictureStyle: return "camera.filters"
         case .aspectRatio: return "aspectratio"
@@ -134,7 +134,7 @@ struct CameraTiles: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(setting.shortTitle).font(Theme.text(11)).foregroundStyle(Theme.soft)
                     Text(value.map { shortName($0, of: setting) } ?? "–")
-                        .font(Theme.text(13, .medium)).foregroundStyle(Theme.ink).minimumScaleFactor(0.75)
+                        .font(Theme.text(13, .medium)).foregroundStyle(Theme.ink).minimumScaleFactor(0.77)
                 }
                 .lineLimit(1)
             }
@@ -170,6 +170,7 @@ private struct ChoicePopover: View {
                 ChoiceGrid(model: model, setting: setting)
             }
             if setting == .whiteBalance {
+                if model.value(of: .whiteBalance)?.name == "Kelvin" { SettingPicker(model: model, setting: .kelvin) }
                 Button("Pick Something Gray in Live View", systemImage: "eyedropper") {
                     model.neutral.begin()
                     close()

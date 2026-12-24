@@ -74,7 +74,7 @@ struct NightRows: View {
         if night.isOn {
             Slider(value: $night.look.brightness, in: NightMode.Look.darkest...1) { Text("Brightness") }
             Slider(value: $night.look.redness, in: 0...1) { Text("Red") }
-            if NSScreen.screens.count > 1 { Toggle("All displays", isOn: $night.look.coversAllDisplays) }
+            if NSScreen.screens.count > 1 { Toggle("All displays, the client\u{2019}s too", isOn: $night.look.coversAllDisplays) }
         }
         Text("Darkens and reddens everything on the display, photos too. Judge exposure by the histogram meanwhile.")
             .font(.callout).foregroundStyle(.secondary)

@@ -172,7 +172,7 @@ private struct SideCameraRow: View {
 
     var body: some View {
         LabeledContent {
-            Button("Show") { use(side) }.disabled(!side.isReady || !canSwitch)
+            Button("Switch") { use(side) }.help("The live view and the dials change to this camera").disabled(!side.isReady || !canSwitch)
         } label: {
             Text(side.name)
             Text(state).monospacedDigit()

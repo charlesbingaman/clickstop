@@ -258,7 +258,7 @@ private struct ScheduleRows: View {
             }
             if let next = now.next(at: Date()) {
                 Text("\(now.days.isEmpty ? "Runs once. " : "")The next start is \(next.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute())). "
-                    + "Press the shutter to arm it, and leave the Mac open and on power.")
+                    + "Press Start to arm it, and leave the Mac open and on power.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
