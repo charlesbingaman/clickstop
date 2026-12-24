@@ -20,7 +20,8 @@ enum Theme {
     /// The same blue where there is no ring, light enough to stand out from any panel.
     static let mark = Tone(.mark)
     static let onAccent = Tone(.onAccent)
-    static let alert = Tone.alert
+    /// What needs a look, in signs and in words.
+    static let alert = Tone(.alert)
     /// Around photos and around the live view: like the toolbar, unless something else was chosen.
     static let photoGround = Tone(.aroundPhoto), onPhotoGround = Tone(.onAroundPhoto), liveGround = Tone(.aroundLive)
 
@@ -38,7 +39,7 @@ enum Theme {
 
 /// A color by its role. Which color that is depends on where it is used, so it is only looked up when it is drawn.
 struct Tone: ShapeStyle {
-    private enum Source: Hashable, Sendable { case role(Tones.Role), alert, clear }
+    private enum Source: Hashable, Sendable { case role(Tones.Role), clear }
 
     private let source: Source
     private var strength = 1.0
@@ -46,8 +47,6 @@ struct Tone: ShapeStyle {
     init(_ role: Tones.Role) { source = .role(role) }
     private init(_ source: Source) { self.source = source }
 
-    /// The Mac's own orange.
-    static let alert = Tone(Source.alert)
     static let clear = Tone(Source.clear)
 
     func opacity(_ part: Double) -> Tone {
@@ -59,7 +58,6 @@ struct Tone: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color.Resolved {
         var color = switch source {
         case .role(let role): Color(environment.looked.tones[role]).resolve(in: environment)
-        case .alert: Color.orange.resolve(in: environment)
         case .clear: Color.clear.resolve(in: environment)
         }
         color.opacity *= Float(strength)
