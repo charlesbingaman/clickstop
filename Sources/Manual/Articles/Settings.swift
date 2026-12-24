@@ -30,14 +30,14 @@ extension Handbook {
         Article("layout", "Arrange the screen", "rectangle.split.2x1", "Large picture, or large controls: four layouts and your own sizes.", words: "panels size position left right window toolbar dials buttons customize", """
             @ rectangle.split.2x1 | Layout | Four arrangements in **Settings > Layout**: controls right or left with photos below, or photos left or right with controls below.
             @ arrow.left.and.right | Sizes | Drag the bars between the panels. **Reset** brings back the usual sizes.
-            @ dial.medium | Dials | Which there are, and in which order. Fewer dials are larger.
-            @ square.grid.2x2 | Buttons | Which camera settings have a button below the dials.
+            @ dial.medium | Dials | The button beside the shutter button chooses which there are, and in which order. Fewer dials are larger.
+            @ square.grid.2x2 | Buttons | In the same place: which camera settings have a button below the dials.
             @ menubar.rectangle | Toolbar | **View > Customize Toolbar** adds, removes and moves buttons.
 
             Save an arrangement in a [setup](setups) to change between two of them with one key.
             """),
         Article("appearance", "Colors of the app", "circle.lefthalf.filled", "Light, dark or black, and the right gray around your pictures.", words: "dark mode light theme background contrast gray surround glass tint oled", """
-            **Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own.
+            **Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own. The quick ones are also in the **View** menu.
 
             @ circle.lefthalf.filled | Appearance | Auto follows the Mac. Black turns the pixels of an OLED display off.
             @ paintpalette | Background | Graphite, Neutral, Midnight, Forest, Umber, Plum, or a color of your own. Everything else follows it and stays readable.

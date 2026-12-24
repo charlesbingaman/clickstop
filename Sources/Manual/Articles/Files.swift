@@ -50,14 +50,21 @@ extension Handbook {
 
             The arrow keys choose a photo, Shift chooses several, and {openLarge@grid} opens it large to [cull](culling). Marks work on all chosen photos at once.
 
-            The library only looks. It does not move, rename or delete photos.
+            The library only looks. It does not move, rename or delete photos, unless you ask it to [move a folder](folders) that you have added.
 
             ! library shoot sidebar largerPhotos smallerPhotos photoInfo openLarge
             """),
         Article("folders", "Add a folder", "folder.badge.plus", "Look through any folder of photos, wherever it is.", words: "external drive import existing archive old photos open", """
-            Choose **File > Add Folder to Library**, or drag a folder to the sidebar. It appears there, and you can look through it, cull it and rate it like any shoot. The photos stay where they are.
+            Press {addFolder}, or drag a folder to the sidebar. It opens at once, whatever it is called and on whichever drive it is, and you can look through it, cull it and rate it like any shoot. The photos stay where they are.
 
             To take a folder out of the sidebar, Control-click it and choose **Stop Showing**. Nothing happens to the photos.
+
+            ## Moving it to your other shoots
+            Only if you ask for it: Control-click the folder and choose **Move to Clickstop Folder**.
+
+            1. Give it a name. It gets a date in front, like every shoot.
+            2. Your marks, drawings and captions go along.
+            3. From another drive, each file is copied and checked before the original goes to the Trash. {=⌘Z} brings the folder back.
 
             ! addFolder
             """),
@@ -96,6 +103,8 @@ extension Handbook {
             3. **Fit the split.** {joinDay} makes one shoot of a whole day or splits it again. {=Left} and {=Right} change how long a break has to be. **Join Shoots** stands in each gap.
             4. **Leave things out.** Click photos to select them, and press {=Space}. A blue check always means that a photo is copied.
             5. **Import** with {=Return}, or with {startImport} while you type a name.
+
+            If you choose photos that are on the Mac already, Clickstop asks before it copies them a second time.
 
             Go on working while it copies. {stopImport} stops it, and what is copied stays.
 

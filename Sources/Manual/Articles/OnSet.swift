@@ -58,6 +58,10 @@ extension Handbook {
 
             In On Set you can choose another name to listen for, go without a name, and choose whether it answers with a sound, a voice, or not at all.
 
+            ## If it does not hear you
+            On Set shows how loud the microphone is, what was heard last, and lets you choose another microphone. The line under the picture says what is wrong: no permission, a microphone that is muted or unplugged, or sound without words.
+            Wireless headphones take a second to turn their microphone on, and play music in call quality meanwhile.
+
             It needs macOS 26, understands English, and asks once for the microphone. Sound is worked out on this Mac and not kept.
 
             ! voice

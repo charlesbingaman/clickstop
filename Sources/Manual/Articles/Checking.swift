@@ -3,6 +3,20 @@ extension Handbook {
         Article("light", "Histogram and warnings", "chart.bar.xaxis", "See light and color as numbers, before the photo and after.", step: "histogram",
                 words: "exposure clipping blown highlights zebra blocked shadows waveform parade vectorscope zones scope false color rgb picker measure", """
             {histogram@live} shows the histogram, over the live view and beside a photo you have taken. The button at the top right of the picture does the same.
+            Over the live view it is small. Click it for all numbers, or drag it to another corner.
+
+            ## Five views
+            {nextHistogram}, a swipe or scrolling over the chart goes to the next one.
+
+            @ chart.bar.xaxis | Histogram | How much of the picture is dark, middle or bright: all colors together, brightness, or each color. The scale is in stops from middle gray.
+            @ waveform | Waveform | How bright it is at each place from left to right. A flat line on the background means that it is lit evenly.
+            @ rectangle.split.3x1 | RGB Parade | The same for each color. On something gray, all three reach the same height.
+            @ circle.grid.cross | Vectorscope | Hue and saturation. Skin of every tone lies near the line, whatever its brightness.
+            @ square.stack.3d.down.right | Zones | How much is in each of eleven steps from black to white. Click a zone to mark it in the picture.
+
+            ## Measuring points
+            Control-click a place in the picture and choose **Add Measuring Point**. Up to four stay in place, from the live view to the photos, and show the difference between them in stops.
+            That is how you set the background exactly one stop above the product, or see tomorrow whether the light is the same.
 
             ## Warnings on the picture
             @ sun.max | {highlights@live} | Paints red what is so bright that its detail is lost.
@@ -15,9 +29,9 @@ extension Handbook {
             ## Color under the pointer
             While the histogram is on, point at anything in the picture to read its color. Three equal numbers are a neutral gray.
 
-            > For a RAW, Clickstop measures the JPEG inside it, and says so. The RAW usually holds more in the highlights than the picture shows.
+            > For a RAW, Clickstop measures the JPEG inside it, and says so. The RAW usually holds more in the highlights than the picture shows. The live view shows the light that is there now, so it knows nothing of your flash.
 
-            ! histogram highlights shadows falseColor mono assistants
+            ! histogram nextHistogram highlights shadows falseColor mono assistants
             """),
         Article("grid-lines", "Grid lines and crops", "grid", "Thirds, spirals, safe areas, a crop, or lines of your own.", step: "grid",
                 words: "overlay composition rule of thirds golden ratio spiral crop aspect ratio 4:5 square level horizon guides", """
