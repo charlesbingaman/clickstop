@@ -133,7 +133,7 @@ final class TourGuide: ObservableObject {
         if now != last { (last, lastChange) = (now, Date()) }
         if stage == .done {
             let isQuiet = Date().timeIntervalSince(lastChange) > Self.pause || Date().timeIntervalSince(doneSince) > Self.patience
-            if isQuiet, window.attachedSheet == nil { next() }
+            if isQuiet, window.attachedSheet == nil, !step.isInUse(now) { next() }
         } else if stage != .end {
             judge(step, now, window)
         }
@@ -141,8 +141,16 @@ final class TourGuide: ObservableObject {
     }
 
     private func judge(_ step: TourStep, _ now: TourState, _ window: NSWindow) {
+        // The first photo of the practice photos is not enough to go on with.
+        guard !isFilling else { return }
         // What is being filled in is not taken away.
         if !hasArrived, window.attachedSheet == nil || step.place == nil { hasArrived = arrive(at: step.place) }
+        // Before looking for what is missing, as doing it may have taken that away.
+        if stage == .open, let start, step.isDone(from: start, now: now) {
+            help?.learn(step.id)
+            (stage, doneSince, lastChange) = (.done, Date(), Date())
+            return
+        }
         if let missing = missing(for: step, now) {
             start = nil
             if stage != .waiting(missing) { stage = .waiting(missing) }
@@ -150,17 +158,11 @@ final class TourGuide: ObservableObject {
         }
         guard hasArrived || step.place == nil else { return }
         // What changed on the way there was not the person.
-        guard let start else {
-            self.start = state()
+        if start == nil {
+            start = state()
             stage = isAlready(step, now) ? .already : .open
-            return
-        }
-        guard let goal = step.goal else { return }
-        if stage == .already {
-            if !isAlready(step, now) { (self.start, stage) = (now, .open) }
-        } else if goal.isMet(from: start, now: now) {
-            help?.learn(step.id)
-            (stage, doneSince, lastChange) = (.done, Date(), Date())
+        } else if stage == .already, !isAlready(step, now) {
+            (start, stage) = (now, .open)
         }
     }
 
@@ -215,6 +217,11 @@ final class TourGuide: ObservableObject {
             for number in 1...5 where isRunning {
                 model.takePhoto(autofocus: false)
                 for _ in 0..<40 where model.desk.items.count < before + number { try? await Task.sleep(for: .milliseconds(100)) }
+            }
+            // The library needs a moment to find them, and culling begins with those that it knows.
+            if isRunning, step?.place == .grid || step?.place == .culling {
+                model.library.isOpen = true
+                for _ in 0..<40 where model.library.counts.all < before + 5 { try? await Task.sleep(for: .milliseconds(100)) }
             }
             (isFilling, hasArrived) = (false, false)
         }
@@ -281,11 +288,21 @@ final class TourGuide: ObservableObject {
             default: break
             }
         }
-        let isInMoreMenu = spot == nil && window.attachedSheet == nil && step?.spot.map { TourSpots.isInMoreMenu($0, in: window) } ?? false
+        // The way to a button is no use to someone who has already opened what it opens.
+        let opened: TourState.Fact? = switch step?.spot {
+        case .onSet: .onSet
+        case .client: .clientPanel
+        case .cameraSettings: .cameraSettings
+        default: nil
+        }
+        let isOpen = opened.map { last[has: $0] } ?? false
+        let isInMoreMenu = spot == nil && !isOpen && window.attachedSheet == nil && step?.spot.map { TourSpots.isInMoreMenu($0, in: window) } ?? false
         if self.isInMoreMenu != isInMoreMenu { self.isInMoreMenu = isInMoreMenu }
         // The import lies over the live view, which is still there below it.
         let picture = model?.importer.isOpen == true ? nil : TourSpots.frame(of: .picture, in: window)
-        panels.show(self, settings, on: window, spot: spot, picture: picture, isPhotoOpen: model?.desk.current != nil || model?.library.isCulling == true, isNew: isNew)
+        let scopes = settings.scopePlace.frame
+        let histogram = picture == nil || scopes.isEmpty ? nil : CGRect(x: scopes.minX, y: window.frame.height - scopes.maxY, width: scopes.width, height: scopes.height)
+        panels.show(self, settings, on: window, spot: spot, picture: picture, histogram: histogram, isPhotoOpen: model?.desk.current != nil || model?.library.isCulling == true, isNew: isNew)
         isNew = false
     }
 }

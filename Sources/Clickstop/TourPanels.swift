@@ -22,22 +22,29 @@ final class TourPanels {
     private var isPlacedByHand = false
     /// A sheet or a popover needed the place, and the card goes back when that is gone.
     private var isAside = false
+    /// Whether it was placed on a picture. The library opens a moment after a step in it has begun, and there it belongs elsewhere.
+    private var isOnPicture = false
     /// Where the card is, from the window's lower left.
     private var place = CGPoint.zero
+    /// How large the window was then. In a smaller one the card would be left outside.
+    private var roomSize = CGSize.zero
+    /// While it glides to another place, nothing else moves it.
+    private var glidesUntil = Date.distantPast
 
     func close() {
         for panel in [card, veil].compactMap({ $0 }) {
             panel.parent?.removeChildWindow(panel)
             panel.orderOut(nil)
         }
-        (card, host, veil, ring.frame, isPlacedByHand, isAside) = (nil, nil, nil, nil, false, false)
+        (card, host, veil, ring.frame, isPlacedByHand, isAside, glidesUntil) = (nil, nil, nil, nil, false, false, .distantPast)
     }
 
     /// - Parameters:
     ///   - spot: what to draw the ring around, measured from the window's lower left.
     ///   - picture: the live view, if it is there.
+    ///   - histogram: where it lies on the live view, if it does.
     ///   - isNew: whether another step has begun, which may need the card elsewhere.
-    func show(_ tour: TourGuide, _ settings: ScreenSettings, on window: NSWindow, spot: CGRect?, picture: CGRect?, isPhotoOpen: Bool, isNew: Bool) {
+    func show(_ tour: TourGuide, _ settings: ScreenSettings, on window: NSWindow, spot: CGRect?, picture: CGRect?, histogram: CGRect?, isPhotoOpen: Bool, isNew: Bool) {
         if self.window !== window { close() }
         self.window = window
         let veil = self.veil ?? makeVeil(on: window)
@@ -45,7 +52,9 @@ final class TourPanels {
         let shown = spot.map { CGRect(x: $0.minX, y: window.frame.height - $0.maxY, width: $0.width, height: $0.height) }
         if ring.frame != shown { ring.frame = shown }
 
+        guard isNew || Date() >= glidesUntil else { return }
         let isFirst = card == nil
+        var isMoved = false
         let card = self.card ?? makeCard(tour, settings, on: window)
         guard let host else { return }
         card.appearance = window.effectiveAppearance
@@ -56,22 +65,28 @@ final class TourPanels {
             // It keeps its upper edge, where its words begin.
             place = CGPoint(x: card.frame.minX - window.frame.minX, y: card.frame.maxY - window.frame.minY - size.height)
         } else {
-            let others = obstacles(in: window), now = CGRect(origin: place, size: size)
-            // It does not wander while someone reads, unless something else needs the place.
-            if isNew || isFirst || others.contains(where: now.intersects) || (isAside && others.isEmpty) {
-                isAside = !others.isEmpty
-                place = Self.place(for: size, spot: spot, picture: picture, isPhotoOpen: isPhotoOpen, room: window.contentLayoutRect, others: others)
+            let others = obstacles(in: window), now = CGRect(origin: place, size: size), room = window.contentLayoutRect
+            let isResized = roomSize != room.size
+            roomSize = room.size
+            // It does not wander while someone reads, unless something else needs the place. After the last click it goes on
+            // in a moment, and does not go back before that.
+            if isNew || isFirst || isResized || others.contains(where: now.intersects) || (isAside && others.isEmpty && tour.stage != .done) || isOnPicture != (picture != nil) {
+                (isAside, isOnPicture, isMoved) = (!others.isEmpty, picture != nil, true)
+                place = Self.place(for: size, spot: spot, picture: picture, histogram: histogram, isPhotoOpen: isPhotoOpen, room: room, others: others)
             } else {
-                place = CGPoint(x: place.x, y: card.frame.maxY - window.frame.minY - size.height)
+                // "Done" makes it a little taller, and near the lower edge it has to go up for that.
+                place = CGPoint(x: place.x, y: max(card.frame.maxY - window.frame.minY - size.height, room.minY + Self.margin))
             }
         }
         let new = CGRect(origin: CGPoint(x: window.frame.minX + place.x, y: window.frame.minY + place.y), size: size)
         guard abs(new.minX - card.frame.minX) > 0.5 || abs(new.minY - card.frame.minY) > 0.5 || abs(new.width - card.frame.width) > 0.5 || abs(new.height - card.frame.height) > 0.5 else { return }
-        if isFirst || !isNew || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if isFirst || !isMoved || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             card.setFrame(new, display: true)
         } else {
+            let duration = 0.28
+            glidesUntil = Date(timeIntervalSinceNow: duration + 0.05)
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.28
+                context.duration = duration
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 card.animator().setFrame(new, display: true)
             }
@@ -86,7 +101,7 @@ final class TourPanels {
     }
 
     /// Beside what it speaks of, or in a corner of the picture, where the least is hidden.
-    static func place(for size: CGSize, spot: CGRect?, picture: CGRect?, isPhotoOpen: Bool, room: CGRect, others: [CGRect]) -> CGPoint {
+    static func place(for size: CGSize, spot: CGRect?, picture: CGRect?, histogram: CGRect? = nil, isPhotoOpen: Bool, room: CGRect, others: [CGRect]) -> CGPoint {
         let inside = room.insetBy(dx: margin, dy: margin)
         func held(_ point: CGPoint) -> CGPoint {
             CGPoint(x: min(max(point.x, inside.minX), max(inside.maxX - size.width, inside.minX)), y: min(max(point.y, inside.minY), max(inside.maxY - size.height, inside.minY)))
@@ -112,12 +127,14 @@ final class TourPanels {
         // A sheet may leave no room in the picture, but some beside or below it.
         if !others.isEmpty { places += [CGPoint(x: inside.minX, y: inside.minY), CGPoint(x: inside.maxX, y: inside.minY), CGPoint(x: inside.minX, y: inside.maxY), CGPoint(x: inside.maxX, y: inside.maxY)].map(held) }
         let hidden = others + (isSmall ? [spot].compactMap { $0 } : [])
-        /// How much of all that lies under the card.
+        /// How much of this lies under the card.
+        func shared(_ rect: CGRect, _ place: CGPoint) -> CGFloat {
+            let shared = rect.insetBy(dx: -6, dy: -6).intersection(CGRect(origin: place, size: size))
+            return shared.isNull ? 0 : shared.width * shared.height
+        }
+        /// How much of all that lies under the card. The histogram can be missed sooner than what someone works in.
         func loss(_ place: CGPoint) -> CGFloat {
-            hidden.reduce(0) { sum, rect in
-                let shared = rect.insetBy(dx: -6, dy: -6).intersection(CGRect(origin: place, size: size))
-                return shared.isNull ? sum : sum + shared.width * shared.height
-            }
+            hidden.reduce(0) { $0 + shared($1, place) } + (histogram.map { shared($0, place) } ?? 0) / 10
         }
         // The first that is free, or else the one that hides the least.
         return places.min { loss($0) < loss($1) } ?? places[0]
@@ -155,7 +172,8 @@ final class TourPanels {
             look.performAsCurrentDrawingAppearance { color = NSColor.windowBackgroundColor.withAlphaComponent(0.75) }
             return color
         }
-        (tint.boxType, tint.borderWidth, tint.cornerRadius, tint.fillColor) = (.custom, 0, TourCard.corner, color)
+        // The line keeps it apart from a page as light as itself, such as the library.
+        (tint.boxType, tint.borderWidth, tint.borderColor, tint.cornerRadius, tint.fillColor) = (.custom, 1, .separatorColor, TourCard.corner, color)
         tint.autoresizingMask = [.width, .height]
         ground.addSubview(tint)
         let view = CardView(rootView: TourCard(tour: tour, settings: settings) { [weak self] in self?.isPlacedByHand = true })

@@ -146,6 +146,30 @@ import Testing
         #expect(Goal.more(.photos, 1).isMet(from: start, now: now) && !Goal.more(.photos, 2).isMet(from: start, now: now))
         #expect(Goal.change([.grid]).isMet(from: start, now: now) && Goal.off(.grid).isMet(from: start, now: now))
     }
+
+    @Test func theLastClickMayTakeAwayWhatAStepNeeded() throws {
+        var start = TourState()
+        for fact in [TourState.Fact.connected, .focusBar] { start[has: fact] = true }
+        start[.exposure] = "1/125 f/8"
+        var now = start
+        now[has: .focusBar] = false
+        let farEnd = try #require(Tour.step("stack-far")), dial = try #require(Tour.step("dial"))
+        #expect(!farEnd.isDone(from: start, now: now), "The focus controls were closed, and there is no stack")
+        now[.series] = "5 photos"
+        #expect(farEnd.isDone(from: start, now: now))
+        now[has: .connected] = false
+        now[.exposure] = ""
+        #expect(!dial.isDone(from: start, now: now), "The camera is gone, and nobody turned a dial")
+    }
+
+    @Test func anOpenPanelIsNotLeftBehind() throws {
+        var now = TourState()
+        for fact in [TourState.Fact.choosesControls, .clientPanel, .library] { now[has: fact] = true }
+        #expect(try #require(Tour.step("own-dials")).isInUse(now) && #require(Tour.step("client")).isInUse(now))
+        #expect(try !#require(Tour.step("library")).isInUse(now))
+        now[has: .choosesControls] = false
+        #expect(try !#require(Tour.step("own-dials")).isInUse(now))
+    }
 }
 
 @Suite struct DrillTests {
