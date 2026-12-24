@@ -33,6 +33,7 @@ public final class SimulatedWirelessCamera: @unchecked Sendable {
         var known: Set<Data> = []
         var radio = Radio()
         var isAway = false
+        var isPaused = false
         var isBusy = false
         var waitsForPhone = false
         var lastSearch: ContinuousClock.Instant?
@@ -94,6 +95,9 @@ public final class SimulatedWirelessCamera: @unchecked Sendable {
         change { $0.isAway = isAway }
         if !isAway { drop() }
     }
+
+    /// Nothing gets through for a while, and then it goes on.
+    public func pause(_ isPaused: Bool) { change { $0.isPaused = isPaused } }
 
     /// Ends the connection, as when the camera is turned off.
     public func drop() { change { Array($0.channels.values) }.forEach { $0.close() } }
@@ -265,7 +269,7 @@ public final class SimulatedWirelessCamera: @unchecked Sendable {
             var sent = 0
             while sent < data.count {
                 // Out of reach in the middle of a file.
-                while change({ $0.isAway }) { Thread.sleep(forTimeInterval: 0.02) }
+                while change({ $0.isAway || $0.isPaused }) { Thread.sleep(forTimeInterval: 0.02) }
                 let part = data.dropFirst(sent).prefix(piece)
                 if let cut, sent + part.count > cut {
                     try channel.write(PTPIP.packet(.data, number + part).prefix(12 + max(0, cut - sent)), within: .seconds(10))

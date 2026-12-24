@@ -218,8 +218,8 @@ final class WirelessCameras: ObservableObject {
     }
 
     private func call(_ id: String, at address: CameraAddress, patience: Duration) async throws -> WirelessTransport {
-        try await WirelessTransport.connect(to: address, as: identity, patience: patience) {
-            Task { @MainActor [weak self] in
+        try await WirelessTransport.connect(to: address, as: identity, patience: patience) { [weak self] in
+            Task { @MainActor in
                 guard let self, let camera = self[id], self.links[id]?.transport == nil, self.links[id] != nil else { return }
                 self.change(id) { $0.stage = .asking }
                 self.onStatus?(camera.name, "If the camera asks, choose OK on its screen.")

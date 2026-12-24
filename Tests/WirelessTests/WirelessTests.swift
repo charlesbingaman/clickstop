@@ -224,6 +224,38 @@ struct WirelessTests {
         await next.close()
     }
 
+    @Test func aCameraThatGoesOutOfReachInTheMiddleOfAPhotoIsNoticed() async throws {
+        let camera = try camera(), transport = try await connect(camera), session = CameraSession(transport: transport)
+        try await session.open()
+        let object = try await shoot(session), silent = Counter()
+        transport.onSilence = { if $0 { silent.add() } }
+        camera.setRadio(.init(bytesPerSecond: 1_000_000))
+        let copy = Task { try await load(object, with: session) }
+        try await Task.sleep(for: .milliseconds(700))
+        camera.setAway(true)
+        try await Task.sleep(for: .seconds(2.5))
+        #expect(silent.value == 1)
+        let fault = await #expect(throws: CameraError.self) { try await copy.value }
+        #expect(CameraError.isLinkLost(try #require(fault)))
+        camera.setAway(false)
+    }
+
+    @Test func aShortPauseInAPhotoDoesNotEndIt() async throws {
+        let camera = try camera(), transport = try await connect(camera), session = CameraSession(transport: transport)
+        try await session.open()
+        let object = try await shoot(session), silent = Counter(), back = Counter()
+        transport.onSilence = { $0 ? silent.add() : back.add() }
+        camera.setRadio(.init(bytesPerSecond: 1_500_000))
+        let copy = Task { try await load(object, with: session) }
+        try await Task.sleep(for: .milliseconds(700))
+        camera.pause(true)
+        try await Task.sleep(for: .seconds(3))
+        camera.pause(false)
+        #expect(try await copy.value == Self.photo)
+        #expect(silent.value == 1 && back.value == 1)
+        await session.close()
+    }
+
     @Test func nothingIsSentAfterTheConnectionIsLost() async throws {
         let camera = try camera(), session = CameraSession(transport: try await connect(camera))
         try await session.open()

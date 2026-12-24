@@ -90,6 +90,7 @@ public final class WirelessTransport: PTPTransport, @unchecked Sendable {
         guard [PTPResponse.ok, PTPResponse.sessionAlreadyOpen].contains(opened.code) else {
             throw CameraError.refused(operation: PTPOperation.openSession, response: opened.code)
         }
+        commands.onPause = { [weak self] in self?.onSilence?($0) }
         listen()
     }
 
@@ -180,7 +181,7 @@ public final class WirelessTransport: PTPTransport, @unchecked Sendable {
 
     /// Focusing takes its time, but everything else is answered at once unless the connection is weak.
     private func waitForAnswer(to operation: UInt16) throws {
-        let patience = Self.patience(for: operation), notice = Duration.milliseconds(1500)
+        let patience = Self.patience(for: operation), notice = NetworkChannel.notice
         if try commands.waitForData(within: min(patience, notice)) { return }
         let isSlow = [CanonOperation.releaseOn, CanonOperation.focus, CanonOperation.endBulb, CanonOperation.setRemoteMode].contains(operation)
         let handler = isSlow ? nil : onSilence

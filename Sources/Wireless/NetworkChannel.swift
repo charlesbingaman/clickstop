@@ -10,6 +10,10 @@ package final class NetworkChannel: @unchecked Sendable {
     private let socket: Int32
     private let lock = NSLock()
     private var isClosed = false
+    /// Told when nothing has come for a moment in the middle of reading, and when it goes on. Set before the first use.
+    package var onPause: ((Bool) -> Void)?
+    /// Longer than any pause of a good connection.
+    package static let notice = Duration.milliseconds(1500)
 
     /// - Parameter host: an address such as 192.168.1.20, or a name.
     package init(to host: String, port: UInt16, within limit: Duration) throws {
@@ -96,7 +100,14 @@ package final class NetworkChannel: @unchecked Sendable {
         let code = errno
         if code == EINTR { return }
         guard code == EAGAIN || code == EWOULDBLOCK else { throw NetworkFault(code) }
-        guard try Self.wait(for: socket, event, within: limit) else { throw NetworkFault.timedOut }
+        if let onPause, limit > Self.notice {
+            if try Self.wait(for: socket, event, within: Self.notice) { return }
+            onPause(true)
+            guard try Self.wait(for: socket, event, within: limit - Self.notice) else { throw NetworkFault.timedOut }
+            onPause(false)
+        } else {
+            guard try Self.wait(for: socket, event, within: limit) else { throw NetworkFault.timedOut }
+        }
     }
 
     // MARK: Sockets
