@@ -209,7 +209,8 @@ struct DemoVoice {
     let file: URL
     var microphone: Microphone { Microphone(id: "demo", name: "Demo Microphone") }
 
-    static let shared: DemoVoice? = {
+    /// The tests put their own sound here.
+    nonisolated(unsafe) static var shared: DemoVoice? = {
         let arguments = ProcessInfo.processInfo.arguments
         guard Storage.isTryout, let index = arguments.firstIndex(of: "--demo-voice"), arguments.indices.contains(index + 1) else { return nil }
         return DemoVoice(file: URL(fileURLWithPath: arguments[index + 1]))
