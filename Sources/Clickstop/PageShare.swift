@@ -20,19 +20,23 @@ final class PageShare: ObservableObject {
     func start(_ server: any PageServer) {
         guard listener == nil else { return }
         problem = nil
+        // The same port each time where it is free, so that a firewall rule stays valid.
+        listen(for: server, on: port)
+    }
+
+    private func listen(for server: any PageServer, on port: NWEndpoint.Port) {
         let settings = NWParameters.tcp
         // For checks on one Mac, without opening it to the network.
         let isLocal = ProcessInfo.processInfo.arguments.contains("--client-page-local")
-        if isLocal { settings.requiredInterfaceType = .loopback }
+        // The kind of interface alone would leave the port open on every address.
+        if isLocal { settings.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port) }
         do {
-            // The same port each time where it is free, so that a firewall rule stays valid.
-            let listener = try (try? NWListener(using: settings, on: port)) ?? NWListener(using: settings)
-            let code = server.code
+            let listener = try isLocal ? NWListener(using: settings) : NWListener(using: settings, on: port)
             listener.stateUpdateHandler = { [weak self, weak listener] state in
                 Task { @MainActor in
                     // Not from one that was stopped a moment ago.
                     guard let self, let listener, self.listener === listener else { return }
-                    self.changed(to: state, code, isLocal)
+                    self.changed(to: state, server, on: port, isLocal)
                 }
             }
             listener.newConnectionHandler = { PageConnection($0, server).start() }
@@ -43,7 +47,7 @@ final class PageShare: ObservableObject {
         }
     }
 
-    private func changed(to state: NWListener.State, _ code: String, _ isLocal: Bool) {
+    private func changed(to state: NWListener.State, _ server: any PageServer, on wanted: NWEndpoint.Port, _ isLocal: Bool) {
         switch state {
         case .ready:
             guard let port = listener?.port, let host = isLocal ? "127.0.0.1" : Self.networkAddress() else {
@@ -51,9 +55,11 @@ final class PageShare: ObservableObject {
                 problem = "This Mac is not on a network. Join the studio Wi-Fi first."
                 return
             }
-            address = URL(string: "http://\(host):\(port.rawValue)/\(code)/")
+            address = URL(string: "http://\(host):\(port.rawValue)/\(server.code)/")
         case .failed(let error):
             stop()
+            // Another app has the port, such as a second Clickstop. That shows only here, not when the listener is made.
+            if case .posix(.EADDRINUSE) = error, wanted != .any { return listen(for: server, on: .any) }
             problem = "The page is no longer shared. \(error.localizedDescription)"
         default: break
         }
