@@ -388,6 +388,7 @@ private struct PhotoGrid: View, Equatable {
     let shelves: [LibraryModel.Shelf]
     let version: Int
     let size: Double
+    /// Only told, for the arrow keys. A change of it alone would not draw the grid anew.
     @Binding var columns: Int
 
     nonisolated static func == (a: PhotoGrid, b: PhotoGrid) -> Bool { a.version == b.version && a.size == b.size }
@@ -395,9 +396,10 @@ private struct PhotoGrid: View, Equatable {
     @FocusState private var hasFocus: Bool
 
     var body: some View {
+        let count = max(1, Int((width - 24 + 8) / (size + 8)))
         ScrollViewReader { scroller in
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8, pinnedViews: .sectionHeaders) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: count), spacing: 8, pinnedViews: .sectionHeaders) {
                     ForEach(shelves) { shelf in
                         Section {
                             ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
@@ -415,10 +417,13 @@ private struct PhotoGrid: View, Equatable {
             }
             .contentShape(Rectangle())
             .onTapGesture { library.select([]) }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fit($0) }
-            .onChange(of: size) { fit(width) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onChange(of: count, initial: true) {
+                columns = count
+                // The photo at hand stays in sight, however the others move.
+                if let id = library.active { scroller.scrollTo(id, anchor: .center) }
+            }
             .onReceive(library.choice.$active) { id in if let id { scroller.scrollTo(id) } }
-            .onAppear { if let id = library.active { scroller.scrollTo(id, anchor: .center) } }
         }
         // Lets Select All and Copy in the Edit menu find the photos.
         .focusable()
@@ -430,11 +435,6 @@ private struct PhotoGrid: View, Equatable {
     }
 
     @ViewState private var width: CGFloat = 800
-
-    private func fit(_ width: CGFloat) {
-        self.width = width
-        columns = max(1, Int((width - 24 + 8) / (size + 8)))
-    }
 
     private func header(_ shelf: LibraryModel.Shelf) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {

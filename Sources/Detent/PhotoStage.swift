@@ -32,8 +32,11 @@ struct PhotoStage: View {
         }
         .overlay(alignment: .top) {
             VStack(spacing: 8) {
-                if cull.info != .none, let item = desk.current { PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info) }
-                if let item = desk.current { Suggestion(desk: desk, item: item) }
+                // Side by side, each photo has its own words.
+                if let item = desk.current, !desk.isComparing {
+                    if cull.info != .none { PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info) }
+                    Suggestion(desk: desk, item: item)
+                }
             }
             .padding(.top, 16 + topRoom)
             .padding(.horizontal, 16)
@@ -128,7 +131,8 @@ private struct CompareView: View {
     let showsFocus: Bool
 
     var body: some View {
-        let all = desk.compared, columns = all.count == 3 ? 3 : min(all.count, 2)
+        // On the way out there are none left for a moment, and a step of zero would end the app.
+        let all = desk.compared, columns = all.count == 3 ? 3 : max(min(all.count, 2), 1)
         Grid(horizontalSpacing: 4, verticalSpacing: 4) {
             ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
                 GridRow {
@@ -157,7 +161,8 @@ private struct ComparedPhoto: View {
                     // The first click chooses the photo, the next one zooms.
                     onClick: isCurrent ? nil : { desk.show(item.id) })
             .opacity(marks[item.id].flag == .reject ? 0.38 : 1)
-            .overlay(alignment: .bottom) {
+            // At the top, because the marking bar lies over the bottom.
+            .overlay(alignment: .topLeading) {
                 HStack(spacing: 8) {
                     MarkBadge(marks: marks[item.id], hasGround: false)
                     Text(([item.name] + desk.remarks(on: item.id).map(\.rawValue)).joined(separator: ", ")).lineLimit(1)
