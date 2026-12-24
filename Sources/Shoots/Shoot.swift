@@ -64,7 +64,7 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public mutating func nameFolder(by naming: Naming, began: Date, camera: String?) {
         ownFolderName = nil
         guard naming.folder != Naming.standard.folder else { return }
-        let details = PhotoDetails(taken: began, camera: camera), parts = day.split(separator: "-").map(String.init)
+        let details = NameDetails(taken: began, camera: camera), parts = day.split(separator: "-").map(String.init)
         let filled = naming.folder.filled { token in
             switch token {
             case .shoot: name
@@ -192,7 +192,7 @@ public struct PhotoNames: Sendable {
         let slot = drafts.count
         // Counted now, so that the numbers follow the order the photos were taken in, not the one they arrive in.
         drafts.append(Draft(target: target, naming: naming, cameraName: name, counter: naming.file.contains(.counter) ? count(target.folder) : nil))
-        if !naming.file.tokens.contains(where: \.isInPhoto) { settle(slot, PhotoDetails()) }
+        if !naming.file.tokens.contains(where: \.isInPhoto) { settle(slot, NameDetails()) }
         recent.append(Entry(photo: photo, target: target, slot: slot, extensions: [fileExtension]))
         // A camera starts again at 0001 after 9999, so old names must not count as pairs.
         if recent.count > 50 { recent.removeFirst() }
@@ -205,21 +205,21 @@ public struct PhotoNames: Sendable {
     }
 
     /// The file name for a photo that has arrived. The first file of a photo settles it for the other.
-    public mutating func name(of place: Place, _ details: PhotoDetails) -> String {
+    public mutating func name(of place: Place, _ details: NameDetails) -> String {
         guard let slot = place.slot, drafts.indices.contains(slot) else { return place.fileName }
         settle(slot, details)
         let fileExtension = (place.fileName as NSString).pathExtension
         return self.place(slot, fileExtension).fileName
     }
 
-    private mutating func settle(_ slot: Int, _ details: PhotoDetails) {
+    private mutating func settle(_ slot: Int, _ details: NameDetails) {
         let draft = drafts[slot]
         guard draft.stem == nil else { return }
         let stem = Self.stem(draft.naming, draft.target, Self.number(of: draft.cameraName), draft.cameraName, draft.counter, details)
         drafts[slot].stem = freeName(stem, in: draft.target.folder)
     }
 
-    private static func stem(_ naming: Naming, _ target: Target, _ number: String, _ cameraName: String, _ counter: Int?, _ details: PhotoDetails) -> String {
+    private static func stem(_ naming: Naming, _ target: Target, _ number: String, _ cameraName: String, _ counter: Int?, _ details: NameDetails) -> String {
         let day = target.day.split(separator: "-").map(String.init)
         let stem = naming.file.filled { token in
             switch token {
@@ -258,7 +258,7 @@ public struct PhotoNames: Sendable {
     /// - Parameters:
     ///   - newest: the last photo on the card, if none has come from the camera yet.
     ///   - details: how the camera is set now.
-    public func preview(in shoot: Shoot?, day: String, folder: URL, source: String, newest: String?, details: PhotoDetails) -> String {
+    public func preview(in shoot: Shoot?, day: String, folder: URL, source: String, newest: String?, details: NameDetails) -> String {
         let number = (last[source] ?? newest.map { Self.number(of: ($0 as NSString).deletingPathExtension) }).flatMap(Int.init)
             // After 9999 a camera begins again.
             .map { String(format: "%04d", $0 >= 9999 ? 1 : $0 + 1) } ?? "XXXX"

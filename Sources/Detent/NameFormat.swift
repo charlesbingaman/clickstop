@@ -16,9 +16,9 @@ extension ShootBook {
         return name(of: place, details)
     }
 
-    nonisolated static func details(of file: URL) async -> PhotoDetails {
+    nonisolated static func details(of file: URL) async -> NameDetails {
         let facts = PhotoFile(file)?.facts ?? PhotoFacts()
-        return PhotoDetails(taken: facts.taken, camera: facts.camera, iso: facts.iso, shutter: facts.shutter, aperture: facts.aperture)
+        return NameDetails(taken: facts.taken, camera: facts.camera, iso: facts.iso, shutter: facts.shutter, aperture: facts.aperture)
     }
 }
 

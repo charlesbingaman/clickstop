@@ -124,7 +124,7 @@ public struct Naming: Codable, Equatable, Sendable {
 }
 
 /// What a photo says about itself that can be part of its name.
-public struct PhotoDetails: Equatable, Sendable {
+public struct NameDetails: Equatable, Sendable {
     /// By the camera's own clock, read as if it were UTC.
     public var taken: Date?
     public var camera: String?
