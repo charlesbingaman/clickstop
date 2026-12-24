@@ -47,8 +47,10 @@ final class ImportModel: ObservableObject {
     struct Summary {
         var photos = 0
         var movies = 0
-        /// Photos and movies that are on the second drive too.
+        /// Files that have a second copy.
         var secondCopies = 0
+        /// A second copy on the same drive is no help when that drive fails.
+        var isOnTwoDrives = false
         var folders: [URL] = []
         var seconds = 0.0
         var bytes = 0
@@ -323,6 +325,22 @@ final class ImportModel: ObservableObject {
         return picture
     }
 
+    /// Gets the small pictures of a shoot ready, from one photo on, so that going through it quickly
+    /// never shows an empty screen. A camera on a cable is left alone: there the photo on the screen comes first.
+    func prepare(_ shoot: CardShoot, from shot: CardShot) async {
+        guard source?.photos.isFast == true, phase != .copying else { return }
+        let start = shoot.shots.firstIndex(of: shot) ?? 0
+        var waiting = (shoot.shots[start...] + shoot.shots[..<start].reversed()).filter { thumbnails[$0.id] == nil }.makeIterator()
+        await withTaskGroup(of: Void.self) { group in
+            @MainActor func add() {
+                guard !Task.isCancelled, let shot = waiting.next() else { return }
+                group.addTask { _ = await self.thumbnail(of: shot) }
+            }
+            for _ in 0..<6 { add() }
+            while await group.next() != nil { add() }
+        }
+    }
+
     /// What there is of a photo without waiting: the large picture, or else the small one.
     func picture(of shot: CardShot) -> CGImage? { previews[shot.id] ?? thumbnails[shot.id] }
 
@@ -345,7 +363,11 @@ final class ImportModel: ObservableObject {
     }
 
     nonisolated private static func thumbnail(of file: CardFile, from source: any PhotoSource) async -> CGImage? {
-        if source.isFast { return file.isMovie ? await frame(of: file) : await preview(of: file, from: source, maxPixels: 300) }
+        if source.isFast {
+            if file.isMovie { return await frame(of: file) }
+            if let small = try? await source.smallPicture(inJPEG: file), let image = picture(small.jpeg, orientation: small.orientation) { return image }
+            return await preview(of: file, from: source, maxPixels: 300)
+        }
         guard let data = try? await source.thumbnail(of: file), !Task.isCancelled else { return nil }
         let start = file.isMovie ? nil : try? await source.orientation(of: file)
         return picture(data, orientation: start ?? 1)
@@ -620,8 +642,9 @@ final class ImportModel: ObservableObject {
         let again = Set(jobs.map(\.file.id)).intersection(copied)
         let second = secondRoot.flatMap { isThere($0) && hasRoom(on: $0) ? $0 : nil }
         var result = Summary()
+        result.isOnTwoDrives = !isSecondOnSameDrive
         if secondRoot != nil, second == nil {
-            result.problems.append(isSecondDriveMissing ? "The drive for second copies is not connected, so there is only one copy."
+            result.problems.append(isSecondDriveMissing ? "The folder for second copies was not found, so there is only one copy."
                 : "The drive for second copies is full, so there is only one copy.")
         }
         var stems: Set<UInt32> = []

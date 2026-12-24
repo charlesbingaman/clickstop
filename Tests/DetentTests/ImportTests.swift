@@ -214,7 +214,8 @@ import Testing
         #expect(importer.chosenCount == 5 && importer.isSecondOnSameDrive)
         importer.start()
         try await until { importer.phase == .ready }
-        #expect(importer.summary?.photos == 5 && importer.summary?.secondCopies == 5 && importer.summary?.problems == [])
+        #expect(importer.summary?.photos == 5 && importer.summary?.secondCopies == 5 && importer.summary?.isOnTwoDrives == false
+            && importer.summary?.problems == [])
         let all = files()
         let names = all.filter { $0.hasPrefix("one/") }.map { String($0.dropFirst(4)) }
         #expect(names.count == 5 && all.filter { $0.hasPrefix("two/") }.map { String($0.dropFirst(4)) } == names)

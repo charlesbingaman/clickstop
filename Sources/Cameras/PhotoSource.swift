@@ -38,6 +38,14 @@ extension PhotoSource {
         PhotoHeader.orientation(in: try await bytes(of: file, from: 0, count: min(file.size, 1 << 17))) ?? 1
     }
 
+    /// The small picture inside a JPEG, and which way up it goes. A photo with 45 megapixels takes
+    /// a tenth of a second to be read whole, and this almost none.
+    public func smallPicture(inJPEG file: CardFile) async throws -> (jpeg: Data, orientation: UInt32)? {
+        guard ["JPG", "JPEG"].contains((file.name as NSString).pathExtension.uppercased()) else { return nil }
+        let start = try await bytes(of: file, from: 0, count: min(file.size, 1 << 17))
+        return PhotoHeader.thumbnail(inJPEG: start).map { ($0, PhotoHeader.orientation(in: start) ?? 1) }
+    }
+
     /// The picture that the camera put into a photo for looking at it, as a JPEG, and which way
     /// up it goes if the JPEG does not say so itself. A RAW gives it without being read whole.
     public func preview(of file: CardFile) async throws -> (jpeg: Data, orientation: UInt32?) {

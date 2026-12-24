@@ -21,6 +21,15 @@ package enum PhotoHeader {
         return time("\(digits.prefix(8))T\(digits.dropFirst(8).prefix(6))")
     }
 
+    /// The small picture at the start of a JPEG, itself a JPEG. Not every program keeps it.
+    package static func thumbnail(inJPEG start: Data) -> Data? {
+        guard let tiff = exifBlock(inJPEG: start).map(TIFF.init),
+              let second = tiff.firstDirectory.flatMap(tiff.directory(after:)),
+              let offset = tiff.offset(0x0201, in: second), let length = tiff.offset(0x0202, in: second),
+              let jpeg = tiff.bytes(offset, length), jpeg.starts(with: [0xFF, 0xD8]) else { return nil }
+        return Data(jpeg)
+    }
+
     /// Where the large JPEG inside a CR2 is.
     package static func cr2Preview(in start: Data) -> Range<Int>? {
         let tiff = TIFF(start)
@@ -104,6 +113,10 @@ package struct TIFF {
         reader.u16(0) == 0x4949 || isBigEndian ? u32(4).map(Int.init) : nil
     }
 
+    package func directory(after directory: Int) -> Int? {
+        u16(directory).flatMap { u32(directory + 2 + Int($0) * 12) }.flatMap { $0 == 0 ? nil : Int($0) }
+    }
+
     private func entry(_ tag: UInt16, in directory: Int) -> Int? {
         guard let count = u16(directory) else { return nil }
         return (0..<Int(count)).map { directory + 2 + $0 * 12 }.first { u16($0) == tag }
@@ -125,6 +138,8 @@ package struct TIFF {
               let count = u32(entry + 4), count > 4, let start = u32(entry + 8) else { return nil }
         return reader.bytes(Int(start), Int(count))
     }
+
+    package func bytes(_ offset: Int, _ count: Int) -> Data? { reader.bytes(offset, count) }
 
     package func string(_ tag: UInt16, in directory: Int) -> String? {
         value(tag, in: directory).map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }

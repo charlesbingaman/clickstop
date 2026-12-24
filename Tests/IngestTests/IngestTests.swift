@@ -275,13 +275,18 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
             func add(_ parts: (value: Int, bytes: Int)...) { for part in parts { tiff.append(number(part.value, part.bytes, isBig)) } }
             add((42, 2), (8, 4))
             // Two entries, the way up and where the second list is.
-            add((2, 2), (0x0112, 2), (3, 2), (1, 4), (8, 2), (0, 2), (0x8769, 2), (4, 2), (1, 4), (38, 4), (0, 4))
+            add((2, 2), (0x0112, 2), (3, 2), (1, 4), (8, 2), (0, 2), (0x8769, 2), (4, 2), (1, 4), (38, 4), (76, 4))
             add((1, 2), (0x9003, 2), (2, 2), (20, 4), (56, 4), (0, 4))
             tiff.append(Data("2026:12:24 08:15:00\0".utf8))
+            // The list for the small picture, and the picture.
+            add((2, 2), (0x0201, 2), (4, 2), (1, 4), (106, 4), (0x0202, 2), (4, 2), (1, 4), (5, 4), (0, 4))
+            tiff.append(Data([0xFF, 0xD8, 7, 8, 9]))
             let exif = Data("Exif\0\0".utf8) + tiff
             let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(exif.count + 2)]) + exif + Data([0xFF, 0xDA, 0, 0])
             #expect(PhotoHeader.taken(in: jpeg) == at("2026-12-24 08:15"))
             #expect(PhotoHeader.orientation(in: jpeg) == 8)
+            #expect(PhotoHeader.thumbnail(inJPEG: jpeg) == Data([0xFF, 0xD8, 7, 8, 9]))
+            #expect(PhotoHeader.thumbnail(inJPEG: jpeg.prefix(60)) == nil)
         }
     }
 

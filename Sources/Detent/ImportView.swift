@@ -48,7 +48,8 @@ struct ImportView: View {
         }
         ToolbarItem(placement: .primaryAction) {
             if isCopying {
-                Button("Stop", action: importer.stop).help("Stop here. The originals stay where they are (⌘.)")
+                // The menu has the same shortcut, but can be a moment behind.
+                Button("Stop", action: importer.stop).keyboardShortcut(".").help("Stop here. The originals stay where they are (⌘.)")
             } else {
                 Button(importLabel, action: importer.start)
                     .buttonStyle(.borderedProminent)
@@ -190,7 +191,7 @@ struct ImportView: View {
                 .padding(.leading, 8)
                 Spacer(minLength: 0)
                 let known = importer.existingNames(on: shoot.day)
-                if !known.isEmpty {
+                if !known.isEmpty, importer.count(in: shoot) > 0 {
                     Menu("Add to Existing Shoot", systemImage: "folder.badge.plus") {
                         ForEach(known, id: \.self) { title in Button(title) { importer.choices.names[shoot.id] = title } }
                     }
@@ -281,6 +282,7 @@ struct ImportView: View {
                     Button("Change…", action: importer.chooseRoot)
                 } label: {
                     Text((importer.options.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                        .help(importer.options.root.path)
                 }
                 ForEach(importer.chosenShoots) { shoot in
                     LabeledContent {
@@ -303,9 +305,10 @@ struct ImportView: View {
                     }
                 } label: {
                     Text(importer.secondRoot.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Off").lineLimit(1).truncationMode(.middle)
+                        .help(importer.secondRoot?.path ?? "Every photo is copied to one place only")
                 }
                 if importer.isSecondDriveMissing {
-                    warning("That drive is not connected.")
+                    warning("This folder was not found. Check that its drive is connected.")
                 } else if importer.isSecondOnSameDrive {
                     warning("This folder is on the same drive. Choose another drive to be safe if one fails.")
                 } else if importer.isSecondDiskTooFull {
@@ -364,7 +367,8 @@ struct ImportView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 if summary.secondCopies > 0 {
-                    Label("\(count(summary.secondCopies, "file")) safe on two drives", systemImage: "checkmark.shield").foregroundStyle(.secondary)
+                    Label(summary.isOnTwoDrives ? "\(count(summary.secondCopies, "file")) safe on two drives" : "\(count(summary.secondCopies, "file")) copied twice",
+                          systemImage: summary.isOnTwoDrives ? "checkmark.shield" : "doc.on.doc").foregroundStyle(.secondary)
                 }
             }
         }
@@ -592,7 +596,7 @@ private struct CardViewer: View {
             step(drag.translation.width < 0 ? 1 : -1)
         })
         .overlay(alignment: .top) {
-            Text("\(shot.name), \(ClockText.time(shot.taken)), \((shoot.shots.firstIndex(of: shot) ?? 0) + 1) of \(shoot.shots.count)")
+            Text("\(shot.name), \(ClockText.time(shot.taken)), \((shoot.shots.firstIndex(of: shot) ?? 0) + 1) of \(shoot.shots.count)\(isOut ? ", left out" : "")")
                 .monospacedDigit()
                 .padding(.horizontal, 14)
                 .frame(height: 32)
@@ -613,8 +617,8 @@ private struct CardViewer: View {
             .padding(16)
         }
         .padding(Theme.gap)
+        .task(id: shoot.id) { await importer.prepare(shoot, from: shot) }
         .task(id: shot.id) {
-            // The small one is there at once, so going through quickly never shows an empty screen.
             let small = await importer.thumbnail(of: shot)
             guard !Task.isCancelled else { return }
             loaded = (shot.id, small, false)
