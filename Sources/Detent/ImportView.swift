@@ -695,9 +695,10 @@ private struct ImportPlan: View {
 /// Asked before photos that are on the Mac already are copied once more.
 private struct DuplicateQuestion: ViewModifier {
     @ObservedObject var importer: ImportModel
+    @ViewState private var escape: Any?
 
     func body(content: Content) -> some View {
-        let new = importer.question.new
+        let new = importer.question.new, twice = importer.question.twice.count
         content.alert("\(contents(importer.question.twice)) already on this Mac", isPresented: $importer.asksAboutDuplicates) {
             if new > 0 {
                 Button("Import Only New Photos", action: importer.startWithoutDuplicates).keyboardShortcut(.defaultAction)
@@ -709,14 +710,25 @@ private struct DuplicateQuestion: ViewModifier {
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
             }
         } message: {
-            Text(place + "Importing again makes a second copy of each. The copies you have stay as they are."
-                + (new > 0 ? " \(new.formatted()) \(new == 1 ? "is" : "are") new." : ""))
+            Text((new > 0 ? "\(new == 1 ? "1 other is" : "\(new.formatted()) others are") new. " : "") + place
+                + (twice == 1 ? "Importing it again makes a second copy. The one you have stays as it is."
+                    : "Importing them again makes a second copy of each. The ones you have stay as they are."))
+        }
+        // A button that Return presses does not get the Escape key as well.
+        .onChange(of: importer.asksAboutDuplicates) { _, isOpen in
+            if let escape { NSEvent.removeMonitor(escape) }
+            escape = !isOpen ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                guard event.keyCode == 53 || event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "." else { return event }
+                importer.asksAboutDuplicates = false
+                return nil
+            }
         }
     }
 
     private var place: String {
         let folders = importer.question.folders
-        return folders.isEmpty ? "" : folders.count == 1 ? "In “\(folders[0])”. " : "In “\(folders[0])” and \(count(folders.count - 1, "more folder")). "
+        let start = importer.question.twice.count == 1 ? "The copy is in" : "The copies are in"
+        return folders.isEmpty ? "" : "\(start) “\(folders[0])”" + (folders.count == 1 ? ". " : " and \(count(folders.count - 1, "more folder")). ")
     }
 }
 
