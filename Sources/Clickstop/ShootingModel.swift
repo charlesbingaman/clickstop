@@ -917,7 +917,8 @@ final class ShootingModel: ObservableObject {
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)
                 if let shutter { timings.add(.photoSaved, since: shutter) }
-                timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
+                // A small file takes as long as the questions around it, and says little about the speed.
+                if object.size > 1_000_000 { timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds) }
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
                 shotNames.insert(object.fileName)

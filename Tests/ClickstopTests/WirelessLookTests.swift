@@ -34,8 +34,10 @@ import Testing
     }
 
     @Test func eachState() async throws {
-        let model = ShootingModel(), settings = ScreenSettings(), photo = DemoPicture.jpeg(width: 1600, phase: 0)
-        let camera = try SimulatedWirelessCamera(SimulatedCamera(photo: photo, frame: photo), answer: .ok(after: .seconds(6)))
+        let model = ShootingModel(), settings = ScreenSettings(), picture = DemoPicture.jpeg(width: 1600, phase: 0)
+        // As large as a small photo, because the copying speed is only shown for real ones.
+        let photo = picture + Data(count: 3_000_000)
+        let camera = try SimulatedWirelessCamera(SimulatedCamera(photo: photo, frame: picture), answer: .ok(after: .seconds(6)))
         let view = WirelessView(wireless: model.wireless)
         camera.setAway(true)
         model.startDemo(with: camera)
@@ -61,7 +63,7 @@ import Testing
         await model.shutDown()
 
         Storage.defaults.removeObject(forKey: "wirelessCameras")
-        let other = ShootingModel(), refusing = try SimulatedWirelessCamera(SimulatedCamera(photo: photo, frame: photo), answer: .cancel)
+        let other = ShootingModel(), refusing = try SimulatedWirelessCamera(SimulatedCamera(photo: photo, frame: picture), answer: .cancel)
         other.startDemo(with: refusing)
         other.wireless.show(true)
         try await until { other.wireless.cameras.first?.stage == .ready }

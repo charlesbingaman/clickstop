@@ -134,7 +134,7 @@ struct ConnectionHelp: View {
                 if case .blocked = watch.search { Button("Try Again", action: model.lookAgain).controlSize(.large) }
             }
             if watch.search == .unseen || wireless.isConnecting {
-                Button("Connect over Wi-Fi…") { openWindow(id: WirelessCameras.window) }.controlSize(.large).padding(.top, 10)
+                Button(wireless.isConnecting ? "Show Details" : "Connect over Wi-Fi…") { openWindow(id: WirelessCameras.window) }.controlSize(.large).padding(.top, 10)
             }
             // Someone who has taken it knows where to find it again: in the Help menu.
             if help.learned.isEmpty, !help.tour.isRunning {
