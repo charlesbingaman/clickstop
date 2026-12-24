@@ -16,7 +16,7 @@ struct ShootingView: View {
     /// Where each dial is, so that scrolling changes the one under the pointer.
     @ViewState private var dialFrames: [CanonProperty: CGRect] = [:]
     @ViewState private var showsTools = false
-    @ViewState private var showsSets = false
+    @ViewState private var showsCamera = false
     @ViewState private var viewerFrame = CGRect.zero
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
@@ -37,64 +37,67 @@ struct ShootingView: View {
     }
 
     var body: some View {
-        Group {
+        ZStack {
             if importer.isOpen {
                 ImportView(importer: importer, input: input).onDisappear(perform: listen)
-            } else if shoots.isChoosing {
-                NewShootView(model: model)
             } else {
-                VStack(spacing: 0) {
-                    header
-                    panels
-                        .padding(.horizontal, Theme.gap)
-                        .padding(.bottom, Theme.gap)
-                }
+                panels
+                    .padding(Theme.gap)
+                    .navigationTitle(shoots.current?.title ?? "No Shoot")
+                    .navigationSubtitle(shoots.current?.setTitle ?? "")
+                    .toolbar(id: "shooting") { toolbar }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
-        .ignoresSafeArea()
+        .background(WindowFinder { input.window = $0 })
+        .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear(perform: listen)
         .onDisappear(perform: input.stop)
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
     }
 
-    private var header: some View {
-        HStack(spacing: 22) {
-            ShootMenu(model: model, shoots: shoots, lightroom: lightroom, isOpen: $showsSets)
-            ModePicker(model: model)
-            Spacer()
-            if shoots.current?.sendsToLightroom == true, lightroom.state != .ready, lightroom.waiting > 0 {
-                Button { showsSets = true } label: {
-                    Text("\(lightroom.waiting) waiting for Lightroom").monospacedDigit().frame(minHeight: 44).contentShape(Rectangle())
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder private var toolbar: some CustomizableToolbarContent {
+        ToolbarItem(id: "shoot", placement: .navigation) {
+            Button("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
+                .help("Change the set or start a new shoot (N)")
+                .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
+                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.alert)
-            }
-            if let link = model.link, !link.isFast {
-                Label("Slow cable: \(link.name)", systemImage: "cable.connector")
-                    .foregroundStyle(Theme.alert)
-                    .help("A USB 3 cable and port copy photos faster.")
-            }
-            Text(model.cameraName ?? "No camera")
-            if let left = model.state.values[.availableShots] { Text("\(left) shots left").monospacedDigit() }
-            ImportButton(importer: importer)
-            SettingsLink {
-                Image(systemName: "gearshape")
-                    .font(Theme.text(18))
-                    .frame(width: 44, height: 44)
-                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
         }
-        .font(Theme.text(15))
-        .foregroundStyle(Theme.soft)
-        // Leaves room for the window's own buttons.
-        .padding(.leading, 92)
-        .padding(.trailing, Theme.gap)
-        .frame(height: 60)
+        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
+        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        ToolbarItem(id: "camera", placement: .primaryAction) {
+            Button { showsCamera = true } label: {
+                Label(cameraTitle, systemImage: needsAttention ? "exclamationmark.triangle" : "camera")
+                    .labelStyle(.titleAndIcon)
+                    .monospacedDigit()
+            }
+            .help("The camera, its connection and Lightroom Classic")
+            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, sends: sends) }
+        }
+        ToolbarItem(id: "assistants", placement: .primaryAction) {
+            Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
+                .help("Exposure, focus and framing assistants (T)")
+                .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) }
+        }
+    }
+
+    private var sends: Bool { shoots.current?.sendsToLightroom == true }
+
+    /// What the photographer should know about, but not be interrupted for.
+    private var needsAttention: Bool {
+        model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
+    }
+
+    private var cameraTitle: String {
+        guard let name = model.cameraName else { return "No Camera" }
+        let short = name.replacingOccurrences(of: "Canon ", with: "")
+        return model.state.values[.availableShots].map { "\(short), \($0) left" } ?? short
     }
 
     // MARK: Panels
@@ -135,7 +138,7 @@ struct ShootingView: View {
     }
 
     private var viewer: some View {
-        Viewer(model: model, settings: settings, showsTools: $showsTools)
+        Viewer(model: model, settings: settings)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewerFrame = $0 }
     }
@@ -176,7 +179,7 @@ struct ShootingView: View {
             .disabled(!model.isConnected || model.isShooting)
             .accessibilityLabel("Take photo")
             HStack(spacing: 8) {
-                Text(model.isShooting ? "Shooting" : "Take photo").font(Theme.text(14)).foregroundStyle(Theme.soft)
+                Text(model.isShooting ? "Shooting" : "Take Photo").font(Theme.text(14)).foregroundStyle(Theme.soft)
                 KeyCap(key: "Space")
             }
             .fixedSize()
@@ -274,7 +277,7 @@ struct ShootingView: View {
         } else if let property = dials.first(where: { $0.key == key }) {
             active = property
         } else if key == "N", shoots.current != nil {
-            showsSets = true
+            model.isChoosingSet = true
         } else if key == "L" {
             if settings.isEditingLines { settings.stopEditingLines() } else { showsTools = false; settings.editLines() }
         } else if key == "T" {
@@ -298,28 +301,47 @@ private struct ModePicker: View {
         let current = model.value(of: .exposureMode)
         if modes.isEmpty {
             if let current {
-                Text("Mode \(label(current))").help("Turn the dial on the camera to change the shooting mode.")
+                Text("Mode \(label(current))").padding(.horizontal, 8)
+                    .help("Turn the dial on the camera to change the shooting mode.")
             }
         } else {
-            HStack(spacing: 4) {
-                ForEach(Array(modes.enumerated()), id: \.element) { index, mode in
-                    Button { model.set(.exposureMode, to: mode) } label: {
-                        Text(label(mode))
-                            .font(.system(size: 15, weight: mode == current ? .semibold : .regular))
-                            .foregroundStyle(mode == current ? Theme.ink : Theme.soft)
-                            .frame(minWidth: 46, minHeight: 44)
-                            .background(mode == current ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Shooting mode \(label(mode)). Press \(index + 1).")
-                    .accessibilityAddTraits(mode == current ? .isSelected : [])
-                }
+            Picker("Shooting Mode", selection: Binding(get: { current ?? 0 }, set: { model.set(.exposureMode, to: $0) })) {
+                ForEach(modes, id: \.self) { Text(label($0)).tag($0) }
             }
-            .padding(3)
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
+            .pickerStyle(.segmented)
+            .controlSize(.large)
+            .help("Shooting mode. Press 1 to \(modes.count).")
         }
     }
 
     private func label(_ mode: UInt32) -> String { ExposureLabel.text(for: mode, of: .exposureMode) }
+}
+
+/// What the camera button in the toolbar opens.
+private struct CameraDetails: View {
+    @ObservedObject var model: ShootingModel
+    @ObservedObject var lightroom: LightroomLink
+    let sends: Bool
+
+    var body: some View {
+        Form {
+            Section(model.cameraName ?? "No Camera") {
+                if model.isConnected {
+                    if let left = model.state.values[.availableShots] { LabeledContent("Photos left on the card", value: left.formatted()) }
+                    if let link = model.link {
+                        LabeledContent("Cable", value: link.name)
+                        if !link.isFast {
+                            Label("A USB 3 cable and port copy photos faster.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+                        }
+                    }
+                } else {
+                    Text(model.status).foregroundStyle(.secondary)
+                }
+            }
+            if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }
+        }
+        .formStyle(.grouped)
+        .frame(width: 360)
+        .fixedSize(horizontal: false, vertical: true)
+    }
 }

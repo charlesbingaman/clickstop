@@ -5,27 +5,24 @@ import SwiftUI
 struct Viewer: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
-    @Binding var showsTools: Bool
 
     private var choices: ScreenChoices { settings.choices }
 
     var body: some View {
         ZStack {
             // Photos sit on a neutral gray, so that nothing colored touches them.
-            if model.frame != nil || model.reviewed != nil { Theme.photoGround } else { Theme.panel }
+            if model.hasFrame || model.reviewed != nil { Theme.photoGround } else { Theme.panel }
             picture
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.control))
-        .overlay(alignment: .bottomLeading) { if !settings.isEditingLines { readouts.padding(16) } }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .overlay(alignment: .bottomLeading) {
+            if !settings.isEditingLines, model.reviewed == nil { Readouts(live: model.live, choices: choices).padding(16) }
+        }
         .overlay(alignment: .bottom) { if settings.isEditingLines, !model.isZoomed { GuideBar(settings: settings).padding(16) } }
         .overlay(alignment: .topTrailing) {
-            if model.isConnected, !settings.isEditingLines, model.markSet == nil {
-                HStack(alignment: .top, spacing: 10) {
-                    if showsTools { ToolTray(model: model, settings: settings) }
-                    ToolRail(model: model, settings: settings, showsTools: $showsTools)
-                }
-                .padding(16)
+            if model.isConnected, !settings.isEditingLines, model.reviewed == nil {
+                ToolRail(model: model, settings: settings).padding(16)
             }
         }
         .overlay {
@@ -36,9 +33,9 @@ struct Viewer: View {
         .overlay(alignment: .bottom) {
             if let photo = model.reviewed, let place = model.photos.firstIndex(where: { $0.id == photo.id }) {
                 Text("\(photo.name), \(place + 1) of \(model.photos.count)")
-                    .font(Theme.text(14)).monospacedDigit().lineLimit(1).truncationMode(.middle)
-                    .padding(.horizontal, 14).frame(height: 36)
-                    .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.control))
+                    .font(Theme.text(13)).monospacedDigit().lineLimit(1).truncationMode(.middle)
+                    .padding(.horizontal, 14).frame(height: 32)
+                    .background(.regularMaterial, in: Capsule())
                     .padding(16)
                     // Leaves the corners to the marking buttons.
                     .padding(.horizontal, model.markSet == nil ? 0 : 190)
@@ -48,23 +45,36 @@ struct Viewer: View {
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
                 if model.reviewed != nil {
-                    Button("Back to live view", action: model.closeReview)
-                        .buttonStyle(BarButton())
+                    Button("Back to Live View", systemImage: "camera.viewfinder", action: model.closeReview)
+                        .floatingButton()
+                        .controlSize(.large)
                 }
-                if let problem = model.problem {
-                    Button { model.dismissProblem() } label: {
-                        Label { Text(problem).multilineTextAlignment(.leading) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                            .frame(maxWidth: 460)
-                    }
-                    .buttonStyle(BarButton(fill: Theme.raised, ink: Theme.alert))
-                    .help("Click to hide")
-                    if model.canSkipFocus {
-                        Button("Take it without focusing") { model.takePhoto(autofocus: false) }.buttonStyle(BarButton())
-                    }
-                }
+                if let problem = model.problem { notice(problem) }
             }
             .padding(16)
         }
+    }
+
+    /// Something went wrong that needs no answer, so it does not stop the work as an alert would.
+    private func notice(_ problem: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.alert)
+                Text(problem).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Close", systemImage: "xmark", action: model.dismissProblem)
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+            }
+            if model.canSkipFocus {
+                Button("Take It Without Focusing") { model.takePhoto(autofocus: false) }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .font(Theme.text(13))
+        .padding(16)
+        .frame(width: 440)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var picture: some View {
@@ -74,10 +84,8 @@ struct Viewer: View {
             } else {
                 ProgressView()
             }
-        } else if let frame = model.frame {
-            Image(decorative: frame, scale: 1)
-                .resizable()
-                .scaledToFit()
+        } else if model.hasFrame {
+            LiveFrame(live: model.live)
                 .overlay {
                     if choices.showsLastPhoto, let last = model.lastPhotoImage {
                         Image(decorative: last, scale: 1).resizable().scaledToFit().opacity(0.45)
@@ -96,18 +104,40 @@ struct Viewer: View {
                 }
                 .overlay { if let ratio = choices.crop.ratio { CropMask(ratio: ratio) } }
         } else {
-            Text(model.status).font(.title3).foregroundStyle(Theme.soft)
+            VStack(spacing: 12) {
+                Image(systemName: model.isConnected ? "camera.viewfinder" : "cable.connector").font(.system(size: 40, weight: .light))
+                Text(model.status).font(.title3).multilineTextAlignment(.center).frame(maxWidth: 420)
+            }
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
     }
+}
 
-    @ViewBuilder private var readouts: some View {
-        if model.frame != nil, model.reviewed == nil {
+/// Only this view and the readouts are drawn again for each frame.
+private struct LiveFrame: View {
+    @ObservedObject var live: LivePicture
+
+    var body: some View {
+        if let frame = live.frame {
+            Image(decorative: frame, scale: 1).resizable().scaledToFit().accessibilityLabel("Live view")
+        }
+    }
+}
+
+/// These are read, not pressed, so they sit on a standard material and not on glass.
+private struct Readouts: View {
+    @ObservedObject var live: LivePicture
+    let choices: ScreenChoices
+
+    var body: some View {
+        if live.frame != nil {
             HStack(alignment: .bottom, spacing: 12) {
                 if choices.showsHistogram {
-                    HistogramView(heights: model.histogram.heights)
+                    HistogramView(heights: live.histogram.heights)
                         .frame(width: 184, height: 56)
                         .padding(12)
-                        .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.control))
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
                 if choices.tools.falseColor {
                     HStack(spacing: 14) {
@@ -117,31 +147,16 @@ struct Viewer: View {
                                     .fill(Color(red: Double(entry.color.0) / 255, green: Double(entry.color.1) / 255,
                                                 blue: Double(entry.color.2) / 255))
                                     .frame(width: 14, height: 14)
-                                Text(entry.name).font(Theme.text(13)).fixedSize()
+                                Text(entry.name).font(Theme.text(12)).fixedSize()
                             }
                         }
                     }
                     .padding(12)
-                    .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.control))
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
             .allowsHitTesting(false)
         }
-    }
-}
-
-struct BarButton: ButtonStyle {
-    var fill = Theme.ink
-    var ink = Theme.ground
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.text(15, .semibold))
-            .foregroundStyle(ink)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
-            .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: Theme.panelCorner))
     }
 }
 

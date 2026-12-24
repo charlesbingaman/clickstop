@@ -15,15 +15,15 @@ struct LightroomStatus: View {
             }
             switch lightroom.state {
             case .needsSetup:
-                Button("Set up Lightroom Classic", action: lightroom.setUp).buttonStyle(WideButton())
+                Button("Set Up Lightroom Classic", action: lightroom.setUp)
             case .closed:
-                Button("Open Lightroom Classic", action: lightroom.open).buttonStyle(WideButton())
+                Button("Open Lightroom Classic", action: lightroom.open)
             case .notInstalled, .needsPlugin, .ready:
                 EmptyView()
             }
             if lightroom.failed > 0 {
                 Text("\(lightroom.failed) could not be added. The files are safe in their folder.").foregroundStyle(Theme.alert)
-                Button("Try again", action: lightroom.retryFailed).buttonStyle(WideButton())
+                Button("Try Again", action: lightroom.retryFailed)
             }
         }
     }
@@ -41,17 +41,5 @@ struct LightroomStatus: View {
         case .ready:
             return "Connected. Photos stay in their folder and Lightroom adds them where they are, with no second copy."
         }
-    }
-}
-
-/// Tall enough for a finger.
-struct WideButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(configuration.isPressed ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
-            .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.line, lineWidth: 1))
-            .contentShape(Rectangle())
     }
 }

@@ -35,7 +35,7 @@ struct PhotoStrip: View {
             if model.photos.isEmpty {
                 Text("Your photos appear here")
                     .font(Theme.text(13))
-                    .foregroundStyle(Theme.faint)
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
         }
@@ -53,24 +53,33 @@ struct PhotoStrip: View {
                         }
                     }
                     .aspectRatio(1.5, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.notch))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.control))
                     .overlay(alignment: .bottomLeading) { MarkBadge(marks: marks[photo]).padding(5) }
                     .overlay {
                         if model.reviewed?.id == photo.id {
-                            RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.ink, lineWidth: 3)
+                            RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 3)
                         }
                     }
-                    Text(photo.name).font(Theme.text(13)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
+                    Text(photo.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
                         .frame(height: 18)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(model.reviewed?.id == photo.id ? .isSelected : [])
             .id(photo.id)
             .task { await model.loadPreview(of: photo) }
             .onDisappear { model.dropPreview(of: photo) }
             .contextMenu {
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(photo.files) }
+                Button("Open", systemImage: "photo") { model.review(photo) }
+                ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
+                    Button("Mark with \(set.name)", systemImage: set.symbol) {
+                        model.review(photo)
+                        if model.markSet != index { model.toggleMarking(index) }
+                    }
+                }
+                Divider()
+                Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting(photo.files) }
             }
         }
     }

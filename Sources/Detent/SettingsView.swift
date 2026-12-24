@@ -6,21 +6,23 @@ struct SettingsView: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
 
+    /// The last pane comes back the next time.
+    @AppStorage("settingsPane") private var pane = "Layout"
+
     var body: some View {
-        TabView {
+        TabView(selection: $pane) {
             tab("Layout", "rectangle.split.2x1") {
-                Section("Layout") {
+                Section {
                     LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {
                         ForEach(PanelLayout.allCases, id: \.self, content: layoutButton)
                     }
-                    Button("Reset panel sizes") { settings.choices.sizes = PanelSizes() }
-                        .buttonStyle(WideButton())
+                    LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
             }
-            MarkEditor(model: model, settings: settings).tabItem { Label("Marking", systemImage: "flag") }
+            MarkEditor(model: model, settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
             tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
             tab("Camera", "camera") {
-                Section("Shutter count") {
+                Section("Shutter Count") {
                     switch model.state.shutterCount {
                     case .exact(let count):
                         LabeledContent("Shutter count", value: count.formatted())
@@ -35,7 +37,7 @@ struct SettingsView: View {
                         LabeledContent("All photos, at your last shot", value: total.formatted())
                     }
                     if model.canRequestShutterCount {
-                        Button("Read shutter count", action: model.readShutterCount).buttonStyle(WideButton())
+                        Button("Read Shutter Count", action: model.readShutterCount)
                     }
                 }
                 .monospacedDigit()
@@ -47,26 +49,24 @@ struct SettingsView: View {
 
     private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
         Form(content: content)
-            .font(Theme.text(14))
             .formStyle(.grouped)
             .tabItem { Label(name, systemImage: symbol) }
+            .tag(name)
     }
 
     private func layoutButton(_ layout: PanelLayout) -> some View {
         let isOn = settings.choices.layout == layout
         return Button {
-            // A strip's height makes no sense as a column's width, so sizes start afresh.
-            if settings.choices.layout.controlsBelow != layout.controlsBelow { settings.choices.sizes = PanelSizes() }
-            settings.choices.layout = layout
+            $settings.choices.layout.resettingSizes(of: settings).wrappedValue = layout
         } label: {
             HStack(spacing: 12) {
                 LayoutPicture(layout: layout).frame(width: 84, height: 54)
-                Text(layout.title).font(Theme.text(13)).multilineTextAlignment(.leading)
+                Text(layout.title).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
-            .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(isOn ? Theme.ink : .clear, lineWidth: 2))
+            .background(.quinary, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 3))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -84,9 +84,9 @@ private struct LayoutPicture: View {
     let layout: PanelLayout
 
     var body: some View {
-        let photos = RoundedRectangle(cornerRadius: Theme.notch).fill(Theme.soft)
-        let controls = RoundedRectangle(cornerRadius: Theme.notch).fill(Theme.accent)
-        let view = RoundedRectangle(cornerRadius: Theme.notch).fill(Theme.key)
+        let photos = RoundedRectangle(cornerRadius: Theme.notch).fill(.secondary)
+        let controls = RoundedRectangle(cornerRadius: Theme.notch).fill(.tint)
+        let view = RoundedRectangle(cornerRadius: Theme.notch).fill(.tertiary)
         switch layout {
         case .photosLeft:
             VStack(spacing: 4) { HStack(spacing: 4) { photos.frame(width: 12); view }; controls.frame(height: 16) }

@@ -17,13 +17,28 @@ struct Photo: Identifiable {
     var id: URL { folder.appendingPathComponent(name) }
 }
 
+/// The live view as it comes in.
+@MainActor
+final class LivePicture: ObservableObject {
+    @Published fileprivate(set) var frame: CGImage?
+    fileprivate(set) var histogram = Histogram()
+}
+
 @MainActor
 final class ShootingModel: ObservableObject {
     @Published private(set) var status = "Connect the camera by USB and turn it on."
     @Published private(set) var cameraName: String?
-    @Published private(set) var frame: CGImage?
+    /// The picture changes 28 times a second, so only the views that draw it follow it.
+    let live = LivePicture()
+    @Published private(set) var hasFrame = false
+    private(set) var frame: CGImage? {
+        get { live.frame }
+        set {
+            live.frame = newValue
+            if hasFrame != (newValue != nil) { hasFrame = newValue != nil }
+        }
+    }
     @Published private(set) var state = CameraState()
-    @Published private(set) var histogram = Histogram()
     /// Newest first.
     @Published private(set) var photos: [Photo] = []
     /// The newest photo, large enough to lay over the live view.
@@ -31,9 +46,11 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var reviewed: Photo?
     @Published private(set) var reviewImage: CGImage?
     @Published private(set) var isZoomed = false
+    /// Whether the list of sets is open.
+    @Published var isChoosingSet = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
     @Published private var wanted: [CanonProperty: UInt32] = [:]
-    @Published private(set) var timings = Timings()
+    private(set) var timings = Timings()
     @Published private(set) var isShooting = false
     @Published private(set) var problem: String? {
         didSet { canSkipFocus = false }
@@ -150,7 +167,8 @@ final class ShootingModel: ObservableObject {
                     continue
                 }
                 guard let shown = await Self.draw(jpeg, with: tools) else { continue }
-                (frame, histogram) = shown
+                live.histogram = shown.1
+                frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
             }
@@ -307,6 +325,14 @@ final class ShootingModel: ObservableObject {
     }
 
     /// Puts four marking buttons over the photo, or takes them away again.
+    /// Gives the photo on screen exactly these marks, from the menu bar.
+    func mark(_ change: (inout PhotoMarks) -> Void) {
+        guard let photo = reviewed else { return }
+        var new = marks[photo]
+        change(&new)
+        save(new, for: photo)
+    }
+
     func toggleMarking(_ set: Int) {
         if markSet == set { return markSet = nil }
         guard let photo = reviewed ?? photos.first else { return }
@@ -321,13 +347,17 @@ final class ShootingModel: ObservableObject {
         case .previous: return reviewNext(-1)
         default: break
         }
+        save(button.apply(to: marks[photo]), for: photo)
+        if button.movesOn { reviewNext(1) }
+    }
+
+    private func save(_ new: PhotoMarks, for photo: Photo) {
         do {
-            try marks.set(button.apply(to: marks[photo]), for: photo)
+            try marks.set(new, for: photo)
         } catch {
             problem = "The mark is not saved. \(error.localizedDescription)"
         }
         sendMarks(of: photos.first { $0.id == photo.id } ?? photo)
-        if button.movesOn { reviewNext(1) }
     }
 
     private func sendMarks(of photo: Photo) {

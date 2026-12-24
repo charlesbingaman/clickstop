@@ -1,10 +1,12 @@
 import AppKit
+import SwiftUI
 
 /// Passes on key presses and scrolling in the shooting window. SwiftUI has no way to
 /// hear a scroll over a plain view, or a bare arrow key without giving something focus.
 @MainActor
 final class InputMonitor {
-    static let windowTitle = "Detent"
+    /// The shooting window. Its popovers count too, so that a key can close what it opened.
+    weak var window: NSWindow?
 
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
@@ -28,12 +30,18 @@ final class InputMonitor {
     }
 
     private func handle(_ event: NSEvent) -> Bool {
-        guard event.window?.title == Self.windowTitle else { return false }
+        guard let window, let place = event.window, window.attachedSheet == nil else { return false }
         if event.type == .keyDown {
-            guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-                  !(event.window?.firstResponder is NSText) else { return false }
+            guard place === window || place.parent === window,
+                  event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                  !(place.firstResponder is NSText) else { return false }
+            // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
+            if NSApp.isFullKeyboardAccessEnabled, place.firstResponder !== place, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
+                return false
+            }
             return onKey(event)
         }
+        guard place === window else { return false }
         let height = event.window?.contentView?.bounds.height ?? 0
         let place = CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)
         guard wantsScroll(place) else {
@@ -53,4 +61,22 @@ final class InputMonitor {
         // One notch of a mouse wheel is one step, however fast it turns.
         return delta == 0 || onScroll(delta > 0 ? 1 : -1, place)
     }
+}
+
+/// Tells the monitor which window it belongs to.
+struct WindowFinder: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+
+    final class Finder: NSView {
+        var found: ((NSWindow?) -> Void)?
+        override func viewDidMoveToWindow() { found?(window) }
+    }
+
+    func makeNSView(context: Context) -> Finder {
+        let view = Finder()
+        view.found = found
+        return view
+    }
+
+    func updateNSView(_ view: Finder, context: Context) {}
 }

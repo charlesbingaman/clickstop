@@ -19,51 +19,41 @@ struct MarkEditor: View {
     private var button: Binding<MarkButton> { chosen.buttons[quarter] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 4) {
-                ForEach(0..<2, id: \.self) { index in
-                    let each = settings.choices.markSets[index]
-                    segment(isOn: setIndex == index) { setIndex = index } label: {
-                        Image(systemName: each.symbol)
-                        Text(each.name)
-                        KeyCap(key: each.key)
+        VStack(spacing: 0) {
+            VStack(spacing: 16) {
+                Picker("Button to set up", selection: $setIndex) {
+                    ForEach(0..<2, id: \.self) { index in
+                        Label(settings.choices.markSets[index].name, systemImage: settings.choices.markSets[index].symbol).tag(index)
                     }
                 }
+                .pickerStyle(.segmented).labelsHidden().controlSize(.large)
+                preview
             }
-            .padding(4)
-            .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
-
-            HStack(spacing: 12) {
-                field("Name", text: chosen.name)
-                menu("Icon", Image(systemName: chosen.wrappedValue.symbol)) {
+            .padding([.horizontal, .top], 20)
+            Form {
+                Section("Button by the Photos") {
+                    TextField("Name", text: chosen.name)
                     Picker("Icon", selection: chosen.symbol) {
                         ForEach(Self.symbols, id: \.self) { Image(systemName: $0).tag($0) }
                     }
-                    .pickerStyle(.palette)
-                }
-                menu("Shortcut", Text(chosen.wrappedValue.key)) {
                     Picker("Shortcut", selection: chosen.key) {
                         let taken = settings.choices.markSets[1 - setIndex].key
                         ForEach(Self.freeKeys.filter { $0 != taken }, id: \.self) { Text($0).tag($0) }
                     }
-                    .pickerStyle(.inline)
-                }
-                menu("Start from", Text("A ready-made set")) {
-                    ForEach(MarkSet.library, id: \.name) { ready in
-                        Button { use(ready) } label: { Label(ready.name, systemImage: ready.symbol) }
+                    LabeledContent("Start from") {
+                        Menu("Ready-Made Set") {
+                            ForEach(MarkSet.library, id: \.name) { ready in
+                                Button(ready.name, systemImage: ready.symbol) { use(ready) }
+                            }
+                        }
+                        .fixedSize()
                     }
                 }
+                inspector
             }
-
-            preview
-            inspector
-            Text("Click a quarter to change it, or drag it onto another to swap them. Marks go on to Lightroom Classic. Rejecting never deletes a photo.")
-                .foregroundStyle(Theme.soft)
-                .fixedSize(horizontal: false, vertical: true)
+            .formStyle(.grouped)
+            .frame(height: 400)
         }
-        .font(Theme.text(14))
-        .foregroundStyle(Theme.ink)
-        .padding(24)
     }
 
     /// The name, icon and buttons change. The shortcut stays, as the other button may use the new one.
@@ -88,7 +78,7 @@ struct MarkEditor: View {
                         // The chosen button is shown as it looks when its marks are on.
                         MarkChip(button: each, marks: quarter == index ? each.apply(to: PhotoMarks()) : PhotoMarks()).padding(12)
                     }
-                    .overlay { if quarter == index { Rectangle().strokeBorder(Theme.ink, lineWidth: 2) } }
+                    .overlay { if quarter == index { Rectangle().strokeBorder(.tint, lineWidth: 3) } }
                     .contentShape(Rectangle())
                     .onTapGesture { quarter = index }
                     .draggable("\(index)") { MarkChip(button: each, marks: PhotoMarks()) }
@@ -103,8 +93,8 @@ struct MarkEditor: View {
                     .accessibilityAction { quarter = index }
             }
         }
-        .frame(height: 290)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.control))
+        .frame(height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
     }
 
     /// The keys stay in their corners, so that 1 is always at the top left.
@@ -120,54 +110,40 @@ struct MarkEditor: View {
 
     // MARK: One button
 
-    private var inspector: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                menu("When pressed", Text(button.wrappedValue.kind.rawValue)) {
-                    Picker("When pressed", selection: button.kind) {
-                        ForEach(MarkButton.Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                }
-                field("Label", text: button.label, prompt: automaticLabel)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Key").foregroundStyle(Theme.soft)
-                    TextField("Key", text: Binding(get: { button.wrappedValue.key }, set: setKey))
-                        .textFieldStyle(.plain).labelsHidden().multilineTextAlignment(.center)
-                        .modifier(FieldLook())
-                        .frame(width: 56)
-                }
+    @ViewBuilder private var inspector: some View {
+        let kind = button.wrappedValue.kind
+        Section {
+            Picker("When pressed", selection: button.kind) {
+                ForEach(MarkButton.Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            if chosen.wrappedValue.repeatsKey(of: quarter) {
-                Label("Another quarter has the same key, so only the first one will answer.", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Theme.alert)
-            }
-            if button.wrappedValue.kind == .marks {
-                HStack(spacing: 20) {
-                    choices("Flag") {
-                        choice(isOn: button.wrappedValue.flag == .pick, "Pick") { toggle(\.flag, .pick) } label: { Image(systemName: "flag.fill") }
-                        choice(isOn: button.wrappedValue.flag == .reject, "Reject") { toggle(\.flag, .reject) } label: { Image(systemName: "xmark") }
-                    }
-                    choices("Stars") {
-                        ForEach(1...5, id: \.self) { count in
-                            choice(isOn: button.wrappedValue.stars == count, "\(count) stars") { toggle(\.stars, count) } label: {
-                                Text("\(count)").monospacedDigit()
-                            }
-                        }
-                    }
+            if kind == .marks {
+                Picker("Flag", selection: button.flag) {
+                    Text("Leave as is").tag(PhotoMarks.Flag?.none)
+                    Text("Pick").tag(PhotoMarks.Flag?.some(.pick))
+                    Text("Reject").tag(PhotoMarks.Flag?.some(.reject))
+                }
+                Picker("Stars", selection: button.stars) {
+                    Text("Leave as is").tag(Int?.none)
+                    ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0)).tag(Int?.some($0)) }
                 }
                 colors("Color label", \.color)
             }
-            HStack(alignment: .bottom, spacing: 20) {
-                if ![.next, .previous, .clear].contains(button.wrappedValue.kind) { colors("Button color when on", \.tint) }
-                Spacer(minLength: 0)
-                if ![.next, .previous].contains(button.wrappedValue.kind) {
-                    Toggle("Then go to the next photo", isOn: button.movesOn).toggleStyle(.switch).frame(minHeight: 40)
-                }
-            }
+            if ![.next, .previous, .clear].contains(kind) { colors("Button color when on", \.tint) }
+            if ![.next, .previous].contains(kind) { Toggle("Then go to the next photo", isOn: button.movesOn) }
+        } header: {
+            Text("Quarter \(quarter + 1)")
         }
-        .padding(16)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        Section {
+            TextField("Label", text: button.label, prompt: Text(automaticLabel))
+            TextField("Key", text: Binding(get: { button.wrappedValue.key }, set: setKey))
+            if chosen.wrappedValue.repeatsKey(of: quarter) {
+                Label("Another quarter has the same key, so only the first one will answer.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(Theme.alert)
+            }
+        } footer: {
+            Text("Click a quarter to change it, or drag it onto another to swap them. Marks go on to Lightroom Classic. Rejecting never deletes a photo.")
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var automaticLabel: String {
@@ -188,79 +164,24 @@ struct MarkEditor: View {
 
     // MARK: Parts
 
+    /// Swatches, as for tags in the Finder. A second click takes the choice away.
     private func colors(_ title: String, _ path: WritableKeyPath<MarkButton, PhotoMarks.Color?>) -> some View {
-        choices(title) {
-            ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
-                choice(isOn: button.wrappedValue[keyPath: path] == color, color.rawValue.capitalized) { toggle(path, color) } label: {
-                    Circle().fill(color.shade).frame(width: 18, height: 18)
+        LabeledContent(title) {
+            HStack(spacing: 2) {
+                ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
+                    let isOn = button.wrappedValue[keyPath: path] == color
+                    Button { toggle(path, color) } label: {
+                        Circle().fill(color.shade).frame(width: 18, height: 18)
+                            .overlay { if isOn { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.black) } }
+                            .frame(width: 30, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(color.rawValue.capitalized)
+                    .accessibilityLabel(color.rawValue.capitalized)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
         }
-    }
-
-    private func choices<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).foregroundStyle(Theme.soft)
-            HStack(spacing: 4, content: content)
-        }
-    }
-
-    private func choice<Label: View>(isOn: Bool, _ name: String, _ action: @escaping () -> Void,
-                                     @ViewBuilder label: () -> Label) -> some View {
-        Button(action: action) {
-            label()
-                .frame(width: 44, height: 40)
-                .background(isOn ? Theme.key : Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
-                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(isOn ? Theme.ink : .clear, lineWidth: 2))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func segment<Label: View>(isOn: Bool, _ action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8, content: label)
-                .font(Theme.text(15, .medium))
-                .foregroundStyle(isOn ? Theme.ink : Theme.soft)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isOn ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func field(_ title: String, text: Binding<String>, prompt: String = "") -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).foregroundStyle(Theme.soft)
-            TextField(title, text: text, prompt: Text(prompt).foregroundStyle(Theme.faint))
-                .textFieldStyle(.plain).labelsHidden().modifier(FieldLook())
-        }
-    }
-
-    private func menu<Shown: View, Content: View>(_ title: String, _ shown: Shown, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).foregroundStyle(Theme.soft)
-            Menu(content: content) {
-                HStack(spacing: 8) { shown.lineLimit(1); Image(systemName: "chevron.up.chevron.down").font(.system(size: 10)) }
-                    .modifier(FieldLook())
-            }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel(title)
-        }
-    }
-}
-
-private struct FieldLook: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 12)
-            .frame(height: 40)
-            .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
-            .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.line, lineWidth: 1))
-            .contentShape(Rectangle())
     }
 }

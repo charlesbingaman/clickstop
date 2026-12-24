@@ -5,23 +5,21 @@ import SwiftUI
 /// the type picks the property wrapper, so Apple's Command Line Tools are enough.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-/// The Detent look in one place: black first, one blue, and open source type.
+/// The Detent look in one place: black first and one blue. Structure and behavior follow Apple's
+/// Human Interface Guidelines, so controls are the system's own. The brand is in the color,
+/// the dials and the few large words.
 /// https://claude.ai/artifact/1X5Rg2gJdkb56zvCfsqhEw
 enum Theme {
     static let ground = color(0x101215)
     static let panel = color(0x1A1D22)
     static let raised = color(0x262A31)
-    static let key = color(0x30343B)
     static let line = color(0x7A828D)
-    static let faint = color(0x8A929D)
     static let soft = color(0xA9B0B9)
     static let ink = color(0xF4F5F6)
-    static let glass = color(0x101215).opacity(0.86)
     /// Marks where to read and what to press next, and nothing else.
     static let accent = color(0x1A50FF)
     static let onAccent = Color.white
-    static let alert = color(0xFF9A6B)
-    static let satin = color(0xD9DCDF)
+    static let alert = Color.orange
     /// Neutral, because a tinted surround changes how a photo's color is judged.
     static let photoGround = color(0x777777)
 
@@ -30,29 +28,14 @@ enum Theme {
     static let control: CGFloat = 6
     static let panelCorner: CGFloat = 10
 
-    enum Weight: String { case regular = "Regular", medium = "Medium", semibold = "SemiBold" }
+    /// The Mac's own typeface.
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
 
-    static func text(_ size: CGFloat, _ weight: Weight = .regular) -> Font {
-        .custom("Barlow-" + weight.rawValue, fixedSize: size)
-    }
-
-    /// For headings and the values on the dials.
+    /// Barlow, for headings and the values on the dials.
     static func display(_ size: CGFloat) -> Font { .custom("BarlowSemiCondensed-SemiBold", fixedSize: size) }
 
     private static func color(_ hex: Int) -> Color {
         Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
-    }
-}
-
-/// A picture from the app's Brand folder.
-struct BrandPicture: View {
-    let name: String
-
-    var body: some View {
-        if let file = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Brand"),
-           let image = NSImage(contentsOf: file) {
-            Image(nsImage: image).resizable().scaledToFit().accessibilityLabel("Detent")
-        }
     }
 }
 
@@ -65,8 +48,40 @@ struct KeyCap: View {
             .font(Theme.text(12))
             .padding(.horizontal, 5)
             .frame(minWidth: 18, minHeight: 18)
-            .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.notch))
-            .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.line, lineWidth: 1))
-            .foregroundStyle(Theme.ink)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: Theme.notch))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Liquid Glass
+
+/// Glass is for controls that float over the picture, and for nothing else. Toolbars, sheets,
+/// popovers and menus bring their own. Before macOS 26 a standard material takes its place.
+extension View {
+    @ViewBuilder func floatingGlass<Outline: Shape>(in shape: Outline, tint: Color? = nil, isInteractive: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular.tint(tint).interactive(isInteractive), in: shape)
+        } else {
+            background(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.regularMaterial), in: shape)
+        }
+    }
+
+    /// A button that floats over the picture. Only the main action is prominent.
+    @ViewBuilder func floatingButton(isProminent: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            if isProminent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        } else {
+            if isProminent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+        }
+    }
+}
+
+/// Glass shapes that are drawn together, which is faster and lets them flow into each other.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(macOS 26, *) { GlassEffectContainer(spacing: spacing) { content } } else { content }
     }
 }
