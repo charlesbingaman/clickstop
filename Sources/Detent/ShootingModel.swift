@@ -587,7 +587,7 @@ final class ShootingModel: ObservableObject {
     private func recover(_ session: CameraSession, from error: any Error) async {
         // Several tasks notice the same fault. The first one handles it.
         guard self.session === session else { return }
-        if ContinuousClock.now - connectedAt > .seconds(30) { reconnects = 0 }
+        if ContinuousClock.now - connectedAt > .seconds(5) { reconnects = 0 }
         await forget(session, "Reconnecting to the camera…")
         // A camera that still answers can be left in a good state first.
         if !CameraError.isLinkLost(error) { await session.close() }
