@@ -327,19 +327,22 @@ enum RemotePageHTML {
       if (spot.result !== 'working') aiming = setTimeout(() => { $('aim').hidden = true; }, 1500);
     }
     async function watch() {
-      let last = null, number = -1;
+      let last = null, number = -1, coming = null;
+      const next = () => { const one = ask('GET', '/live?after=' + number); one.catch(() => {}); return one; };
       for (;;) {
-        if (document.hidden || open || !state.hasLiveView) { await new Promise(done => setTimeout(done, 200)); continue; }
+        if (document.hidden || open || !state.hasLiveView) { coming = null; await new Promise(done => setTimeout(done, 200)); continue; }
         try {
-          const r = await ask('GET', '/live?after=' + number);
+          const r = await (coming || next()); coming = null;
           if (r.status === 200) {
             number = r.number;
-            const next = URL.createObjectURL(new Blob([r.bytes], { type: 'image/jpeg' })), picture = new Image();
-            picture.src = next; await picture.decode();
-            $('live').src = next; $('live').hidden = false; $('none').hidden = true;
-            if (last) URL.revokeObjectURL(last); last = next;
+            // On its way while this one is made ready. Otherwise every few pictures one would be missed.
+            coming = next();
+            const address = URL.createObjectURL(new Blob([r.bytes], { type: 'image/jpeg' })), picture = new Image();
+            picture.src = address; await picture.decode();
+            $('live').src = address; $('live').hidden = false; $('none').hidden = true;
+            if (last) URL.revokeObjectURL(last); last = address;
           } else { await new Promise(done => setTimeout(done, r.status === 204 ? 15 : 500)); }
-        } catch { await new Promise(done => setTimeout(done, 500)); }
+        } catch { coming = null; await new Promise(done => setTimeout(done, 500)); }
       }
     }
 

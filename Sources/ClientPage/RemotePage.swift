@@ -151,8 +151,8 @@ public struct RemotePageServer: PageServer {
             guard var frame = await source.frame() else { return .missing }
             // The phone has this one already. It gets the next one at once, without asking again and again.
             if let seen = request.query["after"].flatMap({ Int($0) }) {
-                for _ in 0..<50 where frame.number == seen {
-                    try? await Task.sleep(for: .milliseconds(10))
+                for _ in 0..<100 where frame.number == seen {
+                    try? await Task.sleep(for: .milliseconds(5))
                     guard let next = await source.frame() else { return .missing }
                     frame = next
                 }
