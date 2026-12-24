@@ -8,11 +8,22 @@ struct ShootingView: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     let input: InputMonitor
+    @ObservedObject private var shoots: ShootBook
+    @ObservedObject private var lightroom: LightroomLink
 
     @ViewState private var active = CanonProperty.shutterSpeed
     /// Where each dial is, so that scrolling changes the one under the pointer.
     @ViewState private var dialFrames: [CanonProperty: CGRect] = [:]
     @ViewState private var showsTools = false
+    @ViewState private var showsSets = false
+
+    init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
+        self.model = model
+        self.settings = settings
+        self.input = input
+        shoots = model.shoots
+        lightroom = model.lightroom
+    }
 
     private var layout: PanelLayout { settings.choices.layout }
 
@@ -23,11 +34,17 @@ struct ShootingView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            panels
-                .padding(.horizontal, Theme.gap)
-                .padding(.bottom, Theme.gap)
+        Group {
+            if shoots.isChoosing {
+                NewShootView(model: model)
+            } else {
+                VStack(spacing: 0) {
+                    header
+                    panels
+                        .padding(.horizontal, Theme.gap)
+                        .padding(.bottom, Theme.gap)
+                }
+            }
         }
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
@@ -39,15 +56,16 @@ struct ShootingView: View {
 
     private var header: some View {
         HStack(spacing: 22) {
-            Button(action: model.showFolder) {
-                Text("Show photos")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            ShootMenu(model: model, shoots: shoots, lightroom: lightroom, isOpen: $showsSets)
             ModePicker(model: model)
             Spacer()
+            if shoots.current?.sendsToLightroom == true, lightroom.state != .ready, lightroom.waiting > 0 {
+                Button { showsSets = true } label: {
+                    Text("\(lightroom.waiting) waiting for Lightroom").monospacedDigit().frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.orange)
+            }
             if let link = model.link, !link.isFast {
                 Label("Slow cable: \(link.name)", systemImage: "cable.connector")
                     .foregroundStyle(.orange)
@@ -175,10 +193,11 @@ struct ShootingView: View {
     }
 
     private func dial(at place: CGPoint) -> CanonProperty? {
-        dials.first { dialFrames[$0]?.contains(place) == true }
+        shoots.isChoosing ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
     }
 
     private func press(_ event: NSEvent) -> Bool {
+        guard !shoots.isChoosing else { return false }
         switch event.keyCode {
         case 49: // space
             if !event.isARepeat { model.takePhoto() }
@@ -201,6 +220,8 @@ struct ShootingView: View {
             model.set(.exposureMode, to: model.shootingModes[number - 1])
         } else if let property = dials.first(where: { $0.key == key }) {
             active = property
+        } else if key == "N", shoots.current != nil {
+            showsSets = true
         } else if key == "T" {
             showsTools.toggle()
         } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools).first(where: { $0.key == key }) {

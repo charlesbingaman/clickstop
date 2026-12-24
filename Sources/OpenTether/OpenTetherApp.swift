@@ -14,6 +14,10 @@ struct OpenTetherApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1512, height: 945)
         .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Shoot") { delegate.model.shoots.isChoosing = true }
+                    .keyboardShortcut("n")
+            }
             CommandMenu("Camera") {
                 Button("Use Demo Camera") { delegate.model.startDemo() }
                 Button("Copy Timing Report") { delegate.model.copyReport() }

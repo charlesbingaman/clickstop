@@ -147,9 +147,8 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         try #require(objects.count == 1)
         #expect(objects[0].isHeldForHost == (destination == .computer))
 
-        let store = PhotoStore(root: root)
-        let first = try await store.save(objects[0], from: session)
-        let second = try await store.save(objects[0], from: session)
+        let first = try await PhotoStore.save(objects[0], from: session, in: root, as: objects[0].fileName)
+        let second = try await PhotoStore.save(objects[0], from: session, in: root, as: objects[0].fileName)
         try await session.confirmStored(objects[0])
         #expect(try await Data(contentsOf: first) == camera.photo)
         #expect(first.lastPathComponent == "DEMO0001.JPG")
@@ -163,10 +162,10 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let session = try await openSession(makeCamera(photoSize: 100))
         let tooBig = CameraObject(handle: 1, format: 0x3801, size: 200, name: "A.JPG", isHeldForHost: false)
         await #expect(throws: CameraError.shortTransfer(expected: 200, received: 100)) {
-            _ = try await PhotoStore(root: root).save(tooBig, from: session)
+            _ = try await PhotoStore.save(tooBig, from: session, in: root, as: "A.JPG")
         }
         let left = try FileManager.default.subpathsOfDirectory(atPath: root.path)
-        #expect(left.count == 1) // only the dated folder
+        #expect(left.isEmpty)
     }
 
     @Test func closingRestoresTheCamera() async throws {

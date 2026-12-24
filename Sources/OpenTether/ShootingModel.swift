@@ -3,6 +3,7 @@ import CameraSimulator
 import CanonPTP
 import ImageIO
 import LiveTools
+import Shoots
 import SwiftUI
 
 /// One press of the shutter: a RAW and its JPEG are the same photo.
@@ -39,8 +40,8 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var photoTotal: UInt32?
     @Published private(set) var isReadingShutterCount = false
 
-    let store = PhotoStore(root: FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("OpenTether", isDirectory: true))
+    let shoots = ShootBook()
+    let lightroom = LightroomLink()
 
     private let finder = CameraFinder()
     private var session: CameraSession?
@@ -58,6 +59,7 @@ final class ShootingModel: ObservableObject {
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        lightroom.start()
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, transport in
             MainActor.assumeIsolated { self?.connect(name, transport) }
@@ -151,37 +153,50 @@ final class ShootingModel: ObservableObject {
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: CameraSession) {
-        for object in objects.sorted(by: { $0.size < $1.size }) {
+        // Numbers follow the order the photos were taken in, not the order they are copied in.
+        let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName)) }
+        for (object, place) in places.sorted(by: { $0.0.size < $1.0.size }) {
             let previous = lastCopy
             let task = Task {
                 await previous?.value
                 guard !Task.isCancelled else { return }
-                await copy(object, from: session)
+                await copy(object, from: session, to: place)
             }
             lastCopy = task
             work.append(task)
         }
     }
 
-    private func copy(_ object: CameraObject, from session: CameraSession) async {
+    private func copy(_ object: CameraObject, from session: CameraSession, to place: Place) async {
         let shutter = shutterTimes.isEmpty ? nil : shutterTimes.removeFirst()
         if let shutter { timings.add(.photoAnnounced, since: shutter) }
         let began = ContinuousClock.now
         do {
-            let url = try await store.save(object, from: session)
+            let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
             let seconds = (ContinuousClock.now - began) / .seconds(1)
             if let shutter { timings.add(.photoSaved, since: shutter) }
             timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
             try await session.confirmStored(object)
-            await show(url)
+            send(url, to: place.shoot)
+            await show(url, in: place)
         } catch {
             let place = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
             problem = "\(object.fileName) was not copied. \(place) \(error.localizedDescription)"
         }
     }
 
-    private func show(_ url: URL) async {
-        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: url.deletingLastPathComponent(),
+    private func send(_ url: URL, to shoot: Shoot?) {
+        guard let shoot, shoot.sendsToLightroom else { return }
+        do {
+            try lightroom.send(url, to: shoot)
+        } catch {
+            problem = "\(url.lastPathComponent) is saved, but was not sent to Lightroom. \(error.localizedDescription)"
+        }
+    }
+
+    private func show(_ url: URL, in place: Place) async {
+        // A RAW and its JPEG can be in different folders, but belong to one set.
+        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: place.shoot?.setFolder ?? place.folder,
                           files: [url])
         if let index = photos.firstIndex(where: { $0.id == photo.id }) {
             photos[index].files.append(url)
@@ -224,14 +239,24 @@ final class ShootingModel: ObservableObject {
         if let newest = photos.first {
             NSWorkspace.shared.activateFileViewerSelecting(newest.files)
         } else {
-            try? FileManager.default.createDirectory(at: store.root, withIntermediateDirectories: true)
-            NSWorkspace.shared.open(store.root)
+            let folder = shoots.current?.setFolder ?? shoots.root
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(folder)
         }
     }
 
     func dismissProblem() { problem = nil }
 
     // MARK: Actions
+
+    func startShoot(_ shoot: Shoot) {
+        if shoot.folder != shoots.current?.folder {
+            closeReview()
+            photos.removeAll()
+            lastPhotoImage = nil
+        }
+        shoots.start(shoot)
+    }
 
     func takePhoto() {
         guard let session, isConnected, !isShooting else { return }

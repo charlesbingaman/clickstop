@@ -5,7 +5,7 @@ The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
 It uses macOS's own camera support, so it needs no Canon software or developer
 account.
 
-**Status:** connection test. It connects to, shoots with and copies from a real EOS R5.
+**Status:** early. It connects to, shoots with and copies from a real EOS R5.
 The EOS R5 C and 5DS R have not been tried yet.
 
 ## Run it
@@ -18,7 +18,24 @@ Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
 the app without a camera, run `open dist/OpenTether.app --args --demo`.
 
-Photos stay on the memory card and are copied to `~/Pictures/OpenTether/<date>/`.
+## Shoots and folders
+
+Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and
+each photo is filed and numbered as it arrives:
+
+    ~/Pictures/OpenTether/2026/2026-12-24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3
+
+A RAW and its JPEG get the same number. An existing file is never replaced. Without a
+shoot, photos go to `~/Pictures/OpenTether/<date>/` under the camera's own names.
+
+## Lightroom Classic
+
+Choose "Set up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
+off, turn it on in File > Plug-in Manager. Each photo is then added to the open catalog
+where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
+Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
+
+## Keys
 
 | Key | Action |
 |---|---|
@@ -27,6 +44,8 @@ Photos stay on the memory card and are copied to `~/Pictures/OpenTether/<date>/`
 | 1 to 8 | Choose the shooting mode, in the order shown |
 | Arrow keys | Change the chosen setting |
 | Z, G, F, E, H, M, P, O, V | Zoom, grid, false color, highlights, tones, mono, peaking, last photo, mirror |
+| N | Change the set |
+| Cmd-N | Start a new shoot |
 | T | Show all tools |
 | Esc | Close the tools, or go back to live view |
 | Cmd-Shift-C | Copy the timing report |
@@ -39,6 +58,8 @@ panels to resize them, and double-click a bar to reset it.
 
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
 - `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
+- `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
+- `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
 - `Sources/OpenTether`: the Mac app.
 

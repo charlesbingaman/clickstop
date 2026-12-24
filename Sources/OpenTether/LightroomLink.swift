@@ -1,0 +1,93 @@
+import AppKit
+import Shoots
+
+/// Hands photos to Lightroom Classic through the small plug-in that comes with the app.
+@MainActor
+final class LightroomLink: ObservableObject {
+    enum State {
+        case notInstalled, needsSetup, closed, needsPlugin, ready
+    }
+
+    private static let lightroomID = "com.adobe.LightroomClassicCC7"
+    private static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    /// Lightroom Classic looks here for plug-ins when it opens.
+    private static let plugin = support.appendingPathComponent("Adobe/Lightroom/Modules/OpenTether.lrplugin", isDirectory: true)
+    private static var bundledPlugin: URL? { Bundle.main.url(forResource: "OpenTether", withExtension: "lrplugin") }
+
+    @Published private(set) var state = State.notInstalled
+    @Published private(set) var waiting = 0
+    @Published private(set) var failed = 0
+    @Published private(set) var problem: String?
+
+    private let inbox = LightroomInbox(folder: support.appendingPathComponent("OpenTether/Lightroom", isDirectory: true))
+    private var watch: Task<Void, Never>?
+
+    init() { refresh() }
+
+    func start() {
+        guard watch == nil else { return }
+        // A newer app brings a newer plug-in, but only where the user has set it up before.
+        if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
+        refresh()
+        watch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                self?.refresh()
+            }
+        }
+    }
+
+    var isInstalled: Bool { state != .notInstalled }
+
+    func setUp() {
+        problem = nil
+        do {
+            guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
+            let files = FileManager.default
+            try files.createDirectory(at: Self.plugin.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if files.fileExists(atPath: Self.plugin.path) { try files.removeItem(at: Self.plugin) }
+            try files.copyItem(at: source, to: Self.plugin)
+        } catch {
+            problem = "The Lightroom plug-in could not be added. \(error.localizedDescription)"
+        }
+        refresh()
+    }
+
+    func open() {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) else { return }
+        NSWorkspace.shared.openApplication(at: app, configuration: .init())
+    }
+
+    func send(_ photo: URL, to shoot: Shoot) throws {
+        try inbox.add(photo: photo, to: shoot)
+        refresh()
+    }
+
+    func retryFailed() {
+        do { try inbox.retryFailed() } catch { problem = error.localizedDescription }
+        refresh()
+    }
+
+    private var isPluginCurrent: Bool {
+        guard let bundled = Self.bundledPlugin else { return true }
+        return FileManager.default.contentsEqual(atPath: bundled.path, andPath: Self.plugin.path)
+    }
+
+    private func refresh() {
+        let now: State
+        if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
+            now = .notInstalled
+        } else if !FileManager.default.fileExists(atPath: Self.plugin.path) {
+            now = .needsSetup
+        } else if NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).isEmpty {
+            now = .closed
+        } else {
+            now = inbox.isPluginRunning() ? .ready : .needsPlugin
+        }
+        // Publishing an unchanged value would redraw the screen for nothing.
+        if state != now { state = now }
+        let (waiting, failed) = (inbox.waiting, inbox.failed)
+        if self.waiting != waiting { self.waiting = waiting }
+        if self.failed != failed { self.failed = failed }
+    }
+}

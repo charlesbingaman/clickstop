@@ -1,0 +1,166 @@
+"""Runs the Lightroom plug-in against a small stand-in for Lightroom.
+
+    pip install lupa && python3 Lightroom/tests/test_inbox.py
+"""
+import os
+import pathlib
+import shutil
+import tempfile
+
+from lupa.lua51 import LuaRuntime
+
+PLUGIN = pathlib.Path(__file__).parent.parent / "OpenTether.lrplugin"
+
+STAND_IN = """
+local home, plugin, fs = ...
+package.path = plugin .. '/?.lua'
+world = { photos = {}, sets = {}, busy = false, broken = nil, sleeps = 0, clock = 100, inWrite = false }
+
+local function collection(name)
+  return { name = name, photos = {}, getName = function(self) return self.name end,
+    addPhotos = function(self, list)
+      assert(world.inWrite)
+      for _, p in ipairs(list) do self.photos[#self.photos + 1] = p.path end
+    end }
+end
+local catalog = {}
+function catalog:withWriteAccessDo(_, action)
+  assert(not world.inWrite, 'nested write')
+  if world.busy then return 'aborted' end
+  world.inWrite = true
+  local ok, problem = pcall(action)
+  world.inWrite = false
+  if not ok then error(problem, 0) end
+  return 'executed'
+end
+function catalog:findPhotoByPath(path) return world.photos[path] end
+function catalog:addPhoto(path, other, position)
+  assert(world.inWrite)
+  if world.broken == path then error('damaged file') end
+  assert(not world.photos[path], 'already there')
+  world.photos[path] = { path = path, other = other and other.path, position = position }
+  return world.photos[path]
+end
+function catalog:getChildCollectionSets() return world.sets end
+function catalog:createCollectionSet(name)
+  assert(world.inWrite)
+  local set = { name = name, children = {}, getName = function(self) return self.name end,
+    getChildCollections = function(self) return self.children end }
+  world.sets[#world.sets + 1] = set
+  return set
+end
+function catalog:createCollection(name, parent)
+  assert(world.inWrite)
+  local c = collection(name)
+  parent.children[#parent.children + 1] = c
+  return c
+end
+local modules = {
+  LrApplication = { activeCatalog = function() return catalog end },
+  LrDate = { currentTime = function() return world.clock end },
+  LrPathUtils = { getStandardFilePath = function() return home end, leafName = fs.leaf, extension = fs.extension },
+  LrFileUtils = { files = function(path)
+      local list, i = fs.files(path), 0
+      return function() i = i + 1; return list[i] end
+    end, exists = fs.exists, delete = fs.delete, move = fs.move, createAllDirectories = fs.mkdir },
+  LrTasks = { pcall = pcall, startAsyncTask = function(f) f() end, sleep = function(s)
+      world.sleeps = world.sleeps + 1
+      world.clock = world.clock + s
+      if world.onSleep then world.onSleep(world.sleeps) end
+    end },
+}
+function import(name) return assert(modules[name], name) end
+return require 'Inbox'
+"""
+
+
+class Files:
+    leaf = staticmethod(os.path.basename)
+    exists = staticmethod(lambda p: "file" if os.path.exists(p) else False)
+    delete = staticmethod(os.remove)
+    move = staticmethod(os.rename)
+    mkdir = staticmethod(lambda p: os.makedirs(p, exist_ok=True))
+    extension = staticmethod(lambda p: os.path.splitext(p)[1][1:])
+
+    @staticmethod
+    def files(path):
+        names = [os.path.join(path, name) for name in os.listdir(path)]
+        return lua.table_from(name for name in names if os.path.isfile(name))
+
+
+home = pathlib.Path(tempfile.mkdtemp())
+inbox = home / "Library/Application Support/OpenTether/Lightroom"
+inbox.mkdir(parents=True)
+lua = LuaRuntime(unpack_returned_tuples=True)
+plugin = lua.execute(STAND_IN, str(home), str(PLUGIN), Files)
+world = lua.globals().world
+always = lua.eval("function() return true end")
+
+
+def note(order, name, set_name="Pears", exists=True):
+    photo = home / name
+    if exists:
+        photo.touch()
+    (inbox / f"{order:03}.job").write_text(f"photo={photo}\nshoot=2026-12-24 Étude\nset={set_name}\n")
+    return str(photo)
+
+
+def jobs():
+    return sorted(p.name for p in inbox.glob("*.job"))
+
+
+try:
+    # A pair is stacked with the RAW on top, in the order taken, in one collection.
+    raw, jpeg = note(2, "a_0001.CR3"), note(1, "a_0001.JPG")
+    plugin.work(always)
+    assert jobs() == []
+    assert world.photos[raw].other == jpeg and world.photos[raw].position == "above"
+    shoot = world.sets[1]
+    assert (shoot.name, shoot.children[1].name) == ("2026-12-24 Étude", "Pears")
+    assert list(shoot.children[1].photos.values()) == [jpeg, raw]
+
+    # The same shoot and set are found again, and no set at all gets its own collection.
+    note(3, "a_0002.JPG"), note(4, "a_0003.JPG", set_name="")
+    plugin.work(always)
+    assert len(world.sets) == 1 and [c.name for c in shoot.children.values()] == ["Pears", "All photos"]
+
+    # A busy catalog keeps every job, and no attempt is counted.
+    note(5, "a_0004.JPG")
+    world.busy = True
+    for _ in range(5):
+        plugin.work(always)
+    assert jobs() == ["005.job"]
+    world.busy = False
+
+    # An unplugged drive keeps its job and does not hold up the others.
+    note(4, "gone.JPG", exists=False)
+    plugin.work(always)
+    assert jobs() == ["004.job"]
+
+    # A bad photo is set aside after three attempts.
+    world.broken = note(6, "bad.JPG")
+    plugin.work(always), plugin.work(always)
+    assert jobs() == ["004.job", "006.job"]
+    plugin.work(always)
+    assert jobs() == ["004.job"] and "damaged file" in (inbox / "failed/006.job.txt").read_text()
+
+    # A photo already in the catalog is only added to its collection.
+    note(7, "a_0001.JPG", set_name="Plums")
+    plugin.work(always)
+    assert jobs() == ["004.job"]
+
+    # The loop shows it is alive, and ends when another run or Stop.lua takes the file over.
+    names = []
+
+    def on_sleep(count):
+        names.append((inbox / "plugin.txt").read_text())
+        if count == 20:
+            plugin.stop()
+
+    world.onSleep = on_sleep
+    plugin.run()
+    assert world.sleeps == 20 and len(set(names)) == 1
+    assert (inbox / "plugin.txt").read_text() == "stopped"
+    print("The Lightroom plug-in works with the stand-in.")
+finally:
+    shutil.rmtree(home)

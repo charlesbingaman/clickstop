@@ -15,6 +15,7 @@ struct SettingsView: View {
                 Button("Reset panel sizes") { settings.choices.sizes = PanelSizes() }
                     .buttonStyle(WideButton())
             }
+            Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
             Section("Shutter count") {
                 switch model.state.shutterCount {
                 case .exact(let count):
@@ -64,17 +65,6 @@ struct SettingsView: View {
     /// The camera rounds up to the next thousand, so the true number lies in a range.
     private func range(_ upper: UInt32) -> String {
         upper < 1000 ? upper.formatted() : "\((upper - 999).formatted()) to \(upper.formatted())"
-    }
-}
-
-/// Tall enough for a finger.
-private struct WideButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(configuration.isPressed ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1))
-            .contentShape(Rectangle())
     }
 }
 

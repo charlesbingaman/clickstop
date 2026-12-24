@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release --product OpenTether
 app=dist/OpenTether.app
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/OpenTether" "$app/Contents/MacOS/OpenTether"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,5 +22,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+rm -rf "$app/Contents/Resources/OpenTether.lrplugin"
+cp -R Lightroom/OpenTether.lrplugin "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 echo "Built $app"
