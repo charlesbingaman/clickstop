@@ -171,10 +171,13 @@ struct Viewer: View {
 
     @ViewBuilder private var picture: some View {
         if desk.current != nil {
-            // Room for the button that leads back.
-            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, cornerRoom: 52,
-                       note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
-                .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
+            HStack(spacing: 0) {
+                // Room for the button that leads back.
+                PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, cornerRoom: 52,
+                           note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
+                    .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
+                CullColumn(desk: desk, settings: settings, hasCloseUps: false).padding([.vertical, .trailing], Theme.gap)
+            }
         } else if model.hasFrame {
             LiveFrame(live: model.live)
                 .overlay { LiveTouch(model: model, focus: model.focus, neutral: model.neutral, showsFrames: choices.showsFocus) }
@@ -298,7 +301,7 @@ private struct HistogramView: View {
     }
 }
 
-extension ScreenChoices.Corner {
+private extension ScreenChoices.Corner {
     var alignment: Alignment {
         switch self {
         case .topLeft: .topLeading

@@ -62,14 +62,6 @@ struct PhotoStage: View {
                 .padding(16)
             }
         }
-        .overlay(alignment: settings.choices.histogramCorner.alignment) {
-            // While culling they are in the column beside the photo.
-            if place == .shooting, let item = desk.current, !desk.isDrawing, cull.showsTones || cull.showsDetails {
-                PhotoPanel(desk: desk, settings: settings, item: item)
-                    .padding(16)
-                    .padding(.top, cornerRoom)
-            }
-        }
         .task(id: wish) { await desk.meter.follow(wish) }
         .overlay(alignment: .bottom) {
             VStack(spacing: 10) {
@@ -353,32 +345,44 @@ private struct CullBar: View {
 
 // MARK: Close-ups
 
-/// Beside the photo while culling: how it is exposed, what the camera wrote, and its faces.
+/// Beside the photo, because nothing may lie over it: how it is exposed, its faces, and what the camera wrote.
 struct CullColumn: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
-    /// Finding faces takes too long for photos on a cable.
+    /// Finding faces takes too long for photos on a cable, and beside the live view F is false color.
     var hasCloseUps = true
+
+    static let width: CGFloat = 320
+    private static let fade: CGFloat = 28
+    private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.panelCorner) }
 
     var body: some View {
         let cull = settings.choices.cull, showsCloseUps = hasCloseUps && cull.showsCloseUps
         if showsCloseUps || cull.showsTones || cull.showsDetails {
             VStack(spacing: Theme.gap) {
                 if let item = desk.current {
-                    if cull.showsTones { TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item).background(Theme.panel, in: PhotoPanel.shape) }
+                    if cull.showsTones { TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item).background(Theme.panel, in: Self.shape) }
                     if showsCloseUps || cull.showsDetails {
                         ScrollView {
                             VStack(spacing: 16) {
-                                if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: PhotoPanel.shape) }
                                 if showsCloseUps { CloseUps(desk: desk) }
+                                if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape) }
                             }
+                            .padding(.bottom, Self.fade)
                         }
                         .scrollIndicators(.never)
+                        // What goes on below fades out, so that one can tell.
+                        .mask {
+                            VStack(spacing: 0) {
+                                Color.black
+                                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                            }
+                        }
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .frame(width: PhotoPanel.width)
+            .frame(width: Self.width)
         }
     }
 }

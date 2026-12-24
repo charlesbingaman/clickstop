@@ -119,7 +119,9 @@ final class PhotoMeter: ObservableObject {
     private actor Bench {
         func measure(_ picture: Picture, _ wish: Wish) -> (tones: PhotoTones?, paint: Picture?) {
             guard !Task.isCancelled else { return (nil, nil) }
-            return (wish.hasTones ? picture.tones() : nil, wish.paint.flatMap(picture.paint))
+            let tones = wish.hasTones ? picture.tones() : nil
+            guard !Task.isCancelled else { return (nil, nil) }
+            return (tones, wish.paint.flatMap(picture.paint))
         }
     }
 }

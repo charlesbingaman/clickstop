@@ -6,26 +6,6 @@ import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The histogram and the notes of the photo on show. Beside the photo where there is a side column, and in a corner beside the live view.
-struct PhotoPanel: View {
-    let desk: PhotoDesk
-    @ObservedObject var settings: ScreenSettings
-    let item: CullItem
-
-    static let width: CGFloat = 320
-
-    var body: some View {
-        let cull = settings.choices.cull
-        VStack(spacing: Theme.gap) {
-            if cull.showsTones { TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item).background(.regularMaterial, in: Self.shape) }
-            if cull.showsDetails { DetailsCard(item: item, scrolls: true).background(.regularMaterial, in: Self.shape).clipShape(Self.shape) }
-        }
-        .frame(width: Self.width)
-    }
-
-    static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.panelCorner) }
-}
-
 // MARK: Histogram
 
 /// How bright the photo is, how much of it is blown or blocked, and the color under the pointer.
@@ -303,30 +283,11 @@ private enum SystemNotes {
 /// The notes as a list beside the photo.
 struct DetailsCard: View {
     let item: CullItem
-    /// Where it has only so much height. Elsewhere it is part of something that scrolls.
-    var scrolls = false
 
     /// Of the last photo until the next one is read, so that the list does not blink.
     @ViewState private var notes: CameraNotes?
 
     var body: some View {
-        ZStack {
-            if scrolls {
-                ViewThatFits(in: .vertical) {
-                    list
-                    ScrollView { list }
-                }
-            } else {
-                list
-            }
-        }
-        .task(id: item.record.files) {
-            let new = await CameraNotes.read(item)
-            if !Task.isCancelled { notes = new }
-        }
-    }
-
-    private var list: some View {
         VStack(alignment: .leading, spacing: 14) {
             group("Photo", [("Name", item.name), ("Files", files), ("Taken", item.record.facts?.taken.map { $0.formatted(PhotoRecord.time) }),
                             ("Dimensions", item.record.pictureSize.map { "\(Int($0.width)) × \(Int($0.height))" })])
@@ -334,6 +295,10 @@ struct DetailsCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: item.record.files) {
+            let new = await CameraNotes.read(item)
+            if !Task.isCancelled { notes = new }
+        }
     }
 
     private var files: String? { item.record.files.isEmpty ? nil : "\(item.record.kind), \(item.record.size.formatted(.byteCount(style: .file)))" }

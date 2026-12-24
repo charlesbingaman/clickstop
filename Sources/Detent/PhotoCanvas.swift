@@ -97,6 +97,7 @@ final class PhotoCanvasView: NSView {
     private let zoom: ZoomState
     private let photo = CALayer()
     private let focus = CAShapeLayer()
+    private let focusEdge = CAShapeLayer()
     private var picture: Picture?
     private var full: Picture?
     /// As it is in the file.
@@ -130,14 +131,17 @@ final class PhotoCanvasView: NSView {
         layer?.masksToBounds = true
         photo.contentsGravity = .resize
         photo.minificationFilter = .linear
-        focus.fillColor = nil
-        focus.strokeColor = NSColor.systemGreen.cgColor
-        focus.lineWidth = 1.5
+        // Dark around it, or it is lost on white.
+        let frames: [(CAShapeLayer, CGColor, CGFloat)] = [(focusEdge, CGColor(gray: 0, alpha: 0.45), 4), (focus, NSColor.systemGreen.cgColor, 2)]
+        for (layer, color, width) in frames {
+            (layer.fillColor, layer.strokeColor, layer.lineWidth) = (nil, color, width)
+        }
         // No smoothing up close, where each of its pixels says something about the photo.
         painted.magnificationFilter = .nearest
         photo.addSublayer(painted)
         layer?.addSublayer(photo)
         layer?.addSublayer(lines)
+        layer?.addSublayer(focusEdge)
         layer?.addSublayer(focus)
         layer?.addSublayer(ink)
         layer?.addSublayer(wet)
@@ -254,9 +258,11 @@ final class PhotoCanvasView: NSView {
         wet.frame = frame
         lines.frame = frame
         if isResized { dryInk(); wetInk(); drawLines() }
-        focus.frame = bounds
-        focus.path = path
-        focus.contentsScale = scale
+        for layer in [focusEdge, focus] {
+            layer.frame = bounds
+            layer.path = path
+            layer.contentsScale = scale
+        }
     }
 
     // MARK: The color under the pointer
