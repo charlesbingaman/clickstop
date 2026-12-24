@@ -16,7 +16,6 @@ struct AppMenus: Commands {
     @ObservedObject private var client: ClientReview
 
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismissWindow) private var dismissWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
         self.model = model
@@ -81,7 +80,7 @@ struct AppMenus: Commands {
         .disabled(!model.hasFrame)
         CropPicker(settings: settings)
         Button(client.isDisplaying ? "Hide Client Display" : "Show Client Display", systemImage: "rectangle.on.rectangle") {
-            if client.isDisplaying { dismissWindow(id: "client") } else { openWindow(id: "client") }
+            client.display(!client.isDisplaying, open: openWindow)
         }
         .keyboardShortcut("d", modifiers: [.command, .shift])
         Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }

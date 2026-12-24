@@ -48,6 +48,9 @@ final class OverlayPicture: ObservableObject {
 
     /// Copies a file into the app's own folder and returns the name of the copy.
     static func keep(_ url: URL) throws -> String {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0 else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "“\(url.lastPathComponent)” is not a picture."])
+        }
         let name = UUID().uuidString + "." + url.pathExtension.lowercased()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: url, to: folder.appendingPathComponent(name))
@@ -300,7 +303,7 @@ struct OverlayInspector: View {
         } header: {
             Text("Picture")
         } footer: {
-            Text("Drop a layout on the live view to use it. Scroll over the live view to fade it.").foregroundStyle(.secondary)
+            Text("Drop a layout on the live view to use it. Scroll over the live view to fade it.").formFooter()
         }
     }
 
@@ -308,8 +311,8 @@ struct OverlayInspector: View {
 
     private var limits: some View {
         Section("Exposure and Focus Marks") {
-            amount("Highlights from", settings.edit(\.tools.highlightLimit, "Change Highlights"), 60...100)
-            amount("Shadows up to", settings.edit(\.tools.shadowLimit, "Change Shadows"), 0...30)
+            amount("Highlights", settings.edit(\.tools.highlightLimit, "Change Highlights"), 60...100)
+            amount("Shadows", settings.edit(\.tools.shadowLimit, "Change Shadows"), 0...30)
             Picker("Peaking color", selection: settings.edit(\.tools.peakingColor, "Change Peaking")) {
                 ForEach(ImageTools.PeakingColor.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
@@ -342,8 +345,24 @@ private struct SliderRow: View {
     var body: some View {
         LabeledContent(title) {
             HStack(spacing: 8) {
-                Slider(value: value, in: range).labelsHidden().frame(minWidth: 90).accessibilityLabel(title).accessibilityValue(text)
+                Slider(value: value, in: range).labelsHidden().frame(width: 112).accessibilityLabel(title).accessibilityValue(text)
                 Text(text).monospacedDigit().foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
+            }
+        }
+    }
+}
+
+/// A whole number with its value next to the arrows.
+struct NumberRow: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 6) {
+                Text(value.formatted()).monospacedDigit()
+                Stepper(title, value: $value, in: range).labelsHidden()
             }
         }
     }
@@ -361,8 +380,8 @@ private struct OverlayRow: View {
         DisclosureGroup(isExpanded: $isOpen) {
             switch overlay.kind {
             case .grid:
-                Stepper(value: $overlay.columns, in: 1...40) { LabeledContent("Columns", value: "\(overlay.columns)") }
-                Stepper(value: $overlay.rows, in: 1...40) { LabeledContent("Rows", value: "\(overlay.rows)") }
+                NumberRow(title: "Columns", value: $overlay.columns, range: 1...40)
+                NumberRow(title: "Rows", value: $overlay.rows, range: 1...40)
             case .safeArea:
                 SliderRow(title: "Margin", value: $overlay.inset, range: 1...40, text: "\(Int(overlay.inset.rounded()))%")
             case .frame:
