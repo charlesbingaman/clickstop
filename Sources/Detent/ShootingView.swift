@@ -68,13 +68,17 @@ struct ShootingView: View {
 
     private var layout: PanelLayout { settings.choices.layout }
 
-    /// In manual exposure the camera ignores compensation, so it makes room for the other dials.
+    /// In manual exposure the camera ignores compensation, so it makes room for the other dials. On Fv it is the main
+    /// control and stays, also while all three values are locked for a moment.
     private var dials: [CameraSetting] {
-        var dials = settings.choices.dials.filter { !(model.camera.isManual && $0 == .exposureCompensation) }
+        var dials = settings.choices.dials.filter { !(model.camera.isManual && !isFlexible && $0 == .exposureCompensation) }
         // The temperature appears while the white balance uses it.
         if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin) { dials.append(.kelvin) }
+        if isFlexible, !dials.contains(.exposureCompensation) { dials.append(.exposureCompensation) }
         return dials
     }
+
+    private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
         ZStack {
@@ -124,6 +128,8 @@ struct ShootingView: View {
         .onChange(of: undoManager) { _, manager in useUndo(manager) }
         .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
+        // The keys and the scroll wheel then go to what is changed most on Fv.
+        .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
         .onChange(of: settings.choices.turn) { _, turn in model.turn = turn }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
     }

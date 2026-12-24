@@ -25,8 +25,13 @@ extension CameraSession {
         }
         // On Fv each of the three can be handed back to the camera, also if its list does not say so.
         if status.values[.mode]?.name == "Fv" {
-            for setting in CameraStatus.exposure where status.choices[setting]?.isEmpty == false && !status.canBeAuto(setting) {
-                status.choices[setting]?.insert(.auto, at: 0)
+            for setting in CameraStatus.exposure {
+                guard let property = Self.properties[setting] else { continue }
+                let offered = state.choices[property] ?? [], auto = CanonValue.autoCode(of: property, offered: offered)
+                if state.values[property] == auto { status.values[setting] = .auto }
+                guard !offered.isEmpty else { continue }
+                let own = CanonValue.value(auto, of: property)
+                status.choices[setting] = [.auto] + (status.choices[setting] ?? []).filter { !$0.isAuto && $0 != own }
             }
         }
         for (setting, property) in Self.properties {
@@ -53,7 +58,9 @@ extension CameraSession {
 
     public func set(_ setting: CameraSetting, to value: SettingValue) async throws {
         guard let property = Self.properties[setting],
-              let code = CanonValue.code(for: value, of: property, offered: state.choices[property] ?? []) else {
+              let code = value.isAuto && CameraStatus.exposure.contains(setting) && status.values[.mode]?.name == "Fv"
+                  ? CanonValue.autoCode(of: property, offered: state.choices[property] ?? [])
+                  : CanonValue.code(for: value, of: property, offered: state.choices[property] ?? []) else {
             throw CameraError.notSupported
         }
         try await set(property, to: code)

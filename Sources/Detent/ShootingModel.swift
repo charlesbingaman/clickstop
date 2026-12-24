@@ -1290,9 +1290,9 @@ final class ShootingModel: ObservableObject {
 
     func resetExposure() { (CameraStatus.exposure + [.exposureCompensation]).forEach(reset) }
 
-    /// Keeps the value that the camera has chosen, or lets it choose again.
-    func toggleAuto(_ setting: CameraSetting) {
-        guard isAutomatic(setting) else { return reset(setting) }
+    /// Keeps the value that the camera has chosen now.
+    func lock(_ setting: CameraSetting) {
+        guard isAutomatic(setting) else { return }
         if let place = place(of: setting) { set(setting, to: camera.scale(of: setting)[place]) }
     }
 

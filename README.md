@@ -172,7 +172,8 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 
 - **Numbers** are dials: scroll over one, drag it, use the arrow keys, or double-click it to type a value.
   Where the camera chooses, as the shutter speed on Av, the dial follows its meter and says Auto.
-  On Fv, turn a dial to lock its value, and press Delete or click Auto to give it back to the camera.
+  On Fv, turn a dial to lock its value, and press Delete or click Auto to give it back to the camera. Auto is
+  blue while the camera chooses. Exposure compensation is always there on Fv, and is what the keys change first.
 - **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
   Everything else the camera lets the computer change is in Camera Settings (X).
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
