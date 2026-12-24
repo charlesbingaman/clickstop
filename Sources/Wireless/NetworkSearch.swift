@@ -73,7 +73,7 @@ public enum NetworkSearch {
 
     private static func search(_ address: CameraAddress?, until end: ContinuousClock.Instant, _ flag: Flag, _ found: (NetworkCamera) -> Void) {
         let sockets = address == nil ? networks().compactMap(socket) : [try? NetworkChannel.open(NetworkChannel.datagram)].compactMap { $0 }
-        defer { sockets.forEach { _ = NetworkChannel.closeSocket($0) } }
+        defer { sockets.forEach { NetworkChannel.closeSocket($0) } }
         guard !sockets.isEmpty, var target = try? NetworkChannel.address(of: address?.host ?? group, port: address?.searchPort ?? 1900) else { return }
         var seen: Set<String> = [], next = ContinuousClock.now, pause = Duration.milliseconds(300)
         while !flag.isRaised, .now < end {
@@ -175,7 +175,7 @@ public enum NetworkSearch {
         guard let socket = try? NetworkChannel.open(NetworkChannel.datagram) else { return nil }
         var network = network, hops: UInt8 = 4
         guard setsockopt(socket, Int32(IPPROTO_IP), IP_MULTICAST_IF, &network, socklen_t(MemoryLayout<in_addr>.size)) == 0 else {
-            _ = NetworkChannel.closeSocket(socket)
+            NetworkChannel.closeSocket(socket)
             return nil
         }
         setsockopt(socket, Int32(IPPROTO_IP), IP_MULTICAST_TTL, &hops, 1)

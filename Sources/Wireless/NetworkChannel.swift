@@ -17,20 +17,15 @@ package final class NetworkChannel: @unchecked Sendable {
 
     /// - Parameter host: an address such as 192.168.1.20, or a name.
     package init(to host: String, port: UInt16, within limit: Duration) throws {
+        // From here on everything is set, so if the connection fails, deinit runs too and closes it.
         socket = try Self.open(SOCK_STREAM)
-        do {
-            var address = try Self.address(of: host, port: port)
-            if Self.withAddress(&address, { connect(socket, $0, $1) }) != 0 {
-                guard errno == EINPROGRESS else { throw NetworkFault(errno) }
-                guard try Self.wait(for: socket, Int16(POLLOUT), within: limit) else { throw NetworkFault.timedOut }
-                var fault: Int32 = 0, size = socklen_t(MemoryLayout<Int32>.size)
-                getsockopt(socket, SOL_SOCKET, SO_ERROR, &fault, &size)
-                if fault != 0 { throw NetworkFault(fault) }
-            }
-        } catch {
-            _ = Self.closeSocket(socket)
-            throw error
-        }
+        var address = try Self.address(of: host, port: port)
+        guard Self.withAddress(&address, { connect(socket, $0, $1) }) != 0 else { return }
+        guard errno == EINPROGRESS else { throw NetworkFault(errno) }
+        guard try Self.wait(for: socket, Int16(POLLOUT), within: limit) else { throw NetworkFault.timedOut }
+        var fault: Int32 = 0, size = socklen_t(MemoryLayout<Int32>.size)
+        getsockopt(socket, SOL_SOCKET, SO_ERROR, &fault, &size)
+        if fault != 0 { throw NetworkFault(fault) }
     }
 
     /// Takes over a connection that came in.
@@ -40,7 +35,7 @@ package final class NetworkChannel: @unchecked Sendable {
     }
 
     /// The number can belong to another file as soon as it is closed, so that waits until no call uses it any more.
-    deinit { _ = Self.closeSocket(socket) }
+    deinit { Self.closeSocket(socket) }
 
     package func close() {
         lock.withLock {
@@ -114,13 +109,19 @@ package final class NetworkChannel: @unchecked Sendable {
 
     #if canImport(Darwin)
     package static let datagram = SOCK_DGRAM
-    package static func closeSocket(_ socket: Int32) -> Int32 { Darwin.close(socket) }
+    private static func end(_ socket: Int32) -> Int32 { Darwin.close(socket) }
     package static func open(_ type: Int32) throws -> Int32 { try made(Darwin.socket(AF_INET, type, 0)) }
     #else
     package static let datagram = SOCK_DGRAM
-    package static func closeSocket(_ socket: Int32) -> Int32 { Glibc.close(socket) }
+    private static func end(_ socket: Int32) -> Int32 { Glibc.close(socket) }
     package static func open(_ type: __socket_type) throws -> Int32 { try made(Glibc.socket(AF_INET, Int32(type.rawValue), 0)) }
     #endif
+
+    /// Each one only once: by the second time, its number can belong to another file, such as a photo that is being saved.
+    package static func closeSocket(_ socket: Int32) {
+        let isOpen = end(socket) == 0 || errno != EBADF
+        assert(isOpen, "A connection was closed twice")
+    }
 
     private static func made(_ socket: Int32) throws -> Int32 {
         guard socket >= 0 else { throw NetworkFault(errno) }
