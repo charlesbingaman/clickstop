@@ -235,7 +235,8 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 - **The newest photo** opens from the live view with Tab, and Tab goes back. The key stands below the photo in the filmstrip.
 - **R then L** and **R then R** rotate the live view or the open photo. R alone still marks: its zones appear at once,
-  and are put back as they were when L or R follows within 0.8 seconds. Command-L and Command-R do the same in one press.
+  or in the live view after a third of a second, and are put back as they were when L or R follows within 0.8 seconds.
+  Command-L and Command-R do the same in one press.
 - **R** and **B**, then **1** to **4**, mark photos with the first or second set of zones. Everything about them can be
   changed under Photo > Edit Marking Buttons.
 - **The mouse and the trackpad** have their own part of the page: whether scrolling changes a dial, in which direction

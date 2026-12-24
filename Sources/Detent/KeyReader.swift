@@ -72,12 +72,18 @@ final class KeyReader {
         case nothing
     }
 
+    /// So long a marking button waits in the live view for a second key, before the newest photo takes the live view's place.
+    private static let patience = 0.3
+
     private let marking = MarkKeys()
     private var first: (stroke: KeyStroke, time: TimeInterval, place: KeyPlace)?
+    /// A marking button that has not opened the newest photo yet.
+    private var late: (press: () -> Void, key: UInt16, isWhileHeld: Bool, task: Task<Void, Never>)?
 
     /// - Parameter desk: where the marking buttons mark. Nil where there are none.
     func read(_ event: NSEvent, in place: KeyPlace, _ desk: PhotoDesk?, _ settings: ScreenSettings) -> Reading {
         let strokes = KeyStroke.readings(of: event), keys = settings.keys, before = first
+        var place = place
         guard let stroke = strokes.first else { return .nothing }
         // With Full Keyboard Access, Tab goes from one control to the next.
         if stroke.withoutShift == KeyStroke("Tab"), NSApplication.shared.isFullKeyboardAccessEnabled { return .nothing }
@@ -85,6 +91,16 @@ final class KeyReader {
         func reading(_ command: KeyCommand) -> Reading { event.isARepeat && !command.repeats ? .used : .command(command) }
         // A key that is held down is not pressed twice.
         if !event.isARepeat { first = nil }
+        var ending: KeyCommand?
+        if !event.isARepeat, let before, event.timestamp - before.time < settings.controls.pause { ending = keys.command(after: before.stroke, for: strokes, in: before.place) }
+        if let late {
+            self.late = nil
+            late.task.cancel()
+            if ending == nil {
+                late.press()
+                if desk?.current != nil { place = .photo }
+            }
+        }
         // Someone chose this one with Shift, so it goes before a marking button on the same key.
         if stroke.modifiers == .shift, let command = keys.command(for: [stroke], in: place) { return reading(command) }
         if let desk, event.isPlain, place != .live {
@@ -93,20 +109,41 @@ final class KeyReader {
         }
         var isBeginning = false
         if !event.isARepeat {
-            if let before, event.timestamp - before.time < settings.controls.pause, let command = keys.command(after: before.stroke, for: strokes, in: before.place) {
-                // The first key may have been that of a marking button, which has answered at once.
+            if let before, let ending {
+                // The first key may have been that of a marking button, which has answered already.
                 if let desk { marking.takeBack(from: before.time, on: desk) }
-                return .command(command)
+                return .command(ending)
             }
             if let start = strokes.first(where: { keys.begins(with: $0, in: place) }) { (first, isBeginning) = ((start, event.timestamp, place), true) }
         }
-        if let desk, event.isPlain, marking.pressSwitch(event, desk, settings.choices, [.live, .photo].contains(place) ? .shooting : .culling) { return .used }
+        if let desk, event.isPlain {
+            let choices = settings.choices, isShooting = [.live, .photo].contains(place)
+            if isBeginning, place == .live, let set = MarkKeys.set(for: event, choices, .shooting) {
+                let press = { [marking] in _ = marking.pressSwitch(event, desk, choices, .shooting) }
+                late = (press, event.keyCode, set.look.showing == .held, Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(Self.patience))
+                    guard !Task.isCancelled else { return }
+                    self?.late = nil
+                    press()
+                })
+                return .used
+            }
+            if marking.pressSwitch(event, desk, choices, isShooting ? .shooting : .culling) { return .used }
+        }
         if let command = keys.command(for: strokes, in: place) { return reading(command) }
         // Without a sound while the second key may still come.
         return isBeginning ? .used : .nothing
     }
 
-    func release(_ event: NSEvent, _ desk: PhotoDesk) -> Bool { marking.release(event, desk) }
+    func release(_ event: NSEvent, _ desk: PhotoDesk) -> Bool {
+        if let late, late.isWhileHeld, late.key == event.keyCode {
+            // Its zones show only while the key is down, and it was let go before they came.
+            late.task.cancel()
+            self.late = nil
+            return true
+        }
+        return marking.release(event, desk)
+    }
 }
 
 // MARK: On screen

@@ -79,7 +79,8 @@ struct ShortcutsPane: View {
     @ViewBuilder private var rows: some View {
         if isSearching {
             let found = KeySection.allCases.map { section in (section, KeyCommand.allCases.filter { $0.sections.first == section && isFound($0) }) }.filter { !$0.1.isEmpty }
-            if found.isEmpty {
+            let marking = showsOnlyChanged ? [] : MarkingKey.all(settings).filter(isFound)
+            if found.isEmpty, marking.isEmpty {
                 ContentUnavailableView {
                     Label(search.isEmpty ? "No Changed Shortcuts" : "Nothing Found", systemImage: search.isEmpty ? "keyboard" : "magnifyingglass")
                 } description: {
@@ -87,7 +88,11 @@ struct ShortcutsPane: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Form { ForEach(found, id: \.0) { section, commands in Section(section.rawValue) { ForEach(commands, id: \.self, content: row) } } }.formStyle(.grouped)
+                Form {
+                    ForEach(found, id: \.0) { section, commands in Section(section.rawValue) { ForEach(commands, id: \.self, content: row) } }
+                    if !marking.isEmpty { Section("Marking Buttons") { ForEach(marking, id: \.target) { MarkingKeyRow(key: $0, title: $0.fullTitle, recorder: recorder) } } }
+                }
+                .formStyle(.grouped)
             }
         } else {
             switch page {
@@ -131,6 +136,11 @@ struct ShortcutsPane: View {
         return place.map { "\(command.title): \($0)" } ?? command.title
     }
 
+    private func isFound(_ key: MarkingKey) -> Bool {
+        let words = search.trimmingCharacters(in: .whitespaces)
+        return words.count == 1 ? key.key.localizedCaseInsensitiveContains(words) : key.fullTitle.localizedCaseInsensitiveContains(words)
+    }
+
     private func isFound(_ command: KeyCommand) -> Bool {
         guard !showsOnlyChanged || settings.keys.isChanged(command) else { return false }
         let words = search.trimmingCharacters(in: .whitespaces)
@@ -156,11 +166,11 @@ private struct CommandRow: View {
     var body: some View {
         let bindings = keys.bindings(of: command), isChanged = keys.isChanged(command)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(spacing: 10) {
                 Text(title).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isChanged {
-                    Button("Restore Default", systemImage: "arrow.uturn.backward") { change("Restore Shortcut") { $0.reset(command) } }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    Button { change("Restore Shortcut") { $0.reset(command) } } label: { icon("Restore Default", "arrow.uturn.backward") }
+                        .buttonStyle(.borderless)
                         .help(command.standard.isEmpty ? "Back to no shortcut" : "Back to \(command.standard.map(\.shortcut.title).joined(separator: ", "))")
                 }
                 // Those that work only in some places have words behind them, and need a line each.
@@ -170,13 +180,19 @@ private struct CommandRow: View {
                     ForEach(bindings, id: \.self, content: chip)
                     if recorder.target == .command(command, old: nil) { KeyChip(shortcut: nil, isWaiting: true, first: recorder.first, action: recorder.stop) }
                 }
-                Button("Add Shortcut", systemImage: "plus") { recorder.begin(.command(command, old: nil)) }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                Button { recorder.begin(.command(command, old: nil)) } label: { icon("Add Shortcut", "plus") }
+                    .buttonStyle(.borderless)
                     .help(bindings.isEmpty ? "Give it a shortcut" : "Add another shortcut")
                     .accessibilityLabel("Add a shortcut for \(title)")
             }
+            .frame(minHeight: KeyChip.height)
             if let clash = recorder.clash, case .command(command, _) = clash.target { ClashLine(clash: clash, recorder: recorder) }
         }
+    }
+
+    /// Large enough for a finger.
+    private func icon(_ name: String, _ symbol: String) -> some View {
+        Label(name, systemImage: symbol).labelStyle(.iconOnly).frame(width: 24, height: KeyChip.height).contentShape(Rectangle())
     }
 
     private func chip(_ binding: KeyBinding) -> some View {
@@ -201,6 +217,7 @@ private struct KeyChip: View {
     let first: KeyStroke?
     let action: () -> Void
 
+    static let height: CGFloat = 26
     @ViewState private var isPointedAt = false
 
     var body: some View {
@@ -213,7 +230,9 @@ private struct KeyChip: View {
                 }
             }
             .padding(.horizontal, 5)
-            .frame(minHeight: 24)
+            .frame(minHeight: Self.height)
+            // Beside a label, a form would dim it, and it would look as if it could not be clicked.
+            .foregroundStyle(Color.primary)
             .background(isPointedAt && !isWaiting ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: Theme.control))
             .overlay { if isWaiting { RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 2) } }
             .contentShape(Rectangle())
@@ -246,6 +265,24 @@ private struct ClashLine: View {
     }
 }
 
+/// The key of a marking button or of one of its zones.
+private struct MarkingKey {
+    let target: KeyRecorder.Target
+    let key: String
+    let title: String
+    /// Where the button is not named above it.
+    let fullTitle: String
+
+    @MainActor static func all(_ settings: ScreenSettings) -> [MarkingKey] { settings.choices.markSets.indices.flatMap { all(settings.choices.markSets[$0], $0) } }
+
+    static func all(_ set: MarkSet, _ index: Int) -> [MarkingKey] {
+        [MarkingKey(target: .marking(index), key: set.key, title: "Show its zones on the photo", fullTitle: "Mark with \(set.name)")]
+            + set.buttons.enumerated().map { zone, button in
+                MarkingKey(target: .zone(zone, of: index), key: button.key, title: "Zone \(zone + 1): \(button.title())", fullTitle: "\(set.name), zone \(zone + 1): \(button.title())")
+            }
+    }
+}
+
 /// The keys of the marking buttons and of their zones, which are set up with the buttons and can be changed here too.
 private struct MarkingKeyRows: View {
     @ObservedObject var settings: ScreenSettings
@@ -254,10 +291,7 @@ private struct MarkingKeyRows: View {
     var body: some View {
         Form {
             ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
-                Section(set.name) {
-                    row("Show its zones on the photo", set.key, .marking(index))
-                    ForEach(Array(set.buttons.enumerated()), id: \.offset) { zone, button in row("Zone \(zone + 1): \(button.title())", button.key, .zone(zone, of: index)) }
-                }
+                Section(set.name) { ForEach(MarkingKey.all(set, index), id: \.target) { MarkingKeyRow(key: $0, title: $0.title, recorder: recorder) } }
             }
             Section {
             } footer: {
@@ -266,14 +300,20 @@ private struct MarkingKeyRows: View {
         }
         .formStyle(.grouped)
     }
+}
 
-    private func row(_ title: String, _ key: String, _ target: KeyRecorder.Target) -> some View {
-        let isWaiting = recorder.target == target
-        return VStack(alignment: .leading, spacing: 8) {
+private struct MarkingKeyRow: View {
+    let key: MarkingKey
+    let title: String
+    @ObservedObject var recorder: KeyRecorder
+
+    var body: some View {
+        let isWaiting = recorder.target == key.target
+        VStack(alignment: .leading, spacing: 8) {
             LabeledContent(title) {
-                KeyChip(shortcut: Shortcut(KeyStroke(key)), isWaiting: isWaiting, first: nil) { isWaiting ? recorder.stop() : recorder.begin(target) }
+                KeyChip(shortcut: Shortcut(KeyStroke(key.key)), isWaiting: isWaiting, first: nil) { isWaiting ? recorder.stop() : recorder.begin(key.target) }
             }
-            if let clash = recorder.clash, clash.target == target { ClashLine(clash: clash, recorder: recorder) }
+            if let clash = recorder.clash, clash.target == key.target { ClashLine(clash: clash, recorder: recorder) }
         }
     }
 }
@@ -392,7 +432,7 @@ struct ShortcutList: View {
         HStack(spacing: 4) {
             ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                 switch part {
-                case .key(let shortcut): KeyCaps(shortcut: shortcut)
+                case .key(let shortcut): KeyCaps(shortcut: shortcut).foregroundStyle(Color.primary)
                 case .word(let word): Text(word).font(.callout).foregroundStyle(.secondary)
                 }
             }

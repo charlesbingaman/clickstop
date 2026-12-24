@@ -38,11 +38,22 @@ import Testing
 
     @Test func rThenLRotatesTheLiveViewAndLeavesNoMarkingBehind() {
         let desk = desk()
-        // R alone answers at once: the newest photo with the zones of Rate.
-        #expect(read(press("R", at: 10), .live, desk) == "used" && desk.markSet == 0 && desk.current != nil)
-        #expect(read(press("L", at: 10.3), .photo, desk) == "rotateLeft")
-        #expect(desk.markSet == nil && desk.current == nil)
-        #expect(read(press("R", at: 20), .live, desk) == "used" && read(press("R", at: 20.2), .photo, desk) == "rotateRight" && desk.current == nil)
+        // The live view stays while the second key may still come.
+        #expect(read(press("R", at: 10), .live, desk) == "used" && desk.markSet == nil && desk.current == nil)
+        #expect(read(press("L", at: 10.2), .live, desk) == "rotateLeft" && desk.markSet == nil && desk.current == nil)
+        #expect(read(press("R", at: 20), .live, desk) == "used" && read(press("R", at: 20.2), .live, desk) == "rotateRight" && desk.current == nil)
+    }
+
+    @Test func rAloneOpensTheNewestPhotoFromTheLiveView() async throws {
+        let desk = desk()
+        _ = read(press("R", at: 10), .live, desk)
+        for _ in 0..<300 where desk.current == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(desk.current?.name == "P0" && desk.markSet == 0)
+        // Someone slower gets the live view back.
+        #expect(read(press("L", at: 10.6), .photo, desk) == "rotateLeft" && desk.markSet == nil && desk.current == nil)
+        // Another key does not have to wait: R and 2 give three stars.
+        _ = read(press("R", at: 20), .live, desk)
+        #expect(read(press("2", at: 20.1), .live, desk) == "used" && desk.current?.name == "P0" && marks[desk.items[0].id].stars == 3)
     }
 
     @Test func rAloneStillMarks() {

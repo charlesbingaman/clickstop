@@ -573,6 +573,11 @@ final class MarkKeys {
         return true
     }
 
+    /// The marking button that a key belongs to.
+    static func set(for event: NSEvent, _ choices: ScreenChoices, _ place: MarkLook.Place) -> MarkSet? {
+        name(event).flatMap { name in choices.markSets(in: place).first { $0.set.key == name }?.set }
+    }
+
     /// The key that puts the zones on the photo in the filmstrip.
     func pressSwitch(_ event: NSEvent, _ desk: PhotoDesk, _ choices: ScreenChoices, _ place: MarkLook.Place) -> Bool {
         guard let name = Self.name(event), let (index, set) = choices.markSets(in: place).first(where: { $0.set.key == name }) else { return false }
