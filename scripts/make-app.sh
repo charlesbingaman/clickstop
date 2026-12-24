@@ -20,7 +20,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleExecutable</key><string>Clickstop</string>
     <!-- The layered icon for macOS 26 and later, and the plain one for older versions. -->
-    <key>CFBundleIconName</key><string>Detent</string>
+    <key>CFBundleIconName</key><string>Clickstop</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>ATSApplicationFontsPath</key><string>Fonts</string>
     <!-- Kept from the first name, so that saved settings carry over. -->
