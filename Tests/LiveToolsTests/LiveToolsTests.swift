@@ -4,25 +4,40 @@ import Testing
 
 @Suite struct LiveToolsTests {
     /// Runs the tools on a gray picture and returns the colors, row by row.
-    private func run(_ grays: [UInt8], width: Int, _ change: (inout ImageTools) -> Void) -> ([[UInt8]], Histogram) {
+    private func run(_ grays: [UInt8], width: Int, _ change: (inout ImageTools) -> Void) -> [[UInt8]] {
         var tools = ImageTools()
         change(&tools)
         var pixels: [UInt8] = grays.flatMap { gray -> [UInt8] in [gray, gray, gray, 255] }
-        let histogram = pixels.withUnsafeMutableBufferPointer {
+        pixels.withUnsafeMutableBufferPointer {
             LiveImage.apply(tools, to: $0, width: width, height: grays.count / width)
         }
-        return (stride(from: 0, to: pixels.count, by: 4).map { Array(pixels[$0..<($0 + 3)]) }, histogram)
+        return stride(from: 0, to: pixels.count, by: 4).map { Array(pixels[$0..<($0 + 3)]) }
     }
 
-    @Test func plainPictureIsUntouchedAndMeasured() {
-        let (colors, histogram) = run([0, 128, 255, 255], width: 2) { _ in }
-        #expect(colors == [[0, 0, 0], [128, 128, 128], [255, 255, 255], [255, 255, 255]])
-        #expect(histogram.bins[0] == 1 && histogram.bins[32] == 1 && histogram.bins[63] == 2)
-        #expect(histogram.heights.max() == 1)
+    @Test func plainPictureIsUntouched() {
+        #expect(run([0, 128, 255, 255], width: 2) { _ in } == [[0, 0, 0], [128, 128, 128], [255, 255, 255], [255, 255, 255]])
+    }
+
+    /// A red flower can lose its detail long before the picture is bright, so one color is enough.
+    @Test func oneBlownColorIsMarked() {
+        var pixels: [UInt8] = [255, 20, 20, 0], tools = ImageTools()
+        tools.highlights = true
+        pixels.withUnsafeMutableBufferPointer { LiveImage.apply(tools, to: $0, width: 1, height: 1) }
+        #expect(pixels[..<3] == [255, 64, 51])
+        pixels = [0, 0, 60, 0]
+        (tools.highlights, tools.shadows) = (false, true)
+        pixels.withUnsafeMutableBufferPointer { LiveImage.apply(tools, to: $0, width: 1, height: 1) }
+        #expect(pixels[..<3] == [0, 0, 60])
+    }
+
+    @Test func zoneIsMarkedOnTheLiveView() {
+        var pixels: [UInt8] = [128, 128, 128, 0, 30, 30, 30, 0]
+        pixels.withUnsafeMutableBufferPointer { LiveImage.apply(ImageTools(), zone: PhotoTones.levels(of: 5), to: $0, width: 2, height: 1) }
+        #expect(pixels == [255, 214, 10, 0, 30, 30, 30, 0])
     }
 
     @Test func falseColorMarksTheEndsAndTheMiddle() {
-        let (colors, _) = run([0, 107, 255], width: 3) { $0.falseColor = true }
+        let colors = run([0, 107, 255], width: 3) { $0.falseColor = true }
         #expect(colors == [[122, 63, 196], [63, 174, 90], [224, 58, 52]])
         #expect(FalseColor.table.count == 256)
     }
@@ -31,12 +46,12 @@ import Testing
         var pixels: [UInt8] = [255, 0, 0, 0]
         var tools = ImageTools()
         tools.mono = true
-        _ = pixels.withUnsafeMutableBufferPointer { LiveImage.apply(tools, to: $0, width: 1, height: 1) }
+        pixels.withUnsafeMutableBufferPointer { LiveImage.apply(tools, to: $0, width: 1, height: 1) }
         #expect(pixels[0] == 53 && pixels[1] == 53 && pixels[2] == 53)
     }
 
     @Test func highlightsAreStriped() {
-        let (colors, _) = run([UInt8](repeating: 255, count: 12) + [UInt8](repeating: 200, count: 12), width: 12) {
+        let colors = run([UInt8](repeating: 255, count: 12) + [UInt8](repeating: 200, count: 12), width: 12) {
             $0.highlights = true
         }
         #expect(colors[0..<12].filter { $0 == [255, 64, 51] }.count == 6)
@@ -45,7 +60,7 @@ import Testing
 
     @Test func peakingFollowsEdgesOnly() {
         let row: [UInt8] = [20, 20, 20, 220, 220, 220]
-        let (colors, _) = run(row + row + row, width: 6) { $0.peaking = true }
+        let colors = run(row + row + row, width: 6) { $0.peaking = true }
         #expect(colors[6 + 2] == [64, 255, 115] && colors[6 + 3] == [64, 255, 115])
         #expect(colors[6 + 1] == [20, 20, 20])
     }
