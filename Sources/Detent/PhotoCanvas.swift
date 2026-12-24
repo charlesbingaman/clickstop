@@ -55,6 +55,8 @@ struct PhotoCanvas: NSViewRepresentable {
     let size: CGSize?
     let zoom: ZoomState
     var focusAreas: [PhotoFacts.Area] = []
+    /// Places to look at, each in a ring.
+    var outlined: [PhotoFacts.Area] = []
     var sketch = Sketch()
     /// Draws instead of zooming and moving. Pinching and scrolling go on as before.
     var pen: Pen?
@@ -75,6 +77,7 @@ struct PhotoCanvas: NSViewRepresentable {
         view.onSwipe = onSwipe
         view.onDraw = onDraw
         view.show(picture, full, size, focusAreas)
+        view.outline(outlined)
         view.show(sketch, pen)
     }
 }
@@ -87,6 +90,9 @@ final class PhotoCanvasView: NSView {
     private let zoom: ZoomState
     private let photo = CALayer()
     private let focus = CAShapeLayer()
+    /// Dark under light, so that the outline is seen on any photo.
+    private let outlines = [CAShapeLayer(), CAShapeLayer()]
+    private var outlined: [PhotoFacts.Area] = []
     private var picture: Picture?
     private var full: Picture?
     private var size = CGSize.zero
@@ -117,6 +123,11 @@ final class PhotoCanvasView: NSView {
         focus.lineWidth = 1.5
         layer?.addSublayer(photo)
         layer?.addSublayer(focus)
+        for (line, look) in zip(outlines, [(NSColor.black.withAlphaComponent(0.55), 4.0), (NSColor.white, 2.0)]) {
+            line.fillColor = nil
+            (line.strokeColor, line.lineWidth) = (look.0.cgColor, look.1)
+            layer?.addSublayer(line)
+        }
         layer?.addSublayer(ink)
         layer?.addSublayer(wet)
         setAccessibilityElement(true)
@@ -147,6 +158,12 @@ final class PhotoCanvasView: NSView {
             if !isStroking { stroke = nil }
             quietly { dryInk(); wetInk() }
         }
+    }
+
+    fileprivate func outline(_ areas: [PhotoFacts.Area]) {
+        guard areas != outlined else { return }
+        outlined = areas
+        arrange()
     }
 
     private func dryInk() { ink.sublayers = sketch.lines.flatMap { $0.layers(in: ink.bounds.size) } }
@@ -211,6 +228,15 @@ final class PhotoCanvasView: NSView {
         focus.frame = bounds
         focus.path = path
         focus.contentsScale = scale
+        let rings = CGMutablePath()
+        for area in outlined {
+            // Around the place and never across it, and large enough to find on the whole photo.
+            let ring = CGRect(x: place.minX + area.x * place.width, y: place.minY + area.y * place.height, width: area.width * place.width, height: area.height * place.height)
+                .insetBy(dx: -8, dy: -8)
+            let wide = ring.insetBy(dx: min((ring.width - 28) / 2, 0), dy: min((ring.height - 28) / 2, 0))
+            rings.addRoundedRect(in: wide, cornerWidth: min(8, wide.width / 2), cornerHeight: min(8, wide.height / 2))
+        }
+        for line in outlines { (line.frame, line.path, line.contentsScale) = (bounds, rings, scale) }
     }
 
     /// A place in this view, in parts of the photo.

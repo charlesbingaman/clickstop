@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import Combine
 import Library
 import Shoots
@@ -28,7 +29,7 @@ final class LibraryModel: ObservableObject {
     }
 
     enum Order: String, CaseIterable, Codable, Sendable {
-        case oldest = "Oldest First", newest = "Newest First", name = "Name", stars = "Most Stars First"
+        case oldest = "Oldest First", newest = "Newest First", name = "Name", stars = "Most Stars First", taste = "Suggested First"
     }
 
     /// A search that is kept in the sidebar.
@@ -97,6 +98,10 @@ final class LibraryModel: ObservableObject {
     /// Asks for the cursor in the search field. Off again once it is there.
     @Published var isSearching = false
     let copier = PhotoCopier()
+    /// What can be seen in the photos.
+    let describer: Describer
+    /// What the photographer has picked before.
+    let taste: TasteKeeper
     @Published private(set) var saved: [Saved]
     /// Folders the user has added beside the photo folder.
     @Published private(set) var extraRoots: [URL]
@@ -109,6 +114,8 @@ final class LibraryModel: ObservableObject {
     let loader: PhotoLoader
     var onOpen: () -> Void = {}
     var sendToLightroom: ([PhotoRecord]) -> Void = { _ in }
+    /// Opens the maker of rough copies for the client.
+    var makePreview: (CullItem) -> Void = { _ in }
 
     private let book: ShootBook
     private let onlyRoot: URL?
@@ -131,6 +138,7 @@ final class LibraryModel: ObservableObject {
     private var checksToKeep: Set<URL> = []
     private var keepingChecks: Task<Void, Never>?
     private var pauses: Double? = 1
+    private var links: Set<AnyCancellable> = []
 
     /// - Parameter only: a folder to use in place of the user's own.
     init(shoots book: ShootBook, marks: MarkBook, loader: PhotoLoader, only: URL? = nil) {
@@ -145,8 +153,23 @@ final class LibraryModel: ObservableObject {
         saved = defaults.data(forKey: "savedSearches").flatMap { try? JSONDecoder().decode([Saved].self, from: $0) } ?? []
         extraRoots = (defaults.stringArray(forKey: "libraryFolders") ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) }
         lastImport = Set((defaults.stringArray(forKey: "lastImport") ?? []).map { URL(fileURLWithPath: $0) })
+        describer = Describer(place: (only == nil ? Storage.folder : caches).appendingPathComponent("Descriptions", isDirectory: true), isKept: only == nil)
+        taste = TasteKeeper(file: only == nil ? Storage.folder.appendingPathComponent("Taste.json") : nil)
         desk.onCheck = { [weak self] item, check in self?.learned(check, of: item) }
+        // Photos that are found while the Mac still describes others join those on screen, but not at every single one.
+        describer.changed.collect(.byTime(RunLoop.main, .seconds(1))).sink { [weak self] _ in
+            guard let self, isOpen, !isCulling, SearchText(filter.text).needsWords || isSourceInWords else { return }
+            arrange()
+        }.store(in: &links)
+        taste.$taste.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in if self?.order == .taste, self?.isOpen == true { self?.arrange() } }.store(in: &links)
     }
+
+    /// A saved search can ask for what is in the picture too.
+    private var isSourceInWords: Bool {
+        if case .saved(let id) = source, let search = saved.first(where: { $0.id == id }) { SearchText(search.filter.text).needsWords } else { false }
+    }
+    /// Whether photos may be missing from a search because the Mac has not looked at them yet.
+    var isMissingWords: Bool { describer.left > 0 && (SearchText(filter.text).needsWords || isSourceInWords) }
 
     private func keep(_ value: Any, _ key: String) { if onlyRoot == nil { Storage.defaults.set(value, forKey: key) } }
 
@@ -183,6 +206,7 @@ final class LibraryModel: ObservableObject {
                 arrange()
             }
             reading = nil
+            for shoot in found { await describer.know(records[shoot.folder] ?? [], of: shoot) }
         }
     }
 
@@ -278,6 +302,7 @@ final class LibraryModel: ObservableObject {
         if let index = list.firstIndex(where: { $0.id == record.id }) { list[index] = record } else { list.append(record) }
         records[shoot.folder] = list
         save(shoot)
+        Task { await describer.know([record], of: shoot) }
         if isOpen { arrange(after: 0.2) }
     }
 
@@ -390,6 +415,8 @@ final class LibraryModel: ObservableObject {
         var records: [URL: [PhotoRecord]]
         var marks: [String: PhotoMarks]
         var checks: [URL: PhotoCheck]
+        var words: [URL: SearchWords]
+        var taste: Taste
         var lastImport: Set<URL>
         var isLastImport = false
         var folder: URL?
@@ -418,7 +445,7 @@ final class LibraryModel: ObservableObject {
         arranging = Task {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
-            var question = Question(shoots: shoots, records: records, marks: marks.all, checks: checks, lastImport: lastImport,
+            var question = Question(shoots: shoots, records: records, marks: marks.all, checks: checks, words: describer.words, taste: taste.current, lastImport: lastImport,
                                     filters: [filter], order: order, pause: pauses, before: parts)
             var own = PhotoFilter()
             switch source {
@@ -484,17 +511,23 @@ final class LibraryModel: ObservableObject {
                 if let camera = record.facts?.camera { cameras.insert(camera) }
                 if let lens = record.facts?.lens { lenses.insert(lens) }
                 let remarks = filters.contains(where: \.onlyWithRemarks) ? question.checks[record.id]?.remarks() ?? [] : []
-                if filters.allSatisfy({ $0.matches(record, marks: marks, in: shoot, remarks: remarks) }) { fitting.append(record) }
+                if filters.allSatisfy({ $0.matches(record, marks: marks, in: shoot, remarks: remarks, words: question.words[record.id]) }) { fitting.append(record) }
             }
             if question.folder == shoot.folder { answer.sets = Array(Set(records.map { shoot.set(of: $0.id) })).filter { !$0.isEmpty }.sorted() }
             guard !fitting.isEmpty else { continue }
             switch question.order {
-            case .oldest: break
+            case .oldest, .taste: break
             case .newest: fitting.reverse()
             case .name: fitting.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             case .stars:
                 let stars = Dictionary(fitting.map { ($0.id, question.marks[$0.id.path]?.stars ?? 0) }) { $1 }
                 fitting.sort { (stars[$1.id] ?? 0, $0.date, $0.id.path) < (stars[$0.id] ?? 0, $1.date, $1.id.path) }
+            }
+            if question.order == .taste {
+                // Photos nobody has looked at closely yet come last.
+                let known = fitting.filter { question.checks[$0.id] != nil }, traits = known.map { Traits(question.checks[$0.id]!, order: nil) }
+                let scores = Dictionary(zip(known.map(\.id), question.taste.scores(of: traits))) { $1 }
+                fitting.sort { (scores[$1.id] ?? -.infinity, $0.date, $0.id.path) < (scores[$0.id] ?? -.infinity, $1.date, $1.id.path) }
             }
             // One shoot is shown by its sets, everything else by shoot.
             let parts: [(String, [PhotoRecord])]
@@ -730,6 +763,17 @@ final class LibraryModel: ObservableObject {
     }
 
     // MARK: Suggestions
+
+    /// Learns from the marks of every shoot in the library.
+    func studyPastShoots() {
+        Task {
+            if !hasLooked {
+                refresh()
+                await looking?.value
+            }
+            taste.study(shoots.map { records[$0.folder] ?? [] }, pause: pauses, checks: checks, marks: marks) { [weak self] in self?.learned($0, of: $1) }
+        }
+    }
 
     func learned(_ check: PhotoCheck, of item: CullItem) {
         checks[item.id] = check

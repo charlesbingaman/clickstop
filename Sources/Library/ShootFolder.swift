@@ -75,7 +75,7 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
         let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
         var groups: [URL: PhotoRecord] = [:]
         while let file = all?.nextObject() as? URL {
-            guard PhotoKinds.isPhoto(file), let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+            guard PhotoKinds.isPhoto(file), !ShootFiles.isPreview(file), let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
             let id = ShootFiles.setFolder(of: file).appendingPathComponent(file.deletingPathExtension().lastPathComponent)
             let date = values.contentModificationDate ?? .distantPast, size = values.fileSize ?? 0
             if var known = groups[id] {

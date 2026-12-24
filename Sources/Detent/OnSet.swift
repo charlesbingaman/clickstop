@@ -59,10 +59,9 @@ final class OnSet: ObservableObject {
         }
     }
     @Published private(set) var notes: [Note] = []
-    /// What is outlined on the photo on screen, only after someone asked for it.
-    @Published private(set) var outlined: [PhotoFacts.Area] = []
     /// The place in the list of flaws that is being looked at.
     @Published private(set) var stop: Int?
+    private var toured: URL?
     /// Chosen by hand. Without one, the newest pick of the set is what the others are compared with.
     @Published private(set) var chosen: URL?
     @Published private(set) var isLooking = false
@@ -301,7 +300,7 @@ final class OnSet: ObservableObject {
         } else {
             stop = nil
             desk.zoom.zoom(to: nil)
-            outlined = note.areas
+            desk.outlined = note.areas
         }
     }
 
@@ -311,8 +310,8 @@ final class OnSet: ObservableObject {
     func go(to place: Int) {
         guard let desk, !stops.isEmpty else { return endTour() }
         let place = (place + stops.count) % stops.count, flaw = stops[place]
-        stop = place
-        outlined = [flaw.area].compactMap { $0 }
+        (stop, toured) = (place, desk.current?.id)
+        desk.outlined = [flaw.area].compactMap { $0 }
         // A label is seen as a whole, a speck only up close.
         if let area = flaw.area, max(area.width, area.height) < 0.2 {
             desk.zoom.zoom(to: 1, at: CGPoint(x: area.centerX, y: area.centerY))
@@ -331,7 +330,7 @@ final class OnSet: ObservableObject {
 
     func endTour() {
         stop = nil
-        outlined = []
+        desk?.outlined = []
         desk?.zoom.zoom(to: nil)
     }
 
@@ -340,31 +339,46 @@ final class OnSet: ObservableObject {
         guard let desk, let note = notes.first(where: { $0.kind == .set }), let reference = reference(for: note.photo) else { return }
         let areas = note.areas
         desk.show(desk.current?.id == reference.id ? note.photo : reference.id)
-        outlined = areas
+        desk.outlined = areas
     }
 
     var isFlipped: Bool { notes.first { $0.kind == .set }.flatMap { reference(for: $0.photo) }.map { $0.id == desk?.current?.id } ?? false }
 
     /// Escape. False if nothing was shown.
     func stepBack() -> Bool {
-        guard !outlined.isEmpty || stop != nil else { return false }
+        guard stop != nil || desk?.outlined.isEmpty == false else { return false }
         endTour()
         return true
     }
 
-    func dismiss(_ kind: Note.Kind) {
-        notes.removeAll { $0.kind == kind }
-        if kind == .flaws, stop != nil { endTour() } else { outlined = [] }
-    }
-
-    private func moved(to photo: URL?) {
-        // The outlines belong to the photo of the note and to the reference it is compared with.
-        let own = notes.map(\.photo) + notes.compactMap { reference(for: $0.photo)?.id }
-        if photo == nil || !own.contains(photo!) || stop != nil {
-            if stop != nil { stop = nil }
-            if !outlined.isEmpty { outlined = [] }
+    /// Keys that mean something only while a place is being looked at or a photo is compared. False for all others.
+    func press(_ event: NSEvent) -> Bool {
+        if stop != nil, desk?.current != nil {
+            switch event.keyCode {
+            case 123, 126: go(to: (stop ?? 0) - 1) // left, up
+            case 124, 125: go(to: (stop ?? 0) + 1) // right, down
+            case 51, 117: if !event.isARepeat { dismissStop() } // backspace, delete
+            case 36, 53, 76: endTour() // return, escape, enter
+            default: return false
+            }
+            return true
+        }
+        switch event.keyCode {
+        case 53: return stepBack() // escape
+        case 42 where notes.contains { $0.kind == .set && $0.isAlert }: // the key right of the quotes, a backslash on many keyboards
+            if !event.isARepeat { flip() }
+            return true
+        default: return false
         }
     }
+
+    func dismiss(_ kind: Note.Kind) {
+        notes.removeAll { $0.kind == kind }
+        if kind == .flaws, stop != nil { endTour() } else { desk?.outlined = [] }
+    }
+
+    /// The way from flaw to flaw belongs to one photo.
+    private func moved(to photo: URL?) { if stop != nil, photo != toured { stop = nil } }
 
     private func put(_ note: Note, _ kind: Note.Kind) {
         let new = (notes.filter { $0.kind != kind } + [note]).sorted { $0.kind.rawValue < $1.kind.rawValue }

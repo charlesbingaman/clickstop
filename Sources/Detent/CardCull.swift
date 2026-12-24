@@ -196,7 +196,7 @@ struct CardCullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            if canCheck, choices.showsCloseUps { CloseUps(desk: desk) }
+            if canCheck, choices.showsCloseUps { CloseUps(desk: desk, flaws: nil) }
         }
         .padding(Theme.gap)
         .onAppear(perform: follow)

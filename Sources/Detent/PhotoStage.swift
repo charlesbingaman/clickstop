@@ -27,7 +27,7 @@ struct PhotoStage: View {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
             } else if let item = desk.current {
                 PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
-                            focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
+                            focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: desk.outlined,
                             sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
                             pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil, onDraw: { draw($0, on: item.id) }, onSwipe: { desk.next($0) })
                     .accessibilityLabel(spoken(item))
@@ -122,7 +122,8 @@ private struct PhotoCaption: View {
     private var hint: (symbol: String, words: String)? {
         let remarks = desk.remarks(on: item.id), words = remarks.map(\.rawValue)
         if desk.suggestedBest(of: item.id) == item.id {
-            return ("sparkles", (["Suggested best of \(desk.group(of: item.id).count)"] + words).joined(separator: ", "))
+            let why = desk.reasons(for: item.id)
+            return ("sparkles", (["Suggested best of \(desk.group(of: item.id).count)" + (why.isEmpty ? "" : ": \(why.joined(separator: ", "))")] + words).joined(separator: ", "))
         }
         return remarks.first.map { ($0.symbol, words.joined(separator: ", ")) }
     }
@@ -291,6 +292,8 @@ private struct CullBar: View {
 /// Every face of the photo, or else what the camera focused on, large enough to judge without zooming.
 struct CloseUps: View {
     @ObservedObject var desk: PhotoDesk
+    /// Nil for photos that are still on a card.
+    let flaws: FlawFinder?
 
     var body: some View {
         ScrollView {
@@ -305,6 +308,7 @@ struct CloseUps: View {
                         ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 320) }
                     }
                     if faces.count < 2 { focusPoint(item, check) }
+                    if let flaws { FlawList(desk: desk, flaws: flaws, item: item) }
                 }
                 .frame(width: 320, alignment: .leading)
             }
@@ -354,8 +358,54 @@ struct CloseUps: View {
     }
 }
 
+/// Dust, hairs and a crooked label, each close up. Only looked for when asked, because it takes a moment for each photo.
+private struct FlawList: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var flaws: FlawFinder
+    let item: CullItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if flaws.busy.contains(item.id) {
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking for dust and hair") }.foregroundStyle(Theme.soft)
+            } else if let found = flaws.found[item.id] {
+                Text(found.isEmpty ? "No dust or hair found" : found.count == 1 ? "1 place to check" : "\(found.count) places to check").font(Theme.text(13, .semibold))
+                LazyVGrid(columns: [GridItem(.fixed(154), spacing: 12), GridItem(.fixed(154))], alignment: .leading, spacing: 12) {
+                    ForEach(found) { flaw in place(flaw) }
+                }
+            } else {
+                Button("Look for Dust and Hair", systemImage: "sparkle.magnifyingglass") { Task { await flaws.look(at: item, desk.loader) } }
+            }
+        }
+        .font(Theme.text(12))
+    }
+
+    @ViewBuilder private func place(_ flaw: Flaw) -> some View {
+        if let area = flaw.area, let picture = desk.fullPicture ?? desk.picture {
+            // Enough around it to see where on the product it is.
+            let width = min(max(area.width * 1.6, 0.06), 1), height = min(width * picture.size.width / picture.size.height, 1)
+            let shown = CGRect(x: min(max(area.centerX - width / 2, 0), 1 - width), y: min(max(area.centerY - height / 2, 0), 1 - height), width: width, height: height)
+            Button {
+                desk.zoom.zoom(to: 1, at: CGPoint(x: area.centerX, y: area.centerY))
+                desk.outlined = [area]
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    PictureCrop(picture: picture, area: shown).frame(width: 154, height: 154).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Text(flaw.words).foregroundStyle(Theme.soft).lineLimit(2, reservesSpace: true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Look at this place at 100%")
+            .contextMenu { Button("Belongs There") { flaws.dismiss(flaw, on: item.id) } }
+        } else {
+            Label(flaw.words, systemImage: flaw.symbol).foregroundStyle(Theme.soft)
+        }
+    }
+}
+
 /// Part of a photo that is in memory already. Nothing is copied.
-private struct PictureCrop: NSViewRepresentable {
+struct PictureCrop: NSViewRepresentable {
     let picture: Picture
     let area: CGRect
 

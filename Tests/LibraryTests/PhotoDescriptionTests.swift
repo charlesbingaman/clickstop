@@ -36,4 +36,17 @@ import Testing
         let tidy = PhotoDescription(caption: "  \"This image shows a  pear.\" ", keywords: ["pear", "Pears", "photo", "fruit, still life", "", "a very long keyword that is in truth a sentence"])
         #expect(tidy.caption == "A pear." && tidy.keywords == ["pear", "fruit", "still life"], "\(tidy)")
     }
+
+    @Test func keepsDescriptionsWithTheirShoot() throws {
+        let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: place) }
+        let book = DescriptionBook(place: place), shoot = ShootFolder(folder: URL(fileURLWithPath: "/p/2026.12.24 Pears"))
+        let photo = shoot.folder.appendingPathComponent("Red/2026.12.24_Pears_0156")
+        #expect(book.read(shoot).isEmpty)
+        var words = PhotoDescription(caption: "A pear.", keywords: ["pear"], details: ["green"], gazes: [.up])
+        words.isEdited = true
+        try book.write([photo: words, URL(fileURLWithPath: "/p/other/a"): words], of: shoot)
+        #expect(book.read(shoot) == [photo: words])
+        #expect(book.read(ShootFolder(folder: URL(fileURLWithPath: "/p/other"))).isEmpty)
+    }
 }

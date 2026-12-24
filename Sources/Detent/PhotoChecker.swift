@@ -72,6 +72,18 @@ enum PhotoChecker {
         }
     }
 
+    /// Where the larger faces look and whether their eyes are shut, for finding a photo by it.
+    static func looks(in picture: Picture) -> [(gaze: PhotoDescription.Gaze, hasClosedEyes: Bool)] {
+        let request = VNDetectFaceLandmarksRequest()
+        try? VNImageRequestHandler(cvPixelBuffer: picture.buffer).perform([request])
+        let found = (request.results ?? []).filter { $0.confidence > 0.6 && $0.boundingBox.height > 0.04 }.sorted { $0.boundingBox.height > $1.boundingBox.height }
+        return found.prefix(24).map { face in
+            let turn = (face.yaw?.doubleValue ?? 0) * 180 / .pi, tip = (face.pitch?.doubleValue ?? 0) * 180 / .pi
+            let gaze: PhotoDescription.Gaze = abs(turn) < 18 && abs(tip) < 18 ? .camera : abs(turn) >= abs(tip) ? (turn < 0 ? .left : .right) : tip > 0 ? .down : .up
+            return (gaze, openness(of: face, in: picture.size).map { $0 < PhotoCheck.shutEyes } ?? false)
+        }
+    }
+
     /// The height of the eyes for their width. Nil from the side, where they cannot be judged.
     private static func openness(of face: VNFaceObservation, in size: CGSize) -> Double? {
         guard let marks = face.landmarks, marks.confidence > 0.5, abs(face.yaw?.doubleValue ?? 0) < 0.7 else { return nil }

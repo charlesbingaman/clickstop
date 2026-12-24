@@ -22,7 +22,7 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
         public var hasClosedEyes: Bool { eyes.map { $0 < PhotoCheck.shutEyes } ?? false }
     }
 
-    static let shutEyes = 0.15
+    public static let shutEyes = 0.15
 
     /// Main people first.
     public var faces: [Face]

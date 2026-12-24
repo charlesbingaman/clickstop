@@ -31,6 +31,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>Detent listens for spoken commands such as “Camera, next set” while voice control is on. The sound stays on this Mac and is not kept.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Detent turns spoken commands into camera settings and marks, on this Mac.</string>
 </dict>
 </plist>
 PLIST

@@ -182,7 +182,8 @@ public enum LabelTilt {
         guard let middle = sorted.first(where: { sum += $0.length; return sum >= half })?.angle else { return nil }
         // Lines that disagree are on a round bottle, or in handwriting.
         let isAgreed = Blocks.middle(sorted.map { abs($0.angle - middle) }) < 0.5
-        return isAgreed && abs(middle) >= 0.5 && abs(middle) <= 7 ? middle : nil
+        // One line alone is read up to 1.7 degrees wrong, the middle of three only a third of a degree.
+        return isAgreed && abs(middle) >= (long.count < 3 ? 2 : 0.5) && abs(middle) <= 7 ? middle : nil
     }
 
     public static func words(_ angle: Double) -> String { "The label is tilted \(SetCheck.tenths(abs(angle)))° \(angle > 0 ? "clockwise" : "counterclockwise")" }

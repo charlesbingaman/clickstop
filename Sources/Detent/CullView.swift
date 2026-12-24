@@ -27,7 +27,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            if cull.showsCloseUps { CloseUps(desk: desk) }
+            if cull.showsCloseUps { CloseUps(desk: desk, flaws: model.onSet.flaws) }
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
