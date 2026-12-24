@@ -177,6 +177,10 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
   blue while the camera chooses. Exposure compensation is always there on Fv, and is what the keys change first.
 - **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
   Everything else the camera lets the computer change is in Camera Settings (X).
+- **Your own dials and buttons**: the button beside the shutter opens the choice of what is there and in which order. It
+  starts with shutter, aperture, ISO and compensation. Compensation comes by itself in P, Tv, Av and Fv, and in M with
+  the ISO on Auto. In M with a fixed ISO its dial says that it has no effect. The same choice is in Settings > Layout and
+  in View > Customize Dials and Buttons, and a saved setup brings it back.
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
 - **Series** (Q): brackets of up to 19 photos by shutter speed, aperture or ISO, focus stacks between two points set on
   the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
