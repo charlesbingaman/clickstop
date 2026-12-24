@@ -76,8 +76,7 @@ struct ImportView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if importer.source?.photos.isFast == true {
-                Toggle("Close-Ups", systemImage: "person.crop.square", isOn: $settings.choices.cull.showsCloseUps)
-                    .help("Faces and the focus point, large (F)")
+                CloseUpsButton(settings: settings)
             }
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
@@ -104,8 +103,7 @@ struct ImportView: View {
             }
         }
         ToolbarItem(placement: .primaryAction) {
-            // Not a switch: filled with color it would compete with the import button.
-            Button("Inspector", systemImage: "sidebar.right") { importer.showsInspector.toggle() }
+            Button(importer.showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { importer.showsInspector.toggle() }
                 .help("\(importer.showsInspector ? "Hide" : "Show") folders and options (⌥⌘I)")
         }
     }

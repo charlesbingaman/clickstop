@@ -449,7 +449,7 @@ final class PhotoDesk: ObservableObject {
                 while !Task.isCancelled, let item = nextToCheck(worker) {
                     let check = await PhotoChecker.check(item, loader.ready(item.id, .full))
                     guard !Task.isCancelled else { return }
-                    checks[item.id] = check ?? PhotoCheck(sharpness: 0, sharpest: .infinity)
+                    checks[item.id] = check ?? PhotoCheck(sharpness: nil, sharpest: nil)
                     touched.send(group(of: item.id).map(\.id))
                     if let check { onCheck(item, check) }
                 }

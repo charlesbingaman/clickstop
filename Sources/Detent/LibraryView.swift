@@ -166,7 +166,7 @@ struct LibraryView: View {
             }
             .pickerStyle(.menu)
             .help("Order of the photos in each shoot")
-            Toggle("Photo Info", systemImage: "info.circle", isOn: $showsInfo).help("What the camera wrote (I)")
+            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.help("What the camera wrote (I)")
             Button(chosen > 1 ? "Cull \(chosen)" : "Cull") { library.cull() }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.count == 0)
@@ -241,7 +241,8 @@ private struct LibrarySidebar: View {
             if !library.saved.isEmpty {
                 Section("Saved Searches") {
                     ForEach(library.saved) { saved in
-                        Label(saved.name, systemImage: "magnifyingglass").tag(LibraryModel.Source.saved(saved.id))
+                        Label { name(saved.name, .saved(saved.id)) } icon: { Image(systemName: "magnifyingglass") }
+                            .tag(LibraryModel.Source.saved(saved.id))
                             .contextMenu { Button("Remove Search", systemImage: "minus.circle") { library.removeSaved(saved.id) } }
                     }
                 }
@@ -251,8 +252,8 @@ private struct LibrarySidebar: View {
                     ForEach(shoots) { shoot in
                         Label {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(shoot.title).lineLimit(1)
-                                if let day = shoot.day { Text(Self.day(day)).font(.caption).foregroundStyle(.secondary) }
+                                name(shoot.title, .shoot(shoot.folder)).lineLimit(1)
+                                if let day = shoot.day { Text(Self.day(day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
                             }
                         } icon: {
                             Image(systemName: "folder")
@@ -274,7 +275,12 @@ private struct LibrarySidebar: View {
     }
 
     private func row(_ source: LibraryModel.Source, _ name: String, _ symbol: String, _ count: Int) -> some View {
-        Label(name, systemImage: symbol).badge(count).tag(source)
+        Label { self.name(name, source) } icon: { Image(systemName: symbol) }.badge(count).tag(source)
+    }
+
+    /// The list makes the chosen row bold and leaves it so when another is chosen, unless the weight is given here.
+    private func name(_ name: String, _ source: LibraryModel.Source) -> Text {
+        Text(name).fontWeight(library.source == source ? .semibold : .regular)
     }
 
     @ViewBuilder private func menu(_ shoot: ShootFolder) -> some View {

@@ -60,19 +60,23 @@ struct Viewer: View {
                 ToolRail(model: model, settings: settings).padding(16)
             }
         }
+        .overlay(alignment: .topLeading) {
+            // Where the way back is in every window.
+            if desk.current != nil {
+                Button(action: model.closeReview) {
+                    Label("Back to Live View", systemImage: "camera.viewfinder")
+                        .font(Theme.text(13, .medium))
+                        .padding(.horizontal, 16)
+                        .frame(height: 44)
+                        .contentShape(Capsule())
+                        .floatingGlass(in: Capsule(), isInteractive: true)
+                }
+                .buttonStyle(.plain)
+                .padding(16)
+            }
+        }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
-                if desk.current != nil {
-                    Button(action: model.closeReview) {
-                        Label("Back to Live View", systemImage: "camera.viewfinder")
-                            .font(Theme.text(13, .medium))
-                            .padding(.horizontal, 16)
-                            .frame(height: 44)
-                            .contentShape(Capsule())
-                            .floatingGlass(in: Capsule(), isInteractive: true)
-                    }
-                    .buttonStyle(.plain)
-                }
                 if !model.isConnected, model.lastFrame != nil, desk.current == nil {
                     strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
                 } else if model.collecting > 0 {
@@ -85,6 +89,8 @@ struct Viewer: View {
                 if neutral.isPicking || neutral.isWorking { neutralHint }
             }
             .padding(16)
+            // Below the photo's name.
+            .padding(.top, desk.current == nil ? 0 : 44)
         }
     }
 
@@ -166,7 +172,7 @@ struct Viewer: View {
     @ViewBuilder private var picture: some View {
         if desk.current != nil {
             // Room for the button that leads back.
-            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, topRoom: 54,
+            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, cornerRoom: 52,
                        note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
                 .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
         } else if model.hasFrame {
