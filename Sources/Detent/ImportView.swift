@@ -176,12 +176,14 @@ struct ImportView: View {
                     .toggleStyle(.checkbox)
                     .labelsHidden()
                     .frame(width: 44, height: 44)
+                    .disabled(isCopying)
                 TextField("Shoot name", text: name(of: shoot), prompt: Text(importer.suggestedName(of: shoot)))
                     .textFieldStyle(.roundedBorder)
                     .focused($naming, equals: shoot.id)
                     .onSubmit { nameNext(after: shoot) }
                     .onExitCommand { naming = nil }
                     .frame(maxWidth: 340)
+                    .disabled(isCopying)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ClockText.range(shoot.start, shoot.end)).fontWeight(.semibold)
                     Text(note(on: shoot)).foregroundStyle(.secondary)
@@ -197,11 +199,12 @@ struct ImportView: View {
                     }
                     .labelStyle(.iconOnly)
                     .fixedSize()
+                    .disabled(isCopying)
                     .help("Add these photos to a shoot from this day that is already on the Mac")
                 }
                 Button("View Photos", systemImage: "eye") { active = shoot.id; viewed = shoot.shots.first }
                     .labelStyle(.iconOnly)
-                    .help("Look at these photos large before importing them (V)")
+                    .help("Look at these photos large (V)")
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 4) {
@@ -210,11 +213,11 @@ struct ImportView: View {
             }
             .frame(height: 60)
             .padding(.leading, 52)
+            .disabled(isCopying)
             // Only the photos step back, so that the checkbox and the name stay easy to read.
             .opacity(isChosen || active == shoot.id ? 1 : 0.5)
         }
         .controlSize(.large)
-        .disabled(isCopying)
         .padding(12)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .overlay {
@@ -235,7 +238,7 @@ struct ImportView: View {
         let photos = kept.count == shoot.shots.count ? all : "\(kept.count.formatted()) of \(all)"
         switch importer.advice[shoot.id] {
         case .copied: return "\(all), all copied before"
-        case .partlyCopied(let done, _): return "\(done.formatted()) of \(all) copied before"
+        case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied before"
         case .leftBehind: return "\(photos), not copied yet"
         default: return "\(photos), \(size(kept.reduce(0) { $0 + $1.size }))"
         }
