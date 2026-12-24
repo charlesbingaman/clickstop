@@ -59,7 +59,9 @@ final class OnSet: ObservableObject {
             follow(oldValue)
         }
     }
-    @Published private(set) var notes: [Note] = []
+    @Published private(set) var notes: [Note] = [] {
+        didSet { desk?.alerts = Dictionary(notes.filter(\.isAlert).map { ($0.photo, $0.words) }, uniquingKeysWith: { first, _ in first }) }
+    }
     /// The place in the list of flaws that is being looked at.
     @Published private(set) var stop: Int?
     private var toured: URL?
@@ -204,7 +206,7 @@ final class OnSet: ObservableObject {
     private func compare(_ item: CullItem, isNews: Bool) async {
         guard let file = item.record.shown else { return }
         guard let reference = reference(for: item.id), reference.id != item.id, let other = Self.file(of: reference.record, like: file) else {
-            // Without a reference, the line says how to get one.
+            // Without a reference, the panel says how to get one.
             return put(chosen == item.id ? Note(kind: .set, symbol: "scope", words: "This is the reference", photo: item.id) : nil, .set)
         }
         if watched != reference.id { (watched, watch) = (reference.id, SetWatch()) }
@@ -326,6 +328,7 @@ final class OnSet: ObservableObject {
     /// Looks at the photo on show, or else at the newest.
     func findFlaws() {
         guard let desk, let item = desk.current ?? desk.items.first else { return }
+        if desk.current != nil { desk.say("Looking for dust and hair", canUndo: false) }
         Task {
             isLooking = true
             let found = await flaws.look(at: item, desk.loader)
@@ -349,6 +352,9 @@ final class OnSet: ObservableObject {
             desk.outlined = note.areas
         }
     }
+
+    /// What needs a look in this photo. The change also stays beside the reference while that is shown in its place.
+    func alerts(on photo: URL) -> [Note] { notes.filter { $0.isAlert && ($0.photo == photo || ($0.kind == .set && isFlipped)) } }
 
     /// The flaws of the photo on show.
     var stops: [Flaw] { desk?.current.flatMap { flaws.found[$0.id] } ?? [] }

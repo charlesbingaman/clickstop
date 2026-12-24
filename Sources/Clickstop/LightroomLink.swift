@@ -18,7 +18,7 @@ final class LightroomLink: ObservableObject {
     private static let modules = support.appendingPathComponent("Adobe/Lightroom/Modules", isDirectory: true)
     private static let plugin = modules.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
     /// From when the app was called Detent, and OpenTether before that.
-    private static var olderPlugins: [URL] {
+    private static func olderPlugins(in modules: URL = LightroomLink.modules) -> [URL] {
         ["Detent", "OpenTether"].map { modules.appendingPathComponent("\($0).lrplugin", isDirectory: true) }
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
@@ -63,18 +63,20 @@ final class LightroomLink: ObservableObject {
             return
         }
         problem = nil
-        do { try addPlugin() } catch {
+        do {
+            guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
+            try Self.add(source, to: Self.modules)
+        } catch {
             problem = "The Lightroom plug-in could not be added. \(error.localizedDescription)"
         }
         refresh()
     }
 
-    private func addPlugin() throws {
-        guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
-        let files = FileManager.default
-        try files.createDirectory(at: Self.modules, withIntermediateDirectories: true)
-        if files.fileExists(atPath: Self.plugin.path) { try files.removeItem(at: Self.plugin) }
-        try files.copyItem(at: source, to: Self.plugin)
+    private static func add(_ source: URL, to modules: URL) throws {
+        let files = FileManager.default, plugin = modules.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
+        try files.createDirectory(at: modules, withIntermediateDirectories: true)
+        if files.fileExists(atPath: plugin.path) { try files.removeItem(at: plugin) }
+        try files.copyItem(at: source, to: plugin)
     }
 
     func open() {
@@ -136,12 +138,18 @@ final class LightroomLink: ObservableObject {
         for job in jobs { try? files.moveItem(at: job, to: inbox.folder.appendingPathComponent(job.lastPathComponent)) }
     }
 
-    /// Two plug-ins would look after the same photos, so the older one goes once the new one is there. An open Lightroom
-    /// keeps the older one until it quits: it goes on working, and Lightroom still needs its files then.
+    /// An open Lightroom keeps the older plug-in until it quits: it goes on working, and Lightroom still needs its files then.
     private func replaceOlderPlugins() {
-        let older = Self.olderPlugins
-        guard !older.isEmpty, Storage.hasNewName, NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).isEmpty,
-              (try? addPlugin()) != nil else { return }
+        guard Storage.hasNewName, NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).isEmpty,
+              let source = Self.bundledPlugin else { return }
+        Self.replaceOlderPlugins(in: Self.modules, with: source)
+    }
+
+    /// Two plug-ins would look after the same photos, so the older one goes once the new one is there.
+    /// Someone who never set up Lightroom gets no plug-in.
+    static func replaceOlderPlugins(in modules: URL, with source: URL) {
+        let older = olderPlugins(in: modules)
+        guard !older.isEmpty, (try? add(source, to: modules)) != nil else { return }
         for plugin in older { try? FileManager.default.removeItem(at: plugin) }
     }
 
@@ -164,7 +172,7 @@ final class LightroomLink: ObservableObject {
             now = .ready
         } else if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
             now = .notInstalled
-        } else if !FileManager.default.fileExists(atPath: Self.plugin.path), Self.olderPlugins.isEmpty {
+        } else if !FileManager.default.fileExists(atPath: Self.plugin.path), Self.olderPlugins().isEmpty {
             now = .needsSetup
         } else if let lightroom = NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).first {
             now = inbox.isPluginRunning() ? .ready : whyNotRunning(since: lightroom.launchDate)
