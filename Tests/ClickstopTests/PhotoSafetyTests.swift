@@ -38,7 +38,7 @@ import Testing
         #expect(model.notCopied.count == 1)
         // An import brings it over.
         let missing = try #require(model.notCopied.first)
-        model.importer.onHere(missing.name, missing.size)
+        model.isOnMacNow(missing.name, missing.size)
         #expect(model.notCopied.isEmpty)
         await model.shutDown()
     }

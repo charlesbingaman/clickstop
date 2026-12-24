@@ -268,10 +268,7 @@ final class ShootingModel: ObservableObject {
         library.lookQuietly()
         importer.onOpen = { [weak self] _ in self?.restLiveViewIfHidden() }
         importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
-        importer.onHere = { [weak self] name, size in
-            guard let self, let index = notCopied.firstIndex(where: { $0.name == name && ($0.size == size || $0.size >= Int(UInt32.max)) }) else { return }
-            notCopied.remove(at: index)
-        }
+        importer.onHere = { [weak self] name, size in self?.isOnMacNow(name, size) }
         importer.onCopied = { [weak self] shoot in
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos() }
         }
@@ -905,6 +902,13 @@ final class ShootingModel: ObservableObject {
         let card = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
         problem = "\(object.fileName)\(camera.map { " of \($0)" } ?? "") was not copied. \(card) \(reason)"
         if !object.isHeldForHost { notCopied.append(NotCopied(name: object.fileName, size: object.size)) }
+    }
+
+    /// An import brought a file over.
+    func isOnMacNow(_ name: String, _ size: Int) {
+        // The camera cannot say how large a file is from 4 GB on.
+        guard let index = notCopied.firstIndex(where: { $0.name == name && ($0.size == size || $0.size >= Int(UInt32.max)) }) else { return }
+        notCopied.remove(at: index)
     }
 
     func dismissNotCopied() { notCopied = [] }
