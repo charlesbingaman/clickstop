@@ -85,6 +85,23 @@ struct KeyCap: View {
     }
 }
 
+extension View {
+    /// The text colors of the look. The second is for quieter text, because the Mac's own gray has too little contrast on a
+    /// light tint. The third has to be faint: the Mac fills buttons, sliders and the lines in a form with it.
+    func inked() -> some View { foregroundStyle(Theme.ink, Theme.soft, Theme.ink.opacity(0.15)) }
+}
+
+extension Text {
+    /// SwiftUI's own version for a text ignores what `inked` says and takes half of the first color.
+    func foregroundStyle(_ level: HierarchicalShapeStyle) -> some View { modifier(TextLevel(level: level)) }
+}
+
+private struct TextLevel: ViewModifier {
+    let level: HierarchicalShapeStyle
+
+    func body(content: Content) -> some View { content.foregroundStyle(level) }
+}
+
 // MARK: Liquid Glass
 
 /// Glass is for controls that float over the picture, and for nothing else. Toolbars, sheets,
