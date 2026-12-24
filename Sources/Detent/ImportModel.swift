@@ -58,7 +58,7 @@ final class ImportModel: ObservableObject {
         /// Photos that were chosen but not reached, because it was stopped or the camera left.
         var left = 0
         /// Photos that were left out by hand.
-        var leftOut = 0
+        var leftOut: [CardShot] = []
     }
 
     /// What was chosen for one card. Kept while the cable is out, so that the import can go on.
@@ -468,16 +468,20 @@ final class ImportModel: ObservableObject {
     /// Leaves photos out, or takes them back in if all of them are out already.
     func toggle(_ shots: [CardShot]) {
         guard phase != .copying else { return }
-        let ids = Set(shots.map(\.id))
-        change { if ids.isSubset(of: $0.excluded) { $0.excluded.subtract(ids) } else { $0.excluded.formUnion(ids) } }
+        leave(out: !shots.allSatisfy { choices.excluded.contains($0.id) }, shots)
+    }
+
+    func leave(out isOut: Bool, _ shots: [CardShot]) {
+        guard phase != .copying else { return }
+        change { if isOut { $0.excluded.formUnion(shots.map(\.id)) } else { $0.excluded.subtract(shots.map(\.id)) } }
     }
 
     func toggle(_ shot: CardShot) { toggle([shot]) }
 
     /// Photos of the chosen shoots that were left out by hand and have never been copied. Nobody
     /// should erase a card in the belief that they are on the Mac.
-    var leftOutCount: Int {
-        shoots.filter(isChosen).reduce(0) { $0 + $1.shots.filter { choices.excluded.contains($0.id) && !wasCopied($0) }.count }
+    var leftOut: [CardShot] {
+        shoots.filter(isChosen).flatMap(\.shots).filter { choices.excluded.contains($0.id) && !wasCopied($0) }
     }
 
     /// The window's own, so that Undo in the Edit menu works.
@@ -502,7 +506,8 @@ final class ImportModel: ObservableObject {
             }
         }
         undo?.setActionName("Change of Selection")
-        regroup()
+        // Leaving photos out does not move them to another shoot, and must be quick on a full card.
+        if new.joined != old.joined || new.split != old.split { regroup() }
     }
 
     func isKnown(_ file: CardFile) -> Bool { log.status(of: file) != .new }
@@ -556,13 +561,20 @@ final class ImportModel: ObservableObject {
 
     private func isThere(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.path) }
 
-    private func hasRoom(on root: URL) -> Bool {
+    /// Asking the Mac takes about as long as drawing a frame, and the screen wants to know on every change.
+    private var room: [URL: (free: Int64, asked: Date)] = [:]
+
+    private func hasRoom(on root: URL) -> Bool { free(on: root).map { $0 >= Int64(chosenBytes) + 1_000_000_000 } ?? true }
+
+    private func free(on root: URL) -> Int64? {
+        if let known = room[root], -known.asked.timeIntervalSinceNow < 2 { return known.free }
         var folder = root
         while !isThere(folder), folder.path != "/" { folder.deleteLastPathComponent() }
-        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return true }
+        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return nil }
         // The first is zero on drives that the Mac does not tidy by itself.
         let free = max(values.volumeAvailableCapacityForImportantUsage ?? 0, Int64(values.volumeAvailableCapacity ?? 0))
-        return free >= Int64(chosenBytes) + 1_000_000_000
+        room[root] = (free, Date())
+        return free
     }
 
     func chooseRoot() {
@@ -616,6 +628,8 @@ final class ImportModel: ObservableObject {
     }
 
     func start() {
+        // An import counts on the room there is now.
+        room = [:]
         guard let source, canStart else { return }
         let jobs = shoots.flatMap { shoot in
             let target = target(of: shoot)
@@ -645,7 +659,7 @@ final class ImportModel: ObservableObject {
         let second = secondRoot.flatMap { isThere($0) && hasRoom(on: $0) ? $0 : nil }
         var result = Summary()
         result.isOnTwoDrives = !isSecondOnSameDrive
-        result.leftOut = leftOutCount
+        result.leftOut = leftOut
         if secondRoot != nil, second == nil {
             result.problems.append(isSecondDriveMissing ? "The folder for second copies was not found, so there is only one copy."
                 : "The drive for second copies is full, so there is only one copy.")
