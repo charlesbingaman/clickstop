@@ -83,16 +83,19 @@ import Testing
 
     @Test func aGroupInTheColumnIsOneShape() {
         func corners(_ index: Int, _ columns: Int) -> [CGFloat] {
-            let radii = PhotoStrip.ground(index, in: 0..<3, columns).cornerRadii
+            let radii = GroupGround(index, in: 0..<3, columns).shape.cornerRadii
             return [radii.topLeading, radii.topTrailing, radii.bottomTrailing, radii.bottomLeading]
         }
         #expect((0..<3).map { corners($0, 1) } == [[10, 10, 0, 0], [0, 0, 0, 0], [0, 0, 10, 10]])
         // Two in the first line and one below: no corner where the lines meet.
         #expect((0..<3).map { corners($0, 2) } == [[10, 0, 0, 0], [0, 10, 10, 0], [0, 0, 10, 10]])
         #expect((0..<3).map { corners($0, 3) } == [[10, 0, 0, 10], [0, 0, 0, 0], [0, 10, 10, 0]])
-        // One that starts beside the end of another group has to reach over the space below that one.
-        #expect((1..<5).map { PhotoStrip.isBridge($0, in: 1..<5, 2) } == [true, false, false, false])
-        #expect((0..<4).allSatisfy { !PhotoStrip.isBridge($0, in: 0..<4, 2) && !PhotoStrip.isBridge($0 + 1, in: 1..<5, 1) })
+        // A piece that goes on below reaches over the space that others in its line leave, and only then.
+        func bridges(_ group: Range<Int>, _ columns: Int) -> [Bool] { group.map { GroupGround($0, in: group, columns).isBridge } }
+        #expect(bridges(1..<5, 2) == [true, true, false, false] && bridges(0..<3, 2) == [true, false, false])
+        #expect(bridges(0..<4, 2) == [false, false, false, false] && bridges(1..<5, 1) == [false, false, false, false])
+        // Two groups in one line do not touch.
+        #expect(GroupGround(2, in: 0..<3, 2).gaps == (0, 2) && GroupGround(3, in: 3..<5, 2).gaps == (2, 0))
     }
 
     @Test func demoPicturesLieAsTheCameraIsHeld() throws {

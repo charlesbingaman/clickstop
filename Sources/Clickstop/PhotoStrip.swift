@@ -63,10 +63,10 @@ struct PhotoStrip: View {
     /// Photos of one moment lie on a common ground, as they do in the row, also where it goes on in the next line.
     private func cell(_ index: Int, _ item: CullItem, _ columns: Int) -> some View {
         let group = desk.groups.group(of: index) ?? index..<index + 1
-        let (isFirst, isLast, isGroup) = (index == group.lowerBound, index == group.upperBound - 1, group.count > 1)
+        let isGroup = group.count > 1, ground = GroupGround(index, in: group, columns)
         return VStack(alignment: .leading, spacing: 4) {
             StripThumb(desk: desk, item: item, isShaped: true)
-            if isFirst {
+            if index == group.lowerBound {
                 StripCaption(desk: desk, settings: settings, item: item,
                              name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0)
                     .font(Theme.text(12)).frame(height: 18)
@@ -78,27 +78,39 @@ struct PhotoStrip: View {
         .padding(4)
         .background {
             if isGroup {
-                Self.ground(index, in: group, columns).fill(Theme.raised)
-                    .padding(.bottom, Self.isBridge(index, in: group, columns) ? -Self.space : 0)
+                ground.shape.fill(Theme.raised)
+                    .padding(.leading, ground.gaps.leading).padding(.trailing, ground.gaps.trailing)
+                    .padding(.bottom, ground.isBridge ? -GroupGround.space : 0)
             }
         }
-        .padding(.bottom, isLast ? Self.space : 0)
+        .padding(.bottom, ground.below ? 0 : GroupGround.space)
     }
+}
 
-    /// Between two groups.
-    private static let space: CGFloat = 6
+/// The piece of a group's ground under one photo in the column. Together the pieces are one shape, whatever lines the group takes up.
+struct GroupGround {
+    /// Whether the group goes on there.
+    let left: Bool, right: Bool, above: Bool, below: Bool
+    /// Whether it has to reach over the space that others in its line leave below them.
+    let isBridge: Bool
+    /// To another group in the same line.
+    let gaps: (leading: CGFloat, trailing: CGFloat)
 
-    /// Whether the ground has to reach further down: the photos below belong to it, but the line is higher because another group
-    /// ends in it.
-    static func isBridge(_ index: Int, in group: Range<Int>, _ columns: Int) -> Bool {
-        group.contains(index + columns) && group.lowerBound > index - index % columns
+    /// Below a group.
+    static let space: CGFloat = 6
+
+    init(_ index: Int, in group: Range<Int>, _ columns: Int) {
+        let column = index % columns, line = index - column
+        left = column > 0 && group.contains(index - 1)
+        right = column < columns - 1 && group.contains(index + 1)
+        above = group.contains(index - columns)
+        below = group.contains(index + columns)
+        isBridge = below && (group.lowerBound > line || group.upperBound < line + 2 * columns)
+        gaps = (column > 0 && !left ? 2 : 0, column < columns - 1 && !right ? 2 : 0)
     }
 
     /// Round only where the group ends on both sides of a corner.
-    static func ground(_ index: Int, in group: Range<Int>, _ columns: Int) -> UnevenRoundedRectangle {
-        let column = index % columns
-        let left = column > 0 && group.contains(index - 1), right = column < columns - 1 && group.contains(index + 1)
-        let above = group.contains(index - columns), below = group.contains(index + columns)
+    var shape: UnevenRoundedRectangle {
         func corner(_ goesOn: Bool) -> CGFloat { goesOn ? 0 : 10 }
         return UnevenRoundedRectangle(topLeadingRadius: corner(left || above), bottomLeadingRadius: corner(left || below),
                                       bottomTrailingRadius: corner(right || below), topTrailingRadius: corner(right || above))
