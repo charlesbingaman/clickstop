@@ -13,7 +13,7 @@ struct MarkItem: CustomizableToolbarContent {
 
     private var item: some CustomizableToolbarContent {
         ToolbarItem(id: "mark", placement: .navigation) {
-            DetentMark().frame(width: 24, height: 24).accessibilityHidden(true)
+            ClickstopMark().frame(width: 24, height: 24).accessibilityHidden(true)
         }
         .customizationBehavior(.disabled)
     }

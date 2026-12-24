@@ -34,17 +34,17 @@ struct LightroomStatus: View {
         case .notInstalled:
             return "Lightroom Classic is not on this Mac."
         case .needsSetup:
-            return "Lightroom Classic needs a small plug-in from Detent, once."
+            return "Lightroom Classic needs a small plug-in from Clickstop, once."
         case .closed:
             return "Photos wait here and are added when Lightroom Classic opens."
         case .starting:
             return "Lightroom Classic is opening."
         case .needsReopening:
-            return "The Detent plug-in is new. Quit and reopen Lightroom Classic once to start it."
+            return "The Clickstop plug-in is new. Quit and reopen Lightroom Classic once to start it."
         case .turnedOff:
-            return "The Detent plug-in is turned off. In Lightroom Classic, choose File > Plug-in Manager, select Detent and click Enable."
+            return "The Clickstop plug-in is turned off. In Lightroom Classic, choose File > Plug-in Manager, select Clickstop and click Enable."
         case .notAnswering:
-            return "The Detent plug-in is installed but does not answer. In Lightroom Classic, choose Library > Plug-in Extras > Detent Status to start it."
+            return "The Clickstop plug-in is installed but does not answer. In Lightroom Classic, choose Library > Plug-in Extras > Clickstop Status to start it."
         case .ready:
             return "Connected. Photos stay in their folder and Lightroom adds them where they are, with no second copy."
         }
@@ -67,7 +67,7 @@ struct PresetPicker: View {
             }
         } label: {
             Text("Develop preset")
-            if presets.isEmpty { Text("The list appears once Lightroom Classic has run with the Detent plug-in.") }
+            if presets.isEmpty { Text("The list appears once Lightroom Classic has run with the Clickstop plug-in.") }
         }
         .task {
             presets = lightroom.presets()

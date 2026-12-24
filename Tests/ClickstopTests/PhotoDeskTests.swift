@@ -6,7 +6,7 @@ import Library
 import Shoots
 import Testing
 import UniformTypeIdentifiers
-@testable import Detent
+@testable import Clickstop
 
 @MainActor private func until(_ isDone: () -> Bool) async throws {
     for _ in 0..<500 {

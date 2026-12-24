@@ -59,7 +59,7 @@ final class VoiceControl: ObservableObject {
         answer = nil
         listening = Task {
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
-                return state = .failed("Detent may not use the microphone. Allow it in System Settings, under Privacy & Security.")
+                return state = .failed("Clickstop may not use the microphone. Allow it in System Settings, under Privacy & Security.")
             }
             let ear = Ear(names: [choices.ownName])
             do {

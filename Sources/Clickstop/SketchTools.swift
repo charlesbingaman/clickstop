@@ -60,7 +60,7 @@ extension Sketch.Line {
     }
 }
 
-/// A copy of a photo with the drawing on it, for someone who does not use Detent.
+/// A copy of a photo with the drawing on it, for someone who does not use Clickstop.
 enum SketchPicture {
     static func jpeg(of file: URL, with sketch: Sketch) throws -> Data {
         try autoreleasepool {

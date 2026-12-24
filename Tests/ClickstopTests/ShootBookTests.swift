@@ -3,7 +3,7 @@ import Cameras
 import Foundation
 import Shoots
 import Testing
-@testable import Detent
+@testable import Clickstop
 
 /// Where new shoots go.
 @MainActor @Suite struct ShootBookTests {

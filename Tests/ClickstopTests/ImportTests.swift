@@ -4,7 +4,7 @@ import Ingest
 import Shoots
 import Testing
 @testable import CanonPTP
-@testable import Detent
+@testable import Clickstop
 
 /// Imports from a simulated camera into a folder of its own.
 @MainActor @Suite struct ImportTests {

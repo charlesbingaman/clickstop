@@ -5,7 +5,7 @@ import Library
 import Shoots
 import Testing
 import UniformTypeIdentifiers
-@testable import Detent
+@testable import Clickstop
 @testable import LiveTools
 
 /// The assistants for photos that have been taken.

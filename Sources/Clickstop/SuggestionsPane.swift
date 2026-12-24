@@ -59,7 +59,7 @@ private struct TasteSection: View {
         .confirmationDialog("Forget what was learned?", isPresented: $isForgetting) {
             Button("Forget", role: .destructive, action: taste.forget)
         } message: {
-            Text("Your photos and marks stay as they are. Detent starts learning again with the next photos you mark.")
+            Text("Your photos and marks stay as they are. Clickstop starts learning again with the next photos you mark.")
         }
     }
 
@@ -67,7 +67,7 @@ private struct TasteSection: View {
         let learned = taste.taste
         guard taste.isOn else { return "Sharp photos with open eyes are suggested. Nothing is ever marked for you." }
         if learned.groups < Taste.fewest {
-            return "Detent learns when you mark one photo of a group better than another. After \(Taste.fewest) groups it begins to suggest by it. Nothing is ever marked for you."
+            return "Clickstop learns when you mark one photo of a group better than another. After \(Taste.fewest) groups it begins to suggest by it. Nothing is ever marked for you."
         }
         return learned.isBetter ? "Suggestions follow your taste. Nothing is ever marked for you." : "Your taste does not beat the usual rules yet, so sharp photos with open eyes are suggested."
     }
