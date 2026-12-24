@@ -351,7 +351,7 @@ struct ShootingView: View {
             let autofocus = event.modifierFlags.contains(.shift) ? false : nil
             if !model.shutterHeld(autofocus: autofocus) { model.pressShutter(autofocus: autofocus) }
             return true
-        case 36, 76 where openTile != nil:
+        case 36 where openTile != nil, 76 where openTile != nil: // return, enter
             openTile = nil
             return true
         case 51, 117: // backspace, delete: like the trash button on the camera
