@@ -69,6 +69,7 @@ final class LibraryModel: ObservableObject {
     }
 
     @Published var isOpen = false {
+        willSet { if newValue != isOpen { beforeOpening(newValue) } }
         didSet {
             guard isOpen != oldValue else { return }
             if isOpen { refresh() } else { stopCulling() }
@@ -132,6 +133,8 @@ final class LibraryModel: ObservableObject {
     let marks: MarkBook
     let loader: PhotoLoader
     var onOpen: () -> Void = {}
+    /// Told before any view knows that the library opens or closes.
+    var beforeOpening: (Bool) -> Void = { _ in }
     var sendToLightroom: ([PhotoRecord]) -> Void = { _ in }
     /// Opens the maker of rough copies for the client.
     var makePreview: (CullItem) -> Void = { _ in }
