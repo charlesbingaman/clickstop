@@ -33,6 +33,17 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     /// The controls that appear in the exposure panel.
     public static let exposureControls: [CanonProperty] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .whiteBalance]
 
+    /// The shooting modes to offer, in the order photographers know them. Bulb, movie and
+    /// the automatic scenes are left out because the app cannot run them properly yet.
+    /// - Parameter offered: the list the camera sent, if any.
+    public static func shootingModes(offered: [UInt32], camera: String) -> [UInt32] {
+        let supported: [UInt32] = [3, 2, 1, 0, 0x37, 7, 0x10, 0x11] // M, Av, Tv, P, Fv, C1 to C3
+        // These bodies have no mode dial to overrule the computer, so ask even without a list.
+        let hasNoDial = camera.contains("EOS R5")
+        if offered.isEmpty { return hasNoDial ? Array(supported.prefix(5)) : [] }
+        return supported.filter(offered.contains)
+    }
+
     var valueSize: Int {
         switch self {
         case .availableShots, .captureDestination, .liveViewOutput: return 4

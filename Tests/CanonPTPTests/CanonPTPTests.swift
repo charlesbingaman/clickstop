@@ -180,6 +180,20 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await camera.calls.last == .init(operation: CanonOperation.setEventMode, parameters: [0]))
     }
 
+    @Test func shootingModes() async throws {
+        // Only what the camera offers, without bulb; a guess for the R5; nothing for a body with a dial.
+        #expect(CanonProperty.shootingModes(offered: [0, 1, 2, 3, 4, 0x37], camera: "Canon EOS R5") == [3, 2, 1, 0, 0x37])
+        #expect(CanonProperty.shootingModes(offered: [], camera: "Canon EOS R5 C") == [3, 2, 1, 0, 0x37])
+        #expect(CanonProperty.shootingModes(offered: [], camera: "Canon EOS 5DS R").isEmpty)
+
+        let session = try await openSession(makeCamera())
+        try await session.set(.exposureMode, to: 2)
+        try await session.pollEvents()
+        #expect(await session.state.values[.exposureMode] == 2)
+        #expect(await session.state.choices[.shutterSpeed] == [])
+        #expect(await session.state.choices[.aperture]?.isEmpty == false)
+    }
+
     @Test func closingEndsZoom() async throws {
         let camera = makeCamera()
         let session = try await openSession(camera)

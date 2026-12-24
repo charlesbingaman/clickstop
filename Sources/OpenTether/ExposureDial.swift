@@ -8,6 +8,7 @@ extension CanonProperty {
         case .aperture: return "Aperture"
         case .iso: return "ISO"
         case .whiteBalance: return "White balance"
+        case .exposureMode: return "Shooting mode"
         default: return "Compensation"
         }
     }
@@ -71,7 +72,8 @@ struct ExposureDial: View {
         .contentShape(RoundedRectangle(cornerRadius: 18))
         .simultaneousGesture(drag)
         .onHover { if $0 { activate() } }
-        .opacity(choices.isEmpty ? 0.45 : 1)
+        .opacity(choices.isEmpty ? 0.55 : 1)
+        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : "")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(property.title)
         .accessibilityValue(text(model.value(of: property)))

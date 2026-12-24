@@ -284,6 +284,11 @@ final class ShootingModel: ObservableObject {
         })
     }
 
+    /// Empty when only the camera's own dial can change the mode.
+    var shootingModes: [UInt32] {
+        CanonProperty.shootingModes(offered: state.choices[.exposureMode] ?? [], camera: cameraName ?? "")
+    }
+
     func toggleZoom() {
         guard let session, isConnected else { return }
         let zoom = !isZoomed

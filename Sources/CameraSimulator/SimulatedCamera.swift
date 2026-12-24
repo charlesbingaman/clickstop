@@ -14,6 +14,9 @@ public actor SimulatedCamera: PTPTransport {
         }
     }
 
+    private static let shutterSpeeds: [UInt32] = [0x68, 0x6B, 0x6D, 0x70, 0x73, 0x75, 0x78, 0x7B, 0x7D, 0x80]
+    private static let apertures: [UInt32] = [0x20, 0x23, 0x25, 0x28, 0x2B, 0x2D, 0x30, 0x33, 0x35, 0x38]
+
     public private(set) var calls: [Call] = []
     public private(set) var values: [CanonProperty: UInt32] = [
         .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3, .whiteBalance: 0,
@@ -53,10 +56,10 @@ public actor SimulatedCamera: PTPTransport {
         case CanonOperation.setEventMode where parameters[0] == 1:
             for (property, value) in values { announce(property, value) }
             if offersShutterCount { announceShutterCount() }
-            announceChoices(.shutterSpeed, [0x68, 0x6B, 0x6D, 0x70, 0x73, 0x75, 0x78, 0x7B, 0x7D, 0x80])
-            announceChoices(.aperture, [0x20, 0x23, 0x25, 0x28, 0x2B, 0x2D, 0x30, 0x33, 0x35, 0x38])
+            followMode()
             announceChoices(.iso, [0, 0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58, 0x5B, 0x5D, 0x60])
             announceChoices(.exposureCompensation, [0xF8, 0xFB, 0xFD, 0, 3, 5, 8])
+            announceChoices(.exposureMode, [0, 1, 2, 3, 4, 0x37])
             announceChoices(.whiteBalance, [0, 1, 8, 2, 3, 4, 5, 9])
         case CanonOperation.getEvents:
             var data = queue
@@ -71,6 +74,7 @@ public actor SimulatedCamera: PTPTransport {
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
             values[property] = word(8)
             announce(property, word(8))
+            if property == .exposureMode { followMode() }
         case CanonOperation.requestProperty:
             announceShutterCount()
         case CanonOperation.releaseOn where parameters[0] == 2:
@@ -109,6 +113,13 @@ public actor SimulatedCamera: PTPTransport {
         body.append(le: property.rawValue)
         body.append(le: value)
         record(0xC189, body)
+    }
+
+    /// The camera chooses the shutter speed or aperture itself in some modes, and then offers no values for it.
+    private func followMode() {
+        let mode = values[.exposureMode]
+        announceChoices(.shutterSpeed, [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
+        announceChoices(.aperture, [0, 1].contains(mode) ? [] : Self.apertures)
     }
 
     private func announceShutterCount() {
