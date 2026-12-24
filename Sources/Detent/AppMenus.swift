@@ -26,6 +26,7 @@ struct AppMenus: Commands {
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
     @AppStorage("gridSize", store: Storage.defaults) private var gridSize = 190.0
+    @AppStorage("showsLibrarySidebar", store: Storage.defaults) private var showsSidebar = true
     @Environment(\.openWindow) private var openWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
@@ -89,7 +90,15 @@ struct AppMenus: Commands {
             .keyboardShortcut("f")
             .disabled(hasSheet || (library.isOpen && library.isCulling))
         }
-        SidebarCommands()
+        CommandGroup(replacing: .sidebar) {
+            // The library has a sidebar of its own. The marking editor's is the system's.
+            let isInLibrary = library.isOpen && !library.isCulling && !importer.isOpen && settings.editedMarkSet == nil
+            Button(isInLibrary && !showsSidebar ? "Show Sidebar" : "Hide Sidebar", systemImage: "sidebar.left") {
+                if isInLibrary { showsSidebar.toggle() } else { NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil) }
+            }
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            .disabled(!isInLibrary && settings.editedMarkSet == nil)
+        }
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
         CommandMenu("Camera") { camera }

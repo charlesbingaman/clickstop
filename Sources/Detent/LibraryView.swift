@@ -31,6 +31,8 @@ struct LibraryView: View {
     static let sizes = 120.0...340.0
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
+    @AppStorage("showsLibrarySidebar", store: Storage.defaults) private var showsSidebar = true
+    @AppStorage("librarySidebarWidth", store: Storage.defaults) private var sidebarWidth = 240.0
     @AppStorage("gridSize", store: Storage.defaults) private var size = 190.0
     @ViewState private var columns = 1
     @ViewState private var newName = ""
@@ -40,25 +42,32 @@ struct LibraryView: View {
         if library.isCulling {
             CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
         } else {
-            NavigationSplitView {
-                LibrarySidebar(library: library).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
-            } detail: {
+            // Not a NavigationSplitView: its sidebar reaches up beside the toolbar and pushes the buttons along.
+            // They stay where they are while shooting, however wide the sidebar is.
+            HSplitView {
+                if showsSidebar {
+                    LibrarySidebar(library: library)
+                        .frame(minWidth: 200, idealWidth: sidebarWidth, maxWidth: 340, maxHeight: .infinity)
+                        .onGeometryChange(for: Double.self) { $0.size.width.rounded() } action: { if $0 >= 200 { sidebarWidth = $0 } }
+                }
                 VStack(spacing: 0) {
                     FilterBar(library: library, size: $size)
                     Divider()
                     if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
                     photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
                 }
+                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
                 .background(Theme.ground)
-                .navigationTitle(library.title)
-                .navigationSubtitle(subtitle)
-                .toolbar { toolbar }
-                .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
-                // The arrow keys go to the photos that were found.
-                .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
-                .inspector(isPresented: $showsInfo) {
-                    PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
-                }
+            }
+            .navigationTitle(library.title)
+            .navigationSubtitle(subtitle)
+            .toolbar { toolbar }
+            .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
+            // The arrow keys go to the photos that were found.
+            .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
+            .inspector(isPresented: $showsInfo) {
+                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
             .onAppear {
                 library.follow(settings.choices.cull)
@@ -86,7 +95,7 @@ struct LibraryView: View {
         if library.shelves.isEmpty {
             empty.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            PhotoGrid(library: library, marks: model.marks, settings: settings, input: input, shelves: library.shelves, version: library.version, size: size, columns: $columns)
+            PhotoGrid(library: library, marks: model.marks, settings: settings, input: input, days: library.days, version: library.version, size: size, columns: $columns)
                 .equatable()
         }
     }
@@ -147,17 +156,36 @@ struct LibraryView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Both where they are while shooting too.
+        // The first is where the shoot's button is while shooting, so the next two are at the same place in both.
+        ToolbarItem(placement: .navigation) {
+            Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left") { showsSidebar.toggle() }
+                .help("\(showsSidebar ? "Hide" : "Show") the list of shoots (⌃⌘S)")
+        }
         ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
         ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $library.order) {
-                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        ToolbarItem(placement: .primaryAction) {
+            // As wide as the chosen order. A picker would be as wide as the longest one, with a gap before its arrows.
+            Menu {
+                Picker("Sort", selection: $library.order) {
+                    ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(library.order.rawValue)
+                    Image(systemName: "chevron.up.chevron.down").font(Theme.text(8.5, .semibold))
+                }
+                .toolbarWords()
             }
-            .pickerStyle(.menu)
-            .help("Order of the photos in each shoot")
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Sort").accessibilityValue(library.order.rawValue)
+            .help("Order of the photos in the library")
+        }
+        // Or it would share its glass with the next button.
+        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+        ToolbarItemGroup(placement: .primaryAction) {
             Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.help("What the camera wrote (I)")
-            Button(chosen > 1 ? "Cull \(chosen)" : "Cull") { library.cull() }
+            Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.count == 0)
                 .help("Judge these photos one by one (Return)")
@@ -243,7 +271,7 @@ private struct LibrarySidebar: View {
                         Label {
                             VStack(alignment: .leading, spacing: 1) {
                                 name(shoot.title, .shoot(shoot.folder)).lineLimit(1)
-                                if let day = shoot.day { Text(Self.day(day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
+                                if let day = shoot.day { Text(LibraryModel.title(ofDay: day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
                             }
                         } icon: {
                             Image(systemName: "folder")
@@ -285,13 +313,6 @@ private struct LibrarySidebar: View {
     private var years: [(year: String, shoots: [ShootFolder])] {
         Dictionary(grouping: library.shoots, by: \.year).sorted { ($0.key.first?.isNumber == true ? 1 : 0, $0.key) > ($1.key.first?.isNumber == true ? 1 : 0, $1.key) }
             .map { ($0.key, $0.value) }
-    }
-
-    /// "24 December" in the Mac's own way of writing.
-    private static func day(_ day: String) -> String {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return day }
-        return date.formatted(.dateTime.day().month(.wide))
     }
 }
 
@@ -440,13 +461,13 @@ private struct PhotoGrid: View, Equatable {
     let marks: MarkBook
     let settings: ScreenSettings
     let input: InputMonitor
-    let shelves: [LibraryModel.Shelf]
+    let days: [LibraryModel.Day]
     let version: Int
     let size: Double
     /// Only told, for the arrow keys. A change of it alone would not draw the grid anew.
     @Binding var columns: Int
 
-    static let header: CGFloat = 36
+    static let header: CGFloat = 36, dayHeader: CGFloat = 48, spacing: CGFloat = 8
 
     nonisolated static func == (a: PhotoGrid, b: PhotoGrid) -> Bool { a.version == b.version && a.size == b.size }
 
@@ -456,16 +477,12 @@ private struct PhotoGrid: View, Equatable {
         let count = max(1, Int((width - 24 + 8) / (size + 8)))
         ScrollViewReader { scroller in
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: count), spacing: 8, pinnedViews: .sectionHeaders) {
-                    ForEach(shelves) { shelf in
-                        Section {
-                            ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
-                                let group = shelf.groups.group(of: index) ?? index..<index + 1
-                                GridCell(library: library, marks: marks, settings: settings, inSight: inSight, item: item,
-                                         groupCount: index == group.lowerBound ? group.count : 1) { hasFocus = true }
-                            }
-                        } header: {
-                            header(shelf)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: count), spacing: Self.spacing, pinnedViews: .sectionHeaders) {
+                    ForEach(days) { day in
+                        // A section without photos, so that the day goes away and only the name of the shoot stays at the top.
+                        if !day.id.isEmpty { Section {} header: { header(day) } }
+                        ForEach(day.shelves) { shelf in
+                            photos(of: shelf, isFirst: !day.id.isEmpty && shelf.id == day.shelves.first?.id)
                         }
                     }
                 }
@@ -515,6 +532,32 @@ private struct PhotoGrid: View, Equatable {
         var last = 0
     }
 
+    /// - Parameter isFirst: whether the day stands above it.
+    private func photos(of shelf: LibraryModel.Shelf, isFirst: Bool) -> some View {
+        Section {
+            ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
+                let group = shelf.groups.group(of: index) ?? index..<index + 1
+                GridCell(library: library, marks: marks, settings: settings, inSight: inSight, item: item,
+                         groupCount: index == group.lowerBound ? group.count : 1,
+                         roomAbove: Self.header + (isFirst && index == 0 ? Self.dayHeader + 2 * Self.spacing : 0)) { hasFocus = true }
+            }
+        } header: {
+            header(shelf)
+        }
+    }
+
+    private func header(_ day: LibraryModel.Day) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(LibraryModel.title(ofDay: day.id, isLong: true)).font(.title2.weight(.semibold))
+            Spacer()
+            if day.shelves.count > 1 { Text("\(day.count.formatted()) photos").font(.subheadline).foregroundStyle(.secondary) }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 7)
+        .frame(height: Self.dayHeader, alignment: .bottom)
+        .accessibilityAddTraits(.isHeader)
+    }
+
     private func header(_ shelf: LibraryModel.Shelf) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(shelf.title).font(.headline)
@@ -540,6 +583,8 @@ private struct GridCell: View {
     let inSight: PhotoGrid.InSight
     let item: CullItem
     let groupCount: Int
+    /// For the headings above it.
+    let roomAbove: CGFloat
     /// A click also takes the focus from the list of shoots, or Select All would go there.
     let takeFocus: () -> Void
 
@@ -607,7 +652,7 @@ private struct GridCell: View {
         .accessibilityAddTraits(isSelected ? [.isImage, .isSelected] : .isImage)
         .accessibilityAction { library.click(item.id, []) }
         .accessibilityAction(named: "Open") { library.cull(from: item.id) }
-        .background { Color.clear.id(Whole(id: item.id)).padding(.top, -PhotoGrid.header) }
+        .background { Color.clear.id(Whole(id: item.id)).padding(.top, -roomAbove) }
         .modifier(Follow(photo: item.id, choice: library.choice, marks: self.marks, inSight: inSight, update: update))
         .id(item.id)
     }
