@@ -29,7 +29,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width) }
+            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width).besidePhoto() }
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
@@ -78,7 +78,7 @@ struct CullView: View {
             Button(action: send) {
                 Text(desk.tally.picked == 0 ? "Send Picks" : desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks").toolbarWords()
             }
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .disabled(desk.tally.picked == 0 || !model.lightroom.isInstalled)
                 .help("Add the picked photos to Lightroom Classic, where they are, with their marks")
         }

@@ -131,6 +131,7 @@ struct ExposureDial: View {
         }
         .background(isActive ? Theme.raised : Theme.panel)
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .edged()
         .contentShape(Rectangle())
         .overlay {
             GeometryReader { area in
@@ -208,7 +209,7 @@ struct ExposureDial: View {
                         .fixedSize()
                         .padding(.horizontal, 7)
                         .frame(height: 18)
-                        .background(isAutomatic ? Theme.accent : .clear, in: Capsule())
+                        .background(isAutomatic ? Theme.mark : .clear, in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.line, lineWidth: isAutomatic ? 0 : 1))
                         // Larger than it looks, for a finger.
                         .contentShape(Rectangle().inset(by: -12))
@@ -316,6 +317,8 @@ private struct DialRing: View, Animatable {
     let isLive: Bool
     let isActive: Bool
 
+    @Environment(\.looked) private var looked
+
     var animatableData: Double {
         get { position }
         set { position = newValue }
@@ -334,9 +337,9 @@ private struct DialRing: View, Animatable {
             let step = pitch / radius, reach = asin(min(1, size.width / 2 / radius)) + 0.05
 
             if shape.hasMetal {
-                // Bright metal beside a photo would draw the eye, so only the dial in use is lit.
+                // Bright metal beside a photo would draw the eye, so only the dial in use is lit. On a light panel there is nothing to outshine.
                 var metal = context
-                metal.opacity = isActive ? 0.55 : 0.28
+                metal.opacity = (isActive ? 0.55 : 0.28) + (looked.isDark ? 0 : 0.25)
                 grip(metal, size, radius: radius + 12, turn: position * step, reach: reach) { line($0, from: $1, to: $2) }
             }
 
@@ -350,10 +353,10 @@ private struct DialRing: View, Animatable {
                 // Marks fade as they turn away.
                 let fade = 1 - pow(abs(angle) / reach, 3)
                 context.stroke(line(angle, from: radius, to: radius - (mark.isLong ? 17 : 10)),
-                               with: .color((mark.isLong ? Theme.ink : Theme.line).opacity(fade)), lineWidth: mark.isLong ? 3 : 1.75)
+                               with: .color(looked[mark.isLong ? .ink : .line].opacity(fade)), lineWidth: mark.isLong ? 3 : 1.75)
                 // The chosen value is already there in large.
                 guard shape.hasNumbers, !mark.label.isEmpty, abs(Double(index) - position) > 0.6 else { continue }
-                let label = context.resolve(Text(mark.label).font(Theme.display(16)).foregroundColor(Theme.soft))
+                let label = context.resolve(Text(mark.label).font(Theme.display(16)).foregroundColor(looked[.soft]))
                 let center = place(radius - 28, angle), space = label.measure(in: size)
                 let box = CGRect(x: center.x - space.width / 2, y: center.y - space.height / 2, width: space.width, height: space.height)
                 // Half a word at the edge, or one against the large value, is worse than none.
@@ -361,13 +364,14 @@ private struct DialRing: View, Animatable {
                 var turned = context
                 turned.translateBy(x: center.x, y: center.y)
                 turned.rotate(by: .radians(angle))
-                turned.opacity = fade
+                // Fainter than this, the next value could not be read.
+                turned.opacity = max(fade, 0.75)
                 turned.draw(label, at: .zero)
             }
 
             let dot = CGRect(x: middle.x - 5, y: 4, width: 10, height: 10)
-            context.fill(Path(ellipseIn: dot), with: .color(isLive ? Theme.accent : Theme.line))
-            context.stroke(Path(ellipseIn: dot.insetBy(dx: -1.5, dy: -1.5)), with: .color(Theme.ink.opacity(isLive ? 1 : 0.4)), lineWidth: 1.5)
+            context.fill(Path(ellipseIn: dot), with: .color(looked[isLive ? .accent : .line]))
+            context.stroke(Path(ellipseIn: dot.insetBy(dx: -1.5, dy: -1.5)), with: .color(looked[.ink].opacity(isLive ? 1 : 0.4)), lineWidth: 1.5)
         }
         .accessibilityHidden(true)
     }

@@ -122,6 +122,8 @@ struct AppMenus: Commands {
         CropPicker(settings: settings)
         item(.clientDisplay, client.isDisplaying ? "Hide Client Display" : "Show Client Display", "rectangle.on.rectangle")
         item(.shareWithClient, "Share with the Client…", "person.2")
+        Menu("Appearance", systemImage: "circle.lefthalf.filled") { LookItems(looks: settings.looks) }
+        Menu("Around the Picture", systemImage: "photo.artframe") { SurroundItems(looks: settings.looks, place: library.isOpen || desk.current != nil ? .photo : .shooting, hasTitle: false) }
         item(.nightMode, "Night Mode", "moon", isOn: night.isOn)
         if importer.isOpen {
             item(.inspector, importer.showsInspector ? "Hide Import Inspector" : "Show Import Inspector", "sidebar.right")

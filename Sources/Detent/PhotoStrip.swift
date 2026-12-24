@@ -171,10 +171,10 @@ struct StripThumb: View {
         .overlay(alignment: .topTrailing) {
             if look.isBest {
                 Text("Best").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 7).frame(height: 20)
-                    .background(.regularMaterial, in: Capsule()).padding(5)
+                    .captionGround(in: Capsule()).padding(5)
             } else if let remark = look.remarks.first {
                 Image(systemName: remark.symbol).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 6).frame(height: 20)
-                    .background(.regularMaterial, in: Capsule()).padding(5)
+                    .captionGround(in: Capsule()).padding(5)
                     .help(look.remarks.map(\.rawValue).joined(separator: ", "))
             }
         }

@@ -39,6 +39,7 @@ struct OnSetLine: View {
         .padding(.horizontal, 14)
         .frame(height: Self.height)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+        .edged(10)
     }
 
     // MARK: Notes

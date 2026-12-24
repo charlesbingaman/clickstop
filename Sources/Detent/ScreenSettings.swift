@@ -189,6 +189,7 @@ final class ScreenSettings: ObservableObject {
     /// Where the histogram is over the live view, because scrolling there is for it.
     let scopePlace = PlaceFinder.Place()
     let night = NightMode()
+    let looks = LookBook()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()
     /// How large the live view is drawn, for angles.

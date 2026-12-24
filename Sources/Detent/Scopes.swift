@@ -134,7 +134,7 @@ struct LiveScopePanel: View {
                 small
             }
         }
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .captionGround(in: RoundedRectangle(cornerRadius: 14))
         .background(PlaceFinder(place: settings.scopePlace))
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .offset(travel)
@@ -500,7 +500,7 @@ private struct PointRows: View {
             Text(point.letter).fontWeight(.semibold)
             RoundedRectangle(cornerRadius: Theme.notch)
                 .fill(patch.map { Color(.sRGB, red: $0.red / 255, green: $0.green / 255, blue: $0.blue / 255) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(.white.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 18, height: 18)
             Text(patch.map { "\(Int(($0.level / 2.55).rounded()))%" } ?? "–")
             Text(patch.map { Light.text($0.stops) } ?? "–")
@@ -525,7 +525,7 @@ private struct ColorLine: View {
         let reading = pointed.reading
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: Theme.control).fill(reading.map { Color(cgColor: $0.color) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.white.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 30, height: 30)
             column(reading?.spaceName ?? "RGB", reading.map { [$0.patch.red, $0.patch.green, $0.patch.blue] })
             column("HSB", reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] })
@@ -558,7 +558,7 @@ private struct PointedSwatch: View {
         let patch = pointed.reading?.patch
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: Theme.notch).fill(pointed.reading.map { Color(cgColor: $0.color) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(.white.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 18, height: 18)
             Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "Color").font(Theme.text(12)).monospacedDigit()
                 .foregroundStyle(patch == nil ? Theme.soft : Theme.ink).lineLimit(1).minimumScaleFactor(0.75)

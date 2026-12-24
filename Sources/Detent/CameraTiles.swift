@@ -122,6 +122,7 @@ struct CameraTiles: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: Self.height)
             .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+            .edged(10)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -159,6 +160,7 @@ struct CameraTiles: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
             .background(open == setting ? Theme.raised : Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+            .edged(10)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -273,7 +275,7 @@ struct ChoiceButton: View {
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: symbol == nil ? 44 : 62)
             .foregroundStyle(isChosen ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.primary))
-            .background(isChosen ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 8))
+            .background(isChosen ? AnyShapeStyle(Theme.mark) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

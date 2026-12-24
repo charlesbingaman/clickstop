@@ -81,6 +81,7 @@ struct ShutterPanel: View {
                 .foregroundStyle(settings.isChoosingControls ? Theme.ink : Theme.soft)
                 .frame(width: size, height: size)
                 .background(settings.isChoosingControls ? Theme.raised : Theme.panel, in: Circle())
+                .edged(size / 2)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

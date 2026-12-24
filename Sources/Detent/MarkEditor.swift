@@ -78,7 +78,7 @@ struct MarkEditor: View {
         .navigationTitle("Marking Buttons")
         .navigationSubtitle(set.wrappedValue.name)
         .toolbar { toolbar }
-        .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
+        .inspector(isPresented: $showsInspector) { inspector.matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
         .onAppear {
             (before, latest) = (sets, sets)
             listen()
@@ -156,7 +156,7 @@ struct MarkEditor: View {
                 Button("Reset to the First Two") { change("Reset Marking Buttons") { $0 = MarkSet.standard }; settings.editedMarkSet = 0 }
             }
             Button(showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { showsInspector.toggle() }.help("What the chosen zone does")
-            Button(action: close) { Text("Done").toolbarWords() }.buttonStyle(.borderedProminent).help("Back to the photos (Esc)")
+            Button(action: close) { Text("Done").toolbarWords() }.prominentInToolbar().help("Back to the photos (Esc)")
         }
     }
 

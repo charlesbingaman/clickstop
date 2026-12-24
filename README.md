@@ -255,6 +255,19 @@ panel opens a page for phones and tablets, with hearts and notes that arrive in 
 it on. The page is reached only with the link, which has a new random code each time. It uses plain HTTP, so use
 it on a network you trust. Nothing is uploaded, and the page cannot change or delete a photo.
 
+## Appearance
+
+Settings > Appearance changes the colors of live shooting, of the large photo and of the library, together or each on
+its own.
+
+- **Auto, Light, Dark or Black.** Black turns the pixels of an OLED display off. In Auto, the dark half can be black too.
+- **Background**: Graphite, Neutral, Midnight, Forest, Umber, Plum, or your own color. All panels, borders and text
+  follow it, and text keeps at least the contrast that the web guidelines ask for, whatever is chosen.
+- **Around the picture**: the same color as the toolbar, or white, gray, black, or your own. A right click beside the
+  picture changes it too. Middle gray is one click away, for judging exposure and color.
+- **Contrast**, **color** and **Liquid Glass** each have a control. The Mac's own Increase Contrast and Reduce
+  Transparency count more than what is chosen here.
+
 ## Keys
 
 These are the keys that the app comes with. Settings > Shortcuts finds them by name or by key and changes them:
@@ -447,6 +460,7 @@ Drag the bars between panels to resize them, and double-click a bar to reset it.
 - `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
 - `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
+- `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
 - `Sources/Detent`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,

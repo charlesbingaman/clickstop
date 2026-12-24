@@ -40,6 +40,7 @@ struct ImportView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .inspector(isPresented: Binding { importer.showsInspector && !cull.isOpen } set: { if !cull.isOpen { importer.showsInspector = $0 } }) {
                 ImportPlan(importer: importer, lightroom: importer.lightroom, pauseFrame: $pauseFrame)
+                    .matchedPane(Theme.panel)
                     .inspectorColumnWidth(min: 320, ideal: 360, max: 460)
             }
             .navigationTitle(!cull.isOpen ? "Import" : isCopying || importer.shoots.allSatisfy { importer.advice[$0.id] == .copied } ? "Cull Photos" : "Cull Before Importing")
@@ -94,7 +95,7 @@ struct ImportView: View {
                 .disabled(isCopying || cull.desk.tally.picked == 0)
                 .help("Leave out every photo that is not picked, and go back to name the shoots")
             Button(action: stopCulling) { Text("Done").toolbarWords() }
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .help("Back to the shoots. Rejected photos are left out (Esc)")
         }
     }
@@ -357,6 +358,7 @@ struct ImportView: View {
         .controlSize(.large)
         .padding(12)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .edged()
         .overlay {
             if active == shoot.id { RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(Theme.line, lineWidth: 1) }
         }
@@ -758,7 +760,7 @@ private struct StartButton: View {
 
     var body: some View {
         Button(action: importer.startOrAsk) { Text(label).toolbarWords() }
-            .buttonStyle(.borderedProminent)
+            .prominentInToolbar()
             // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
             .keyboardShortcut(isNaming ? nil : .defaultAction)
             .disabled(!importer.canStart)
@@ -781,6 +783,8 @@ private struct DayLine: View {
     let isChosen: (CardShoot) -> Bool
     let choose: (UInt32) -> Void
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         let midnight = CameraClock.calendar.startOfDay(for: shoots[0].start)
         // A shoot that runs past midnight makes the line longer.
@@ -789,7 +793,7 @@ private struct DayLine: View {
             GeometryReader { space in
                 Canvas { context, size in
                     let width = size.width / (hours * 6)
-                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(Theme.raised))
+                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(looked[.raised]))
                     let counts = shoots.map { shoot in
                         Dictionary(grouping: shoot.shots) { Int($0.taken.timeIntervalSince(midnight) / 600) }.mapValues(\.count)
                     }
@@ -799,7 +803,7 @@ private struct DayLine: View {
                             // The root keeps a single photo visible next to a long burst.
                             let height = max(4, size.height * (Double(count) / Double(highest)).squareRoot())
                             context.fill(Path(CGRect(x: Double(slot) * width, y: size.height - height, width: max(width - 1, 2), height: height)),
-                                         with: .color(isChosen(shoot) ? Theme.accent : Theme.line))
+                                         with: .color(looked[isChosen(shoot) ? .mark : .line]))
                         }
                     }
                 }
