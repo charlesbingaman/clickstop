@@ -296,18 +296,20 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         let element = notes("xmlns:xmp='http://ns.adobe.com/xap/1.0/'><xmp:Rating>4</xmp:Rating>")
         let cr3 = box("ftyp", Data("crx ".utf8)) + box("moov", Data(count: 50_000)) + box("uuid", PhotoHeader.notesID + element) + box("mdat", Data(count: 900))
         let start = Data("http://ns.adobe.com/xap/1.0/\0".utf8), attribute = notes("xmp:Rating=\"2\"/>")
-        func jpeg(_ notes: Data) -> Data {
-            Data([0xFF, 0xD8, 0xFF, 0xE1]) + big(302, 2) + Data("Exif\0\0".utf8) + Data(count: 294)
+        func jpeg(_ notes: Data, after room: Int = 294) -> Data {
+            Data([0xFF, 0xD8, 0xFF, 0xE1]) + big(room + 8, 2) + Data("Exif\0\0".utf8) + Data(count: room)
                 + Data([0xFF, 0xE1]) + big(start.count + notes.count + 2, 2) + start + notes + Data([0xFF, 0xDA, 0, 2, 1, 2, 3])
         }
         // One entry, whose value is a text further back.
         let cr2 = Data("II".utf8) + Data([42, 0, 8, 0, 0, 0, 1, 0, 0xBC, 2, 1, 0, 0, 0x20, 0, 0, 0x40, 0, 0, 0, 0, 0, 0, 0]) + Data(count: 38) + element
-        let files = ["A.CR3": cr3, "B.JPG": jpeg(attribute), "C.CR2": cr2, "D.JPG": jpeg(notes("xmp:Rating=\"0\"/>")), "E.JPG": Data([0xFF, 0xD8, 1])]
+        let files = ["A.CR3": cr3, "B.JPG": jpeg(attribute), "C.CR2": cr2, "D.JPG": jpeg(notes("xmp:Rating=\"0\"/>")), "E.JPG": Data([0xFF, 0xD8, 1]),
+                     // The notes begin far back, across the end of the first part that is read, or just at it.
+                     "F.JPG": jpeg(attribute, after: 40_000), "G.JPG": jpeg(attribute, after: 8100), "H.JPG": jpeg(attribute, after: 8180)]
         for (name, data) in files { try data.write(to: root.appendingPathComponent(name)) }
         let card = CardFolder(root: root)
         var stars: [String: Int] = [:]
         for photo in try await card.contents().photos { stars[photo.name] = try await card.stars(of: photo) }
-        #expect(stars == ["A.CR3": 4, "B.JPG": 2, "C.CR2": 4, "D.JPG": 0, "E.JPG": 0])
+        #expect(stars == ["A.CR3": 4, "B.JPG": 2, "C.CR2": 4, "D.JPG": 0, "E.JPG": 0, "F.JPG": 2, "G.JPG": 2, "H.JPG": 2])
     }
 
     /// The Mac's own programs write the high byte first, and Canon the low one.

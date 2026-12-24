@@ -593,21 +593,29 @@ private struct ImportPlan: View {
 
     /// Photos can be rated on the back of the camera while there is time.
     @ViewBuilder private var stars: some View {
-        let rated = importer.rated
-        if importer.starsToFind > 0, importer.source?.photos.isFast == false {
-            Section { ProgressView { Text("Looking for stars, \(count(importer.starsToFind, "photo")) to go").monospacedDigit() } }
-        } else if !rated.isEmpty {
+        let rated = importer.rated, isLooking = importer.starsToFind > 0
+        // Over a cable they are looked for only when asked. From a card it is a matter of moments.
+        let isAsked = importer.source?.photos.isFast == false
+        if !rated.isEmpty || isAsked && (isLooking || importer.canFindStars || importer.hasNoStars) {
             Section {
-                LabeledContent {
-                    Button("Keep Only These", action: importer.keepOnlyRated).help("Leave out every photo without stars")
-                } label: {
-                    Label("\(contents(rated)) with stars", systemImage: "star").monospacedDigit()
+                if !rated.isEmpty {
+                    LabeledContent {
+                        // Until all are found, it would leave out photos that have stars.
+                        Button("Keep Only These", action: importer.keepOnlyRated).help("Leave out every photo without stars").disabled(isLooking)
+                    } label: {
+                        Label("\(contents(rated)) with stars", systemImage: "star").monospacedDigit()
+                    }
                 }
-            }
-        } else if importer.canFindStars, importer.source?.photos.isFast == false {
-            Section {
-                Button("Find Photos Rated on the Camera", systemImage: "star", action: importer.findStars)
-                    .help("Looks into each photo for the stars you gave it on the camera")
+                if isAsked, isLooking {
+                    ProgressView(value: Double(importer.starsInAll - importer.starsToFind), total: Double(importer.starsInAll)) {
+                        Text("Looking for stars, \(count(importer.starsToFind, "photo")) to go").monospacedDigit()
+                    }
+                } else if isAsked, importer.canFindStars {
+                    Button("Find Photos Rated on the Camera", systemImage: "star", action: importer.findStars)
+                        .help("Looks into each photo for the stars you gave it on the camera")
+                } else if isAsked, importer.hasNoStars {
+                    Label("No photos with stars", systemImage: "star").foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -811,6 +819,8 @@ private struct ShotPicture: View, Equatable {
                 if stars > 0 { HStack(spacing: 2) { Text(stars.formatted()); Image(systemName: "star.fill") } }
             }
             .font(.system(size: 10))
+            // The same height for all, whatever they show.
+            .frame(height: 12)
             .padding(4)
             .background { if shot.isMovie || isOnMac || stars > 0 { Capsule().fill(.regularMaterial) } }
             .padding(4)
