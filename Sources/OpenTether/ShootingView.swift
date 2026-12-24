@@ -10,7 +10,8 @@ struct ShootingView: View {
     let input: InputMonitor
 
     @ViewState private var active = CanonProperty.shutterSpeed
-    @ViewState private var isOverControls = false
+    /// Where each dial is, so that scrolling changes the one under the pointer.
+    @ViewState private var dialFrames: [CanonProperty: CGRect] = [:]
     @ViewState private var showsTools = false
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -38,10 +39,13 @@ struct ShootingView: View {
 
     private var header: some View {
         HStack(spacing: 22) {
-            Button("Show photos", action: model.showFolder)
-                .buttonStyle(.plain)
-                .font(.system(size: 15, weight: .semibold))
-                .frame(minHeight: 44)
+            Button(action: model.showFolder) {
+                Text("Show photos")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             Spacer()
             if let link = model.link, !link.isFast {
                 Label("Slow cable: \(link.name)", systemImage: "cable.connector")
@@ -124,11 +128,11 @@ struct ShootingView: View {
                 ExposureDial(model: model, property: property, isActive: active == property, textSize: textSize) {
                     active = property
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[property] = $0 }
             }
             shutter.frame(width: isRow ? 176 : nil, height: isRow ? nil : 164)
         }
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
-        .onHover { isOverControls = $0 }
     }
 
     private var shutter: some View {
@@ -158,13 +162,19 @@ struct ShootingView: View {
 
     private func listen() {
         model.tools = settings.choices.tools
-        input.wantsScroll = { isOverControls }
-        input.onScroll = { steps in
-            model.step(active, by: steps)
+        input.wantsScroll = { dial(at: $0) != nil }
+        input.onScroll = { steps, place in
+            guard let property = dial(at: place) else { return false }
+            active = property
+            model.step(property, by: steps)
             return true
         }
         input.onKey = press
         input.start()
+    }
+
+    private func dial(at place: CGPoint) -> CanonProperty? {
+        dials.first { dialFrames[$0]?.contains(place) == true }
     }
 
     private func press(_ event: NSEvent) -> Bool {

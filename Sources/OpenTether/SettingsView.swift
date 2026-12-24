@@ -12,7 +12,8 @@ struct SettingsView: View {
                 LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {
                     ForEach(PanelLayout.allCases, id: \.self, content: layoutButton)
                 }
-                Button("Reset panel sizes") { settings.choices.sizes = PanelSizes() }.frame(minHeight: 44)
+                Button("Reset panel sizes") { settings.choices.sizes = PanelSizes() }
+                    .buttonStyle(WideButton())
             }
             Section("Shutter count") {
                 switch model.state.shutterCount {
@@ -29,7 +30,7 @@ struct SettingsView: View {
                     LabeledContent("All photos, at your last shot", value: total.formatted())
                 }
                 if model.canRequestShutterCount {
-                    Button("Read shutter count", action: model.readShutterCount).frame(minHeight: 44)
+                    Button("Read shutter count", action: model.readShutterCount).buttonStyle(WideButton())
                 }
             }
             .monospacedDigit()
@@ -63,6 +64,17 @@ struct SettingsView: View {
     /// The camera rounds up to the next thousand, so the true number lies in a range.
     private func range(_ upper: UInt32) -> String {
         upper < 1000 ? upper.formatted() : "\((upper - 999).formatted()) to \(upper.formatted())"
+    }
+}
+
+/// Tall enough for a finger.
+private struct WideButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(configuration.isPressed ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
     }
 }
 

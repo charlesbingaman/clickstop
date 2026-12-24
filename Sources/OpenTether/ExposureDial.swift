@@ -47,10 +47,19 @@ struct ExposureDial: View {
                 KeyCap(key: property.key)
             }
             Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                ForEach(-2...2, id: \.self) { value(at: $0) }
+            GeometryReader { area in
+                // Two values on each side, or one where two would be too small to read.
+                let reach = area.size.width < 280 ? 1 : 2
+                // The chosen value gets the room of about two others.
+                let share = area.size.width / (CGFloat(reach) * 2 + 1.9)
+                HStack(spacing: 0) {
+                    ForEach(Array(-reach...reach), id: \.self) { offset in
+                        value(at: offset).frame(width: offset == 0 ? share * 1.9 : share)
+                    }
+                }
+                .offset(x: shift)
             }
-            .offset(x: shift)
+            .frame(height: 52)
             Spacer(minLength: 0)
             Scale().frame(height: 16).padding(.horizontal, 12)
         }
@@ -84,14 +93,12 @@ struct ExposureDial: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .padding(.horizontal, 3)
                 .foregroundStyle(offset == 0 ? Theme.ink : abs(offset) == 1 ? Theme.soft : Theme.faint)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // The chosen value gets the room of about two others.
-        .frame(maxWidth: .infinity)
-        .layoutPriority(offset == 0 ? 1 : 0)
     }
 
     private func text(_ value: UInt32?, isEmptyWhenMissing: Bool = false) -> String {

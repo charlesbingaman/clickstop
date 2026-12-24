@@ -8,9 +8,9 @@ final class InputMonitor {
 
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
-    var onScroll: (_ steps: Int) -> Bool = { _ in false }
-    /// Whether the pointer is over something that scrolling changes.
-    var wantsScroll: () -> Bool = { false }
+    var onScroll: (_ steps: Int, _ place: CGPoint) -> Bool = { _, _ in false }
+    /// Whether scrolling changes something at this place, measured from the window's top left.
+    var wantsScroll: (_ place: CGPoint) -> Bool = { _ in false }
 
     private var monitor: Any?
     private var travel: CGFloat = 0
@@ -34,7 +34,9 @@ final class InputMonitor {
                   !(event.window?.firstResponder is NSText) else { return false }
             return onKey(event)
         }
-        guard wantsScroll() else {
+        let height = event.window?.contentView?.bounds.height ?? 0
+        let place = CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)
+        guard wantsScroll(place) else {
             travel = 0
             return false
         }
@@ -46,9 +48,9 @@ final class InputMonitor {
             travel += delta
             let steps = (travel / 24).rounded(.towardZero)
             travel -= steps * 24
-            return steps == 0 || onScroll(Int(steps))
+            return steps == 0 || onScroll(Int(steps), place)
         }
         // One notch of a mouse wheel is one step, however fast it turns.
-        return delta == 0 || onScroll(delta > 0 ? 1 : -1)
+        return delta == 0 || onScroll(delta > 0 ? 1 : -1, place)
     }
 }
