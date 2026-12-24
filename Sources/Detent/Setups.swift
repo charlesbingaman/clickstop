@@ -11,7 +11,13 @@ struct Setup: Codable, Equatable, Identifiable {
         case series = "Series", files = "File names and photo info"
 
         /// The names above are in saved setups.
-        var title: String { self == .files ? "Files and photo info" : rawValue }
+        var title: String {
+            switch self {
+            case .files: return "Files and photo info"
+            case .overlays: return "Grid lines and assistants"
+            default: return rawValue
+            }
+        }
     }
 
     struct Files: Codable, Equatable {
@@ -168,7 +174,7 @@ struct SetupNaming: ViewModifier {
             }
             Button("Cancel", role: .cancel) { name = "" }
         } message: {
-            Text("Keeps the camera settings, overlays, layout, series and how files are kept. Choose what it brings back in Settings.")
+            Text("Keeps the camera settings, grid lines, layout, series and how files are kept. Choose what it brings back in Settings.")
         }
     }
 }

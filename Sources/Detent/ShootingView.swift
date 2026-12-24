@@ -76,6 +76,9 @@ struct ShootingView: View {
         return dials
     }
 
+    /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
+    private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
+
     var body: some View {
         ZStack {
             if importer.isOpen {
@@ -128,7 +131,7 @@ struct ShootingView: View {
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
     }
 
-    /// Overlays belong to the live view. The library and the marking editor bring inspectors of their own.
+    /// Grid lines belong to the live view. The library and the marking editor bring inspectors of their own.
     private var showsInspector: Binding<Bool> {
         let isHere = !importer.isOpen && !library.isOpen && settings.editedMarkSet == nil
         return Binding(get: { settings.showsInspector && isHere }, set: { if isHere { settings.showsInspector = $0 } })
@@ -148,7 +151,7 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "setups", placement: .primaryAction) {
             Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
-                .help("Bring back saved camera settings, overlays, layout and how files are kept")
+                .help("Bring back saved camera settings, grid lines, layout and how files are kept")
         }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
@@ -279,18 +282,26 @@ struct ShootingView: View {
         return GeometryReader { area in
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
-                ForEach(dials, id: \.self) { setting in
-                    ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
-                        active = setting
+                if showsPhotoColumn {
+                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ForEach(dials, id: \.self) { setting in
+                        ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
+                            active = setting
+                        }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
                     }
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
+                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)) }
                 }
-                if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)) }
                 ShutterButton(model: model, series: series).frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
         }
         .background(PlaceFinder(place: controlsPlace))
+        .onChange(of: showsPhotoColumn) { _, shows in
+            // What was open on a dial or a button would take the keys without being seen.
+            if shows { (typing, openTile) = (nil, nil) }
+        }
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
     }
 
@@ -305,7 +316,7 @@ struct ShootingView: View {
             : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.contains(.quality)).shown
     }
 
-    private var shownTiles: ArraySlice<CameraSetting> { settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
+    private var shownTiles: ArraySlice<CameraSetting> { showsPhotoColumn ? [] : settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
 
     // MARK: Keys and scrolling
 
@@ -350,7 +361,7 @@ struct ShootingView: View {
     }
 
     private func dial(at place: CGPoint) -> CameraSetting? {
-        shoots.isChoosing ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
+        shoots.isChoosing || showsPhotoColumn ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
     }
 
     private func turnsLine(at place: CGPoint) -> Bool {
@@ -417,7 +428,7 @@ struct ShootingView: View {
             if event.modifierFlags.contains(.option) { model.resetExposure() } else { model.reset(active) }
             return true
         case 36, 76: // return, enter
-            guard dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
+            guard !showsPhotoColumn, dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
             typing = active
             return true
         case 43, 47: // comma, period

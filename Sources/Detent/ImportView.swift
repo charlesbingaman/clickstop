@@ -78,6 +78,8 @@ struct ImportView: View {
             if importer.source?.photos.isFast == true {
                 CloseUpsButton(settings: settings)
             }
+            HistogramButton(settings: settings)
+            GridLinesButton(settings: settings)
             AssistantsMenu(settings: settings, desk: cull.desk)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
