@@ -63,6 +63,10 @@ final class LightroomLink: ObservableObject {
         NSWorkspace.shared.openApplication(at: app, configuration: .init())
     }
 
+    /// The develop presets in Lightroom, as far as the plug-in has told.
+    func presets() -> [LightroomPreset] { inbox.presets }
+    func askForPresets() { if state == .ready { inbox.askForPresets() } }
+
     func send(_ photo: URL, to shoot: Shoot) throws {
         try inbox.add(photo: photo, to: shoot)
         refresh()

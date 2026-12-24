@@ -695,6 +695,7 @@ final class ImportModel: ObservableObject {
         var target = Shoot(name: typed.isEmpty ? suggestedName(of: shoot) : typed, day: shoot.day, root: options.root,
                            nameParts: options.nameParts, separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
         target.notes = options.notes
+        target.preset = options.sendsToLightroom ? options.preset : nil
         return target
     }
 
@@ -717,9 +718,7 @@ final class ImportModel: ObservableObject {
         if let known = room[root], -known.asked.timeIntervalSinceNow < 2 { return known.free }
         var folder = root
         while !isThere(folder), folder.path != "/" { folder.deleteLastPathComponent() }
-        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return nil }
-        // The first is zero on drives that the Mac does not tidy by itself.
-        let free = max(values.volumeAvailableCapacityForImportantUsage ?? 0, Int64(values.volumeAvailableCapacity ?? 0))
+        guard let free = DriveSpace.free(at: folder) else { return nil }
         room[root] = (free, Date())
         return free
     }
@@ -778,10 +777,14 @@ final class ImportModel: ObservableObject {
     }
 
     func start() {
-        safe = []
         // An import counts on the room there is now.
         room = [:]
-        guard let source, canStart else { return }
+        guard let source, canStart else {
+            // The drive can have filled up since the button was drawn. The side panel says so.
+            if isDiskTooFull { showsInspector = true }
+            return objectWillChange.send()
+        }
+        safe = []
         // The copies tell their stars themselves.
         stopFindingStars()
         let jobs = shoots.flatMap { shoot in
