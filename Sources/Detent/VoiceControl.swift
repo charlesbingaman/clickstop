@@ -90,9 +90,7 @@ final class VoiceControl: ObservableObject {
 
     init() {
         choices = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Choices.self, from: $0) } ?? Choices()
-        following = microphones.$all.combineLatest(microphones.$usual).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            MainActor.assumeIsolated { self?.follow() }
-        }
+        following = microphones.looked.sink { [weak self] in MainActor.assumeIsolated { self?.follow() } }
     }
 
     var isOn: Bool {
@@ -179,14 +177,12 @@ final class VoiceControl: ObservableObject {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.measure(loudness, length, kind, mine) } }
         }
         let source: any SoundSource = if let demo = DemoVoice.shared { try DemoSource(demo, format: speech.format, hear: pass) } else {
-            try MicrophoneSource(best, format: speech.format, fail: { [weak self] reason in
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.lose(reason, mine) } }
-            }, hear: pass)
+            try MicrophoneSource(best, format: speech.format, hear: pass)
         }
         self.source = source
         (microphone, trouble, kind, connected) = (best, nil, "", Self.now)
         ears = Hearing(at: connected, patience: best.isBluetooth == true ? 8 : 3)
-        source.start()
+        try source.start()
     }
 
     private func measure(_ loudness: Loudness, _ length: Double, _ kind: String, _ from: Int) {
@@ -208,12 +204,16 @@ final class VoiceControl: ObservableObject {
                 let isLate = Self.now - looked > 1.5
                 looked = Self.now
                 if isLate { continue }
+                if !didTryAgain, ears.isBroken(at: Self.now) {
+                    again()
+                    continue
+                }
                 let found = ears.trouble(at: Self.now)
                 if found == nil, Self.now - connected > 20 { didTryAgain = false }
                 if found == .nothing {
                     meter.show(0)
                     if !didTryAgain {
-                        lose("No sound came from it.", connection)
+                        again()
                         continue
                     }
                 }
@@ -230,7 +230,7 @@ final class VoiceControl: ObservableObject {
             if state == .listening { fail(VoiceFault.noMicrophone) }
             return
         }
-        guard best.id != microphone?.id else { return }
+        guard best.id != microphone?.id || source?.isThere == false else { return }
         let isGone = microphone.map { old in !microphones.all.contains { $0.id == old.id } } ?? false, old = microphone?.name ?? ""
         do {
             didTryAgain = false
@@ -240,10 +240,8 @@ final class VoiceControl: ObservableObject {
     }
 
     /// The sound stopped. Once, that may be a hiccup.
-    private func lose(_ reason: String, _ from: Int) {
-        guard from == connection, state == .listening else { return }
-        model?.log.add(.problem, "Voice control lost \(microphone?.name ?? "the microphone"): \(reason)")
-        guard !didTryAgain else { return }
+    private func again() {
+        model?.log.add(.problem, "Voice control: no sound from \(microphone?.name ?? "the microphone"), so it connects again")
         didTryAgain = true
         do { try connect() } catch { fail(error) }
     }

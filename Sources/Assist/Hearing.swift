@@ -90,6 +90,9 @@ public struct Hearing: Sendable {
 
     public mutating func understood() { talk = 0 }
 
+    /// Whether sound came and then stopped. That is worth a new connection, before anyone needs to hear about it.
+    public func isBroken(at time: Double) -> Bool { last.map { time - $0 > 1.2 } ?? false }
+
     public func trouble(at time: Double) -> Trouble? {
         if time - max(last ?? start, start + patience - 3) > 3 { return .nothing }
         // Some microphones send zeros while nobody speaks, but not from the start.
