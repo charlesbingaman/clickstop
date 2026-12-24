@@ -321,8 +321,13 @@ private struct PictureCrop: NSViewRepresentable {
     let picture: Picture
     let area: CGRect
 
+    /// A layer counts the part it shows from the bottom, unless its view counts from the top.
+    private final class FromTheTop: NSView {
+        override var isFlipped: Bool { true }
+    }
+
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+        let view = FromTheTop()
         view.wantsLayer = true
         view.layer?.contentsGravity = .resizeAspect
         return view

@@ -67,7 +67,7 @@ struct AppMenus: Commands {
             Button("Stop Importing", action: importer.stop)
                 .keyboardShortcut(".")
                 .disabled(importer.phase != .copying)
-            Button("Cull Imported Photos", action: importer.cull).disabled(!importer.canCull)
+            Button("Cull Imported Photos", action: importer.cullImported).disabled(!importer.canCull)
         }
         CommandGroup(after: .newItem) {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
@@ -108,7 +108,7 @@ struct AppMenus: Commands {
             Button("Smaller Photos", systemImage: "minus.magnifyingglass") { gridSize = max(gridSize - 40, LibraryView.sizes.lowerBound) }.keyboardShortcut("-")
         }
         .disabled(!library.isOpen || library.isCulling)
-        Toggle("Close-Ups", isOn: $settings.choices.cull.showsCloseUps).disabled(!library.isCulling)
+        Toggle("Close-Ups", isOn: $settings.choices.cull.showsCloseUps).disabled(!library.isCulling && !importer.cull.isOpen)
         Divider()
         Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -130,7 +130,12 @@ struct AppMenus: Commands {
         }
         .keyboardShortcut("d", modifiers: [.command, .shift])
         Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }
-        if library.isOpen {
+        if importer.isOpen {
+            Button(importer.showsInspector ? "Hide Import Inspector" : "Show Import Inspector", systemImage: "sidebar.right") {
+                importer.showsInspector.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
+        } else if library.isOpen {
             Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(library.isCulling)
@@ -338,9 +343,9 @@ struct ShortcutList: View {
                 row("Choose a shoot", "Up", "Down")
                 row("Select it for import", "Space")
                 row("Name it", "N")
-                row("Look at its photos, and back", "V")
-                row("Next or previous photo", "Left", "Right")
-                row("Leave the photo out, or take it in", "Space")
+                row("Look at its photos and judge them, and back", "V")
+                row("Next or previous photo, after a click on one", "Left", "Right")
+                row("Leave the selected photos out, or take them in", "Space")
                 row("Change the break between shoots", "Left", "Right")
                 row("Join or separate the day", "D")
                 row("Judge the imported photos, also while more are copied", "C")
