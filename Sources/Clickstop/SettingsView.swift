@@ -22,6 +22,17 @@ struct SettingsView: View {
                     }
                     LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
+                Section {
+                    Toggle("Rotate the live view with the camera", isOn: Binding(get: { settings.choices.rotatesWithCamera }, set: { settings.rotate(model, to: $0 ? nil : model.turn) }))
+                    Toggle(isOn: $settings.choices.movesPhotosAside) {
+                        Text("Give a vertical picture the whole height")
+                        Text("The photos move to the side opposite the controls.")
+                    }
+                } header: {
+                    Text("Vertical Shooting")
+                } footer: {
+                    Text("Rotating by hand wins until you turn the camera. Looking straight down or up, the picture stays as it was.").formFooter()
+                }
                 ControlSections(settings: settings, values: model.camera.values)
             }
             tab("Files", "folder") {
@@ -93,7 +104,7 @@ struct SettingsView: View {
     private func layoutButton(_ layout: PanelLayout) -> some View {
         let isOn = settings.choices.layout == layout
         return Button {
-            $settings.choices.layout.resettingSizes(of: settings).wrappedValue = layout
+            settings.choices.layout = layout
         } label: {
             HStack(spacing: 12) {
                 LayoutPicture(layout: layout).frame(width: 84, height: 54)
@@ -139,16 +150,18 @@ private struct LayoutPicture: View {
     var body: some View {
         let photos = RoundedRectangle(cornerRadius: Theme.notch).fill(.secondary)
         let controls = RoundedRectangle(cornerRadius: Theme.notch).fill(.tint)
-        let view = RoundedRectangle(cornerRadius: Theme.notch).fill(.tertiary)
-        switch layout {
-        case .photosLeft:
-            VStack(spacing: 4) { HStack(spacing: 4) { photos.frame(width: 12); view }; controls.frame(height: 16) }
-        case .photosRight:
-            VStack(spacing: 4) { HStack(spacing: 4) { view; photos.frame(width: 12) }; controls.frame(height: 16) }
-        case .controlsLeft:
-            HStack(spacing: 4) { controls.frame(width: 20); VStack(spacing: 4) { view; photos.frame(height: 12) } }
-        case .controlsRight:
-            HStack(spacing: 4) { VStack(spacing: 4) { view; photos.frame(height: 12) }; controls.frame(width: 20) }
+        let picture = HStack(spacing: 4) {
+            if layout.photos == .left { photos.frame(width: 12) }
+            VStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: Theme.notch).fill(.tertiary)
+                if layout.photos == .bottom { photos.frame(height: 12) }
+            }
+            if layout.photos == .right { photos.frame(width: 12) }
+        }
+        switch layout.controls {
+        case .left: HStack(spacing: 4) { controls.frame(width: 20); picture }
+        case .right: HStack(spacing: 4) { picture; controls.frame(width: 20) }
+        case .bottom: VStack(spacing: 4) { picture; controls.frame(height: 16) }
         }
     }
 }

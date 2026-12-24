@@ -191,8 +191,12 @@ struct ToolTray: View {
                     ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
                 }
                 CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly)
-                Picker("Rotated", selection: $settings.choices.turn) { ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag($0) } }
-                    .help("For a camera that is held upright or hangs over a table (left \(keys.shortcut(for: .rotateLeft)?.title ?? "in the View menu"), right \(keys.shortcut(for: .rotateRight)?.title ?? "in the View menu"))")
+                Picker("Rotated", selection: Binding(get: { model.followsCamera ? nil : model.turn }, set: { settings.rotate(model, to: $0) })) {
+                    Text("With the Camera").tag(LiveTurn?.none)
+                    Divider()
+                    ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag(LiveTurn?.some($0)) }
+                }
+                .help("Upright by itself when the camera is held vertically, or always the same (left \(keys.shortcut(for: .rotateLeft)?.title ?? "in the View menu"), right \(keys.shortcut(for: .rotateRight)?.title ?? "in the View menu"))")
                 HStack {
                     Button(settings.choices.lines.isEmpty ? "Place Your Own Lines" : "Edit Your Own Lines", systemImage: "line.diagonal",
                            action: settings.editLines)

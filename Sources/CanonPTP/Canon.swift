@@ -21,6 +21,8 @@ public enum CanonOperation {
     public static let reportDisplay: UInt16 = 0x913D
     public static let movieModeOn: UInt16 = 0x9133
     public static let movieModeOff: UInt16 = 0x9134
+    /// 1 asks for the roll and pitch of the camera with each live view picture, 0 ends it.
+    public static let reportLevel: UInt16 = 0x913E
     public static let getLiveView: UInt16 = 0x9153
     public static let focus: UInt16 = 0x9154
     public static let moveFocus: UInt16 = 0x9155
@@ -158,17 +160,29 @@ public enum LiveView {
     public static func frame(in data: Data, sensor: CGSize? = nil) -> LiveFrame? {
         let reader = ByteReader(data)
         var offset = 0
-        var jpeg: Data?, focus: [FocusFrame] = []
+        var jpeg: Data?, focus: [FocusFrame] = [], level: CameraLevel?
         while let length = reader.u32(offset), let type = reader.u32(offset + 4), length >= 8 {
             guard let body = reader.bytes(offset + 8, Int(length) - 8) else { break }
             switch type {
             case 1, 9, 11: jpeg = jpeg ?? Data(body)
             case 8: if let sensor { focus = frames(ByteReader(body), sensor) }
+            case levelPart: level = Self.level(Data(body))
             default: break
             }
             offset += Int(length)
         }
-        return jpeg.map { LiveFrame(jpeg: $0, focus: focus) }
+        return jpeg.map { LiveFrame(jpeg: $0, focus: focus, level: level) }
+    }
+
+    static let levelPart: UInt32 = 0x10
+
+    /// Whether it is measuring, how the camera thinks it is held, then its roll and pitch in hundredths of a degree from 0 to 360.
+    /// The second number differs between descriptions of Canon's protocol, so only the angles are used.
+    static func level(_ body: Data) -> CameraLevel? {
+        let reader = ByteReader(body)
+        guard reader.u32(0) == 2, let roll = reader.u32(8), let pitch = reader.u32(12), max(roll, pitch) <= 36_000 else { return nil }
+        func degrees(_ value: UInt32) -> Double { Double(value) / 100 - (value > 18_000 ? 360 : 0) }
+        return CameraLevel(roll: degrees(roll), pitch: degrees(pitch))
     }
 
     /// Everything in a live view reply apart from the picture. Most of it is not understood yet.

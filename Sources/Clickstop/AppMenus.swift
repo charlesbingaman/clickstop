@@ -107,7 +107,7 @@ struct AppMenus: Commands {
         item(.smallerPhotos, "Smaller Photos", "minus.magnifyingglass")
         item(.closeUps, "Close-Ups", isOn: settings.choices.cull.showsCloseUps)
         Divider()
-        Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
+        Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout) {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
@@ -116,6 +116,7 @@ struct AppMenus: Commands {
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }
         item(.rotateLeft, "Rotate Left", "rotate.left")
         item(.rotateRight, "Rotate Right", "rotate.right")
+        item(.autoRotate, "Rotate with the Camera", isOn: model.followsCamera)
         Menu("Histogram View", systemImage: "chart.bar.fill") { ScopeItems(settings: settings, isAll: true) }
         item(.nextScope, "Next Histogram View")
         Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: actions.shown.current != nil) }
@@ -316,13 +317,3 @@ private struct ToolItem: View {
     }
 }
 
-@MainActor
-extension Binding<PanelLayout> {
-    /// A strip's height makes no sense as a column's width, so sizes start afresh.
-    func resettingSizes(of settings: ScreenSettings) -> Binding<PanelLayout> {
-        Binding(get: { wrappedValue }, set: { new in
-            if wrappedValue.controlsBelow != new.controlsBelow { settings.choices.sizes = PanelSizes() }
-            wrappedValue = new
-        })
-    }
-}

@@ -1,4 +1,5 @@
 import Cameras
+import LiveTools
 import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
@@ -41,6 +42,8 @@ struct ShutterPanel: View {
     let row: ControlRow?
     /// How many of the chosen buttons have room.
     let fits: Int
+    /// Where the controls are.
+    let side: PanelLayout.Side
     /// While photo info is in the place of the dials, there is nothing to see of a change.
     let canCustomize: Bool
 
@@ -67,10 +70,10 @@ struct ShutterPanel: View {
     }
 
     private var edge: Edge {
-        switch settings.choices.layout {
-        case .controlsLeft: .trailing
-        case .controlsRight: .leading
-        default: .top
+        switch side {
+        case .left: .trailing
+        case .right: .leading
+        case .bottom: .top
         }
     }
 

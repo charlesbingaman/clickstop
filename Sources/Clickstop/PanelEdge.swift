@@ -7,13 +7,15 @@ import SwiftUI
 struct PanelEdge: View {
     @ObservedObject var settings: ScreenSettings
     let panel: PanelSizes.Panel
-    /// The side of the panel that this bar is on.
-    let edge: Edge
+    /// As the panels are now, which is not the chosen layout while the picture is upright.
+    let layout: PanelLayout
 
     @ViewState private var startSize: Double?
     @ViewState private var isHovered = false
 
-    private var isFlat: Bool { edge == .top || edge == .bottom }
+    /// The side of the window that the panel is on.
+    private var side: PanelLayout.Side { panel == .photos ? layout.photos : layout.controls }
+    private var isFlat: Bool { side == .bottom }
 
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.notch)
@@ -30,7 +32,6 @@ struct PanelEdge: View {
             .gesture(
                 DragGesture(minimumDistance: 2, coordinateSpace: .global)
                     .onChanged { move in
-                        let layout = settings.choices.layout
                         let start = startSize ?? settings.choices.sizes.size(panel, in: layout)
                         startSize = start
                         set(start + growth(move.translation))
@@ -43,15 +44,14 @@ struct PanelEdge: View {
     }
 
     private func growth(_ move: CGSize) -> Double {
-        switch edge {
-        case .top: return -move.height
-        case .bottom: return move.height
-        case .leading: return -move.width
-        case .trailing: return move.width
+        switch side {
+        case .left: move.width
+        case .right: -move.width
+        case .bottom: -move.height
         }
     }
 
     private func set(_ size: Double?) {
-        settings.choices.sizes.set(panel, to: size, in: settings.choices.layout)
+        settings.choices.sizes.set(panel, to: size, in: layout)
     }
 }

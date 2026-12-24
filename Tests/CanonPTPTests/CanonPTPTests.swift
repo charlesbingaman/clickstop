@@ -187,6 +187,50 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(try await session.liveFrame()?.jpeg.count == 7)
     }
 
+    @Test func liveViewSaysHowTheCameraIsHeld() async throws {
+        // As an R6 Mark III sent it: 28 degrees counterclockwise, looking down a little.
+        func body(_ words: [UInt32]) -> Data {
+            var data = Data()
+            for word in words { data.append(le: word) }
+            return data
+        }
+        #expect(LiveView.level(body([2, 0, 2800, 35900])) == CameraLevel(roll: 28, pitch: -1))
+        #expect(LiveView.level(body([2, 1, 27000, 0]))?.roll == -90 && LiveView.level(body([2, 4, 18000, 0]))?.roll == 180)
+        // Not measuring, nonsense, too short.
+        for bad: [UInt32] in [[0, 0, 0, 0], [1, 0, 9000, 0], [2, 0, 36001, 0], [2, 0, .max, 0], [2, 0, 9000]] { #expect(LiveView.level(body(bad)) == nil) }
+
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.startLiveView()
+        #expect(try await session.liveFrame()?.level == CameraLevel(roll: 0, pitch: 0))
+        for roll in [-10.0, -88, -90, 90] {
+            await camera.hold(roll: roll, pitch: 3)
+            #expect(try await session.liveFrame()?.level == CameraLevel(roll: roll, pitch: 3))
+        }
+        // The report has each clearly different way once.
+        #expect(await session.levels.seen.map { $0.numbers[2] } == [0, 27200, 9000])
+        #expect(await session.notes.contains { $0.hasPrefix("Level: ") && $0.contains("2 0 roll 272 pitch 3") })
+        await session.close()
+        #expect(await !camera.calls.contains { $0.operation == CanonOperation.reportLevel })
+    }
+
+    @Test func asksForTheLevelOnlyIfItDoesNotCome() async throws {
+        let camera = makeCamera()
+        await camera.setLevelWaits(true)
+        let session = try await openSession(camera)
+        try await session.startLiveView()
+        for _ in 0..<10 { #expect(try await session.liveFrame()?.level == nil) }
+        #expect(try await session.liveFrame()?.level != nil)
+        #expect(await session.levels.description.hasPrefix("asked for and taken, "))
+        await session.close()
+        #expect(await camera.calls.filter { $0.operation == CanonOperation.reportLevel }.map(\.parameters) == [[1], [0]])
+        // One that does not know how is asked now and then, and works on.
+        var log = LevelLog()
+        var asked = 0
+        for _ in 1...3000 where log.add(Data(), at: .zero) { asked += 1 }
+        #expect(asked == 3)
+    }
+
     @Test func shutterIsReleasedWhenTheShotFails() async throws {
         let camera = makeCamera()
         let session = try await openSession(camera)
@@ -237,6 +281,24 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(first.lastPathComponent == "DEMO0001.JPG")
         #expect(second.lastPathComponent == "DEMO0001-2.JPG")
         #expect(await session.takePendingObjects().isEmpty)
+    }
+
+    @Test func aPhotoStaysTheSameWhileTheNextOneIsTaken() async throws {
+        let first = Data(repeating: 1, count: 5000), second = Data(repeating: 2, count: 7000)
+        let camera = SimulatedCamera(photo: first, frame: Data([2]))
+        let session = CameraSession(transport: camera)
+        try await session.open()
+        try await session.takePhoto(autofocus: false)
+        await camera.setPhoto(second)
+        try await session.takePhoto(autofocus: false)
+        try await session.pollEvents()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var copies: [Data] = []
+        for object in await session.takePendingObjects() {
+            copies.append(try Data(contentsOf: await PhotoStore.save(object, from: session, in: folder, as: object.fileName)))
+        }
+        #expect(copies == [first, second])
     }
 
     @Test func incompleteDownloadLeavesNothingBehind() async throws {
