@@ -314,7 +314,7 @@ private struct LibrarySidebar: View {
         return Label {
             VStack(alignment: .leading, spacing: 1) {
                 name(shoot.title, source).lineLimit(1)
-                if let day = shoot.day { Text(LibraryModel.title(ofDay: day, hasYear: library.extraRoots.contains(shoot.folder))).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
+                if let day = shoot.day { Text(LibraryModel.title(ofDay: day, hasYear: library.extraRoots.contains(shoot.folder) || library.isAdded(shoot))).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
             }
         } icon: {
             Image(systemName: "folder")
