@@ -34,6 +34,7 @@ struct CullView: View {
         .navigationTitle(library.title)
         .navigationSubtitle(subtitle)
         .toolbar { toolbar }
+        .plainToolbar()
         .onAppear {
             follow()
             listen()
@@ -60,8 +61,9 @@ struct CullView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        MarkItem()
         ToolbarItem(placement: .navigation) {
-            Button("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
+            LeadingButton("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             CloseUpsButton(settings: settings)

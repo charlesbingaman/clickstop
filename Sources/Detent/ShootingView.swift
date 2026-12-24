@@ -188,15 +188,16 @@ struct ShootingView: View {
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
+        MarkItem()
         ToolbarItem(id: "shoot", placement: .navigation) {
-            Button("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
+            LeadingButton("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
                 .help("Change the set or start a new shoot (N)")
                 .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
         .customizationBehavior(.disabled)
-        // At the same place in the library, so nothing can go before them.
+        // At the same places in the library, so nothing can go before them.
         ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
