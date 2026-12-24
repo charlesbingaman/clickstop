@@ -172,6 +172,7 @@ public actor CameraSession {
         if output & ~1 == 0 {
             originalOutput = output
             try await set(.liveViewOutput, to: 2)
+            state.values[.liveViewOutput] = 2
         }
     }
 
@@ -186,6 +187,8 @@ public actor CameraSession {
         guard let output = originalOutput else { return }
         originalOutput = nil
         try? await set(.liveViewOutput, to: output)
+        // The camera reports this a moment later, and live view can be wanted back before that.
+        state.values[.liveViewOutput] = output
     }
 
     /// The newest live view JPEG, or nil when the camera has none ready.

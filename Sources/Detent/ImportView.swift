@@ -48,14 +48,14 @@ struct ImportView: View {
         }
         ToolbarItem(placement: .primaryAction) {
             if isCopying {
-                Button("Stop", action: importer.stop).help("Stop here. What is not copied yet stays on the card.")
+                Button("Stop", action: importer.stop).help("Stop here. What is not copied yet stays on the card. (⌘.)")
             } else {
                 Button(importLabel, action: importer.start)
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.accent)
-                    // While a name is typed, Return goes to the next name.
-                    .keyboardShortcut(naming == nil ? .defaultAction : KeyboardShortcut(.return))
-                    .disabled(!canStart)
+                    // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
+                    .keyboardShortcut(naming == nil ? .defaultAction : nil)
+                    .disabled(!importer.canStart)
             }
         }
     }
@@ -148,6 +148,8 @@ struct ImportView: View {
                     .disabled(isCopying)
                 }
             }
+            // Keeps the day in place when the switch comes and goes.
+            .frame(minHeight: 36)
             DayLine(shoots: shoots, isChosen: importer.isChosen) { active = $0 }
             ForEach(Array(shoots.enumerated()), id: \.element.id) { index, shoot in
                 if index > 0 { rest(before: shoot, after: shoots[index - 1]) }
@@ -180,6 +182,14 @@ struct ImportView: View {
                     .onSubmit { nameNext(after: shoot) }
                     .onExitCommand { naming = nil }
                     .frame(maxWidth: 340)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ClockText.range(shoot.start, shoot.end)).fontWeight(.semibold)
+                    Text(note(on: shoot)).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .monospacedDigit()
+                .padding(.leading, 8)
+                Spacer(minLength: 0)
                 let known = importer.existingNames(on: shoot.day)
                 if !known.isEmpty {
                     Menu("Add to Existing Shoot", systemImage: "folder.badge.plus") {
@@ -192,14 +202,6 @@ struct ImportView: View {
                 Button("View Photos", systemImage: "eye") { active = shoot.id; viewed = shoot.shots.first }
                     .labelStyle(.iconOnly)
                     .help("Look at these photos large before importing them (V)")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(ClockText.range(shoot.start, shoot.end)).fontWeight(.semibold)
-                    Text(note(on: shoot)).foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-                .monospacedDigit()
-                .padding(.leading, 8)
-                Spacer(minLength: 0)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 4) {
@@ -208,11 +210,12 @@ struct ImportView: View {
             }
             .frame(height: 60)
             .padding(.leading, 52)
+            // Only the photos step back, so that the checkbox and the name stay easy to read.
+            .opacity(isChosen || active == shoot.id ? 1 : 0.5)
         }
         .controlSize(.large)
         .disabled(isCopying)
         .padding(12)
-        .opacity(isChosen || active == shoot.id ? 1 : 0.6)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .overlay {
             if active == shoot.id { RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(Theme.line, lineWidth: 1) }
@@ -227,12 +230,14 @@ struct ImportView: View {
     }
 
     private func note(on shoot: CardShoot) -> String {
-        let photos = Self.contents(shoot.shots)
+        let kept = shoot.shots.filter { !importer.choices.excluded.contains($0.id) }
+        let all = Self.contents(shoot.shots)
+        let photos = kept.count == shoot.shots.count ? all : "\(kept.count.formatted()) of \(all)"
         switch importer.advice[shoot.id] {
-        case .copied: return "\(photos), all copied before"
-        case .partlyCopied(let done, _): return "\(done.formatted()) of \(photos) copied before"
+        case .copied: return "\(all), all copied before"
+        case .partlyCopied(let done, _): return "\(done.formatted()) of \(all) copied before"
         case .leftBehind: return "\(photos), not copied yet"
-        default: return "\(photos), \(size(shoot.size))"
+        default: return "\(photos), \(size(kept.reduce(0) { $0 + $1.size }))"
         }
     }
 
@@ -287,6 +292,10 @@ struct ImportView: View {
                         warning("There is not enough room on this disk. Choose another folder or fewer shoots.")
                     }
                 }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .disabled(isCopying)
             Section {
@@ -346,13 +355,11 @@ struct ImportView: View {
         return movies == 0 ? "Import \(count(all, "Photo"))" : movies == all ? "Import \(count(all, "Movie"))" : "Import \(all.formatted()) Items"
     }
 
-    private var canStart: Bool { importer.phase == .ready && importer.chosenCount > 0 && !importer.isDiskTooFull }
-
     @ViewBuilder private func result(_ summary: ImportModel.Summary) -> some View {
         let done = [summary.photos > 0 || summary.movies == 0 ? count(summary.photos, "photo") : nil,
                     summary.movies > 0 ? count(summary.movies, "movie") : nil].compactMap { $0 }.joined(separator: " and ")
         VStack(alignment: .leading, spacing: 4) {
-            Text(summary.left > 0 ? "Stopped after \(done)" : "\(done) imported").fontWeight(.semibold)
+            Text("\(done) imported").fontWeight(.semibold)
             if summary.left > 0 {
                 Text("\(count(summary.left, "file")) not copied yet. They are still on the card.").foregroundStyle(.secondary)
             }
@@ -631,8 +638,10 @@ struct ImportButton: View {
         let isCopying = importer.phase == .copying
         let waiting = isCopying ? importer.progress.allFiles - importer.progress.files : importer.suggestedCount
         let left = importer.progress.secondsLeft.map { ". " + ClockText.wait($0) } ?? ""
-        let button = Button("Import Photos", systemImage: "square.and.arrow.down") { importer.isOpen = true }
-            .help(isCopying ? "Importing, \(count(waiting, "file")) to go\(left)"
+        let symbol = importer.needsLook ? "exclamationmark.triangle" : "square.and.arrow.down"
+        let button = Button("Import Photos", systemImage: symbol) { importer.isOpen = true }
+            .help(importer.needsLook ? "Some photos were not copied. Click to see why (⇧⌘I)"
+                : isCopying ? "Importing, \(count(waiting, "file")) to go\(left)"
                 : waiting > 0 ? "Import \(count(waiting, "new photo")) (⇧⌘I)" : "Import photos from the camera or a card (⇧⌘I)")
         if #available(macOS 26, *) { button.badge(waiting) } else { button }
     }

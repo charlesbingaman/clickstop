@@ -76,6 +76,8 @@ final class ImportModel: ObservableObject {
     @Published private(set) var summary: Summary?
     @Published private(set) var sources: [ImportSource] = []
     @Published private(set) var source: ImportSource?
+    /// An import ended behind the shooting screen and left photos on the card.
+    @Published private(set) var needsLook = false
     @Published private(set) var movies = 0
     /// Oldest first.
     @Published private(set) var shoots: [CardShoot] = []
@@ -93,13 +95,23 @@ final class ImportModel: ObservableObject {
         didSet {
             guard isOpen != oldValue else { return }
             if isOpen {
-                if phase != .copying { summary = nil }
-                options = book.draft(sendsToLightroom: lightroom.isInstalled)
+                if phase != .copying, !needsLook { summary = nil }
+                needsLook = false
+                followLastShoot()
                 read()
             }
             updateDock()
             onOpen(isOpen)
         }
+    }
+
+    /// The choices of the last shoot. They are used here until one is changed here, so that an
+    /// import that was stopped goes on in the same folder.
+    private var offered: Shoot
+    private func followLastShoot() {
+        let new = book.draft(sendsToLightroom: lightroom.isInstalled)
+        if options == offered, phase != .copying { options = new }
+        offered = new
     }
 
     var onOpen: (Bool) -> Void = { _ in }
@@ -138,7 +150,8 @@ final class ImportModel: ObservableObject {
     init(shoots: ShootBook, lightroom: LightroomLink) {
         book = shoots
         self.lightroom = lightroom
-        options = shoots.draft(sendsToLightroom: lightroom.isInstalled)
+        offered = shoots.draft(sendsToLightroom: lightroom.isInstalled)
+        options = offered
         let saved = UserDefaults.standard.object(forKey: Self.pauseKey) as? Int
         pauseIndex = saved.flatMap { Self.pauses.indices.contains($0) ? $0 : nil } ?? 3
         includesMovies = UserDefaults.standard.object(forKey: Self.moviesKey) as? Bool ?? true
@@ -487,6 +500,8 @@ final class ImportModel: ObservableObject {
                      nameParts: options.nameParts, separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
     }
 
+    var canStart: Bool { phase == .ready && chosenCount > 0 && !isDiskTooFull }
+
     /// True when the disk would be left with less than 1 GB.
     var isDiskTooFull: Bool { !hasRoom(on: options.root) }
     var isSecondDiskTooFull: Bool { secondRoot.map { isThere($0) && !hasRoom(on: $0) } ?? false }
@@ -555,7 +570,7 @@ final class ImportModel: ObservableObject {
     }
 
     func start() {
-        guard let source, phase == .ready, chosenCount > 0, !isDiskTooFull else { return }
+        guard let source, canStart else { return }
         let jobs = shoots.flatMap { shoot in
             let target = target(of: shoot)
             return files(of: shoot).map { Job(file: $0, shoot: target) }
@@ -586,6 +601,8 @@ final class ImportModel: ObservableObject {
         }
         var stems: Set<UInt32> = []
         var touched: [URL: Shoot] = [:]
+        /// Photos that were chosen and are still only on the card.
+        var undone = Set(jobs.map(\.file.id))
         var next = 0, isEnding = false
         let began = ContinuousClock.now
         // Awake until the last photo is safe, also with the screen locked.
@@ -609,6 +626,7 @@ final class ImportModel: ObservableObject {
             while let outcome = await group.next() {
                 let job = jobs[outcome.index]
                 if let url = outcome.url {
+                    undone.remove(job.file.id)
                     if stems.insert(partners[job.file.id]?.id ?? job.file.id).inserted {
                         if job.file.isMovie { result.movies += 1 } else { result.photos += 1 }
                     }
@@ -643,11 +661,14 @@ final class ImportModel: ObservableObject {
             interrupted = source.id
         }
         summary = result
+        needsLook = !isOpen && (result.left > 0 || !result.problems.isEmpty)
         // After an import that was stopped, the same choice can simply go on.
         if result.left == 0 { choices.chosen = [:] }
         phase = isGone ? .noSource : .ready
         findCopied()
         regroup()
+        // Without this they would look as if they had been left out on purpose.
+        for shoot in shoots where shoot.shots.contains(where: { $0.files.contains { undone.contains($0.id) } }) { choices.chosen[shoot.id] = true }
         touched.values.forEach(onCopied)
         updateDock()
         if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }

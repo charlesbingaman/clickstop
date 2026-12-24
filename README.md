@@ -47,8 +47,9 @@ the middle, the import goes on by itself when it is back. The camera cannot send
 over 4 GB whole, so that needs a reader.
 
 In that screen: Up and Down choose a shoot, Space ticks it, N names it, Left and Right
-change the break, D joins or splits the day, V shows the photos large, Return imports and Esc closes. While you type a
-name, Return goes to the next name and Cmd-Return imports.
+change the break, D joins or splits the day, V shows the photos large, Return imports and
+Esc closes. While you type a name, Return goes to the next name and Cmd-Return imports.
+Cmd-Period stops an import.
 
 ## Lightroom Classic
 
