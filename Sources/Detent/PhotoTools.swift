@@ -113,14 +113,17 @@ private struct ToneChart: View {
             path.closeSubpath()
             return path
         }
-        // Light adds up: where all three colors are, it is gray.
+        // Light adds up: where all three colors are, it is a light gray.
         context.drawLayer { layer in
             layer.blendMode = .plusLighter
-            layer.fill(area(heights.red), with: .color(Color(hex: 0xB03028)))
-            layer.fill(area(heights.green), with: .color(Color(hex: 0x2A8F48)))
-            layer.fill(area(heights.blue), with: .color(Color(hex: 0x2A50B8)))
+            layer.fill(area(heights.red), with: .color(Color(hex: 0x8A2620)))
+            layer.fill(area(heights.green), with: .color(Color(hex: 0x1D6A35)))
+            layer.fill(area(heights.blue), with: .color(Color(hex: 0x1F3C8C)))
         }
-        context.stroke(outline(heights.brightness), with: .color(.white.opacity(0.9)), lineWidth: 1.5)
+        // Brightness as a line. Its dark edge keeps it apart from the gray.
+        let brightness = outline(heights.brightness)
+        context.stroke(brightness, with: .color(.black.opacity(0.6)), lineWidth: 3.5)
+        context.stroke(brightness, with: .color(.white), lineWidth: 1.5)
     }
 
     private func line(_ color: Int, _ name: String, _ percent: Double, _ width: CGFloat, _ change: @escaping (Double) -> Void) -> some View {
