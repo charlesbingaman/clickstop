@@ -266,7 +266,10 @@ import Testing
         #expect(importer.uncopiedCount == 7 && importer.chosenCount == 2)
         importer.start()
         try await until { importer.phase == .ready && importer.summary != nil }
-        #expect(importer.uncopiedCount == 5 && importer.forgotten == afternoon.shots)
+        // They were taken after the newest copy, so they are suggested for the next import.
+        #expect(importer.uncopiedCount == 5 && importer.remaining == afternoon.shots && importer.chosenCount == 4)
+        importer.toggle(afternoon)
+        #expect(importer.remaining == afternoon.shots && importer.forgotten == afternoon.shots)
         importer.chooseForgotten()
         #expect(importer.chosenCount == 4 && importer.forgotten.isEmpty)
     }

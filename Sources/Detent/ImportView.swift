@@ -613,12 +613,12 @@ private struct ImportPlan: View {
             warning(problem)
         }
         if summary.problems.count > 3 { Text("And \(count(summary.problems.count - 3, "more problem")).").foregroundStyle(Theme.alert) }
-        let forgotten = importer.forgotten
-        if !forgotten.isEmpty {
+        let remaining = importer.remaining
+        if !remaining.isEmpty {
             LabeledContent {
-                Button("Select Them", action: importer.chooseForgotten)
+                if !importer.forgotten.isEmpty { Button("Select Them", action: importer.chooseForgotten) }
             } label: {
-                Label("Not on this Mac: \(contents(forgotten))", systemImage: "exclamationmark.circle").monospacedDigit()
+                Label("Not on this Mac: \(contents(remaining))", systemImage: "exclamationmark.circle").monospacedDigit()
             }
         }
         if importer.canCull || !summary.folders.isEmpty {

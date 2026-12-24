@@ -529,10 +529,16 @@ final class ImportModel: ObservableObject {
         shoots.filter(isChosen).flatMap(\.shots).filter { choices.excluded.contains($0.id) && !wasCopied($0) }
     }
 
-    /// What is neither on the Mac, nor chosen, nor left out by hand. After an import it is easily forgotten.
-    var forgotten: [CardShot] {
+    /// What is not on the Mac and was not left out by hand, movies included. After an import it is easily forgotten.
+    var remaining: [CardShot] {
         let movies = includesMovies ? [] : CardShot.shots(from: files.filter { $0.isMovie && log.status(of: $0) == .new })
-        return shoots.filter { !isChosen($0) }.flatMap(\.shots).filter { !wasCopied($0) && !choices.excluded.contains($0.id) } + movies
+        return shots.filter { !wasCopied($0) && !choices.excluded.contains($0.id) } + movies
+    }
+
+    /// The part of it that the next import would leave behind.
+    var forgotten: [CardShot] {
+        let coming = Set(shoots.filter(isChosen).flatMap(\.shots).map(\.id))
+        return remaining.filter { !coming.contains($0.id) }
     }
 
     func chooseForgotten() {
