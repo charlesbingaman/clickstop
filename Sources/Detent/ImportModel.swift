@@ -1,9 +1,11 @@
 import AppKit
 import AVFoundation
 import Cameras
+import Combine
 import CoreImage
 import ImageIO
 import Ingest
+import Library
 import Shoots
 
 /// Where photos can be imported from.
@@ -144,8 +146,14 @@ final class ImportModel: ObservableObject {
 
     let lightroom: LightroomLink
     private let book: ShootBook
+    /// The folder names on the screen follow the way they are set.
+    private var bookChanges: AnyCancellable?
     /// Called with every photo on a camera's card each time it was read.
     var onListed: ([CardFile]) -> Void = { _ in }
+    /// The file name of the last photo on the camera's card, which tells the number of the next one.
+    @Published private(set) var newestOnCamera: String?
+    /// The camera the photos were taken with, for a folder that is named after it.
+    private var cardCamera: String?
     private var log = CopyLog(file: ImportModel.logFile)
     private let demoLogFile = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
     /// Everything on the card, and the part of it that is offered.
@@ -199,6 +207,10 @@ final class ImportModel: ObservableObject {
         includesMovies = Storage.defaults.object(forKey: Self.moviesKey) as? Bool ?? true
         ejects = Storage.defaults.bool(forKey: Self.ejectKey)
         secondRoot = Storage.defaults.string(forKey: Self.secondKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        bookChanges = shoots.objectWillChange.sink { [weak self] in
+            guard let self, isOpen, phase != .copying else { return }
+            objectWillChange.send()
+        }
         cull.onReject = { [weak self] rejected, wanted in
             guard let self else { return }
             // An import that is under way copies what was chosen when it began. What it leaves behind goes by the marks again.
@@ -278,7 +290,10 @@ final class ImportModel: ObservableObject {
         let isBusy = phase == .copying || (isOpen && new.kind == .camera && source != nil && source?.id != new.id)
         if !isBusy { choose(new.id) } else if new.kind == .camera {
             // Photos taken while the cable was out are still looked for.
-            Task { if let card = try? await Self.contents(of: new.photos) { onListed(card.photos) } }
+            Task { if let card = try? await Self.contents(of: new.photos) {
+                newestOnCamera = card.photos.last?.name
+                onListed(card.photos)
+            } }
         }
     }
 
@@ -335,12 +350,17 @@ final class ImportModel: ObservableObject {
         reading = Task {
             do {
                 let contents = try await Self.contents(of: source.photos)
+                let camera = source.kind == .camera ? source.name : await Self.camera(of: contents.photos.last)
                 guard !Task.isCancelled, phase != .copying else { return }
+                cardCamera = camera
                 keep()
                 files = contents.files
                 movies = contents.movies.count
                 phase = .ready
-                if source.kind == .camera { onListed(contents.photos) }
+                if source.kind == .camera {
+                    newestOnCamera = contents.photos.last?.name
+                    onListed(contents.photos)
+                }
                 let isNew = restoreChoices()
                 list()
                 // The same card can have been culled before another one was in the reader.
@@ -425,10 +445,32 @@ final class ImportModel: ObservableObject {
         regroup()
     }
 
+    /// RAW files that were left on the camera's card while shooting, with their sizes, until they are imported.
+    @Published private(set) var leftOnCard: [String: Int] = [:]
+    func staysOnCard(_ raw: CameraObject) { leftOnCard[raw.fileName] = raw.size }
+
+    /// Those among them that are not in the list of the card, where they would be counted as well.
+    var unlistedRaws: Int {
+        guard !leftOnCard.isEmpty else { return 0 }
+        let listed = Set(files.filter { leftOnCard[$0.name] == $0.size }.map(\.name))
+        return leftOnCard.count - listed.count
+    }
+
+    /// How many photos of a shoot have a JPEG on the Mac and their RAW only on the card.
+    func rawsOnCard(of shoot: CardShoot) -> Int {
+        shoot.shots.count { shot in !wasCopied(shot) && shot.files.contains { copied.contains($0.id) && !gone.contains($0.id) } }
+    }
+
     /// Notes a photo that was copied while shooting, so that it is not offered again.
     func remember(_ object: CameraObject, copy: URL) {
         // At worst the photo is offered once more, so this is no reason to alarm anyone.
         try? log.add(name: object.fileName, size: object.size, taken: nil, copy: copy)
+        if leftOnCard[object.fileName] == object.size { leftOnCard[object.fileName] = nil }
+        // It may be in the list already, if it was taken while the cable was out.
+        if phase == .ready, files.contains(where: { $0.name == object.fileName && $0.size == object.size }) {
+            findCopied()
+            regroup()
+        }
     }
 
     func thumbnail(of shot: CardShot) async -> CGImage? {
@@ -493,13 +535,72 @@ final class ImportModel: ObservableObject {
         findExisting()
     }
 
+    /// Where files belong whose other half, the JPEG of a RAW or the other way round, is already in a shoot.
+    private var homes: [UInt32: Shoot] = [:]
+
     private func findCopied() {
+        defer { findHomes() }
         (copied, gone) = ([], [])
         for file in (shots + hidden).flatMap(\.files) {
             let status = log.status(of: file)
             if status != .new { copied.insert(file.id) }
             if status == .copiedAndGone { gone.insert(file.id) }
         }
+    }
+
+    private func findHomes() {
+        homes = [:]
+        for shot in shots where shot.files.count > 1 {
+            let missing = shot.files.filter { !copied.contains($0.id) || gone.contains($0.id) }
+            guard !missing.isEmpty, missing.count < shot.files.count,
+                  let copy = shot.files.lazy.compactMap({ self.log.copy(of: $0) }).first, let shoot = shoot(of: copy) else { continue }
+            for file in missing { homes[file.id] = shoot }
+        }
+    }
+
+    /// The shoot whose folder a photo is in, with its set. Nil if the folder was not made by the app.
+    private func shoot(of photo: URL) -> Shoot? {
+        let place = ShootFiles.setFolder(of: photo).standardizedFileURL
+        var folder = place, inside: [String] = []
+        while ShootFolder(folder: folder).day == nil {
+            guard folder.pathComponents.count > 2 else { return nil }
+            inside.insert(folder.lastPathComponent, at: 0)
+            folder.deleteLastPathComponent()
+        }
+        let known = book.recent.first { $0.folder.standardizedFileURL.path == folder.path }
+        let named = ShootFolder(folder: folder)
+        var shoot = known ?? Shoot(name: named.name, day: named.day ?? "", root: folder.deletingLastPathComponent(),
+                                   separatesRaw: place != photo.deletingLastPathComponent().standardizedFileURL, sendsToLightroom: options.sendsToLightroom)
+        if known == nil {
+            shoot.notes = options.notes
+            shoot.preset = options.sendsToLightroom ? options.preset : nil
+            guard shoot.folder.standardizedFileURL.path == folder.path else { return nil }
+        }
+        let set = inside.first ?? ""
+        if shoot.setTitle != set { shoot.set = set }
+        return shoot
+    }
+
+    /// The shoot a file is copied into: the one of its other half, or the one that is named here.
+    private func shoot(for file: CardFile, among target: Shoot) -> Shoot {
+        guard let home = homes[file.id], home.setFolder.standardizedFileURL != target.setFolder.standardizedFileURL else { return target }
+        return home
+    }
+
+    /// The folders the chosen photos go to, with the number of photos.
+    var destinations: [(folder: URL, title: String, count: Int)] {
+        var found: [(folder: URL, title: String, count: Int)] = []
+        for shoot in chosenShoots {
+            let target = target(of: shoot), ids = Set(files(of: shoot).map(\.id))
+            for shot in shoot.shots {
+                guard let file = shot.files.first(where: { ids.contains($0.id) }) else { continue }
+                let place = self.shoot(for: file, among: target)
+                if let index = found.firstIndex(where: { $0.folder == place.folder }) { found[index].count += 1 } else {
+                    found.append((place.folder, place.folderTitle, 1))
+                }
+            }
+        }
+        return found
     }
 
     private func findExisting() {
@@ -710,6 +811,8 @@ final class ImportModel: ObservableObject {
                            separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
         target.notes = options.notes
         target.preset = options.sendsToLightroom ? options.preset : nil
+        // The name of a folder that is there already is taken as it is.
+        if !existingNames(on: shoot.day).contains(target.title) { target.nameFolder(by: book.naming, began: shoot.start, camera: cardCamera) }
         return target
     }
 
@@ -804,7 +907,7 @@ final class ImportModel: ObservableObject {
         stopFindingStars()
         let jobs = shoots.flatMap { shoot in
             let target = target(of: shoot)
-            return files(of: shoot).map { Job(file: $0, shoot: target) }
+            return files(of: shoot).map { Job(file: $0, shoot: self.shoot(for: $0, among: target)) }
         }
         reading?.cancel()
         phase = .copying
@@ -846,6 +949,7 @@ final class ImportModel: ObservableObject {
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Importing photos")
         defer { ProcessInfo.processInfo.endActivity(activity) }
         let turns = Turns(source.photos.width)
+        let book = book
         let count: @Sendable (Int) -> Void = { [weak self] bytes in Task { @MainActor in self?.arrived(bytes, since: began) } }
 
         await withTaskGroup(of: Outcome.self) { group in
@@ -857,7 +961,9 @@ final class ImportModel: ObservableObject {
                 let place = old ?? destination(of: job.file, in: partners[job.file.id], for: job.shoot, isAgain: again.contains(job.file.id))
                 promised[source.id, default: [:]][job.file.id] = place
                 group.addTask {
-                    await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, shoot: job.shoot, turns: turns, count: count)
+                    await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, shoot: job.shoot, turns: turns, count: count) { copy in
+                        await book.fileName(for: place, at: copy, taken: job.file.taken, camera: source.kind == .camera ? source.name : nil)
+                    }
                 }
             }
             // One more than can be read at once: while a photo is written out and checked, the next is on its way.
@@ -939,6 +1045,7 @@ final class ImportModel: ObservableObject {
         } catch {
             result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
         }
+        if leftOnCard[job.file.name] == job.file.size { leftOnCard[job.file.name] = nil }
         if !job.file.isMovie { onSaved(url, job.shoot) }
         defer { if let shot, !job.file.isMovie { mark(url, as: shot, hasStars: stars > 0, isInLightroom: job.shoot.sendsToLightroom) } }
         // Lightroom does not read the other kinds of movies.
@@ -961,7 +1068,7 @@ final class ImportModel: ObservableObject {
     }
 
     nonisolated private static func copy(_ file: CardFile, number: Int, from source: any PhotoSource, to place: Place, second: URL?, shoot: Shoot,
-                                         turns: Turns, count: @escaping @Sendable (Int) -> Void) async -> Outcome {
+                                         turns: Turns, count: @escaping @Sendable (Int) -> Void, namer: @escaping PhotoNamer) async -> Outcome {
         var outcome = Outcome(index: number)
         do {
             if file.isMovie, !source.isFast {
@@ -970,7 +1077,7 @@ final class ImportModel: ObservableObject {
                 await turns.give()
                 guard isWhole == true else { throw ImportProblem.movieTooLarge }
             }
-            let url = try await PhotoStore.save(file, from: Queued(source: source, turns: turns), in: place.folder, as: place.fileName, progress: count)
+            let url = try await PhotoStore.save(file, from: Queued(source: source, turns: turns), in: place.folder, progress: count, namer: namer)
             // Finder then shows when a photo was taken, not when it was copied. Not worth failing for.
             let taken = CameraClock.local(file.taken)
             try? FileManager.default.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: url.path)
@@ -1013,6 +1120,12 @@ final class ImportModel: ObservableObject {
                 problem = "The card could not be ejected. \(error.localizedDescription)"
             }
         }
+    }
+
+    /// Whose card this is, as its newest photo says.
+    nonisolated private static func camera(of photo: CardFile?) async -> String? {
+        guard let file = photo?.url else { return nil }
+        return await ShootBook.details(of: file).camera
     }
 
     private func destination(of file: CardFile, in shot: CardShot?, for shoot: Shoot, isAgain: Bool) -> Place {

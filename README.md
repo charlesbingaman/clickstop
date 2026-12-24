@@ -63,6 +63,14 @@ same name. If another photo in the shoot has that number, the new one gets "-2";
 file is never replaced. Without a shoot, photos go to `~/Pictures/Detent/2026.12.24/` as
 `2026.12.24_0156.CR3`. Imported photos and movies are named the same way.
 
+Other names can be put together in Settings > Files or in New Shoot, from parts that are clicked, dragged
+or typed: shoot, set, date and time, camera, the camera's number or file name, ISO, shutter speed, aperture
+and a counter. Folders always start with the date. While you shoot, the title bar says what the next photo
+will be called.
+
+If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
+counts them and brings them in later under the same names.
+
 If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
 
 ## Import from the card

@@ -26,6 +26,14 @@ struct SettingsView: View {
                 } footer: {
                     Text("For new shoots. The ones you have stay where they are, and in the library.").formFooter()
                 }
+                Section("Names of Folders and Photos") { NameFormatRows(shoots: model.shoots) }
+                Section {
+                    Toggle("Copy only the JPEG of a RAW and JPEG pair", isOn: $model.copiesOnlyJPEG)
+                } header: {
+                    Text("While Shooting")
+                } footer: {
+                    Text("The RAW stays on the memory card, and Import brings it in later under the same name. A RAW without a JPEG is always copied.").formFooter()
+                }
                 Section("Safety") { SecondCopyStatus(copies: model.copies, importer: model.importer) }
             }
             MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")

@@ -14,6 +14,8 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public var notes: PhotoNotes?
     /// The look that Lightroom Classic gives each photo when it is added.
     public var preset: LightroomPreset?
+    /// The name of the folder after its date, if it is not simply the name of the shoot.
+    private var ownFolderName: String?
     /// Nil for a shoot from before the date was written with dots, whose folder stays where it is.
     private var dateStyle: String?
     /// Only for versions of the app from when names could be put together. They cannot read a shoot without it.
@@ -38,7 +40,7 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     }
     public var setTitle: String { Self.folderName(set) }
     /// Every folder the app makes starts with the date, as in "2026.12.24 Winter still life".
-    public var folderTitle: String { "\(dateStyle == nil ? day : Self.folderDate(day)) \(title)" }
+    public var folderTitle: String { "\(dateStyle == nil ? day : Self.folderDate(day)) \(ownFolderName ?? title)" }
 
     public var folder: URL {
         let place = dateStyle == nil ? root.appendingPathComponent(String(day.prefix(4)), isDirectory: true) : root
@@ -57,15 +59,23 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
 
     // MARK: File names
 
-    /// Files are named like the folder, with the camera's own number: "2026.12.24_Winter still life_0156".
-    var filePrefix: String { Self.filePrefix(day: day, name: name) }
-
-    static func filePrefix(day: String, name: String = "") -> String {
-        [folderDate(day), folderName(name)].filter { !$0.isEmpty }.map { $0 + "_" }.joined()
+    /// Names the folder of a new shoot. Whatever the pattern, the date comes first.
+    /// - Parameter began: by the camera's clock, read as if it were UTC.
+    public mutating func nameFolder(by naming: Naming, began: Date, camera: String?) {
+        ownFolderName = nil
+        guard naming.folder != Naming.standard.folder else { return }
+        let details = PhotoDetails(taken: began, camera: camera), parts = day.split(separator: "-").map(String.init)
+        let filled = naming.folder.filled { token in
+            switch token {
+            case .shoot: name
+            case .year: parts.first ?? ""
+            case .month: parts.dropFirst().first ?? ""
+            case .day: parts.last ?? ""
+            default: details.text(token)
+            }
+        }
+        ownFolderName = filled.isEmpty ? nil : filled
     }
-
-    /// What a photo will be called, with a number made up.
-    public var exampleName: String { filePrefix + "0156" }
 
     /// - Parameter group: a folder of its own inside the set, for a focus stack or a bracket.
     func fileFolder(for fileExtension: String, group: String? = nil) -> URL {
@@ -75,77 +85,98 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
         return setFolder.appendingPathComponent(isRaw ? "RAW" : "JPEG", isDirectory: true)
     }
 
-    /// A name that is safe as a folder on any disk, and still reads as it was typed.
-    static func folderName(_ text: String) -> String {
+    /// A name that is safe on any disk, and still reads as it was typed.
+    static func folderName(_ text: String, longest: Int = 90) -> String {
         let forbidden = CharacterSet(charactersIn: "/:\\<>\"|?*").union(.controlCharacters).union(.newlines)
-        let cleaned = text.components(separatedBy: forbidden).joined(separator: "-")
+        var cleaned = text.components(separatedBy: forbidden).joined(separator: "-")
+        // A file name may take 255 bytes in all.
+        while cleaned.utf8.count > longest { cleaned.removeLast() }
         // A leading dot hides a folder on the Mac; Windows drops dots and spaces at the end.
-        return fitted(cleaned).trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespaces))
-    }
-
-    /// A file name may take 255 bytes in all.
-    private static func fitted(_ text: String) -> String {
-        var text = text
-        while text.utf8.count > 90 { text.removeLast() }
-        return text
+        return cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespaces))
     }
 }
 
 /// Where one file goes.
 public struct Place: Equatable, Sendable {
     public let folder: URL
+    /// Only for the time being if `slot` is set.
     public let fileName: String
     /// Nil for a photo taken without a shoot.
     public let shoot: Shoot?
+    /// Set if the name says something that only the photo itself can tell. See `PhotoNames.name(of:_:)`.
+    public let slot: Int?
 
-    public init(folder: URL, fileName: String, shoot: Shoot?) {
+    public init(folder: URL, fileName: String, shoot: Shoot?, slot: Int? = nil) {
         self.folder = folder
         self.fileName = fileName
         self.shoot = shoot
+        self.slot = slot
     }
 }
 
-/// Names the photos after their shoot and the camera's own number. The RAW and JPEG of one photo get
-/// the same name, and stay together if the set changes between them.
+/// Names the photos, by default after their shoot and the camera's own number. The RAW and JPEG of one
+/// photo get the same name, and stay together if the set changes between them.
 public struct PhotoNames: Sendable {
     /// Where photos go: a shoot, or the folder of a day.
     private struct Target {
         let shoot: Shoot?
+        let day: String
         let folder: URL
-        let prefix: String
         let group: String?
 
-        func place(_ stem: String, _ fileExtension: String) -> Place {
+        func place(_ stem: String, _ fileExtension: String, slot: Int? = nil) -> Place {
             let day = group.map { folder.appendingPathComponent($0, isDirectory: true) } ?? folder
             return Place(folder: shoot?.fileFolder(for: fileExtension, group: group) ?? day,
-                         fileName: fileExtension.isEmpty ? stem : "\(stem).\(fileExtension)", shoot: shoot)
+                         fileName: fileExtension.isEmpty ? stem : "\(stem).\(fileExtension)", shoot: shoot, slot: slot)
         }
     }
 
     private struct Entry {
         let photo: String
         let target: Target
-        let stem: String
+        let slot: Int
         var extensions: [String]
     }
 
+    /// The name of one photo.
+    private struct Draft {
+        let target: Target
+        let naming: Naming
+        let cameraName: String
+        let counter: Int?
+        /// Set once the name is settled.
+        var stem: String?
+    }
+
+    public var naming: Naming
+    /// The next number of the counter, and of the counter of each shoot, by the path of its folder.
+    public private(set) var next: Int?
+    public private(set) var nextInShoot: [String: Int]
+
     private var recent: [Entry] = []
+    private var drafts: [Draft] = []
     /// The names in each shoot, on disk or on their way, whichever set they are in.
     private var used: [URL: Set<String>] = [:]
+    /// The last "-2" that was given out, so that many photos with one name do not take ever longer.
+    private var copies: [String: Int] = [:]
+    /// The last number from each camera.
+    private var last: [String: String] = [:]
 
-    public init() {}
+    public init(naming: Naming = .standard, next: Int? = nil, nextInShoot: [String: Int] = [:]) {
+        (self.naming, self.next, self.nextInShoot) = (naming, next, nextInShoot)
+    }
 
     /// - Parameters:
     ///   - source: the camera or card. Two cameras can give the same name to different photos.
     ///   - photo: tells the photos of a source apart. Without it, its file name does.
     ///   - group: a folder of its own inside the set, for a focus stack or a bracket.
     public mutating func place(for cameraFile: String, in shoot: Shoot, source: String, photo: String? = nil, group: String? = nil) -> Place {
-        place(cameraFile, source, photo, Target(shoot: shoot, folder: shoot.folder, prefix: shoot.filePrefix, group: group))
+        place(cameraFile, source, photo, Target(shoot: shoot, day: shoot.day, folder: shoot.folder, group: group))
     }
 
     /// For a photo without a shoot.
     public mutating func place(for cameraFile: String, day: String, in folder: URL, source: String, group: String? = nil) -> Place {
-        place(cameraFile, source, nil, Target(shoot: nil, folder: folder, prefix: Shoot.filePrefix(day: day), group: group))
+        place(cameraFile, source, nil, Target(shoot: nil, day: day, folder: folder, group: group))
     }
 
     private mutating func place(_ cameraFile: String, _ source: String, _ photo: String?, _ target: Target) -> Place {
@@ -155,28 +186,107 @@ public struct PhotoNames: Sendable {
         if let index = recent.lastIndex(where: { $0.photo == photo }),
            !recent[index].extensions.contains(fileExtension), recent[index].target.folder == target.folder {
             recent[index].extensions.append(fileExtension)
-            return recent[index].target.place(recent[index].stem, fileExtension)
+            return place(recent[index].slot, fileExtension)
         }
-        let stem = freeName(target.prefix + Self.number(of: name), in: target.folder)
-        recent.append(Entry(photo: photo, target: target, stem: stem, extensions: [fileExtension]))
+        last[source] = Self.number(of: name)
+        let slot = drafts.count
+        // Counted now, so that the numbers follow the order the photos were taken in, not the one they arrive in.
+        drafts.append(Draft(target: target, naming: naming, cameraName: name, counter: naming.file.contains(.counter) ? count(target.folder) : nil))
+        if !naming.file.tokens.contains(where: \.isInPhoto) { settle(slot, PhotoDetails()) }
+        recent.append(Entry(photo: photo, target: target, slot: slot, extensions: [fileExtension]))
         // A camera starts again at 0001 after 9999, so old names must not count as pairs.
         if recent.count > 50 { recent.removeFirst() }
-        return target.place(stem, fileExtension)
+        return place(slot, fileExtension)
     }
 
-    /// Looks at the disk again, because files may have been moved or deleted since.
-    public mutating func reread() { used = [:] }
+    private func place(_ slot: Int, _ fileExtension: String) -> Place {
+        let draft = drafts[slot]
+        return draft.stem.map { draft.target.place($0, fileExtension) } ?? draft.target.place(draft.cameraName, fileExtension, slot: slot)
+    }
 
-    /// Another photo can have the same number already. Both files of the new one then get "-2", so they stay a pair.
+    /// The file name for a photo that has arrived. The first file of a photo settles it for the other.
+    public mutating func name(of place: Place, _ details: PhotoDetails) -> String {
+        guard let slot = place.slot, drafts.indices.contains(slot) else { return place.fileName }
+        settle(slot, details)
+        let fileExtension = (place.fileName as NSString).pathExtension
+        return self.place(slot, fileExtension).fileName
+    }
+
+    private mutating func settle(_ slot: Int, _ details: PhotoDetails) {
+        let draft = drafts[slot]
+        guard draft.stem == nil else { return }
+        let stem = Self.stem(draft.naming, draft.target, Self.number(of: draft.cameraName), draft.cameraName, draft.counter, details)
+        drafts[slot].stem = freeName(stem, in: draft.target.folder)
+    }
+
+    private static func stem(_ naming: Naming, _ target: Target, _ number: String, _ cameraName: String, _ counter: Int?, _ details: PhotoDetails) -> String {
+        let day = target.day.split(separator: "-").map(String.init)
+        let stem = naming.file.filled { token in
+            switch token {
+            case .date: Shoot.folderDate(target.day)
+            case .year: day.first ?? ""
+            case .month: day.dropFirst().first ?? ""
+            case .day: day.last ?? ""
+            case .shoot: target.shoot?.name ?? ""
+            case .set: target.shoot?.setTitle ?? ""
+            case .number: number
+            case .file: cameraName
+            case .counter: counter.map(naming.counterText) ?? ""
+            default: details.text(token)
+            }
+        }
+        return stem.isEmpty ? number : stem
+    }
+
+    // MARK: Counter
+
+    private mutating func count(_ folder: URL) -> Int {
+        let count = upcoming(in: folder)
+        if naming.restartsInEachShoot { nextInShoot[folder.path] = count + 1 } else { next = count + 1 }
+        return count
+    }
+
+    /// The number the counter gives next.
+    public func upcoming(in folder: URL) -> Int { (naming.restartsInEachShoot ? nextInShoot[folder.path] : next) ?? naming.counterStart }
+
+    /// Begins at the start again.
+    public mutating func restartCounter() { (next, nextInShoot) = (nil, [:]) }
+
+    // MARK: What comes next
+
+    /// What the next photo will be called, as far as it can be known.
+    /// - Parameters:
+    ///   - newest: the last photo on the card, if none has come from the camera yet.
+    ///   - details: how the camera is set now.
+    public func preview(in shoot: Shoot?, day: String, folder: URL, source: String, newest: String?, details: PhotoDetails) -> String {
+        let number = (last[source] ?? newest.map { Self.number(of: ($0 as NSString).deletingPathExtension) }).flatMap(Int.init)
+            // After 9999 a camera begins again.
+            .map { String(format: "%04d", $0 >= 9999 ? 1 : $0 + 1) } ?? "XXXX"
+        let letters = newest.map { String(($0 as NSString).deletingPathExtension.prefix(4)) } ?? "IMG_"
+        let target = Target(shoot: shoot, day: shoot?.day ?? day, folder: shoot?.folder ?? folder, group: nil)
+        let stem = Self.stem(naming, target, number, letters + number, upcoming(in: target.folder), details)
+        var free = stem, copy = 2
+        while copy < 100, used[target.folder]?.contains(free.lowercased()) == true { (free, copy) = ("\(stem)-\(copy)", copy + 1) }
+        return free
+    }
+
+    // MARK: Names that are taken
+
+    /// Looks at the disk again, because files may have been moved or deleted since.
+    public mutating func reread() { (used, copies) = ([:], [:]) }
+
+    /// Another photo can have the same name already. Both files of the new one then get "-2", so they stay a pair.
     private mutating func freeName(_ name: String, in folder: URL) -> String {
         var names = used[folder] ?? Self.names(in: folder)
-        var free = name, copy = 2
+        let key = "\(folder.path)/\(name.lowercased())"
+        var free = name, copy = copies[key] ?? 1
         // The Mac takes "a" and "A" for the same file.
         while !names.insert(free.lowercased()).inserted {
-            free = "\(name)-\(copy)"
             copy += 1
+            free = "\(name)-\(copy)"
         }
         used[folder] = names
+        copies[key] = copy
         return free
     }
 

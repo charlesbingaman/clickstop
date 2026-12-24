@@ -1,4 +1,5 @@
 import Cameras
+import Ingest
 import Shoots
 import SwiftUI
 
@@ -12,12 +13,17 @@ final class SideCamera: ObservableObject, Identifiable {
     @Published private(set) var camera = CameraStatus()
     @Published private(set) var isReady: Bool
     /// Photos that are not on the Mac yet.
-    @Published private(set) var waiting: [(object: CameraObject, place: Place)] = []
+    @Published private(set) var waiting: [(object: CameraObject, place: Place, since: ContinuousClock.Instant)] = []
 
     /// Copies a photo, and says whether that worked.
     var onPhoto: ((SideCamera, CameraObject, Place) async throws -> Void)?
     var place: ((CameraObject, SideCamera) -> Place)?
     var onLost: ((SideCamera, any Error) -> Void)?
+    var copiesOnlyJPEG: (() -> Bool)?
+    /// A RAW stays on the card, because its JPEG is on the Mac.
+    var onStay: ((CameraObject) -> Void)?
+    /// The last photos whose JPEG is on the Mac.
+    private var saved: [String] = []
     /// Goes with the camera when it comes on screen.
     private(set) var coming: ComingPhotos
     private var isShooting = false
@@ -81,7 +87,7 @@ final class SideCamera: ObservableObject, Identifiable {
                 if latest != camera { camera = latest }
                 for object in await session.takePendingObjects() where !object.isMovie {
                     coming.arrived(object.fileName)
-                    if let place = place?(object, self) { waiting.append((object, place)) }
+                    if let place = place?(object, self) { waiting.append((object, place, .now)) }
                 }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
@@ -100,16 +106,37 @@ final class SideCamera: ObservableObject, Identifiable {
 
     private func copy() async {
         while !Task.isCancelled {
-            guard let next = waiting.first else {
+            guard let next = next() else {
                 try? await Task.sleep(for: .milliseconds(50))
                 continue
             }
             do {
                 try await onPhoto?(self, next.object, next.place)
+                if !Self.isRaw(next.object) { saved = saved.suffix(4) + [Self.photo(next.object)] }
             } catch {
                 if CameraError.isLinkLost(error) { waiting = []; return }
             }
-            if !waiting.isEmpty { waiting.removeFirst() }
+            waiting.removeAll { $0.object.fileName == next.object.fileName && $0.since == next.since }
+        }
+    }
+
+    private static func isRaw(_ object: CameraObject) -> Bool { RawHold<CameraObject>.isRaw(object.fileName) }
+    /// The same for the RAW and the JPEG of a photo.
+    private static func photo(_ object: CameraObject) -> String { (object.fileName as NSString).deletingPathExtension }
+
+    /// The next file to copy. If only JPEGs are wanted, a RAW waits for its JPEG, and is copied if none comes.
+    private func next() -> (object: CameraObject, place: Place, since: ContinuousClock.Instant)? {
+        guard copiesOnlyJPEG?() == true else { return waiting.first }
+        // A file that is only in the camera's memory would be lost.
+        let raws = waiting.map(\.object).filter { Self.isRaw($0) && !$0.isHeldForHost }
+        for raw in raws where saved.contains(Self.photo(raw)) {
+            waiting.removeAll { $0.object.fileName == raw.fileName }
+            onStay?(raw)
+        }
+        return waiting.first { file in
+            guard Self.isRaw(file.object), !file.object.isHeldForHost else { return true }
+            return ContinuousClock.now - file.since > .seconds(5)
+                && !waiting.contains { !Self.isRaw($0.object) && Self.photo($0.object) == Self.photo(file.object) }
         }
     }
 }

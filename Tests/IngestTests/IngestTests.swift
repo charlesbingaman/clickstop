@@ -428,3 +428,17 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(MissedPhotos.find(on: card, shot: [], lostAt: Date(timeIntervalSince1970: 1010)) { _ in false }.map(\.name) == ["NEW.JPG"])
     }
 }
+
+@Suite struct RawHoldTests {
+    @Test func aRawStaysOnlyIfItsJPEGIsSafe() {
+        var hold = RawHold<String>()
+        #expect(RawHold<String>.isRaw("IMG_0001.CR3") && !RawHold<String>.isRaw("IMG_0001.JPG") && !RawHold<String>.isRaw("IMG_0001.HIF"))
+        // Either file can come first.
+        #expect(!hold.hold("raw 1", of: "1") && hold.jpegIsSafe("1") == "raw 1" && hold.isEmpty)
+        #expect(hold.jpegIsSafe("2") == nil && hold.hold("raw 2", of: "2"))
+        // A JPEG counts for one RAW only.
+        #expect(!hold.hold("raw 2 again", of: "2") && hold.release("2") == "raw 2 again" && hold.release("2") == nil)
+        _ = (hold.hold("raw 3", of: "3"), hold.hold("raw 4", of: "4"))
+        #expect(hold.releaseAll() == ["raw 3", "raw 4"] && hold.isEmpty)
+    }
+}

@@ -117,6 +117,16 @@ final class ShootingModel: ObservableObject {
     private var work: [Task<Void, Never>] = []
     private var shutterTimes: [ContinuousClock.Instant] = []
     private var hasStarted = false
+    /// Whether the RAW of a RAW and JPEG pair stays on the memory card.
+    @Published var copiesOnlyJPEG = Storage.defaults.bool(forKey: "copiesOnlyJPEG") {
+        didSet {
+            Storage.defaults.set(copiesOnlyJPEG, forKey: "copiesOnlyJPEG")
+            if !copiesOnlyJPEG { copyHeld(rawHold.releaseAll()) }
+        }
+    }
+    private var rawHold = RawHold<WaitingPhoto>()
+    /// How often the connection was lost. After that, the camera is asked whether it still knows a file.
+    private var losses = 0
     /// Photos the camera has announced that are not on the Mac yet. They outlive a lost connection.
     private var toCopy: [WaitingPhoto] = [] {
         didSet {
@@ -362,6 +372,11 @@ final class ShootingModel: ObservableObject {
             self?.shoots.place(for: object.fileName, camera: side.name) ?? Place(folder: Storage.photos, fileName: object.fileName, shoot: nil)
         }
         side.onPhoto = { [weak self] side, object, place in try await self?.copy(object, to: place, from: side) }
+        side.copiesOnlyJPEG = { [weak self] in self?.copiesOnlyJPEG ?? false }
+        side.onStay = { [weak self] raw in
+            self?.importer.staysOnCard(raw)
+            self?.log.add(.event, "\(raw.fileName) stays on the memory card, because its JPEG is saved")
+        }
         side.onLost = { [weak self] side, error in
             guard let self else { return }
             others.removeAll { $0 === side }
@@ -385,7 +400,7 @@ final class ShootingModel: ObservableObject {
     private func copy(_ object: CameraObject, to place: Place, from side: SideCamera) async throws {
         for attempt in 1... {
             do {
-                let url = try await PhotoStore.save(object, from: side.session, in: place.folder, as: place.fileName)
+                let url = try await PhotoStore.save(object, from: side.session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0) }
                 describe(url, in: place.shoot)
                 try? await side.session.confirmStored(object)
                 await finish(object, savedAs: url, in: place, from: side.name)
@@ -430,7 +445,7 @@ final class ShootingModel: ObservableObject {
             let loops = work
             loops.forEach { $0.cancel() }
             for loop in loops { await loop.value }
-            while isCopying { try? await Task.sleep(for: .milliseconds(50)) }
+            while isCopying || !rawHold.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
             guard others.contains(where: { $0 === side }) else {
                 // It was unplugged meanwhile, so the camera on screen stays.
                 if let session { watch(session, since: .now) }
@@ -557,7 +572,7 @@ final class ShootingModel: ObservableObject {
         // Numbers follow the order the photos were taken in, not the order they are copied in.
         let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName, group: seriesFolders?.folder(for: $0.fileName))) }
         for (object, place) in places.sorted(by: { $0.0.size < $1.0.size }) {
-            toCopy.append(WaitingPhoto(object: object, place: place, camera: cameraName))
+            queue(WaitingPhoto(object: object, place: place, camera: cameraName))
         }
         copyWaiting(from: session)
     }
@@ -569,6 +584,7 @@ final class ShootingModel: ObservableObject {
             return
         }
         let place = shoots.place(for: movie.fileName, camera: cameraName)
+        let taken = CameraClock.now, camera = cameraName
         let previous = movieCopier
         movieCopier = Task {
             await previous?.value
@@ -579,9 +595,9 @@ final class ShootingModel: ObservableObject {
                 // A movie past 4 GB has more bytes than the camera can say here, and half a movie must not pass for a whole one.
                 guard movie.size < Int(UInt32.max), try await session.stillHas(movie) else { throw CameraError.tooLarge }
                 let count = Count()
-                let url = try await PhotoStore.save(movie, from: session, in: place.folder, as: place.fileName, turn: { [weak self] in
+                let url = try await PhotoStore.save(movie, from: session, in: place.folder, turn: { [weak self] in
                     try await self?.movieTurn(count.next(), of: movie, over: session)
-                })
+                }, namer: { [shoots] in await shoots.fileName(for: place, at: $0, taken: taken, camera: camera) })
                 log.add(.photo, "\(movie.fileName) is saved as \(url.lastPathComponent)")
                 importer.remember(movie, copy: url)
                 copies.add(url, of: place.shoot)
@@ -606,7 +622,7 @@ final class ShootingModel: ObservableObject {
     private func collectMissed(from card: [CardFile]) {
         guard let since = lostAt, let session, lost?.camera == cameraName else { return }
         lostAt = nil
-        let waiting = Set(toCopy.map(\.object.fileName))
+        let waiting = Set((toCopy + rawHold.items).map(\.object.fileName))
         let missed = MissedPhotos.find(on: card, shot: shotNames, lostAt: since) { waiting.contains($0.name) || importer.isKnown($0) }
         guard !missed.isEmpty else { return }
         // After a long break they may belong to another shoot, and that is for the photographer to say.
@@ -615,9 +631,39 @@ final class ShootingModel: ObservableObject {
             return
         }
         for file in missed {
-            toCopy.append(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName, isCollected: true))
+            queue(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName, isCollected: true))
         }
         copyWaiting(from: session)
+    }
+
+    /// Everything is copied, except perhaps a RAW whose JPEG is on its way.
+    private func queue(_ photo: WaitingPhoto) {
+        // A file that is only in the camera's memory would be lost.
+        guard copiesOnlyJPEG, RawHold<WaitingPhoto>.isRaw(photo.object.fileName), !photo.object.isHeldForHost else { return toCopy.append(photo) }
+        if rawHold.hold(photo, of: photo.pair) { return leaveOnCard(photo) }
+        Task {
+            // The camera announces both files at once, or shortly after each other.
+            try? await Task.sleep(for: .seconds(5))
+            while toCopy.contains(where: { $0.pair == photo.pair }) { try? await Task.sleep(for: .seconds(1)) }
+            if let alone = rawHold.release(photo.pair) { copyHeld([alone]) }
+        }
+    }
+
+    private func leaveOnCard(_ raw: WaitingPhoto) {
+        // Otherwise it would be fetched as a missed photo after the cable was out.
+        shotNames.insert(raw.object.fileName)
+        importer.staysOnCard(raw.object)
+        log.add(.event, "\(raw.object.fileName) stays on the memory card, because its JPEG is saved")
+    }
+
+    private func copyHeld(_ raws: [WaitingPhoto]) {
+        guard !raws.isEmpty else { return }
+        toCopy += raws.map { raw in
+            var raw = raw
+            raw.isFromLostConnection = losses > 0
+            return raw
+        }
+        if let session { copyWaiting(from: session) }
     }
 
     private func copyWaiting(from session: any RemoteCamera) {
@@ -646,7 +692,7 @@ final class ShootingModel: ObservableObject {
                 if waiting.isFromLostConnection, try await !session.stillHas(object) {
                     return giveUp(waiting, because: "The camera did not recognize it after reconnecting.")
                 }
-                let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
+                let url = try await PhotoStore.save(object, from: session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0) }
                 describe(url, in: place.shoot)
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)
@@ -655,6 +701,7 @@ final class ShootingModel: ObservableObject {
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
                 shotNames.insert(object.fileName)
+                if copiesOnlyJPEG, !RawHold<WaitingPhoto>.isRaw(object.fileName), let raw = rawHold.jpegIsSafe(waiting.pair) { leaveOnCard(raw) }
                 await finish(object, savedAs: url, in: place, from: waiting.camera)
                 return true
             } catch {
@@ -672,6 +719,7 @@ final class ShootingModel: ObservableObject {
 
     private func giveUp(_ waiting: WaitingPhoto, because reason: String) -> Bool {
         toCopy.removeAll { $0.id == waiting.id }
+        if !RawHold<WaitingPhoto>.isRaw(waiting.object.fileName), let raw = rawHold.release(waiting.pair) { copyHeld([raw]) }
         let place = waiting.object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
         problem = "\(waiting.object.fileName) was not copied. \(place) \(reason)"
         return true
@@ -794,6 +842,15 @@ final class ShootingModel: ObservableObject {
     func dismissProblem() { problem = nil }
 
     // MARK: Actions
+
+    /// What the next photo will be called, as far as the camera has told.
+    var nextName: String { nextName(in: shoots.current) }
+
+    func nextName(in shoot: Shoot?) -> String {
+        func amount(_ setting: CameraSetting) -> Double? { value(of: setting)?.amount }
+        let now = PhotoDetails(taken: CameraClock.now, camera: cameraName, iso: amount(.iso).map { Int($0) }, shutter: amount(.shutterSpeed), aperture: amount(.aperture))
+        return shoots.nextName(in: shoot, camera: cameraName, newest: importer.newestOnCamera, details: now)
+    }
 
     func startShoot(_ shoot: Shoot) {
         let isNew = shoot.folder != shoots.current?.folder
@@ -972,7 +1029,8 @@ final class ShootingModel: ObservableObject {
         let time = Date().formatted(.verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
                                               timeZone: .current, calendar: .current))
         let place = shoots.place(for: "Live \(time).mov", camera: "Live view")
-        recorder.start(in: place.folder, as: place.fileName, turnedBy: turn.rawValue)
+        let name = place.slot == nil ? place.fileName : shoots.name(of: place, PhotoDetails(taken: Date(), camera: cameraName))
+        recorder.start(in: place.folder, as: name, turnedBy: turn.rawValue)
         stayAwake()
     }
 
@@ -1256,7 +1314,7 @@ final class ShootingModel: ObservableObject {
     // MARK: Ending
 
     private var hasPhotosOnTheWay: Bool {
-        isShooting || series.isRunning || isCopying || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
+        isShooting || series.isRunning || isCopying || !rawHold.isEmpty || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
     }
 
     /// Ends a series and a held shutter, and saves every photo that was taken before the app quits. After a minute the
@@ -1349,6 +1407,8 @@ final class ShootingModel: ObservableObject {
     private func forget(_ session: any RemoteCamera, _ message: String) async {
         let camera = cameraName
         lastFrame = frame ?? lastFrame
+        // A RAW that waits for its JPEG goes on waiting: both come back together.
+        losses += 1
         for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
         reset(message + waitingNote)
         guard let camera else { return }
@@ -1454,6 +1514,8 @@ private struct WaitingPhoto: Identifiable {
     let object: CameraObject
     let place: Place
     let camera: String?
+    /// The same for the RAW and the JPEG of a photo.
+    var pair: String { "\(camera ?? "")/\((object.fileName as NSString).deletingPathExtension)" }
     /// The camera's name for the photo may have changed since, so it is checked first.
     var isFromLostConnection = false
     /// Taken with the camera's own button while the cable was out.
