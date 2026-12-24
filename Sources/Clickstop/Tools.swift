@@ -215,6 +215,8 @@ struct PhotoTray: View {
                     }
                     .labelStyle(.iconOnly)
                 }
+                // A photo on a card has to be imported first.
+                .disabled(desk.isOnCard)
             }
         }
         .modifier(TrayForm())
