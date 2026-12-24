@@ -8,6 +8,7 @@ struct Viewer: View {
 
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var neutral: NeutralPicker
+    @ObservedObject private var client: ClientReview
 
     @ViewState private var isDropping = false
 
@@ -16,6 +17,7 @@ struct Viewer: View {
         self.settings = settings
         focus = model.focus
         neutral = model.neutral
+        client = model.client
     }
 
     private var choices: ScreenChoices { settings.choices }
@@ -127,6 +129,7 @@ struct Viewer: View {
         if model.reviewed != nil {
             if let image = model.reviewImage {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .overlay { if let photo = model.reviewed { ClientPins(notes: client[photo].notes) } }
             } else {
                 ProgressView()
             }

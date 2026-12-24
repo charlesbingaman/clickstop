@@ -13,6 +13,7 @@ struct ShootingView: View {
     @ObservedObject private var importer: ImportModel
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
+    @ObservedObject private var client: ClientReview
 
     @ViewState private var active = CameraSetting.shutterSpeed
     /// Where each dial is, so that scrolling changes the one under the pointer.
@@ -32,6 +33,7 @@ struct ShootingView: View {
         importer = model.importer
         series = model.series
         focus = model.focus
+        client = model.client
     }
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -88,6 +90,11 @@ struct ShootingView: View {
         ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
         // Keeps the last two at the window's right edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
+        ToolbarItem(id: "client", placement: .primaryAction) {
+            Button("Client", systemImage: "person.2") { client.isOpen.toggle() }
+                .help("Show photos on a second display, or on the client's phone or tablet")
+                .popover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
+        }
         ToolbarItem(id: "setups", placement: .primaryAction) {
             Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
                 .help("Bring back saved camera settings, overlays, layout and file names")
@@ -302,7 +309,7 @@ struct ShootingView: View {
         case 53: // escape
             if series.isRunning { series.stop(); return true }
             if model.neutral.isPicking { model.neutral.isPicking = false; return true }
-            if series.isOpen || showsImage { series.isOpen = false; showsImage = false; return true }
+            if series.isOpen || showsImage || client.isOpen { series.isOpen = false; showsImage = false; client.isOpen = false; return true }
             if focus.isOpen, model.reviewed == nil { focus.isOpen = false; return true }
             guard showsTools || model.reviewed != nil else { return false }
             if showsTools { showsTools = false } else { model.closeReview() }

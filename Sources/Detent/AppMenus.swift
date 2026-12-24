@@ -13,8 +13,10 @@ struct AppMenus: Commands {
     @ObservedObject private var marks: MarkBook
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
+    @ObservedObject private var client: ClientReview
 
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
         self.model = model
@@ -24,6 +26,7 @@ struct AppMenus: Commands {
         marks = model.marks
         series = model.series
         focus = model.focus
+        client = model.client
     }
 
     var body: some Commands {
@@ -75,6 +78,11 @@ struct AppMenus: Commands {
         }
         .disabled(!model.hasFrame)
         CropPicker(settings: settings)
+        Button(client.isDisplaying ? "Hide Client Display" : "Show Client Display", systemImage: "rectangle.on.rectangle") {
+            if client.isDisplaying { dismissWindow(id: "client") } else { openWindow(id: "client") }
+        }
+        .keyboardShortcut("d", modifiers: [.command, .shift])
+        Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }
         Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
             settings.showsInspector.toggle()
         }

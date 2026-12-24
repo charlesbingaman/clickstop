@@ -23,6 +23,8 @@ final class LivePicture: ObservableObject {
     @Published fileprivate(set) var frame: CGImage?
     fileprivate(set) var histogram = Histogram()
     fileprivate(set) var focus: [FocusFrame] = []
+    /// The newest picture as the camera sent it, without assistants.
+    fileprivate(set) var jpeg: Data?
     /// Where to measure the color, as fractions of the picture on screen.
     var probe: CGPoint?
     fileprivate(set) var patch: Patch?
@@ -50,6 +52,7 @@ final class ShootingModel: ObservableObject {
         get { live.frame }
         set {
             live.frame = newValue
+            if newValue == nil { live.jpeg = nil }
             if hasFrame != (newValue != nil) { hasFrame = newValue != nil }
         }
     }
@@ -90,6 +93,7 @@ final class ShootingModel: ObservableObject {
     let focus = FocusControl()
     let series = SeriesControl()
     let neutral = NeutralPicker()
+    let client = ClientReview()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
@@ -136,6 +140,7 @@ final class ShootingModel: ObservableObject {
         guard !hasStarted else { return }
         hasStarted = true
         focus.model = self
+        client.model = self
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
         importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
@@ -245,6 +250,7 @@ final class ShootingModel: ObservableObject {
                 live.patch = shown.2
                 live.count += 1
                 live.focus = news.focus
+                live.jpeg = news.jpeg
                 frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
@@ -482,6 +488,12 @@ final class ShootingModel: ObservableObject {
         var new = marks[photo]
         change(&new)
         save(new, for: photo)
+    }
+
+    func mark(_ photo: Photo, _ change: (inout PhotoMarks) -> Void) {
+        var new = marks[photo]
+        change(&new)
+        if new != marks[photo] { save(new, for: photo) }
     }
 
     func toggleMarking(_ set: Int) {
@@ -806,6 +818,7 @@ final class ShootingModel: ObservableObject {
     func shutDown() async {
         let session = self.session
         await importer.finish()
+        client.stopSharing()
         cancelWork()
         await session?.close()
         finder.closeCamera()
