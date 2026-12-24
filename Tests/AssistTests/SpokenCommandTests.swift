@@ -15,6 +15,7 @@ import Testing
         "one and a half stops down": (nil, -1.5), "one and a third stops up": (nil, 1.333), "aperture one stop down": (.aperture, -1), "one stop faster": (.shutterSpeed, -1),
         "ISO two stops up": (.iso, 2), "open up one stop": (.aperture, 1), "stop down half a stop": (.aperture, -0.5), "stop down": (.aperture, -1),
         "a 3rd of a stop up": (nil, 0.333), "A 3rd of a stock up.": (nil, 0.333), "2 3rds of a stop down": (nil, -0.667),
+        "a 3rd of a stopup": (nil, 0.333),
     ]
 
     @Test(arguments: stops.keys.sorted()) func understandsStops(_ text: String) {
