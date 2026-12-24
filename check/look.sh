@@ -46,7 +46,7 @@ card() {
 title() {
     start 1512 945 "$midnight" '{}' --title-bar
     shot title-1-live; code 49 "" 3; code 48 "" 2; shot title-2-photo; code 48; size 1100 720; shot title-3-small; size 1512 945
-    key 2 "command down" 4; code 124; code 36 "" 4; shot title-4-cull; code 124 "" 2; shot title-5-cull; code 124 "" 2; shot title-6-cull; stop
+    key 2 "command down" 4; code 124; code 36 "" 4; shot title-4-cull; code 124 "" 2; shot title-5-cull; code 124 "" 2; shot title-6-cull; code 124; code 124 "" 3; shot title-7-cull; stop
 }
 small() {
     start 1100 720 "$midnight" '{"showsExposure":true}'
@@ -57,6 +57,6 @@ small() {
     start 1100 720 "$light" '{"showsExposure":true}' --demo-vertical
     shot small-11-upright; key f; shot small-12-upright; key f; code 49 "" 3; code 48 "" 2; shot small-13-upright; stop
     start 1512 945 "$midnight" '{"showsExposure":true}'; key 2 "command down" 4; code 124; code 36 "" 4; read -r x y <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to get position of window 1" | tr ',' ' ')"
-    /tmp/click $((x + 1128)) $((y + 177)); sleep 2; shot chevron-1; stop
+    /tmp/click $((x + 1125)) $((y + 230)); sleep 2; shot chevron-1; stop
 }
 for scene in "$@"; do "$scene"; done
