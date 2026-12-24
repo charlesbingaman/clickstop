@@ -15,7 +15,7 @@ struct ManualLine: View {
     var body: some View {
         line.parts.reduce(Text("")) { $0 + text($1) }
             .font(.system(size: size))
-            .lineSpacing(size * 0.28)
+            .evenLines(size)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -45,6 +45,13 @@ struct ManualLine: View {
             let cap = Text(Image(nsImage: KeyArt.cap(stroke.element, size, isDark: scheme == .dark))).baselineOffset(-size * 0.3)
             return text + (stroke.offset > 0 ? Text(" then ") : Text("")) + cap
         }
+    }
+}
+
+private extension View {
+    /// Lines with keys in them are as far apart as all others. Before macOS 26 they are a little farther.
+    @ViewBuilder func evenLines(_ size: CGFloat) -> some View {
+        if #available(macOS 26, *) { lineHeight(.exact(points: size * 1.5)) } else { lineSpacing(size * 0.28) }
     }
 }
 
@@ -170,7 +177,7 @@ private struct BlockView: View {
         case .row(let symbol, let title, let line):
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(.tint).frame(width: 24).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 0) {
                     ManualLine(title).fontWeight(.medium)
                     ManualLine(line, size: 13).foregroundStyle(.secondary)
                 }

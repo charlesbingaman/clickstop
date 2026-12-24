@@ -68,6 +68,8 @@ struct LibraryView: View {
             .inspector(isPresented: $showsInfo) {
                 PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
+            // Outside of the search field's part of the window, which would take the Return key.
+            .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
             .onAppear {
                 library.follow(settings.choices.cull)
                 listen()
@@ -274,7 +276,19 @@ private struct LibrarySidebar: View {
                 }
             }
             if !folders.isEmpty {
-                Section("Folders") { ForEach(folders) { row($0, library.extraRoots.contains($0.folder) ? library.source(of: $0.folder) : .shoot($0.folder)) } }
+                Section("Folders") {
+                    ForEach(folders) { folder in
+                        if library.extraRoots.contains(folder.folder), case .folder(let place) = library.source(of: folder.folder) {
+                            DisclosureGroup {
+                                ForEach(library.shoots(in: place).filter { $0.folder != place }) { row($0, .shoot($0.folder)) }
+                            } label: {
+                                row(folder, .folder(place))
+                            }
+                        } else {
+                            row(folder, .shoot(folder.folder))
+                        }
+                    }
+                }
             }
             ForEach(years, id: \.year) { year, shoots in
                 Section(year) { ForEach(shoots) { row($0, .shoot($0.folder)) } }
@@ -292,7 +306,6 @@ private struct LibrarySidebar: View {
             library.add(folders)
             return !folders.isEmpty
         }
-        .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
     }
 
     /// A shoot, or a folder that was added with everything in it.
@@ -301,7 +314,7 @@ private struct LibrarySidebar: View {
         return Label {
             VStack(alignment: .leading, spacing: 1) {
                 name(shoot.title, source).lineLimit(1)
-                if let day = shoot.day { Text(LibraryModel.title(ofDay: day, hasYear: library.extraRoots.contains(shoot.folder))).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
+                if let day = shoot.day { Text(LibraryModel.title(ofDay: day, hasYear: library.extraRoots.contains(shoot.folder) || library.isAdded(shoot))).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
             }
         } icon: {
             Image(systemName: "folder")
@@ -339,8 +352,9 @@ private struct LibrarySidebar: View {
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
+    /// Those in a folder that was added are listed with it, or they would seem to be in the folder for shoots.
     private var years: [(year: String, shoots: [ShootFolder])] {
-        Dictionary(grouping: library.shoots.filter { $0.day != nil && !library.extraRoots.contains($0.folder) }, by: \.year)
+        Dictionary(grouping: library.shoots.filter { $0.day != nil && !library.isAdded($0) }, by: \.year)
             .sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
     }
 }

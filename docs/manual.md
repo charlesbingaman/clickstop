@@ -11,7 +11,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
 - **Handing Photos On**: [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies)
 - **Making It Yours**: [Change the shortcuts](#shortcuts), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
-- **If Something Is Wrong**: [The camera does not connect](#trouble-camera), [It does not take the photo](#trouble-shutter), [Photos arrive slowly or not at all](#trouble-copying), [Lightroom does not get the photos](#trouble-lightroom), [Report a problem](#report)
+- **If Something Is Wrong**: [The camera does not connect](#trouble-camera), [It does not take the photo](#trouble-shutter), [Photos arrive slowly or not at all](#trouble-copying), [Lightroom gets no photos](#trouble-lightroom), [Report a problem](#report)
 
 ## First Steps
 
@@ -24,7 +24,7 @@ From the cable to finished picks in seven steps.
 2. **Name the shoot.** Press `⌘N` and type a name. A first set is optional. Every photo is filed and named from this.
 3. **Set the exposure.** Point at a dial and scroll, drag it, or press its key and then the arrow keys.
 4. **Focus.** Click the place in the live view that should be sharp.
-5. **Take the photo** with `Space`, the round button, or the camera's own shutter button. It arrives in the filmstrip below.
+5. **Take the photo** with `Space`, the round button, or the camera’s own shutter button. It arrives in the filmstrip below.
 6. **Look and mark.** `Tab` opens the newest photo, and `P` marks it as a pick. `Tab` goes back.
 7. **Start the next set** with `N` whenever the product, dish or look changes.
 
@@ -43,8 +43,8 @@ Clickstop connects by itself as soon as it finds a camera, and again after the c
 - **Use a cable that carries data**: Some USB-C cables only charge. The one that came with the camera works.
 - **Plug it into the Mac itself**: Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow.
 - **Turn off Wi-Fi on the camera**: While it is on, some EOS cameras ignore the cable.
-- **Check the camera's USB setting**: If its Set-up menu has "Choose USB connection app", choose "Photo Import/Remote Control".
-- **Quit other camera apps**: Only one app at a time can control the camera: EOS Utility, Lightroom's tethering, Capture One and Photos each hold on to it.
+- **Check the camera’s USB setting**: If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.
+- **Quit other camera apps**: Only one app at a time can control the camera: EOS Utility, Lightroom’s tethering, Capture One and Photos each hold on to it.
 
 #### Which cameras
 
@@ -52,7 +52,7 @@ The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have
 
 #### A fast cable
 
-Click the camera's name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
+Click the camera’s name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
 
 <a id="screen"></a>
 ### The shooting screen
@@ -63,8 +63,7 @@ What is where, and what each part is for.
 - **Dials**: Shutter speed, aperture, ISO and exposure compensation. While a photo is open, its histogram and notes stand here.
 - **Buttons below the dials**: File format, white balance, drive, metering and focus. Each opens a grid of values.
 - **Shutter button**: Takes the photo, or starts and stops a [series](#series).
-- **Filmstrip**: The photos of this set, the newest first. The two buttons beside it are for [marking](#marking-buttons).
-- **The line under the picture**: What Clickstop noticed on the set. It is only there when there is something to say.
+- **Filmstrip**: The photos of this set, the newest first. An orange triangle says that [something changed on the set](#set-watch). The two buttons beside it are for [marking](#marking-buttons).
 
 #### The toolbar
 
@@ -75,7 +74,7 @@ What is where, and what each part is for.
 - **Series**: Brackets, focus stacks and intervals. `Q` opens it.
 - **On Set**: The set watch, dust, groups and voice control. `⇧⌘O` opens it.
 - **Assistants**: Everything that helps to judge the picture. `T` opens it.
-- **Client**: A second display, and a page for the client's phone.
+- **Client**: A second display, and a page for the client’s phone.
 - **Setups**: Everything as you had it, with one key.
 
 Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to go back. Four arrangements of the panels are in [Settings > Layout](#layout).
@@ -158,7 +157,7 @@ An overhead camera, a dish that will not wait, and light that has to stay warm w
 - **Focus where the fork goes**: Click that place in the live view. `Z` shows it at 5 and 10 times.
 - **Warm, not orange**: The warmth is right if a white plate reads almost gray under the pointer with the [histogram](#light) on. Red is the first color to blow, so look at the red curve.
 - **Work fast**: `Tab` opens the newest photo, `P` marks it, `Tab` goes back. No need to touch the mouse.
-- **Hands full**: Say "Camera, shoot" with [voice control](#voice).
+- **Hands full**: Say “Camera, shoot” with [voice control](#voice).
 
 #### What to leave to the Mac
 
@@ -192,9 +191,9 @@ Stay with the person, and let the Mac look after eyes and focus.
 
 #### While you shoot
 
-- **Closed eyes**: In the library, Clickstop writes "Eyes closed" and "Soft" on photos, and suggests the best of a burst. It never marks one by itself.
+- **Closed eyes**: In the library, Clickstop writes “Eyes closed” and “Soft” on photos, and suggests the best of a burst. It never marks one by itself.
 - **Close-ups**: A photo that is open while culling has its faces beside it, large. `F` shows or hides them.
-- **Away from the Mac**: "Camera, shoot." "Two stops down." "Mark that one." See [Voice control](#voice).
+- **Away from the Mac**: “Camera, shoot.” “Two stops down.” “Mark that one.” See [Voice control](#voice).
 - **Mark now, choose later**: `P` and `1` to `5` work the moment a photo arrives.
 
 #### Choosing afterward
@@ -228,7 +227,7 @@ Know that everyone has a good photo before anyone leaves.
 
 #### While they stand
 
-The line under the picture says who has no good photo yet, because of closed eyes or a look away. Go on until it is satisfied.
+An orange triangle in the filmstrip means that there is no photo yet in which everyone looks good. `⇧⌘O` says more. Go on until the triangle is gone.
 
 #### Choosing afterward
 
@@ -378,14 +377,14 @@ The modes stand in the middle of the toolbar. `1` to `9` choose them in that ord
 
 - **M**: You set all three. The best choice for flash and for sets that have to match.
 - **Av and Tv**: You set the aperture or the shutter speed, and the camera the rest. Its choice shows on the dial, follows the light, and says Auto.
-- **Fv**: Each value by itself is yours or the camera's. The most flexible mode, and all of it is in reach here.
+- **Fv**: Each value by itself is yours or the camera’s. The most flexible mode, and all of it is in reach here.
 
 #### Fv in practice
 
 1. Everything begins on Auto. The dials show what the camera would take right now.
 2. **Turn a dial to lock its value.** The other values go on following the light.
 3. **Give it back.** `Delete`, or a click on Auto, lets the camera choose the value again. `⌥Delete` gives back all of them.
-4. Exposure compensation is always there on Fv. It makes the camera's own choices brighter or darker.
+4. Exposure compensation is always there on Fv. It makes the camera’s own choices brighter or darker.
 
 Example for food by a window: lock f/4 and 1/200, leave ISO on Auto, and correct the look with compensation as clouds pass.
 
@@ -400,7 +399,7 @@ Click a button to open its values as a grid, or press its key. The arrow keys mo
 
 - **File format**: RAW, cRAW or none, and beside it the size of the JPEG. In the open grid, Up and Down change the RAW, Left and Right the JPEG.
 - **White balance**: Presets, Kelvin, or [from something gray](#color).
-- **Drive**: One photo at a time, continuous, or the camera's own timer. With continuous, holding `Space` takes a burst.
+- **Drive**: One photo at a time, continuous, or the camera’s own timer. With continuous, holding `Space` takes a burst.
 - **Metering**: What the camera looks at when it chooses the exposure.
 - **Focus mode and area**: One Shot holds the focus. Servo follows. Face and Tracking finds people by itself.
 
@@ -454,7 +453,7 @@ One key, one button, or the camera in your hand.
 - **`Space`**: Focuses and takes the photo.
 - **`⇧Space`**: Takes it at once and leaves the focus where it is.
 - **The round button**: The same with the mouse or a finger. During a series it stops the series.
-- **The camera's own button**: Works as always. The photo arrives just the same.
+- **The camera’s own button**: Works as always. The photo arrives just the same.
 
 #### Bursts
 
@@ -466,7 +465,7 @@ Set **Drive** to continuous. A short press takes one photo, and holding `Space` 
 
 #### What happens to the photo
 
-It stays on the card, is copied to the shoot's folder, gets its name, and appears in the filmstrip. If you have [a second drive](#safety), it goes there a moment later. If the cable comes out, photos taken with the camera's own button are collected when it is back.
+It stays on the card, is copied to the shoot’s folder, gets its name, and appears in the filmstrip. If you have [a second drive](#safety), it goes there a moment later. If the cable comes out, photos taken with the camera’s own button are collected when it is back.
 
 | Action | Keys |
 |---|---|
@@ -630,7 +629,7 @@ Control-click a place in the picture and choose **Add Measuring Point**. Up to f
 - **`F`**: Gives each brightness a color of its own. Even light on a background shows as one color.
 - **`M`**: Shows the live view in black and white, to judge light without color. The photos stay in color.
 
-Drag the two lines in a photo's histogram to change where the warnings start, or set them in **Settings > Marking**.
+Drag the two lines in a photo’s histogram to change where the warnings start, or set them in **Settings > Marking**.
 
 #### Color under the pointer
 
@@ -682,7 +681,7 @@ The same lines and crop can lie on a photo you have taken: `⇧G` in the library
 <a id="picture-overlay"></a>
 ### A picture over the live view
 
-Match a layout, an earlier photo or last year's catalog.
+Match a layout, an earlier photo or last year’s catalog.
 
 `O` lays a picture over the live view.
 
@@ -707,7 +706,7 @@ Look closely, or look the right way round.
 - **Rotate**: `R then L` or `R then R` rotates the live view, for a camera that is upright or hangs over a table. With a photo open they rotate that photo.
 - **Mirror**: `V` mirrors the live view, for someone who sees themselves in it.
 
-Rotating and mirroring are only for your eyes. Files are never changed, so copies and the client's page show the photo as it was taken.
+Rotating and mirroring are only for your eyes. Files are never changed, so copies and the client’s page show the photo as it was taken.
 
 | Action | Keys |
 |---|---|
@@ -756,16 +755,16 @@ Find out about a bumped camera or a dead flash after one photo, not after fifty.
 
 Turn it on in **On Set**, `⇧⌘O`. Then take a photo that everyone agrees on and mark it with `P`. It becomes the reference of this set, and each new photo is compared with it.
 
-The line under the picture says what is different:
+When something is different, the photo gets an orange triangle in the filmstrip, with a few words in place of its name, and the On Set button a red number:
 
-- **Camera**: "Camera moved 2% of the frame to the left", with how far it turned or came closer.
-- **Light**: "Left side is 1.2 stops darker. A light may not have fired."
+- **Camera**: “Camera moved 2% of the frame to the left”, with how far it turned or came closer.
+- **Light**: “Left side is 1.2 stops darker. A light may not have fired.”
 - **Color**: Warmer or cooler, greener or more magenta.
 - **Props**: What moved, came or went. People are left out.
 
 #### See it
 
-Click the line to see the place in the photo. `\` goes back and forth between the photo and its reference, so that you see at once what moved. If the change was on purpose, click **Use as Reference**, and the next photos are compared with the new one.
+Click the On Set button. Under **Newest Photo** it says what was found, and **Open Photo** or **Show Where** leads there. Beside the open photo, the same stands at the foot of the column. `\` goes back and forth between the photo and its reference, so that you see at once what moved. If the change was on purpose, click **Use as Reference**, and the next photos are compared with the new one.
 
 In On Set you choose how you are told, silent, with a sound, or aloud, how small a change is mentioned, and which photo is the reference.
 
@@ -783,10 +782,10 @@ Clean it on the table, not in Photoshop.
 
 `⌥⌘L` looks for dust in the newest photo, or in the one that is open. Turn on **Look for dust and hair in new photos** in On Set to have each new photo checked.
 
-1. The line under the picture says how many places there are. Click it.
-2. Clickstop shows the first place at 100%, with a ring around it.
-3. `→` goes to the next, `←` to the one before, and `Esc` ends.
-4. `Delete` takes a place off the list for this set, if it belongs there.
+1. **On Set**, `⇧⌘O`, says how many places there are. The photo also gets an orange triangle in the filmstrip if a place is new since your clean photo.
+2. **Go Through Them** shows the first place at 100%, with a ring around it.
+3. `→` goes to the next, `←` to the one before, and `Esc` ends. The buttons for it are in the column beside the photo.
+4. **Ignore This Spot**, or `Delete`, takes a place off the list for this set, if it belongs there.
 
 It finds specks, hairs and lint, a label that is not straight, and a lens that may be smudged. It does **not** find fingerprints, or a hair that lies dead straight.
 
@@ -801,7 +800,7 @@ It finds specks, hairs and lint, a label that is not straight, and a lens that m
 
 Who still needs a good photo?
 
-Turn on **Follow everyone in group shots** in On Set, `⇧⌘O`. Clickstop follows each face through the photos of a group and says under the picture who has no good one yet, because of closed eyes or a look away.
+Turn on **Follow everyone in group shots** in On Set, `⇧⌘O`. Clickstop follows each face through the photos of a group. As long as there is none in which everyone looks good, with open eyes and toward the camera, the best one so far has an orange triangle, and On Set says how many people are missing.
 
 **Compare Faces of the Group** opens a table with everyone in every photo. The best of each person has an outline, and faces with closed eyes are dimmed. Click a face to open its photo.
 
@@ -814,22 +813,22 @@ It helps to choose two or three photos to put together later. Clickstop does not
 
 For when your hands are full of plates.
 
-`⇧⌘V` turns it on and off. The microphone in the line under the picture shows that it listens, and what it heard. Begin with "Camera", so that talk on the set does not set anything off.
+`⇧⌘V` turns it on and off. While it is on, the On Set button shows a microphone with bars that move with the sound, and below the name of the shoot stands what was heard and done. Begin with “Camera”, so that talk on the set does not set anything off.
 
-- **Shooting**: "Camera, shoot." "Focus." "Next set." "Next set called blue cups."
-- **Light**: "Two stops down." "A third of a stop up." "Brighter." "f 5.6." "ISO 400." "Shutter 1/250." "5600 kelvin."
-- **Marks**: "Mark that one." "Reject." "Four stars." "Red." "Clear marks." "Undo."
-- **Photos**: "Next photo." "Previous photo." "Latest." "Zoom." "Compare." "Live view."
-- **Set**: "Use as reference." "Check for dust."
-- **End**: "Stop listening."
+- **Shooting**: “Camera, shoot.” “Focus.” “Next set.” “Next set called blue cups.”
+- **Light**: “Two stops down.” “A third of a stop up.” “Brighter.” “f 5.6.” “ISO 400.” “Shutter 1/250.” “5600 kelvin.”
+- **Marks**: “Mark that one.” “Reject.” “Four stars.” “Red.” “Clear marks.” “Undo.”
+- **Photos**: “Next photo.” “Previous photo.” “Latest.” “Zoom.” “Compare.” “Live view.”
+- **Set**: “Use as reference.” “Check for dust.”
+- **End**: “Stop listening.”
 
-You can say several at once: "Camera, next set, two stops down, mark that one."
+You can say several at once: “Camera, next set, two stops down, mark that one.”
 
 In On Set you can choose another name to listen for, go without a name, and choose whether it answers with a sound, a voice, or not at all.
 
 #### If it does not hear you
 
-On Set shows how loud the microphone is, what was heard last, and lets you choose another microphone. The line under the picture says what is wrong: no permission, a microphone that is muted or unplugged, or sound without words. Wireless headphones take a second to turn their microphone on, and play music in call quality meanwhile.
+On Set shows how loud the microphone is, what was heard last, and lets you choose another microphone. Below the name of the shoot it says what is wrong: no permission, a microphone that is muted or unplugged, or sound without words. Wireless headphones take a second to turn their microphone on, and play music in call quality meanwhile.
 
 It needs macOS 26, understands English, and asks once for the microphone. Sound is worked out on this Mac and not kept.
 
@@ -850,7 +849,7 @@ Open the **Client** button in the toolbar.
 
 #### Phones and tablets
 
-Turn on **Share on this network**. Clickstop shows a code: point the phone's camera at it, and the photos of this shoot open in the browser. No app is needed.
+Turn on **Share on this network**. Clickstop shows a code: point the phone’s camera at it, and the photos of this shoot open in the browser. No app is needed.
 
 - **Hearts**: A heart on the phone can become a pick, five stars or a purple label here.
 - **Notes**: Notes stand under the photo in Clickstop, at the place that was tapped.
@@ -869,7 +868,7 @@ A display that does not blind you or light the set.
 
 `⌥⌘N` darkens and reddens the whole display, for stars, fireworks or a dark set. Choose how dark and how red in the panel of its button, which waits in **View > Customize Toolbar**.
 
-The colors on screen are wrong while it is on, so do not judge photos by them. The Mac's own colors come back when you turn it off or quit.
+The colors on screen are wrong while it is on, so do not judge photos by them. The Mac’s own colors come back when you turn it off or quit.
 
 | Action | Keys |
 |---|---|
@@ -1028,7 +1027,7 @@ Another background behind a copy, to agree on a direction.
 - **A color**: With or without a shadow.
 - **A picture**: From a file.
 
-Save the copy or share it. It is kept under "Client Previews" in the shoot, and the photo itself stays as it is.
+Save the copy or share it. It is kept under “Client Previews” in the shoot, and the photo itself stays as it is.
 
 > It is a rough copy to talk about, not a retouch. Look at the edges before you send it.
 
@@ -1043,7 +1042,7 @@ Save the copy or share it. It is kept under "Client Previews" in the shoot, and 
 
 Name it once, and every photo finds its place.
 
-A **shoot** is one job or one day. A **set** is one product, dish or look in it. On the Mac each is a folder, and every shoot's folder begins with the date:
+A **shoot** is one job or one day. A **set** is one product, dish or look in it. On the Mac each is a folder, and every shoot’s folder begins with the date:
 
 - 2026.12.24 Winter still life
 - and in it: Pears, Oranges, Candles
@@ -1068,7 +1067,7 @@ Without a shoot, photos go into a folder with the date.
 
 Put names together from parts, and see the result before the first photo.
 
-At first a photo is called like its shoot and has the camera's own number: **2026.12.24_Winter still life_0156**. A RAW and its JPEG get the same name.
+At first a photo is called like its shoot and has the camera’s own number: **2026.12.24_Winter still life_0156**. A RAW and its JPEG get the same name.
 
 To change it, open **Settings > Files**, or **Change Names** in New Shoot:
 
@@ -1078,7 +1077,7 @@ To change it, open **Settings > Files**, or **Change Names** in New Shoot:
 
 The next name is shown while you do it. Folders always begin with the date.
 
-> An existing file is never replaced. If a name is taken, the new photo gets "-2".
+> An existing file is never replaced. If a name is taken, the new photo gets “-2”.
 
 <a id="photo-info"></a>
 ### Photographer, captions and keywords
@@ -1186,7 +1185,7 @@ Captions need macOS 27 with Apple Intelligence turned on. Without it, photos get
 
 A card becomes named shoots, and every copy is checked.
 
-`⇧⌘I` opens the import. It reads the camera's card over the cable, a card in a reader, which is much faster, or any folder.
+`⇧⌘I` opens the import. It reads the camera’s card over the cable, a card in a reader, which is much faster, or any folder.
 
 1. **Look at the shoots.** Photos are split by day and by breaks in time. New photos are chosen, and those that are on the Mac already are not.
 2. **Name them.** `N` goes to the name, and Return to the next one.
@@ -1205,7 +1204,7 @@ Go on working while it copies. `⌘.` stops it, and what is copied stays.
 - **Interrupted**: If the card comes out, the import goes on by itself when it is back.
 - **Only reads**: Nothing on the card is changed or deleted. Erase it in the camera when the summary says that all is copied.
 
-A movie of over 4 GB cannot come over the camera's cable. Use a card reader for it.
+A movie of over 4 GB cannot come over the camera’s cable. Use a card reader for it.
 
 | Action | Keys |
 |---|---|
@@ -1225,13 +1224,13 @@ Copy only what you want to keep.
 
 - **Rejected**: Photos you reject are not copied.
 - **Keep Only Picks**: Leaves out everything you did not pick.
-- **Stars from the camera**: Stars you gave with the camera's rating button are shown. **Keep Only These** leaves out photos without stars.
+- **Stars from the camera**: Stars you gave with the camera’s rating button are shown. **Keep Only These** leaves out photos without stars.
 
 Marks go along with the copies. `V` goes back to the shoots.
 
 If you would rather not wait, start the import and press `C`: you choose from what has arrived while the rest is copied.
 
-> Close-ups of faces and suggestions need a card reader, because the camera's cable is too slow for them.
+> Close-ups of faces and suggestions need a card reader, because the camera’s cable is too slow for them.
 
 | Action | Keys |
 |---|---|
@@ -1294,7 +1293,7 @@ For a client, a retoucher or another program, with all your marks.
 Choose photos in the library, or pick them while culling, and press `⇧⌘E`. If nothing is picked, the open photo is copied. The options are in the window where you choose the folder:
 
 - **Files**: RAW and JPEG, or only one of the two.
-- **Marks**: Flags, stars, colors and captions in an XMP file beside each RAW, for Adobe's and other programs.
+- **Marks**: Flags, stars, colors and captions in an XMP file beside each RAW, for Adobe’s and other programs.
 - **Drawings**: A JPEG with the drawing on it, for each photo you drew on.
 - **Folders**: Each shoot in a folder of its own, if you like.
 
@@ -1387,7 +1386,7 @@ Nearly always it is the cable, Wi-Fi, or another app.
 
 Clickstop looks for the camera all the time and says what to check. If the Mac does not see it at all, go through [Connect a camera](#connect).
 
-#### "Isn't Responding"
+#### “Isn’t Responding”
 
 The Mac sees the camera, but Clickstop cannot get through.
 
@@ -1418,7 +1417,7 @@ Find out what the camera is waiting for.
 - **A series is set**: The shutter button says so. Open the series with `Q` and choose **Reset to One Photo**.
 - **The key does nothing**: `Space` does not work while you type in a field. Press `Esc` first.
 
-If one of the camera's settings is dimmed, the shooting mode does not allow it, or a real switch on the camera or lens decides.
+If one of the camera’s settings is dimmed, the shooting mode does not allow it, or a real switch on the camera or lens decides.
 
 <a id="trouble-copying"></a>
 ### Photos arrive slowly or not at all
@@ -1435,7 +1434,7 @@ Speed is a question of the cable, and room a question of the drive.
 Press `⇧⌘I`. Whatever is on the card and not on the Mac is chosen there already.
 
 <a id="trouble-lightroom"></a>
-### Lightroom does not get the photos
+### Lightroom gets no photos
 
 Settings > Lightroom says what it is waiting for.
 

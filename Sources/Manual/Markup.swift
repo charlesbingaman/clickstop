@@ -1,6 +1,17 @@
 import Foundation
 import Shortcuts
 
+/// Quotes as they are printed. The first of a pair opens, and the next one closes. What is in braces is a key and stays.
+func curled(_ text: String) -> String {
+    var isOpen = false, isKey = false
+    return String(text.map { sign -> Character in
+        if sign == "{" || sign == "}" { isKey = sign == "{" }
+        if isKey { return sign }
+        if sign == "\"" { isOpen.toggle() }
+        return sign == "'" ? "\u{2019}" : sign == "\"" ? (isOpen ? "\u{201C}" : "\u{201D}") : sign
+    })
+}
+
 /// A line of the manual. Keys are commands and not letters, so that everyone reads the keys they have.
 ///
 ///     Press {takePhoto}, leave with {=Esc}, and see **Camera > Series** or [Focus](focus).
@@ -24,7 +35,7 @@ public struct Line: Hashable, Sendable {
 
     /// What it does not understand stays as it is written, where a test finds it.
     public init(_ source: String) {
-        var parts: [Part] = [], words = "", rest = Substring(source)
+        var parts: [Part] = [], words = "", rest = Substring(curled(source))
         func add(_ part: Part) {
             if !words.isEmpty { parts.append(.text(words)) }
             words = ""
@@ -154,7 +165,7 @@ public enum Block: Hashable, Sendable {
         if let (number, text) = number(line) { return .step(number, Line(text)) }
         let rest = String(line.dropFirst(2))
         switch line.prefix(2) {
-        case "##": return .heading(String(rest.dropFirst()))
+        case "##": return .heading(curled(String(rest.dropFirst())))
         case "- ": return .bullet(Line(rest))
         case "> ": return .tip(Line(rest))
         case "! ": return .keys(rest.split(separator: " ").compactMap { KeyCommand(rawValue: String($0)) })

@@ -128,7 +128,7 @@ public enum MainUse: String, CaseIterable, Codable, Sendable, Identifiable {
         3. Open **On Set** with {onSet} and turn on [Follow everyone in group shots](group-shots).
 
         ## While they stand
-        The line under the picture says who has no good photo yet, because of closed eyes or a look away. Go on until it is satisfied.
+        An orange triangle in the filmstrip means that there is no photo yet in which everyone looks good. {onSet} says more. Go on until the triangle is gone.
 
         ## Choosing afterward
         @ person.2.crop.square.stack | Faces beside each other | **Compare Faces of the Group** shows everyone in every photo, with the best of each person outlined.
