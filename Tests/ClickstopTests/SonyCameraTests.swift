@@ -35,7 +35,7 @@ import Testing
         let (model, camera, folder) = try await connected()
         defer { try? FileManager.default.removeItem(at: folder) }
         #expect(!model.camera.keepsPhotosOnCard && model.camera.photosLeft == nil && model.rawEnding == "ARW")
-        #expect(model.importer.hidden == "Demo camera" && model.importer.source == nil)
+        #expect(model.importer.cardlessCamera == "Demo camera" && model.importer.source == nil)
         model.set(.quality, to: SettingValue("RAW + Large Fine"))
         try await until { model.camera.values[.quality]?.name == "RAW + Large Fine" }
         model.takePhoto(autofocus: true)
