@@ -124,6 +124,16 @@ that is already there stays. Captions need macOS 27 with Apple Intelligence; old
 blurred, a color, or a picture. It is meant for agreeing on a direction, and is saved under "Client Previews"
 in the shoot.
 
+**Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
+the live view. H shows the histogram for brightness and each color, and the color under the pointer in RGB, HSB
+and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
+they start. Shift-G lays the overlay set and the crop of the live view over the photo, and I shows what the camera
+wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
+RAW, and say so: the RAW often holds more. Nothing is measured while they are off.
+
+Command-L and Command-R turn a photo on this Mac's screens, and "Open With" hands it to another app. Turning never
+changes the file, so copies and the client's web page show it as it was taken.
+
 Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
 are kept apart from the photo, which never changes.
 
@@ -235,6 +245,9 @@ While a photo is on screen, in the library or beside the live view:
 | Z, or Space in the library | Zoom in on the face or focus point, and back |
 | C, Tab | Compare side by side, go round them |
 | D, Shift-D | Draw on the photo, with Shift held for straight arrows and round circles; show or hide drawings |
+| H, E, J, Y, I | Histogram with the color under the pointer, blown highlights, blocked shadows, focus points, photo info |
+| Shift-G | The live view's overlays on the photo (beside the live view G does the same) |
+| Cmd-L, Cmd-R | Turn the photo on screen; the file stays as it is |
 | N, F, G (library) | Next unrated photo, close-ups of faces, back to all photos |
 | Cmd-Z | Undo |
 

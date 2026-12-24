@@ -34,7 +34,7 @@ struct Picture: @unchecked Sendable, Equatable {
         self.buffer = buffer
     }
 
-    fileprivate static func buffer(_ width: Int, _ height: Int, _ format: OSType, _ colors: CGColorSpace?) -> CVPixelBuffer? {
+    static func buffer(_ width: Int, _ height: Int, _ format: OSType, _ colors: CGColorSpace?) -> CVPixelBuffer? {
         var buffer: CVPixelBuffer?
         CVPixelBufferCreate(nil, width, height, format, [
             kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any], kCVPixelBufferMetalCompatibilityKey: true,

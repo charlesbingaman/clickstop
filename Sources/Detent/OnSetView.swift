@@ -1,6 +1,7 @@
 import Assist
 import Cameras
 import Library
+import LiveTools
 import Shoots
 import SwiftUI
 
@@ -218,7 +219,7 @@ struct GroupFaces: View {
                 desk.show(item.id)
                 close()
             } label: {
-                FaceCrop(item: item, area: check.faces[index].area, loader: desk.loader)
+                FaceCrop(item: item, area: check.faces[index].area, turn: desk.marks.turn(of: item.id), loader: desk.loader)
                     .frame(width: Self.side, height: Self.side)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.control))
                     .opacity(isGood ? 1 : 0.4)
@@ -239,6 +240,7 @@ struct GroupFaces: View {
 private struct FaceCrop: View {
     let item: CullItem
     let area: PhotoFacts.Area
+    let turn: LiveTurn
     let loader: PhotoLoader
 
     @ViewState private var picture: Picture?
@@ -249,7 +251,7 @@ private struct FaceCrop: View {
             if let picture {
                 let pixels = max(area.width * picture.size.width, area.height * picture.size.height) * 1.35
                 let width = min(pixels / picture.size.width, 1), height = min(pixels / picture.size.height, 1)
-                PictureCrop(picture: picture, area: CGRect(x: min(max(area.centerX - width / 2, 0), 1 - width), y: min(max(area.centerY - height / 2, 0), 1 - height), width: width, height: height))
+                PictureCrop(picture: picture, area: CGRect(x: min(max(area.centerX - width / 2, 0), 1 - width), y: min(max(area.centerY - height / 2, 0), 1 - height), width: width, height: height), turn: turn)
             }
         }
         .task(id: item.id) { picture = await loader.load(item, .preview) }

@@ -2,6 +2,7 @@ import AppKit
 import Assist
 import Combine
 import Library
+import LiveTools
 import Shoots
 
 /// A row of photos being looked at and judged: which one is on show, its marks, its group,
@@ -65,6 +66,9 @@ final class PhotoDesk: ObservableObject {
     let marks: MarkBook
     let loader: PhotoLoader
     let zoom = ZoomState()
+    /// The histogram and the warnings of the photo on show, and the color under the pointer.
+    let meter = PhotoMeter()
+    let pointed = PointedColor()
 
     var onProblem: (String) -> Void = { _ in }
     var sendToLightroom: ([CullItem]) -> Void = { _ in }
@@ -232,11 +236,22 @@ final class PhotoDesk: ObservableObject {
 
     func toggleZoom(at spot: CGPoint? = nil) { zoom.toggle(at: spot ?? focusSpot) }
 
-    /// Where looking closely starts: the first face, or where the camera focused.
+    /// Where looking closely starts: the first face, or where the camera focused. In parts of the photo as it is turned on screen.
     var focusSpot: CGPoint? {
         guard let current else { return nil }
-        if let face = checks[current.id]?.faces.first { return CGPoint(x: face.area.centerX, y: face.area.centerY) }
-        return current.record.facts?.focusPoint.map { CGPoint(x: $0.x, y: $0.y) }
+        let face = checks[current.id]?.faces.first.map { CGPoint(x: $0.area.centerX, y: $0.area.centerY) }
+        let spot = face ?? current.record.facts?.focusPoint.map { CGPoint(x: $0.x, y: $0.y) }
+        return spot.map(marks.turn(of: current.id).shown)
+    }
+
+    /// Turns the photo on screen. Its file stays as it is.
+    func turn(by degrees: Int) {
+        guard let current else { return }
+        guard !isOnCard else { return say("Import the photo first, then you can turn it", canUndo: false) }
+        guard marks.turn([current.id], by: degrees) else { return }
+        // Up close, the same spot stays in the middle.
+        if zoom.isZoomed { zoom.look(at: LiveTurn.none.turned(by: degrees).shown(zoom.center)) }
+        say(degrees < 0 ? "Turned left" : "Turned right")
     }
 
     func next(_ offset: Int) {
@@ -489,11 +504,13 @@ final class PhotoDesk: ObservableObject {
         var isBest = false
         var remarks: [PhotoCheck.Remark] = []
         var isDrawnOn = false
+        var turn = LiveTurn.none
     }
 
     func look(of photo: URL) -> Look {
         Look(marks: marks[photo], isCurrent: current?.id == photo, isCompared: compared.contains { $0.id == photo },
-             isBest: suggestedBest(of: photo) == photo, remarks: remarks(on: photo), isDrawnOn: !marks.sketch(on: photo).isEmpty)
+             isBest: suggestedBest(of: photo) == photo, remarks: remarks(on: photo), isDrawnOn: !marks.sketch(on: photo).isEmpty,
+             turn: marks.turn(of: photo))
     }
 
     /// Looks at the photos nearest to the one on show first, a few at a time and only when nothing else is waiting.

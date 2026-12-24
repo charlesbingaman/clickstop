@@ -3,6 +3,7 @@ import Assist
 import AVFoundation
 import Combine
 import Library
+import LiveTools
 import Shoots
 
 /// Looks at each new photo while the shoot goes on: whether the set is still as approved, whether something is dirty,
@@ -306,14 +307,9 @@ final class OnSet: ObservableObject {
     // MARK: Flaws
 
     private func flawNote(_ found: [Flaw], _ photo: URL) -> Note {
-        guard !found.isEmpty else { return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: nothing(photo), photo: photo) }
+        guard !found.isEmpty else { return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: flaws.nothing(in: photo), photo: photo) }
         let words = found.count == 1 ? found[0].words : "\(found.count) places to check, such as \(found[0].words.lowercased())"
         return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: words, isAlert: true, areas: found.compactMap(\.area), photo: photo)
-    }
-
-    private func nothing(_ photo: URL) -> String {
-        if flaws.speckled.contains(photo) { return "The surface is speckled. Pick a clean photo, and only new dust is shown." }
-        return reference(for: photo).map { "No new dust or hair since \(Self.number($0.name))" } ?? "No dust or hair found"
     }
 
     /// Looks at the photo on show, or else at the newest.
@@ -324,7 +320,7 @@ final class OnSet: ObservableObject {
             let found = await flaws.look(at: item, desk.loader, besides: reference(for: item.id))
             isLooking = false
             put(flawNote(found, item.id), .flaws)
-            if !found.isEmpty { show(.flaws) } else if desk.current != nil { desk.say(nothing(item.id), canUndo: false) }
+            if !found.isEmpty { show(.flaws) } else if desk.current != nil { desk.say(flaws.nothing(in: item.id), canUndo: false) }
         }
     }
 
@@ -348,12 +344,12 @@ final class OnSet: ObservableObject {
 
     func go(to place: Int) {
         guard let desk, !stops.isEmpty else { return endTour() }
-        let place = (place + stops.count) % stops.count, flaw = stops[place]
+        let place = (place + stops.count) % stops.count, flaw = stops[place], turn = desk.current.map { desk.marks.turn(of: $0.id) } ?? .none
         (stop, toured) = (place, desk.current?.id)
         desk.outlined = [flaw.area].compactMap { $0 }
         // A label is seen as a whole, a speck only up close.
         if let area = flaw.area, max(area.width, area.height) < 0.2 {
-            desk.zoom.zoom(to: 1, at: CGPoint(x: area.centerX, y: area.centerY))
+            desk.zoom.zoom(to: 1, at: turn.shown(CGPoint(x: area.centerX, y: area.centerY)))
         } else {
             desk.zoom.zoom(to: nil)
         }

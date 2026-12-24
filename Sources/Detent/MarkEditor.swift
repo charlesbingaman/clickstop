@@ -566,6 +566,7 @@ struct MarkingSettings: View {
                 }
             }
             Section("Culling") { CullOptions(settings: settings, isMenu: false) }
+            Section("Warnings on Photos") { ToneLimitRows(settings: settings) }
         }
         .formStyle(.grouped)
     }

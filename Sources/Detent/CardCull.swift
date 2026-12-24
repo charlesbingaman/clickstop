@@ -196,7 +196,7 @@ struct CardCullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            if canCheck, choices.showsCloseUps { CloseUps(desk: desk, flaws: nil) }
+            CullColumn(desk: desk, settings: settings, hasCloseUps: canCheck)
         }
         .padding(Theme.gap)
         .onAppear(perform: follow)
@@ -229,6 +229,7 @@ final class CardCullKeys {
         case 53: if !desk.stepBack() { close() } // escape
         default:
             if zones.pressSwitch(event, desk, settings.choices, .culling) || CullKeys.judge(event, desk) { return true }
+            if CullKeys.assist(event, desk, settings, .culling) { return true }
             switch MarkKeys.name(event) {
             case "N": desk.nextUnrated()
             case "G", "V": close()

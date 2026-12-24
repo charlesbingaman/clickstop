@@ -29,8 +29,8 @@ final class FlawFinder: ObservableObject {
     /// Under the address of the photo. Empty if it looked and found nothing.
     @Published private(set) var found: [URL: [Flaw]] = [:]
     @Published private(set) var busy: Set<URL> = []
-    /// Photos of a surface with so many specks of its own that dust cannot be told from them.
-    private(set) var speckled: Set<URL> = []
+    /// What to say where nothing was found.
+    private var reasons: [URL: String] = [:]
     /// What was there already when the photo of the set was approved.
     private var approved: (photo: URL, spots: SpotFinder.Result)?
     /// What the photographer has waved away. The same speck in the next photo is no news.
@@ -55,17 +55,21 @@ final class FlawFinder: ObservableObject {
         let folder = item.id.deletingLastPathComponent()
         let flaws = all.flaws.filter { flaw in flaw.area.map { area in !known.contains { $0.folder == folder && $0.area.isAbout(area) } } ?? true }
         found[item.id] = flaws
-        if all.isSpeckled, before == nil { speckled.insert(item.id) } else { speckled.remove(item.id) }
+        // Dust cannot be told from the specks of the surface itself.
+        reasons[item.id] = before != nil ? reference.map { "No new dust or hair since \(OnSet.number($0.name))" }
+            : all.isSpeckled ? "The surface is speckled. Pick a clean photo, and only new dust is shown." : nil
         order.append(item.id)
         if order.count > 200 {
             let old = order.removeFirst()
             if !order.contains(old) {
                 found[old] = nil
-                speckled.remove(old)
+                reasons[old] = nil
             }
         }
         return flaws
     }
+
+    func nothing(in photo: URL) -> String { reasons[photo] ?? "No dust or hair found" }
 
     /// It belongs there. It is not mentioned again in this set.
     func dismiss(_ flaw: Flaw, on photo: URL) {

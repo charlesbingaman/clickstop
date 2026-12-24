@@ -15,15 +15,21 @@ public struct PhotoFile: Sendable {
     public private(set) var pictures: [Picture] = []
     /// False when only macOS can open the file, so there are no notes here either.
     public private(set) var isUnderstood = false
+    /// Only if they were asked for.
+    private(set) var details: PhotoDetails?
 
-    public init?(_ url: URL) {
+    public init?(_ url: URL) { self.init(url, isDetailed: false) }
+
+    init?(_ url: URL, isDetailed: Bool) {
         guard let source = ByteSource(url) else { return nil }
-        self.init(source)
+        self.init(source, isDetailed)
     }
 
-    public init(_ data: Data) { self.init(ByteSource(data)) }
+    public init(_ data: Data) { self.init(ByteSource(data), false) }
+    init(_ data: Data, isDetailed: Bool) { self.init(ByteSource(data), isDetailed) }
 
-    private init(_ source: ByteSource) {
+    private init(_ source: ByteSource, _ isDetailed: Bool) {
+        if isDetailed { details = PhotoDetails() }
         guard let start = source.read(at: 0, count: 12) else { return }
         if start.starts(with: [0xFF, 0xD8]) {
             readJPEG(source)
@@ -83,10 +89,16 @@ public struct PhotoFile: Sendable {
     private mutating func readTables(_ block: TIFFBlock, _ source: ByteSource, at base: Int) {
         let (main, next) = block.table(at: block.firstTable)
         facts.readMain(block, main)
+        details?.readMain(block, main)
         if let place = block.integer(main[0x8769]) {
             let exif = block.table(at: place).tags
             facts.readExif(block, exif)
-            if let notes = exif[0x927C], facts.camera?.contains("Canon") == true { facts.readCanon(block, block.table(at: notes.place).tags) }
+            details?.readExif(block, exif, camera: facts.camera)
+            if let notes = exif[0x927C], facts.camera?.contains("Canon") == true {
+                let canon = block.table(at: notes.place).tags
+                facts.readCanon(block, canon)
+                details?.readCanon(block, canon)
+            }
         }
         // In a CR2 the first table is a full-size JPEG in one strip.
         if block.integer(main[0x0103]) == 6 {
@@ -147,9 +159,15 @@ public struct PhotoFile: Sendable {
         } else if note.name.hasPrefix("CMT"), let tiff = TIFFBlock(Data(block.data[note.body..<note.end])) {
             let tags = tiff.table(at: tiff.firstTable).tags
             switch note.name {
-            case "CMT1": facts.readMain(tiff, tags)
-            case "CMT2": facts.readExif(tiff, tags)
-            case "CMT3": facts.readCanon(tiff, tags)
+            case "CMT1":
+                facts.readMain(tiff, tags)
+                details?.readMain(tiff, tags)
+            case "CMT2":
+                facts.readExif(tiff, tags)
+                details?.readExif(tiff, tags, camera: facts.camera)
+            case "CMT3":
+                facts.readCanon(tiff, tags)
+                details?.readCanon(tiff, tags)
             default: break
             }
         }

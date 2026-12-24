@@ -689,6 +689,9 @@ final class LibraryModel: ObservableObject {
         marks.set(Dictionary(new) { $1 }, name: photos.count == 1 ? action.title : "\(action.title), \(photos.count) Photos")
     }
 
+    /// Turns the selected photos on screen. Their files stay as they are.
+    func turn(by degrees: Int) { marks.turn(selectedItems.map(\.id), by: degrees) }
+
     func mark(_ name: String, _ change: (inout PhotoMarks) -> Void) {
         var new: [URL: PhotoMarks] = [:]
         for photo in selection {
