@@ -231,8 +231,9 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 
 ## On set
 
-The eye button watches while you work. What it finds stands in one line under the picture, never on it.
-Everything runs on this Mac, and nothing is marked, moved or changed for you.
+The button with the binoculars watches while you work. It takes no room from the picture: when something changed, the
+button gets a red number, and the photo in the filmstrip a warning with a few words below it. The panel of the button and
+the column beside the open photo say the rest. Everything runs on this Mac, and nothing is marked, moved or changed for you.
 
 - **Watch the set** compares each new photo with the approved one: a bumped camera, a light that did not fire,
   a color shift, something that moved. Your newest pick is the reference, or any photo you choose. The backslash
@@ -242,8 +243,9 @@ Everything runs on this Mac, and nothing is marked, moved or changed for you.
   stone. It does not find fingerprints, or a hair that lies dead straight.
 - **Group shots**: follows everyone through the photos and says who has no good one yet.
 - **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
-  you can say, lets you choose the microphone, and shows how loud it is and what was heard. If nothing is heard, the
-  line under the picture says why: no permission, a microphone that is muted or unplugged, or sound without words.
+  you can say, lets you choose the microphone, and shows how loud it is and what was heard. While it listens, the button
+  moves with the sound, and the line below the name of the shoot says what was understood and done. If nothing is heard, it
+  says why: no permission, a microphone that is muted or unplugged, or sound without words.
   It needs macOS 26, English commands, and your permission to use the microphone. To try it without speaking,
   `--demo --demo-voice <sound file>` plays a file into a simulated microphone.
 
