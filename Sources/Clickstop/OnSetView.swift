@@ -367,12 +367,8 @@ struct PhraseList: View {
             ForEach(SpokenCommand.examples, id: \.title) { title, phrases in
                 GridRow {
                     Text(title).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-                    Text(phrases.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    Text(phrases.enumerated().map { place, phrase in place == 0 && title == SpokenCommand.examples[0].title ? "\u{201C}\(name.map { "\($0), " } ?? "")\(phrase)\u{201D}" : "\u{201C}\(phrase)\u{201D}" }.joined(separator: ", ")).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
-            }
-            GridRow {
-                Text("Together").foregroundStyle(.secondary)
-                Text("\u{201C}\(name.map { "\($0), next" } ?? "Next") set, two stops down, mark that one\u{201D}").fixedSize(horizontal: false, vertical: true)
             }
         }
         .font(Theme.text(12))

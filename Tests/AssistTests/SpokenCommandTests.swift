@@ -53,6 +53,42 @@ import Testing
         #expect(SpokenCommand.read("stop listening") == [.stopListening])
     }
 
+    /// What is said after the name, and what comes of it. The first ones are what the Mac writes for the same sentence.
+    private static let sentences: [String: [SpokenCommand]] = {
+        let three: [SpokenCommand] = [.change(.aperture, "2.8"), .change(.iso, "400"), .change(.shutterSpeed, "1/100")]
+        return [
+            "f2.8 iso400 1/100th of a second": three, "F 2.8 ISO 400 100th of a second.": three, "F2.8, ISO 400, 1/100 of a second.": three, "f two eight ISO four hundred one one hundredth": three,
+            "F 2.8 ISO 401 100th of a second": three, "F2.8 ISO 4001/100 of a second": three, "2.8, 400, 1/100": three, "set the aperture to f2.8, the ISO to 400 and the shutter to one hundredth": three,
+            "aperture two point eight, ISO four hundred, shutter speed a hundredth of a second": three,
+            "f8 at a hundred and twenty fifth": [.change(.aperture, "8"), .change(.shutterSpeed, "1/125")], "ISO four hundred and one hundredth of a second": [.change(.iso, "400"), .change(.shutterSpeed, "1/100")],
+            "two hundredth of a second": [.change(.shutterSpeed, "1/200")], "a two-fiftieth": [.change(.shutterSpeed, "1/250")], "one over a hundred": [.change(.shutterSpeed, "1/100")], "a second and a half": [.change(.shutterSpeed, "1.5s")],
+            "400 ISO": [.change(.iso, "400")], "raise the ISO to 800": [.change(.iso, "800")], "open up to two eight and take the shot": [.change(.aperture, "2.8"), .shoot], "f 28": [.change(.aperture, "2.8")], "two point eight": [.change(.aperture, "2.8")],
+            "take a photo at f8 and ISO 200": [.change(.aperture, "8"), .change(.iso, "200"), .shoot], "f8, take a photo, then f11, take a photo": [.change(.aperture, "8"), .shoot, .change(.aperture, "11"), .shoot],
+            "take three photos": [.shoot, .shoot, .shoot], "photo": [.shoot], "could you please take a photo": [.shoot], "go back one and check it for dust": [.act(.previous), .findFlaws],
+            "manual mode, f/11, 1/200 and ISO 100": [.change(.mode, "M"), .change(.aperture, "11"), .change(.shutterSpeed, "1/200"), .change(.iso, "100")],
+            "f 2.8, no, f 4": [.change(.aperture, "4")], "f 2.8, I mean f 4": [.change(.aperture, "4")], "take a photo, no, stop": [.halt],
+            "next set, lipstick, f 5.6": [.nextSet("Lipstick"), .change(.aperture, "5.6")], "start a new set called red shoes and take a photo": [.nextSet("Red shoes"), .shoot], "new set called coffee and cake": [.nextSet("Coffee and cake")],
+            "make it a stop brighter": [.stops(nil, 1)], "bring it down a stop": [.stops(nil, -1)], "one more stop of light": [.stops(nil, 1)], "raise the ISO by a stop": [.stops(.iso, 1)], "a faster shutter speed": [.stops(.shutterSpeed, -1)],
+            "wide open": [.stops(.aperture, 20)], "it's too dark": [.stops(nil, 2.0 / 3)], "white balance to daylight": [.change(.whiteBalance, "Daylight")], "set the white balance to 5600": [.change(.kelvin, "5600")], "5600k": [.change(.kelvin, "5600")],
+            "a bit warmer": [.warmth(200)], "set ISO to auto": [.change(.iso, "Auto")], "zoom in and check the focus": [.act(.zoom)], "stop comparing": [.leave(.compare)], "please just stop": [.halt], "never mind": [.halt],
+        ]
+    }()
+
+    @Test(arguments: sentences.keys.sorted()) func understandsWholeSentences(_ text: String) {
+        #expect(SpokenCommand.read(text, isAddressed: true) == Self.sentences[text]!, "\(SpokenCommand.order(text))")
+    }
+
+    /// One part is not clear, and the rest is done. But a sentence that only contains a command is talk.
+    @Test func doesWhatIsClear() {
+        let order = SpokenCommand.order("f8, ISO banana, 1/100")
+        #expect(order.isWorthDoing && order.commands == [.change(.aperture, "8"), .change(.shutterSpeed, "1/100")] && order.unclear == ["iso banana"])
+        #expect(SpokenCommand.order("f2.8 and don't take a photo").commands == [.change(.aperture, "2.8")])
+        for talk in ["don't shoot", "don't shoot yet", "take a photo when I say so", "is over there next to the door", "bag is in the car", "focus is off", "shoot me an email", "one more stop", "move the light up a bit",
+                     "turn the light down a stop", "the shutter is broken", "what is the time", "next set is where the lamp goes over there", "next set, guys, come here"] {
+            #expect(!SpokenCommand.order(talk).isWorthDoing, "\(talk)")
+        }
+    }
+
     @Test func namesASetWithoutCalled() {
         #expect(SpokenCommand.read("Next set, lipstick.", isAddressed: true) == [.nextSet("Lipstick")])
         #expect(SpokenCommand.read("new set blue cups", isAddressed: true) == [.nextSet("Blue cups")])
@@ -63,7 +99,7 @@ import Testing
     }
 
     @Test func everyExampleWorks() {
-        for phrase in SpokenCommand.examples.flatMap(\.phrases) { #expect(SpokenCommand.read(phrase)?.count == 1, "\(phrase)") }
+        for phrase in SpokenCommand.examples.flatMap(\.phrases) { #expect(SpokenCommand.read(phrase, isAddressed: true) != nil, "\(phrase)") }
     }
 
     /// Talk on a set must not press the shutter.

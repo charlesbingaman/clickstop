@@ -21,6 +21,12 @@ struct SpokenNumber: Equatable {
         "fortieth": "forty", "fiftieth": "fifty", "sixtieth": "sixty", "eightieth": "eighty", "hundredth": "hundred", "thousandth": "thousand",
     ]
 
+    /// Every way to read the start of these words as a number. "four hundred one one hundredth" can stop after two, three or five
+    /// words, and only the rest of the sentence tells which one was meant.
+    static func readings(_ all: ArraySlice<String>) -> [SpokenNumber] {
+        (1...max(1, min(8, all.count))).compactMap { count in SpokenNumber(all.prefix(count)).flatMap { $0.words == count ? $0 : nil } }
+    }
+
     /// The number at the start of these words, as long as it goes.
     init?(_ all: ArraySlice<String>) {
         guard let first = all.first else { return nil }
@@ -32,10 +38,13 @@ struct SpokenNumber: Equatable {
         }
         guard var whole = Self.whole(all) else { return nil }
         let rest = all.dropFirst(whole.words)
-        if ["over", "by"].contains(rest.first ?? ""), let under = Self.whole(rest.dropFirst()), under.value > 0 {
-            // "one over two hundred"
-            (value, isPart, words) = (whole.value / under.value, true, whole.words + 1 + under.words)
-            return
+        if ["over", "by", "slash"].contains(rest.first ?? "") {
+            // "one over two hundred", "one over a hundred"
+            let after = rest.dropFirst(), article = after.first == "a" ? 1 : 0
+            if let under = Self.whole(after.dropFirst(article)), under.value > 0 {
+                (value, isPart, words) = (whole.value / under.value, true, whole.words + 1 + article + under.words)
+                return
+            }
         }
         if ["point", "dot"].contains(rest.first ?? "") {
             // "five point six", "one point two five"
@@ -52,6 +61,24 @@ struct SpokenNumber: Equatable {
 
     init(value: Double, isPart: Bool = false, words: Int) { (self.value, self.isPart, self.words) = (value, isPart, words) }
 
+    /// "Two hundredth of a second" and "a hundred and twenty-fifth", which people say for 1/200 and 1/125.
+    static func parts(_ all: ArraySlice<String>) -> [SpokenNumber] {
+        guard all.count > 1, !["one", "1"].contains(all.first ?? "") || ["hundred", "thousand"].contains(all.dropFirst().first ?? "") else { return [] }
+        return (2...min(6, all.count)).compactMap { count in
+            var words = Array(all.prefix(count))
+            var last = words.removeLast().split(separator: "-").map(String.init)
+            guard let part = last.popLast(), !part.hasSuffix("s"), let whole = parts[part] else { return nil }
+            words += last + [whole]
+            guard let number = spelled(words[...]), number.words == words.count, number.value >= 20 else { return nil }
+            return SpokenNumber(value: 1 / number.value, isPart: true, words: count)
+        }
+    }
+
+    /// "hundredth", "250th", "one-twenty-fifth"
+    static func isPart(_ word: String) -> Bool {
+        withoutEnding(word) != word && Double(withoutEnding(word)) != nil || parts[word] != nil || word.split(separator: "-").last.map { parts[String($0)] != nil } == true
+    }
+
     private static func withoutEnding(_ word: String) -> String {
         for ending in ["ths", "th", "rds", "rd", "nds", "nd", "st"] where word.hasSuffix(ending) && word.first?.isNumber == true { return String(word.dropLast(ending.count)) }
         return word
@@ -63,6 +90,7 @@ struct SpokenNumber: Equatable {
         if let value = Double(bare.replacingOccurrences(of: ",", with: "")), value.isFinite {
             // "250th" alone is a part; "1 250th" is one of them.
             if bare != first { return SpokenNumber(value: value > 0 ? 1 / value : 0, isPart: value > 0, words: 1) }
+            if let next = all.dropFirst().first, let size = ["hundred": 100.0, "thousand": 1000][next] { return SpokenNumber(value: value * size, words: 2) }
             if let next = all.dropFirst().first, withoutEnding(next) != next, let under = Double(withoutEnding(next)), under > 0 {
                 return SpokenNumber(value: value / under, isPart: true, words: 2)
             }
@@ -77,7 +105,12 @@ struct SpokenNumber: Equatable {
     /// Groups of up to two digits are read one after the other, as in "one | twenty-five" or "fifty-six | hundred".
     private static func spelled(_ all: ArraySlice<String>) -> SpokenNumber? {
         var groups: [Double] = [], used = 0, isPart = false, isTens = false
-        loop: for word in all {
+        loop: for (place, word) in zip(all.indices, all) {
+            // "a hundred and twenty-five"
+            if word == "and", used > 0, ["hundred", "thousand"].contains(all[place - 1]), place + 1 < all.endIndex, all[place + 1].split(separator: "-").first.map({ ones[String($0)] != nil || tens[String($0)] != nil }) == true {
+                used += 1
+                continue
+            }
             var pieces = word.split(separator: "-").map(String.init)
             if let last = pieces.last, parts[last] != nil || parts[word] != nil, !groups.isEmpty || pieces.count > 1 {
                 isPart = true

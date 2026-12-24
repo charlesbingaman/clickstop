@@ -383,11 +383,11 @@ final class PhotoDesk: ObservableObject {
     }
 
     /// Runs one action from a key or a menu, and then goes on if the photographer wants that.
-    func run(_ action: MarkAction) {
+    /// - Parameter isExact: Whether the photo keeps a mark that it has already. Otherwise giving the same again takes it away, as with a marking button.
+    func run(_ action: MarkAction, isExact: Bool = false) {
         guard let current else { return }
-        // Giving the same again takes it away, as with a marking button.
-        var result = MarkButton(action).press(on: marks[current.id])
-        let takesAway = MarkButton(action).takesAway(from: marks[current.id])
+        let takesAway = !isExact && MarkButton(action).takesAway(from: marks[current.id])
+        var result = MarkButton.run([action], on: marks[current.id], takesAway: takesAway)
         // The photo stays when a mark is gone, or that would go unseen.
         if action.marks, movesOn, !takesAway, !result.marks.isEmpty, !isComparing { result.then = [.next] }
         run(result, named: action.title, takesAway: takesAway)

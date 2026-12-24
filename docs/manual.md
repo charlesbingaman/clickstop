@@ -899,16 +899,21 @@ For when your hands are full of plates.
 
 `⇧⌘V` turns it on and off. While it is on, the On Set button shows a microphone with bars that move with the sound, and below the name of the shoot stands what was heard and done. Begin with “Camera”, so that talk on the set does not set anything off.
 
-- **Shooting**: “Camera, shoot.” “Focus.” “Next set.” “Next set called blue cups.”
-- **Light**: “Two stops down.” “A third of a stop up.” “Brighter.” “f 5.6.” “ISO 400.” “Shutter 1/250.” “5600 kelvin.”
+Talk as you would to an assistant, and say as much at once as you like: “Camera, f2.8, ISO 400, one hundredth of a second, and take a photo.” Clickstop does it in the order in which you said it, and takes the photo once the camera has the new values. If a part cannot be done, such as a shutter speed that the camera chooses itself in Av, it says which and why, and does the rest.
+
+- **Shooting**: “Take a photo.” “Take three photos.” “Focus.” “Start recording.” “Next set.” “Next set called blue cups.”
+- **Light**: “Two stops down.” “A bit brighter.” “It’s too dark.” “Open up a third of a stop.” “Wide open.” “Raise the ISO to 800.” “Faster shutter.” “Half a second.” “ISO auto.” “Aperture priority.”
+- **Color**: “5600 kelvin.” “A bit warmer.” “White balance daylight.”
 - **Marks**: “Mark that one.” “Reject.” “Four stars.” “Red.” “Clear marks.” “Undo.”
 - **Photos**: “Next photo.” “Previous photo.” “Latest.” “Zoom.” “Compare.” “Live view.”
 - **Set**: “Use as reference.” “Check for dust.”
-- **End**: “Stop listening.”
+- **End**: “Stop.” “Be quiet.” “Stop listening.”
 
-You can say several at once: “Camera, next set, two stops down, mark that one.”
+For five seconds after a command, the next one needs no name. “Undo that” takes back the last sentence that changed the camera, or the last mark.
 
-In On Set you can choose another name to listen for, go without a name, and choose whether it answers with a sound, a voice, or not at all.
+#### Stop, and quiet
+
+“Stop” or `Esc` ends what Clickstop is saying or doing, also a series. “Be quiet” turns its sounds and its voice off from then on. `⇧⌘V` turns the microphone off at once. In On Set you can choose another name to listen for, go without a name, and choose whether it answers with a sound, a voice, or not at all. It answers once for each sentence, and does not listen to its own voice.
 
 #### If it does not hear you
 

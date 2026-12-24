@@ -275,12 +275,14 @@ the column beside the open photo say the rest. Everything runs on this Mac, and 
   lens. Once you pick a clean photo, only what is new since then is shown, which also works on speckled enamel or
   stone. It does not find fingerprints, or a hair that lies dead straight.
 - **Group shots**: follows everyone through the photos and says who has no good one yet.
-- **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
+- **Voice control** (Shift-Cmd-V): "Camera, f2.8, ISO 400, 1/100th of a second, and take a photo". Say several things in
+  one sentence and in your own words: "a stop brighter", "raise the ISO to 800", "it's too dark". They are done in order, and
+  if one cannot be done, it says which and why. "Stop" or Esc ends it, and "be quiet" keeps it silent. The panel lists what
   you can say, lets you choose the microphone, and shows how loud it is and what was heard. While it listens, the button
   moves with the sound, and the line below the name of the shoot says what was understood and done. If nothing is heard, it
   says why: no permission, a microphone that is muted or unplugged, or sound without words.
   It needs macOS 26, English commands, and your permission to use the microphone. To try it without speaking,
-  `--demo --demo-voice <sound file>` plays a file into a simulated microphone.
+  `--demo --demo-voice <sound file>` plays a file into a simulated microphone once, together with what the app answers.
 
 ## Showing photos to a client
 
