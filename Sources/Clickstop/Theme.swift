@@ -151,9 +151,11 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
         } else if looked.glass == .solid {
             content.background(Theme.panel, in: shape).overlay { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
         } else if #available(macOS 26, *) {
-            content.glassEffect(glass.interactive(isInteractive), in: shape)
-                // Dark glass has a bright rim of its own. White glass on white has none.
+            content
+                // Dark glass has a bright rim of its own. White glass on white has none. Below the effect, because glass that
+                // is drawn together covers what lies on it from outside.
                 .overlay { if looked.tones.hasEdges, !looked.onGlass.isDark { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) } }
+                .glassEffect(glass.interactive(isInteractive), in: shape)
         } else {
             content.background(.regularMaterial, in: shape)
         }
@@ -187,18 +189,24 @@ private struct CaptionGround<Outline: Shape>: ViewModifier {
 }
 
 private struct PopoverGround: ViewModifier {
-    @Environment(\.looked) private var looked
+    @Environment(\.looked) private var opener
+    private var looked: Looked { opener.offGlass }
 
     private var strength: Double {
         switch looked.glass {
-        case .clear: 0.6
+        case .clear: 0.7
         case .standard: 0.75
         case .tinted: 0.85
         case .solid: 1
         }
     }
 
-    func body(content: Content) -> some View { content.background(Theme.panel.opacity(strength), ignoresSafeAreaEdges: .all) }
+    func body(content: Content) -> some View {
+        content.background(Theme.panel.opacity(strength), ignoresSafeAreaEdges: .all)
+            // Clear glass is dark in Light too, and what opens from it would be.
+            .environment(\.colorScheme, looked.isDark ? .dark : .light)
+            .environment(\.looked, looked)
+    }
 }
 
 private struct Edged: ViewModifier {

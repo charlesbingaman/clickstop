@@ -590,7 +590,7 @@ private struct CameraDetails: View {
                 ForEach(space.rooms, id: \.name) { room in
                     LabeledContent("Room on \(room.name)") {
                         Text("About \(room.photos.formatted()) photos")
-                            .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
                     }
                 }
                 if !importer.leftOnCard.isEmpty { LabeledContent("RAW files only on the card", value: importer.leftOnCard.count.formatted()) }

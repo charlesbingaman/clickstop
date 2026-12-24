@@ -150,7 +150,7 @@ struct VoiceSection: View {
             if voice.microphone?.isBluetooth == true { Text("Headphones play in call quality while their microphone is on.") }
         }
         LabeledContent("Heard") {
-            Text(heard).foregroundStyle(voice.trouble == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.alert))
+            Text(heard).foregroundStyle(voice.trouble == nil ? AnyShapeStyle(Theme.soft) : AnyShapeStyle(Theme.alert))
                 .lineLimit(2, reservesSpace: true).truncationMode(.head).multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
