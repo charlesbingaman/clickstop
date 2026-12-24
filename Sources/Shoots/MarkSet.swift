@@ -66,6 +66,9 @@ public struct MarkLook: Codable, Equatable, Sendable {
     public var showing = Showing.always
     public var labels = Labels.full
     public var size = Size.regular
+    /// Where the button and its zones appear.
+    public enum Place: String, Codable, CaseIterable, Sendable { case shooting = "Shooting", culling = "Culling" }
+    public var places = Set(Place.allCases)
     /// How visible the lines around the zones are, from 0 to 1.
     public var outline = 0.3
     /// A light tap on the trackpad with each mark, where there is one.
@@ -78,6 +81,7 @@ public struct MarkLook: Codable, Equatable, Sendable {
         showing = (try? saved.decodeIfPresent(Showing.self, forKey: .showing)) ?? showing
         labels = (try? saved.decodeIfPresent(Labels.self, forKey: .labels)) ?? labels
         size = (try? saved.decodeIfPresent(Size.self, forKey: .size)) ?? size
+        places = (try? saved.decodeIfPresent(Set<Place>.self, forKey: .places)) ?? places
         outline = min(max((try? saved.decodeIfPresent(Double.self, forKey: .outline)) ?? outline, 0), 1)
         taps = (try? saved.decodeIfPresent(Bool.self, forKey: .taps)) ?? taps
     }

@@ -1,23 +1,56 @@
 import Foundation
 import Shoots
 
-/// Remembers the marks of every photo between launches, by where the photo is.
+/// The marks of every photo, kept between launches, with any number of steps to undo.
 @MainActor
 final class MarkBook: ObservableObject {
-    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Detent/marks.json")
+    private var store: MarkStore
+    /// The window's own, so that Undo and Redo in the Edit menu name the last mark.
+    weak var undo: UndoManager?
+    /// Told about each change, for passing marks on to Lightroom.
+    var onChange: ([URL]) -> Void = { _ in }
+    /// Told which photos an undo or redo touched, so that they can be shown again.
+    var onUndo: ([URL], String) -> Void = { _, _ in }
+    var onProblem: (Error) -> Void = { _ in }
 
-    @Published private var marks: [String: PhotoMarks]
-
-    init() {
-        marks = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: PhotoMarks].self, from: $0) } ?? [:]
+    /// - Parameter isDemo: keeps the marks of made-up photos apart from real ones.
+    init(isDemo: Bool = ProcessInfo.processInfo.arguments.contains("--demo")) {
+        let folder = isDemo ? FileManager.default.temporaryDirectory.appendingPathComponent("Detent demo", isDirectory: true)
+            : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Detent", isDirectory: true)
+        store = MarkStore(file: folder.appendingPathComponent("marks.json"))
     }
 
-    subscript(photo: Photo) -> PhotoMarks { marks[photo.id.path] ?? PhotoMarks() }
+    subscript(photo: URL) -> PhotoMarks { store[photo.path] }
 
-    func set(_ new: PhotoMarks, for photo: Photo) throws {
-        marks[photo.id.path] = new.isEmpty ? nil : new
-        try FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(marks).write(to: Self.file, options: .atomic)
+    /// One step to undo, however many photos it marks. False if the marks could not be kept.
+    @discardableResult
+    func set(_ new: [URL: PhotoMarks], name: String) -> Bool {
+        let changes = new.filter { self[$0.key] != $0.value }
+        guard !changes.isEmpty else { return true }
+        let old = Dictionary(uniqueKeysWithValues: changes.keys.map { ($0, self[$0]) })
+        do {
+            objectWillChange.send()
+            try store.set(Dictionary(uniqueKeysWithValues: changes.map { ($0.key.path, $0.value) }))
+        } catch {
+            onProblem(error)
+            return false
+        }
+        undo?.registerUndo(withTarget: self) { book in
+            MainActor.assumeIsolated {
+                if book.set(old, name: name) { book.onUndo(Array(old.keys), name) }
+            }
+        }
+        undo?.setActionName(name)
+        onChange(Array(changes.keys))
+        return true
     }
+
+    /// For marks that were given before the photo was copied. There is nothing to undo.
+    func set(_ marks: PhotoMarks, for photo: URL) {
+        objectWillChange.send()
+        do { try store.set([photo.path: marks]) } catch { onProblem(error) }
+        onChange([photo])
+    }
+
+    func tidy() { try? store.tidy() }
 }
