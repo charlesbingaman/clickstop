@@ -286,16 +286,26 @@ the column beside the open photo say the rest. Everything runs on this Mac, and 
 
 Shift-Cmd-D opens a window without controls that fills a second display. "Share on This Network" in the Client
 panel opens a page for phones and tablets, with hearts and notes that arrive in the app. It is off until you turn
-it on. The page is reached only with the link, which has a new random code each time. It uses plain HTTP, so use
-it on a network you trust. Nothing is uploaded, and the page cannot change or delete a photo.
+it on, and opens only with the code, scanned or typed, which is new each time. The panel lists who is in and can remove
+them. The page is encrypted as described below, nothing is uploaded, and it cannot change or delete a photo.
 
-## Control from an iPhone or iPad
+## Control from a phone or tablet
 
-Camera > Control from iPhone or iPad shows a code. A phone or tablet on the same network that scans it gets the
+Camera > Control from Phone or Tablet shows a code. Any phone or tablet on the same network that scans it gets the
 controls in its browser, without an app: the live view with tap to focus, dials for shutter, aperture, ISO and
 compensation, the other camera settings in lists, the shutter with a timer, movies, and the last photos with stars, pick
-and reject. The camera stays connected to the Mac and photos are filed on the Mac as always. The page is off until you turn it
-on, has another random code each time, and cannot delete a photo. It uses plain HTTP, so use it on a network you trust.
+and reject. Tablets get a layout of their own. The camera stays connected to the Mac and photos are filed on the Mac as
+always. The page is one file of about 80 KB and needs iOS 14.5, Chrome 87, Firefox 79, Samsung Internet 14 or newer.
+
+- **One code, one device.** The QR code, or six digits typed at a short address, let in one device and are then used up.
+  Ten wrong numbers turn typing off. The window lists the devices that are in and can remove each of them.
+- **Encrypted.** Every question and answer, pictures included, is encrypted and authenticated with the Noise protocol
+  (`Noise_IK_25519_ChaChaPoly_SHA512`), and a recorded one is refused when it is sent again. Browsers offer their own
+  encryption only to pages with a certificate, which a Mac on a studio network cannot have without installing something on
+  every phone, so the page brings it along.
+- **What remains.** The page itself still arrives over plain HTTP. Someone who can change traffic on the network could
+  replace it while a device opens it. Where that is a worry, join the Mac to the phone's hotspot.
+- The page is off until you turn it on, and cannot delete a photo or change a file.
 
 ## Appearance
 

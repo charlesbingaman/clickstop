@@ -60,36 +60,28 @@ public protocol ClientPageSource: Sendable {
     func note(_ note: ClientNote, on id: String) async -> Bool
 }
 
-/// Answers the browser. Everything lies behind a code in the address, and nothing here can
-/// change or delete a photo.
+/// Answers the browser, once a `LockedPage` has let it in. Nothing here can change or delete a photo.
 public struct ClientPageServer: PageServer {
-    public let code: String
     let source: any ClientPageSource
 
-    public init(code: String, source: any ClientPageSource) {
-        self.code = code
-        self.source = source
-    }
+    public init(source: any ClientPageSource) { self.source = source }
+
+    public func html(key: String) -> String { ClientPageHTML.text(key: key) }
 
     private struct Love: Decodable { let isLoved: Bool }
 
     public func answer(_ request: PageRequest) async -> PageReply {
-        guard let first = request.path.first, PageCode.isSame(first, code) else { return .missing }
-        let path = Array(request.path.dropFirst())
+        let path = request.path
         switch (request.method, path.first, path.count) {
-        case ("GET", nil, _): return .html(ClientPageHTML.text)
         case ("GET", "state", 1): return .json(await source.state())
-        case ("GET", "live", 1): return await source.liveView().map { .jpeg($0, isKept: false) } ?? .missing
+        case ("GET", "live", 1): return await source.liveView().map(PageReply.jpeg) ?? .missing
         case ("GET", "photo", 2):
             let size = min(max(Int(request.query["size"] ?? "") ?? 1600, 200), 2400)
-            return await source.picture(of: path[1], size: size).map { .jpeg($0, isKept: true) } ?? .missing
-        case ("POST", "love", 2), ("POST", "note", 2):
-            // A page from elsewhere cannot send this kind without asking first.
-            guard request.headers["content-type"]?.hasPrefix("application/json") == true else { return .bad }
-            if path[0] == "love" {
-                guard let love = try? JSONDecoder().decode(Love.self, from: request.body) else { return .bad }
-                return await source.love(path[1], love.isLoved) ? .done : .missing
-            }
+            return await source.picture(of: path[1], size: size).map(PageReply.jpeg) ?? .missing
+        case ("POST", "love", 2):
+            guard let love = try? JSONDecoder().decode(Love.self, from: request.body) else { return .bad }
+            return await source.love(path[1], love.isLoved) ? .done : .missing
+        case ("POST", "note", 2):
             guard let note = (try? JSONDecoder().decode(ClientNote.self, from: request.body))?.checked else { return .bad }
             return await source.note(note, on: path[1]) ? .done : .missing
         default: return .missing
@@ -97,24 +89,9 @@ public struct ClientPageServer: PageServer {
     }
 }
 
-/// Answers a browser.
+/// A page, and what it asks for. It never sees a browser that was not let in.
 public protocol PageServer: Sendable {
-    var code: String { get }
+    /// - Parameter key: the Mac's public key, for the page to encrypt with.
+    func html(key: String) -> String
     func answer(_ request: PageRequest) async -> PageReply
-}
-
-/// The part of the address that lets someone in.
-public enum PageCode {
-    /// Long enough that guessing takes years, without letters that look alike.
-    public static func new() -> String {
-        var random = SystemRandomNumberGenerator()
-        return String((0..<10).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement(using: &random)! })
-    }
-
-    /// Takes the same time however much of the code is right.
-    static func isSame(_ a: String, _ b: String) -> Bool {
-        let a = Array(a.utf8), b = Array(b.utf8)
-        guard a.count == b.count else { return false }
-        return zip(a, b).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
-    }
 }

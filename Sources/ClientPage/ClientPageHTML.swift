@@ -1,12 +1,13 @@
 /// The page itself, in one piece, so that it needs nothing from the internet.
 enum ClientPageHTML {
-    static let text = #"""
+    static func text(key: String) -> String { #"""
     <!DOCTYPE html>
     <html lang="en">
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101215">
+    <meta name="key" content="\#(key)">
     <title>Photos</title>
     <style>
     :root { color-scheme: dark; --ground: #101215; --panel: #1a1d22; --ink: #f4f5f6; --soft: #a9b0b9; --blue: #1a50ff; --strip: 0px; }
@@ -27,6 +28,7 @@ enum ClientPageHTML {
     .tabs [aria-selected=true] { background: #343942; color: var(--ink); }
     #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(44vw, 230px), 1fr)); gap: 10px; padding: 6px 14px max(24px, env(safe-area-inset-bottom)); }
     .tile { position: relative; background: #777; aspect-ratio: 3 / 2; border-radius: 6px; overflow: hidden; }
+    @supports not (aspect-ratio: 1) { .tile { height: 30vw; max-height: 160px; } }
     .tile > button:first-child { display: block; width: 100%; height: 100%; }
     .tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .love { position: absolute; right: 4px; bottom: 4px; width: 48px; height: 48px; display: grid; place-items: center; }
@@ -51,6 +53,8 @@ enum ClientPageHTML {
     #back { position: absolute; left: 14px; top: calc(max(14px, env(safe-area-inset-top)) + var(--strip)); height: 48px; padding: 0 18px; border-radius: 24px; background: rgba(26, 29, 34, .82); }
     #hint { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 58px + var(--strip)); left: 50%; white-space: nowrap; pointer-events: none; transform: translateX(-50%); background: var(--panel); border-radius: 22px; padding: 10px 18px; display: none; }
     dialog { border: 0; border-radius: 18px; background: var(--panel); color: var(--ink); width: min(440px, calc(100vw - 32px)); padding: 20px; }
+    dialog.plain { position: fixed; z-index: 4; top: 20px; left: 0; right: 0; margin: auto; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .5); }
+    dialog.plain:not([open]) { display: none; }
     dialog::backdrop { background: rgba(0, 0, 0, .5); }
     dialog h2 { font-size: 20px; margin: 0 0 12px; }
     #read { overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
@@ -62,6 +66,7 @@ enum ClientPageHTML {
     .choices .main { background: var(--blue); color: #fff; }
     #offline { position: fixed; inset: 0 0 auto; z-index: 2; background: #ff9f0a; color: #000; text-align: center; padding: max(10px, env(safe-area-inset-top)) 10px 10px; display: none; }
     @media (max-width: 560px) { .bar .word { display: none; } #place { padding: 0 4px; } }
+    \#(PageLockHTML.style)
     </style>
     </head>
     <body>
@@ -88,23 +93,22 @@ enum ClientPageHTML {
       </div>
     </section>
     <dialog id="reading"><h2>Note</h2><p id="read"></p><div class="choices"><button class="main" id="readDone">Done</button></div></dialog>
-    <dialog id="writing"><form method="dialog"><h2>Note for the photographer</h2><ol id="written"></ol>
+    <dialog id="writing"><form><h2>Note for the photographer</h2><ol id="written"></ol>
       <textarea id="words" maxlength="500" aria-label="Your note"></textarea>
       <p id="unsent" role="alert" hidden>Not sent. Try again.</p>
-      <div class="choices"><button value="cancel" formnovalidate>Cancel</button><button value="send" class="main" id="send">Send</button></div></form></dialog>
+      <div class="choices"><button type="button" id="unwritten">Cancel</button><button class="main" id="send">Send</button></div></form></dialog>
+    \#(PageLockHTML.entry)
     <div id="offline" role="status">No connection to the studio. Trying again.</div>
     <script>
-    'use strict';
-    const $ = id => document.getElementById(id);
-    // The code in the address may lack its closing slash.
-    const base = location.pathname.replace(/\/*$/, '/');
+    \#(PageLockHTML.script)
+    const $ = id => document.getElementById(id), { ask, show } = Door;
     const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.500 15.600 3.500 9.400A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.800c0 6.200-8.500 11.100-8.500 11.100Z"/></svg>';
     let state = { title: '', photos: [], hasLiveView: false }, tab = 'all', open = null, placing = false, spot = null, drawn = '', live = false;
-    const url = (id, size) => base + 'photo/' + encodeURIComponent(id) + '?size=' + size;
+    const url = (id, size) => '/photo/' + encodeURIComponent(id) + '?size=' + size;
     // In Favorites, a photo that is open stays until it is left, so that a wrong tap can be taken back.
     let kept = new Set();
     const list = () => tab === 'loved' ? state.photos.filter(p => p.isLoved || kept.has(p.id)) : state.photos;
-    const send = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const send = (path, body) => ask('POST', '/' + path, body)
       .then(r => { if (!r.ok) throw new Error(r.status); refresh(); return true; }).catch(() => { refresh(); return false; });
 
     function love(photo) { if (open) kept.add(photo.id); photo.isLoved = !photo.isLoved; draw(); send('love/' + encodeURIComponent(photo.id), { isLoved: photo.isLoved }); }
@@ -112,7 +116,7 @@ enum ClientPageHTML {
     function tile(photo) {
       const box = document.createElement('div'); box.className = 'tile';
       const show = document.createElement('button'); show.setAttribute('aria-label', 'Open ' + photo.name);
-      const image = document.createElement('img'); image.loading = 'lazy'; image.alt = ''; image.src = url(photo.id, 600);
+      const image = document.createElement('img'); image.alt = ''; image.dataset.photo = photo.id; nearby.observe(image);
       show.append(image); show.onclick = () => look(photo.id);
       const like = document.createElement('button'); like.className = 'love'; like.innerHTML = heart;
       box.append(show, like);
@@ -125,6 +129,21 @@ enum ClientPageHTML {
     }
 
     const tiles = new Map();
+    // Only the small pictures that are near the screen, four at a time, so that a heart never waits for them.
+    const wanted = new Set(); let loading = 0;
+    const nearby = new IntersectionObserver(all => {
+      for (const { target, isIntersecting } of all) if (isIntersecting) wanted.add(target); else wanted.delete(target);
+      fill();
+    }, { rootMargin: '800px' });
+    async function fill() {
+      while (loading < 4 && wanted.size) {
+        const [image] = wanted; wanted.delete(image); loading++;
+        ask('GET', url(image.dataset.photo, 600)).then(r => {
+          if (!r.ok) throw 0;
+          nearby.unobserve(image); image.src = URL.createObjectURL(new Blob([r.bytes], { type: 'image/jpeg' })); image.onload = () => URL.revokeObjectURL(image.src);
+        }).catch(() => {}).finally(() => { loading--; fill(); });
+      }
+    }
     function draw() {
       $('title').textContent = state.title || 'Photos'; document.title = state.title || 'Photos';
       $('tab-live').hidden = !state.hasLiveView;
@@ -149,9 +168,9 @@ enum ClientPageHTML {
     }
 
     function controls(on) { for (const id of ['previous', 'loved', 'note', 'next', 'place']) $(id).style.display = on ? '' : 'none'; document.querySelector('.bar').style.display = on ? '' : 'none'; }
-    function look(id) { live = false; open = id; place(false); controls(true); $('viewer').className = 'open'; $('picture').src = url(id, 2048); draw();
-      const photos = list(), at = photos.findIndex(p => p.id === id); for (const p of [photos[at + 1], photos[at - 1]]) if (p) new Image().src = url(p.id, 2048); }
-    function close() { open = null; kept.clear(); live = false; place(false); $('viewer').className = ''; $('picture').removeAttribute('src'); if (tab === 'live') tab = 'all'; draw(); }
+    function look(id) { live = false; open = id; place(false); controls(true); $('viewer').className = 'open'; show($('picture'), url(id, 2048)); draw();
+      const photos = list(), at = photos.findIndex(p => p.id === id); for (const p of [photos[at + 1], photos[at - 1]]) if (p) Door.picture(url(p.id, 2048)).catch(() => {}); }
+    function close() { open = null; kept.clear(); live = false; place(false); $('viewer').className = ''; Door.clear($('picture')); if (tab === 'live') tab = 'all'; draw(); }
     function step(by) { const photos = list(), p = photos[photos.findIndex(p => p.id === open) + by]; if (p && !live) look(p.id); }
     function place(on) { placing = on; $('hint').style.display = on ? 'block' : 'none'; $('note').className = on ? 'on' : ''; }
 
@@ -159,8 +178,8 @@ enum ClientPageHTML {
       let last = null;
       while (live) {
         try {
-          const r = await fetch(base + 'live'); if (!r.ok) throw 0;
-          const next = URL.createObjectURL(await r.blob());
+          const r = await ask('GET', '/live'); if (!r.ok) throw 0;
+          const next = URL.createObjectURL(new Blob([r.bytes], { type: 'image/jpeg' }));
           if (live) { $('picture').src = next; if (last) URL.revokeObjectURL(last); last = next; }
           await new Promise(done => setTimeout(done, 120));
         } catch { await new Promise(done => setTimeout(done, 1000)); }
@@ -170,7 +189,7 @@ enum ClientPageHTML {
 
     $('tab-all').onclick = () => { tab = 'all'; draw(); };
     $('tab-loved').onclick = () => { tab = 'loved'; draw(); };
-    $('tab-live').onclick = () => { tab = 'live'; open = null; live = true; controls(false); $('pins').replaceChildren(); $('viewer').className = 'open'; draw(); watch(); };
+    $('tab-live').onclick = () => { tab = 'live'; open = null; live = true; Door.clear($('picture')); controls(false); $('pins').replaceChildren(); $('viewer').className = 'open'; draw(); watch(); };
     $('back').onclick = close;
     $('previous').onclick = () => step(-1);
     $('next').onclick = () => step(1);
@@ -186,9 +205,9 @@ enum ClientPageHTML {
       $('writing').showModal(); $('words').focus();
     };
     $('readDone').onclick = () => $('reading').close();
+    $('unwritten').onclick = () => $('writing').close();
     // The note stays on screen until the Mac has it.
     $('writing').querySelector('form').onsubmit = async event => {
-      if (event.submitter && event.submitter.value === 'cancel') return;
       event.preventDefault();
       const text = $('words').value.trim();
       if (!text || !open || $('send').disabled) return;
@@ -210,13 +229,15 @@ enum ClientPageHTML {
 
     async function refresh() {
       try {
-        const r = await fetch(base + 'state'); if (!r.ok) throw 0;
-        state = await r.json(); document.body.classList.remove('offline'); draw();
+        const r = await ask('GET', '/state'); if (!r.ok) throw 0;
+        state = r.json(); document.body.classList.remove('offline'); draw();
       } catch { document.body.classList.add('offline'); }
     }
     (async () => { for (;;) { if (!document.hidden) await refresh(); await new Promise(done => setTimeout(done, 1500)); } })();
+    window.isReady = true;
     </script>
+    \#(PageLockHTML.old)
     </body>
     </html>
-    """#
+    """# }
 }

@@ -20,10 +20,8 @@ private actor Studio: ClientPageSource {
 }
 
 struct ClientPageTests {
-    private func request(_ method: String, _ path: String, _ body: String = "", type: String = "application/json") -> PageRequest? {
-        let text = "\(method) \(path) HTTP/1.1\r\nHost: mac\r\nContent-Type: \(type)\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
-        if case .whole(let request) = PageRequest.read(Data(text.utf8)) { return request }
-        return nil
+    private func request(_ method: String, _ path: String, _ body: String = "") -> PageRequest? {
+        PageRequest(method: method, address: path, body: Data(body.utf8))
     }
 
     @Test func readsRequestsInParts() {
@@ -37,28 +35,25 @@ struct ClientPageTests {
         }
     }
 
-    @Test func answersOnlyWithTheCode() async throws {
-        let studio = Studio(), page = ClientPageServer(code: "secret", source: studio)
-        for path in ["/", "/wrong/state", "/secre/state", "/secret/other", "/secret/photo/zz"] {
+    @Test func answersWhatThePageAsks() async throws {
+        let studio = Studio(), page = ClientPageServer(source: studio)
+        for path in ["/", "/secret/state", "/other", "/photo/zz"] {
             #expect(await page.answer(try #require(request("GET", path))).status == 404)
         }
-        let html = await page.answer(try #require(request("GET", "/secret/")))
-        #expect(html.type.hasPrefix("text/html") && String(decoding: html.data, as: UTF8.self).contains("frame-ancestors 'none'"))
-        let state = await page.answer(try #require(request("GET", "/secret/state")))
+        let state = await page.answer(try #require(request("GET", "/state")))
         #expect(try JSONDecoder().decode(ClientState.self, from: state.body) == (await studio.state()))
-        #expect(await page.answer(try #require(request("GET", "/secret/photo/a1?size=99999"))).body == Data("2400".utf8))
-        #expect(Set((0..<50).map { _ in PageCode.new() }).count == 50)
+        #expect(await page.answer(try #require(request("GET", "/photo/a1?size=99999"))).body == Data("2400".utf8))
+        #expect(page.html(key: "abc=").contains(#"<meta name="key" content="abc=">"#))
     }
 
     @Test func takesHeartsAndNotes() async throws {
-        let studio = Studio(), page = ClientPageServer(code: "s", source: studio)
-        #expect(await page.answer(try #require(request("POST", "/s/love/a1", #"{"isLoved":true}"#))).status == 204)
-        #expect(await page.answer(try #require(request("POST", "/s/note/a1", #"{"x":0.5,"y":0.25,"text":" Softer light "}"#))).status == 204)
+        let studio = Studio(), page = ClientPageServer(source: studio)
+        #expect(await page.answer(try #require(request("POST", "/love/a1", #"{"isLoved":true}"#))).status == 204)
+        #expect(await page.answer(try #require(request("POST", "/note/a1", #"{"x":0.5,"y":0.25,"text":" Softer light "}"#))).status == 204)
         #expect(await studio.photos == [ClientPhoto(id: "a1", name: "Pears_0001", isLoved: true, notes: [.init(x: 0.5, y: 0.25, text: "Softer light")])])
-        for (path, body) in [("/s/love/a1", "no"), ("/s/note/a1", #"{"x":2,"y":0,"text":"a"}"#), ("/s/note/a1", #"{"x":0,"y":0,"text":"  "}"#)] {
+        for (path, body) in [("/love/a1", "no"), ("/note/a1", #"{"x":2,"y":0,"text":"a"}"#), ("/note/a1", #"{"x":0,"y":0,"text":"  "}"#)] {
             #expect(await page.answer(try #require(request("POST", path, body))).status == 400)
         }
-        #expect(await page.answer(try #require(request("POST", "/s/love/a1", #"{"isLoved":false}"#, type: "text/plain"))).status == 400)
-        #expect(await page.answer(try #require(request("GET", "/s/love/a1"))).status == 404)
+        #expect(await page.answer(try #require(request("GET", "/love/a1"))).status == 404)
     }
 }

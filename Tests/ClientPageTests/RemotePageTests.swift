@@ -19,59 +19,56 @@ private actor Camera: RemotePageSource {
 }
 
 struct RemotePageTests {
-    private func request(_ method: String, _ path: String, _ body: String = "", type: String = "application/json") -> PageRequest? {
-        let text = "\(method) \(path) HTTP/1.1\r\nHost: mac\r\nContent-Type: \(type)\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
-        if case .whole(let request) = PageRequest.read(Data(text.utf8)) { return request }
-        return nil
+    private func request(_ method: String, _ path: String, _ body: String = "") -> PageRequest? {
+        PageRequest(method: method, address: path, body: Data(body.utf8))
     }
 
-    @Test func answersOnlyWithTheCode() async throws {
-        let camera = Camera(), page = RemotePageServer(code: "secret", source: camera)
+    @Test func answersWhatThePageAsks() async throws {
+        let camera = Camera(), page = RemotePageServer(source: camera)
         let press = #"{"id":"12345678","kind":"shutter"}"#
-        for (method, path) in [("GET", "/"), ("GET", "/wrong/state"), ("POST", "/wrong/do"), ("POST", "/do"), ("GET", "/secret/do"), ("GET", "/secret/photo/zz")] {
+        for (method, path) in [("GET", "/"), ("GET", "/secret/state"), ("GET", "/do"), ("POST", "/state"), ("GET", "/photo/zz"), ("GET", "/photo")] {
             #expect(await page.answer(try #require(request(method, path, method == "POST" ? press : ""))).status == 404)
         }
-        #expect(await page.answer(try #require(request("POST", "/secret/do", press, type: "text/plain"))).status == 400)
         #expect(await camera.actions.isEmpty)
-        let state = await page.answer(try #require(request("GET", "/secret/state")))
+        let state = await page.answer(try #require(request("GET", "/state")))
         #expect(try JSONDecoder().decode(RemoteState.self, from: state.body) == (await camera.state()))
-        #expect(await page.answer(try #require(request("GET", "/secret/"))).type.hasPrefix("text/html"))
+        #expect(page.html(key: "abc=").contains(#"<meta name="key" content="abc=">"#))
     }
 
     @Test func sendsEachPictureOnce() async throws {
-        let page = RemotePageServer(code: "s", source: Camera())
-        let first = await page.answer(try #require(request("GET", "/s/live")))
-        #expect(first.status == 200 && String(decoding: first.data, as: UTF8.self).contains("X-Picture: 7\r\n"))
-        #expect(await page.answer(try #require(request("GET", "/s/live?after=6"))).body == Data([1, 2]))
-        #expect(await page.answer(try #require(request("GET", "/s/live?after=7"))).status == 204)
+        let page = RemotePageServer(source: Camera())
+        let first = await page.answer(try #require(request("GET", "/live")))
+        #expect(first.status == 200 && first.number == 7)
+        #expect(await page.answer(try #require(request("GET", "/live?after=6"))).body == Data([1, 2]))
+        #expect(await page.answer(try #require(request("GET", "/live?after=7"))).status == 204)
     }
 
     /// A browser sends a request again if the connection broke before the answer. That must not take a second photo.
     @Test func pressesTheShutterOnce() async throws {
-        let camera = Camera(), page = RemotePageServer(code: "s", source: camera)
+        let camera = Camera(), page = RemotePageServer(source: camera)
         for id in ["aaaaaaaa", "aaaaaaaa", "bbbbbbbb"] {
-            #expect(await page.answer(try #require(request("POST", "/s/do", #"{"id":"\#(id)","kind":"shutter","autofocus":false}"#))).status == 204)
+            #expect(await page.answer(try #require(request("POST", "/do", #"{"id":"\#(id)","kind":"shutter","autofocus":false}"#))).status == 204)
         }
         #expect(await camera.actions == [.shutter(autofocus: false), .shutter(autofocus: false)])
     }
 
     @Test func takesOnlyWhatThePageSends() async throws {
-        let camera = Camera(), page = RemotePageServer(code: "s", source: camera)
+        let camera = Camera(), page = RemotePageServer(source: camera)
         let good: [(String, RemoteAction)] = [
             (#""kind":"set","setting":"iso","value":"200""#, .set(setting: "iso", value: "200")), (#""kind":"reset","setting":"iso""#, .reset(setting: "iso")),
             (#""kind":"focus","x":0.25,"y":1"#, .focus(x: 0.25, y: 1)), (#""kind":"stars","photo":"a1","stars":5"#, .stars(photo: "a1", 5)),
             (#""kind":"flag","photo":"a1","flag":"reject""#, .flag(photo: "a1", "reject")), (#""kind":"flag","photo":"a1","flag":null"#, .flag(photo: "a1", nil)),
         ]
         for (index, (text, _)) in good.enumerated() {
-            #expect(await page.answer(try #require(request("POST", "/s/do", #"{"id":"ticket-\#(index)",\#(text)}"#))).status == 204)
+            #expect(await page.answer(try #require(request("POST", "/do", #"{"id":"ticket-\#(index)",\#(text)}"#))).status == 204)
         }
         #expect(await camera.actions == good.map(\.1))
-        #expect(await page.answer(try #require(request("POST", "/s/do", #"{"id":"ticket-m","kind":"movie"}"#))).status == 409)
+        #expect(await page.answer(try #require(request("POST", "/do", #"{"id":"ticket-m","kind":"movie"}"#))).status == 409)
         for bad in [#""kind":"delete","photo":"a1""#, #""kind":"set","setting":"iso""#, #""kind":"focus","x":2,"y":0"#, #""kind":"focus","x":0"#,
                     #""kind":"stars","photo":"a1","stars":9"#, #""kind":"flag","photo":"a1","flag":"gone""#] {
-            #expect(await page.answer(try #require(request("POST", "/s/do", #"{"id":"ticket-x",\#(bad)}"#))).status == 400)
+            #expect(await page.answer(try #require(request("POST", "/do", #"{"id":"ticket-x",\#(bad)}"#))).status == 400)
         }
-        #expect(await page.answer(try #require(request("POST", "/s/do", #"{"id":"x","kind":"shutter"}"#))).status == 400)
+        #expect(await page.answer(try #require(request("POST", "/do", #"{"id":"x","kind":"shutter"}"#))).status == 400)
         #expect(await camera.actions.count == good.count + 1)
     }
 }

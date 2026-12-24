@@ -133,45 +133,39 @@ public protocol RemotePageSource: Sendable {
     func perform(_ action: RemoteAction) async -> Bool
 }
 
-/// The camera's controls for a phone or tablet. Like the client's page it lies behind a code, but behind another one:
-/// the client's link never reaches the camera.
+/// The camera's controls for a phone or tablet. Like the client's page it lies behind a `LockedPage`, but behind another one:
+/// the client's code never reaches the camera.
 public struct RemotePageServer: PageServer {
-    public let code: String
     let source: any RemotePageSource
     private let tickets = Tickets()
 
-    public init(code: String, source: any RemotePageSource) {
-        self.code = code
-        self.source = source
-    }
+    public init(source: any RemotePageSource) { self.source = source }
+
+    public func html(key: String) -> String { RemotePageHTML.text(key: key) }
 
     public func answer(_ request: PageRequest) async -> PageReply {
-        guard let first = request.path.first, PageCode.isSame(first, code) else { return .missing }
-        let path = Array(request.path.dropFirst())
+        let path = request.path
         switch (request.method, path.first, path.count) {
-        case ("GET", nil, _): return .html(RemotePageHTML.text)
         case ("GET", "state", 1): return .json(await source.state())
         case ("GET", "live", 1):
             guard var frame = await source.frame() else { return .missing }
             // The phone has this one already. It gets the next one at once, without asking again and again.
             if let seen = request.query["after"].flatMap({ Int($0) }) {
-                for _ in 0..<50 where frame.number == seen {
-                    try? await Task.sleep(for: .milliseconds(10))
+                for _ in 0..<100 where frame.number == seen {
+                    try? await Task.sleep(for: .milliseconds(5))
                     guard let next = await source.frame() else { return .missing }
                     frame = next
                 }
                 if frame.number == seen { return .done }
             }
-            var reply = PageReply.jpeg(frame.jpeg, isKept: false)
+            var reply = PageReply.jpeg(frame.jpeg)
             reply.number = frame.number
             return reply
         case ("GET", "photo", 2):
             let size = min(max(Int(request.query["size"] ?? "") ?? 1600, 200), 2400)
-            return await source.picture(of: path[1], size: size).map { .jpeg($0, isKept: true) } ?? .missing
+            return await source.picture(of: path[1], size: size).map(PageReply.jpeg) ?? .missing
         case ("POST", "do", 1):
-            // A page from elsewhere cannot send this kind without asking first.
-            guard request.headers["content-type"]?.hasPrefix("application/json") == true,
-                  let action = RemoteAction(request.body),
+            guard let action = RemoteAction(request.body),
                   let ticket = try? JSONDecoder().decode(RemoteAction.Ticket.self, from: request.body).id, (8...64).contains(ticket.count) else { return .bad }
             guard await tickets.isNew(ticket) else { return .done }
             return await source.perform(action) ? .done : .refused
