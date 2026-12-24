@@ -210,6 +210,8 @@ extension ScreenSettings {
 struct OverlayInspector: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
+    @ViewState private var isRenaming = false
+    @ViewState private var name = ""
 
     var body: some View {
         Form {
@@ -227,13 +229,33 @@ struct OverlayInspector: View {
 
     private var set: some View {
         Section {
-            Picker("Set", selection: $settings.choices.overlayIndex) {
-                ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
+            LabeledContent("Set") {
+                HStack(spacing: 6) {
+                    Picker("Set", selection: $settings.choices.overlayIndex) {
+                        ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
+                    }
+                    .labelsHidden()
+                    Menu("Set Actions", systemImage: "ellipsis.circle") {
+                        Button("Rename…", systemImage: "pencil") {
+                            name = settings.choices.overlaySet.name
+                            isRenaming = true
+                        }
+                        Button("Duplicate", systemImage: "plus.square.on.square", action: settings.addSet)
+                        Divider()
+                        Button("Delete", systemImage: "trash", role: .destructive, action: settings.removeSet).disabled(settings.choices.overlaySets.count < 2)
+                    }
+                    .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+                    .help("Rename, duplicate or delete this set")
+                }
             }
-            TextField("Name", text: $settings.choices.overlaySet.name)
-            HStack {
-                Button("Duplicate", action: settings.addSet)
-                Button("Delete", role: .destructive, action: settings.removeSet).disabled(settings.choices.overlaySets.count < 2)
+            .alert("Rename Overlay Set", isPresented: $isRenaming) {
+                TextField("Name", text: $name)
+                Button("Rename") {
+                    let new = name.trimmingCharacters(in: .whitespaces)
+                    if !new.isEmpty { settings.change("Rename Overlay Set") { $0.overlaySet.name = new } }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Cancel", role: .cancel) {}
             }
         } header: {
             Text("Overlays")
@@ -267,7 +289,7 @@ struct OverlayInspector: View {
 
     private var crop: some View {
         Section("Crop Preview") {
-            CropPicker(settings: settings)
+            CropPicker(settings: settings, title: "Shape")
             if settings.choices.overlaySet.crop.ratio != nil {
                 RatioFields(ratio: Binding(get: { settings.choices.overlaySet.crop.ratio ?? FrameRatio(1, 1) }, set: settings.chooseCrop))
                 percent("Darkness", settings.edit(\.overlaySet.crop.darkness, "Change Crop"), 0...1)
@@ -281,24 +303,26 @@ struct OverlayInspector: View {
     private var picture: some View {
         Section {
             Toggle("Show Picture", isOn: $settings.choices.showsLastPhoto)
-            Picker("Picture", selection: settings.edit(\.picture.source, "Change Picture")) {
-                ForEach(PictureOverlay.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            if settings.choices.picture.source == .file {
-                LabeledContent(settings.choices.picture.title ?? "None") {
-                    Button("Choose…") {
-                        do { try settings.choosePicture() } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
+            if settings.choices.showsLastPhoto {
+                Picker("Picture", selection: settings.edit(\.picture.source, "Change Picture")) {
+                    ForEach(PictureOverlay.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                if settings.choices.picture.source == .file {
+                    LabeledContent(settings.choices.picture.title ?? "None") {
+                        Button("Choose…") {
+                            do { try settings.choosePicture() } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
+                        }
                     }
                 }
+                percent("Opacity", settings.edit(\.picture.opacity, "Change Picture"), 0...1)
+                percent("Size", settings.edit(\.picture.size, "Change Picture"), 0.1...3)
+                percent("Across", settings.edit(\.picture.x, "Change Picture"), -1...1)
+                percent("Down", settings.edit(\.picture.y, "Change Picture"), -1...1)
+                Picker("Blend", selection: settings.edit(\.picture.blend, "Change Picture")) {
+                    ForEach(PictureOverlay.Blend.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                Button("Reset Position") { settings.change("Reset Picture") { ($0.picture.x, $0.picture.y, $0.picture.size) = (0, 0, 1) } }
             }
-            percent("Opacity", settings.edit(\.picture.opacity, "Change Picture"), 0...1)
-            percent("Size", settings.edit(\.picture.size, "Change Picture"), 0.1...3)
-            percent("Across", settings.edit(\.picture.x, "Change Picture"), -1...1)
-            percent("Down", settings.edit(\.picture.y, "Change Picture"), -1...1)
-            Picker("Blend", selection: settings.edit(\.picture.blend, "Change Picture")) {
-                ForEach(PictureOverlay.Blend.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            Button("Reset Position") { settings.change("Reset Picture") { ($0.picture.x, $0.picture.y, $0.picture.size) = (0, 0, 1) } }
         } header: {
             Text("Picture")
         } footer: {
@@ -432,10 +456,12 @@ private struct RatioFields: View {
 
 struct CropPicker: View {
     @ObservedObject var settings: ScreenSettings
+    /// Shorter where a heading already says that this is the crop.
+    var title = "Crop Preview"
 
     var body: some View {
         let now = settings.choices.overlaySet.crop.ratio
-        Picker("Crop Preview", systemImage: "crop", selection: Binding(get: { now }, set: settings.chooseCrop)) {
+        Picker(title, systemImage: "crop", selection: Binding(get: { now }, set: settings.chooseCrop)) {
             Text("Full Picture").tag(FrameRatio?.none)
             ForEach(FrameRatio.usual, id: \.self) { Text($0.name).tag(FrameRatio?.some($0)) }
             if let now, !FrameRatio.usual.contains(now) { Text(now.name).tag(FrameRatio?.some(now)) }
