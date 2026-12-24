@@ -671,7 +671,7 @@ final class ImportModel: ObservableObject {
         for shoot in shoots where shoot.shots.contains(where: { $0.files.contains { undone.contains($0.id) } }) { choices.chosen[shoot.id] = true }
         touched.values.forEach(onCopied)
         updateDock()
-        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+        if !NSApplication.shared.isActive { NSApplication.shared.requestUserAttention(.informationalRequest) }
         if isGone {
             kept[source.id] = (choices, shots)
             (files, shots) = ([], [])
@@ -730,7 +730,7 @@ final class ImportModel: ObservableObject {
     /// The Dock shows how far a long import is, while another app or live view is in front.
     private func updateDock() {
         let isCopying = phase == .copying && progress.allBytes > 0
-        NSApp.dockTile.badgeLabel = isCopying ? (Double(progress.bytes) / Double(progress.allBytes)).formatted(.percent.precision(.fractionLength(0))) : nil
+        NSApplication.shared.dockTile.badgeLabel = isCopying ? (Double(progress.bytes) / Double(progress.allBytes)).formatted(.percent.precision(.fractionLength(0))) : nil
     }
 
     var canEject: Bool { source?.kind == .card && phase != .copying }
