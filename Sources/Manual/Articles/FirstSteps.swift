@@ -38,8 +38,7 @@ extension Handbook {
             @ dial.medium | Dials | Shutter speed, aperture, ISO and exposure compensation. While a photo is open, its histogram and notes stand here.
             @ square.grid.2x2 | Buttons below the dials | File format, white balance, drive, metering and focus. Each opens a grid of values.
             @ button.programmable | Shutter button | Takes the photo, or starts and stops a [series](series).
-            @ film | Filmstrip | The photos of this set, the newest first. The two buttons beside it are for [marking](marking-buttons).
-            @ text.below.photo | The line under the picture | What Clickstop noticed on the set. It is only there when there is something to say.
+            @ film | Filmstrip | The photos of this set, the newest first. An orange triangle says that [something changed on the set](set-watch). The two buttons beside it are for [marking](marking-buttons).
 
             ## The toolbar
             @ folder | Shoot and sets | Start the next set or a new shoot. {changeSet} opens it.

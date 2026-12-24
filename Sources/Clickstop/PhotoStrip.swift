@@ -50,11 +50,8 @@ struct PhotoStrip: View {
                     ForEach(desk.items) { item in
                         VStack(alignment: .leading, spacing: 5) {
                             StripThumb(desk: desk, item: item, isShaped: true)
-                            HStack(spacing: 6) {
-                                Text(item.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
-                                if item.id == desk.items.first?.id { NewestKey(desk: desk, settings: settings) }
-                            }
-                            .frame(height: 18)
+                            StripCaption(desk: desk, settings: settings, item: item, name: item.name, isNewest: item.id == desk.items.first?.id)
+                                .font(Theme.text(12)).frame(height: 18)
                         }
                         .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
@@ -125,16 +122,50 @@ struct Filmstrip: View, Equatable {
                 }
             Color.clear.frame(height: Self.label).overlay(alignment: .leading) {
                 if isFirst {
-                    HStack(spacing: 6) {
-                        Text(isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name)
-                            .font(Theme.text(11)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head).fixedSize(horizontal: isGroup, vertical: true)
-                        if index == 0, place == .shooting { NewestKey(desk: desk, settings: settings) }
-                    }
-                    .padding(.leading, 6)
+                    StripCaption(desk: desk, settings: settings, item: item,
+                                 name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name,
+                                 isNewest: index == 0 && place == .shooting, room: isGroup ? CGFloat(group.count) * (thumb * 1.5 + 6) - 12 : nil)
+                        .font(Theme.text(11)).padding(.leading, 6)
                 }
             }
         }
         .padding(.trailing, isLast ? 4 : 0)
+    }
+}
+
+/// Below a photo: its name, or in its place what to look at. Nothing moves when that comes or goes.
+private struct StripCaption: View {
+    let desk: PhotoDesk
+    let settings: ScreenSettings
+    let item: CullItem
+    let name: String
+    let isNewest: Bool
+    /// The width of a group, which has one caption for all its photos.
+    let room: CGFloat?
+
+    @ViewState private var alert: String?
+
+    init(desk: PhotoDesk, settings: ScreenSettings, item: CullItem, name: String, isNewest: Bool, room: CGFloat? = nil) {
+        (self.desk, self.settings, self.item, self.name, self.isNewest, self.room) = (desk, settings, item, name, isNewest, room)
+        _alert = ViewState(initialValue: desk.alerts[item.id])
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let alert {
+                // The key first, as the words can fill all the room there is.
+                if isNewest { NewestKey(desk: desk, settings: settings) }
+                Text(alert).foregroundStyle(Theme.alert).truncationMode(.tail)
+            } else {
+                Text(name).foregroundStyle(Theme.soft).truncationMode(.head).fixedSize(horizontal: room != nil, vertical: true)
+                if isNewest { NewestKey(desk: desk, settings: settings) }
+            }
+        }
+        .lineLimit(1)
+        .frame(width: alert == nil ? nil : room, alignment: .leading)
+        .onReceive(desk.touched.filter { [id = item.id] in $0?.contains(id) ?? true }) { _ in
+            if alert != desk.alerts[item.id] { alert = desk.alerts[item.id] }
+        }
     }
 }
 
@@ -173,7 +204,11 @@ struct StripThumb: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
         .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks, isDrawnOn: look.isDrawnOn).padding(5) }
         .overlay(alignment: .topTrailing) {
-            if look.isBest {
+            if look.alert != nil {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.alert)
+                    .padding(.horizontal, 6).frame(height: 20)
+                    .captionGround(in: Capsule()).padding(5)
+            } else if look.isBest {
                 Text("Best").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 7).frame(height: 20)
                     .captionGround(in: Capsule()).padding(5)
             } else if let remark = look.remarks.first {
@@ -189,7 +224,7 @@ struct StripThumb: View {
         }
         .anchorPreference(key: CurrentPhotoFrame.self, value: .bounds) { [isCurrent = look.isCurrent] in isCurrent ? $0 : nil }
         .accessibilityElement()
-        .accessibilityLabel(([item.name, look.marks.spoken, look.isBest ? "Suggested best" : ""] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel(([item.name, look.alert ?? "", look.marks.spoken, look.isBest ? "Suggested best" : ""] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(look.isCurrent ? [.isButton, .isSelected] : .isButton)
         .onAppear(perform: update)
         .onReceive(desk.touched.merge(with: desk.marks.changed.map(Optional.some)).filter { [id = item.id] in $0?.contains(id) ?? true }) { _ in update() }

@@ -160,6 +160,7 @@ struct MoveFolderView: View {
                     .scrollDisabled(moves.items.count < 3)
                     .fixedSize(horizontal: false, vertical: moves.items.count < 3)
                     .frame(height: moves.items.count < 3 ? nil : 440)
+                if moves.items.count > 2 { Divider() }
             }
             HStack {
                 Spacer()
@@ -172,7 +173,9 @@ struct MoveFolderView: View {
                         .disabled(moves.items.contains { moves.problem(with: $0) != nil })
                 }
             }
-            .padding(20)
+            .padding([.horizontal, .bottom], 20)
+            // A form that is shown whole ends with this much space itself.
+            .padding(.top, (1...2).contains(moves.items.count) ? 0 : 20)
         }
         .frame(width: 500)
         .onAppear { named = moves.items.first?.id }
