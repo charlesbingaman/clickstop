@@ -79,7 +79,6 @@ final class PhotoDesk: ObservableObject {
     /// Which way the photographer is going, so that the right photos are got ready.
     private var direction = 1
     private var opening: Task<Void, Never>?
-    private var checking: [Task<Void, Never>] = []
     private var hush: Task<Void, Never>?
     private var counting: Task<Void, Never>?
 
@@ -514,23 +513,27 @@ final class PhotoDesk: ObservableObject {
     }
 
     /// Looks at the photos nearest to the one on show first, a few at a time and only when nothing else is waiting.
+    /// A look that has begun cannot be stopped, so those at work go on with the photos that came in the meantime. New
+    /// ones for every photo of a fast series once took all threads, and Vision then waited forever.
     private func check() {
-        checking.forEach { $0.cancel() }
-        checking = []
-        guard looksForProblems || looksForFaces else { return }
-        for worker in 0..<2 {
-            checking.append(Task(priority: .background) {
-                while !Task.isCancelled, let item = nextToCheck(worker) {
+        for worker in 0..<2 where (looksForProblems || looksForFaces) && !workers.contains(worker) {
+            workers.insert(worker)
+            Task(priority: .background) {
+                while looksForProblems || looksForFaces, let item = nextToCheck(worker) {
                     let check = await PhotoChecker.check(item, loader.ready(item, .full))
-                    guard !Task.isCancelled else { return }
+                    // It may be gone by now, or its RAW has come, which is looked at instead.
+                    guard let place = places[item.id], items[place].record.shown == item.record.shown else { continue }
                     checks[item.id] = check ?? PhotoCheck(sharpness: nil, sharpest: nil)
                     touched.send(group(of: item.id).map(\.id))
                     if let check { onCheck(item, check) }
                 }
-            })
+                beingChecked[worker] = nil
+                workers.remove(worker)
+            }
         }
     }
 
+    private var workers: Set<Int> = []
     private var beingChecked: [Int: URL] = [:]
 
     private func nextToCheck(_ worker: Int) -> CullItem? {
