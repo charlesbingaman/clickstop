@@ -83,7 +83,7 @@ final class MoveProgress: ObservableObject {
             let moved = places.count == 1 ? "\u{201C}\(places[0].lastPathComponent)\u{201D}" : "\(places.count) folders"
             if !problems.isEmpty { return places.isEmpty ? problems[0] : "\(moved) moved. \(problems[0])" }
             if places.isEmpty { return "Stopped. Nothing was moved." }
-            if !leftovers.isEmpty { return "\(moved) copied. The original is still there, as its drive has no Trash." }
+            if !leftovers.isEmpty { return "\(moved) copied. The original is still there too, as it could not go to the Trash." }
             return isUndo ? "\(moved) moved back" : "\(moved) moved"
         }
     }
@@ -134,7 +134,7 @@ final class MoveProgress: ObservableObject {
 /// Asks for the names of folders before they move.
 struct MoveFolderView: View {
     @ViewState private var moves: FolderMoves
-    @FocusState private var isNaming: Bool
+    @FocusState private var named: URL?
     private let library: LibraryModel
     private let isCopied: Bool
 
@@ -158,7 +158,8 @@ struct MoveFolderView: View {
                 Form { ForEach($moves.items) { item($0) } }
                     .formStyle(.grouped)
                     .scrollDisabled(moves.items.count < 3)
-                    .frame(height: moves.items.count == 1 ? 190 : min(CGFloat(moves.items.count) * 160 + 20, 440))
+                    .fixedSize(horizontal: false, vertical: moves.items.count < 3)
+                    .frame(height: moves.items.count < 3 ? nil : 440)
             }
             HStack {
                 Spacer()
@@ -174,7 +175,7 @@ struct MoveFolderView: View {
             .padding(20)
         }
         .frame(width: 500)
-        .onAppear { isNaming = true }
+        .onAppear { named = moves.items.first?.id }
         .allowsQuitting()
     }
 
@@ -192,7 +193,7 @@ struct MoveFolderView: View {
 
     @ViewBuilder private func item(_ item: Binding<FolderMoves.Item>) -> some View {
         Section {
-            TextField("Name", text: item.name).focused($isNaming)
+            TextField("Name", text: item.name).focused($named, equals: item.wrappedValue.id)
             DatePicker("Date", selection: item.day, displayedComponents: .date)
             LabeledContent("Folder") {
                 if let problem = moves.problem(with: item.wrappedValue) {
@@ -216,14 +217,14 @@ struct MoveStatus: View {
             StatusStrip {
                 ProgressView(value: fraction).frame(width: 120)
                 Text("Moving \u{201C}\(mover.name)\u{201D}").lineLimit(1)
-                Button("Stop") { Task { await mover.stop() } }.buttonStyle(.borderless)
+                Button("Stop") { Task { await mover.stop() } }.modifier(StripButton())
             }
         } else if let report = mover.report {
             StatusStrip {
                 Image(systemName: report.problems.isEmpty && report.leftovers.isEmpty ? "checkmark.circle" : "exclamationmark.triangle")
                 Text(report.summary).lineLimit(2).help(report.problems.joined(separator: "\n"))
                 if !report.places.isEmpty {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(report.places) }.buttonStyle(.borderless)
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(report.places) }.modifier(StripButton())
                 }
                 Button("Close", systemImage: "xmark", action: mover.dismiss).labelStyle(.iconOnly).buttonStyle(.borderless)
             }
