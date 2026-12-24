@@ -202,14 +202,13 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(!desk.look(of: photo).isDrawnOn)
         undo.redo()
         #expect(marks.sketch(on: photo) == Sketch([arrow]))
-        // The next photo can be drawn on at once. Marking zones and Escape end it.
+        // The next photo can be drawn on at once. The marking buttons are in the filmstrip, so both can be on.
         desk.next(1)
         #expect(desk.isDrawing)
         desk.toggleMarking(0)
-        #expect(!desk.isDrawing && desk.markSet == 0)
-        desk.toggleDrawing()
-        #expect(desk.isDrawing && desk.markSet == nil)
-        #expect(desk.stepBack() && !desk.isDrawing && desk.current != nil)
+        #expect(desk.isDrawing && desk.markSet == 0)
+        #expect(desk.stepBack() && !desk.isDrawing && desk.markSet == 0)
+        #expect(desk.stepBack() && desk.markSet == nil && desk.current != nil)
         desk.isOnCard = true
         desk.toggleDrawing()
         #expect(!desk.isDrawing && desk.said != nil)
@@ -248,6 +247,72 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(drawn[0] > 200 && drawn[1] < 110 && drawn[2] < 110)
         #expect(plain.prefix(3).allSatisfy { abs(Int($0) - 128) < 6 })
         #expect(try Data(contentsOf: file) == before, "The photo itself stays as it is")
+    }
+
+    /// On a photo in the filmstrip there is little room, and a finger needs some.
+    @Test func markingZonesFitThePhotoInTheStrip() {
+        let photo = CGRect(x: 306, y: 6, width: 147, height: 98), strip = CGSize(width: 2000, height: 110)
+        #expect(MarkZones.place(on: photo, in: strip, for: ZoneLayout.quarters.zones()) == photo, "Large enough as it is")
+        let wide = MarkSet(name: "", symbol: "", key: "", layout: .sixths, buttons: [])
+        #expect(wide.fitted(to: 147).splitX == 1.0 / 3 && wide.fitted(to: 400) == wide)
+        for layout in ZoneLayout.allCases {
+            for photo in [photo, CGRect(x: 6, y: 6, width: 120, height: 80), CGRect(x: 1874, y: 6, width: 120, height: 80)] {
+                let zones = MarkSet(name: "", symbol: "", key: "", layout: layout, buttons: []).fitted(to: photo.width).zones
+                let place = MarkZones.place(on: photo, in: strip, for: zones)
+                #expect(place.contains(photo))
+                #expect(place.minX >= 0 && place.maxX <= strip.width && place.minY >= 0 && place.maxY <= strip.height)
+                for zone in zones {
+                    let frame = MarkZones.frame(of: zone, in: place.size, gap: 4)
+                    #expect(frame.width >= 42 && frame.height >= 38, "\(layout)")
+                }
+            }
+        }
+    }
+
+    /// Labels of one kind, and with their keys, wherever there is room for them.
+    @Test func smallLabelsSayTheSameKindOfThing() throws {
+        func detail(_ name: String, _ width: CGFloat, _ change: (inout MarkSet) -> Void = { _ in }) throws -> MarkLabel.Detail {
+            var set = try #require(MarkSet.library.first { $0.name == name })
+            change(&set)
+            return .most(for: set, PhotoMarks(), in: set.buttons.map { _ in width })
+        }
+        #expect(try detail("Rate", 60) == .init(hasSymbol: true, hasKey: true), "The culling strip")
+        #expect(try detail("Label", 60) == .init(hasSymbol: true, hasKey: true))
+        #expect(try detail("Client", 60) == .init(hasName: true), "Names that the photographer chose")
+        #expect(try detail("Stars", 34) == .init(hasSymbol: true))
+        #expect(try detail("Rate", 160) == .init(hasSymbol: true, hasName: true, hasKey: true))
+        #expect(try detail("Rate", 160) { $0.look.labels = .symbol } == .init(hasSymbol: true))
+        #expect(try detail("Rate", 160) { $0.look.labels = .name } == .init(hasSymbol: true, hasName: true))
+    }
+
+    /// The JPEG comes first. Its picture gives way to the RAW's, and what was found in it is found again.
+    @Test func theRawTakesThePlaceOfItsJPEG() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func write(_ name: String, _ width: Int, _ height: Int) throws -> URL {
+            let file = folder.appendingPathComponent(name)
+            let target = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(target, picture(width, height), nil)
+            #expect(CGImageDestinationFinalize(target))
+            return file
+        }
+        // macOS tells a file by what is in it, so a JPEG can stand for the RAW.
+        let jpeg = try write("P0.JPG", 300, 200), raw = try write("P0.CR3", 600, 400)
+        func record(_ files: URL...) -> PhotoRecord { PhotoRecord(id: folder.appendingPathComponent("P0"), files: files, size: files.count, modified: Date()) }
+
+        let desk = PhotoDesk(marks: marks, loader: PhotoLoader())
+        desk.add(CullItem(record(jpeg)), at: 0)
+        desk.show(at: 0)
+        try await until { desk.fullPicture?.width == 300 }
+        desk.know([desk.items[0].id: PhotoCheck(sharpness: 1, sharpest: 1)])
+        marks.set(PhotoMarks(flag: .pick), for: desk.items[0].id)
+
+        desk.add(CullItem(record(jpeg, raw)), at: 0)
+        #expect(desk.items.count == 1 && desk.picture != nil && desk.checks.isEmpty, "One photo, and never a gap on screen")
+        try await until { desk.fullPicture?.width == 600 && desk.picture?.width == 600 }
+        #expect(desk.look(of: desk.items[0].id).marks.flag == .pick && desk.group(of: desk.items[0].id).count < 2)
+        #expect(desk.suggestedBest(of: desk.items[0].id) == nil, "A photo is never compared with itself")
     }
 
     @Test func staysOnThePhotoWhileOthersArrive() {

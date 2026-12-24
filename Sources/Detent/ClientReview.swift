@@ -181,7 +181,7 @@ final class ClientReview: ObservableObject {
     fileprivate func picture(of id: String, size: Int) async -> Data? {
         let key = "\(id)-\(size)" as NSString
         if let ready = pictures.object(forKey: key) { return ready as Data }
-        guard let photo = photo(id), let data = await Self.shrink(photo.record.quickest, to: size) else { return nil }
+        guard let file = photo(id)?.record.finished, let data = await Self.shrink(file, to: size) else { return nil }
         pictures.setObject(data as NSData, forKey: key, cost: data.count)
         return data
     }
@@ -370,7 +370,7 @@ struct ClientRemarks: View {
     @ObservedObject var client: ClientReview
 
     var body: some View {
-        if let photo = desk.current, !zoom.isZoomed, !desk.isComparing, desk.markSet == nil, !client[photo].notes.isEmpty {
+        if let photo = desk.current, !zoom.isZoomed, !desk.isComparing, !client[photo].notes.isEmpty {
             ClientPins(notes: client[photo].notes)
                 .aspectRatio(photo.record.pictureSize ?? CGSize(width: 3, height: 2), contentMode: .fit)
         }
