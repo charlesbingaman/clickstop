@@ -116,8 +116,9 @@ struct ImportView: View {
         let all = importer.allCount, left = importer.uncopiedCount, chosen = importer.chosenCount
         // Everything that is only on the card, also what was left out: this is what people read before they erase it.
         let news = left > 0 ? "\(left.formatted()) of \(all.formatted()) not copied yet" : "All \(all.formatted()) copied"
-        // The name comes last, because a long one is cut off.
-        return "\(news)\(chosen > 0 ? ", \(chosen.formatted()) to import" : ""), \(importer.sourceName)"
+        // A long name must not push the numbers out of the window.
+        let name = importer.sourceName, short = name.count > 26 ? "\(name.prefix(14))…\(name.suffix(10))" : name
+        return "\(short): \(news)\(chosen > 0 ? ", \(chosen.formatted()) to import" : "")"
     }
 
     @ViewBuilder private var card: some View {
@@ -600,7 +601,7 @@ private struct ImportPlan: View {
                 if !rated.isEmpty {
                     LabeledContent {
                         // Until all are found, it would leave out photos that have stars.
-                        Button("Keep Only These", action: importer.keepOnlyRated).help("Leave out every photo without stars").disabled(isLooking)
+                        Button("Keep Only These", action: importer.keepOnlyRated).help("Selects the \(contents(rated)) with stars, in every shoot, and leaves out all others").disabled(isLooking)
                     } label: {
                         Label("\(contents(rated)) with stars", systemImage: "star").monospacedDigit()
                     }
@@ -643,7 +644,8 @@ private struct ImportPlan: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(done) imported").fontWeight(.semibold)
             if summary.left > 0 {
-                Text("\(count(summary.left, "file")) not copied yet. The originals are untouched.").foregroundStyle(.secondary)
+                // What is still on the card is counted below, unless the card is gone.
+                Text("\(importer.remaining.isEmpty ? "\(count(summary.left, "file")) not copied yet. " : "")The originals are untouched.").foregroundStyle(.secondary)
             }
             if !summary.leftOut.isEmpty { Label("\(contents(summary.leftOut)) left out, not on this Mac", systemImage: "minus.circle") }
             if summary.bytes > 0 {
