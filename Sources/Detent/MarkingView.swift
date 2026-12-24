@@ -21,8 +21,8 @@ struct MarkSwitches: View {
     let isRow: Bool
 
     var body: some View {
-        let arrangement = isRow ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
-        arrangement {
+        let arrangement = isRow ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
+        GlassGroup(spacing: 4) { arrangement {
             ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
                 let isOn = model.markSet == index
                 Button { model.toggleMarking(index) } label: {
@@ -34,14 +34,14 @@ struct MarkSwitches: View {
                             Text(set.name).fixedSize()
                             KeyCap(key: set.key)
                         }
-                        .font(Theme.text(14, .medium))
+                        .font(Theme.text(13, .medium))
                         .lineLimit(1)
                     }
                     .padding(.horizontal, 6)
                     .frame(maxWidth: .infinity, minHeight: 44, maxHeight: isRow ? 44 : .infinity)
-                    .foregroundStyle(isOn ? Theme.ground : Theme.ink)
-                    .background(isOn ? Theme.ink : Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
+                    .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
                     .contentShape(Rectangle())
+                    .floatingGlass(in: RoundedRectangle(cornerRadius: 14), tint: isOn ? .white.opacity(0.85) : nil, isInteractive: true)
                 }
                 .buttonStyle(.plain)
                 .disabled(model.photos.isEmpty)
@@ -49,7 +49,7 @@ struct MarkSwitches: View {
                 .accessibilityLabel(set.name)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
-        }
+        } }
     }
 }
 
@@ -61,7 +61,7 @@ struct MarkOverlay: View {
     let set: MarkSet
 
     var body: some View {
-        MarkQuarters { index in
+        GlassGroup { MarkQuarters { index in
             let button = set.buttons[index]
             Color.black.opacity(0.001)
                 .overlay(alignment: MarkQuarters<EmptyView>.corners[index]) {
@@ -73,7 +73,7 @@ struct MarkOverlay: View {
                 .accessibilityLabel(button.title(for: marks[photo]))
                 .accessibilityAddTraits(button.isOn(marks[photo]) ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { model.press(button) }
-        }
+        } }
         // A swipe goes through the photos, so that a finger never has to leave the picture.
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
             guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
@@ -114,11 +114,11 @@ struct MarkChip: View {
             icon
             Text(button.title(for: marks)).lineLimit(1)
         }
-        .font(Theme.text(16, .medium))
-        .foregroundStyle(isOn ? Theme.ground : Theme.ink)
-        .padding(.horizontal, 14)
+        .font(Theme.text(15, .medium))
+        .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 16)
         .frame(minHeight: 48)
-        .background(isOn ? tint?.shade ?? Theme.ink : Theme.glass, in: RoundedRectangle(cornerRadius: Theme.control))
+        .floatingGlass(in: Capsule(), tint: isOn ? tint?.shade ?? .white.opacity(0.85) : nil, isInteractive: true)
     }
 
     @ViewBuilder private var icon: some View {
@@ -155,10 +155,9 @@ struct MarkBadge: View {
                 if let color = marks.color { Circle().fill(color.shade).frame(width: 10, height: 10) }
             }
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 7)
             .frame(height: 20)
-            .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.notch))
+            .background(.regularMaterial, in: Capsule())
             .accessibilityElement()
             .accessibilityLabel([marks.flag?.rawValue, marks.stars > 0 ? "\(marks.stars) stars" : nil, marks.color?.rawValue]
                 .compactMap { $0 }.joined(separator: ", "))

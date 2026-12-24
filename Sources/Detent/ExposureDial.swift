@@ -7,8 +7,8 @@ extension CanonProperty {
         case .shutterSpeed: return "Shutter"
         case .aperture: return "Aperture"
         case .iso: return "ISO"
-        case .whiteBalance: return "White balance"
-        case .exposureMode: return "Shooting mode"
+        case .whiteBalance: return "White Balance"
+        case .exposureMode: return "Shooting Mode"
         default: return "Compensation"
         }
     }

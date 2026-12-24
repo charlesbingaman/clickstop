@@ -1,0 +1,189 @@
+import CanonPTP
+import LiveTools
+import Shoots
+import SwiftUI
+
+/// Everything the app can do, in the menu bar. The same items are always there, and dim when
+/// they do not apply.
+struct AppMenus: Commands {
+    @ObservedObject var model: ShootingModel
+    @ObservedObject var settings: ScreenSettings
+    @ObservedObject private var shoots: ShootBook
+
+    @Environment(\.openWindow) private var openWindow
+
+    init(model: ShootingModel, settings: ScreenSettings) {
+        self.model = model
+        self.settings = settings
+        shoots = model.shoots
+    }
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Shoot…", systemImage: "folder.badge.plus") { shoots.isChoosing = true }
+                .keyboardShortcut("n")
+            Button("New Set…", systemImage: "plus.rectangle.on.folder") { model.isChoosingSet = true }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(shoots.current == nil)
+        }
+        CommandGroup(after: .newItem) {
+            Button("Show in Finder", systemImage: "finder", action: model.showFolder)
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+        }
+        ToolbarCommands()
+        CommandGroup(before: .toolbar) { view }
+        CommandMenu("Camera") { camera }
+        CommandMenu("Photo") { photo }
+        CommandGroup(replacing: .help) {
+            Button("Keyboard Shortcuts", systemImage: "keyboard") { openWindow(id: "shortcuts") }
+        }
+    }
+
+    // MARK: View
+
+    @ViewBuilder private var view: some View {
+        Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
+            ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
+        Divider()
+        ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
+        Picker("Grid Lines", systemImage: "grid", selection: $settings.choices.guides) {
+            ForEach(GuideLines.presets, id: \.self) { Text($0.rawValue).tag($0) }
+            if !settings.choices.lines.isEmpty { Text("Your Own").tag(GuideLines.custom) }
+        }
+        Button(settings.isEditingLines ? "Finish Editing Lines" : "Edit Your Own Lines") {
+            if settings.isEditingLines { settings.stopEditingLines() } else { settings.editLines() }
+        }
+        .disabled(!model.hasFrame)
+        Picker("Crop Preview", systemImage: "crop", selection: $settings.choices.crop) {
+            ForEach(CropPreview.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }
+        Divider()
+    }
+
+    // MARK: Camera
+
+    @ViewBuilder private var camera: some View {
+        Button("Take Photo", systemImage: "camera") { model.takePhoto() }.disabled(!model.isConnected)
+        Button("Take Photo Without Focusing") { model.takePhoto(autofocus: false) }.disabled(!model.isConnected)
+        ForEach(settings.framingTools.filter { $0.key == "U" }) { ToolItem(tool: $0) }
+        ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
+        Divider()
+        choice(of: .exposureMode, from: model.shootingModes)
+        ForEach(CanonProperty.exposureControls, id: \.self) { choice(of: $0, from: model.state.choices[$0] ?? []) }
+        Divider()
+        Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
+        Button("Copy Timing Report", action: model.copyReport).keyboardShortcut("c", modifiers: [.command, .shift])
+        Button("Use Demo Camera", action: model.startDemo).disabled(model.isConnected)
+    }
+
+    private func choice(of property: CanonProperty, from values: [UInt32]) -> some View {
+        Picker(property.title, selection: Binding(get: { model.value(of: property) ?? 0 }, set: { model.set(property, to: $0) })) {
+            ForEach(values, id: \.self) { Text(ExposureLabel.text(for: $0, of: property)).tag($0) }
+        }
+        .disabled(values.isEmpty)
+    }
+
+    // MARK: Photo
+
+    @ViewBuilder private var photo: some View {
+        let marks = model.reviewed.map { model.marks[$0] } ?? PhotoMarks()
+        Button("Open Newest Photo", systemImage: "photo") { model.photos.first.map(model.review) }.disabled(model.photos.isEmpty)
+        Button("Next Photo", systemImage: "arrow.right") { model.reviewNext(1) }.disabled(model.reviewed == nil)
+        Button("Previous Photo", systemImage: "arrow.left") { model.reviewNext(-1) }.disabled(model.reviewed == nil)
+        Button("Back to Live View", systemImage: "camera.viewfinder", action: model.closeReview).disabled(model.reviewed == nil)
+        Divider()
+        ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
+            Toggle(isOn: Binding(get: { model.markSet == index }, set: { _ in model.toggleMarking(index) })) {
+                Label("Mark with \(set.name)", systemImage: set.symbol)
+            }
+            .disabled(model.photos.isEmpty)
+        }
+        Divider()
+        Group {
+            Picker("Flag", selection: Binding(get: { marks.flag }, set: { flag in model.mark { $0.flag = flag } })) {
+                Text("Pick").tag(PhotoMarks.Flag?.some(.pick))
+                Text("Reject").tag(PhotoMarks.Flag?.some(.reject))
+                Text("None").tag(PhotoMarks.Flag?.none)
+            }
+            Picker("Rating", selection: Binding(get: { marks.stars }, set: { stars in model.mark { $0.stars = stars } })) {
+                Text("None").tag(0)
+                ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0)).tag($0) }
+            }
+            Picker("Color Label", selection: Binding(get: { marks.color }, set: { color in model.mark { $0.color = color } })) {
+                ForEach(PhotoMarks.Color.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(PhotoMarks.Color?.some($0)) }
+                Text("None").tag(PhotoMarks.Color?.none)
+            }
+        }
+        .disabled(model.reviewed == nil)
+    }
+}
+
+private struct ToolItem: View {
+    let tool: ShootingTool
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) { Label(tool.name, systemImage: tool.symbol) }
+    }
+}
+
+@MainActor
+extension Binding<PanelLayout> {
+    /// A strip's height makes no sense as a column's width, so sizes start afresh.
+    func resettingSizes(of settings: ScreenSettings) -> Binding<PanelLayout> {
+        Binding(get: { wrappedValue }, set: { new in
+            if wrappedValue.controlsBelow != new.controlsBelow { settings.choices.sizes = PanelSizes() }
+            wrappedValue = new
+        })
+    }
+}
+
+/// The keys that work without Command, which menus cannot show without also taking them
+/// away from text fields.
+struct ShortcutList: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        Form {
+            Section("Shooting") {
+                row("Take a photo", "Space")
+                row("Take a photo without focusing", "Shift", "Space")
+                row("Choose the shooting mode", "1", "to", "8")
+                row("Choose a setting", "S", "A", "I", "C", "W")
+                row("Change the chosen setting", "Arrow keys")
+                row("Next set", "N")
+            }
+            Section("Looking at Photos") {
+                row("Next or previous photo", "Arrow keys")
+                ForEach(settings.choices.markSets, id: \.key) { set in
+                    row("Mark with \(set.name)", set.key)
+                    row("Its four buttons", set.buttons.map(\.key))
+                }
+                row("Back to live view", "Esc")
+            }
+            Section("Live View") {
+                row("All assistants", "T")
+                row("Zoom in to check focus", "Z")
+                ForEach(settings.exposureTools + settings.framingTools) { row($0.name, $0.key) }
+                row("Your own lines", "L")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440, height: 640)
+    }
+
+    private func row(_ name: String, _ keys: String...) -> some View { row(name, keys) }
+
+    private func row(_ name: String, _ keys: [String]) -> some View {
+        LabeledContent(name) {
+            HStack(spacing: 4) {
+                ForEach(keys, id: \.self) { key in
+                    if key == "to" { Text(key).foregroundStyle(.secondary) } else { KeyCap(key: key) }
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel(keys.joined(separator: " "))
+        }
+    }
+}
