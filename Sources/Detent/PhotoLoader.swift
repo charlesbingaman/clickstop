@@ -48,7 +48,7 @@ final class PhotoLoader {
     private var thumbnails: [URL: Kept<CGImage>] = [:]
     private var openingThumbnails: [URL: Task<CGImage?, Never>] = [:]
     private static let store = ThumbnailStore()
-    private static let thumbnailPixels = 480
+    nonisolated private static let thumbnailPixels = 480
     private static let mostThumbnails = 1500
 
     init() {
