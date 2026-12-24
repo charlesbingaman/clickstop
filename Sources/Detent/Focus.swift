@@ -21,6 +21,8 @@ final class FocusControl: ObservableObject {
     @Published private(set) var position = 0
     /// The position at the nearest point of a focus stack.
     @Published private(set) var nearMark: Int?
+    /// Whether the lens is on its way back to the start of a stack.
+    @Published private(set) var isReturning = false
 
     weak var model: ShootingModel?
     private(set) var lastPlace: CGPoint?
@@ -32,6 +34,9 @@ final class FocusControl: ObservableObject {
 
     var canAim: Bool { model?.camera.abilities.contains(.focusPoint) == true }
     var canMove: Bool { model?.camera.abilities.contains(.focusSteps) == true }
+
+    /// Whether the lens still has a way to go.
+    var isMoving: Bool { mover != nil || isReturning }
 
     // MARK: At a place
 
@@ -62,7 +67,7 @@ final class FocusControl: ObservableObject {
 
     /// - Parameter steps: positive moves away from the camera.
     func move(_ steps: Int, _ size: FocusStep? = nil) {
-        guard steps != 0, let model, model.isConnected, canMove, !model.series.isRunning else { return }
+        guard steps != 0, let model, model.isConnected, canMove, !model.series.isRunning, !isReturning else { return }
         let size = size ?? step, direction: FocusDirection = steps > 0 ? .far : .near
         if size != step { nearMark = nil }
         // Turning back takes effect at once, and a long scroll does not run on after the finger stops.
@@ -126,17 +131,20 @@ final class FocusControl: ObservableObject {
         plan.stackCount = abs(way) / plan.stackSpacing + 1
         model.series.plan = plan
         let back = plan.stackDirection.opposite
-        moves = Array(repeating: (step, back), count: abs(way))
+        moves.removeAll()
+        isReturning = true
         let previous = mover
-        mover = Task {
+        Task {
             await previous?.value
+            // Counted only now, because a last step may still have been on its way.
+            moves = Array(repeating: (step, back), count: abs(position - nearMark))
             while !moves.isEmpty, await carryOut(moves.removeFirst()) {}
             moves.removeAll()
-            mover = nil
+            isReturning = false
             relax()
+            isOpen = false
+            model.series.isOpen = model.isConnected
         }
-        isOpen = false
-        model.series.isOpen = true
     }
 
     func reset() {
@@ -162,7 +170,8 @@ struct LiveTouch: View {
     var body: some View {
         GeometryReader { space in
             ZStack {
-                if showsFrames, !model.isZoomed { FocusFrames(live: model.live) }
+                // The mark of the last tap stands for the camera's own, which would double it.
+                if showsFrames, !model.isZoomed, focus.target == nil { FocusFrames(live: model.live) }
                 if let target = focus.target { mark(target, in: space.size) }
                 Color.clear.contentShape(Rectangle())
                     .onTapGesture { touch(CGPoint(x: $0.x / space.size.width, y: $0.y / space.size.height)) }
@@ -279,6 +288,7 @@ struct FocusBar: View {
         }
         .buttonStyle(.borderless)
         .controlSize(.large)
+        .disabled(focus.isReturning)
         .padding(.horizontal, 16)
         .frame(height: 56)
         .floatingGlass(in: Capsule())

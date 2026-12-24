@@ -591,7 +591,7 @@ final class ShootingModel: ObservableObject {
     }
 
     private func startSeries(autofocus: Bool?) {
-        guard let session, isConnected, !isShooting else { return }
+        guard let session, isConnected, !isShooting, !focus.isMoving else { return }
         if let reason = series.plan.problem(on: camera) {
             problem = "The series did not start. \(reason)"
             return
