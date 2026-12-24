@@ -58,6 +58,21 @@ public struct PhotoStore<Kept: KeptForPhotos>: Sendable {
         if waiting > 5000 { try? tidy() }
     }
 
+    /// Keeps the same for a folder's photos at another place too. Anything kept there before was for photos that are gone.
+    public mutating func copy(from old: String, to new: String) throws {
+        let start = old + "/", place = new + "/"
+        var changes: [String: Kept] = [:]
+        for photo in all.keys where photo.hasPrefix(place) { changes[photo] = Kept() }
+        for (photo, kept) in all where photo.hasPrefix(start) { changes[place + photo.dropFirst(start.count)] = kept }
+        if !changes.isEmpty { try set(changes) }
+    }
+
+    /// Forgets all that is kept for the photos of a folder.
+    public mutating func forget(_ folder: String) throws {
+        let photos = all.keys.filter { $0.hasPrefix(folder + "/") }
+        if !photos.isEmpty { try set(Dictionary(uniqueKeysWithValues: photos.map { ($0, Kept()) })) }
+    }
+
     private func append(_ lines: Data) throws {
         if !FileManager.default.fileExists(atPath: journal.path) {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

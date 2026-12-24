@@ -26,6 +26,12 @@ struct AppActions {
     /// Whether there is a photo that a command is for.
     var hasPhoto: Bool { isLarge || (isGrid && !library.selection.isEmpty) }
 
+    /// The sidebar on screen. The main window shows the first of these that is open: the import, the marking editor or the library.
+    var sidebar: SidebarPlace? {
+        if importer.isOpen { return nil }
+        return settings.editedMarkSet != nil ? .marks : isGrid ? .library : nil
+    }
+
     /// False if it cannot be done now.
     @discardableResult
     func run(_ command: KeyCommand) -> Bool {
@@ -118,7 +124,7 @@ struct AppActions {
         case .copyToFolder: return when(library.isOpen && (library.isCulling || !library.choice.photos.isEmpty), library.copyPhotos)
         case .showInFinder: return model.showFolder
         case .addFolder:
-            return when(!importer.isOpen) {
+            return when(!importer.isOpen && !shoots.isChoosing) {
                 library.isOpen = true
                 library.addFolder()
             }
@@ -143,6 +149,7 @@ struct AppActions {
         case .inspector:
             if importer.isOpen { return { importer.showsInspector.toggle() } }
             return library.isOpen ? when(isGrid) { Self.flipDefault("showsPhotoInfo", usual: false) } : { settings.showsInspector.toggle() }
+        case .sidebar: return sidebar.map { place in { Self.flipDefault(place.shows, usual: true) } }
         case .clientDisplay: return { model.client.display(!model.client.isDisplaying, open: openWindow) }
         case .shareWithClient: return { model.client.isOpen = true }
         case .nightMode: return { settings.night.isOn.toggle() }

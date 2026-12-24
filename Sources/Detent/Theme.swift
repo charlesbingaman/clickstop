@@ -117,3 +117,10 @@ extension View {
         foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
     }
 }
+
+extension View {
+    /// A sheet keeps the app from quitting. This is for those that hold nothing that could be lost.
+    @ViewBuilder func allowsQuitting() -> some View {
+        if #available(macOS 15.4, *) { presentationPreventsAppTermination(false) } else { self }
+    }
+}

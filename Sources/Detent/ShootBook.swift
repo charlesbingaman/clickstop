@@ -124,6 +124,13 @@ final class ShootBook: ObservableObject {
         save()
     }
 
+    /// A shoot whose folder went elsewhere cannot be gone on with at its old place.
+    func forget(_ folder: URL) {
+        guard recent.contains(where: { $0.folder.path == folder.path && $0.folder != current?.folder }) else { return }
+        recent.removeAll { $0.folder.path == folder.path }
+        save()
+    }
+
     /// Changes how the photos from now on are named and described.
     func change(_ body: (inout Shoot) -> Void) {
         guard var shoot = current else { return }

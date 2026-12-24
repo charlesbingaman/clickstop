@@ -73,7 +73,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Setups
     case saveSetup, setup1, setup2, setup3, setup4, setup5, setup6, setup7, setup8, setup9
     // Windows and display
-    case inspector, clientDisplay, shareWithClient, nightMode, help, activityLog
+    case inspector, sidebar, clientDisplay, shareWithClient, nightMode, help, activityLog
 
     public static let modes: [KeyCommand] = [.mode1, .mode2, .mode3, .mode4, .mode5, .mode6, .mode7, .mode8, .mode9]
     public static let setups: [KeyCommand] = [.setup1, .setup2, .setup3, .setup4, .setup5, .setup6, .setup7, .setup8, .setup9]
@@ -251,7 +251,7 @@ extension KeyCommand {
         row(.smallerPhotos, "Smaller photos", .library, at: [.grid], ["⌘-"], menu: true),
         row(.copyToFolder, "Copy photos to a folder", .library, at: [.grid, .culling], ["⇧⌘E"], menu: true),
         row(.showInFinder, "Show in the Finder", .library, at: KeyPlace.everywhere, ["⇧⌘R"], menu: true),
-        row(.addFolder, "Add a folder to the library", .library, at: KeyPlace.everywhere, menu: true),
+        row(.addFolder, "Add a folder to the library", .library, at: KeyPlace.everywhere, ["⌘O"], menu: true),
     ]
 
     private static let importRows: [Row] = [
@@ -279,6 +279,7 @@ extension KeyCommand {
 
     private static let appRows: [Row] = [
         row(.inspector, "Inspector", .app, at: KeyPlace.everywhere, ["⌥⌘I"], menu: true),
+        row(.sidebar, "Sidebar", .app, at: KeyPlace.everywhere, ["⌃⌘S"], menu: true),
         row(.clientDisplay, "Second display for the client", .app, at: KeyPlace.everywhere, ["⇧⌘D"], menu: true),
         row(.shareWithClient, "Share with the client", .app, at: KeyPlace.everywhere, menu: true),
         row(.nightMode, "Night Mode", .app, at: KeyPlace.everywhere, ["⌥⌘N"], menu: true),
@@ -309,11 +310,10 @@ public struct FixedKeys: Sendable, Hashable {
         FixedKeys(title: "Import", section: .importing, keys: ["Return"], places: [.importing]),
         FixedKeys(title: "Next or previous place, while looking for dust", section: .onSet, keys: ["Left", "Right"], places: []),
         FixedKeys(title: "It belongs there", section: .onSet, keys: ["Delete"], places: []),
-        FixedKeys(title: "Show or hide the sidebar", section: .app, keys: ["⌃⌘S"], places: []),
         FixedKeys(title: "Settings", section: .app, keys: ["⌘,"], places: []),
     ]
 
     /// What every Mac app does with them.
     static let system: Set<String> = ["⌘Q", "⌥⌘Q", "⇧⌘Q", "⌘W", "⌥⌘W", "⌘H", "⌥⌘H", "⌘M", "⌥⌘M", "⌘,", "⌘Z", "⇧⌘Z", "⌘X", "⌘C", "⌘V", "⌘A", "⌘Space", "⌥⌘Space", "⌃⌘Space",
-                                      "⌘Tab", "⇧⌘Tab", "⌃Tab", "⌃⇧Tab", "⌘`", "⇧⌘`", "⇧⌘3", "⇧⌘4", "⇧⌘5", "⌥⌘Esc", "⌃⌘F", "⌃⌘Q", "⌃⌘S"]
+                                      "⌘Tab", "⇧⌘Tab", "⌃Tab", "⌃⇧Tab", "⌘`", "⇧⌘`", "⇧⌘3", "⇧⌘4", "⇧⌘5", "⌥⌘Esc", "⌃⌘F", "⌃⌘Q"]
 }

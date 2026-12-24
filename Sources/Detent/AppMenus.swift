@@ -74,14 +74,8 @@ struct AppMenus: Commands {
         CommandGroup(after: .newItem) { item(.showInFinder, "Show in Finder", "finder") }
         CommandGroup(after: .textEditing) { item(.findPhotos, "Find Photos…", "magnifyingglass") }
         CommandGroup(replacing: .sidebar) {
-            // The main window shows the first of these that is open: the import, the marking editor or the library.
-            let isInEditor = !importer.isOpen && settings.editedMarkSet != nil
-            let isInLibrary = !importer.isOpen && !isInEditor && library.isOpen && !library.isCulling
-            Button((isInEditor ? showsMarkSets : showsShoots) || !(isInEditor || isInLibrary) ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left") {
-                if isInEditor { showsMarkSets.toggle() } else { showsShoots.toggle() }
-            }
-            .keyboardShortcut("s", modifiers: [.command, .control])
-            .disabled(!isInEditor && !isInLibrary)
+            let sidebar = actions.sidebar
+            item(.sidebar, (sidebar == .marks ? showsMarkSets : showsShoots) || sidebar == nil ? "Hide Sidebar" : "Show Sidebar", "sidebar.left")
         }
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
