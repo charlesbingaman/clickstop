@@ -196,6 +196,6 @@ import Testing
         #expect(result.unclear == ["iso banana"])
         result = say("The camera is over there next to the door", at: 20, to: &talk)
         #expect(result.commands.isEmpty)
-        #expect(result.unclear == ["is over there next to the door"])
+        #expect(result.unclear.isEmpty && !result.isMeant, "Only talk about it")
     }
 }

@@ -69,7 +69,8 @@ final class SpeechReader {
             }
             words.onTermination = { _ in reading.cancel() }
         }
-        return (VoiceControl.Speech(format: format) { moment in if moment.sound.frameLength > 0 { input.yield(AnalyzerInput(buffer: moment.sound)) } }, words)
+        return (VoiceControl.Speech(format: format, write: { moment in if moment.sound.frameLength > 0 { input.yield(AnalyzerInput(buffer: moment.sound)) } },
+                                    finish: { Task { try? await analyzer.finalize(through: nil) } }), words)
     }
 
     private nonisolated static func words(in result: SpeechTranscriber.Result) -> [HeardWord] {

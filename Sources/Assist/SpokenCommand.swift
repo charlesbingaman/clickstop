@@ -74,7 +74,11 @@ public enum SpokenCommand: Equatable, Sendable {
         let name = SpokenGrammar.words(in: name).map(\.text)
         guard !name.isEmpty, words.count >= name.count else { return nil }
         let calls = (0...(words.count - name.count)).filter { place in
-            if zip(words[place...], name).allSatisfy({ sounds($0.text, like: $1) }) { return true }
+            if zip(words[place...], name).allSatisfy({ sounds($0.text, like: $1) }) {
+                // "The camera is heavy" talks about it, and not to it.
+                guard place > 0, ["the", "a", "my", "your", "our", "this", "that", "his", "her", "their", "another", "which"].contains(words[place - 1].text) else { return true }
+                return SpokenGrammar(Array(words[(place + name.count)...]), isAddressed: true).parse().isWhole
+            }
             // The Mac often writes the name of a person instead, who may also be in the room.
             return name == ["camera"] && words[place].text == "cameron" && SpokenGrammar(Array(words[(place + 1)...]), isAddressed: true).parse().isWhole
         }

@@ -96,6 +96,8 @@ final class VoiceControl: ObservableObject {
     struct Speech: Sendable {
         let format: AVAudioFormat
         let write: @Sendable (SoundMoment) -> Void
+        /// Says that a sentence is over. By itself the speech recognition may wait six seconds for more.
+        let finish: @Sendable () -> Void
     }
 
     init() {
@@ -168,7 +170,7 @@ final class VoiceControl: ObservableObject {
         (source, speech, microphone, trouble) = (nil, nil, nil, nil)
         connection += 1
         meter.show(0)
-        (hearing, talk) = ("", "")
+        (hearing, talk, isWaiting) = ("", "", false)
         halt()
     }
 
@@ -231,6 +233,7 @@ final class VoiceControl: ObservableObject {
         self.kind = kind
         ears.heard(loudness, for: length, at: Self.now)
         meter.show(loudness.meter)
+        finishSentence()
     }
 
     /// Looks twice a second whether sound and words still come.
@@ -299,6 +302,16 @@ final class VoiceControl: ObservableObject {
 
     // MARK: Understanding
 
+    /// Whether words came that were meant for the app, and the end of their sentence is still to come.
+    private var isWaiting = false
+
+    /// As soon as the voice pauses. Someone who only took a breath can go on: a command needs no name for a few seconds.
+    private func finishSentence() {
+        guard isWaiting, let pause = ears.pause, pause > 0.8 else { return }
+        isWaiting = false
+        speech?.finish()
+    }
+
     /// The text grows while someone speaks, and is corrected on the way. Acting on it early once made a set called "Li",
     /// on the way to "lipstick". So a command counts once the Mac says that the sentence is over, about a second after it.
     /// Only "stop" does not wait.
@@ -313,6 +326,7 @@ final class VoiceControl: ObservableObject {
         if talk != text, !text.isEmpty, !speaker.isSpeaking { talk = text }
         if hearing != result.shown { hearing = result.shown }
         pausing?.cancel()
+        isWaiting = !isFinal && result.isWaiting
         obey(result)
         if isFinal {
             count.all += 1
@@ -322,9 +336,14 @@ final class VoiceControl: ObservableObject {
             hearing = ""
             forget()
         } else if result.isWaiting {
-            // In a noisy room the end may not be noticed. While someone speaks, new words come at least once a second.
+            finishSentence()
+            // In a noisy room the pause may not be noticed. While someone speaks, new words come at least once a second.
             pausing = Task {
-                try? await Task.sleep(for: .milliseconds(2500))
+                try? await Task.sleep(for: .milliseconds(1300))
+                guard !Task.isCancelled else { return }
+                if isWaiting { speech?.finish() }
+                isWaiting = false
+                try? await Task.sleep(for: .milliseconds(1200))
                 if !Task.isCancelled { obey(conversation.pauses()) }
             }
         }
@@ -396,7 +415,9 @@ final class VoiceControl: ObservableObject {
         case .sound: if !problems.isEmpty { speaker.play("Funk") } else if !report.isObvious { speaker.play("Tink") }
         case .voice:
             let words = report.isObvious ? problems : report.spoken + problems
-            if !words.isEmpty { speaker.say(words.joined(separator: ". ")) }
+            // Whoever goes on talking is not interrupted. The words stand on screen.
+            let isTalking = (ears.pause ?? 1) < 0.25
+            if !words.isEmpty, !isTalking { speaker.say(words.joined(separator: ". ")) }
         }
     }
 

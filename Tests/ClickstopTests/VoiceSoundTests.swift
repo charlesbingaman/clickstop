@@ -131,6 +131,7 @@ import Testing
     @Test(arguments: [VoiceControl.Choices.Answer.none, .voice]) func setsThreeValuesAtOnce(_ answer: VoiceControl.Choices.Answer) async throws {
         let course = try await listen(to: [("Camera, manual mode.", 5), ("Camera, f two point eight, I S O four hundred, one one hundredth of a second.", 9)], answer: answer)
         course.tell("three values, answer: \(answer.rawValue)")
+        if let last = course.answers.last { #expect(last.time < course.ends[1] + 2, "Nobody waits longer than that") }
         #expect(names(course.model, .aperture, .shutterSpeed) == ["f/2.8", "1/100"])
         #expect(names(course.model, .iso).first?.contains("400") == true)
         #expect(course.answers.count == 2 && course.answers.allSatisfy(\.isDone))
@@ -142,7 +143,8 @@ import Testing
         let course = try await listen(to: [("Camera, manual mode.", 5), ("Camera, f 4, ISO 800, one two-hundredth, daylight.", 3), ("Stop.", 6), ("Camera, ISO 100.", 6)], answer: .voice)
         course.tell("stop")
         #expect(course.answers.contains { $0.words == "Stopped" })
-        if course.speeches.count > 1 { #expect(course.speeches[1].end < course.ends[2] + 1.5) }
+        // The app had begun to speak, and "Stop" was said over it.
+        #expect(course.speeches.count > 1 && course.speeches[1].start < course.ends[2] - 0.3 && course.speeches[1].end < course.ends[2] + 1.5)
         // Afterwards it listens as before.
         #expect(names(course.model, .iso).first?.contains("100") == true)
     }

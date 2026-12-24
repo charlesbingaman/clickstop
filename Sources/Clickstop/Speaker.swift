@@ -10,6 +10,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var current: AVSpeechUtterance?
     private var trial: Task<Void, Never>?
+    private var pieces: DemoEcho.Pieces?
 
     override init() {
         super.init()
@@ -47,13 +48,14 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     /// In a try-out it has only been written down then, and is still to be heard.
-    private func finished(_ utterance: AVSpeechUtterance) { if DemoVoice.shared == nil { ended(utterance) } }
+    private func finished(_ utterance: AVSpeechUtterance) { if DemoVoice.shared == nil { ended(utterance) } else if current === utterance { pieces?.finish() } }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { MainActor.assumeIsolated { finished(utterance) } }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { MainActor.assumeIsolated { finished(utterance) } }
 
     /// In a try-out nothing is heard in the room. The voice goes straight into the simulated microphone, as it would through the air.
     private func whisper(_ utterance: AVSpeechUtterance, _ text: String) {
         let pieces = DemoEcho.Pieces()
+        self.pieces = pieces
         synthesizer.write(utterance) { buffer in
             guard let buffer = buffer as? AVAudioPCMBuffer, buffer.frameLength > 0 else { return pieces.finish() }
             pieces.add(buffer)
