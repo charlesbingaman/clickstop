@@ -104,7 +104,7 @@ final class ShootingModel: ObservableObject {
                 let latest = await session.state
                 if latest != state { state = latest }
                 for object in await session.takePendingObjects() { await copy(object, from: session) }
-                if await session.isShuttingDown { return await reset("The camera turned itself off.") }
+                if await session.isShuttingDown { return reset("The camera turned itself off.") }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
                     try await session.keepAwake()

@@ -53,13 +53,15 @@ struct ShootingView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ZStack(alignment: .bottom) {
+            ZStack {
                 Color.black
                 if let frame = model.frame {
                     Image(decorative: frame, scale: 1).resizable().scaledToFit()
                 } else {
                     Text(model.status).font(.title3).foregroundStyle(.secondary)
                 }
+            }
+            .overlay(alignment: .bottom) {
                 if let problem = model.problem {
                     Text(problem)
                         .padding(12)
@@ -96,6 +98,7 @@ struct ShootingView: View {
 private struct ExposureControl: View {
     @ObservedObject var model: ShootingModel
     let property: CanonProperty
+    @State private var isChoosing = false
 
     private var name: (title: String, key: KeyEquivalent) {
         switch property {
@@ -113,21 +116,44 @@ private struct ExposureControl: View {
             Text("\(name.title)  (\(String(name.key.character).uppercased()))").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 stepButton("minus", -1).keyboardShortcut(name.key, modifiers: .shift)
-                Menu {
-                    ForEach(choices, id: \.self) { choice in
-                        Button(ExposureLabel.text(for: choice, of: property)) { model.set(property, to: choice) }
-                    }
-                } label: {
-                    Text(value.map { ExposureLabel.text(for: $0, of: property) } ?? "–")
-                        .font(.title3.monospacedDigit())
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
+                valueButton(choices, value)
                 stepButton("plus", 1).keyboardShortcut(name.key, modifiers: [])
             }
         }
         .disabled(choices.isEmpty)
+    }
+
+    /// A menu ignores its label's height on the Mac, so the list opens in a popover.
+    private func valueButton(_ choices: [UInt32], _ value: UInt32?) -> some View {
+        Button { isChoosing = true } label: {
+            Text(value.map { ExposureLabel.text(for: $0, of: property) } ?? "–")
+                .font(.title3.monospacedDigit())
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .popover(isPresented: $isChoosing, arrowEdge: .leading) {
+            ScrollViewReader { list in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(choices, id: \.self) { choice in
+                            Button {
+                                model.set(property, to: choice)
+                                isChoosing = false
+                            } label: {
+                                Text(ExposureLabel.text(for: choice, of: property))
+                                    .fontWeight(choice == value ? .bold : .regular)
+                                    .foregroundStyle(choice == value ? Color.accentColor : .primary)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .id(choice)
+                        }
+                    }
+                }
+                .onAppear { if let value { list.scrollTo(value, anchor: .center) } }
+            }
+            .frame(width: 140, height: 330)
+        }
     }
 
     private func stepButton(_ symbol: String, _ offset: Int) -> some View {
