@@ -2,7 +2,7 @@
 
 The same pages are in the app, under Help > Clickstop Help. There they show the keys that you have chosen; here they show the ones the app comes with.
 
-- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [The shooting screen](#screen), [Learn at your own pace](#learn)
+- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [Learn at your own pace](#learn)
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
@@ -53,6 +53,40 @@ The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have
 #### A fast cable
 
 Click the camera’s name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
+
+Is a cable in the way? [Connect over Wi-Fi](#wireless) instead.
+
+<a id="wireless"></a>
+### Connect over Wi-Fi
+
+Shoot without a cable, when it would be in the way.
+
+Open **Camera > Connect over Wi-Fi** and follow its steps on the camera. The names below are those of an EOS R5.
+
+1. Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi.
+2. In the camera’s menu, open the wireless features. Under Wi-Fi settings, choose **Enable**.
+3. Open **Wi-Fi/Bluetooth connection**, then **Remote control (EOS Utility)**, then **Add a device to connect to**.
+4. Choose **Switch network** and pick the Wi-Fi that this Mac uses. Without a studio Wi-Fi, join the network whose name and password the camera shows from the Mac’s Wi-Fi menu. The Mac may then have no internet.
+5. Choose OK until the camera waits for pairing. It appears in the window: click **Connect**, and choose OK on the camera when it asks.
+
+The camera asks only the first time. Later, choose the saved connection under **Wi-Fi/Bluetooth connection**, and Clickstop connects by itself. The first time, macOS asks whether Clickstop may find devices on your network. Choose **Allow**.
+
+#### What is different from the cable
+
+- **Speed**: Photos take longer to arrive, and the live view is less smooth. **Settings > Files** can copy only the JPEG while the RAW stays on the card. A 5 GHz network and a short distance help most.
+- **Out of reach**: Go on shooting. Photos stay on the card, and Clickstop connects again by itself and copies them when the camera is back.
+- **Back to the cable**: Plug it in. If the camera is still on Wi-Fi, end that connection on the camera, and Clickstop goes on over the cable.
+
+#### The camera does not appear
+
+- **The wrong kind of connection**: **Connect to smartphone** is for Canon’s phone app. Clickstop needs **Remote control (EOS Utility)**.
+- **Permission**: In **System Settings > Privacy & Security > Local Network**, turn Clickstop on. If it is on already, turn it off and on.
+- **The network**: Guest networks often keep devices from finding each other. Type the camera’s IP address into the window, or use the camera’s own network.
+- **Canon’s EOS Utility**: Quit it. Only one app at a time can control the camera.
+
+| Action | Keys |
+|---|---|
+| Connect a camera over Wi-Fi | none at first |
 
 <a id="screen"></a>
 ### The shooting screen
@@ -897,7 +931,7 @@ The page is open only while sharing is on, and only for someone with the link, w
 
 Stand beside the subject and shoot from your phone.
 
-**Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone’s camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera stays on its cable.
+**Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone’s camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera stays connected to the Mac, by cable or over [Wi-Fi](#wireless).
 
 - **Live view**: Tap the picture to focus there. The frame turns green when it is sharp.
 - **Dials**: Choose shutter, aperture, ISO or compensation, then drag the dial. **Auto** gives a value back to the camera.
@@ -1299,7 +1333,7 @@ What Clickstop does so that no photo is lost, and what is left to you.
 - **On the card**: Clickstop never deletes a photo from the card. Until you format it, it is your first backup.
 - **On the Mac**: A photo counts as copied only when all of it is there. A file that exists is never replaced.
 - **On a second drive**: Choose a folder on another drive in **Settings > Files**, and each photo follows a moment later. If the drive is away, photos wait for it.
-- **Cable out**: Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
+- **Cable out, or out of reach**: Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
 - **Quitting**: If photos are still only in the camera, Clickstop copies them first, or asks.
 
 The camera button in the toolbar says whether your photos are in two places, and warns when a drive or the card fills up.
@@ -1512,6 +1546,7 @@ The Mac sees the camera, but Clickstop cannot get through.
 - **The plug**: Most cameras have a small clamp for the cable. Use it, or tape the cable to the tripod.
 - **The hub**: Plug the cable into the Mac itself.
 - **The battery**: An almost empty battery ends the connection first. The toolbar shows it early.
+- **The Wi-Fi**: Over [Wi-Fi](#wireless), bring the camera and the Mac closer together, and use a 5 GHz network.
 
 Photos taken in the meantime are not lost. They are fetched when the camera is back.
 
@@ -1538,6 +1573,7 @@ If one of the camera’s settings is dimmed, the shooting mode does not allow it
 Speed is a question of the cable, and room a question of the drive.
 
 - **Look at the cable**: Click the camera button in the toolbar. If it says USB 2, a USB 3 cable and port are several times as fast.
+- **Over Wi-Fi**: It is always slower than a good cable. The same panel shows how fast the last photos came.
 - **Copy less**: **Settings > Files** can copy only the JPEG while you shoot. The RAWs stay on the card, and [Import](#import) brings them in later.
 - **Make room**: Clickstop warns before a drive is full. Photos stay on the card until there is room.
 - **Find the second drive**: If the drive for second copies is away, photos wait for it, and shooting goes on.
