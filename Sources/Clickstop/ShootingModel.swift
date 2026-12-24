@@ -488,9 +488,14 @@ final class ShootingModel: ObservableObject {
             do {
                 if open == nil { try await session.open() }
                 timings.add(.connect, since: began)
+                let first = (await session.status, await session.notes)
+                // It was disconnected while it was still starting. By now it has the photos that the lost session kept.
+                guard isWanted(session) else {
+                    lostSessions[name] = session
+                    return
+                }
                 lostSessions[name] = nil
-                camera = await session.status
-                notes = await session.notes
+                (camera, notes) = first
                 cameraName = name
                 link = driver.isDemo || driver.isWireless ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
@@ -507,6 +512,7 @@ final class ShootingModel: ObservableObject {
                 } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
                     problem = "Live view did not start. \(error.localizedDescription)"
                 }
+                guard isWanted(session) else { return }
                 watch(session, since: began)
                 copyWaiting(from: session)
                 if session.showsCard { importer.connect(session, camera: name, isDemo: driver.isDemo) } else { importer.cardlessCamera = name }
@@ -515,6 +521,9 @@ final class ShootingModel: ObservableObject {
             }
         })
     }
+
+    /// For a task that works with the camera: whether it was neither stopped nor followed by another connection.
+    private func isWanted(_ session: any RemoteCamera) -> Bool { !Task.isCancelled && self.session === session }
 
     // MARK: Several cameras
 
