@@ -148,7 +148,8 @@ struct LibraryView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) { PlacePicker(library: library) }
+        // Where it is while shooting too.
+        ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
         ToolbarItemGroup(placement: .primaryAction) {
             Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $library.order) {
                 ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -461,21 +462,27 @@ private struct GridCell: View {
     var body: some View {
         let marks = marks[item.id], isSelected = choice.photos.contains(item.id)
         VStack(spacing: 5) {
-            PhotoThumb(item: item, loader: library.loader)
-                .opacity(marks.flag == .reject ? 0.38 : 1)
-                .frame(maxWidth: .infinity)
-                .aspectRatio(1.25, contentMode: .fit)
-                .overlay(alignment: .topTrailing) {
-                    if groupCount > 1 {
-                        Label("\(groupCount)", systemImage: "square.stack.3d.down.right").font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                            .padding(.horizontal, 7).frame(height: 20)
-                            .background(.regularMaterial, in: Capsule())
-                            .padding(4)
-                            .help("\(groupCount) photos taken in one go")
-                    }
+            // A box of the same shape for every photo keeps the rows and the names in line.
+            Color.clear
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .overlay {
+                    PhotoThumb(item: item, loader: library.loader)
+                        .overlay(alignment: .topTrailing) {
+                            if groupCount > 1 {
+                                Label("\(groupCount)", systemImage: "square.stack.3d.down.right").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                                    .padding(.horizontal, 7).frame(height: 20)
+                                    .background(.regularMaterial, in: Capsule())
+                                    .padding(4)
+                                    .help("\(groupCount) photos taken in one go")
+                            }
+                        }
+                        .opacity(marks.flag == .reject ? 0.38 : 1)
                 }
             HStack(spacing: 6) {
                 Text(item.name).lineLimit(1).truncationMode(.middle)
+                    .padding(.horizontal, 4)
+                    .background { if isSelected { RoundedRectangle(cornerRadius: 4).fill(.selection) } }
+                    .padding(.horizontal, -4)
                 Spacer(minLength: 0)
                 MarkBadge(marks: marks, hasGround: false)
             }
@@ -483,7 +490,8 @@ private struct GridCell: View {
             .frame(height: 16)
         }
         .padding(7)
-        .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(.selection) } }
+        // As in the Finder: gray around the picture, because a color there changes how the photo looks.
+        .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.18)) } }
         .overlay {
             PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id) }) { keys, count in
                 if count == 2 { library.cull(from: item.id) } else { library.click(item.id, keys) }

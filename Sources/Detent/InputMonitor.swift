@@ -30,9 +30,16 @@ final class InputMonitor {
         monitor = nil
     }
 
+    /// SwiftUI dims menu items only when their menu opens. A shortcut pressed before that would find the item as it was
+    /// back then: dead after a sheet has closed, or working where it should not.
+    private static func refreshMenus() {
+        for case let menu? in NSApp.mainMenu?.items.map(\.submenu) ?? [] { menu.delegate?.menuNeedsUpdate?(menu) }
+    }
+
     private func handle(_ event: NSEvent) -> Bool {
         // Never held back by a sheet or a text field, or something held down would stay down.
         if event.type == .keyUp { return onKeyUp(event) }
+        if event.type == .keyDown, event.modifierFlags.contains(.command) { Self.refreshMenus() }
         guard let window, let source = event.window, window.attachedSheet == nil else { return false }
         if event.type == .keyDown {
             guard source === window || source.parent === window,

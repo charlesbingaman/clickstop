@@ -84,9 +84,12 @@ struct AppMenus: Commands {
 
     // MARK: View
 
+    /// The screen must not change behind what is being filled in.
+    private var hasSheet: Bool { importer.isOpen || shoots.isChoosing || model.isChoosingSet }
+
     @ViewBuilder private var view: some View {
-        Button("Shoot", systemImage: "camera") { library.isOpen = false }.keyboardShortcut("1").disabled(importer.isOpen)
-        Button("Library", systemImage: "photo.on.rectangle.angled") { library.isOpen = true }.keyboardShortcut("2").disabled(importer.isOpen)
+        Button("Shoot", systemImage: "camera") { library.isOpen = false }.keyboardShortcut("1").disabled(hasSheet)
+        Button("Library", systemImage: "photo.on.rectangle.angled") { library.isOpen = true }.keyboardShortcut("2").disabled(hasSheet)
         Divider()
         Group {
             Picker("Sort Library", systemImage: "arrow.up.arrow.down", selection: $library.order) {
