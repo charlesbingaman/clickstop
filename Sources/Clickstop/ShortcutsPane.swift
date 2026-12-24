@@ -66,6 +66,8 @@ struct ShortcutsPane: View {
         .frame(height: 580)
         .onAppear { recorder.undo = undoManager }
         .onChange(of: undoManager) { _, manager in recorder.undo = manager }
+        .onChange(of: settings.keys) { recorder.forgetClash() }
+        .onChange(of: settings.choices.markSets) { recorder.forgetClash() }
         .onDisappear(perform: recorder.stop)
         .confirmationDialog("Restore all shortcuts?", isPresented: $isResetting) {
             Button("Restore Defaults") { settings.changeKeys("Restore Shortcuts", undo: undoManager) { $0 = KeyMap() } }

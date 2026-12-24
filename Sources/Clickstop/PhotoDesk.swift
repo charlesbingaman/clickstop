@@ -38,6 +38,10 @@ final class PhotoDesk: ObservableObject {
     /// Places on the photo on show that someone asked to see. They go with the photo.
     @Published var outlined: [PhotoFacts.Area] = []
     @Published private(set) var checks: [URL: PhotoCheck] = [:]
+    /// What changed on the set, in words, by the photo that shows it.
+    var alerts: [URL: String] = [:] {
+        didSet { if alerts != oldValue { touched.send(Array(Set(oldValue.keys).union(alerts.keys))) } }
+    }
     /// How far the work is.
     @Published private(set) var tally = (marked: 0, picked: 0)
 
@@ -504,12 +508,14 @@ final class PhotoDesk: ObservableObject {
         var remarks: [PhotoCheck.Remark] = []
         var isDrawnOn = false
         var turn = LiveTurn.none
+        /// What to look at in it, in words.
+        var alert: String?
     }
 
     func look(of photo: URL) -> Look {
         Look(marks: marks[photo], isCurrent: current?.id == photo, isCompared: compared.contains { $0.id == photo },
              isBest: suggestedBest(of: photo) == photo, remarks: remarks(on: photo), isDrawnOn: !marks.sketch(on: photo).isEmpty,
-             turn: marks.turn(of: photo))
+             turn: marks.turn(of: photo), alert: alerts[photo])
     }
 
     /// Looks at the photos nearest to the one on show first, a few at a time and only when nothing else is waiting.

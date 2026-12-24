@@ -63,8 +63,7 @@ What is where, and what each part is for.
 - **Dials**: Shutter speed, aperture, ISO and exposure compensation. While a photo is open, its histogram and notes stand here.
 - **Buttons below the dials**: File format, white balance, drive, metering and focus. Each opens a grid of values.
 - **Shutter button**: Takes the photo, or starts and stops a [series](#series).
-- **Filmstrip**: The photos of this set, the newest first. The two buttons beside it are for [marking](#marking-buttons).
-- **The line under the picture**: What Clickstop noticed on the set. It is only there when there is something to say.
+- **Filmstrip**: The photos of this set, the newest first. An orange triangle says that [something changed on the set](#set-watch). The two buttons beside it are for [marking](#marking-buttons).
 
 #### The toolbar
 
@@ -228,7 +227,7 @@ Know that everyone has a good photo before anyone leaves.
 
 #### While they stand
 
-The line under the picture says who has no good photo yet, because of closed eyes or a look away. Go on until it is satisfied.
+An orange triangle in the filmstrip means that there is no photo yet in which everyone looks good. `⇧⌘O` says more. Go on until the triangle is gone.
 
 #### Choosing afterward
 
@@ -756,7 +755,7 @@ Find out about a bumped camera or a dead flash after one photo, not after fifty.
 
 Turn it on in **On Set**, `⇧⌘O`. Then take a photo that everyone agrees on and mark it with `P`. It becomes the reference of this set, and each new photo is compared with it.
 
-The line under the picture says what is different:
+When something is different, the photo gets an orange triangle in the filmstrip, with a few words in place of its name, and the On Set button a red number:
 
 - **Camera**: "Camera moved 2% of the frame to the left", with how far it turned or came closer.
 - **Light**: "Left side is 1.2 stops darker. A light may not have fired."
@@ -765,7 +764,7 @@ The line under the picture says what is different:
 
 #### See it
 
-Click the line to see the place in the photo. `\` goes back and forth between the photo and its reference, so that you see at once what moved. If the change was on purpose, click **Use as Reference**, and the next photos are compared with the new one.
+Click the On Set button. Under **Newest Photo** it says what was found, and **Open Photo** or **Show Where** leads there. Beside the open photo, the same stands at the foot of the column. `\` goes back and forth between the photo and its reference, so that you see at once what moved. If the change was on purpose, click **Use as Reference**, and the next photos are compared with the new one.
 
 In On Set you choose how you are told, silent, with a sound, or aloud, how small a change is mentioned, and which photo is the reference.
 
@@ -783,10 +782,10 @@ Clean it on the table, not in Photoshop.
 
 `⌥⌘L` looks for dust in the newest photo, or in the one that is open. Turn on **Look for dust and hair in new photos** in On Set to have each new photo checked.
 
-1. The line under the picture says how many places there are. Click it.
-2. Clickstop shows the first place at 100%, with a ring around it.
-3. `→` goes to the next, `←` to the one before, and `Esc` ends.
-4. `Delete` takes a place off the list for this set, if it belongs there.
+1. **On Set**, `⇧⌘O`, says how many places there are. The photo also gets an orange triangle in the filmstrip if a place is new since your clean photo.
+2. **Go Through Them** shows the first place at 100%, with a ring around it.
+3. `→` goes to the next, `←` to the one before, and `Esc` ends. The buttons for it are in the column beside the photo.
+4. **Ignore This Spot**, or `Delete`, takes a place off the list for this set, if it belongs there.
 
 It finds specks, hairs and lint, a label that is not straight, and a lens that may be smudged. It does **not** find fingerprints, or a hair that lies dead straight.
 
@@ -801,7 +800,7 @@ It finds specks, hairs and lint, a label that is not straight, and a lens that m
 
 Who still needs a good photo?
 
-Turn on **Follow everyone in group shots** in On Set, `⇧⌘O`. Clickstop follows each face through the photos of a group and says under the picture who has no good one yet, because of closed eyes or a look away.
+Turn on **Follow everyone in group shots** in On Set, `⇧⌘O`. Clickstop follows each face through the photos of a group. As long as there is none in which everyone looks good, with open eyes and toward the camera, the best one so far has an orange triangle, and On Set says how many people are missing.
 
 **Compare Faces of the Group** opens a table with everyone in every photo. The best of each person has an outline, and faces with closed eyes are dimmed. Click a face to open its photo.
 
@@ -814,7 +813,7 @@ It helps to choose two or three photos to put together later. Clickstop does not
 
 For when your hands are full of plates.
 
-`⇧⌘V` turns it on and off. The microphone in the line under the picture shows that it listens, and what it heard. Begin with "Camera", so that talk on the set does not set anything off.
+`⇧⌘V` turns it on and off. While it is on, the On Set button shows a microphone with bars that move with the sound, and below the name of the shoot stands what was heard and done. Begin with "Camera", so that talk on the set does not set anything off.
 
 - **Shooting**: "Camera, shoot." "Focus." "Next set." "Next set called blue cups."
 - **Light**: "Two stops down." "A third of a stop up." "Brighter." "f 5.6." "ISO 400." "Shutter 1/250." "5600 kelvin."
@@ -829,7 +828,7 @@ In On Set you can choose another name to listen for, go without a name, and choo
 
 #### If it does not hear you
 
-On Set shows how loud the microphone is, what was heard last, and lets you choose another microphone. The line under the picture says what is wrong: no permission, a microphone that is muted or unplugged, or sound without words. Wireless headphones take a second to turn their microphone on, and play music in call quality meanwhile.
+On Set shows how loud the microphone is, what was heard last, and lets you choose another microphone. Below the name of the shoot it says what is wrong: no permission, a microphone that is muted or unplugged, or sound without words. Wireless headphones take a second to turn their microphone on, and play music in call quality meanwhile.
 
 It needs macOS 26, understands English, and asks once for the microphone. Sound is worked out on this Mac and not kept.
 
