@@ -16,6 +16,8 @@ KEPT = {
     "actions", "entities", "enums", "queries", "autoShortcuts", "identifier", "title", "key", "parameters", "name", "isOptional",
     "cases", "displayRepresentation", "properties", "descriptionMetadata", "descriptionText", "openAppWhenRun", "actionIdentifier",
     "phraseTemplates", "shortTitle", "systemImageName", "defaultQueryIdentifier", "entityType",
+    # How macOS finds the code of an action in the app.
+    "mangledTypeName", "fullyQualifiedTypeName",
 }
 
 

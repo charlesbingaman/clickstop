@@ -18,9 +18,10 @@ class ScriptCommand: NSScriptCommand {
     /// Lets the script go on once the work is done, with its result or with what went wrong.
     static func answer(_ command: NSScriptCommand?, with work: @escaping @MainActor (any ScriptedApp) async throws -> Any?) {
         command?.suspendExecution()
+        let isShortcut = ScriptCaller.isShortcut(command?.appleEvent)
         Task { @MainActor in
             do {
-                let result = try await work(Scripted.ready())
+                let result = try await ScriptCaller.mayBeShortcut.withValue(isShortcut) { try await work(Scripted.ready()) }
                 command?.resumeExecution(withResult: result)
             } catch {
                 command?.scriptErrorNumber = errAEEventFailed
@@ -188,7 +189,7 @@ class ScriptCommand: NSScriptCommand {
         let command = NSScriptCommand.current()
         do {
             guard let app = Scripted.app else { throw ScriptProblem("Clickstop is not ready yet.") }
-            _ = try app.mark([photo.id], change)
+            _ = try ScriptCaller.mayBeShortcut.withValue(ScriptCaller.isShortcut(command?.appleEvent)) { try app.mark([photo.id], change) }
         } catch {
             command?.scriptErrorNumber = errAEEventFailed
             command?.scriptErrorString = error.localizedDescription

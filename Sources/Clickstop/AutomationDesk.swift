@@ -48,7 +48,7 @@ final class AutomationDesk: ScriptedApp {
         if model.series.isRunning { throw ScriptProblem("A series is running. Stop it first.") }
         if model.camera.isRecording { throw ScriptProblem("The camera is recording a movie.") }
         // What a shortcut takes by itself, after a photo came in, does not start it again. So this has to wait for the photo.
-        if events.isRunning { return try await events.quietly { try await capture(focusing, waits: true) } }
+        if events.isOwn { return try await events.quietly { try await capture(focusing, waits: true) } }
         return try await capture(focusing, waits: waits)
     }
 
@@ -88,7 +88,7 @@ final class AutomationDesk: ScriptedApp {
         if let reason = model.series.plan.problem(on: model.camera) { throw ScriptProblem("The series did not start. \(reason)") }
         model.startSeries(autofocus: nil)
         guard model.series.isRunning else { throw ScriptProblem("The camera is busy.") }
-        events.isOwnSeries = events.isRunning
+        events.isOwnSeries = events.isOwn
     }
 
     func stopSeries() { model.series.stop() }
@@ -115,7 +115,7 @@ final class AutomationDesk: ScriptedApp {
         }
         let setting = CameraSetting(setting)
         guard let offered = model.camera.choices[setting], !offered.isEmpty else { throw ScriptProblem("The \(setting.words) cannot be changed from the Mac now.") }
-        guard let value = offered.typed(text, in: setting) else { throw ScriptProblem("The camera has no \(setting.words) \u{201C}\(text)\u{201D} now.") }
+        guard let value = offered.typed(text, in: setting, within: setting == .kelvin ? 100 : 0.5) else { throw ScriptProblem("The camera has no \(setting.words) \u{201C}\(text)\u{201D} now.") }
         return try await send(value, to: setting)
     }
 

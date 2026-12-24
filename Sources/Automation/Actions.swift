@@ -271,7 +271,7 @@ public struct GetPhotos: AppIntent {
     public static let title: LocalizedStringResource = "Get Photos of Shoot"
     public static let description = IntentDescription("Finds photos of the current shoot, newest first.", categoryName: "Shoots and Photos", searchKeywords: ["picks", "selects", "newest", "latest", "stars"])
 
-    @Parameter(title: "Which", default: .all) public var kind: PhotoWish.Kind
+    @Parameter(title: "Which", default: .all) public var kind: PhotoKind
     @Parameter(title: "Stars at Least", default: 0, inclusiveRange: (0, 5)) public var stars: Int
     @Parameter(title: "Only This Set", default: false) public var isOnlySet: Bool
     @Parameter(title: "At Most", description: "0 gives all of them.", default: 0, inclusiveRange: (0, 9999)) public var most: Int

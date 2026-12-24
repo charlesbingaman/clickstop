@@ -1,4 +1,5 @@
 import AppKit
+import Automation
 import Combine
 import Library
 import Shoots
@@ -85,6 +86,8 @@ final class AutomationEvents: ObservableObject {
     }
 
     var isRunning: Bool { running != nil }
+    /// Whether one of these shortcuts seems to ask for what is being done.
+    var isOwn: Bool { isRunning && ScriptCaller.mayBeShortcut.get() }
 
     func choose(_ shortcut: AppleShortcut?, for event: Event) {
         chosen[event] = shortcut
@@ -94,7 +97,7 @@ final class AutomationEvents: ObservableObject {
     /// Does what one of these shortcuts asks for, without starting any for it.
     func quietly<Result>(_ work: () throws -> Result) rethrows -> Result {
         let before = isQuiet
-        isQuiet = before || isRunning
+        isQuiet = before || isOwn
         defer { isQuiet = before }
         return try work()
     }
@@ -102,7 +105,7 @@ final class AutomationEvents: ObservableObject {
     /// The same for as long as a photo takes to arrive.
     func quietly<Result>(_ work: () async throws -> Result) async rethrows -> Result {
         let before = isQuiet
-        isQuiet = before || isRunning
+        isQuiet = before || isOwn
         defer { isQuiet = before }
         return try await work()
     }

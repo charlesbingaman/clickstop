@@ -10,9 +10,9 @@ import Testing
 /// What Apple's Shortcuts and AppleScript can do with the app, on the simulated camera. No shortcut of whoever runs the tests is started.
 @MainActor
 @Suite(.serialized) struct AutomationTests {
-    private func until(_ isDone: () -> Bool) async throws {
+    private func until(_ isDone: () -> Bool, place: SourceLocation = #_sourceLocation) async throws {
         for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
-        try #require(isDone())
+        try #require(isDone(), sourceLocation: place)
     }
 
     private func desk() async throws -> (AutomationDesk, ShootingModel, ScreenSettings) {
@@ -43,7 +43,8 @@ import Testing
         func text(_ element: XMLElement, _ name: String) -> String { element.attribute(forName: name)?.stringValue ?? "" }
 
         for cocoa in try all("//cocoa[@class]") { #expect(NSClassFromString(text(cocoa, "class")) != nil, "There is no class \(text(cocoa, "class"))") }
-        for (path, kind) in [("//class-extension[@extends='application']", NSApplication.self), ("//class[@name='photo']", ScriptPhoto.self)] as [(String, AnyClass)] {
+        let classes: [(String, AnyClass)] = [("//class-extension[@extends='application']", NSApplication.self), ("//class[@name='photo']", ScriptPhoto.self)]
+        for (path, kind) in classes {
             for item in try all("\(path)/property | \(path)/element") {
                 let key = item.elements(forName: "cocoa").first.map { text($0, "key") } ?? text(item, "name")
                 #expect(kind.instancesRespond(to: Selector(key)), "\(kind) has no \(key)")
@@ -87,7 +88,9 @@ import Testing
         let other = try #require(offered.last { $0 != desk.value(of: .aperture) && $0 != "Auto" })
         #expect(try await desk.change(.aperture, to: other) == other)
         #expect(desk.value(of: .aperture) == other)
+        // Not the nearest one, as when someone types into a dial and sees what comes out.
         await #expect(throws: ScriptProblem.self) { try await desk.change(.aperture, to: "f/3000") }
+        await #expect(throws: ScriptProblem.self) { try await desk.change(.kelvin, to: "560") }
         await #expect(throws: ScriptProblem.self) { try await desk.change(.iso, to: "loud") }
         #expect(desk.value(of: .aperture) == other)
 
@@ -98,9 +101,11 @@ import Testing
 
     @Test func theUsualValuesAreSpelledAsTheCameraDoes() async throws {
         let (desk, model, _) = try await desk()
-        for setting in SettingName.allCases {
-            let offered = try #require(model.camera.choices[CameraSetting(setting)] ?? [], "\(setting)")
-            for value in setting.usual where !offered.isEmpty { #expect(offered.typed(value, in: CameraSetting(setting)) != nil, "The camera has no \(setting) \(value)") }
+        // Auto is offered only on Fv.
+        for setting in SettingName.allCases where !desk.values(of: setting).isEmpty {
+            for value in setting.usual where value != "Auto" {
+                #expect(model.camera.choices[CameraSetting(setting)]?.typed(value, in: CameraSetting(setting)) != nil, "The camera has no \(setting) \(value)")
+            }
         }
         await model.shutDown()
     }
@@ -175,21 +180,22 @@ import Testing
         let (desk, model, calls) = try await desk(running: "exit 0")
         for event in AutomationEvents.Event.allCases where event != .camera { desk.events.choose(.init(id: event.rawValue, name: event.title), for: event) }
         _ = try desk.startShoot("Events \(UUID().uuidString.prefix(4))", set: "One")
-        try await until { calls().count == 1 }
+        func ran(_ count: Int, place: SourceLocation = #_sourceLocation) async throws { try await until({ calls().count >= count && !desk.events.isRunning }, place: place) }
+        try await ran(1)
         #expect(calls().first?.hasPrefix("run shoot --input-path /") == true)
         _ = try desk.startSet("Two")
-        try await until { calls().count == 2 }
+        try await ran(2)
         #expect(calls().last?.hasPrefix("run set ") == true && calls().last?.hasSuffix("/Two") == true)
         let photo = try #require(try await desk.takePhoto(focusing: false, waits: true).first)
-        try await until { calls().count == 3 }
+        try await ran(3)
         #expect(calls().last == "run photo --input-path \(photo.file?.path ?? "")")
         _ = try desk.mark([photo.id], MarkChange(flag: .pick))
-        try await until { calls().count == 4 }
+        try await ran(4)
         #expect(calls().last?.hasPrefix("run pick ") == true)
         // A pick again changes nothing.
         _ = try desk.mark([photo.id], MarkChange(flag: .pick, stars: 1))
         try await desk.startSeries(photos: 2, every: 0.5)
-        try await until { calls().count == 7 }
+        try await ran(7)
         #expect(calls().suffix(3).map { $0.split(separator: " ")[1] }.sorted() == ["photo", "photo", "series"])
         #expect(calls().last { $0.hasPrefix("run series") }?.components(separatedBy: "--input-path").count == 3)
         try await until { !desk.events.isRunning }
@@ -212,9 +218,11 @@ import Testing
         try await until { !desk.events.isRunning && desk.events.waiting == 0 }
         try await Task.sleep(for: .milliseconds(300))
         #expect(calls().count == 1, "\(calls())")
-        // Afterward the photographer's own photos start it again.
+        // Afterward the photographer's own photos start it again, also those of a script while a shortcut runs.
         _ = try await desk.takePhoto(focusing: false, waits: true)
         try await until { calls().count == 2 }
+        _ = try await ScriptCaller.mayBeShortcut.withValue(false) { try await desk.takePhoto(focusing: false, waits: true) }
+        #expect(desk.events.isRunning && desk.events.waiting == 1)
         desk.events.stop()
         await model.shutDown()
     }

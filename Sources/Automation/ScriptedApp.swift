@@ -151,18 +151,19 @@ public struct MarkChange: Equatable, Sendable {
     public var isEmpty: Bool { self == MarkChange() }
 }
 
+/// The names are kept in people's shortcuts, so they must not change.
+public enum PhotoKind: String, CaseIterable, Sendable { case all, picked, rejected, notRejected, unmarked }
+
 /// Which photos of the shoot are wanted.
 public struct PhotoWish: Equatable, Sendable {
-    public enum Kind: String, CaseIterable, Sendable { case all, picked, rejected, notRejected, unmarked }
-
-    public var kind = Kind.all
+    public var kind = PhotoKind.all
     public var stars = 0
     /// Nil for all sets.
     public var set: String?
     /// 0 for all of them.
     public var most = 0
 
-    public init(kind: Kind = .all, stars: Int = 0, set: String? = nil, most: Int = 0) { (self.kind, self.stars, self.set, self.most) = (kind, stars, set, most) }
+    public init(kind: PhotoKind = .all, stars: Int = 0, set: String? = nil, most: Int = 0) { (self.kind, self.stars, self.set, self.most) = (kind, stars, set, most) }
 
     /// - Parameter photos: newest first, and so they stay.
     public func find(in photos: [PhotoNote]) -> [PhotoNote] {

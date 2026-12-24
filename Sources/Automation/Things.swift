@@ -200,9 +200,9 @@ extension LabelName: AppEnum {
     ]
 }
 
-extension PhotoWish.Kind: AppEnum {
+extension PhotoKind: AppEnum {
     public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Photos"
-    public static let caseDisplayRepresentations: [PhotoWish.Kind: DisplayRepresentation] = [
+    public static let caseDisplayRepresentations: [PhotoKind: DisplayRepresentation] = [
         .all: "all photos", .picked: "picks", .notRejected: "photos that are not rejected", .rejected: "rejected photos", .unmarked: "photos without marks",
     ]
 }
