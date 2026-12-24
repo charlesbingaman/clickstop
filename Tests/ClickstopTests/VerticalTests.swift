@@ -91,11 +91,15 @@ import Testing
         #expect((0..<3).map { corners($0, 2) } == [[10, 0, 0, 0], [0, 10, 10, 0], [0, 0, 10, 10]])
         #expect((0..<3).map { corners($0, 3) } == [[10, 0, 0, 10], [0, 0, 0, 0], [0, 10, 10, 0]])
         // A piece that goes on below reaches over the space that others in its line leave, and only then.
-        func bridges(_ group: Range<Int>, _ columns: Int) -> [Bool] { group.map { GroupGround($0, in: group, columns).isBridge } }
+        func bridges(_ group: Range<Int>, _ columns: Int) -> [Bool] { group.map { GroupGround($0, in: group, columns).bridge != nil } }
         #expect(bridges(1..<5, 2) == [true, true, false, false] && bridges(0..<3, 2) == [true, false, false])
         #expect(bridges(0..<4, 2) == [false, false, false, false] && bridges(1..<5, 1) == [false, false, false, false])
         // Two groups in one line do not touch.
-        #expect(GroupGround(2, in: 0..<3, 2).gaps == (0, 2) && GroupGround(3, in: 3..<5, 2).gaps == (2, 0))
+        #expect(GroupGround(2, in: 0..<3, 2).gaps == (0, 2) && GroupGround(3, in: 3..<6, 2).gaps == (2, 0))
+        // Between two pieces it is as narrow as the narrower one, so that nothing sticks out.
+        let first = GroupGround(0, in: 0..<3, 2), second = GroupGround(3, in: 3..<6, 2)
+        #expect(first.gaps == (0, 0) && first.bridge?.leading == 0 && first.bridge?.trailing == 2)
+        #expect(second.bridge?.leading == 2 && second.bridge?.trailing == 0)
     }
 
     @Test func demoPicturesLieAsTheCameraIsHeld() throws {
