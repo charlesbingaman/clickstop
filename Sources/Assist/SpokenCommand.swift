@@ -107,15 +107,24 @@ public enum SpokenCommand: Equatable, Sendable {
     /// Words that belong to other commands. With them, it was more likely a command that was misheard than a name.
     private static let orders: Set<String> = Set(phrases.flatMap(\.words)).union(["stop", "stops", "stars", "star", "iso", "aperture", "shutter", "kelvin", "guys", "everyone", "everybody"]).subtracting(PhotoMarks.Color.allCases.map(\.rawValue))
 
-    /// What was said after the name. Nil if the name was not said; empty if nothing came after it yet.
-    public static func order(in text: String, after name: String) -> String? {
+    /// What was said after the name, once for each time it was said. Nil if it was not said; an empty text if nothing came after it yet.
+    public static func orders(in text: String, after name: String) -> [String]? {
         let words = words(in: text), name = Self.words(in: name)
         guard !name.isEmpty, words.count >= name.count else { return nil }
-        // The last time it was said counts: "the camera is here. Camera, shoot."
-        for start in stride(from: words.count - name.count, through: 0, by: -1) where zip(words[start...], name).allSatisfy(sounds) {
-            return words[(start + name.count)...].joined(separator: " ")
+        let calls = (0...(words.count - name.count)).filter { zip(words[$0...], name).allSatisfy(sounds) }
+        // The last time counts: "the camera is here. Camera, shoot."
+        guard let last = calls.last else { return nil }
+        var orders = [words[(last + name.count)...].joined(separator: " ")]
+        // Before it, only what is a command for sure: "Camera, next set. Camera, two stops down."
+        for (call, next) in zip(calls, calls.dropFirst()).reversed() {
+            guard call + name.count < next, call == 0 || !["the", "a", "my", "your", "this", "that"].contains(words[call - 1]) else { break }
+            // "... and, hey camera, shoot"
+            let said = words[(call + name.count)..<next].reversed().drop { ["hey", "and", "then", "okay", "ok", "so", "now", "um", "uh"].contains($0) }
+            let order = said.reversed().joined(separator: " ")
+            guard read(order, isAddressed: true) != nil else { break }
+            orders.insert(order, at: 0)
         }
-        return nil
+        return orders
     }
 
     /// "Cameras" and "Kamera" were meant as "Camera". Shorter words have too many others next to them.
