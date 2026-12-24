@@ -20,7 +20,13 @@ struct AppearancePane: View {
 
     var body: some View {
         Form {
-            Section { previews }
+            Section {
+                previews
+                Toggle(isOn: Binding(get: { look.isPerPlace }, set: { looks.look.choosePerPlace($0) })) {
+                    Text("Choose colors for each view")
+                    if look.isPerPlace { Text("Click a view above, and the colors below are for that one.") }
+                }
+            }
             Section {
                 appearances
                 if look.appearance == .auto {
@@ -37,8 +43,6 @@ struct AppearancePane: View {
                 // A large photo has the background of the view that it was opened in.
                 if !look.isPerPlace || place != .photo { TintRow(tint: tint) }
                 if !look.isPerPlace || place != .library { SurroundRow(surround: surround, tones: looked(place).tones, place: place) }
-                Toggle("Choose for each view", isOn: Binding(get: { look.isPerPlace }, set: { looks.look.choosePerPlace($0) }))
-                    .help("Live Shooting, Large Photo and Library then have colors of their own.")
             }
             Section("Strength") {
                 contrastRow

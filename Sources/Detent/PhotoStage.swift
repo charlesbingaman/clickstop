@@ -178,7 +178,7 @@ private struct PhotoCaption: View {
     private var exposure: String? { (item.record.facts?.exposure).flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") } }
 
     /// The usual gray is hard to read over a mid-tone photo.
-    private var quiet: Tone { Theme.ink.opacity(0.8) }
+    private var quiet: Tone { Theme.ink.opacity(0.85) }
 
     private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true, below: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {

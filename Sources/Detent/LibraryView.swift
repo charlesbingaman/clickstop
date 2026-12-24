@@ -67,7 +67,7 @@ struct LibraryView: View {
             // The arrow keys go to the photos that were found.
             .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
             .inspector(isPresented: $showsInfo) {
-                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane().inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
             .onAppear {
                 library.follow(settings.choices.cull)

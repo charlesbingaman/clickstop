@@ -99,8 +99,9 @@ extension View {
     /// Below words over a photo, which are read and not pressed.
     func captionGround<Outline: Shape>(in shape: Outline) -> some View { modifier(CaptionGround(shape: shape)) }
 
-    /// A list or a form at the side of the window, which would otherwise be gray in every look.
-    func matchedPane() -> some View { scrollContentBackground(.hidden).background(Theme.bar) }
+    /// A list or a form at the side of the window, which would otherwise be gray in every look. The boxes of a form
+    /// are a little darker than what they lie on, so it needs the brighter tone.
+    func matchedPane(_ tone: Tone = Theme.bar) -> some View { scrollContentBackground(.hidden).background(tone) }
 
     /// A border where a panel would melt into the background: on black, and with strong contrast.
     func edged(_ corner: CGFloat = Theme.panelCorner) -> some View { modifier(Edged(corner: corner)) }
@@ -134,13 +135,14 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
     }
 
     @available(macOS 26, *) private var glass: Glass {
-        // A touch of black or white keeps the words readable over a picture of the same brightness.
-        let veil = looked.isDark ? Color.black : .white
+        // A touch of black or white keeps the words readable over a picture of the same brightness. White takes more of it:
+        // over a dark photo the glass would be gray, and what is on it would look switched off.
+        let veil = looked.isDark ? Color.black.opacity(0.35) : .white.opacity(0.7)
         switch looked.glass {
         // Apple's advice for clear glass over bright pictures.
         case .clear: return .clear.tint(.black.opacity(0.35))
         case .tinted: return .regular.tint(Color(looked.tones[.ground]).opacity(0.75))
-        case .standard, .solid: return .regular.tint(veil.opacity(0.35))
+        case .standard, .solid: return .regular.tint(veil)
         }
     }
 }
@@ -150,7 +152,12 @@ private struct CaptionGround<Outline: Shape>: ViewModifier {
     @Environment(\.looked) private var looked
 
     @ViewBuilder func body(content: Content) -> some View {
-        if looked.glass == .solid { content.background(Theme.panel, in: shape) } else { content.background(.regularMaterial, in: shape) }
+        if looked.glass == .solid {
+            content.background(Theme.panel, in: shape)
+        } else {
+            // As bright as the glass beside it.
+            content.background(Theme.panel.opacity(looked.isDark ? 0 : 0.7), in: shape).background(.regularMaterial, in: shape)
+        }
     }
 }
 

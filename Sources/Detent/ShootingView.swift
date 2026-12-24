@@ -114,7 +114,7 @@ struct ShootingView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane().inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink, Theme.soft).matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .modifier(MatchedToolbar())
         .modifier(SetupNaming(model: model, settings: settings))

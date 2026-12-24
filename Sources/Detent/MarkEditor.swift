@@ -79,7 +79,7 @@ struct MarkEditor: View {
             .navigationTitle("Marking Buttons")
             .navigationSubtitle(set.wrappedValue.name)
             .toolbar { toolbar }
-            .inspector(isPresented: $showsInspector) { inspector.matchedPane().inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
+            .inspector(isPresented: $showsInspector) { inspector.matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
         }
         .onAppear {
             (before, latest) = (sets, sets)

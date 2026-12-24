@@ -38,7 +38,7 @@ struct ImportView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .inspector(isPresented: Binding { importer.showsInspector && !cull.isOpen } set: { if !cull.isOpen { importer.showsInspector = $0 } }) {
                 ImportPlan(importer: importer, lightroom: importer.lightroom, pauseFrame: $pauseFrame)
-                    .matchedPane()
+                    .matchedPane(Theme.panel)
                     .inspectorColumnWidth(min: 320, ideal: 360, max: 460)
             }
             .navigationTitle(!cull.isOpen ? "Import" : isCopying || importer.shoots.allSatisfy { importer.advice[$0.id] == .copied } ? "Cull Photos" : "Cull Before Importing")
