@@ -54,7 +54,7 @@ final class ActivityLog: ObservableObject {
         return handle
     }
 
-    fileprivate static let clock: DateFormatter = {
+    fileprivate nonisolated static let clock: DateFormatter = {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.dateFormat = "yyyy-MM-dd HH:mm:ss"
