@@ -51,7 +51,7 @@ struct PhotoStage: View {
         .overlay(alignment: .topTrailing) {
             // Beside the live view there is no bar that could hold it.
             if place == .shooting, desk.current != nil, !desk.isComparing, !desk.isDrawing {
-                BarButton(name: "Draw on the photo", symbol: "pencil", key: "D", action: desk.toggleDrawing)
+                BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing)
                     .floatingGlass(in: Circle(), isInteractive: true)
                     .padding(16)
             }
@@ -276,7 +276,7 @@ private struct CullBar: View {
                 BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", key: "Z") {
                     desk.toggleZoom()
                 }
-                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil", key: "D", action: desk.toggleDrawing) }
+                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing) }
             }
             .padding(.horizontal, 10)
             .frame(height: 56)

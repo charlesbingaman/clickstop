@@ -139,7 +139,7 @@ struct DrawBar: View {
                 }
                 BarDivider()
                 BarButton(name: "Undo", symbol: "arrow.uturn.backward", key: "⌘Z") { marks.undo?.undo() }.dimmed(marks.undo?.canUndo != true)
-                BarButton(name: "Remove the whole drawing", symbol: "eraser") { marks.draw(Sketch(), on: current.id, name: "Remove Drawing") }
+                BarButton(name: "Remove the whole drawing", symbol: "trash") { marks.draw(Sketch(), on: current.id, name: "Remove Drawing") }
                     .dimmed(marks.sketch(on: current.id).isEmpty)
                 BarDivider()
                 Button(action: desk.toggleDrawing) { Text("Done").font(Theme.text(13, .semibold)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }
