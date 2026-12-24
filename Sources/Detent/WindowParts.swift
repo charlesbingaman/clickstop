@@ -101,7 +101,7 @@ struct SidebarEdge: View {
     private func set(_ new: Double) { width = min(max(new.rounded(), Self.widths.lowerBound), Self.widths.upperBound) }
 }
 
-/// AppKit's own mouse events, because a SwiftUI drag does not start on a line this thin beside a list.
+/// In AppKit, which also puts the pointer back by itself when the sidebar is hidden or moves away under it.
 private struct EdgeHandle: NSViewRepresentable {
     let width: Double
     let set: (Double) -> Void
