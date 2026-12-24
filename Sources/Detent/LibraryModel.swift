@@ -556,8 +556,9 @@ final class LibraryModel: ObservableObject {
             }
             // One shoot is shown by its sets, everything else by day and then by shoot.
             if question.folder != nil {
-                for (set, records) in Dictionary(grouping: fitting, by: { shoot.set(of: $0.id) }).sorted(by: { $0.key.localizedStandardCompare($1.key) == .orderedAscending }) {
-                    add(records, of: shoot, day: "", set: set)
+                let sets: [String: [PhotoRecord]] = Dictionary(grouping: fitting) { shoot.set(of: $0.id) }
+                for set in sets.keys.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
+                    add(sets[set] ?? [], of: shoot, day: "", set: set)
                 }
             } else {
                 days += DayPart.parts(fitting, of: shoot)

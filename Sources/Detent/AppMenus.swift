@@ -26,6 +26,8 @@ struct AppMenus: Commands {
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
+    @AppStorage(SidebarPlace.library.shows, store: Storage.defaults) private var showsShoots = true
+    @AppStorage(SidebarPlace.marks.shows, store: Storage.defaults) private var showsMarkSets = true
     @Environment(\.openWindow) private var openWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
@@ -71,7 +73,10 @@ struct AppMenus: Commands {
         }
         CommandGroup(after: .newItem) { item(.showInFinder, "Show in Finder", "finder") }
         CommandGroup(after: .textEditing) { item(.findPhotos, "Find Photos…", "magnifyingglass") }
-        SidebarCommands()
+        CommandGroup(replacing: .sidebar) {
+            let sidebar = actions.sidebar
+            item(.sidebar, (sidebar == .marks ? showsMarkSets : showsShoots) || sidebar == nil ? "Hide Sidebar" : "Show Sidebar", "sidebar.left")
+        }
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
         CommandMenu("Camera") { camera }
