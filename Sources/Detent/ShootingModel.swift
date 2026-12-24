@@ -329,8 +329,7 @@ final class ShootingModel: ObservableObject {
                 } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
                     problem = "Live view did not start. \(error.localizedDescription)"
                 }
-                work.append(Task { await self.watchLiveView(session, since: began) })
-                work.append(Task { await self.watchEvents(session) })
+                watch(session, since: began)
                 copyWaiting(from: session)
                 importer.connect(session, camera: name, isDemo: driver.isDemo)
             } catch {
@@ -350,6 +349,7 @@ final class ShootingModel: ObservableObject {
         guard session != nil, shown?.name != id else { return connect(id, driver) }
         sideFaults[id] = nil
         add(SideCamera(id: id, name: id, driver: driver, session: driver.connect(nil), isOpen: false))
+        log.add(.event, "\(id) is connected beside \(shown?.name ?? "another camera")")
     }
 
     private func add(_ side: SideCamera) {
@@ -367,7 +367,6 @@ final class ShootingModel: ObservableObject {
         }
         others.append(side)
         side.start()
-        log.add(.event, "\(side.name) is connected beside \(cameraName ?? "another camera")")
     }
 
     private func reopen(side id: CameraID, after error: any Error) {
@@ -403,7 +402,7 @@ final class ShootingModel: ObservableObject {
         importer.remember(object, copy: url)
         send(url, to: place.shoot)
         copies.add(url, of: place.shoot)
-        await show(url, in: place)
+        await show(url, in: place, from: camera)
     }
 
     var canSwitchCamera: Bool {
@@ -421,10 +420,17 @@ final class ShootingModel: ObservableObject {
         isSwitchingCamera = true
         Task {
             defer { isSwitchingCamera = false }
-            // The photos that were just taken are copied first.
-            while isCopying { try? await Task.sleep(for: .milliseconds(50)) }
             await side.pause()
-            guard others.contains(where: { $0 === side }) else { return }
+            // The loops end first, so that no photo comes in between. The photos that they found are copied.
+            let loops = work
+            loops.forEach { $0.cancel() }
+            for loop in loops { await loop.value }
+            while isCopying { try? await Task.sleep(for: .milliseconds(50)) }
+            guard others.contains(where: { $0 === side }) else {
+                // It was unplugged meanwhile, so the camera on screen stays.
+                if let session { watch(session, since: .now) }
+                return
+            }
             others.removeAll { $0 === side }
             if let session, let shown {
                 reset("Changing to \(side.name)…")
@@ -441,6 +447,11 @@ final class ShootingModel: ObservableObject {
     }
 
     // MARK: Loops
+
+    private func watch(_ session: any RemoteCamera, since began: ContinuousClock.Instant) {
+        work.append(Task { await self.watchLiveView(session, since: began) })
+        work.append(Task { await self.watchEvents(session) })
+    }
 
     private func watchLiveView(_ session: any RemoteCamera, since began: ContinuousClock.Instant) async {
         var previous: ContinuousClock.Instant?
@@ -676,7 +687,7 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    private func show(_ url: URL, in place: Place) async {
+    private func show(_ url: URL, in place: Place, from camera: String?) async {
         // A RAW and its JPEG can be in different folders, but belong to one set.
         let id = ShootFiles.setFolder(of: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent)
         let known = desk.items.first { $0.id == id }?.record
@@ -685,7 +696,7 @@ final class ShootingModel: ObservableObject {
         library.arrived(record)
         // The second half of a pair may arrive after the photo was marked.
         if !marks[id].isEmpty { sendMarks(of: [id]) }
-        if let data = await Self.read(url), let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
+        if camera == cameraName, let data = await Self.read(url), let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
         // The RAW of a pair comes second and shows the same picture.
         guard known == nil, let large = await Self.picture(of: url) else { return }
         lastPhotoImage = large

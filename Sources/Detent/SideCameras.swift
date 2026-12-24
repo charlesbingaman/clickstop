@@ -1,4 +1,5 @@
 import Cameras
+import Shoots
 import SwiftUI
 
 /// A camera that is connected beside the one on screen. It takes photos with the others, and what it takes is copied too.
