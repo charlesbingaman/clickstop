@@ -106,36 +106,109 @@ struct ShootsTests {
 struct MarkTests {
     @Test func buttonsStepAndToggle() {
         var marks = PhotoMarks()
-        let flag = MarkButton(.stepFlag, key: "1")
-        let flags: [PhotoMarks.Flag?] = (0..<3).map { _ in marks = flag.apply(to: marks); return marks.flag }
+        let flag = MarkButton(.stepFlag)
+        let flags: [PhotoMarks.Flag?] = (0..<3).map { _ in marks = flag.press(on: marks).marks; return marks.flag }
         #expect(flags == [.pick, .reject, nil])
-        let stars = MarkButton(.stepStars, key: "1")
-        let counts: [Int] = (0..<6).map { _ in marks = stars.apply(to: marks); return marks.stars }
+        let stars = MarkButton(.stepStars)
+        let counts: [Int] = (0..<6).map { _ in marks = stars.press(on: marks).marks; return marks.stars }
         #expect(counts == [1, 2, 3, 4, 5, 0])
-        let color = MarkButton(.stepColor, key: "1")
-        let colors: [PhotoMarks.Color?] = (0..<6).map { _ in marks = color.apply(to: marks); return marks.color }
+        let color = MarkButton(.stepColor)
+        let colors: [PhotoMarks.Color?] = (0..<6).map { _ in marks = color.press(on: marks).marks; return marks.color }
         #expect(colors == [.red, .yellow, .green, .blue, .purple, nil])
 
         // A mix is given and taken away as one, and leaves the rest alone.
-        let yes = MarkButton(flag: .pick, stars: 5, key: "1")
+        let yes = MarkButton(.flag(.pick), .stars(5), .next)
         let blue = PhotoMarks(stars: 2, color: .blue)
-        #expect(!yes.isOn(blue) && yes.apply(to: blue) == PhotoMarks(flag: .pick, stars: 5, color: .blue))
-        #expect(yes.apply(to: yes.apply(to: blue)) == PhotoMarks(color: .blue))
-        #expect(MarkButton(.clear, key: "1").apply(to: blue).isEmpty && MarkButton(.next, key: "1").apply(to: blue) == blue)
-        #expect(!MarkButton(key: "1").isOn(PhotoMarks()))
+        let (given, then) = yes.press(on: blue)
+        #expect(!yes.isOn(blue) && given == PhotoMarks(flag: .pick, stars: 5, color: .blue) && then == [.next])
+        let (taken, after) = yes.press(on: given)
+        #expect(taken == PhotoMarks(color: .blue) && after.isEmpty)
+        #expect(MarkButton(.clear).press(on: blue).marks.isEmpty && MarkButton(.next).press(on: blue) == (blue, [.next]))
+        #expect(MarkButton(.flag(nil), .stars(0)).press(on: given).marks == PhotoMarks(color: .blue))
+        #expect(MarkButton(.keepOnly, .nextGroup).press(on: blue) == (blue, [.keepOnly, .nextGroup]))
+        #expect(!MarkButton().isOn(PhotoMarks()) && MarkButton(.color(.red), tint: .green).shade(for: PhotoMarks()) == .green)
     }
 
     @Test func buttonNames() throws {
-        #expect(MarkButton(flag: .reject, stars: 1, color: .red, key: "1").title() == "Reject, 1 star, red")
-        #expect(MarkButton(color: .green, key: "1").title() == "Green" && MarkButton(flag: .pick, label: "Yes", key: "1").title() == "Yes")
-        #expect(MarkButton(.stepStars, key: "1").title(for: PhotoMarks(stars: 2)) == "2 stars")
+        #expect(MarkButton(.flag(.reject), .stars(1), .color(.red), .next).title() == "Reject, 1 star, red")
+        #expect(MarkButton(.color(.green)).title() == "Green" && MarkButton(.flag(.pick), label: "Yes").title() == "Yes")
+        #expect(MarkButton(.stepStars).title(for: PhotoMarks(stars: 2)) == "2 stars" && MarkButton(.next).title() == "Next photo")
+        #expect(MarkButton(.flag(.pick), .lightroom).title() == "Pick, send to Lightroom" && MarkButton().title() == "Does nothing")
+        for action in MarkAction.choices.flatMap(\.actions) { #expect(MarkAction(word: action.word) == action && !action.symbol.isEmpty) }
+        #expect(MarkAction(word: "stars:9") == nil && MarkAction(word: "color:pink") == nil && MarkAction(word: "dance") == nil)
+    }
+
+    @Test func setsKeepTheirButtons() throws {
         for set in MarkSet.library {
-            #expect(set.buttons.count == 4 && !(0..<4).contains(where: set.repeatsKey))
+            #expect(set.buttons.count == set.layout.count && !set.buttons.indices.contains(where: set.repeatsKey))
             #expect(try JSONDecoder().decode(MarkSet.self, from: JSONEncoder().encode(set)) == set)
         }
-        var twice = MarkSet.standard[0]
-        twice.buttons[2].key = "1"
-        #expect(twice.repeatsKey(of: 0) && twice.repeatsKey(of: 2) && !twice.repeatsKey(of: 1))
+        var set = MarkSet.standard[0]
+        set.buttons[2].key = "1"
+        #expect(set.repeatsKey(of: 0) && set.repeatsKey(of: 2) && !set.repeatsKey(of: 1))
+        // A smaller layout and back again.
+        set = MarkSet.standard[0]
+        let before = set.buttons
+        set.layout = .halves
+        #expect(set.buttons == Array(before.prefix(2)))
+        set.buttons[0].label = "First"
+        set.layout = .quarters
+        #expect(set.buttons.count == 4 && set.buttons[0].label == "First" && set.buttons[3] == before[3])
+        set.swap(0, 3)
+        #expect(set.buttons[3].label == "First" && set.buttons.map(\.key) == ["1", "2", "3", "4"])
+        set.layout = .sixths
+        #expect(set.buttons.map(\.key) == ["1", "2", "3", "4", "5", "6"])
+    }
+
+    /// The form in which the first version saved its sets.
+    @Test func readsOlderSets() throws {
+        let saved = """
+        {"name":"Mine","symbol":"star","key":"R","buttons":[
+        {"kind":"Give marks","flag":"pick","stars":5,"color":"green","label":"Yes","key":"1","movesOn":true},
+        {"kind":"Step through stars","label":"","key":"2","movesOn":false,"tint":"red"},
+        {"kind":"Clear marks","label":"","key":"3","movesOn":true},{"kind":"Next photo","label":"","key":"4","movesOn":false}]}
+        """
+        let set = try JSONDecoder().decode(MarkSet.self, from: Data(saved.utf8))
+        #expect(set.buttons.map(\.actions) == [[.flag(.pick), .stars(5), .color(.green), .next], [.stepStars], [.clear, .next], [.next]])
+        #expect(set.buttons[0].label == "Yes" && set.buttons[1].tint == .red && set.layout == .quarters && set.look == MarkLook())
+        let newer = #"{"name":"N","symbol":"star","key":"R","layout":"Spiral","buttons":[{"actions":["flag:pick","fly"],"key":"1"}]}"#
+        let read = try JSONDecoder().decode(MarkSet.self, from: Data(newer.utf8))
+        #expect(read.buttons[0].actions == [.flag(.pick)] && read.layout == .quarters)
+    }
+
+    @Test func zonesCoverThePhoto() {
+        for layout in ZoneLayout.allCases {
+            for (x, y) in [(0.5, 0.5), (0.2, 0.8), (0.8, 0.2), (0, 1)] {
+                let zones = layout.zones(x: x, y: y)
+                #expect(zones.count == layout.count)
+                let area = zones.map { $0.width * $0.height }.reduce(0, +)
+                #expect(abs(area - (layout == .strip ? 1 - min(max(y, 0.5), 0.8) : 1)) < 0.0001)
+                #expect(zones.allSatisfy { $0.width >= 0.19 && $0.height >= 0.19 && $0.x >= 0 && $0.x + $0.width <= 1.0001 && $0.y + $0.height <= 1.0001 })
+            }
+        }
+        #expect(ZoneLayout.quarters.zones().map(\.isTop) == [true, true, false, false])
+        #expect(ZoneLayout.sixths.zones().map(\.side) == [.left, .middle, .right, .left, .middle, .right])
+        #expect(ZoneLayout.halves.zones().map(\.isTop) == [false, false])
+    }
+
+    @Test func marksSurviveACrash() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("marks.json"), journal = root.appendingPathComponent("marks.journal")
+        var store = MarkStore(file: file)
+        try store.set(["/a": PhotoMarks(flag: .pick), "/b": PhotoMarks(stars: 3)])
+        try store.set(["/a": PhotoMarks(), "/c\n\"é": PhotoMarks(color: .red)])
+        // Nothing was tidied, and the last line was cut short.
+        let handle = try FileHandle(forWritingTo: journal)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(#"{"photo":"/d","ma"#.utf8))
+        try handle.close()
+        store = MarkStore(file: file)
+        #expect(store.marks == ["/b": PhotoMarks(stars: 3), "/c\n\"é": PhotoMarks(color: .red)])
+        #expect(!FileManager.default.fileExists(atPath: journal.path))
+        #expect(MarkStore(file: file).marks == store.marks)
+        try store.set(["/e": PhotoMarks(stars: 1)])
+        #expect(MarkStore(file: file)["/e"].stars == 1 && MarkStore(file: file)["/none"].isEmpty)
     }
 
     @Test func findsPhotosOfAShoot() throws {

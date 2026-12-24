@@ -18,6 +18,8 @@ public struct PhotoFacts: Codable, Equatable, Sendable {
     public var height: Int?
     /// 1 to 8, as in Exif. 1 is upright.
     public var orientation = 1
+    /// The pictures inside a RAW do not say which colors they use, so the notes have to.
+    public var isAdobeRGB = false
     /// The areas that were in focus, as parts of the upright picture, from the top left.
     public var focusAreas: [Area] = []
 
@@ -96,6 +98,7 @@ public struct PhotoFacts: Codable, Equatable, Sendable {
         exposureBias = block.number(tags[0x9204]) ?? exposureBias
         // Above 65,535 the first tag is full, and the true value is in a longer one.
         if let value = block.integer(tags[0x8827]) { iso = value == 65_535 ? block.integer(tags[0x8832]) ?? value : value }
+        isAdobeRGB = [2, 65_535].contains(block.integer(tags[0xA001]) ?? 1)
         if width == nil { width = block.integer(tags[0xA002]) }
         if height == nil { height = block.integer(tags[0xA003]) }
     }
