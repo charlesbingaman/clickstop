@@ -48,7 +48,7 @@ struct LibraryView: View {
                     photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
                 }
                 .background(Theme.ground)
-                .navigationTitle(title)
+                .navigationTitle(library.title)
                 .navigationSubtitle(subtitle)
                 .toolbar { toolbar }
                 .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Name, lens, iso>800, is:pick")
@@ -135,18 +135,6 @@ struct LibraryView: View {
         case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
         case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
         default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
-        }
-    }
-
-    private var title: String {
-        switch library.source {
-        case .all: return "All Photos"
-        case .lastImport: return "Last Import"
-        case .picks: return "Picks"
-        case .unrated: return "Unrated"
-        case .rejected: return "Rejected"
-        case .shoot(let folder): return ShootFolder(folder: folder).title
-        case .saved(let id): return library.saved.first { $0.id == id }?.name ?? "Search"
         }
     }
 

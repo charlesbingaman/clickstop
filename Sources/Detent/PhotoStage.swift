@@ -132,15 +132,18 @@ private struct PhotoCaption: View {
         return remarks.first.map { ($0.symbol, words.joined(separator: ", ")) }
     }
 
+    /// The usual gray is hard to read over a mid-tone photo.
+    private var quiet: Color { .white.opacity(0.8) }
+
     private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true) -> some View {
         HStack(spacing: 10) {
             if info != .none {
                 MarkBadge(marks: marks[item.id], hasGround: false)
-                Text(item.name).truncationMode(.middle).fontWeight(.medium)
-                if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(.secondary) }
-                if hasExposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(.secondary) }
-                if let note { Text(note).foregroundStyle(.secondary) }
-                if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(.secondary) }
+                Text(item.name).truncationMode(.middle).fontWeight(.semibold)
+                if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(quiet) }
+                if hasExposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(quiet) }
+                if let note { Text(note).foregroundStyle(quiet) }
+                if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(quiet) }
                 if hint != nil { Divider().frame(height: 14) }
             }
             if let hint {
