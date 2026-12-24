@@ -30,6 +30,8 @@ final class PhotoDesk: ObservableObject {
     @Published private(set) var compared: [CullItem] = [] { didSet { touched.send((oldValue + compared).map(\.id)) } }
     /// Which set of marking buttons is over the photo.
     @Published private(set) var markSet: Int?
+    /// Whether the pointer draws on the photo.
+    @Published private(set) var isDrawing = false
     @Published private(set) var said: Said?
     @Published private(set) var checks: [URL: PhotoCheck] = [:]
     /// How far the work is.
@@ -244,6 +246,7 @@ final class PhotoDesk: ObservableObject {
         fullPicture = nil
         compared = []
         markSet = nil
+        isDrawing = false
         said = nil
         zoom.zoom(to: nil)
         loader.prepare([])
@@ -254,10 +257,10 @@ final class PhotoDesk: ObservableObject {
 
     var isComparing: Bool { !compared.isEmpty }
 
-    /// Escape leaves the marking buttons, the photos side by side and the zoom one after the other. False when nothing was left.
+    /// Escape leaves the drawing, the marking buttons, the photos side by side and the zoom one after the other. False when nothing was left.
     func stepBack() -> Bool {
         guard current != nil else { return false }
-        if let markSet { toggleMarking(markSet) } else if isComparing { toggleCompare() } else if zoom.isZoomed { toggleZoom() } else { return false }
+        if isDrawing { toggleDrawing() } else if let markSet { toggleMarking(markSet) } else if isComparing { toggleCompare() } else if zoom.isZoomed { toggleZoom() } else { return false }
         return true
     }
 
@@ -270,6 +273,7 @@ final class PhotoDesk: ObservableObject {
     func compare(_ photos: some Sequence<URL>) {
         let chosen = photos.compactMap { places[$0] }.sorted().prefix(4).map { items[$0] }
         guard chosen.count > 1 else { return }
+        isDrawing = false
         compared = chosen
         if !chosen.contains(where: { $0.id == current?.id }) { show(chosen[0].id) } else { prepare() }
     }
@@ -295,6 +299,7 @@ final class PhotoDesk: ObservableObject {
             let start = min(max(place - 1, range.lowerBound), range.upperBound - 4)
             range = start..<start + 4
         }
+        isDrawing = false
         compared = range.count > 1 ? Array(items[range]) : []
     }
 
@@ -309,11 +314,20 @@ final class PhotoDesk: ObservableObject {
     func toggleMarking(_ set: Int) {
         if markSet == set { return markSet = nil }
         guard current != nil || !items.isEmpty else { return }
+        isDrawing = false
         markSet = set
         if current == nil { show(at: 0) }
     }
 
     func stopMarking() { markSet = nil }
+
+    /// Drawing needs the whole photo for the pointer, so it takes the place of marking zones and of comparing.
+    func toggleDrawing() {
+        guard current != nil else { return }
+        guard !isOnCard else { return say("Import the photo first, then you can draw on it", canUndo: false) }
+        if !isDrawing { (markSet, compared) = (nil, []) }
+        isDrawing.toggle()
+    }
 
     func press(_ button: MarkButton, isHeld: Bool = false) {
         guard let current else { return }
@@ -432,11 +446,12 @@ final class PhotoDesk: ObservableObject {
         var isCompared = false
         var isBest = false
         var remarks: [PhotoCheck.Remark] = []
+        var isDrawnOn = false
     }
 
     func look(of photo: URL) -> Look {
         Look(marks: marks[photo], isCurrent: current?.id == photo, isCompared: compared.contains { $0.id == photo },
-             isBest: suggestedBest(of: photo) == photo, remarks: remarks(on: photo))
+             isBest: suggestedBest(of: photo) == photo, remarks: remarks(on: photo), isDrawnOn: !marks.sketch(on: photo).isEmpty)
     }
 
     /// Looks at the photos nearest to the one on show first, a few at a time and only when nothing else is waiting.

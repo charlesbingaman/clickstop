@@ -20,6 +20,7 @@ struct AppMenus: Commands {
     @ObservedObject private var client: ClientReview
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
+    @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
     @AppStorage("gridSize", store: Storage.defaults) private var gridSize = 190.0
     @Environment(\.openWindow) private var openWindow
 
@@ -227,6 +228,9 @@ struct AppMenus: Commands {
         Button(shown.isComparing ? "Stop Comparing" : "Compare", systemImage: "rectangle.split.2x1") { shown.toggleCompare() }.disabled(!isLarge)
         Button("Keep This, Reject Others", systemImage: "checkmark.rectangle.stack") { shown.keepOnly() }.disabled(!isLarge)
         Divider()
+        Button(shown.isDrawing ? "Stop Drawing" : "Draw on Photo", systemImage: "pencil.tip", action: shown.toggleDrawing).disabled(!isLarge)
+        Toggle("Show Drawings", isOn: $showsDrawings)
+        Divider()
         ForEach(settings.choices.markSets(in: library.isOpen ? .culling : .shooting), id: \.index) { index, set in
             Toggle(isOn: Binding(get: { shown.markSet == index }, set: { _ in shown.toggleMarking(index) })) {
                 Label("Mark with \(set.name)", systemImage: set.symbol)
@@ -304,6 +308,8 @@ struct ShortcutList: View {
                 row("Keep this one, reject the rest of its group", "K")
                 row("Compare side by side", "C")
                 row("Zoom in, and back", "Z")
+                row("Draw on the photo", "D")
+                row("Show or hide drawings", "Shift", "D")
                 ForEach(settings.choices.markSets, id: \.key) { set in
                     row("Mark with \(set.name)", set.key)
                     row("Its zones", set.buttons.map(\.key))
@@ -325,6 +331,8 @@ struct ShortcutList: View {
                 row("Compare side by side", "C")
                 row("Next photo of those side by side", "Tab")
                 row("Close-ups of faces", "F")
+                row("Draw on the photo", "D")
+                row("Show or hide drawings", "Shift", "D")
                 row("Undo", "⌘Z")
                 row("Back to all photos", "Esc")
             }
