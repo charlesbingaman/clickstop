@@ -434,21 +434,34 @@ extension ShootingModel {
     }
 
     private func turn(_ named: CameraSetting?, by stops: Double, _ choices: VoiceControl.Choices) -> SpokenResult {
-        guard isConnected else { return .refused("No camera") }
+        do {
+            let (setting, target) = try brighter(named, by: stops, manually: choices.stops)
+            set(setting, to: target)
+            return .done("\(setting.title) \(target.name)")
+        } catch {
+            return .refused(error.localizedDescription)
+        }
+    }
+
+    /// Finds the value that makes the photo brighter by so many stops, or darker below zero.
+    /// - Parameters:
+    ///   - named: nil takes the compensation, or `other` where everything is set by hand.
+    func brighter(_ named: CameraSetting?, by stops: Double, manually other: CameraSetting) throws -> (setting: CameraSetting, value: SettingValue) {
+        struct Refusal: LocalizedError { let errorDescription: String? }
+        guard isConnected else { throw Refusal(errorDescription: "No camera") }
         let canCompensate = !camera.isManual && camera.choices[.exposureCompensation]?.isEmpty == false
-        let setting = named ?? (canCompensate ? .exposureCompensation : choices.stops)
-        guard let values = camera.choices[setting], !values.isEmpty else { return .refused("The camera sets the \(setting.title.lowercased()) itself now") }
-        guard let now = value(of: setting), let amount = now.amount else { return .refused("\(setting.title) is on \(value(of: setting)?.name ?? "Auto")") }
+        let setting = named ?? (canCompensate ? .exposureCompensation : other)
+        guard let values = camera.choices[setting], !values.isEmpty else { throw Refusal(errorDescription: "The camera sets the \(setting.title.lowercased()) itself now") }
+        guard let now = value(of: setting), let amount = now.amount else { throw Refusal(errorDescription: "\(setting.title) is on \(value(of: setting)?.name ?? "Auto")") }
         let wanted: Double = switch setting {
         case .aperture: amount * pow(2, -stops / 2)
         case .exposureCompensation: amount + stops
         default: amount * pow(2, stops)
         }
         guard let target = values.filter({ $0.amount != nil }).closest(to: SettingValue("", amount: wanted), in: setting), target != now else {
-            return .refused("\(setting.title) goes no further than \(now.name)")
+            throw Refusal(errorDescription: "\(setting.title) goes no further than \(now.name)")
         }
-        set(setting, to: target)
-        return .done("\(setting.title) \(target.name)")
+        return (setting, target)
     }
 
     private func dial(_ setting: CameraSetting, to text: String) -> SpokenResult {
