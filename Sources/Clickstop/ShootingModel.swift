@@ -99,11 +99,14 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var problem: String? {
         didSet {
             canSkipFocus = false
+            isAboutCopy = false
             if let problem { log.add(.problem, problem) }
         }
     }
     /// True after a photo failed because the camera could not focus.
     @Published private(set) var canSkipFocus = false
+    /// Whether the message is about a photo that is still on the card, so that it can offer another try.
+    @Published private(set) var isAboutCopy = false
     @Published private(set) var link: USBLink?
     /// Whether the camera on screen, or the last one there, came over Wi-Fi.
     @Published private(set) var isWireless = false
@@ -978,7 +981,9 @@ final class ShootingModel: ObservableObject {
         let object = photo.object
         let card = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
         problem = "\(object.fileName)\(camera.map { " of \($0)" } ?? "") was not copied. \(card) \(reason)"
-        if !object.isHeldForHost { notCopied.append(NotCopied(name: object.fileName, size: object.size, photo: photo)) }
+        guard !object.isHeldForHost else { return }
+        notCopied.append(NotCopied(name: object.fileName, size: object.size, photo: photo))
+        isAboutCopy = true
     }
 
     /// An import brought a file over.

@@ -161,6 +161,20 @@ import UniformTypeIdentifiers
         #expect(try JSONDecoder().decode(CullChoices.self, from: Data(#"{"showsTones":false,"showsDetails":false}"#.utf8)).showsTones)
     }
 
+    @Test func theSameButtonsAreForTheLiveViewAndForPhotos() {
+        let settings = ScreenSettings()
+        settings.choices = ScreenChoices()
+        for tool in [settings.histogramTool, settings.gridTool, settings.infoTool] {
+            let live = tool(false), photo = tool(true)
+            #expect(live.symbol == photo.symbol && live.name == photo.name && live.command == photo.command)
+            // Each view keeps its own choice.
+            photo.toggle()
+            #expect(tool(true).isOn != photo.isOn && tool(false).isOn == live.isOn)
+            live.toggle()
+            #expect(tool(false).isOn != live.isOn)
+        }
+    }
+
     @Test func keepsTheChoices() throws {
         var choices = CullChoices()
         #expect(choices.paint == nil)

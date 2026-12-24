@@ -174,7 +174,7 @@ struct ExposureDial: View {
     }
 
     private var label: some View {
-        // A narrow dial leaves out the key first, then part of the name.
+        // A narrow dial leaves out the key first, then the words of the note, then part of the name. The sign of a warning stays.
         Group {
             if isIdle {
                 ViewThatFits(in: .horizontal) {
@@ -185,8 +185,11 @@ struct ExposureDial: View {
                 ViewThatFits(in: .horizontal) {
                     label(setting.title, showsKey: true, showsNote: true)
                     label(setting.title, showsKey: note == nil, showsNote: true)
+                    label(setting.title, showsKey: true)
                     label(setting.title, showsKey: false)
                     label(setting.narrowTitle, showsKey: false)
+                    // The value says which dial it is, by its "f/" or "1/".
+                    if note?.isWarning == true { label(nil, showsKey: false) }
                 }
             }
         }
@@ -250,9 +253,9 @@ struct ExposureDial: View {
             .overlay(Capsule().strokeBorder(Theme.line, lineWidth: isOn ? 0 : 1))
     }
 
-    private func label(_ name: String, showsKey: Bool, showsNote: Bool = false) -> some View {
+    private func label(_ name: String?, showsKey: Bool, showsNote: Bool = false) -> some View {
         HStack(spacing: 7) {
-            Text(name).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft).lineLimit(1).allowsHitTesting(false)
+            if let name { Text(name).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft).lineLimit(1).allowsHitTesting(false) }
             if hasAuto {
                 // Only ever to Auto, as the trash button on the camera. Turning the dial is what locks a value.
                 Button { model.reset(setting) } label: {
@@ -266,10 +269,10 @@ struct ExposureDial: View {
                 // Nothing to switch off here, because the shooting mode decides.
                 sign(isOn: true).allowsHitTesting(false)
             }
-            if showsNote, let note {
+            if let note, showsNote || note.isWarning {
                 HStack(spacing: 3) {
                     if note.isWarning { Image(systemName: "exclamationmark.triangle.fill").imageScale(.small) }
-                    Text(note.text).fixedSize()
+                    if showsNote { Text(note.text).fixedSize() }
                 }
                 .font(Theme.text(12, .medium))
                 .foregroundStyle(note.isWarning ? Theme.alert : Theme.soft)

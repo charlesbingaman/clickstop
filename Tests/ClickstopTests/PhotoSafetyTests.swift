@@ -49,7 +49,9 @@ import Testing
         await camera.fail(CanonOperation.getPartialObject, with: Array(repeating: 0x2002, count: 3))
         model.takePhoto(autofocus: false)
         try await until { !model.notCopied.isEmpty }
-        #expect(model.canCopyAgain && files(ofSize: size) == 0)
+        #expect(model.canCopyAgain && model.isAboutCopy && files(ofSize: size) == 0)
+        model.report("Something else")
+        #expect(!model.isAboutCopy && model.canCopyAgain, "Another message offers no copy")
         model.copyAgain()
         #expect(model.notCopied.isEmpty && model.problem == nil)
         try await until { model.desk.items.count == 1 }
