@@ -124,7 +124,7 @@ struct ShootingView: View {
         // In steps, so that it does not draw everything anew for each point. Up to 1200 the title gets no wider, and then by half
         // as much as the window, because the modes stay in the middle.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1200) / 22, 0) * 2 } action: { titleRoom = $0 }
-        .onGeometryChange(for: Bool.self) { $0.size.width < 1240 } action: { isNarrow = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { isNarrow = $0 }
         .background(Theme.ground)
         .inked()
         .background(WindowFinder {

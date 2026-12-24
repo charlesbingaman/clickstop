@@ -14,6 +14,8 @@ enum Storage {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
         // Here because everything that is kept is read from this folder, so nothing can have been read before.
         if isPractice { try? FileManager.default.removeItem(at: folder) }
+        // Hundreds of test runs would fill the disk.
+        if isTest { atexit { try? FileManager.default.removeItem(at: Storage.demo) } }
         return folder
     }()
 
