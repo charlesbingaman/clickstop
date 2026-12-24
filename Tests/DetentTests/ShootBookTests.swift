@@ -67,7 +67,8 @@ import Testing
         pears.notes = PhotoNotes(creator: "A Name", copyright: "© {year} A Name", caption: "Pears")
         book.start(pears)
         book.start(Shoot(name: "Apples", root: Storage.photos))
-        var saved = try #require(try JSONSerialization.jsonObject(with: #require(Storage.defaults.data(forKey: "shoots"))) as? [String: Any])
+        let data = try #require(Storage.defaults.data(forKey: "shoots"))
+        var saved = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         saved["credit"] = nil
         Storage.defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: "shoots")
         #expect(ShootBook().credit == PhotoNotes(creator: "A Name") && ShootBook().current?.notes == PhotoNotes(creator: "A Name"))
