@@ -53,7 +53,7 @@ struct PhotoStrip: View {
                         .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
                 }
-                .markingZones(desk, settings)
+                .markingZones(desk, settings, above: nil)
             }
             .onChange(of: desk.current?.id) { _, id in if let id { scroller.scrollTo(id) } }
         }

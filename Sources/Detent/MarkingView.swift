@@ -102,12 +102,14 @@ struct CurrentPhotoFrame: PreferenceKey {
 extension View {
     /// Puts the marking buttons on the photo on show in this strip. They are one view that goes from photo to photo,
     /// because making them again for each would hold up the arrow keys.
-    /// - Parameter label: the height of the words below the photos.
-    func markingZones(_ desk: PhotoDesk, _ settings: ScreenSettings, above label: CGFloat = 0) -> some View {
+    /// - Parameter label: the height of the words below the photos in a row. Nil for a column, where the photos have no room to grow:
+    ///   each has its name below it, and they are as wide as the column.
+    func markingZones(_ desk: PhotoDesk, _ settings: ScreenSettings, above label: CGFloat?) -> some View {
         overlayPreferenceValue(CurrentPhotoFrame.self, alignment: .topLeading) { photo in
             GeometryReader { space in
                 if let photo {
-                    StripZones(desk: desk, settings: settings, photo: space[photo], room: CGSize(width: space.size.width, height: space.size.height - label))
+                    StripZones(desk: desk, settings: settings, photo: space[photo],
+                               room: label.map { CGSize(width: space.size.width, height: space.size.height - $0) })
                 }
             }
         }
@@ -128,11 +130,11 @@ private struct StripZones: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
     let photo: CGRect
-    let room: CGSize
+    let room: CGSize?
 
     var body: some View {
         if let index = desk.markSet, settings.choices.markSets.indices.contains(index), let item = desk.current {
-            let set = settings.choices.markSets[index].fitted(to: photo.width), place = MarkZones.place(on: photo, in: room, for: set.zones)
+            let set = settings.choices.markSets[index].fitted(to: photo.width), place = room.map { MarkZones.place(on: photo, in: $0, for: set.zones) } ?? photo
             MarkZones(desk: desk, marks: desk.marks, set: set, item: item)
                 .frame(width: place.width, height: place.height)
                 .contextMenu {
@@ -263,9 +265,9 @@ private struct ZoneTile<Zones: View>: View {
             ZStack {
                 Theme.panel
                 if let item {
-                    // Zones that need more width still lie on the photo, whose edges can be seen in the large one.
+                    // Zones that need more room still lie on the photo, whose edges can be seen in the large one.
                     PhotoThumb(item: item, loader: loader).opacity(isRejected ? 0.38 : 1).id(item.id)
-                        .frame(width: room.size.width, height: max(room.size.height, room.size.width / 1.5))
+                        .frame(width: max(room.size.width, room.size.height * 1.5), height: max(room.size.height, room.size.width / 1.5))
                 }
             }
             .frame(width: room.size.width, height: room.size.height)
@@ -436,22 +438,23 @@ struct MarkLabel: View {
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
             }
         }
-        .font(Theme.text(Self.smallText(look), .semibold))
+        // Only in a column made as narrow as it gets.
+        .font(Theme.text(width < 32 ? 9 : Self.smallText(look), .semibold))
         .lineLimit(1)
         .padding(.leading, width < 40 ? 2 : 6)
         .padding(.trailing, width < 40 ? 2 : detail.hasKey ? 4 : 6)
-        .frame(minWidth: min(height, width), maxWidth: width, minHeight: height, maxHeight: height)
+        .frame(minWidth: min(height, width), maxWidth: width, minHeight: min(height, 20), maxHeight: height)
         .fixedSize(horizontal: true, vertical: false)
     }
 }
 
 extension MarkButton {
-    /// "Pick, 5 stars, next photo. Hold for Reject." The zone itself has only the name or the icon and the key on it.
+    /// "Pick, 5 stars, next photo. Press and hold: reject." The zone itself has only the name or the icon and the key on it.
     var words: String {
         // Only the first letter, because of Lightroom.
         func list(_ actions: [MarkAction]) -> String { actions.map { $0.title.prefix(1).lowercased() + $0.title.dropFirst() }.joined(separator: ", ") }
         let tapped = list(actions)
-        return [actions.isEmpty ? nil : "\(tapped.prefix(1).uppercased())\(tapped.dropFirst()).", hold.isEmpty ? nil : "Hold for \(list(hold))."].compactMap { $0 }.joined(separator: " ")
+        return [actions.isEmpty ? nil : "\(tapped.prefix(1).uppercased())\(tapped.dropFirst()).", hold.isEmpty ? nil : "Press and hold: \(list(hold))."].compactMap { $0 }.joined(separator: " ")
     }
 }
 

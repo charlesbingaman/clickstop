@@ -163,7 +163,7 @@ final class PhotoDesk: ObservableObject {
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
             let all = items.map { marks[$0.id] }
-            let new = (marked: all.count { $0.flag != nil || $0.stars > 0 }, picked: all.count { $0.flag == .pick })
+            let new = (marked: all.count { !$0.isEmpty }, picked: all.count { $0.flag == .pick })
             if new != tally { tally = new }
         }
     }
