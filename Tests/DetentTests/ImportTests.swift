@@ -28,6 +28,8 @@ import Testing
         try await session.open()
         let importer = ImportModel(shoots: ShootBook(), lightroom: LightroomLink())
         importer.options = Shoot(name: "", root: root)
+        // Another test, which runs at the same time, tries second copies.
+        importer.secondRoot = nil
         importer.connect(session, camera: "Canon EOS R5", isDemo: true)
         try await until { importer.phase == .ready }
         return (importer, session)
