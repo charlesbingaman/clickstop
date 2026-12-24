@@ -196,7 +196,8 @@ final class ShootingModel: ObservableObject {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--demo") {
             startDemo()
-        } else {
+        } else if !Storage.isTryout {
+            // A second copy that is only being tried out would take the camera from the one in use.
             finder.start()
             importer.watchCards()
         }

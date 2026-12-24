@@ -3,7 +3,7 @@ import Library
 import Shoots
 import SwiftUI
 
-/// The photo being judged, as large as it gets, or several side by side. The marking buttons lie on top.
+/// The photo being judged, as large as it gets, or several side by side. The marking buttons are on the filmstrip, so that nothing is in the way here.
 struct PhotoStage: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var marks: MarkBook
@@ -19,7 +19,6 @@ struct PhotoStage: View {
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
 
     private var cull: CullChoices { settings.choices.cull }
-    private var set: MarkSet? { desk.markSet.flatMap { settings.choices.markSets.indices.contains($0) ? settings.choices.markSets[$0] : nil } }
 
     var body: some View {
         ZStack {
@@ -34,10 +33,6 @@ struct PhotoStage: View {
                     .accessibilityLabel(spoken(item))
                 if desk.picture == nil { ProgressView() }
             }
-        }
-        .overlay {
-            // Labels stand in one row, below what is in the corner and below the photo's name.
-            if let set { MarkZones(desk: desk, marks: marks, set: set, topInset: (cornerRoom, max(cornerRoom, 44))) }
         }
         .overlay(alignment: .top) {
             // Side by side, each photo has its own words.
@@ -61,11 +56,11 @@ struct PhotoStage: View {
                 if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
                 if desk.isDrawing {
                     DrawBar(desk: desk, marks: marks)
-                } else if place == .culling, set == nil, cull.showsBar {
+                } else if place == .culling, cull.showsBar {
                     CullBar(desk: desk, zoom: desk.zoom, marks: marks)
                 }
             }
-            .padding(.bottom, set.map { $0.zones.contains { $0.side == .middle && !$0.isTop } } == true ? 84 : 16)
+            .padding(.bottom, 16)
             .animation(.easeOut(duration: 0.15), value: desk.said)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
@@ -102,7 +97,7 @@ extension PhotoCheck.Remark {
     }
 }
 
-/// "Winter_0012, 3 of 120, 1/200 s, f/2.8, ISO 400", and what the Mac noticed. It is read, not pressed.
+/// "Winter_0012, 3 of 120, RAW + JPEG, 1/200 s, f/2.8, ISO 400", and what the Mac noticed. It is read, not pressed.
 private struct PhotoCaption: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var zoom: ZoomState
@@ -141,6 +136,7 @@ private struct PhotoCaption: View {
                 MarkBadge(marks: marks[item.id], hasGround: false)
                 Text(item.name).truncationMode(.middle).fontWeight(.semibold)
                 if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(quiet) }
+                if hasExposure, !item.record.files.isEmpty { Text(item.record.kind).foregroundStyle(quiet) }
                 if hasExposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(quiet) }
                 if let note { Text(note).foregroundStyle(quiet) }
                 if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(quiet) }
@@ -212,7 +208,7 @@ private struct ComparedPhoto: View {
 
     var body: some View {
         let isCurrent = desk.current?.id == item.id
-        PhotoCanvas(picture: picture ?? desk.loader.best(item.id), full: full ?? desk.loader.ready(item.id, .full), size: item.record.pictureSize,
+        PhotoCanvas(picture: picture ?? desk.loader.best(item), full: full ?? desk.loader.ready(item, .full), size: item.record.pictureSize,
                     zoom: desk.zoom, focusAreas: showsFocus ? item.record.facts?.focusAreas ?? [] : [], sketch: showsDrawings ? marks.sketch(on: item.id) : Sketch(),
                     // The first click chooses the photo, the next one zooms.
                     onClick: isCurrent ? nil : { desk.show(item.id) })
@@ -221,9 +217,12 @@ private struct ComparedPhoto: View {
             .overlay(alignment: .topLeading) {
                 HStack(spacing: 8) {
                     MarkBadge(marks: marks[item.id], hasGround: false)
-                    Text(([item.name] + desk.remarks(on: item.id).map(\.rawValue)).joined(separator: ", ")).lineLimit(1)
+                    // The number at the end of a name tells photos apart, so it is never what is cut.
+                    Text(item.name).truncationMode(.head).layoutPriority(1)
+                    let remarks = desk.remarks(on: item.id).map(\.rawValue).joined(separator: ", ")
+                    if !remarks.isEmpty { Text(remarks) }
                 }
-                .font(Theme.text(12))
+                .font(Theme.text(12)).lineLimit(1)
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(.regularMaterial, in: Capsule())
                 .padding(10)
@@ -233,8 +232,7 @@ private struct ComparedPhoto: View {
             .overlay { if isCurrent { Rectangle().strokeBorder(.tint, lineWidth: 3).allowsHitTesting(false) } }
             .accessibilityLabel(item.name)
             .accessibilityAddTraits(isCurrent ? [.isImage, .isSelected] : .isImage)
-            .task(id: item.id) {
-                (picture, full) = (nil, nil)
+            .task(id: item.record.shown) {
                 picture = await desk.loader.load(item, .screen)
                 full = await desk.loader.load(item, .full)
             }
@@ -243,7 +241,7 @@ private struct ComparedPhoto: View {
 
 // MARK: Marking bar
 
-/// The marks everyone needs, within reach of a finger. The marking buttons take its place when they are on.
+/// The marks everyone needs, within reach of a finger.
 private struct CullBar: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var zoom: ZoomState

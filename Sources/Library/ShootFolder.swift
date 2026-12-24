@@ -69,6 +69,7 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
     }
 
     /// Every photo in the shoot, in the order they were written. Reads no photo yet.
+    /// A photo that was saved a second time as "IMG_0001-2" is listed once. Its files all stay where they are.
     public func photos() -> [PhotoRecord] {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
         let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
@@ -86,6 +87,32 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
                 groups[id] = PhotoRecord(id: id, files: [file], size: size, modified: date)
             }
         }
-        return groups.values.sorted { ($0.modified, $0.id.path) < ($1.modified, $1.id.path) }
+        return groups.values.filter { !Self.isRepeat($0, of: groups) }.sorted { ($0.modified, $0.id.path) < ($1.modified, $1.id.path) }
+    }
+
+    /// Whether every file of a photo is also there under the name without "-2", byte for byte.
+    private static func isRepeat(_ photo: PhotoRecord, of all: [URL: PhotoRecord]) -> Bool {
+        guard let dash = photo.name.lastIndex(of: "-"), let number = Int(photo.name[photo.name.index(after: dash)...]), number > 1,
+              let first = all[photo.id.deletingLastPathComponent().appendingPathComponent(String(photo.name[..<dash]))] else { return false }
+        return photo.files.allSatisfy { file in
+            first.files.contains { $0.pathExtension == file.pathExtension && isSame($0, file) }
+        }
+    }
+
+    /// Files of different photos are almost never of the same size, so hardly any are read. The start of a photo
+    /// has its time and its small picture, so with the end it tells enough, and a large file is not read whole.
+    private static func isSame(_ a: URL, _ b: URL) -> Bool {
+        func size(_ file: URL) -> Int? { (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }
+        guard let bytes = size(a), bytes == size(b) else { return false }
+        func ends(_ file: URL) -> [Data]? {
+            guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+            defer { try? handle.close() }
+            let part = 65_536
+            guard let start = try? handle.read(upToCount: part), (try? handle.seek(toOffset: UInt64(max(bytes - part, 0)))) != nil,
+                  let end = try? handle.read(upToCount: part) else { return nil }
+            return [start, end]
+        }
+        guard let first = ends(a) else { return false }
+        return first == ends(b)
     }
 }

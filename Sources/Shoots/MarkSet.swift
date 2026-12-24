@@ -17,6 +17,9 @@ public enum ZoneLayout: String, Codable, CaseIterable, Sendable {
     public var splitsAcross: Bool { self != .strip }
     public var splitsDown: Bool { self != .halves }
 
+    /// Where zones of the same size meet. At the bottom of a photo, a quarter of its height is enough.
+    public var evenSplit: (x: Double, y: Double) { (self == .sixths ? 1.0 / 3 : 0.5, self == .strip ? 0.75 : 0.5) }
+
     public enum Side: Sendable { case left, middle, right }
 
     /// A zone in parts of the picture, from 0 to 1, and where its label sits: at the outer edge, away from faces.
@@ -51,7 +54,7 @@ public enum ZoneLayout: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// How the buttons over the photo look.
+/// How the buttons on the photo look.
 public struct MarkLook: Codable, Equatable, Sendable {
     public enum Showing: String, Codable, CaseIterable, Sendable {
         case always = "Always", pointing = "When Pointing at It", held = "While the Key Is Held"
@@ -87,7 +90,7 @@ public struct MarkLook: Codable, Equatable, Sendable {
     }
 }
 
-/// A button beside the filmstrip, and the buttons it puts over the photo.
+/// A button beside the filmstrip, and the buttons it puts on the photo that is chosen there.
 public struct MarkSet: Equatable, Sendable {
     public var name: String
     /// The name of an SF Symbol.
@@ -181,7 +184,7 @@ public struct MarkSet: Equatable, Sendable {
         MarkButton(.keepOnly, .nextGroup, label: "Keep This One", tint: .green, key: "1"), MarkButton(.flag(.pick), .next, tint: .green, key: "2"),
         MarkButton(.previousGroup, key: "3"), MarkButton(.nextGroup, key: "4"),
     ])
-    private static let stars = MarkSet(name: "Stars", symbol: "star.leadinghalf.filled", key: "R", layout: .sixths, buttons:
+    private static let stars = MarkSet(name: "Stars", symbol: "star.leadinghalf.filled", key: "R", layout: .sixths, splitX: 1.0 / 3, buttons:
         (1...5).map { MarkButton(.stars($0), .next, key: "\($0)") } + [MarkButton(.flag(.reject), .next, tint: .red, key: "6")])
 }
 

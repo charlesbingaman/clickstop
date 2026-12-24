@@ -58,7 +58,8 @@ final class PhotoCopier: ObservableObject {
     nonisolated private static func copy(_ record: PhotoRecord, _ marks: PhotoMarks, _ sketch: Sketch, _ subfolder: String, _ copies: PhotoCopies,
                                          _ result: PhotoCopies.Result) async -> PhotoCopies.Result {
         var result = result
-        let drawn: (() throws -> Data)? = sketch.isEmpty ? nil : { try SketchPicture.jpeg(of: record.quickest, with: sketch) }
+        var drawn: (() throws -> Data)?
+        if !sketch.isEmpty, let file = record.finished { drawn = { try SketchPicture.jpeg(of: file, with: sketch) } }
         copies.copy(record, marks: marks, subfolder: subfolder, drawn: drawn, into: &result)
         return result
     }

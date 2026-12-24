@@ -40,7 +40,38 @@ import Testing
             #expect(photos.map(\.name) == ["a_0001", "a_0002", "a_0003"])
             #expect(photos.map(\.kind) == ["RAW + JPEG", "RAW + JPEG", "RAW"])
             #expect(photos.map { shoot.set(of: $0.id) } == ["", "Pears", "Pears"])
-            #expect(photos[0].quickest.pathExtension == "JPG" && photos[0].size == 2)
+            #expect(photos[0].shown?.pathExtension == "CR3" && photos[0].finished?.pathExtension == "JPG" && photos[0].size == 2)
+            #expect(photos[2].shown?.pathExtension == "CR2" && photos[2].finished?.pathExtension == "CR2")
+        }
+    }
+
+    @Test func showsTheRawOfAPair() {
+        func shown(_ files: String...) -> String? {
+            PhotoRecord(id: URL(fileURLWithPath: "/a"), files: files.map { URL(fileURLWithPath: "/\($0)") }, size: 1, modified: Date()).shown?.lastPathComponent
+        }
+        #expect(shown("a.JPG", "a.CR3") == "a.CR3" && shown("a.CR2", "a.JPG") == "a.CR2")
+        #expect(shown("a.JPG") == "a.JPG" && shown("a.HIF") == "a.HIF" && shown() == nil)
+        // It would have to be developed first.
+        #expect(shown("a.NEF", "a.JPG") == "a.JPG" && shown("a.NEF") == "a.NEF")
+    }
+
+    /// As on 2026-12-24, when the camera announced every file twice.
+    @Test func listsAPhotoSavedTwiceOnce() throws {
+        try withFolder { root in
+            let raw = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0 / 7) })
+            var other = raw
+            other[10] ^= 1
+            for (name, data) in [("a_1.CR3", raw), ("a_1.JPG", Data([1, 2])), ("a_1-2.CR3", raw), ("a_1-2.JPG", Data([1, 2])),
+                                 // Another photo that only has the name and the size in common, and one whose JPEG differs.
+                                 ("b_1.CR3", raw), ("b_1-2.CR3", other), ("c_1.CR3", raw), ("c_1.JPG", Data([1])), ("c_1-2.CR3", raw), ("c_1-2.JPG", Data([2])),
+                                 // Names that only look like it.
+                                 ("d-2.JPG", Data([1])), ("e.JPG", Data([1])), ("e-1.JPG", Data([1])), ("e-x.JPG", Data([1]))] as [(String, Data)] {
+                try write("2026.12.24/" + name, in: root, data)
+            }
+            let photos = try #require(ShootFolder.list(in: root).first).photos()
+            #expect(photos.map(\.name).sorted() == ["a_1", "b_1", "b_1-2", "c_1", "c_1-2", "d-2", "e", "e-1", "e-x"])
+            #expect(photos.first { $0.name == "a_1" }?.files.count == 2)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path + "/2026.12.24").count == 14, "Nothing is ever deleted")
         }
     }
 

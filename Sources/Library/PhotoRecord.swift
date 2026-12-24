@@ -25,8 +25,12 @@ public struct PhotoRecord: Identifiable, Equatable, Sendable {
     public var hasRaw: Bool { files.contains(where: PhotoKinds.isRaw) }
     public var hasPicture: Bool { files.contains { !PhotoKinds.isRaw($0) } }
 
-    /// The JPEG of a pair opens faster than the RAW.
-    public var quickest: URL { files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? files[0] }
+    /// The file that stands for the photo on screen: of a pair the RAW. A Canon RAW has the whole picture inside as a JPEG,
+    /// while the JPEG beside it is smaller if the camera is set that way. RAWs of other makers would first have to be developed.
+    /// Nil for a photo that is not a file yet.
+    public var shown: URL? { files.first(where: PhotoKinds.hasWholePicture) ?? finished }
+    /// The JPEG of a pair, which other apps can read too. The RAW if there is no JPEG.
+    public var finished: URL? { files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? files.first }
 
     /// "RAW + JPEG"
     public var kind: String {
@@ -45,6 +49,7 @@ public enum PhotoKinds {
     static let raw: Set<String> = ["cr3", "cr2", "crw", "nef", "arw", "raf", "dng", "orf", "rw2", "pef"]
     static let finished: Set<String> = ["jpg", "jpeg", "hif", "heic", "heif", "tif", "tiff", "png"]
 
+    static func hasWholePicture(_ file: URL) -> Bool { ["cr3", "cr2"].contains(file.pathExtension.lowercased()) }
     public static func isRaw(_ file: URL) -> Bool { raw.contains(file.pathExtension.lowercased()) }
     public static func isPhoto(_ file: URL) -> Bool { isRaw(file) || finished.contains(file.pathExtension.lowercased()) }
 }
