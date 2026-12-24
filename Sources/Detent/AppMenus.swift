@@ -122,10 +122,8 @@ struct AppMenus: Commands {
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
-        Button("Turn Live View Left", systemImage: "rotate.left") { settings.choices.turn = settings.choices.turn.turned(by: -90) }
-            .keyboardShortcut("l").disabled(library.isOpen || importer.isOpen)
-        Button("Turn Live View Right", systemImage: "rotate.right") { settings.choices.turn = settings.choices.turn.turned(by: 90) }
-            .keyboardShortcut("r").disabled(library.isOpen || importer.isOpen)
+        Button(turnsPhoto ? "Turn Photo Left" : "Turn Live View Left", systemImage: "rotate.left") { turn(by: -90) }.keyboardShortcut("l").disabled(!canTurn)
+        Button(turnsPhoto ? "Turn Photo Right" : "Turn Live View Right", systemImage: "rotate.right") { turn(by: 90) }.keyboardShortcut("r").disabled(!canTurn)
         Picker("Overlay Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
         }
@@ -157,6 +155,15 @@ struct AppMenus: Commands {
             .keyboardShortcut("i", modifiers: [.command, .option])
         }
         Divider()
+    }
+
+    /// What is on screen is what turns.
+    private var turnsPhoto: Bool { library.isOpen || desk.current != nil }
+    private var canTurn: Bool { !importer.isOpen && (!library.isOpen || shown.current != nil || !choice.photos.isEmpty) }
+
+    private func turn(by degrees: Int) {
+        if library.isOpen, !library.isCulling { return library.turn(by: degrees) }
+        if turnsPhoto { shown.turn(by: degrees) } else { settings.choices.turn = settings.choices.turn.turned(by: degrees) }
     }
 
     // MARK: Camera
@@ -271,6 +278,9 @@ struct AppMenus: Commands {
             if isGrid { library.run(.lightroom) } else { shown.run(.lightroom) }
         }
         .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
+        OpenWithMenu(records: isGrid ? library.selectedItems.map(\.record) : [shown.current?.record].compactMap { $0 })
+        Divider()
+        Menu("Assistants for Photos") { PhotoAssistants(settings: settings, desk: importer.cull.isOpen ? importer.cull.desk : shown) }
         Menu("Culling Options") { CullOptions(settings: settings) }
     }
 }
@@ -332,6 +342,7 @@ struct ShortcutList: View {
                 row("Zoom in, and back", "Z")
                 row("Draw on the photo", "D")
                 row("Show or hide drawings", "Shift", "D")
+                assistantRows
                 ForEach(settings.choices.markSets, id: \.key) { set in
                     row("Mark with \(set.name)", set.key)
                     row("Its zones", set.buttons.map(\.key))
@@ -356,6 +367,7 @@ struct ShortcutList: View {
                 row("Close-ups of faces", "F")
                 row("Draw on the photo", "D")
                 row("Show or hide drawings", "Shift", "D")
+                assistantRows
                 row("Undo", "⌘Z")
                 row("Back to all photos", "Esc")
             }
@@ -389,6 +401,17 @@ struct ShortcutList: View {
         }
         .formStyle(.grouped)
         .frame(width: 440, height: 640)
+    }
+
+    /// The same beside the live view and in the library.
+    @ViewBuilder private var assistantRows: some View {
+        row("Histogram, and the color under the pointer", "H")
+        row("Blown highlights in red", "E")
+        row("Blocked shadows in blue", "J")
+        row("Focus points", "Y")
+        row("Overlays on the photo", "Shift", "G")
+        row("What the camera wrote", "I")
+        row("Turn the photo left or right", "⌘L", "⌘R")
     }
 
     private func row(_ name: String, _ keys: String...) -> some View { row(name, keys) }

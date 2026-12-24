@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Library
+import LiveTools
 import Shoots
 import SwiftUI
 
@@ -521,12 +522,14 @@ private struct GridCell: View {
         var marks = PhotoMarks()
         var isSelected = false
         var isDrawnOn = false
+        var turn = LiveTurn.none
     }
 
     @ViewState private var look = Look()
 
     private func update() {
-        let new = Look(marks: marks[item.id], isSelected: library.selection.contains(item.id), isDrawnOn: !marks.sketch(on: item.id).isEmpty)
+        let new = Look(marks: marks[item.id], isSelected: library.selection.contains(item.id), isDrawnOn: !marks.sketch(on: item.id).isEmpty,
+                       turn: marks.turn(of: item.id))
         if new != look { look = new }
     }
 
@@ -537,7 +540,7 @@ private struct GridCell: View {
             Color.clear
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay {
-                    PhotoThumb(item: item, loader: library.loader)
+                    PhotoThumb(item: item, loader: library.loader, turn: look.turn)
                         .overlay(alignment: .topTrailing) {
                             if groupCount > 1 {
                                 Label("\(groupCount)", systemImage: "square.stack.3d.down.right").font(.system(size: 11, weight: .semibold)).monospacedDigit()
@@ -629,7 +632,11 @@ private struct PhotoItems: View {
         }
         Button("Clear Marks", systemImage: "eraser") { run(.clear) }
         Divider()
+        Button("Turn Left", systemImage: "rotate.left") { turn(by: -90) }
+        Button("Turn Right", systemImage: "rotate.right") { turn(by: 90) }
+        Divider()
         Button("Send to Lightroom Classic", systemImage: "photo.stack") { run(.lightroom) }
+        OpenWithMenu(records: (library.selection.contains(item.id) ? library.selectedItems : [item]).map(\.record))
         Button("Copy to Folder…", systemImage: "folder.badge.plus") {
             choose()
             library.copyPhotos()
@@ -642,6 +649,11 @@ private struct PhotoItems: View {
         library.run(action)
     }
 
+    private func turn(by degrees: Int) {
+        choose()
+        library.turn(by: degrees)
+    }
+
     private func choose() { if !library.selection.contains(item.id) { library.click(item.id, []) } }
 }
 
@@ -651,6 +663,8 @@ private struct PhotoInfo: View {
     @ObservedObject var library: LibraryModel
     @ObservedObject var choice: LibraryChoice
     @ObservedObject var marks: MarkBook
+
+    @ViewState private var notes: CameraNotes?
 
     var body: some View {
         let chosen = library.selectedItems
@@ -684,39 +698,30 @@ private struct PhotoInfo: View {
     }
 
     private func single(_ item: CullItem) -> some View {
-        let record = item.record, facts = record.facts
+        let record = item.record
         return Form {
             Section {
-                PhotoThumb(item: item, loader: library.loader).id(item.id).frame(maxWidth: .infinity).frame(height: 160)
+                PhotoThumb(item: item, loader: library.loader, turn: marks.turn(of: item.id)).id(item.id).frame(maxWidth: .infinity).frame(height: 160)
                 LabeledContent("Name", value: record.name)
-                if let day = record.facts?.taken {
-                    // The camera's clock is read as UTC.
-                    LabeledContent("Taken", value: day.formatted(Self.time))
-                }
+                if let day = record.facts?.taken { LabeledContent("Taken", value: day.formatted(PhotoRecord.time)) }
                 LabeledContent("Files", value: "\(record.kind), \(record.size.formatted(.byteCount(style: .file)))")
                 if let size = record.pictureSize { LabeledContent("Dimensions", value: "\(Int(size.width)) × \(Int(size.height))") }
             }
-            if let facts, facts.camera != nil || !facts.exposure.isEmpty {
-                Section("Camera") {
-                    if let camera = facts.camera { LabeledContent("Camera", value: camera) }
-                    if let lens = facts.lens { LabeledContent("Lens", value: lens) }
-                    if !facts.exposure.isEmpty { LabeledContent("Exposure", value: facts.exposure.joined(separator: ", ")) }
-                }
-            }
             MarkPickers(marks: marks[item.id], change: library.mark)
+            ForEach(notes?.groups ?? []) { group in
+                Section(group.name) { ForEach(group.lines) { LabeledContent($0.name, value: $0.value).textSelection(.enabled) } }
+            }
             Section("Where") {
                 Text(record.files.map(\.lastPathComponent).joined(separator: "\n")).textSelection(.enabled)
                 Button("Show in Finder") { library.run(.finder) }
             }
         }
         .formStyle(.grouped)
+        .task(id: record.files) {
+            let new = await CameraNotes.read(item)
+            if !Task.isCancelled { notes = new }
+        }
     }
-
-    private static let time: Date.FormatStyle = {
-        var style = Date.FormatStyle(date: .abbreviated, time: .standard)
-        style.timeZone = TimeZone(identifier: "UTC")!
-        return style
-    }()
 }
 
 /// Flag, rating and color as menus, for the inspector and the menu bar.

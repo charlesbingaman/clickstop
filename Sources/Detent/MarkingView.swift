@@ -1,4 +1,5 @@
 import AppKit
+import LiveTools
 import Shoots
 import SwiftUI
 
@@ -163,7 +164,7 @@ struct MarkZones: View {
     static let gap: CGFloat = 4
 
     var body: some View {
-        ZoneTile(item: item, loader: desk.loader, isRejected: marks[item.id].flag == .reject) { size in
+        ZoneTile(item: item, loader: desk.loader, isRejected: marks[item.id].flag == .reject, turn: marks.turn(of: item.id)) { size in
             let frames = set.zones.map { Self.frame(of: $0, in: size, gap: Self.gap) }
             let detail = MarkLabel.Detail.most(for: set, marks[item.id], in: frames.map(\.width))
             ForEach(Array(set.zones.enumerated()), id: \.offset) { index, zone in
@@ -258,6 +259,7 @@ private struct ZoneTile<Zones: View>: View {
     let item: CullItem?
     let loader: PhotoLoader
     var isRejected = false
+    var turn = LiveTurn.none
     @ViewBuilder let zones: (CGSize) -> Zones
 
     var body: some View {
@@ -266,7 +268,7 @@ private struct ZoneTile<Zones: View>: View {
                 Theme.panel
                 if let item {
                     // Zones that need more room still lie on the photo, whose edges can be seen in the large one.
-                    PhotoThumb(item: item, loader: loader).opacity(isRejected ? 0.38 : 1).id(item.id)
+                    PhotoThumb(item: item, loader: loader, turn: turn).opacity(isRejected ? 0.38 : 1).id(item.id)
                         .frame(width: max(room.size.width, room.size.height * 1.5), height: max(room.size.height, room.size.width / 1.5))
                 }
             }

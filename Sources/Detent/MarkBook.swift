@@ -1,12 +1,19 @@
 import Combine
 import Foundation
+import LiveTools
 import Shoots
 
-/// The marks and drawings of every photo, kept between launches, with any number of steps to undo.
+extension LiveTurn: KeptForPhotos {
+    public init() { self = .none }
+    public var isEmpty: Bool { self == .none }
+}
+
+/// The marks and drawings of every photo, and how it is turned on screen, kept between launches, with any number of steps to undo.
 @MainActor
 final class MarkBook: ObservableObject {
     private var store: MarkStore
     private var sketches: PhotoStore<Sketch>
+    private var turns: PhotoStore<LiveTurn>
     /// The window's own, so that Undo and Redo in the Edit menu name the last mark.
     weak var undo: UndoManager?
     /// The photos whose marks are new, for views that show only one of them.
@@ -22,6 +29,7 @@ final class MarkBook: ObservableObject {
     init(file: URL = Storage.folder.appendingPathComponent("marks.json")) {
         store = MarkStore(file: file)
         sketches = PhotoStore(file: file.deletingLastPathComponent().appendingPathComponent("drawings.json"))
+        turns = PhotoStore(file: file.deletingLastPathComponent().appendingPathComponent("turns.json"))
     }
 
     subscript(photo: URL) -> PhotoMarks { store[photo.path] }
@@ -80,6 +88,33 @@ final class MarkBook: ObservableObject {
         return true
     }
 
+    // MARK: Turning
+
+    /// How far a photo is turned on screen. Its file is as it was.
+    func turn(of photo: URL) -> LiveTurn { turns[photo.path] }
+
+    /// One step to undo, however many photos it turns. False if it could not be kept.
+    @discardableResult
+    func turn(_ photos: [URL], by degrees: Int) -> Bool {
+        let new = Dictionary(photos.map { ($0, turn(of: $0).turned(by: degrees)) }) { first, _ in first }
+        return turn(new, name: "Turn \(degrees < 0 ? "Left" : "Right")")
+    }
+
+    private func turn(_ new: [URL: LiveTurn], name: String) -> Bool {
+        guard !new.isEmpty else { return false }
+        let old = Dictionary(uniqueKeysWithValues: new.keys.map { ($0, turn(of: $0)) })
+        do {
+            objectWillChange.send()
+            try turns.set(Dictionary(uniqueKeysWithValues: new.map { ($0.key.path, $0.value) }))
+        } catch {
+            onProblem(error)
+            return false
+        }
+        remember(name, Array(new.keys)) { $0.turn(old, name: name) }
+        changed.send(Array(new.keys))
+        return true
+    }
+
     /// For marks that were given before the photo was copied. There is nothing to undo.
     func set(_ marks: PhotoMarks, for photo: URL) {
         objectWillChange.send()
@@ -91,5 +126,6 @@ final class MarkBook: ObservableObject {
     func tidy() {
         try? store.tidy()
         try? sketches.tidy()
+        try? turns.tidy()
     }
 }
