@@ -408,7 +408,7 @@ final class ShootingModel: ObservableObject {
     private func copy(_ object: CameraObject, to place: Place, from side: SideCamera) async throws {
         for attempt in 1... {
             do {
-                let url = try await PhotoStore.save(object, from: side.session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0) }
+                let url = try await PhotoStore.save(object, from: side.session, in: place.folder) { [shoots, name = side.name] in await shoots.fileName(for: place, at: $0, camera: name) }
                 describe(url, in: place.shoot)
                 try? await side.session.confirmStored(object)
                 await finish(object, savedAs: url, in: place, from: side.name)
@@ -701,7 +701,7 @@ final class ShootingModel: ObservableObject {
                 if waiting.isFromLostConnection, try await !session.stillHas(object) {
                     return giveUp(waiting, because: "The camera did not recognize it after reconnecting.")
                 }
-                let url = try await PhotoStore.save(object, from: session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0) }
+                let url = try await PhotoStore.save(object, from: session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0, camera: waiting.camera) }
                 describe(url, in: place.shoot)
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)

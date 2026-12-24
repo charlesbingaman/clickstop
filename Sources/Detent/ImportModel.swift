@@ -446,14 +446,20 @@ final class ImportModel: ObservableObject {
     }
 
     /// RAW files that were left on the camera's card while shooting, with their sizes, until they are imported.
-    @Published private(set) var leftOnCard: [String: Int] = [:]
-    func staysOnCard(_ raw: CameraObject) { leftOnCard[raw.fileName] = raw.size }
+    /// Two cameras can have files of the same name, so this is a list.
+    @Published private(set) var leftOnCard: [LeftRaw] = []
+    struct LeftRaw: Equatable { let name: String, size: Int }
+    func staysOnCard(_ raw: CameraObject) { leftOnCard.append(LeftRaw(name: raw.fileName, size: raw.size)) }
+    private func isOnMacNow(_ name: String, _ size: Int) {
+        if let index = leftOnCard.firstIndex(of: LeftRaw(name: name, size: size)) { leftOnCard.remove(at: index) }
+    }
 
     /// Those among them that are not in the list of the card, where they would be counted as well.
     var unlistedRaws: Int {
-        guard !leftOnCard.isEmpty else { return 0 }
-        let listed = Set(files.filter { leftOnCard[$0.name] == $0.size }.map(\.name))
-        return leftOnCard.count - listed.count
+        var left = leftOnCard
+        guard !left.isEmpty else { return 0 }
+        for file in files { if let index = left.firstIndex(of: LeftRaw(name: file.name, size: file.size)) { left.remove(at: index) } }
+        return left.count
     }
 
     /// How many photos of a shoot have a JPEG on the Mac and their RAW only on the card.
@@ -465,7 +471,7 @@ final class ImportModel: ObservableObject {
     func remember(_ object: CameraObject, copy: URL) {
         // At worst the photo is offered once more, so this is no reason to alarm anyone.
         try? log.add(name: object.fileName, size: object.size, taken: nil, copy: copy)
-        if leftOnCard[object.fileName] == object.size { leftOnCard[object.fileName] = nil }
+        isOnMacNow(object.fileName, object.size)
         // It may be in the list already, if it was taken while the cable was out.
         if phase == .ready, files.contains(where: { $0.name == object.fileName && $0.size == object.size }) {
             findCopied()
@@ -941,6 +947,7 @@ final class ImportModel: ObservableObject {
         }
         var stems: Set<UInt32> = []
         var touched: [URL: Shoot] = [:]
+        var swept: Set<URL> = []
         /// Photos that were chosen and are still only on the card.
         var undone = Set(jobs.map(\.file.id))
         var next = 0, isEnding = false, isCutOff = false
@@ -960,6 +967,7 @@ final class ImportModel: ObservableObject {
                 let old = promised[source.id]?[job.file.id].flatMap { $0.shoot == job.shoot ? $0 : nil }
                 let place = old ?? destination(of: job.file, in: partners[job.file.id], for: job.shoot, isAgain: again.contains(job.file.id))
                 promised[source.id, default: [:]][job.file.id] = place
+                if swept.insert(place.folder).inserted { PhotoStore.clearLeftovers(in: place.folder) }
                 group.addTask {
                     await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, shoot: job.shoot, turns: turns, count: count) { copy in
                         await book.fileName(for: place, at: copy, taken: job.file.taken, camera: source.kind == .camera ? source.name : nil)
@@ -1045,7 +1053,7 @@ final class ImportModel: ObservableObject {
         } catch {
             result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
         }
-        if leftOnCard[job.file.name] == job.file.size { leftOnCard[job.file.name] = nil }
+        isOnMacNow(job.file.name, job.file.size)
         if !job.file.isMovie { onSaved(url, job.shoot) }
         defer { if let shot, !job.file.isMovie { mark(url, as: shot, hasStars: stars > 0, isInLightroom: job.shoot.sendsToLightroom) } }
         // Lightroom does not read the other kinds of movies.
