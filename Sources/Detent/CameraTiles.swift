@@ -137,10 +137,9 @@ struct CameraTiles: View {
                         .font(Theme.text(13, .medium)).foregroundStyle(Theme.ink).minimumScaleFactor(0.75)
                 }
                 .lineLimit(1)
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: Self.height)
+            .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
             .background(open == setting ? Theme.raised : Theme.panel, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
