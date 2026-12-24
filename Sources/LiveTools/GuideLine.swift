@@ -31,7 +31,8 @@ public struct GuideLine: Codable, Equatable, Identifiable, Sendable {
     public func angle(in size: CGSize) -> Double {
         let degrees = atan2(-(end.y - start.y) * size.height, (end.x - start.x) * size.width) * 180 / .pi
         // The small margin keeps a vertical line from flickering between 90 and -90.
-        return degrees > 90.0001 ? degrees - 180 : degrees <= -89.9999 ? degrees + 180 : degrees
+        // Adding zero turns a level line's -0 into 0.
+        return (degrees > 90.0001 ? degrees - 180 : degrees <= -89.9999 ? degrees + 180 : degrees) + 0
     }
 
     /// Where the line meets the edges of the picture.

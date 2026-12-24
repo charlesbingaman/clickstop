@@ -204,7 +204,7 @@ struct ShootingView: View {
     }
 
     private func turnsLine(at place: CGPoint) -> Bool {
-        settings.isEditingLines && settings.selected != nil && !shoots.isChoosing && viewerFrame.contains(place)
+        settings.isEditingLines && !model.isZoomed && settings.selected != nil && !shoots.isChoosing && viewerFrame.contains(place)
     }
 
     /// Keys that work on the chosen line while lines are being edited.
@@ -227,7 +227,7 @@ struct ShootingView: View {
 
     private func press(_ event: NSEvent) -> Bool {
         guard !shoots.isChoosing else { return false }
-        if settings.isEditingLines, pressForLines(event) { return true }
+        if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
         // Counted from the key's place, because some keyboards need Shift for a digit.
         let number = Self.numberKeys.firstIndex(of: event.keyCode)
         if let set = model.markSet {

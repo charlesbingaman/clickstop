@@ -18,7 +18,7 @@ struct Viewer: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
         .overlay(alignment: .bottomLeading) { if !settings.isEditingLines { readouts.padding(16) } }
-        .overlay(alignment: .bottom) { if settings.isEditingLines { GuideBar(settings: settings).padding(16) } }
+        .overlay(alignment: .bottom) { if settings.isEditingLines, !model.isZoomed { GuideBar(settings: settings).padding(16) } }
         .overlay(alignment: .topTrailing) {
             if model.isConnected, !settings.isEditingLines, model.markSet == nil {
                 HStack(alignment: .top, spacing: 10) {
