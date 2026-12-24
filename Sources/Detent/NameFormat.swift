@@ -25,7 +25,10 @@ extension ShootBook {
 /// Puts the names of folders and files together, with one click back to the standard.
 struct NameFormatRows: View {
     @ObservedObject var shoots: ShootBook
+    /// How a folder and a photo look with these names, where nothing else shows it.
+    var example: (() -> String)?
 
+    @Environment(\.undoManager) private var undoManager
     /// Which of the two patterns a token from the list goes to.
     @StateObject private var pen = PatternPen()
 
@@ -39,9 +42,12 @@ struct NameFormatRows: View {
         row("Photo") {
             PatternField("File name", pattern: $shoots.naming.file, tokens: NameToken.allCases, pen: pen, isFirst: true)
         }
+        if let example {
+            row("Next") { Text(example()).font(.title3).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
+        }
         VStack(alignment: .leading, spacing: 10) {
             Text("Click a part to add it, or drag it into a name. You can type between the parts.").foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 0) {
                 ForEach(NameToken.allCases, id: \.self) { token in
                     TokenChip(token: token) { pen.add(token) }.disabled(!pen.tokens.contains(token))
                 }
@@ -56,7 +62,7 @@ struct NameFormatRows: View {
         }
         if shoots.naming.file.contains(.counter) { counter }
         LabeledContent {
-            Button("Use Standard Names") { shoots.naming = .standard }.disabled(shoots.naming == .standard)
+            Button("Use Standard Names") { shoots.use(.standard, "Use Standard Names", undo: undoManager) }.disabled(shoots.naming == .standard)
         } label: {
             Text("Standard")
             Text("2026.12.24_Pears_0156")
@@ -80,7 +86,7 @@ struct NameFormatRows: View {
                 TextField("Starts at", value: Binding(get: { shoots.naming.counterStart }, set: { shoots.naming.counterStart = min(max($0, 0), 9_999_999) }),
                           format: .number.grouping(.never))
                     .labelsHidden().frame(width: 80).multilineTextAlignment(.trailing).monospacedDigit()
-                Button("Start Again", action: shoots.restartCounter).disabled(shoots.nextCount == shoots.naming.counterStart)
+                Button("Restart Counter", action: shoots.restartCounter).disabled(shoots.nextCount == shoots.naming.counterStart)
                     .help("The next photo gets the first number. No photo is replaced.")
             }
         }
@@ -103,7 +109,9 @@ private struct TokenChip: View {
             .padding(.horizontal, 10)
             .frame(minWidth: 44, minHeight: 28)
             .background(.tint.opacity(isEnabled ? 0.28 : 0.1), in: Capsule())
-            .contentShape(Capsule())
+            // Large enough for a finger, also between the lines.
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
             .opacity(isEnabled ? 1 : 0.5)
             .onTapGesture(perform: press)
             .draggable(token.text) { Text(token.title).padding(.horizontal, 10).frame(height: 28).background(.tint, in: Capsule()) }

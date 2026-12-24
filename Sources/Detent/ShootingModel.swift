@@ -453,7 +453,8 @@ final class ShootingModel: ObservableObject {
             let loops = work
             loops.forEach { $0.cancel() }
             for loop in loops { await loop.value }
-            while isCopying || !rawHold.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+            // Without a connection, a RAW and its JPEG wait for the camera together.
+            while isCopying || (session != nil && !rawHold.isEmpty) { try? await Task.sleep(for: .milliseconds(50)) }
             guard others.contains(where: { $0 === side }) else {
                 // It was unplugged meanwhile, so the camera on screen stays.
                 if let session { watch(session, since: .now) }
@@ -1371,7 +1372,7 @@ final class ShootingModel: ObservableObject {
     // MARK: Ending
 
     private var hasPhotosOnTheWay: Bool {
-        isShooting || series.isRunning || isCopying || !rawHold.isEmpty || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
+        isShooting || series.isRunning || isCopying || (session != nil && !rawHold.isEmpty) || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
     }
 
     /// Ends a series and a held shutter, and saves every photo that was taken before the app quits. After a minute the
