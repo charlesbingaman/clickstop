@@ -134,6 +134,27 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(released == [[2], [1]])
     }
 
+    @Test func waitsWhenBusyAndTellsWhenFocusFails() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        let busy = PTPResponse.deviceBusy
+        await camera.fail(CanonOperation.releaseOn, with: Array(repeating: busy, count: 15) + [PTPResponse.ok, busy, busy])
+        try await session.takePhoto()
+
+        await camera.fail(CanonOperation.releaseOn, with: [PTPResponse.ok] + Array(repeating: busy, count: 21))
+        await #expect(throws: CameraError.notFocused) { try await session.takePhoto() }
+        #expect(await session.lastShot.contains("full press refused with 0x2019"))
+        #expect(await camera.calls.last == .init(operation: CanonOperation.releaseOff, parameters: [1]))
+
+        // Without autofocus, focus cannot be the reason.
+        await camera.fail(CanonOperation.releaseOn, with: [PTPResponse.ok] + Array(repeating: busy, count: 21))
+        await #expect(throws: CameraError.refused(operation: CanonOperation.releaseOn, response: busy)) {
+            try await session.takePhoto(autofocus: false)
+        }
+        try await session.takePhoto(autofocus: false)
+        #expect(await camera.calls.contains(.init(operation: CanonOperation.releaseOn, parameters: [2, 1])))
+    }
+
     @Test(arguments: [CaptureDestination.card, .computer])
     func shootsAndSaves(_ destination: CaptureDestination) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -147,9 +168,8 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         try #require(objects.count == 1)
         #expect(objects[0].isHeldForHost == (destination == .computer))
 
-        let store = PhotoStore(root: root)
-        let first = try await store.save(objects[0], from: session)
-        let second = try await store.save(objects[0], from: session)
+        let first = try await PhotoStore.save(objects[0], from: session, in: root, as: objects[0].fileName)
+        let second = try await PhotoStore.save(objects[0], from: session, in: root, as: objects[0].fileName)
         try await session.confirmStored(objects[0])
         #expect(try await Data(contentsOf: first) == camera.photo)
         #expect(first.lastPathComponent == "DEMO0001.JPG")
@@ -163,10 +183,10 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let session = try await openSession(makeCamera(photoSize: 100))
         let tooBig = CameraObject(handle: 1, format: 0x3801, size: 200, name: "A.JPG", isHeldForHost: false)
         await #expect(throws: CameraError.shortTransfer(expected: 200, received: 100)) {
-            _ = try await PhotoStore(root: root).save(tooBig, from: session)
+            _ = try await PhotoStore.save(tooBig, from: session, in: root, as: "A.JPG")
         }
         let left = try FileManager.default.subpathsOfDirectory(atPath: root.path)
-        #expect(left.count == 1) // only the dated folder
+        #expect(left.isEmpty)
     }
 
     @Test func closingRestoresTheCamera() async throws {

@@ -3,6 +3,7 @@ import CameraSimulator
 import CanonPTP
 import ImageIO
 import LiveTools
+import Shoots
 import SwiftUI
 
 /// One press of the shutter: a RAW and its JPEG are the same photo.
@@ -11,6 +12,7 @@ struct Photo: Identifiable {
     let folder: URL
     var files: [URL]
     var preview: CGImage?
+    var shoot: Shoot?
     var id: URL { folder.appendingPathComponent(name) }
 }
 
@@ -32,15 +34,24 @@ final class ShootingModel: ObservableObject {
     @Published private var wanted: [CanonProperty: UInt32] = [:]
     @Published private(set) var timings = Timings()
     @Published private(set) var isShooting = false
-    @Published private(set) var problem: String?
+    @Published private(set) var problem: String? {
+        didSet { canSkipFocus = false }
+    }
+    /// True after a photo failed because the camera could not focus.
+    @Published private(set) var canSkipFocus = false
     @Published private(set) var link: (name: String, isFast: Bool)?
 
     /// Every photo the camera has ever taken, as written in the newest copied one.
     @Published private(set) var photoTotal: UInt32?
     @Published private(set) var isReadingShutterCount = false
 
-    let store = PhotoStore(root: FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("OpenTether", isDirectory: true))
+    let shoots = ShootBook()
+    let lightroom = LightroomLink()
+    let marks = MarkBook()
+    /// Which of the two sets of marking buttons is over the photo.
+    @Published private(set) var markSet: Int?
+    /// The photo being looked at and its neighbors, ready to show.
+    private var opened: [URL: CGImage] = [:]
 
     private let finder = CameraFinder()
     private var session: CameraSession?
@@ -49,15 +60,19 @@ final class ShootingModel: ObservableObject {
     private var hasStarted = false
     private var lastCopy: Task<Void, Never>?
     private var openSteps = ""
+    private var lastShot = ""
     private var sending: Set<CanonProperty> = []
     /// The assistants that are drawn into the live view.
     var tools = ImageTools()
+    var usesAutofocus = true
 
     var isConnected: Bool { cameraName != nil }
 
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        lightroom.start()
+        if let shoot = shoots.current { loadPhotos(of: shoot) }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, transport in
             MainActor.assumeIsolated { self?.connect(name, transport) }
@@ -151,38 +166,53 @@ final class ShootingModel: ObservableObject {
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: CameraSession) {
-        for object in objects.sorted(by: { $0.size < $1.size }) {
+        // Numbers follow the order the photos were taken in, not the order they are copied in.
+        let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName)) }
+        for (object, place) in places.sorted(by: { $0.0.size < $1.0.size }) {
             let previous = lastCopy
             let task = Task {
                 await previous?.value
                 guard !Task.isCancelled else { return }
-                await copy(object, from: session)
+                await copy(object, from: session, to: place)
             }
             lastCopy = task
             work.append(task)
         }
     }
 
-    private func copy(_ object: CameraObject, from session: CameraSession) async {
+    private func copy(_ object: CameraObject, from session: CameraSession, to place: Place) async {
         let shutter = shutterTimes.isEmpty ? nil : shutterTimes.removeFirst()
         if let shutter { timings.add(.photoAnnounced, since: shutter) }
         let began = ContinuousClock.now
         do {
-            let url = try await store.save(object, from: session)
+            let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
             let seconds = (ContinuousClock.now - began) / .seconds(1)
             if let shutter { timings.add(.photoSaved, since: shutter) }
             timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
             try await session.confirmStored(object)
-            await show(url)
+            send(url, to: place.shoot)
+            await show(url, in: place)
         } catch {
             let place = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
             problem = "\(object.fileName) was not copied. \(place) \(error.localizedDescription)"
         }
     }
 
-    private func show(_ url: URL) async {
-        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: url.deletingLastPathComponent(),
-                          files: [url])
+    private func send(_ url: URL, to shoot: Shoot?) {
+        guard let shoot, shoot.sendsToLightroom else { return }
+        do {
+            try lightroom.send(url, to: shoot)
+        } catch {
+            problem = "\(url.lastPathComponent) is saved, but was not sent to Lightroom. \(error.localizedDescription)"
+        }
+    }
+
+    private func show(_ url: URL, in place: Place) async {
+        // A RAW and its JPEG can be in different folders, but belong to one set.
+        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: ShootFiles.setFolder(of: url),
+                          files: [url], shoot: place.shoot)
+        // The second half of a pair may arrive after the photo was marked.
+        if !marks[photo].isEmpty { sendMarks(of: photo) }
         if let index = photos.firstIndex(where: { $0.id == photo.id }) {
             photos[index].files.append(url)
         } else {
@@ -202,30 +232,115 @@ final class ShootingModel: ObservableObject {
 
     func review(_ photo: Photo) {
         reviewed = photo
-        reviewImage = photo.preview
+        reviewImage = opened[photo.id] ?? photo.preview
         Task {
-            // The JPEG of a pair opens faster than the RAW.
-            let file = photo.files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? photo.files[0]
-            guard let data = await Self.read(file) else {
+            guard let image = await open(photo) else {
                 if reviewed?.id == photo.id { problem = "\(photo.name) could not be opened. It may have been moved." }
                 return
             }
-            let image = await Self.decode(data, maxPixels: 3000)
-            if reviewed?.id == photo.id, let image { reviewImage = image }
+            guard reviewed?.id == photo.id else { return }
+            reviewImage = image
+            // The next key press should not have to wait.
+            let nearby = [1, -1].compactMap { neighbor(of: photo, $0) }
+            opened = opened.filter { id, _ in id == photo.id || nearby.contains { $0.id == id } }
+            for photo in nearby { _ = await open(photo) }
         }
+    }
+
+    private func open(_ photo: Photo) async -> CGImage? {
+        if let ready = opened[photo.id] { return ready }
+        // The JPEG of a pair opens faster than the RAW.
+        let file = photo.files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? photo.files[0]
+        guard let data = await Self.read(file), let image = await Self.decode(data, maxPixels: 3000) else { return nil }
+        opened[photo.id] = image
+        return image
+    }
+
+    private func neighbor(of photo: Photo, _ offset: Int) -> Photo? {
+        guard let index = photos.firstIndex(where: { $0.id == photo.id }), photos.indices.contains(index + offset) else { return nil }
+        return photos[index + offset]
+    }
+
+    /// Moves along the filmstrip in the order it is shown.
+    func reviewNext(_ offset: Int) {
+        if let photo = reviewed.flatMap({ neighbor(of: $0, offset) }) { review(photo) }
     }
 
     func closeReview() {
         reviewed = nil
         reviewImage = nil
+        markSet = nil
+        opened.removeAll()
+    }
+
+    /// Puts four marking buttons over the photo, or takes them away again.
+    func toggleMarking(_ set: Int) {
+        if markSet == set { return markSet = nil }
+        guard let photo = reviewed ?? photos.first else { return }
+        markSet = set
+        if reviewed == nil { review(photo) }
+    }
+
+    func press(_ button: MarkButton) {
+        guard let photo = reviewed else { return }
+        switch button.kind {
+        case .next: return reviewNext(1)
+        case .previous: return reviewNext(-1)
+        default: break
+        }
+        do {
+            try marks.set(button.apply(to: marks[photo]), for: photo)
+        } catch {
+            problem = "The mark is not saved. \(error.localizedDescription)"
+        }
+        sendMarks(of: photos.first { $0.id == photo.id } ?? photo)
+        if button.movesOn { reviewNext(1) }
+    }
+
+    private func sendMarks(of photo: Photo) {
+        guard photo.shoot?.sendsToLightroom == true else { return }
+        do {
+            for file in photo.files { try lightroom.mark(file, with: marks[photo]) }
+        } catch {
+            problem = "The marks of \(photo.name) were not sent to Lightroom. \(error.localizedDescription)"
+        }
+    }
+
+    /// Shows the photos a shoot already has, so that marking can go on another time.
+    private func loadPhotos(of shoot: Shoot) {
+        Task {
+            let found = await Self.files(of: shoot)
+            guard shoots.current?.folder == shoot.folder else { return }
+            let known = Set(photos.map(\.id))
+            photos += found.map { files in
+                Photo(name: files[0].deletingPathExtension().lastPathComponent, folder: ShootFiles.setFolder(of: files[0]),
+                      files: files, shoot: shoot)
+            }.filter { !known.contains($0.id) }
+        }
+    }
+
+    /// Small pictures are made when they come into view, and dropped again in a long shoot.
+    func loadPreview(of photo: Photo) async {
+        guard photo.preview == nil,
+              let file = photo.files.first(where: { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) }) ?? photo.files.first,
+              let data = await Self.read(file), !Task.isCancelled,
+              let large = await Self.decode(data, maxPixels: 420),
+              let index = photos.firstIndex(where: { $0.id == photo.id }), photos[index].preview == nil else { return }
+        photos[index].preview = large
+    }
+
+    func dropPreview(of photo: Photo) {
+        guard photos.count > 300, let index = photos.firstIndex(where: { $0.id == photo.id }) else { return }
+        photos[index].preview = nil
     }
 
     func showFolder() {
         if let newest = photos.first {
             NSWorkspace.shared.activateFileViewerSelecting(newest.files)
         } else {
-            try? FileManager.default.createDirectory(at: store.root, withIntermediateDirectories: true)
-            NSWorkspace.shared.open(store.root)
+            let folder = shoots.current?.setFolder ?? shoots.root
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(folder)
         }
     }
 
@@ -233,7 +348,18 @@ final class ShootingModel: ObservableObject {
 
     // MARK: Actions
 
-    func takePhoto() {
+    func startShoot(_ shoot: Shoot) {
+        if shoot.folder != shoots.current?.folder {
+            closeReview()
+            photos.removeAll()
+            lastPhotoImage = nil
+            loadPhotos(of: shoot)
+        }
+        shoots.start(shoot)
+    }
+
+    /// - Parameter autofocus: nil follows the user's choice.
+    func takePhoto(autofocus: Bool? = nil) {
         guard let session, isConnected, !isShooting else { return }
         isShooting = true
         problem = nil
@@ -242,12 +368,14 @@ final class ShootingModel: ObservableObject {
         shutterTimes = [began]
         Task {
             do {
-                try await session.takePhoto()
+                try await session.takePhoto(autofocus: autofocus ?? usesAutofocus)
                 timings.add(.shutter, since: began)
             } catch {
                 shutterTimes.removeAll()
                 problem = "No photo was taken. \(error.localizedDescription)"
+                canSkipFocus = error as? CameraError == .notFocused
             }
+            lastShot = await session.lastShot
             isShooting = false
         }
     }
@@ -335,6 +463,7 @@ final class ShootingModel: ObservableObject {
         let shown = CanonProperty.exposureControls.map { property in
             state.values[property].map { ExposureLabel.text(for: $0, of: property) } ?? "none"
         }
+        lines.append("Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")")
         lines.append("Shutter count: \(state.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
         lines.append("Settings: \(shown.joined(separator: ", "))")
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
@@ -378,6 +507,8 @@ final class ShootingModel: ObservableObject {
         shutterTimes.removeAll()
         session = nil
     }
+
+    nonisolated private static func files(of shoot: Shoot) async -> [[URL]] { ShootFiles.photos(in: shoot) }
 
     nonisolated private static func read(_ url: URL) async -> Data? {
         try? Data(contentsOf: url, options: .mappedIfSafe)

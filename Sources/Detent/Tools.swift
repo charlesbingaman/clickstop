@@ -29,7 +29,8 @@ extension ScreenSettings {
         [tool("Peaking", "P", "scope", \.tools.peaking),
          tool("Last photo", "O", "square.on.square", \.showsLastPhoto),
          tool("Mirror", "V", "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
-         tool("Grid", "G", "grid", \.showsGuides)]
+         tool("Grid", "G", "grid", \.showsGuides),
+         tool("Autofocus", "U", "viewfinder", \.usesAutofocus)]
     }
 }
 
@@ -45,6 +46,7 @@ private struct ToolButton: View {
     let tool: ShootingTool
     let showsKey: Bool
     var rest = Theme.raised
+    var height: CGFloat = 74
 
     var body: some View {
         Button(action: tool.toggle) {
@@ -54,15 +56,15 @@ private struct ToolButton: View {
                     Text(tool.name)
                     if showsKey { Text(tool.key).opacity(0.7) }
                 }
-                .font(.system(size: 13))
+                .font(Theme.text(13))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 3)
             .frame(maxWidth: .infinity)
-            .frame(height: 74)
+            .frame(height: height)
             .foregroundStyle(tool.isOn ? Theme.ground : Theme.ink)
-            .background(tool.isOn ? Theme.ink : rest, in: RoundedRectangle(cornerRadius: 15))
+            .background(tool.isOn ? Theme.ink : rest, in: RoundedRectangle(cornerRadius: Theme.control))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -80,14 +82,18 @@ struct ToolRail: View {
         let more = ShootingTool(name: "More", key: "T", symbol: "slider.horizontal.3", isOn: showsTools) {
             showsTools.toggle()
         }
-        VStack(spacing: 6) {
-            ForEach([model.zoomTool, settings.framingTools[3], settings.exposureTools[0], settings.exposureTools[3], more]) {
-                ToolButton(tool: $0, showsKey: false, rest: .clear)
+        let tools = [model.zoomTool, settings.framingTools[3], settings.exposureTools[0], settings.exposureTools[3], more]
+        // Lower buttons when the panel below is dragged high and the picture gets short.
+        ViewThatFits(in: .vertical) {
+            ForEach([74, 58] as [CGFloat], id: \.self) { height in
+                VStack(spacing: 6) {
+                    ForEach(tools) { ToolButton(tool: $0, showsKey: false, rest: .clear, height: height) }
+                }
             }
         }
         .frame(width: 76)
         .padding(6)
-        .background(Theme.glass, in: RoundedRectangle(cornerRadius: 21))
+        .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
     }
 }
 
@@ -102,7 +108,7 @@ struct ToolTray: View {
             ScrollView(showsIndicators: false) { content }
         }
         .frame(width: 384)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 22))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .shadow(color: .black.opacity(0.4), radius: 20, y: 12)
     }
 
@@ -111,13 +117,21 @@ struct ToolTray: View {
             group("Exposure", settings.exposureTools)
             group("Focus and framing", [model.zoomTool] + settings.framingTools)
             row("Lines") {
-                ForEach(GuideLines.allCases, id: \.self) { lines in
+                ForEach(GuideLines.presets, id: \.self) { lines in
                     segment(lines.rawValue, isOn: settings.choices.showsGuides && settings.choices.guides == lines) {
                         settings.choices.guides = lines
                         settings.choices.showsGuides = true
                     }
                 }
             }
+            Button(action: settings.editLines) {
+                HStack {
+                    Text(settings.choices.lines.isEmpty ? "Place your own lines" : "Edit your own lines")
+                    Spacer()
+                    KeyCap(key: "L")
+                }
+            }
+            .buttonStyle(WideButton())
             row("Crop") {
                 ForEach(CropPreview.allCases, id: \.self) { crop in
                     segment(crop.rawValue, isOn: settings.choices.crop == crop) { settings.choices.crop = crop }
@@ -129,7 +143,7 @@ struct ToolTray: View {
 
     private func group(_ name: String, _ tools: [ShootingTool]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.system(size: 15)).foregroundStyle(Theme.soft)
+            Text(name).font(Theme.text(15)).foregroundStyle(Theme.soft)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
                 ForEach(tools) { ToolButton(tool: $0, showsKey: true) }
             }
@@ -138,20 +152,20 @@ struct ToolTray: View {
 
     private func row<Content: View>(_ name: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 12) {
-            Text(name).font(.system(size: 15)).foregroundStyle(Theme.soft).frame(width: 44, alignment: .leading)
+            Text(name).font(Theme.text(15)).foregroundStyle(Theme.soft).frame(width: 44, alignment: .leading)
             HStack(spacing: 4) { content() }
                 .padding(4)
-                .background(Theme.ground, in: RoundedRectangle(cornerRadius: 12))
+                .background(Theme.ground, in: RoundedRectangle(cornerRadius: Theme.control))
         }
     }
 
     private func segment(_ name: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(name)
-                .font(.system(size: 14))
+                .font(Theme.text(14))
                 .foregroundStyle(isOn ? Theme.ink : Theme.soft)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isOn ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .background(isOn ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: Theme.control))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

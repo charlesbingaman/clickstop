@@ -1,17 +1,11 @@
 import Foundation
 
-/// Saves photos into dated folders. A photo appears under its final name only
+/// Copies photos to the computer. A photo appears under its final name only
 /// once it is complete, and an existing file is never replaced.
-public struct PhotoStore: Sendable {
-    public let root: URL
-
-    public init(root: URL) {
-        self.root = root
-    }
-
-    public func save(_ object: CameraObject, from session: CameraSession, date: Date = Date()) async throws -> URL {
+public enum PhotoStore {
+    public static func save(_ object: CameraObject, from session: CameraSession, in folder: URL,
+                            as fileName: String) async throws -> URL {
         let files = FileManager.default
-        let folder = root.appendingPathComponent(Self.folderName(for: date), isDirectory: true)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
 
         let partial = folder.appendingPathComponent(".\(UUID().uuidString).partial")
@@ -27,7 +21,7 @@ public struct PhotoStore: Sendable {
         }
 
         // Moving fails if the name is taken, so two downloads cannot claim the same one.
-        let name = Self.safeName(object.fileName) as NSString
+        let name = safeName(fileName) as NSString
         for attempt in 1...9999 {
             var candidate = name.deletingPathExtension + (attempt == 1 ? "" : "-\(attempt)")
             if !name.pathExtension.isEmpty { candidate += "." + name.pathExtension }
@@ -42,11 +36,6 @@ public struct PhotoStore: Sendable {
         }
         // The complete photo is left in place rather than deleted.
         throw CocoaError(.fileWriteFileExists)
-    }
-
-    static func folderName(for date: Date) -> String {
-        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 
     static func safeName(_ name: String) -> String {

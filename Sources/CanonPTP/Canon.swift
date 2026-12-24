@@ -24,6 +24,8 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case iso = 0xD103
     case exposureCompensation = 0xD104
     case exposureMode = 0xD105
+    /// 3 is manual focus.
+    case focusMode = 0xD108
     case whiteBalance = 0xD109
     case availableShots = 0xD11B
     case captureDestination = 0xD11C

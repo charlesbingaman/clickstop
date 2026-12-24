@@ -1,0 +1,64 @@
+import Foundation
+
+/// Notes for the Lightroom Classic plug-in: one small file for each photo to add. They wait
+/// on disk, so nothing is lost while Lightroom is closed or busy. The plug-in never
+/// moves or copies a photo; it adds the file where it is.
+public struct LightroomInbox: Sendable {
+    public let folder: URL
+
+    public init(folder: URL) {
+        self.folder = folder
+    }
+
+    private var failedFolder: URL { folder.appendingPathComponent("failed", isDirectory: true) }
+    /// The plug-in rewrites this file every few seconds.
+    private var signOfLife: URL { folder.appendingPathComponent("plugin.txt") }
+
+    public func add(photo: URL, to shoot: Shoot, date: Date = Date()) throws {
+        guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
+        try write("photo=\(photo.path)\nshoot=\(shoot.folderTitle)\nset=\(shoot.setTitle)\n",
+                  ending: "-\(UUID().uuidString).job", date: date)
+    }
+
+    /// Passes on the marks of a photo that is in the catalog. Newer marks replace older ones still waiting.
+    public func mark(photo: URL, with marks: PhotoMarks, date: Date = Date()) throws {
+        guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
+        let pick = marks.flag.map { $0 == .pick ? 1 : -1 } ?? 0
+        let note = "photo=\(photo.path)\npick=\(pick)\nrating=\(marks.stars)\ncolor=\(marks.color?.rawValue ?? "none")\n"
+        // Stable from one launch to the next, unlike Swift's own hash.
+        let name = photo.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
+        let ending = "-marks-\(String(name, radix: 16)).job"
+        let older = jobs(in: folder).filter { $0.lastPathComponent.hasSuffix(ending) }
+        try write(note, ending: ending, date: date)
+        let newest = jobs(in: folder).filter { $0.lastPathComponent.hasSuffix(ending) }.map(\.lastPathComponent).max()
+        for job in older where job.lastPathComponent != newest { try? FileManager.default.removeItem(at: job) }
+    }
+
+    private func write(_ note: String, ending: String, date: Date) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Names sort by time, so photos arrive in the order they were taken.
+        let time = String(format: "%015.0f", date.timeIntervalSince1970 * 1000)
+        try Data(note.utf8).write(to: folder.appendingPathComponent(time + ending), options: .atomic)
+    }
+
+    public var waiting: Int { jobs(in: folder).count }
+    public var failed: Int { jobs(in: failedFolder).count }
+
+    public func retryFailed() throws {
+        for job in jobs(in: failedFolder) {
+            try FileManager.default.moveItem(at: job, to: folder.appendingPathComponent(job.lastPathComponent))
+        }
+    }
+
+    public func isPluginRunning(at date: Date = Date()) -> Bool {
+        guard let text = try? String(contentsOf: signOfLife, encoding: .utf8), text != "stopped",
+              let written = try? FileManager.default.attributesOfItem(atPath: signOfLife.path)[.modificationDate] as? Date
+        else { return false }
+        return date.timeIntervalSince(written) < 20
+    }
+
+    private func jobs(in folder: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "job" }
+    }
+}

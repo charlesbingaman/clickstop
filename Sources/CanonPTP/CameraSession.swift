@@ -33,6 +33,8 @@ public actor CameraSession {
     private var isOpen = false
     private var isZoomed = false
     public private(set) var isShuttingDown = false
+    /// What the camera answered to the last press of the shutter, for the timing report.
+    public private(set) var lastShot = ""
     /// How long each part of `open()` took, for the timing report.
     public private(set) var openSteps: [(name: String, duration: Duration)] = []
 
@@ -201,15 +203,31 @@ public actor CameraSession {
     /// Focuses if asked, then takes one photo. The button is always let go again.
     /// The half press answers only once focusing has ended, so nothing waits in between.
     public func takePhoto(autofocus: Bool = true) async throws {
-        let withoutFocus: UInt32 = autofocus ? 0 : 1
-        try await run(CanonOperation.releaseOn, [1, withoutFocus], busyRetries: 5)
+        lastShot = autofocus ? "with autofocus" : "without autofocus"
         do {
-            try await run(CanonOperation.releaseOn, [2, withoutFocus])
+            // Right after a setting, a photo or live view starting, the camera can need a moment.
+            try await press("half", [1, autofocus ? 0 : 1], busyRetries: 60)
+            try await press("full", [2, autofocus ? 0 : 1], busyRetries: 20)
         } catch {
             await letGo()
-            throw error
+            guard error as? CameraError == .refused(operation: CanonOperation.releaseOn, response: PTPResponse.deviceBusy),
+                  autofocus, state.values[.focusMode] != 3 else { throw error }
+            throw CameraError.notFocused
         }
         await letGo()
+    }
+
+    private func press(_ name: String, _ parameters: [UInt32], busyRetries: Int) async throws {
+        let began = ContinuousClock.now
+        var result = "failed"
+        defer { lastShot += ", \(name) press \(result) after \(Int((ContinuousClock.now - began) / .milliseconds(1))) ms" }
+        do {
+            try await run(CanonOperation.releaseOn, parameters, busyRetries: busyRetries)
+            result = "taken"
+        } catch CameraError.refused(let operation, let response) {
+            result = "refused with 0x" + String(response, radix: 16, uppercase: true)
+            throw CameraError.refused(operation: operation, response: response)
+        }
     }
 
     private func letGo() async {

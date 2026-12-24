@@ -1,0 +1,168 @@
+import Foundation
+import Testing
+@testable import Shoots
+
+struct ShootsTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+    private func shoot(_ name: String = "Winter still life", set: String = "Pears",
+                       parts: [Shoot.NamePart] = [.shoot, .set], separatesRaw: Bool = false) -> Shoot {
+        Shoot(name: name, set: set, day: "2026-12-24", root: root, nameParts: parts, separatesRaw: separatesRaw)
+    }
+
+    private func write(_ place: Place) throws {
+        try FileManager.default.createDirectory(at: place.folder, withIntermediateDirectories: true)
+        try Data().write(to: place.folder.appendingPathComponent(place.fileName))
+    }
+
+    private func path(_ place: Place) -> String {
+        place.folder.appendingPathComponent(place.fileName).path.replacingOccurrences(of: root.path + "/", with: "")
+    }
+
+    @Test func filesPhotosByShootAndSet() {
+        var numbers = PhotoNumbers()
+        #expect(path(numbers.place(for: "IMG_0412.CR3", in: shoot(), camera: "Canon EOS R5"))
+            == "2026.12.24 Winter still life/Pears/Winter-still-life_Pears_0001.CR3")
+        #expect(path(numbers.place(for: "IMG_0413.CR3", in: shoot(set: ""), camera: "Canon EOS R5"))
+            == "2026.12.24 Winter still life/Winter-still-life_0001.CR3")
+        let all = shoot(parts: [.camera, .set, .date, .shoot])
+        #expect(numbers.nextName(in: all, camera: "Canon EOS R5 C") == "20261224_Winter-still-life_Pears_R5C_0001")
+        #expect(numbers.nextName(in: shoot(parts: []), camera: "") == "0001")
+    }
+
+    @Test func rawAndJPEGShareANumber() {
+        var numbers = PhotoNumbers()
+        let split = shoot(separatesRaw: true)
+        let jpeg = numbers.place(for: "IMG_0001.JPG", in: split, camera: "R5")
+        // The set changes while the RAW is still on its way.
+        let raw = numbers.place(for: "IMG_0001.CR3", in: shoot(set: "Plums", separatesRaw: true), camera: "R5")
+        #expect(jpeg.fileName == "Winter-still-life_Pears_0001.JPG" && raw.fileName == "Winter-still-life_Pears_0001.CR3")
+        #expect(jpeg.folder.lastPathComponent == "JPEG" && raw.folder.lastPathComponent == "RAW")
+        #expect(jpeg.folder.deletingLastPathComponent() == raw.folder.deletingLastPathComponent())
+        // The same camera name again is a new photo.
+        #expect(numbers.place(for: "IMG_0001.JPG", in: split, camera: "R5").fileName == "Winter-still-life_Pears_0002.JPG")
+    }
+
+    @Test func continuesAfterFilesAlreadyThere() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var before = PhotoNumbers()
+        for name in ["A.JPG", "B.JPG", "C.JPG"] { try write(before.place(for: name, in: shoot(), camera: "")) }
+        try write(Place(folder: shoot().setFolder, fileName: "Winter-still-life_Pears_0007-2.JPG", shoot: nil))
+        try write(Place(folder: shoot().setFolder, fileName: "Winter-still-life_Pears_99 edit.JPG", shoot: nil))
+        #expect(PhotoNumbers().nextNumber(in: shoot(), camera: "") == 8)
+        #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums"), camera: "") == 1)
+        // Without the set in the name, numbers run on through the whole shoot.
+        var plain = PhotoNumbers()
+        try write(plain.place(for: "D.JPG", in: shoot(parts: [.shoot]), camera: ""))
+        #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums", parts: [.shoot]), camera: "") == 2)
+    }
+
+    @Test func olderShootsKeepTheirFolder() throws {
+        // As saved before the date was written with dots.
+        var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(shoot())) as? [String: Any])
+        saved["dateStyle"] = nil
+        let older = try JSONDecoder().decode(Shoot.self, from: JSONSerialization.data(withJSONObject: saved))
+        #expect(older.folder.path == root.path + "/2026/2026-12-24 Winter still life")
+        #expect(shoot().folder.path == root.path + "/2026.12.24 Winter still life")
+    }
+
+    @Test func namesAreSafe() {
+        #expect(shoot("../a/b: c").title == "-a-b- c")
+        #expect(shoot("  ").title == "Untitled shoot")
+        #expect(shoot("..").title == "Untitled shoot")
+        #expect(shoot("a\nb").folderTitle == "2026.12.24 a-b")
+        #expect(shoot(set: "/").setFolder.deletingLastPathComponent().path == shoot().folder.path)
+        #expect(Shoot.fileWord("Été à la plage, nº 2") == "Été-à-la-plage-nº-2")
+        let long = shoot(String(repeating: "雪", count: 200), set: String(repeating: "é", count: 200), parts: Shoot.NamePart.allCases)
+        #expect(long.folderTitle.utf8.count < 255 && long.prefix(camera: "Canon EOS R5").utf8.count < 240)
+    }
+
+    @Test func lightroomNotesWaitOnDisk() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = LightroomInbox(folder: root)
+        #expect(inbox.waiting == 0 && !inbox.isPluginRunning())
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        try inbox.add(photo: URL(fileURLWithPath: "/p/b.CR3"), to: shoot(), date: start.addingTimeInterval(0.01))
+        try inbox.add(photo: URL(fileURLWithPath: "/p/a.JPG"), to: shoot(), date: start)
+        let names = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        #expect(try String(contentsOf: root.appendingPathComponent(names[0]), encoding: .utf8)
+            == "photo=/p/a.JPG\nshoot=2026.12.24 Winter still life\nset=Pears\n")
+
+        let failed = root.appendingPathComponent("failed")
+        try FileManager.default.createDirectory(at: failed, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: root.appendingPathComponent(names[0]), to: failed.appendingPathComponent(names[0]))
+        #expect(inbox.waiting == 1 && inbox.failed == 1)
+        try inbox.retryFailed()
+        #expect(inbox.waiting == 2 && inbox.failed == 0)
+
+        let life = root.appendingPathComponent("plugin.txt")
+        try "123".write(to: life, atomically: true, encoding: .utf8)
+        #expect(inbox.isPluginRunning() && !inbox.isPluginRunning(at: Date().addingTimeInterval(60)))
+        try "stopped".write(to: life, atomically: true, encoding: .utf8)
+        #expect(!inbox.isPluginRunning())
+    }
+}
+
+struct MarkTests {
+    @Test func buttonsStepAndToggle() {
+        var marks = PhotoMarks()
+        let flag = MarkButton(.stepFlag, key: "1")
+        let flags: [PhotoMarks.Flag?] = (0..<3).map { _ in marks = flag.apply(to: marks); return marks.flag }
+        #expect(flags == [.pick, .reject, nil])
+        let stars = MarkButton(.stepStars, key: "1")
+        let counts: [Int] = (0..<6).map { _ in marks = stars.apply(to: marks); return marks.stars }
+        #expect(counts == [1, 2, 3, 4, 5, 0])
+        let color = MarkButton(.stepColor, key: "1")
+        let colors: [PhotoMarks.Color?] = (0..<6).map { _ in marks = color.apply(to: marks); return marks.color }
+        #expect(colors == [.red, .yellow, .green, .blue, .purple, nil])
+
+        // A mix is given and taken away as one, and leaves the rest alone.
+        let yes = MarkButton(flag: .pick, stars: 5, key: "1")
+        let blue = PhotoMarks(stars: 2, color: .blue)
+        #expect(!yes.isOn(blue) && yes.apply(to: blue) == PhotoMarks(flag: .pick, stars: 5, color: .blue))
+        #expect(yes.apply(to: yes.apply(to: blue)) == PhotoMarks(color: .blue))
+        #expect(MarkButton(.clear, key: "1").apply(to: blue).isEmpty && MarkButton(.next, key: "1").apply(to: blue) == blue)
+        #expect(!MarkButton(key: "1").isOn(PhotoMarks()))
+    }
+
+    @Test func buttonNames() throws {
+        #expect(MarkButton(flag: .reject, stars: 1, color: .red, key: "1").title() == "Reject, 1 star, red")
+        #expect(MarkButton(color: .green, key: "1").title() == "Green" && MarkButton(flag: .pick, label: "Yes", key: "1").title() == "Yes")
+        #expect(MarkButton(.stepStars, key: "1").title(for: PhotoMarks(stars: 2)) == "2 stars")
+        for set in MarkSet.library {
+            #expect(set.buttons.count == 4 && !(0..<4).contains(where: set.repeatsKey))
+            #expect(try JSONDecoder().decode(MarkSet.self, from: JSONEncoder().encode(set)) == set)
+        }
+        var twice = MarkSet.standard[0]
+        twice.buttons[2].key = "1"
+        #expect(twice.repeatsKey(of: 0) && twice.repeatsKey(of: 2) && !twice.repeatsKey(of: 1))
+    }
+
+    @Test func findsPhotosOfAShoot() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let shoot = Shoot(name: "A", day: "2026-12-24", root: root)
+        for (index, path) in ["Pears/RAW/A_0001.CR3", "Pears/JPEG/A_0001.JPG", "A_0002.JPG", "notes.txt", ".A_0003.JPG"].enumerated() {
+            let file = shoot.folder.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(index))], ofItemAtPath: file.path)
+        }
+        #expect(ShootFiles.photos(in: shoot).map { $0.map(\.lastPathComponent) } == [["A_0002.JPG"], ["A_0001.JPG", "A_0001.CR3"]])
+    }
+
+    @Test func onlyTheNewestMarksWait() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = LightroomInbox(folder: root)
+        let photo = URL(fileURLWithPath: "/p/a.CR3"), start = Date(timeIntervalSince1970: 1_800_000_000)
+        try inbox.add(photo: photo, to: Shoot(name: "A", root: root), date: start)
+        try inbox.mark(photo: photo, with: PhotoMarks(stars: 3), date: start.addingTimeInterval(1))
+        try inbox.mark(photo: URL(fileURLWithPath: "/p/b.CR3"), with: PhotoMarks(), date: start.addingTimeInterval(2))
+        try inbox.mark(photo: photo, with: PhotoMarks(flag: .reject, stars: 4, color: .red), date: start.addingTimeInterval(3))
+        let names = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        #expect(names.count == 3)
+        #expect(try String(contentsOf: root.appendingPathComponent(names[1]), encoding: .utf8) == "photo=/p/b.CR3\npick=0\nrating=0\ncolor=none\n")
+        #expect(try String(contentsOf: root.appendingPathComponent(names[2]), encoding: .utf8) == "photo=/p/a.CR3\npick=-1\nrating=4\ncolor=red\n")
+    }
+}

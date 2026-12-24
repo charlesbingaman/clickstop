@@ -7,26 +7,28 @@ var products: [Product] = [
 var targets: [Target] = [
     .target(name: "CanonPTP"),
     .target(name: "LiveTools"),
+    .target(name: "Shoots"),
     .target(name: "CameraSimulator", dependencies: ["CanonPTP"]),
     .testTarget(name: "CanonPTPTests", dependencies: ["CanonPTP", "CameraSimulator"]),
     .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
+    .testTarget(name: "ShootsTests", dependencies: ["Shoots"]),
 ]
 
 // The app needs SwiftUI and ImageCaptureCore. The camera protocol does not,
 // so it also builds and tests on Linux.
 #if os(macOS)
-products.append(.executable(name: "OpenTether", targets: ["OpenTether"]))
+products.append(.executable(name: "Detent", targets: ["Detent"]))
 targets.append(
     .executableTarget(
-        name: "OpenTether",
-        dependencies: ["CanonPTP", "CameraSimulator", "LiveTools"],
+        name: "Detent",
+        dependencies: ["CanonPTP", "CameraSimulator", "LiveTools", "Shoots"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
 #endif
 
 let package = Package(
-    name: "OpenTether",
+    name: "Detent",
     platforms: [.macOS(.v14)],
     products: products,
     targets: targets
