@@ -210,9 +210,9 @@ struct ShootingView: View {
 
     private var sends: Bool { shoots.current?.sendsToLightroom == true }
 
-    /// What the photographer should know about, but not be interrupted for.
+    /// What the photographer should know about, but not be interrupted for. A slower cable works, so it is only named in the details.
     private var needsAttention: Bool {
-        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
+        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || (sends && lightroom.state != .ready && lightroom.waiting > 0)
     }
 
     private var cameraTitle: String {
@@ -538,7 +538,7 @@ private struct CameraDetails: View {
                     if let link = model.link {
                         LabeledContent("Cable", value: link.name)
                         if !link.isFast {
-                            Label("A USB 3 cable and port copy photos faster.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+                            Label("A USB 3 cable and port copy photos faster.", systemImage: "info.circle").foregroundStyle(Theme.soft)
                         }
                     }
                     if model.link?.isBehindHub == true {
