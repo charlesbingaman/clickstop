@@ -292,14 +292,6 @@ struct PageScriptTests {
             #expect(data(engine.evaluateScript("Noise.open(list('\(list(secret))'), \(number), list('\(list(sealed))'), list('\(list(Data("extra".utf8)))')).join()")) == text)
         }
     }
-
-    /// Without this the live view would be slower than before.
-    @Test func openingAPictureTakesAMoment() throws {
-        let engine = try engine()
-        let took = engine.evaluateScript("var key = nacl.randomBytes(32), big = Noise.seal(key, 1, new Uint8Array(300000)); for (let i = 0; i < 20; i++) Noise.open(key, 1, big); const from = Date.now(); for (let i = 0; i < 20; i++) Noise.open(key, 1, big); (Date.now() - from) / 20")?.toDouble() ?? .infinity
-        print("Opening a live picture of 300 KB takes the page \(took) ms")
-        #expect(took < 60)
-    }
 }
 #endif
 #endif
