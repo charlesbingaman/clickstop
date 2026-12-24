@@ -594,7 +594,7 @@ final class ShootingModel: ObservableObject {
         let place = shoots.place(for: movie.fileName, camera: cameraName)
         let taken = CameraClock.now, camera = cameraName
         let previous = movieCopier
-        movieCopier = Task {
+        movieCopier = Task { [self] in
             await previous?.value
             guard self.session === session else { return }
             moviePart = (movie.fileName, 0)
