@@ -35,6 +35,8 @@ enum PreviewStudio {
         /// White where the subject is.
         let mask: CIImage
         let colors: CGColorSpace
+        /// Whether Vision itself doubts what belongs to the subject.
+        let isUnsure: Bool
     }
 
     static let context = CIContext(options: [.cacheIntermediates: false])
@@ -45,7 +47,7 @@ enum PreviewStudio {
         try? handler.perform([request])
         guard let found = request.results?.first, !found.allInstances.isEmpty, let rough = try? found.generateMask(forInstances: found.allInstances) else { return nil }
         let photo = CIImage(cvPixelBuffer: picture.buffer)
-        return Cut(photo: photo, mask: mask(rough, for: photo), colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!)
+        return Cut(photo: photo, mask: mask(rough, for: photo), colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!, isUnsure: found.confidence < 0.5)
     }
 
     /// The mask that Vision finds is small, so it is fitted to the edges in the photo.
@@ -160,6 +162,7 @@ final class PreviewMaker: ObservableObject {
     @Published private(set) var isBusy = true
     @Published private(set) var problem: String?
     @Published private(set) var saved: URL?
+    @Published private(set) var isUnsure = false
 
     let item: CullItem
     private let loader: PhotoLoader
@@ -185,6 +188,7 @@ final class PreviewMaker: ObservableObject {
         self.original = original
         guard let cut else { return fail("Nothing stands out from the background here, so there is nothing to put another one behind.") }
         self.cut = cut
+        isUnsure = cut.isUnsure
         draw()
     }
 
@@ -285,6 +289,9 @@ struct ClientPreviewSheet: View {
                 Toggle("Show original", isOn: $showsOriginal)
             } footer: {
                 Text("A rough copy to agree on a direction, not a retouch. The photo itself stays as it is.").formFooter()
+            }
+            if maker.isUnsure {
+                Section { Label("Parts of the subject may be missing here, because it is hard to tell from the background. Look at its edge before you send this.", systemImage: "exclamationmark.triangle") }
             }
             if let problem = maker.problem { Section { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) } }
             if let saved = maker.saved {

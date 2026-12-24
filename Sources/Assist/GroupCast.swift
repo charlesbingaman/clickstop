@@ -43,14 +43,14 @@ public struct GroupCast: Equatable, Sendable {
     /// - Parameter shots: the faces of each photo. Nil for a photo that was not looked at yet.
     public init(_ shots: [[Face]?]) {
         photos = shots.count
-        let known = shots.map { $0 ?? [] }
+        let known = shots.map { $0 ?? [] }, spots = known.map(Self.spots)
         // The photo with the most faces names the people. Someone who is missing there joins later.
         let order = known.indices.sorted { (known[$1].count, $0) < (known[$0].count, $1) }
         var tracks: [[Int?]] = []
         for photo in order {
             var free = Set(known[photo].indices)
             let pairs = tracks.indices.flatMap { person in
-                known[photo].indices.compactMap { face in Self.distance(known[photo][face], tracks[person], known).map { (person, face, $0) } }
+                known[photo].indices.compactMap { face in Self.distance(photo, face, tracks[person], known, spots).map { (person, face, $0) } }
             }
             var taken: Set<Int> = []
             for (person, face, _) in pairs.sorted(by: { ($0.2, $0.0, $0.1) < ($1.2, $1.0, $1.1) }) where free.contains(face) && !taken.contains(person) {
@@ -79,18 +79,31 @@ public struct GroupCast: Equatable, Sendable {
     }
 
     /// Nil if it cannot be the same person.
-    private static func distance(_ face: Face, _ track: [Int?], _ shots: [[Face]]) -> Double? {
-        let seen = track.enumerated().compactMap { photo, index in index.map { shots[photo][$0] } }
-        guard !seen.isEmpty else { return nil }
-        return seen.compactMap { other -> Double? in
-            let size = (max(face.area.width, 0.001) + max(other.area.width, 0.001)) / 2
+    private static func distance(_ photo: Int, _ index: Int, _ track: [Int?], _ shots: [[Face]], _ spots: [[(x: Double, y: Double)]]) -> Double? {
+        let face = shots[photo][index]
+        return track.enumerated().compactMap { there, own -> Double? in
+            guard let own else { return nil }
+            let other = shots[there][own]
+            let wide = (max(face.area.width, 0.001) + max(other.area.width, 0.001)) / 2, high = (max(face.area.height, 0.001) + max(other.area.height, 0.001)) / 2
             // People in a group stay about where they are from one photo to the next.
-            let shift = hypot((face.area.centerX - other.area.centerX) / size, (face.area.centerY - other.area.centerY) / size / 1.3)
+            var shift = hypot((face.area.centerX - other.area.centerX) / wide, (face.area.centerY - other.area.centerY) / high)
+            // Or at least within the group, when the camera moved, zoomed or was turned upright.
+            if shots[photo].count == shots[there].count {
+                shift = min(shift, hypot(spots[photo][index].x - spots[there][own].x, spots[photo][index].y - spots[there][own].y))
+            }
             guard shift < 3 else { return nil }
             guard !face.print.isEmpty, face.print.count == other.print.count else { return shift < 1.2 ? shift : nil }
             let gap = zip(face.print, other.print).reduce(Float(0)) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }.squareRoot()
             return shift * 0.5 + Double(gap)
         }.min()
+    }
+
+    /// Where each face is from the middle of all faces, counted in faces.
+    private static func spots(_ faces: [Face]) -> [(x: Double, y: Double)] {
+        guard !faces.isEmpty else { return [] }
+        func mean(_ value: (PhotoFacts.Area) -> Double) -> Double { faces.reduce(0) { $0 + value($1.area) } / Double(faces.count) }
+        let (x, y, wide, high) = (mean(\.centerX), mean(\.centerY), max(mean(\.width), 0.001), max(mean(\.height), 0.001))
+        return faces.map { (($0.area.centerX - x) / wide, ($0.area.centerY - y) / high) }
     }
 
     private static func person(_ track: [Int?], _ shots: [[Face]], _ place: String) -> Person {

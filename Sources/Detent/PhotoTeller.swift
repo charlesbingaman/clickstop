@@ -48,7 +48,8 @@ enum PhotoTeller {
     #if compiler(>=6.4)
     private static let task = """
         You describe photos for a photographer's archive of product, food and portrait shoots. Say only what can be seen. \
-        Never guess names, brands you cannot read, places, feelings or relationships. Use plain American English.
+        Never guess names, brands you cannot read, places, jobs, feelings or relationships. Write person, people or child, never man or woman. \
+        Use plain American English.
         """
 
     /// Nil if the model does not want to describe this photo. Then the keywords of Vision have to do.
@@ -63,8 +64,7 @@ enum PhotoTeller {
             func list(_ name: String) -> [String] { (try? answer.value([String].self, forProperty: name)) ?? [] }
             func text(_ name: String) -> String { (try? answer.value(String.self, forProperty: name)) ?? "" }
             let details = list("clothing") + [text("setting")] + (hasFaces ? [text("expression")] : []) + list("colors")
-            // The model likes to go on with "none" where there is nothing.
-            return PhotoDescription(caption: text("caption"), keywords: list("keywords"), details: details.filter { !["none", "no face", "n/a", "unknown"].contains($0.lowercased()) })
+            return PhotoDescription(caption: PhotoDescription.withoutGuesses(text("caption")), keywords: list("keywords").map(PhotoDescription.withoutGuesses), details: details)
         } catch let error as LanguageModelError {
             switch error {
             case .guardrailViolation, .refusal, .unsupportedLanguageOrLocale: return nil

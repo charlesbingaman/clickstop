@@ -27,6 +27,14 @@ import Testing
         #expect(cast.people.count == 2 && cast.people.allSatisfy { $0.faces[0] != $0.faces[1] }, "\(cast)")
     }
 
+    @Test func followsPeopleWhenTheCameraIsTurned() {
+        // Four people upright, then the same four in a wide photo: each face takes less of the width and more of the height.
+        let upright = [0.14, 0.38, 0.62, 0.86].map { GroupCast.Face(area: .init(x: $0 - 0.08, y: 0.4, width: 0.16, height: 0.107), quality: 0.6) }
+        let wide = [0.29, 0.43, 0.57, 0.71].map { GroupCast.Face(area: .init(x: $0 - 0.045, y: 0.25, width: 0.09, height: 0.135), quality: 0.6) }
+        let cast = GroupCast([upright, wide])
+        #expect(cast.people.count == 4 && cast.people.allSatisfy { $0.faces[0] == $0.faces[1] }, "\(cast)")
+    }
+
     @Test func leavesOutPassersBy() {
         let shots = [[face(0.2), face(0.5)], [face(0.2), face(0.5), face(0.9)], [face(0.2), face(0.5)], [face(0.2), face(0.5)]]
         #expect(GroupCast(shots).people.count == 2)

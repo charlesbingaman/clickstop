@@ -49,12 +49,20 @@ enum PhotoChecker {
         return request.results?.first.map { Double($0.overallScore) }
     }
 
+    /// Largest first. The heads are looked for on their own, because together with the eyes and mouth Vision only tells
+    /// turned heads in steps of 45 degrees.
+    private static func heads(_ handler: VNImageRequestHandler) -> [VNFaceObservation] {
+        let heads = VNDetectFaceRectanglesRequest(), marks = VNDetectFaceLandmarksRequest()
+        try? handler.perform([heads])
+        guard let found = heads.results, !found.isEmpty else { return [] }
+        marks.inputFaceObservations = found
+        try? handler.perform([marks])
+        return (marks.results ?? []).filter { $0.confidence > 0.6 && $0.boundingBox.height > 0.04 }.sorted { $0.boundingBox.height > $1.boundingBox.height }
+    }
+
     /// Largest first. Faces in the background are left out.
     private static func faces(in picture: Picture, _ gray: GrayPicture) -> [PhotoCheck.Face] {
-        let request = VNDetectFaceLandmarksRequest(), handler = VNImageRequestHandler(cvPixelBuffer: picture.buffer)
-        try? handler.perform([request])
-        let found = (request.results ?? []).filter { $0.confidence > 0.6 && $0.boundingBox.height > 0.04 }
-            .sorted { $0.boundingBox.height > $1.boundingBox.height }
+        let handler = VNImageRequestHandler(cvPixelBuffer: picture.buffer), found = heads(handler)
         guard let largest = found.first?.boundingBox.height else { return [] }
         let judge = VNDetectFaceCaptureQualityRequest()
         judge.inputFaceObservations = found
@@ -74,12 +82,10 @@ enum PhotoChecker {
 
     /// Where the larger faces look and whether their eyes are shut, for finding a photo by it.
     static func looks(in picture: Picture) -> [(gaze: PhotoDescription.Gaze, hasClosedEyes: Bool)] {
-        let request = VNDetectFaceLandmarksRequest()
-        try? VNImageRequestHandler(cvPixelBuffer: picture.buffer).perform([request])
-        let found = (request.results ?? []).filter { $0.confidence > 0.6 && $0.boundingBox.height > 0.04 }.sorted { $0.boundingBox.height > $1.boundingBox.height }
-        return found.prefix(24).map { face in
+        heads(VNImageRequestHandler(cvPixelBuffer: picture.buffer)).prefix(24).map { face in
             let turn = (face.yaw?.doubleValue ?? 0) * 180 / .pi, tip = (face.pitch?.doubleValue ?? 0) * 180 / .pi
-            let gaze: PhotoDescription.Gaze = abs(turn) < 18 && abs(tip) < 18 ? .camera : abs(turn) >= abs(tip) ? (turn < 0 ? .left : .right) : tip > 0 ? .down : .up
+            // Someone at the edge of a group turns the head by up to 29 degrees and still looks into the camera.
+            let gaze: PhotoDescription.Gaze = abs(turn) < 32 && abs(tip) < 25 ? .camera : abs(turn) >= abs(tip) ? (turn < 0 ? .left : .right) : tip > 0 ? .down : .up
             return (gaze, openness(of: face, in: picture.size).map { $0 < PhotoCheck.shutEyes } ?? false)
         }
     }

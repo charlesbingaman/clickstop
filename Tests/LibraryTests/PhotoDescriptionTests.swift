@@ -37,6 +37,16 @@ import Testing
         #expect(tidy.caption == "A pear." && tidy.keywords == ["pear", "fruit", "still life"], "\(tidy)")
     }
 
+    @Test func doesNotGuessWhoSomeoneIs() {
+        let captions = ["A man in a blue suit holding his helmet.": "A person in a blue suit holding their helmet.", "A young woman, smiling": "A young person, smiling",
+                        "A man and a woman, laughing.": "Two people, laughing.", "A female astronaut and two men": "An astronaut and two people",
+                        "Women at a table with the girl's cake": "People at a table with the girl's cake", "A mannequin on a manual.": "A mannequin on a manual."]
+        for (caption, plain) in captions { #expect(PhotoDescription.withoutGuesses(caption) == plain) }
+        let person = SearchWords(PhotoDescription(caption: "A person in a red dress laughing.", keywords: ["portrait"]))
+        for text in ["woman in a red dress", "man laughing", "person"] { #expect(finds(text, person), "\(text)") }
+        #expect(PhotoDescription(caption: "A watch.", keywords: [], details: ["No setting visible", "none", "silver watch"]).details == ["silver watch"])
+    }
+
     @Test func keepsDescriptionsWithTheirShoot() throws {
         let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: place) }

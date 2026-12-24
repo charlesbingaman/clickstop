@@ -19,11 +19,46 @@ public struct PhotoDescription: Codable, Equatable, Sendable {
     public init(caption: String, keywords: [String], details: [String] = [], gazes: [Gaze] = [], hasClosedEyes: Bool = false) {
         self.caption = Self.tidy(caption: caption)
         self.keywords = Self.tidy(keywords: keywords)
-        self.details = details.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        self.details = details.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && !Self.saysNothing($0) }
         (self.gazes, self.hasClosedEyes) = (gazes, hasClosedEyes)
     }
 
     public var isEmpty: Bool { caption.isEmpty && keywords.isEmpty }
+
+    /// The model likes to go on where there is nothing to say: "none", "no setting visible".
+    private static func saysNothing(_ text: String) -> Bool {
+        let text = text.lowercased()
+        return ["none", "n/a", "unknown", "empty"].contains(text) || text.hasPrefix("no ") || text.contains("not visible") || text.contains("cannot be seen")
+    }
+
+    /// Whether someone is a man or a woman cannot be seen, and the model gets it wrong. So it is a person here.
+    public static func withoutGuesses(_ text: String) -> String {
+        let one = ["man", "woman", "lady", "gentleman", "guy"], many = ["men", "women", "ladies", "gentlemen", "guys"]
+        let others = ["boy": "child", "girl": "child", "boys": "children", "girls": "children", "his": "their", "her": "their", "he": "the person", "she": "the person", "himself": "themself", "herself": "themself"]
+        var words = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        func core(_ word: String) -> String { word.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+        // "A man and a woman"
+        if let place = words.indices.first(where: { place in
+            guard place + 4 < words.count else { return false }
+            let part = words[place...(place + 4)].map(core)
+            return ["a", "an"].contains(part[0]) && one.contains(part[1]) && part[2] == "and" && ["a", "an", "another"].contains(part[3]) && one.contains(part[4])
+        }) {
+            let end = words[place + 4].drop(while: \.isLetter)
+            words.replaceSubrange(place...(place + 4), with: [words[place].first == "A" ? "Two" : "two", "people" + end])
+        }
+        // "A female astronaut"
+        while let place = words.firstIndex(where: { ["male", "female"].contains(core($0)) }), place + 1 < words.count {
+            words.remove(at: place)
+            if place > 0, ["a", "an"].contains(words[place - 1].lowercased()) {
+                words[place - 1] = String(words[place - 1].prefix(1)) + ("aeiou".contains(words[place].lowercased().prefix(1)) ? "n" : "")
+            }
+        }
+        return words.map { word in
+            let own = core(word)
+            guard let new = one.contains(own) ? "person" : many.contains(own) ? "people" : others[own], let place = word.range(of: own, options: .caseInsensitive) else { return word }
+            return word.replacingCharacters(in: place, with: word[place].first?.isUppercase == true ? new.prefix(1).uppercased() + new.dropFirst() : new)
+        }.joined(separator: " ")
+    }
 
     /// Says what is there instead of "This image shows".
     static func tidy(caption: String) -> String {
@@ -110,7 +145,9 @@ public struct SearchWords: Sendable {
         let same = ["laughing smiling grinning laughter smile", "happy joyful cheerful smiling laughing", "sad serious somber", "woman lady female", "man male gentleman guy", "kid child boy girl toddler children",
                     "baby infant newborn", "sunglasses shades", "glasses eyeglasses spectacles", "outdoors outside outdoor", "indoors inside indoor", "couch sofa", "cup mug teacup", "sneakers trainers shoes",
                     "phone smartphone cellphone", "gray grey", "bottle flask vial", "dish plate bowl", "dessert cake pastry", "closeup macro", "sea ocean", "photographer camera", "wood wooden", "hat cap beanie", "dress gown"]
-        let wide = ["person woman man girl boy child lady people model bride groom", "people person woman man group crowd couple family women men", "portrait headshot face", "food dish meal fruit vegetable bread cake dessert pastry meat fish pasta soup salad cheese pizza burger",
+        // The Mac writes "person" for everyone, so these find all people it described.
+        let wide = ["woman person people", "man person people", "women people person", "men people person", "girl child children", "boy child children",
+                    "person woman man girl boy child lady people model bride groom", "people person woman man group crowd couple family women men", "portrait headshot face", "food dish meal fruit vegetable bread cake dessert pastry meat fish pasta soup salad cheese pizza burger",
                     "fruit apple pear orange lemon berry strawberry grape banana peach fig", "drink coffee tea wine beer juice cocktail water", "clothes dress shirt jacket coat suit skirt sweater", "shoes sneakers boots heels sandals",
                     "jewelry ring necklace earring bracelet watch", "cosmetics lipstick cream perfume makeup serum", "flower rose tulip lily bouquet blossom", "animal dog cat bird horse", "product bottle box package jar",
                     "red crimson scarlet burgundy maroon", "blue navy teal turquoise azure", "green olive emerald lime", "purple violet lavender lilac", "brown tan beige", "pink magenta rose", "yellow gold mustard", "white cream ivory", "orange amber"]
