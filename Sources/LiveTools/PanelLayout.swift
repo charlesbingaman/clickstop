@@ -9,10 +9,10 @@ public enum PanelLayout: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .photosLeft: return "Photos left, controls below"
-        case .photosRight: return "Photos right, controls below"
-        case .controlsLeft: return "Controls left, photos below"
-        case .controlsRight: return "Controls right, photos below"
+        case .photosLeft: return "Photos Left, Controls Below"
+        case .photosRight: return "Photos Right, Controls Below"
+        case .controlsLeft: return "Controls Left, Photos Below"
+        case .controlsRight: return "Controls Right, Photos Below"
         }
     }
 }

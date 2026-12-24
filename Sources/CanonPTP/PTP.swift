@@ -1,3 +1,4 @@
+@_exported import Cameras
 import Foundation
 
 /// A completed PTP transaction.
@@ -18,39 +19,16 @@ public protocol PTPTransport: Sendable {
     func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply
 }
 
+public enum PTPOperation {
+    public static let getDeviceInfo: UInt16 = 0x1001
+    public static let getObjectInfo: UInt16 = 0x1008
+}
+
 public enum PTPResponse {
     public static let ok: UInt16 = 0x2001
     public static let deviceBusy: UInt16 = 0x2019
     /// Canon: the live view stream has no frame to hand over yet.
     public static let canonNotReady: UInt16 = 0xA102
-}
-
-public enum CameraError: Error, Equatable, LocalizedError {
-    case refused(operation: UInt16, response: UInt16)
-    case malformedReply
-    case noReply
-    case disconnected
-    /// The camera would not fire while it was asked to focus first.
-    case notFocused
-    case shortTransfer(expected: Int, received: Int)
-
-    public var errorDescription: String? {
-        switch self {
-        case .refused(let operation, PTPResponse.deviceBusy):
-            return "The camera is busy (operation \(hex(operation)))."
-        case .refused(let operation, let response):
-            return "The camera refused operation \(hex(operation)) with response \(hex(response))."
-        case .malformedReply: return "The camera sent a reply that could not be read."
-        case .noReply: return "The camera stopped answering."
-        case .disconnected: return "The camera is disconnected."
-        case .notFocused:
-            return "The camera would not fire. It probably could not focus, as in dim light or with the lens cap on."
-        case .shortTransfer(let expected, let received):
-            return "The photo is incomplete: \(received) of \(expected) bytes arrived."
-        }
-    }
-
-    private func hex(_ value: UInt16) -> String { "0x" + String(value, radix: 16, uppercase: true) }
 }
 
 /// The 12-byte header plus parameters that PTP puts around commands and responses.
@@ -75,6 +53,29 @@ public enum PTPContainer {
               data.count % 4 == 0, reader.u16(4) == responseType, let code = reader.u16(6)
         else { return nil }
         return (code, stride(from: 12, to: data.count, by: 4).compactMap(reader.u32))
+    }
+}
+
+/// What a camera says about itself in the standard way.
+struct DeviceInfo: Equatable {
+    var operations: Set<UInt16> = []
+    var model = ""
+
+    init() {}
+
+    init?(_ data: Data) {
+        let reader = ByteReader(data)
+        guard let note = reader.bytes(8, 1)?.first else { return nil }
+        var offset = 9 + Int(note) * 2 + 2
+        func numbers() -> [UInt16]? {
+            guard let count = reader.u32(offset), reader.bytes(offset + 4, Int(count) * 2) != nil else { return nil }
+            defer { offset += 4 + Int(count) * 2 }
+            return (0..<Int(count)).compactMap { reader.u16(offset + 4 + $0 * 2) }
+        }
+        guard let operations = numbers(), numbers() != nil, numbers() != nil, numbers() != nil, numbers() != nil,
+              let maker = reader.bytes(offset, 1)?.first else { return nil }
+        self.operations = Set(operations)
+        model = reader.ptpString(offset + 1 + Int(maker) * 2) ?? ""
     }
 }
 

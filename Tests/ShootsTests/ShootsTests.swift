@@ -57,6 +57,24 @@ struct ShootsTests {
         #expect(PhotoNumbers().nextNumber(in: shoot(set: "Plums", parts: [.shoot]), camera: "") == 2)
     }
 
+    @Test func stacksGetTheirOwnFolders() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var numbers = PhotoNumbers()
+        var folders = SeriesFolders(kind: "Stack", size: 2, in: shoot().setFolder)
+        for name in ["1.JPG", "1.CR3", "2.JPG", "3.JPG"] {
+            try write(numbers.place(for: name, in: shoot(separatesRaw: name.hasPrefix("1")), camera: "", group: folders.folder(for: name)))
+        }
+        folders.limit = 3
+        #expect(folders.folder(for: "4.JPG") == nil && folders.folder(for: "2.CR3") == "Stack 01")
+        let files = try FileManager.default.subpathsOfDirectory(atPath: shoot().setFolder.path).filter { $0.contains(".") }.sorted()
+        #expect(files == ["Stack 01/JPEG/Winter-still-life_Pears_0001.JPG", "Stack 01/RAW/Winter-still-life_Pears_0001.CR3",
+                          "Stack 01/Winter-still-life_Pears_0002.JPG", "Stack 02/Winter-still-life_Pears_0003.JPG"])
+        // The next series goes on counting.
+        var next = SeriesFolders(kind: "Stack", size: 2, in: shoot().setFolder)
+        #expect(next.folder(for: "9.JPG") == "Stack 03")
+        #expect(SeriesFolders.isSeries("Bracket 12") && !SeriesFolders.isSeries("Stacks") && !SeriesFolders.isSeries("Stack of books"))
+    }
+
     @Test func olderShootsKeepTheirFolder() throws {
         // As saved before the date was written with dots.
         var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(shoot())) as? [String: Any])

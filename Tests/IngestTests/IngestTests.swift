@@ -198,3 +198,22 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(CameraClock.day(of: at("2026-01-02 23:59")) == "2026-01-02")
     }
 }
+
+@Suite struct MissedPhotosTests {
+    private func file(_ name: String, _ seconds: Double) -> CardFile {
+        CardFile(object: CameraObject(handle: 1, format: 0x3801, size: 5, name: name, isHeldForHost: false),
+                 taken: Date(timeIntervalSince1970: seconds))
+    }
+
+    @Test func startsAfterTheLastPhotoThatArrived() {
+        let card = [file("D.JPG", 40), file("OLD.JPG", 5), file("A.JPG", 10), file("C.JPG", 30), file("B.JPG", 20)]
+        // The camera's clock is far off, but A came over the cable.
+        let lostAt = Date(timeIntervalSince1970: 1_000_000)
+        #expect(MissedPhotos.find(on: card, shot: ["A.JPG"], lostAt: lostAt) { $0.name == "C.JPG" }.map(\.name) == ["B.JPG", "D.JPG"])
+    }
+
+    @Test func goesByTheClockWithoutOne() {
+        let card = [file("OLD.JPG", 100), file("NEW.JPG", 1000)]
+        #expect(MissedPhotos.find(on: card, shot: [], lostAt: Date(timeIntervalSince1970: 1010)) { _ in false }.map(\.name) == ["NEW.JPG"])
+    }
+}

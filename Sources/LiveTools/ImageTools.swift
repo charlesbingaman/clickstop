@@ -45,7 +45,29 @@ public enum FalseColor {
     }
 }
 
+/// The average color of a small part of the picture, from 0 to 255.
+public struct Patch: Equatable, Sendable {
+    public var red: Double, green: Double, blue: Double
+}
+
 public enum LiveImage {
+    /// - Parameter place: as fractions of the picture from its top left.
+    public static func patch(at place: (x: Double, y: Double), in pixels: UnsafeMutableBufferPointer<UInt8>, width: Int, height: Int) -> Patch {
+        let radius = max(2, width / 80)
+        let x = min(max(Int(place.x * Double(width)), radius), max(radius, width - radius - 1))
+        let y = min(max(Int(place.y * Double(height)), radius), max(radius, height - radius - 1))
+        var sum = (0, 0, 0), count = 0
+        for row in max(0, y - radius)...min(height - 1, y + radius) {
+            for column in max(0, x - radius)...min(width - 1, x + radius) {
+                let p = (row * width + column) * 4
+                sum = (sum.0 + Int(pixels[p]), sum.1 + Int(pixels[p + 1]), sum.2 + Int(pixels[p + 2]))
+                count += 1
+            }
+        }
+        let all = Double(max(1, count))
+        return Patch(red: Double(sum.0) / all, green: Double(sum.1) / all, blue: Double(sum.2) / all)
+    }
+
     static let highlightLevel: UInt8 = 243 // 95 percent
     static let edgeStrength = 72
 

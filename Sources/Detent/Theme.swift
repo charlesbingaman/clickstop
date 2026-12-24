@@ -70,21 +70,17 @@ struct KeyCap: View {
 
 /// Glass is for controls that float over the picture, and for nothing else. Toolbars, sheets,
 /// popovers and menus bring their own. Before macOS 26 a standard material takes its place.
+/// A tint marks what is switched on, as a solid fill.
 extension View {
     @ViewBuilder func floatingGlass<Outline: Shape>(in shape: Outline, tint: Color? = nil, isInteractive: Bool = false) -> some View {
-        if #available(macOS 26, *) {
-            glassEffect(.regular.tint(tint).interactive(isInteractive), in: shape)
+        if let tint {
+            // Glass dims its tint when another app is in front, and dark text would vanish on it.
+            background(tint, in: shape)
+        } else if #available(macOS 26, *) {
+            // A touch of black keeps white text readable over a white picture.
+            glassEffect(.regular.tint(.black.opacity(0.35)).interactive(isInteractive), in: shape)
         } else {
-            background(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.regularMaterial), in: shape)
-        }
-    }
-
-    /// A button that floats over the picture. Only the main action is prominent.
-    @ViewBuilder func floatingButton(isProminent: Bool = false) -> some View {
-        if #available(macOS 26, *) {
-            if isProminent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
-        } else {
-            if isProminent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+            background(.regularMaterial, in: shape)
         }
     }
 }

@@ -94,6 +94,8 @@ struct MarkEditor: View {
             }
         }
         .frame(height: 220)
+        // As on the shooting screen, which is always dark.
+        .environment(\.colorScheme, .dark)
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
     }
 
@@ -143,6 +145,8 @@ struct MarkEditor: View {
         } footer: {
             Text("Click a quarter to change it, or drag it onto another to swap them. Marks go on to Lightroom Classic. Rejecting never deletes a photo.")
                 .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading)
         }
     }
 

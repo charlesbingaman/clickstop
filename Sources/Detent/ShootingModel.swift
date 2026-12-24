@@ -1,6 +1,6 @@
 import AppKit
+import Cameras
 import CameraSimulator
-import CanonPTP
 import ImageIO
 import Ingest
 import LiveTools
@@ -22,6 +22,21 @@ struct Photo: Identifiable {
 final class LivePicture: ObservableObject {
     @Published fileprivate(set) var frame: CGImage?
     fileprivate(set) var histogram = Histogram()
+    fileprivate(set) var focus: [FocusFrame] = []
+    /// Where to measure the color, as fractions of the picture on screen.
+    var probe: CGPoint?
+    fileprivate(set) var patch: Patch?
+    fileprivate(set) var count = 0
+
+    /// The color at the probe once this many new pictures have come in, or nil if they do not.
+    func patch(after frames: Int) async -> Patch? {
+        let wanted = count + frames
+        for _ in 0..<200 {
+            if count >= wanted { return patch }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
+    }
 }
 
 @MainActor
@@ -38,7 +53,8 @@ final class ShootingModel: ObservableObject {
             if hasFrame != (newValue != nil) { hasFrame = newValue != nil }
         }
     }
-    @Published private(set) var state = CameraState()
+    /// What the camera has said about itself.
+    @Published private(set) var camera = CameraStatus()
     /// Newest first.
     @Published private(set) var photos: [Photo] = []
     /// The newest photo, large enough to lay over the live view.
@@ -46,10 +62,15 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var reviewed: Photo?
     @Published private(set) var reviewImage: CGImage?
     @Published private(set) var isZoomed = false
+    static let zoomFactor = 5.0
+    /// The middle of the magnified part, as fractions of the whole picture.
+    @Published private(set) var zoomCenter = CGPoint(x: 0.5, y: 0.5)
+    /// Whether the shutter is being held for a burst.
+    @Published private(set) var isHolding = false
     /// Whether the list of sets is open.
     @Published var isChoosingSet = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
-    @Published private var wanted: [CanonProperty: UInt32] = [:]
+    @Published private var wanted: [CameraSetting: SettingValue] = [:]
     private(set) var timings = Timings()
     @Published private(set) var isShooting = false
     @Published private(set) var problem: String? {
@@ -66,6 +87,9 @@ final class ShootingModel: ObservableObject {
     let shoots = ShootBook()
     let lightroom = LightroomLink()
     let marks = MarkBook()
+    let focus = FocusControl()
+    let series = SeriesControl()
+    let neutral = NeutralPicker()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
@@ -74,64 +98,103 @@ final class ShootingModel: ObservableObject {
     private var opened: [URL: CGImage] = [:]
 
     private let finder = CameraFinder()
-    private var session: CameraSession?
+    private var demo: SimulatedCamera?
+    private var session: (any RemoteCamera)?
     private var work: [Task<Void, Never>] = []
     private var shutterTimes: [ContinuousClock.Instant] = []
     private var hasStarted = false
-    private var lastCopy: Task<Void, Never>?
+    /// Photos the camera has announced that are not on the Mac yet. They outlive a lost connection.
+    private var toCopy: [WaitingPhoto] = []
+    private var copier: Task<Void, Never>?
+    private var isCopying = false
+    private var connectedAt = ContinuousClock.now
+    /// How often the connection was started again since it last worked for a while.
+    private var reconnects = 0
+    private var lost: (camera: String, session: any RemoteCamera)?
+    /// Set until the photos that were taken without the cable are found.
+    private var lostAt: Date?
     private var isLiveViewResting = false
     private var liveViewSwitch: Task<Void, Never>?
-    private var openSteps = ""
-    private var lastShot = ""
-    private var sending: Set<CanonProperty> = []
+    /// The photos that were copied while shooting, by the camera's own names.
+    private var shotNames: Set<String> = []
+    private var notes: [String] = []
+    private var sending: Set<CameraSetting> = []
+    private var seriesFolders: SeriesFolders?
+    private var hold: Task<Void, Never>?
+    private var holdEnd: Task<Void, Never>?
+    private var holdEnded = ContinuousClock.now - .seconds(60)
+    private var zoomMove: Task<Void, Never>?
     /// The assistants that are drawn into the live view.
     var tools = ImageTools()
     var usesAutofocus = true
 
     var isConnected: Bool { cameraName != nil }
+    /// The camera, for the parts of the app that talk to it themselves.
+    var remote: (any RemoteCamera)? { isConnected ? session : nil }
 
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        focus.model = self
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
         importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
+        importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onCopied = { [weak self] shoot in
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
         }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
-        finder.onConnect = { [weak self] name, transport in
-            MainActor.assumeIsolated { self?.connect(name, transport) }
+        finder.onConnect = { [weak self] name, driver in
+            MainActor.assumeIsolated { self?.connect(name, driver) }
         }
         finder.onDisconnect = { [weak self] in
-            MainActor.assumeIsolated { self?.reset("The camera was disconnected.") }
+            MainActor.assumeIsolated { self?.disconnected() }
         }
+        finder.onOpenFailed = { [weak self] error in MainActor.assumeIsolated { self?.reconnect(after: error) } }
         if ProcessInfo.processInfo.arguments.contains("--demo") { startDemo() } else { finder.start() }
     }
 
     func startDemo() {
         guard session == nil else { return }
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
-        connect("Demo camera", camera)
-        work.append(Task.detached { [importer] in
+        demo = camera
+        connect("Demo camera", .demo(camera))
+        Task.detached { [importer] in
             await camera.insertCard(DemoPicture.card())
             // About as long as a large photo takes over a fast cable, so an import can be watched and stopped.
             await camera.setReadDelay(.milliseconds(100))
             // Drawing the card takes longer than connecting, so it may have looked empty at first.
             await importer.read()
             var phase = 0.0
-            while !Task.isCancelled {
+            while true {
                 phase += 0.02
-                await camera.setFrame(DemoPicture.jpeg(width: 960, phase: phase))
+                let look = await DemoPicture.Look(of: camera, showing: self.camera)
+                await camera.setFrame(DemoPicture.jpeg(width: 960, phase: phase, look: look))
                 try? await Task.sleep(for: .milliseconds(30))
             }
-        })
+        }
+        // To check by eye that the app comes back from a loose cable.
+        guard ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
+        Task.detached {
+            var round = 0
+            while true {
+                try? await Task.sleep(for: .seconds(12))
+                await camera.setUnplugged(true)
+                try? await Task.sleep(for: .seconds(2))
+                round += 1
+                await camera.shootUnplugged(name: String(format: "ALONE%03d.JPG", round), taken: CameraClock.now)
+                try? await Task.sleep(for: .seconds(2))
+                await camera.setUnplugged(false)
+            }
+        }
     }
 
-    private func connect(_ name: String, _ transport: any PTPTransport) {
+    private func connect(_ name: String, _ driver: CameraDriver) {
         guard session == nil else { return }
-        let session = CameraSession(transport: transport)
+        // The camera may still have settings that were changed over the lost connection.
+        let session = driver.connect(lost?.camera == name ? lost?.session : nil)
         self.session = session
+        connectedAt = .now
         status = "Starting \(name)…"
         problem = nil
         let began = ContinuousClock.now
@@ -139,45 +202,63 @@ final class ShootingModel: ObservableObject {
             do {
                 try await session.open()
                 timings.add(.connect, since: began)
-                state = await session.state
-                openSteps = await session.openSteps
-                    .map { "\($0.name) \(Int($0.duration / .milliseconds(1))) ms" }.joined(separator: ", ")
+                camera = await session.status
+                notes = await session.notes
                 cameraName = name
-                link = transport is USBTransport ? USBLink.canonCamera() : nil
+                link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
-                try await session.startLiveView()
+                do {
+                    if !isLiveViewResting { try await session.startLiveView() }
+                } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
+                    problem = "Live view did not start. \(error.localizedDescription)"
+                }
                 work.append(Task { await self.watchLiveView(session, since: began) })
                 work.append(Task { await self.watchEvents(session) })
-                importer.connect(session, camera: name, isDemo: !(transport is USBTransport))
+                copyWaiting(from: session)
+                importer.connect(session, camera: name, isDemo: driver.isDemo)
             } catch {
-                await fail(error)
+                await recover(session, from: error)
             }
         })
     }
 
     // MARK: Loops
 
-    private func watchLiveView(_ session: CameraSession, since began: ContinuousClock.Instant) async {
+    private func watchLiveView(_ session: any RemoteCamera, since began: ContinuousClock.Instant) async {
         var previous: ContinuousClock.Instant?
-        do {
-            while !Task.isCancelled {
+        var faults = 0
+        while !Task.isCancelled {
+            do {
                 if isLiveViewResting {
                     previous = nil
                     try await Task.sleep(for: .milliseconds(100))
                     continue
                 }
-                guard let jpeg = try await session.liveViewFrame() else {
+                guard let news = try await session.liveFrame() else {
                     try await Task.sleep(for: .milliseconds(5))
                     continue
                 }
-                guard let shown = await Self.draw(jpeg, with: tools) else { continue }
+                faults = 0
+                let probe = live.probe
+                guard let shown = await Self.draw(news.jpeg, with: tools, probe: probe) else { continue }
                 live.histogram = shown.1
+                live.patch = shown.2
+                live.count += 1
+                live.focus = news.focus
                 frame = shown.0
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
+            } catch {
+                if CameraError.isLinkLost(error) { return await recover(session, from: error) }
+                // A camera that shows a menu or records a movie can refuse for a while.
+                faults += 1
+                previous = nil
+                if faults == 10 {
+                    frame = nil
+                    problem = "Live view stopped. It returns by itself once the camera allows it. \(error.localizedDescription)"
+                }
+                try? await Task.sleep(for: .milliseconds(faults < 10 ? 200 : 1000))
             }
-        } catch {
-            await fail(error)
         }
     }
 
@@ -197,60 +278,116 @@ final class ShootingModel: ObservableObject {
         }
     }
 
-    private func watchEvents(_ session: CameraSession) async {
+    private func watchEvents(_ session: any RemoteCamera) async {
         var lastKeepAwake = ContinuousClock.now
-        do {
-            while !Task.isCancelled {
+        var faults = 0
+        while !Task.isCancelled {
+            do {
                 try await session.pollEvents()
-                let latest = await session.state
-                if latest != state { state = latest }
+                let latest = await session.status
+                if latest != camera { camera = latest }
                 enqueue(await session.takePendingObjects(), from: session)
-                if await session.isShuttingDown { return reset("The camera turned itself off.") }
+                if await session.isShuttingDown { return await forget(session, "The camera turned itself off.") }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
                     try await session.keepAwake()
                 }
+                faults = 0
                 try await Task.sleep(for: .milliseconds(20))
+            } catch {
+                faults += 1
+                if CameraError.isLinkLost(error) || faults == 15 { return await recover(session, from: error) }
+                try? await Task.sleep(for: .milliseconds(200))
             }
-        } catch {
-            await fail(error)
         }
     }
 
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
-    private func enqueue(_ objects: [CameraObject], from session: CameraSession) {
+    private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
+        guard !objects.isEmpty else { return }
         // Numbers follow the order the photos were taken in, not the order they are copied in.
-        let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName)) }
+        let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName, group: seriesFolders?.folder(for: $0.fileName))) }
         for (object, place) in places.sorted(by: { $0.0.size < $1.0.size }) {
-            let previous = lastCopy
-            let task = Task {
-                await previous?.value
-                guard !Task.isCancelled else { return }
-                await copy(object, from: session, to: place)
+            toCopy.append(WaitingPhoto(object: object, place: place, camera: cameraName))
+        }
+        copyWaiting(from: session)
+    }
+
+    /// Photos taken with the camera's own button while the cable was out follow in the order they were taken.
+    private func collectMissed(from card: [CardFile]) {
+        guard let since = lostAt, let session, lost?.camera == cameraName else { return }
+        lostAt = nil
+        let waiting = Set(toCopy.map(\.object.fileName))
+        let missed = MissedPhotos.find(on: card, shot: shotNames, lostAt: since) { waiting.contains($0.name) || importer.isKnown($0) }
+        guard !missed.isEmpty else { return }
+        // After a long break they may belong to another shoot, and that is for the photographer to say.
+        guard CameraClock.now.timeIntervalSince(since) < 1800, missed.count <= 200 else {
+            problem = "\(missed.count) photos were taken without the cable. Choose Import from Camera to sort them."
+            return
+        }
+        for file in missed {
+            toCopy.append(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName))
+        }
+        copyWaiting(from: session)
+    }
+
+    private func copyWaiting(from session: any RemoteCamera) {
+        guard !isCopying, self.session === session, toCopy.contains(where: { $0.camera == cameraName }) else { return }
+        isCopying = true
+        let camera = cameraName
+        let previous = copier
+        copier = Task {
+            // The last photo of a lost connection may still be on its way to the disk.
+            await previous?.value
+            while self.session === session, let next = toCopy.first(where: { $0.camera == camera }) {
+                guard await copy(next, from: session) else { return }
             }
-            lastCopy = task
-            work.append(task)
+            if self.session === session { isCopying = false }
         }
     }
 
-    private func copy(_ object: CameraObject, from session: CameraSession, to place: Place) async {
+    /// - Returns: false when the connection is gone. The photo then waits for the next one.
+    private func copy(_ waiting: WaitingPhoto, from session: any RemoteCamera) async -> Bool {
+        let object = waiting.object, place = waiting.place
         let shutter = shutterTimes.isEmpty ? nil : shutterTimes.removeFirst()
         if let shutter { timings.add(.photoAnnounced, since: shutter) }
         let began = ContinuousClock.now
-        do {
-            let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
-            let seconds = (ContinuousClock.now - began) / .seconds(1)
-            if let shutter { timings.add(.photoSaved, since: shutter) }
-            timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
-            try await session.confirmStored(object)
-            importer.remember(object, copy: url)
-            send(url, to: place.shoot)
-            await show(url, in: place)
-        } catch {
-            let place = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
-            problem = "\(object.fileName) was not copied. \(place) \(error.localizedDescription)"
+        for attempt in 1...3 {
+            do {
+                if waiting.isFromLostConnection, try await !session.stillHas(object) {
+                    return giveUp(waiting, because: "The camera did not recognize it after reconnecting.")
+                }
+                let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
+                toCopy.removeAll { $0.id == waiting.id }
+                let seconds = (ContinuousClock.now - began) / .seconds(1)
+                if let shutter { timings.add(.photoSaved, since: shutter) }
+                timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
+                // The photo is safe by now, whatever the camera answers.
+                try? await session.confirmStored(object)
+                shotNames.insert(object.fileName)
+                importer.remember(object, copy: url)
+                send(url, to: place.shoot)
+                await show(url, in: place)
+                return true
+            } catch {
+                guard self.session === session else { return false }
+                if CameraError.isLinkLost(error) {
+                    await recover(session, from: error)
+                    return false
+                }
+                if attempt == 3 { return giveUp(waiting, because: error.localizedDescription) }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
         }
+        return true
+    }
+
+    private func giveUp(_ waiting: WaitingPhoto, because reason: String) -> Bool {
+        toCopy.removeAll { $0.id == waiting.id }
+        let place = waiting.object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
+        problem = "\(waiting.object.fileName) was not copied. \(place) \(reason)"
+        return true
     }
 
     private func send(_ url: URL, to shoot: Shoot?) {
@@ -274,7 +411,7 @@ final class ShootingModel: ObservableObject {
             photos.insert(photo, at: 0)
         }
         guard let data = await Self.read(url) else { return }
-        if let total = ShutterCount.total(inPhoto: data) { photoTotal = total }
+        if let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
         // The RAW of a pair comes second and shows the same picture.
         guard let index = photos.firstIndex(where: { $0.id == photo.id }), photos[index].preview == nil,
               let large = await Self.decode(data, maxPixels: 1600) else { return }
@@ -425,6 +562,88 @@ final class ShootingModel: ObservableObject {
         shoots.start(shoot)
     }
 
+    /// What Space does: takes a photo, starts the series, or stops it.
+    func pressShutter(autofocus: Bool? = nil) {
+        if series.isRunning { return series.stop() }
+        if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
+    }
+
+    private func startSeries(autofocus: Bool?) {
+        guard let session, isConnected, !isShooting else { return }
+        if let reason = series.plan.problem(on: camera) {
+            problem = "The series did not start. \(reason)"
+            return
+        }
+        problem = nil
+        closeReview()
+        let plan = series.plan
+        let kind = [SeriesPlan.Shot.stack: "Stack", .bracket: "Bracket"][plan.shot]
+        seriesFolders = kind.flatMap {
+            plan.ownFolders.contains(plan.shot) ? SeriesFolders(kind: $0, size: plan.photosInRound, in: shoots.folder) : nil
+        }
+        series.run(on: session, autofocus: autofocus ?? usesAutofocus) { [weak self] last, fault in
+            guard let self else { return }
+            seriesFolders?.limit = last.taken
+            if self.session !== session {
+                if last.taken != plan.photos { problem = "The series stopped after \(last.taken) photos, because the connection was lost." }
+            } else if let fault {
+                problem = "The series stopped after \(last.taken) photos. \(fault.localizedDescription)"
+            } else if last.unfocused > 0 {
+                problem = "\(last.unfocused) of \(last.taken) photos were taken although the camera could not focus."
+            }
+        }
+    }
+
+    /// In a continuous drive mode the camera fires for as long as the shutter is held.
+    private var holdsForBurst: Bool { camera.isContinuous && series.plan.isJustOnePhoto && !series.isRunning }
+
+    /// - Returns: false when holding means nothing now, and a press should take one photo.
+    @discardableResult
+    func shutterHeld(autofocus: Bool? = nil) -> Bool {
+        guard holdsForBurst, let session, isConnected, !isShooting else { return false }
+        isShooting = true
+        isHolding = true
+        problem = nil
+        closeReview()
+        hold = Task {
+            do {
+                try await session.holdShutter(autofocus: autofocus ?? usesAutofocus)
+            } catch {
+                problem = "No photo was taken. \(error.localizedDescription)"
+                canSkipFocus = error as? CameraError == .notFocused
+            }
+        }
+        // A key that never comes up must not fill the card.
+        holdEnd = Task {
+            try? await Task.sleep(for: .seconds(15))
+            if !Task.isCancelled { shutterLetGo() }
+        }
+        return true
+    }
+
+    func shutterLetGo() {
+        guard isHolding, let session else { return }
+        isHolding = false
+        holdEnded = .now
+        holdEnd?.cancel()
+        Task {
+            await hold?.value
+            await session.letGo()
+            notes = await session.notes
+            isShooting = false
+        }
+    }
+
+    /// A click also comes after a hold, which has already taken its photos.
+    func shutterClicked() {
+        if isHolding || ContinuousClock.now - holdEnded < .milliseconds(300) { return }
+        if !shutterHeld() { return pressShutter() }
+        // Pressed without a hand on it, as VoiceOver does: one short press.
+        shutterLetGo()
+    }
+
+    func report(_ problem: String) { self.problem = problem }
+
     /// - Parameter autofocus: nil follows the user's choice.
     func takePhoto(autofocus: Bool? = nil) {
         guard let session, isConnected, !isShooting else { return }
@@ -442,64 +661,84 @@ final class ShootingModel: ObservableObject {
                 problem = "No photo was taken. \(error.localizedDescription)"
                 canSkipFocus = error as? CameraError == .notFocused
             }
-            lastShot = await session.lastShot
+            notes = await session.notes
             isShooting = false
         }
     }
 
     /// What a control should show: the value on its way, or else the camera's own.
-    func value(of property: CanonProperty) -> UInt32? { wanted[property] ?? state.values[property] }
+    func value(of setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.values[setting] }
 
     /// A fast drag asks for many values. Only the newest is sent once the camera has taken the last.
-    func set(_ property: CanonProperty, to value: UInt32) {
+    func set(_ setting: CameraSetting, to value: SettingValue) {
         guard let session, isConnected else { return }
-        wanted[property] = value
-        guard sending.insert(property).inserted else { return }
+        wanted[setting] = value
+        guard sending.insert(setting).inserted else { return }
         work.append(Task {
             defer {
-                sending.remove(property)
-                wanted[property] = nil
+                sending.remove(setting)
+                wanted[setting] = nil
             }
             do {
-                while let next = wanted[property] {
+                while let next = wanted[setting] {
                     let began = ContinuousClock.now
-                    try await session.set(property, to: next)
+                    try await session.set(setting, to: next)
                     timings.add(.setting, since: began)
                     // The camera confirms with an event. Without one, its own value counts.
-                    while wanted[property] == next, state.values[property] != next,
+                    while wanted[setting] == next, camera.values[setting] != next,
                           ContinuousClock.now - began < .milliseconds(500) {
                         try await Task.sleep(for: .milliseconds(10))
                     }
-                    if wanted[property] == next { break }
+                    if wanted[setting] == next { break }
                 }
             } catch is CancellationError {
             } catch {
-                problem = "\(property.title) was not changed. \(error.localizedDescription)"
+                problem = "\(setting.title) was not changed. \(error.localizedDescription)"
             }
         })
     }
 
     /// Empty when only the camera's own dial can change the mode.
-    var shootingModes: [UInt32] {
-        CanonProperty.shootingModes(offered: state.choices[.exposureMode] ?? [], camera: cameraName ?? "")
-    }
+    var shootingModes: [SettingValue] { camera.choices[.mode] ?? [] }
 
-    func toggleZoom() {
+    func toggleZoom() { Task { await zoom(!isZoomed, at: focus.lastPlace) } }
+
+    /// - Parameter place: what to magnify, as fractions of the whole picture. Nil is the middle.
+    func zoom(_ zooms: Bool, at place: CGPoint?) async {
         guard let session, isConnected else { return }
-        let zoom = !isZoomed
-        Task {
-            do {
-                try await session.setZoom(zoom ? 5 : 1)
-                isZoomed = zoom
-            } catch {
-                problem = "This camera did not zoom its live view. \(error.localizedDescription)"
-            }
+        let center = Self.zoomCenter(near: place ?? CGPoint(x: 0.5, y: 0.5))
+        do {
+            try await session.zoom(zooms ? Int(Self.zoomFactor) : 1, center: zooms ? center : nil)
+            if zooms { zoomCenter = center }
+            isZoomed = zooms
+        } catch {
+            problem = "This camera did not zoom its live view. \(error.localizedDescription)"
         }
     }
 
-    /// Only EOS R bodies can be asked safely. Others give the count when they connect, or not at all.
+    /// Moves the magnified part. A fast drag sends only the newest place.
+    func moveZoom(to place: CGPoint) {
+        guard let session, isZoomed else { return }
+        zoomCenter = Self.zoomCenter(near: place)
+        guard zoomMove == nil else { return }
+        zoomMove = Task {
+            var sent: CGPoint?
+            while isZoomed, sent != zoomCenter, self.session === session {
+                sent = zoomCenter
+                try? await session.zoom(Int(Self.zoomFactor), center: zoomCenter)
+            }
+            zoomMove = nil
+        }
+    }
+
+    /// The magnified part cannot go past the edge.
+    private static func zoomCenter(near place: CGPoint) -> CGPoint {
+        let edge = 0.5 / zoomFactor
+        return CGPoint(x: min(max(place.x, edge), 1 - edge), y: min(max(place.y, edge), 1 - edge))
+    }
+
     var canRequestShutterCount: Bool {
-        isConnected && !isReadingShutterCount && (cameraName?.contains("EOS R") ?? false)
+        isConnected && !isReadingShutterCount && camera.abilities.contains(.shutterCount)
     }
 
     func readShutterCount() {
@@ -508,7 +747,7 @@ final class ShootingModel: ObservableObject {
         Task {
             do {
                 try await session.requestShutterCount()
-                state = await session.state
+                camera = await session.status
             } catch {
                 problem = "The camera did not give its shutter count. \(error.localizedDescription)"
             }
@@ -516,23 +755,26 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// For pickers. Nil is a value that the camera does not offer.
+    func choice(of setting: CameraSetting) -> Binding<SettingValue?> {
+        Binding(get: { self.value(of: setting) }, set: { if let new = $0 { self.set(setting, to: new) } })
+    }
+
     /// Moves a setting along the list of values the camera offers.
-    func step(_ property: CanonProperty, by offset: Int) {
-        guard let choices = state.choices[property], let value = value(of: property),
+    func step(_ setting: CameraSetting, by offset: Int) {
+        guard let choices = camera.choices[setting], let value = value(of: setting),
               let index = choices.firstIndex(of: value) else { return }
         let target = min(max(index + offset, 0), choices.count - 1)
-        if target != index { set(property, to: choices[target]) }
+        if target != index { set(setting, to: choices[target]) }
     }
 
     func copyReport() {
         NSPasteboard.general.clearContents()
-        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")", "Connecting: \(openSteps)"]
-        let shown = CanonProperty.exposureControls.map { property in
-            state.values[property].map { ExposureLabel.text(for: $0, of: property) } ?? "none"
+        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + notes
+        lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
+        lines += CameraSetting.allCases.map { setting in
+            "\(setting.title): \(camera.values[setting]?.name ?? "not given"), \(camera.choices[setting]?.count ?? 0) choices"
         }
-        lines.append("Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")")
-        lines.append("Shutter count: \(state.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
-        lines.append("Settings: \(shown.joined(separator: ", "))")
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
     }
 
@@ -547,13 +789,64 @@ final class ShootingModel: ObservableObject {
         finder.closeCamera()
     }
 
-    private func fail(_ error: Error) async {
-        guard !(error is CancellationError), session != nil else { return }
-        let session = self.session
-        reset("Connection lost. Unplug the camera and plug it in again.")
-        problem = error.localizedDescription
-        await session?.close()
+    /// Starts the connection again after a fault, without anyone touching the cable.
+    private func recover(_ session: any RemoteCamera, from error: any Error) async {
+        // Several tasks notice the same fault. The first one handles it.
+        guard self.session === session else { return }
+        if ContinuousClock.now - connectedAt > .seconds(5) { reconnects = 0 }
+        await forget(session, "Reconnecting to the camera…")
+        // A camera that still answers can be left in a good state first.
+        if !CameraError.isLinkLost(error) { await session.close() }
+        reconnect(after: error)
+    }
+
+    private func reconnect(after error: any Error) {
+        guard session == nil else { return }
+        reconnects += 1
+        let wait = min(pow(2, Double(reconnects - 1)), 8)
+        if let demo {
+            status = "Reconnecting to the camera…" + waitingNote
+            Task {
+                try? await Task.sleep(for: .seconds(wait))
+                connect("Demo camera", .demo(demo))
+            }
+            return
+        }
+        if reconnects <= 6, finder.reopen(after: wait) {
+            status = "Reconnecting to the camera…" + waitingNote
+            return
+        }
         finder.closeCamera()
+        reconnects = 0
+        status = "Connection lost. Unplug the camera and plug it in again." + waitingNote
+        problem = error.localizedDescription
+    }
+
+    private func disconnected() {
+        reconnects = 0
+        guard let session else {
+            status = "The camera was disconnected." + waitingNote
+            return
+        }
+        Task { await forget(session, "The camera was disconnected.") }
+    }
+
+    /// Lets go of a connection, but keeps what the next one needs.
+    private func forget(_ session: any RemoteCamera, _ message: String) async {
+        let camera = cameraName
+        for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
+        reset(message + waitingNote)
+        guard let camera else { return }
+        lostAt = lostAt ?? CameraClock.now
+        lost = (camera, session)
+    }
+
+    private var waitingNote: String {
+        switch toCopy.count {
+        case 0: ""
+        case 1: " 1 photo is copied when it is back."
+        default: " \(toCopy.count) photos are copied when it is back."
+        }
     }
 
     private func reset(_ message: String) {
@@ -565,8 +858,14 @@ final class ShootingModel: ObservableObject {
         photoTotal = nil
         isReadingShutterCount = false
         isZoomed = false
-        state = CameraState()
+        camera = CameraStatus()
         isShooting = false
+        isHolding = false
+        holdEnd?.cancel()
+        series.stop()
+        focus.reset()
+        neutral.isPicking = false
+        isCopying = false
         status = message
     }
 
@@ -584,7 +883,7 @@ final class ShootingModel: ObservableObject {
     }
 
     /// Unpacks a live view picture and draws the assistants into it.
-    nonisolated private static func draw(_ jpeg: Data, with tools: ImageTools) async -> (CGImage, Histogram)? {
+    nonisolated private static func draw(_ jpeg: Data, with tools: ImageTools, probe: CGPoint?) async -> (CGImage, Histogram, Patch?)? {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let context = canvas(width: image.width, height: image.height, space: image.colorSpace) else { return nil }
@@ -592,8 +891,10 @@ final class ShootingModel: ObservableObject {
         guard let memory = context.data else { return nil }
         let count = image.width * image.height * 4
         let pixels = UnsafeMutableBufferPointer(start: memory.bindMemory(to: UInt8.self, capacity: count), count: count)
+        // Measured before the assistants change the colors.
+        let patch = probe.map { LiveImage.patch(at: ($0.x, $0.y), in: pixels, width: image.width, height: image.height) }
         let histogram = LiveImage.apply(tools, to: pixels, width: image.width, height: image.height)
-        return context.makeImage().map { ($0, histogram) }
+        return context.makeImage().map { ($0, histogram, patch) }
     }
 
     nonisolated private static func shrink(_ image: CGImage, to size: Int) async -> CGImage? {
@@ -628,45 +929,12 @@ final class ShootingModel: ObservableObject {
     }
 }
 
-/// A moving test picture for running without a camera.
-enum DemoPicture {
-    /// Two days of photos: an evening, then a morning and an afternoon with a long break between them.
-    static func card() -> [SimulatedCamera.StoredFile] {
-        let day = 86_400.0, today = (CameraClock.now.timeIntervalSince1970 / day).rounded(.down) * day - day
-        let flurries: [(start: Double, minutes: Double, count: Int)] = [(-6 * 3600, 70, 14), (8 * 3600, 120, 32), (14.5 * 3600, 120, 26)]
-        var number = 0
-        var files: [SimulatedCamera.StoredFile] = []
-        for flurry in flurries {
-            for index in 0..<flurry.count {
-                number += 1
-                // Uneven steps, as in real life.
-                let part = (Double(index) + 0.4 * sin(Double(index) * 2.4)) / Double(flurry.count - 1)
-                let picture = jpeg(width: 900, phase: Double(number) * 0.35)
-                files.append(.init(name: String(format: "IMG_%04d.JPG", number),
-                                   taken: Date(timeIntervalSince1970: (today + flurry.start + max(0, part) * flurry.minutes * 60).rounded()),
-                                   data: picture, thumbnail: jpeg(width: 240, phase: Double(number) * 0.35)))
-            }
-        }
-        files.append(.init(name: "MVI_0099.MP4", taken: Date(timeIntervalSince1970: today + 9 * 3600), data: Data(count: 1000)))
-        return files
-    }
-
-    static func jpeg(width: Int, phase: Double) -> Data {
-        let height = width * 2 / 3
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return Data() }
-        let w = Double(width), h = Double(height)
-        context.setFillColor(CGColor(red: 0.16, green: 0.18, blue: 0.22, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        context.setFillColor(CGColor(red: 0.95, green: 0.62, blue: 0.3, alpha: 1))
-        let size = h * 0.4
-        context.fillEllipse(in: CGRect(x: w / 2 + cos(phase) * w * 0.25 - size / 2, y: (h - size) / 2, width: size, height: size))
-        guard let image = context.makeImage() else { return Data() }
-        let output = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else { return Data() }
-        CGImageDestinationAddImage(destination, image, nil)
-        CGImageDestinationFinalize(destination)
-        return output as Data
-    }
+/// A photo that the camera has announced and that is not on the Mac yet.
+private struct WaitingPhoto: Identifiable {
+    let id = UUID()
+    let object: CameraObject
+    let place: Place
+    let camera: String?
+    /// The camera's name for the photo may have changed since, so it is checked first.
+    var isFromLostConnection = false
 }

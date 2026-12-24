@@ -1,13 +1,7 @@
+import Cameras
 import Foundation
 
-/// What the camera says about its own wear, over USB.
-public enum ShutterCount: Sendable, Equatable {
-    /// Older bodies give one exact number.
-    case exact(UInt32)
-    /// Newer bodies give two numbers, each rounded up to the next thousand:
-    /// how often the mechanical shutter moved, and every photo including electronic ones.
-    case upTo(mechanical: UInt32, total: UInt32)
-
+extension ShutterCount {
     static let exactProperty: UInt32 = 0xD1AC
     static let roundedProperty: UInt32 = 0xD167
 

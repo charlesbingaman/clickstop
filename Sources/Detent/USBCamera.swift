@@ -1,7 +1,31 @@
+import Cameras
 import CanonPTP
+import CameraSimulator
 import Foundation
 import IOKit
 @preconcurrency import ImageCaptureCore
+
+/// Which maker's language a camera speaks, found by the maker's USB number.
+struct CameraBrand {
+    let name: String
+    let vendorID: Int
+    /// - Parameter previous: the lost connection to the same camera, if there was one.
+    let connect: (any PTPTransport, _ previous: (any RemoteCamera)?) -> any RemoteCamera
+
+    static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9) { CameraSession(transport: $0, following: $1 as? CameraSession) }
+    static let all = [canon]
+}
+
+/// A camera that is ready to be connected.
+struct CameraDriver {
+    let brand: CameraBrand
+    let transport: any PTPTransport
+    var isDemo = false
+
+    func connect(_ previous: (any RemoteCamera)?) -> any RemoteCamera { brand.connect(transport, previous) }
+
+    static func demo(_ camera: SimulatedCamera) -> CameraDriver { CameraDriver(brand: .canon, transport: camera, isDemo: true) }
+}
 
 /// Sends PTP commands through macOS's own camera support, so no driver or
 /// Canon software is needed.
@@ -46,7 +70,7 @@ final class USBTransport: PTPTransport, @unchecked Sendable {
             }
             DispatchQueue.main.async { [device] in
                 device.requestSendPTPCommand(command, outData: payload) { first, second, error in
-                    if let error { return once.finish(.failure(error)) }
+                    if let error { return once.finish(.failure(CameraError.linkFailed(error.localizedDescription))) }
                     // Apple's header and documentation disagree on the order of these
                     // two, so recognise the response by its exact layout.
                     if let response = PTPContainer.response(second) {
@@ -65,8 +89,8 @@ final class USBTransport: PTPTransport, @unchecked Sendable {
 /// How the camera is linked to the Mac. A USB 2 cable or hub limits even a USB 3
 /// camera, and nothing else tells the photographer.
 enum USBLink {
-    /// The speed name and whether it is USB 3 or faster, or nil when no Canon device is found.
-    static func canonCamera() -> (name: String, isFast: Bool)? {
+    /// The speed name and whether it is USB 3 or faster, or nil when no such device is found.
+    static func camera(from brand: CameraBrand) -> (name: String, isFast: Bool)? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator)
                 == KERN_SUCCESS else { return nil }
@@ -77,7 +101,7 @@ enum USBLink {
                 IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?
                     .takeRetainedValue() as? Int
             }
-            guard number("idVendor") == 0x04A9, let speed = number("Device Speed") else { continue }
+            guard number("idVendor") == brand.vendorID, let speed = number("Device Speed") else { continue }
             switch speed {
             case ...1: return ("USB 1", false)
             case 2: return ("USB 2 (480 Mbit/s)", false)
@@ -125,22 +149,47 @@ private actor TurnGate {
     }
 }
 
-/// Finds a Canon camera on USB and opens it.
+/// Finds a camera on USB that the app can speak to, and opens it.
 final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     var onStatus: ((String) -> Void)?
-    var onConnect: ((String, USBTransport) -> Void)?
+    var onConnect: ((String, CameraDriver) -> Void)?
     var onDisconnect: (() -> Void)?
+    var onOpenFailed: ((any Error) -> Void)?
 
-    private static let canonVendorID = 0x04A9
     private let browser = ICDeviceBrowser()
     private var camera: ICCameraDevice?
     private var transport: USBTransport?
+    private var opening = 0
 
     func start() {
         browser.delegate = self
         browser.browsedDeviceTypeMask = ICDeviceTypeMask(
             rawValue: ICDeviceTypeMask.camera.rawValue | ICDeviceLocationTypeMask.local.rawValue)!
         browser.start()
+    }
+
+    /// Starts over with the camera that is plugged in, as unplugging it would.
+    /// - Returns: false when no camera is there.
+    func reopen(after delay: TimeInterval) -> Bool {
+        guard let camera else { return false }
+        transport?.close()
+        transport = nil
+        camera.requestCloseSession()
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.camera === camera, self.transport == nil else { return }
+            self.open(camera)
+        }
+        return true
+    }
+
+    private func open(_ camera: ICCameraDevice) {
+        opening += 1
+        let attempt = opening
+        camera.requestOpenSession()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self, self.opening == attempt, self.camera === camera, self.transport == nil else { return }
+            self.onOpenFailed?(CameraError.noReply)
+        }
     }
 
     func closeCamera() {
@@ -157,11 +206,11 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
     func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
         onMain { [self] in
             guard camera == nil, let found = device as? ICCameraDevice,
-                  Int(found.usbVendorID) == Self.canonVendorID else { return }
+                  CameraBrand.all.contains(where: { $0.vendorID == Int(found.usbVendorID) }) else { return }
             camera = found
             found.delegate = self
             onStatus?("Opening \(found.name ?? "camera")…")
-            found.requestOpenSession()
+            open(found)
         }
     }
 
@@ -181,15 +230,16 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
 
     func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
         onMain { [self] in
-            guard let camera, device === camera else { return }
+            guard let camera, device === camera, transport == nil,
+                  let brand = CameraBrand.all.first(where: { $0.vendorID == Int(camera.usbVendorID) }) else { return }
+            opening += 1
             if let error {
-                self.camera = nil
-                onStatus?("Could not open the camera: \(error.localizedDescription)")
+                onOpenFailed?(error)
                 return
             }
             let transport = USBTransport(device: camera)
             self.transport = transport
-            onConnect?(camera.name ?? "Canon camera", transport)
+            onConnect?(camera.name ?? "\(brand.name) camera", CameraDriver(brand: brand, transport: transport))
         }
     }
 

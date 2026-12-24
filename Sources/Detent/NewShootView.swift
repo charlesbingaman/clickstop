@@ -34,7 +34,7 @@ struct NewShootView: View {
                     .help(shoots.current == nil ? "Photos go to a folder for today, with the camera's own file names." : "")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Start Shooting") { model.startShoot(draft) }
+                Button("Start Shooting") { model.startShoot(draft) }.buttonStyle(.borderedProminent)
             }
         }
         .onAppear { isNaming = true }
@@ -190,7 +190,11 @@ struct ShootMenu: View {
         .controlSize(.large)
         .padding(20)
         .frame(width: 320)
-        .onAppear { isNaming = true }
+        .task {
+            // The popover takes the keyboard only once it is on screen.
+            try? await Task.sleep(for: .milliseconds(50))
+            isNaming = true
+        }
     }
 
     private func setButton(_ set: String) -> some View {

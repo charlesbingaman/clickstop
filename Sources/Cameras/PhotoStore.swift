@@ -3,7 +3,7 @@ import Foundation
 /// Copies photos to the computer. A photo appears under its final name only
 /// once it is complete, and an existing file is never replaced.
 public enum PhotoStore {
-    public static func save(_ object: CameraObject, from session: CameraSession, in folder: URL,
+    public static func save(_ object: CameraObject, from camera: any RemoteCamera, in folder: URL,
                             as fileName: String) async throws -> URL {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -13,7 +13,7 @@ public enum PhotoStore {
         do {
             let handle = try FileHandle(forWritingTo: partial)
             defer { try? handle.close() }
-            try await session.download(object) { try handle.write(contentsOf: $0) }
+            try await camera.download(object) { try handle.write(contentsOf: $0) }
             try handle.synchronize()
         } catch {
             try? files.removeItem(at: partial)
