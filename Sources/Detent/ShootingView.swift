@@ -467,6 +467,7 @@ private struct CameraDetails: View {
                             .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
                     }
                 }
+                if !importer.leftOnCard.isEmpty { LabeledContent("RAW files only on the card", value: importer.leftOnCard.count.formatted()) }
                 SecondCopyStatus(copies: copies, importer: importer)
             }
             if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }

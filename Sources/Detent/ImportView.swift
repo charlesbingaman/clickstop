@@ -366,6 +366,9 @@ struct ImportView: View {
         let gone = missing == 0 ? "" : ", \(missing == shoot.shots.count ? "since" : missing.formatted()) moved or deleted"
         switch importer.advice[shoot.id] {
         case .copied: return missing > 0 ? "\(all) copied" + gone : "\(all), all copied before"
+        case .partlyCopied(let done, _) where importer.rawsOnCard(of: shoot) > 0:
+            let raws = importer.rawsOnCard(of: shoot)
+            return "\(all), " + (done > 0 ? "\(done.formatted()) copied, " : "") + "\(raws.formatted()) without the RAW" + gone
         case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied\(missing > 0 ? gone : " before")"
         case .leftBehind: return "\(photos), not copied yet"
         default: return "\(photos), \(size(kept.reduce(0) { $0 + $1.size }))"
@@ -873,12 +876,14 @@ struct ImportButton: View {
 
     var body: some View {
         let isCopying = importer.phase == .copying
-        let waiting = isCopying ? importer.progress.allFiles - importer.progress.files : importer.suggestedCount
+        let waiting = isCopying ? importer.progress.allFiles - importer.progress.files : importer.suggestedCount + importer.leftOnCard.count
+        let raws = importer.leftOnCard.count
         let left = importer.progress.secondsLeft.map { ". " + ClockText.wait($0) } ?? ""
         let symbol = importer.needsLook ? "exclamationmark.triangle" : "square.and.arrow.down"
         let button = Button("Import Photos", systemImage: symbol) { importer.isOpen = true }
             .help(importer.needsLook ? "Some photos were not copied. Click to see why (⇧⌘I)"
                 : isCopying ? "Importing, \(count(waiting, "file")) to go\(left)"
+                : raws > 0 && raws == waiting ? "Import \(count(raws, "RAW file")) that are only on the card (⇧⌘I)"
                 : waiting > 0 ? "Import \(count(waiting, "new photo")) (⇧⌘I)" : "Import photos from the camera or a card (⇧⌘I)")
         if #available(macOS 26, *) { button.badge(waiting) } else { button }
     }

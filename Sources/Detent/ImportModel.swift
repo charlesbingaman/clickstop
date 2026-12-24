@@ -351,6 +351,7 @@ final class ImportModel: ObservableObject {
                 phase = .ready
                 if source.kind == .camera {
                     newestOnCamera = contents.photos.last?.name
+                    leftOnCard = []
                     onListed(contents.photos)
                 }
                 let isNew = restoreChoices()
@@ -435,6 +436,15 @@ final class ImportModel: ObservableObject {
         if files.isEmpty { movies = 0 }
         findCopied()
         regroup()
+    }
+
+    /// RAW files that were left on the camera's card while shooting, since it was last read.
+    @Published private(set) var leftOnCard: Set<String> = []
+    func staysOnCard(_ raw: CameraObject) { leftOnCard.insert(raw.fileName) }
+
+    /// How many photos of a shoot have a JPEG on the Mac and their RAW only on the card.
+    func rawsOnCard(of shoot: CardShoot) -> Int {
+        shoot.shots.count { shot in !wasCopied(shot) && shot.files.contains { copied.contains($0.id) && !gone.contains($0.id) } }
     }
 
     /// Notes a photo that was copied while shooting, so that it is not offered again.

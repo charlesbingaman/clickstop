@@ -53,6 +53,9 @@ or typed: shoot, set, date and time, camera, the camera's number or file name, I
 and a counter. Folders always start with the date. While you shoot, the title bar says what the next photo
 will be called.
 
+If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
+counts them and brings them in later under the same names.
+
 If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
 
 ## Import from the card
