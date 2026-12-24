@@ -76,6 +76,7 @@ struct ShootingView: View {
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
     private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
+
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
@@ -436,7 +437,7 @@ struct ShootingView: View {
                 return true
             }
         }
-        return key == "Esc" && stepBack()
+        return key == "Esc" && stepBack(from: event.window)
     }
 
     private func step(_ setting: CameraSetting, across: Int, down: Int) {
@@ -447,7 +448,7 @@ struct ShootingView: View {
     }
 
     /// Escape leaves one thing after the other. False when nothing was left.
-    private func stepBack() -> Bool {
+    private func stepBack(from window: NSWindow?) -> Bool {
         if series.isRunning { series.stop(); return true }
         if openTile != nil { openTile = nil; return true }
         if settings.isPlacingPoint { settings.isPlacingPoint = false; return true }
@@ -457,8 +458,10 @@ struct ShootingView: View {
             return true
         }
         if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
-        guard showsTools || desk.current != nil else { return false }
-        if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
+        if showsTools { showsTools = false; return true }
+        // Any other panel closes by itself, and the photo behind it stays open.
+        guard desk.current != nil, window?.parent == nil else { return false }
+        if !desk.stepBack() { model.closeReview() }
         return true
     }
 
@@ -494,9 +497,9 @@ struct ShootingView: View {
 
     /// Makes its dial the one that the arrow keys turn, or opens its values.
     private func choose(_ setting: CameraSetting) -> Bool {
+        // While a photo is open, what is known about it can stand in the place of the dials and buttons.
+        guard !showsPhotoColumn else { return false }
         if dials.contains(setting) {
-            // While a photo is open, what is known about it can stand in their place.
-            guard !showsPhotoColumn else { return false }
             active = setting
         } else if CameraSetting.forTiles.contains(setting) {
             // Without its button, the grid has no place to open from.

@@ -151,7 +151,7 @@ extension PhotoRecord {
 
 /// Puts groups below each other in as many columns as there is room for, each into the shortest one.
 private struct GroupFlow: Layout {
-    private static let least: CGFloat = 240, across: CGFloat = 24, down: CGFloat = 14
+    private static let least: CGFloat = 216, across: CGFloat = 24, down: CGFloat = 14
 
     private func places(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
         let count = max(1, Int((width + Self.across) / (Self.least + Self.across)))
