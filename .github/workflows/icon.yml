@@ -1,0 +1,17 @@
+name: Icon
+on:
+  push:
+    branches: [clickstop-icon]
+permissions:
+  contents: read
+jobs:
+  icon:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version; ls -d /Applications/Xcode*; cp Resources/Assets.car /tmp/old.car; xcrun assetutil --info /tmp/old.car > /tmp/old.json
+      - run: scripts/make-icon.sh
+      - run: |
+          xcrun assetutil --info Resources/Assets.car > /tmp/new.json; diff /tmp/old.json /tmp/new.json || true
+          echo "CAR-BEGIN"; base64 -b 120 -i Resources/Assets.car; echo "CAR-END"; shasum -a 256 Resources/Assets.car
