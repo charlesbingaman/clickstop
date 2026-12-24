@@ -16,6 +16,8 @@ struct ScreenChoices: Codable, Equatable {
     var showsLastPhoto = false
     var picture = PictureOverlay()
     var histogramHasColors = false
+    /// The exposure in words over the live view, for a screen that is seen from across the room.
+    var showsExposure = false
     var histogramCorner = Corner.bottomLeft
     var isMirrored = false
     var usesAutofocus = true
@@ -80,6 +82,7 @@ struct ScreenChoices: Codable, Equatable {
         overlayIndex = min(max(read(.overlayIndex, 0), 0), overlaySets.count - 1)
         picture = read(.picture, picture)
         histogramHasColors = read(.histogramHasColors, histogramHasColors)
+        showsExposure = read(.showsExposure, showsExposure)
         histogramCorner = read(.histogramCorner, histogramCorner)
         showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
         isMirrored = read(.isMirrored, isMirrored)

@@ -43,7 +43,7 @@ final class LivePicture: ObservableObject {
 
 @MainActor
 final class ShootingModel: ObservableObject {
-    @Published private(set) var status = "Connect the camera by USB and turn it on."
+    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Detent finds it by itself."
     @Published private(set) var cameraName: String?
     /// The picture changes 28 times a second, so only the views that draw it follow it.
     let live = LivePicture()
@@ -56,6 +56,10 @@ final class ShootingModel: ObservableObject {
             if hasFrame != (newValue != nil) { hasFrame = newValue != nil }
         }
     }
+    /// What the live view showed when the connection was lost.
+    @Published private(set) var lastFrame: CGImage?
+    /// Photos that were taken without the cable and are being copied now.
+    @Published private(set) var collecting = 0
     /// What the camera has said about itself.
     @Published private(set) var camera = CameraStatus()
     /// Newest first.
@@ -94,6 +98,7 @@ final class ShootingModel: ObservableObject {
     let series = SeriesControl()
     let neutral = NeutralPicker()
     let client = ClientReview()
+    let codes = CodeReader()
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
@@ -108,7 +113,12 @@ final class ShootingModel: ObservableObject {
     private var shutterTimes: [ContinuousClock.Instant] = []
     private var hasStarted = false
     /// Photos the camera has announced that are not on the Mac yet. They outlive a lost connection.
-    private var toCopy: [WaitingPhoto] = []
+    private var toCopy: [WaitingPhoto] = [] {
+        didSet {
+            let count = toCopy.count { $0.isCollected }
+            if count != collecting { collecting = count }
+        }
+    }
     private var copier: Task<Void, Never>?
     private var isCopying = false
     private var connectedAt = ContinuousClock.now
@@ -141,6 +151,7 @@ final class ShootingModel: ObservableObject {
         hasStarted = true
         focus.model = self
         client.model = self
+        codes.model = self
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
         importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
@@ -212,6 +223,7 @@ final class ShootingModel: ObservableObject {
                 cameraName = name
                 link = driver.isDemo ? nil : USBLink.camera(from: driver.brand)
                 status = "Connected"
+                lastFrame = nil
                 do {
                     if !isLiveViewResting { try await session.startLiveView() }
                 } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
@@ -333,7 +345,7 @@ final class ShootingModel: ObservableObject {
             return
         }
         for file in missed {
-            toCopy.append(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName))
+            toCopy.append(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName, isCollected: true))
         }
         copyWaiting(from: session)
     }
@@ -857,18 +869,21 @@ final class ShootingModel: ObservableObject {
         problem = error.localizedDescription
     }
 
+    private static let unplugged = "Check the cable. You can go on shooting onto the card, and Detent copies those photos later."
+
     private func disconnected() {
         reconnects = 0
         guard let session else {
-            status = "The camera was disconnected." + waitingNote
+            status = Self.unplugged + waitingNote
             return
         }
-        Task { await forget(session, "The camera was disconnected.") }
+        Task { await forget(session, Self.unplugged) }
     }
 
     /// Lets go of a connection, but keeps what the next one needs.
     private func forget(_ session: any RemoteCamera, _ message: String) async {
         let camera = cameraName
+        lastFrame = frame ?? lastFrame
         for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
         reset(message + waitingNote)
         guard let camera else { return }
@@ -879,8 +894,8 @@ final class ShootingModel: ObservableObject {
     private var waitingNote: String {
         switch toCopy.count {
         case 0: ""
-        case 1: " 1 photo is copied when it is back."
-        default: " \(toCopy.count) photos are copied when it is back."
+        case 1: " 1 photo is copied when the camera is back."
+        default: " \(toCopy.count) photos are copied when the camera is back."
         }
     }
 
@@ -972,4 +987,6 @@ private struct WaitingPhoto: Identifiable {
     let camera: String?
     /// The camera's name for the photo may have changed since, so it is checked first.
     var isFromLostConnection = false
+    /// Taken with the camera's own button while the cable was out.
+    var isCollected = false
 }

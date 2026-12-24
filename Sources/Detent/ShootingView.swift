@@ -16,6 +16,7 @@ struct ShootingView: View {
     @ObservedObject private var client: ClientReview
 
     @ViewState private var active = CameraSetting.shutterSpeed
+    @ViewState private var typing: CameraSetting?
     /// Where each dial is, so that scrolling changes the one under the pointer.
     @ViewState private var dialFrames: [CameraSetting: CGRect] = [:]
     @ViewState private var showsTools = false
@@ -23,6 +24,7 @@ struct ShootingView: View {
     @ViewState private var showsImage = false
     @ViewState private var viewerFrame = CGRect.zero
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.dismissWindow) private var dismissWindow
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -70,7 +72,11 @@ struct ShootingView: View {
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear(perform: listen)
-        .onDisappear(perform: input.stop)
+        .onDisappear {
+            input.stop()
+            // The client's window has no use of its own, and would keep the app open.
+            dismissWindow(id: "client")
+        }
         .onChange(of: undoManager) { _, manager in settings.undo = manager }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
@@ -83,7 +89,7 @@ struct ShootingView: View {
             Button("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
                 .help("Change the set or start a new shoot (N)")
                 .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
-                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom)
+                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
@@ -194,7 +200,7 @@ struct ShootingView: View {
         let arrangement = isRow ? AnyLayout(HStackLayout(spacing: Theme.gap)) : AnyLayout(VStackLayout(spacing: Theme.gap))
         return arrangement {
             ForEach(dials, id: \.self) { setting in
-                ExposureDial(model: model, setting: setting, isActive: active == setting) {
+                ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
                     active = setting
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
@@ -274,7 +280,7 @@ struct ShootingView: View {
     private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 
     private func press(_ event: NSEvent) -> Bool {
-        guard !shoots.isChoosing, !model.isChoosingSet else { return false }
+        guard !shoots.isChoosing, !model.isChoosingSet, typing == nil else { return false }
         if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
         // Counted from the key's place, because some keyboards need Shift for a digit.
         let number = Self.numberKeys.firstIndex(of: event.keyCode)
@@ -296,6 +302,10 @@ struct ShootingView: View {
             guard !event.isARepeat else { return true }
             let autofocus = event.modifierFlags.contains(.shift) ? false : nil
             if !model.shutterHeld(autofocus: autofocus) { model.pressShutter(autofocus: autofocus) }
+            return true
+        case 36, 76: // return, enter
+            guard dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
+            typing = active
             return true
         case 43, 47: // comma, period
             focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)

@@ -52,4 +52,30 @@ extension Array where Element == SettingValue {
         let distances = compactMap { value in (value.stops(in: setting) ?? value.amount).map { (value, abs($0 - target)) } }
         return distances.min { $0.1 < $1.1 }?.0
     }
+
+    /// What someone means who types into a dial: "1/250" or "250" for the speed, "2s" for two
+    /// seconds, "f2.8" or "2.8", "-1.3", "5600K", or the start of a word.
+    public func typed(_ text: String, in setting: CameraSetting) -> SettingValue? {
+        let text = text.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: ",", with: ".")
+        guard !text.isEmpty else { return nil }
+        if let same = first(where: { $0.name.lowercased() == text }) { return same }
+        let bare = text.filter { "0123456789./-".contains($0) }
+        let parts = bare.split(separator: "/", omittingEmptySubsequences: false).map { Double($0) }
+        let hasWord = text.contains { $0.isLetter && !"fkse".contains($0) }
+        if !hasWord, let first = parts.first ?? nil {
+            var amount = first
+            if parts.count == 2, let second = parts[1], second > 0 {
+                amount /= second
+            } else if parts.count > 1 {
+                // A slash after an f, as in f/2.8, leaves an empty first part and does not come here.
+                return nil
+            } else if setting == .shutterSpeed, amount >= 2, !text.contains("s"), !text.contains("\"") {
+                amount = 1 / amount
+            }
+            return closest(to: SettingValue(text, amount: amount), in: setting).flatMap { $0.amount == nil ? nil : $0 }
+        }
+        if setting == .aperture, parts.count == 2, let amount = parts[1] { return closest(to: SettingValue(text, amount: amount), in: setting) }
+        guard text.contains(where: \.isLetter) else { return nil }
+        return first { $0.name.lowercased().hasPrefix(text) } ?? first { $0.name.lowercased().contains(text) }
+    }
 }

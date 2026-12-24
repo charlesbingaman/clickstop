@@ -36,6 +36,7 @@ struct AppMenus: Commands {
             Button("New Set…", systemImage: "plus.rectangle.on.folder") { model.isChoosingSet = true }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(shoots.current == nil)
+            CodeReaderItem(codes: model.codes).disabled(shoots.current == nil)
             Divider()
             Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
@@ -164,6 +165,14 @@ struct AppMenus: Commands {
     }
 }
 
+private struct CodeReaderItem: View {
+    @ObservedObject var codes: CodeReader
+
+    var body: some View {
+        Toggle(isOn: $codes.isOn) { Label("Name Sets from Barcodes", systemImage: "barcode.viewfinder") }
+    }
+}
+
 private struct ToolItem: View {
     let tool: ShootingTool
 
@@ -200,6 +209,7 @@ struct ShortcutList: View {
                 row("Choose the shooting mode", "1", "to", "8")
                 row("Choose a setting", "S", "A", "I", "C", "W", "D")
                 row("Change the chosen setting", "Arrow keys")
+                row("Type a value for it", "Return")
                 row("Next set", "N")
                 row("Bring back a saved setup", "Option", "1", "to", "9")
             }
@@ -219,6 +229,8 @@ struct ShortcutList: View {
                 row("Focus controls", "K")
                 row("Focus nearer or farther", ",", ".")
                 row("In large steps", "Shift", ",", ".")
+                row("Second display for the client", "⇧⌘D")
+                row("Customize the overlays", "⌥⌘I")
             }
             Section("Importing") {
                 row("Choose a shoot", "Up", "Down")
