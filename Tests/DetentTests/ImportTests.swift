@@ -95,6 +95,38 @@ import Testing
         #expect(files().count == 5)
     }
 
+    /// Someone who deletes the copies must not read that the photos are on the Mac.
+    @Test func copiesThatAreGoneCanBeMadeAgain() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8, kinds: ["CR3", "JPG"])))
+        importer.start()
+        try await until { importer.phase == .ready }
+        let all = files()
+        #expect(all.count == 6 && importer.goneCount == 0 && importer.isOnMac(importer.shoots[0].shots[1]))
+        for file in all where file.contains("0002") { try FileManager.default.removeItem(at: root.appendingPathComponent(file)) }
+        importer.isOpen = false
+        importer.isOpen = true
+        try await until { importer.phase == .ready && importer.goneCount == 1 }
+        #expect(!importer.isOnMac(importer.shoots[0].shots[1]) && importer.isOnMac(importer.shoots[0].shots[0]))
+        #expect(importer.chosenCount == 0 && importer.suggestedCount == 0, "They may have been deleted on purpose")
+
+        importer.toggle(importer.shoots[0])
+        #expect(importer.chosenCount == 1, "Only what is missing is copied again")
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(files() == all && importer.goneCount == 0)
+
+        // Only the JPEG is gone. It belongs beside its RAW, under the same name.
+        for file in all where file.hasSuffix("0003.JPG") { try FileManager.default.removeItem(at: root.appendingPathComponent(file)) }
+        importer.isOpen = false
+        importer.isOpen = true
+        try await until { importer.phase == .ready && importer.goneCount == 1 }
+        importer.toggle(importer.shoots[0])
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(files() == all)
+    }
+
     @Test func goesOnAfterAStop() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let camera = await camera(Self.photos(20, from: 8, kinds: ["CR3", "JPG"]))

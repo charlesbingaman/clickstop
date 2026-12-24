@@ -1,11 +1,26 @@
-# Detent
-
 <!-- The repository keeps its first name, open-tether. -->
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/detent-white.svg">
+    <img src="docs/detent-black.svg" width="250" alt="Detent">
+  </picture>
+</h1>
 
-A tethered shooting app for Canon EOS cameras on the Mac, controlled over USB.
-The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
-It uses macOS's own camera support, so it needs no Canon software or developer
-account.
+<p align="center">
+  A tethered camera app for Canon EOS and the Mac.<br>
+  Exposure turns like a lens ring, the next photo is on screen in 5 ms, and a loose cable costs you nothing.
+</p>
+
+<p align="center">
+  <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/detent.md"><b>Read the case study</b></a> ·
+  <a href="#run-it">Run it</a> · <a href="#shooting">Shooting</a> · <a href="#library-and-culling">Culling</a> ·
+  <a href="#keys">Keys</a> · <a href="#code">Code</a>
+</p>
+
+<a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/detent.md"><img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/detent/hero.jpg" alt="Detent's shooting screen above a machined aluminum lens ring"></a>
+
+Detent controls a camera over USB, files every photo as it lands and makes choosing them fast. The target bodies are the
+EOS R5, EOS R5 C and EOS 5DS R. It uses macOS's own camera support, so it needs no Canon software or developer account.
 
 **Status:** early. Connecting, live view, exposure settings, tap to focus and copying have been tried with
 a real EOS R5. The meter's values, other focus control, series, movies and image quality have only been tried with the simulated
@@ -199,3 +214,5 @@ Run the tests with `swift test`.
 
 The Barlow fonts in `Resources/Fonts` are under the SIL Open Font License.
 An independent app, not affiliated with Canon or Adobe.
+
+© 2026 Charles Bingaman. All rights reserved. The code is public to read, not to reuse.
