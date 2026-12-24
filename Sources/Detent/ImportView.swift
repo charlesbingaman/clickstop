@@ -662,7 +662,7 @@ private struct ImportPlan: View {
                 }
                 .monospacedDigit()
                 Button("Start Culling", action: importer.cullImported).disabled(!importer.canCull)
-                    .tip("Judge the photos that are here already. The others join them as they arrive", .cullImported)
+                    .tip("Cull the photos that are here already. The others join them as they arrive", .cullImported)
             }
         } else if let summary = importer.summary {
             Section("Last Import") { result(summary) }
@@ -704,7 +704,7 @@ private struct ImportPlan: View {
         }
         if importer.canCull || !summary.folders.isEmpty {
             HStack {
-                if importer.canCull { Button("Cull These Photos", action: importer.cullImported).tip("Judge them one by one", .cullImported) }
+                if importer.canCull { Button("Cull These Photos", action: importer.cullImported).tip("Look at them one by one", .cullImported) }
                 if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
             }
         }

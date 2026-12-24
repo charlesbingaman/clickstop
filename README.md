@@ -423,6 +423,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Action | Keys |
 |---|---|
 | Inspector | ⌥⌘I |
+| Sidebar | ⌃⌘S |
 | Second display for the client | ⇧⌘D |
 | Night Mode | ⌥⌘N |
 | List of keyboard shortcuts | ? |

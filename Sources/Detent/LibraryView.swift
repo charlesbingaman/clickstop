@@ -196,7 +196,7 @@ struct LibraryView: View {
             Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.count == 0)
-                .tip("Judge these photos one by one", .openLarge)
+                .tip("Look at these photos one by one, and mark them", .openLarge)
         }
     }
 
