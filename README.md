@@ -300,7 +300,7 @@ its own.
 ## Help
 
 **The manual** is in the app, under Help > Clickstop Help (Shift-Command-?), and here as [docs/manual.md](docs/manual.md):
-59 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
+60 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
 
 - **Guided Tour** walks through the real screen, with a ring around the control it talks about, and goes on by itself when
   a step is done. It fits what you mostly do: products, food, portraits, groups, artwork, or importing and choosing.
