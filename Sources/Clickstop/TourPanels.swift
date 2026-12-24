@@ -26,6 +26,8 @@ final class TourPanels {
     private var isOnPicture = false
     /// Where the card is, from the window's lower left.
     private var place = CGPoint.zero
+    /// How large the window was then. In a smaller one the card would be left outside.
+    private var roomSize = CGSize.zero
     /// While it glides to another place, nothing else moves it.
     private var glidesUntil = Date.distantPast
 
@@ -63,14 +65,17 @@ final class TourPanels {
             // It keeps its upper edge, where its words begin.
             place = CGPoint(x: card.frame.minX - window.frame.minX, y: card.frame.maxY - window.frame.minY - size.height)
         } else {
-            let others = obstacles(in: window), now = CGRect(origin: place, size: size)
+            let others = obstacles(in: window), now = CGRect(origin: place, size: size), room = window.contentLayoutRect
+            let isResized = roomSize != room.size
+            roomSize = room.size
             // It does not wander while someone reads, unless something else needs the place. After the last click it goes on
             // in a moment, and does not go back before that.
-            if isNew || isFirst || others.contains(where: now.intersects) || (isAside && others.isEmpty && tour.stage != .done) || isOnPicture != (picture != nil) {
+            if isNew || isFirst || isResized || others.contains(where: now.intersects) || (isAside && others.isEmpty && tour.stage != .done) || isOnPicture != (picture != nil) {
                 (isAside, isOnPicture, isMoved) = (!others.isEmpty, picture != nil, true)
-                place = Self.place(for: size, spot: spot, picture: picture, histogram: histogram, isPhotoOpen: isPhotoOpen, room: window.contentLayoutRect, others: others)
+                place = Self.place(for: size, spot: spot, picture: picture, histogram: histogram, isPhotoOpen: isPhotoOpen, room: room, others: others)
             } else {
-                place = CGPoint(x: place.x, y: card.frame.maxY - window.frame.minY - size.height)
+                // "Done" makes it a little taller, and near the lower edge it has to go up for that.
+                place = CGPoint(x: place.x, y: max(card.frame.maxY - window.frame.minY - size.height, room.minY + Self.margin))
             }
         }
         let new = CGRect(origin: CGPoint(x: window.frame.minX + place.x, y: window.frame.minY + place.y), size: size)

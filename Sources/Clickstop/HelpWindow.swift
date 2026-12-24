@@ -223,7 +223,7 @@ private struct UseButton: View {
                 Image(systemName: use.symbol).font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(height: 28)
                 Text(use.title).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: 84)
             .background(.quaternary.opacity(isChosen ? 0.7 : 0.35), in: RoundedRectangle(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), lineWidth: isChosen ? 2 : 1) }
