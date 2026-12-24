@@ -279,7 +279,7 @@ private struct ComparedPhoto: View {
         let every = full ?? desk.loader.ready(item, .full)
         let wish = choices.cull.paint.map { PhotoMeter.Wish(photo: item.id, picture: every ?? picture, paint: $0) } ?? PhotoMeter.Wish()
         PhotoCanvas(picture: picture ?? desk.loader.best(item), full: every, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
-                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
+                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
                     paint: meter.paint?.picture, guides: choices.photoGuides, pointed: choices.cull.showsTones ? desk.pointed : nil,
                     sketch: showsDrawings ? marks.sketch(on: item.id) : Sketch(),
                     // The first click chooses the photo, the next one zooms.

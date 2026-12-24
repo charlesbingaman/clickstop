@@ -26,6 +26,8 @@ public enum SpotFinder {
         /// The surface has so many specks of its own that dust cannot be told from them.
         public var isSpeckled = false
 
+        public init() {}
+
         /// What is worth a look, the clearest first.
         /// - Parameter approved: what was found in the approved photo of the set. What was there already is no news.
         public func places(besides approved: Result? = nil) -> [Spot] {

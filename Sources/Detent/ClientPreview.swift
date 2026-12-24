@@ -49,7 +49,7 @@ enum PreviewStudio {
         try? handler.perform([request])
         guard let found = request.results?.first, !found.allInstances.isEmpty, let rough = try? found.generateMask(forInstances: found.allInstances) else { return nil }
         let photo = CIImage(cvPixelBuffer: picture.buffer), (mask, stand) = fittedMask(rough, for: photo)
-        return Cut(photo: photo, mask: mask, stand: stand, colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!, isUnsure: found.confidence < 0.5)
+        return Cut(photo: photo, mask: mask, colors: photo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!, stand: stand, isUnsure: found.confidence < 0.5)
     }
 
     /// The mask that Vision finds is small, so it is fitted to the edges in the photo.
