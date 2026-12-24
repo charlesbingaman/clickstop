@@ -55,6 +55,8 @@ struct PhotoCanvas: NSViewRepresentable {
     /// The full size, known before the picture is.
     let size: CGSize?
     let zoom: ZoomState
+    /// What lies over the top and the bottom. The whole photo keeps clear of it, and one that is enlarged goes below it.
+    var topRoom: CGFloat = 0, bottomRoom: CGFloat = 0
     /// Everything else here counts in the photo as it is in its file.
     var turn = LiveTurn.none
     var focusAreas: [PhotoFacts.Area] = []
@@ -91,6 +93,7 @@ struct PhotoCanvas: NSViewRepresentable {
         view.onDraw = onDraw
         view.onPlace = onPlace
         view.onMove = onMove
+        view.keepClear(topRoom, bottomRoom)
         view.show(picture, full, size, focusAreas, turn)
         view.outline(outlined)
         view.show(sketch, pen)
@@ -118,6 +121,7 @@ final class PhotoCanvasView: NSView {
     private var full: Picture?
     /// As it is in the file.
     private var size = CGSize.zero
+    private var topRoom: CGFloat = 0, bottomRoom: CGFloat = 0
     private var turn = LiveTurn.none
     private var areas: [PhotoFacts.Area] = []
     private let painted = CALayer()
@@ -190,6 +194,12 @@ final class PhotoCanvasView: NSView {
         report()
     }
 
+    fileprivate func keepClear(_ top: CGFloat, _ bottom: CGFloat) {
+        guard top != topRoom || bottom != bottomRoom else { return }
+        (topRoom, bottomRoom) = (top, bottom)
+        arrange()
+    }
+
     fileprivate func lay(_ paint: Picture?, _ guides: PhotoGuides?) {
         let surface = paint?.surface
         if painted.contents as AnyObject? !== surface { quietly { painted.contents = surface } }
@@ -256,7 +266,7 @@ final class PhotoCanvasView: NSView {
     /// The whole photo, in points for each of its pixels.
     private var fitting: CGFloat {
         let size = shownSize
-        return size.width > 0 && size.height > 0 ? min(bounds.width / size.width, bounds.height / size.height) : 1
+        return size.width > 0 && size.height > 0 ? min(bounds.width / size.width, max(bounds.height - topRoom - bottomRoom, 1) / size.height) : 1
     }
 
     /// Where the photo is, in this view.
@@ -267,8 +277,10 @@ final class PhotoCanvasView: NSView {
             // A photo smaller than the view sits in its middle. A larger one never shows a gap at its edge.
             length <= room ? (room - length) / 2 : min(max(room / 2 - center * length, room - length), 0)
         }
-        return CGRect(x: start(width, bounds.width, zoom.level == nil ? 0.5 : zoom.center.x),
-                      y: start(height, bounds.height, zoom.level == nil ? 0.5 : zoom.center.y), width: width, height: height)
+        guard zoom.level != nil else {
+            return CGRect(x: (bounds.width - width) / 2, y: topRoom + (bounds.height - topRoom - bottomRoom - height) / 2, width: width, height: height)
+        }
+        return CGRect(x: start(width, bounds.width, zoom.center.x), y: start(height, bounds.height, zoom.center.y), width: width, height: height)
     }
 
     fileprivate func arrange() {

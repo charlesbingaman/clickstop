@@ -63,6 +63,16 @@ enum CanonValue {
         return value(nearest, of: property)
     }
 
+    /// Every third of a stop between two codes, for a value that only the camera can turn. Empty if they cannot be the ends of a scale.
+    static func scale(between ends: [UInt32], of property: CanonProperty) -> [SettingValue] {
+        guard ends.count == 2, let table = tables[property], let low = ends.min(), let high = ends.max(), low < high else { return [] }
+        guard ends.allSatisfy({ value($0, of: property).amount != nil }) else { return [] }
+        let codes = table.keys.filter { (low...high).contains($0) && ([0, 3, 5].contains($0 % 8) || ends.contains($0)) }.sorted()
+        var scale: [SettingValue] = []
+        for value in codes.map({ value($0, of: property) }) where value.amount != nil && value.name != scale.last?.name { scale.append(value) }
+        return scale
+    }
+
     /// The code for a value, from what the camera offers if it said so.
     static func code(for value: SettingValue, of property: CanonProperty, offered: [UInt32]) -> UInt32? {
         if let code = offered.first(where: { self.value($0, of: property) == value }) { return code }

@@ -126,7 +126,7 @@ struct Viewer: View {
             Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(color)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(Theme.text(13, .semibold))
-                Text(text).font(Theme.text(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(text).font(Theme.text(12)).foregroundStyle(Theme.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 10)
@@ -174,24 +174,32 @@ struct Viewer: View {
         let names = model.notCopied.map(\.name)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "sdcard").foregroundStyle(Theme.alert)
+                Image(systemName: "sdcard.fill").foregroundStyle(Theme.alert)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(names.count == 1 ? "1 File Is Only on the Memory Card" : "\(names.count) Files Are Only on the Memory Card").fontWeight(.semibold)
-                    Text(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "") + ". Import before you format the card.")
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "") + ". Copy \(names.count == 1 ? "it" : "them") before you format the card.")
+                        .foregroundStyle(Theme.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Close", systemImage: "xmark", action: model.dismissNotCopied)
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
             }
-            Button("Import…") { model.importer.isOpen = true }
-                .controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
+            HStack {
+                Button("Import…") { model.importer.isOpen = true }
+                if model.canCopyAgain { copyAgain }
+            }
+            .controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
         }
         .font(Theme.text(13))
         .padding(16)
         .frame(maxWidth: 440)
         .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .contain)
+    }
+
+    private var copyAgain: some View {
+        Button("Try Again", action: model.copyAgain).buttonStyle(.borderedProminent)
+            .help("Copy straight from the camera, into the shoot they were taken for")
     }
 
     private func notice(_ problem: String) -> some View {
@@ -206,6 +214,8 @@ struct Viewer: View {
                 Button("Take It Without Focusing") { model.takePhoto(autofocus: false) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .frame(maxWidth: .infinity, alignment: .trailing)
+            } else if model.isAboutCopy, model.canCopyAgain {
+                copyAgain.controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .font(Theme.text(13))

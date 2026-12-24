@@ -52,6 +52,8 @@ extension CameraStatus {
     /// The values to turn through. Auto is not between two of them, so it has a switch of its own.
     public func scale(of setting: CameraSetting) -> [SettingValue] {
         let offered = choices[setting] ?? []
+        // Without choices only the camera turns this one, and its dial still shows where it stands.
+        if offered.isEmpty, isAutomatic(setting) { return metered[setting]?.scale ?? [] }
         return Self.exposure.contains(setting) ? offered.filter { !$0.isAuto } : offered
     }
 
@@ -59,9 +61,31 @@ extension CameraStatus {
     public func place(of value: SettingValue?, on setting: CameraSetting) -> Int? {
         let scale = scale(of: setting)
         guard let value, !scale.isEmpty else { return nil }
-        guard value.isAuto, Self.exposure.contains(setting) else { return scale.firstIndex(of: value) }
+        guard value.isAuto, Self.exposure.contains(setting) else {
+            // The meter counts more finely than the values that can be set.
+            return scale.firstIndex(of: value) ?? (isAutomatic(setting) ? scale.closest(to: value, in: setting).flatMap(scale.firstIndex) : nil)
+        }
         let start = metered[setting]?.value ?? [.shutterSpeed: SettingValue("1/125", amount: 1 / 125), .aperture: SettingValue("f/5.6", amount: 5.6)][setting]
         return start.flatMap { scale.closest(to: $0, in: setting) }.flatMap(scale.firstIndex) ?? 0
+    }
+
+    /// Where the camera can go no further with a value it chooses itself.
+    public func end(of setting: CameraSetting) -> LightEnd? {
+        guard isAutomatic(setting), let metered = metered[setting], metered.scale.count > 1 else { return nil }
+        return metered.value == metered.scale.first ? .most : metered.value == metered.scale.last ? .least : nil
+    }
+
+    /// Set when everything left to the camera has reached the same end, so that a photo can come out too dark or too bright.
+    /// Not if one of them is still unknown, such as the ISO of a camera that does not report it.
+    public var lightLimit: LightEnd? {
+        let ends = Self.exposure.filter(isAutomatic).map(end)
+        guard let first = ends.first, let first else { return nil }
+        return ends.allSatisfy { $0 == first } ? first : nil
+    }
+
+    /// Whether the camera chooses something and does not say what now.
+    public var isUnmeasured: Bool {
+        abilities.contains(.meter) && Self.exposure.contains { isAutomatic($0) && $0 != .iso && metered[$0]?.isLive != true }
     }
 
     /// The value for the Delete key, as on the camera's own body: Auto, or no compensation.
@@ -69,6 +93,14 @@ extension CameraStatus {
         if canBeAuto(setting) { return .auto }
         return setting == .exposureCompensation ? choices[setting]?.first { $0.amount == 0 } : nil
     }
+}
+
+/// The two ends of what a camera can choose from.
+public enum LightEnd: Sendable {
+    /// Widest or slowest. With still less light, a photo gets too dark.
+    case most
+    /// Smallest or fastest. With still more light, a photo gets too bright.
+    case least
 }
 
 extension SettingValue {
