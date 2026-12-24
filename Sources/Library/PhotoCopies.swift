@@ -80,7 +80,8 @@ public struct PhotoCopies: Sendable {
 
     private static func state(_ file: URL, _ place: URL) -> State {
         guard let there = size(of: place) else { return .free }
-        return there == size(of: file) ? .same : .other
+        // Two photos can share a name and a length. Calling one the other would leave it out unnoticed.
+        return there == size(of: file) && FileManager.default.contentsEqual(atPath: file.path, andPath: place.path) ? .same : .other
     }
 
     private static func size(of file: URL) -> Int? {

@@ -39,6 +39,16 @@ import Testing
         #expect(result.summary == "2 photos copied, 1 was there already")
     }
 
+    @Test func tellsPhotosOfEqualLengthApart() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var result = PhotoCopies.Result()
+        let copies = PhotoCopies(folder: target)
+        copies.copy(try photo("P_1", ["CR3": "pear"]), marks: PhotoMarks(), into: &result)
+        copies.copy(try photo("P_1", in: "Plums", ["CR3": "plum"]), marks: PhotoMarks(), into: &result)
+        #expect(result.copied == 2 && result.known == 0)
+        #expect(try text("P_1.CR3") == "pear" && text("P_1 2.CR3") == "plum")
+    }
+
     @Test func takesOnlyWhatIsAskedFor() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var result = PhotoCopies.Result()
