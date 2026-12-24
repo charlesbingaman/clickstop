@@ -20,6 +20,8 @@ final class MarkBook: ObservableObject {
     let changed = PassthroughSubject<[URL], Never>()
     /// Told about each change, for passing marks on to Lightroom.
     var onChange: ([URL]) -> Void = { _ in }
+    /// Told which photos have just been picked, but not when Undo brings a pick back.
+    var onPick: ([URL]) -> Void = { _ in }
     /// Told which photos an undo or redo touched, so that they can be shown again, and what to say about it.
     var onUndo: ([URL], String) -> Void = { _, _ in }
     /// Sent after an undo or redo, for a view that covers the photos.
@@ -52,6 +54,8 @@ final class MarkBook: ObservableObject {
         remember(name, Array(old.keys)) { $0.set(old, name: name) }
         changed.send(Array(changes.keys))
         onChange(Array(changes.keys))
+        let picked = changes.keys.filter { changes[$0]?.flag == .pick && old[$0]?.flag != .pick }
+        if !picked.isEmpty, undo?.isUndoing != true, undo?.isRedoing != true { onPick(picked) }
         return true
     }
 

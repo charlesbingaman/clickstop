@@ -232,6 +232,23 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **A loose cable** loses nothing. Clickstop reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 
+## Shortcuts and AppleScript
+
+Apple's Shortcuts app has 17 actions for Clickstop: take a photo and pass it on, change any camera setting, start series,
+shoots and sets, find and mark photos, send them to Lightroom Classic, or run any command. Settings > Automation runs a
+shortcut by itself when a photo is saved or picked, a series is finished, a set or shoot starts, or a camera connects.
+Shortcuts run beside the app, one after the other, so shooting never waits for them.
+
+    tell application "Clickstop"
+        set aperture to "8"
+        set newPhoto to take photo
+        set stars of newPhoto to 5
+    end tell
+
+Script Editor shows the whole dictionary. macOS reads the actions from `Resources/Metadata.appintents`, which
+`scripts/make-actions.sh` writes with a tool that only comes with Xcode. A check on GitHub fails if it is old and keeps the
+new files for a day.
+
 ## On set
 
 The button with the binoculars watches while you work. It takes no room from the picture: when something changed, the
@@ -478,6 +495,7 @@ Drag the bars between panels to resize them, and double-click a bar to reset it.
 - `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
 - `Sources/Manual`: the pages of the manual, the steps of the tour and the shortcut practice, written with commands instead
   of keys. A test fails when a command is not explained anywhere. Builds on Linux too.
+- `Sources/Automation`: the actions for Apple's Shortcuts and the commands for AppleScript, as questions to the app.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.

@@ -40,10 +40,14 @@ import Testing
             - Bullet
             > Tip
             ! takePhoto series
+            $ tell application "Clickstop"
+            $     take photo
+            $ end tell
             """)
         #expect(article.blocks == [
             .text(Line("One line and its end.")), .heading("Heading"), .step(1, Line("First")), .step(2, Line("Second, which is longer")),
             .row(symbol: "star", title: Line("Title"), Line("Text")), .bullet(Line("Bullet")), .tip(Line("Tip")), .keys([.takePhoto, .series]),
+            .script("tell application \"Clickstop\"\n    take photo\nend tell"),
         ])
     }
 

@@ -130,12 +130,15 @@ public enum Block: Hashable, Sendable {
     case tip(Line)
     /// Commands with their keys, one below the other.
     case keys([KeyCommand])
+    /// A script to copy, line by line as it is written.
+    case script(String)
 
     /// Reads an article. Lines go on until an empty one, or until the next sign:
     ///
     ///     ## Heading        - bullet        1. step        > tip
     ///     @ symbol | A few words | What they mean
     ///     ! takePhoto series
+    ///     $ a line of a script
     static func read(_ text: String) -> [Block] {
         var pieces: [String] = []
         var isOpen = false
@@ -143,6 +146,8 @@ public enum Block: Hashable, Sendable {
             let line = line.trimmingCharacters(in: .whitespaces)
             if line.isEmpty {
                 isOpen = false
+            } else if line.hasPrefix("$ "), isOpen, pieces.last?.hasPrefix("$ ") == true {
+                pieces[pieces.count - 1] += "\n" + line.dropFirst(2)
             } else if isOpen, !startsAnew(line) {
                 pieces[pieces.count - 1] += " " + line
             } else {
@@ -153,7 +158,7 @@ public enum Block: Hashable, Sendable {
         return pieces.map(block)
     }
 
-    private static func startsAnew(_ line: String) -> Bool { ["## ", "- ", "> ", "@ ", "! "].contains(where: line.hasPrefix) || number(line) != nil }
+    private static func startsAnew(_ line: String) -> Bool { ["## ", "- ", "> ", "@ ", "! ", "$ "].contains(where: line.hasPrefix) || number(line) != nil }
 
     /// "2. Turn the dial" is step 2.
     private static func number(_ line: String) -> (Int, String)? {
@@ -168,6 +173,7 @@ public enum Block: Hashable, Sendable {
         case "##": return .heading(curled(String(rest.dropFirst())))
         case "- ": return .bullet(Line(rest))
         case "> ": return .tip(Line(rest))
+        case "$ ": return .script(rest)
         case "! ": return .keys(rest.split(separator: " ").compactMap { KeyCommand(rawValue: String($0)) })
         case "@ ":
             let parts = rest.split(separator: "|", maxSplits: 2).map { $0.trimmingCharacters(in: .whitespaces) }
@@ -179,7 +185,7 @@ public enum Block: Hashable, Sendable {
 
     var lines: [Line] {
         switch self {
-        case .heading, .keys: []
+        case .heading, .keys, .script: []
         case .text(let line), .bullet(let line), .step(_, let line), .tip(let line): [line]
         case .row(_, let title, let line): [title, line]
         }
@@ -194,6 +200,7 @@ public enum Block: Hashable, Sendable {
         switch self {
         case .heading(let title): title
         case .keys(let commands): commands.map(\.title).joined(separator: ". ")
+        case .script(let script): script
         default: lines.map { $0.plain(keys) }.joined(separator: ". ")
         }
     }
@@ -207,6 +214,7 @@ public enum Block: Hashable, Sendable {
         case .step(let number, let line): return "\(number). \(text(line))"
         case .row(_, let title, let line): return "- **\(text(title))**: \(text(line))"
         case .tip(let line): return "> \(text(line))"
+        case .script(let script): return "```applescript\n\(script)\n```"
         case .keys(let commands):
             return "| Action | Keys |\n|---|---|\n" + commands.map { command in
                 let all = keys.shortcuts(for: command).map(\.title).joined(separator: ", ")

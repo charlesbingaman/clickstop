@@ -13,5 +13,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
+      - run: scripts/make-actions.sh --check
+      # For whoever has no Xcode to make them with.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actions
+          path: .build/actions
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: ignore
+      - if: ${{ !cancelled() }}
+        run: swift test
       - run: scripts/make-app.sh

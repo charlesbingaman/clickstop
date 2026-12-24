@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<!-- What Clickstop understands in AppleScript. The classes and keys are in Sources/Automation/AppleScript.swift. People's scripts
+     use these names, so they must not change. -->
+<dictionary title="Clickstop Terminology">
+    <suite name="Standard Suite" code="core" description="What every Mac app understands.">
+        <command name="quit" code="aevtquit" description="Quit Clickstop. Photos on their way are copied first.">
+            <cocoa class="NSQuitCommand"/>
+        </command>
+        <command name="count" code="corecnte" description="Count the photos.">
+            <cocoa class="NSCountCommand"/>
+            <access-group identifier="*"/>
+            <direct-parameter type="specifier" requires-access="r" description="What to count."/>
+            <parameter name="each" code="kocl" type="type" optional="yes" description="The class of the objects.">
+                <cocoa key="ObjectClass"/>
+            </parameter>
+            <result type="integer" description="How many there are."/>
+        </command>
+        <command name="exists" code="coredoex" description="Whether something is there.">
+            <cocoa class="NSExistsCommand"/>
+            <access-group identifier="*"/>
+            <direct-parameter type="any" requires-access="r" description="What to look for."/>
+            <result type="boolean" description="True if it is there."/>
+        </command>
+        <class name="application" code="capp" description="Clickstop.">
+            <cocoa class="NSApplication"/>
+            <property name="name" code="pnam" type="text" access="r" description="The name of the app."/>
+            <property name="frontmost" code="pisf" type="boolean" access="r" description="Whether it is the active app.">
+                <cocoa key="isActive"/>
+            </property>
+            <property name="version" code="vers" type="text" access="r" description="The version of the app."/>
+            <responds-to command="quit">
+                <cocoa method="handleQuitScriptCommand:"/>
+            </responds-to>
+        </class>
+    </suite>
+
+    <suite name="Clickstop Suite" code="Clst" description="The camera, the shoot and its photos.">
+        <enumeration name="camera setting" code="ClSe" description="What can be set on the camera.">
+            <enumerator name="shooting mode setting" code="ClMo" description="M, Fv, Av, Tv or P."><cocoa string-value="mode"/></enumerator>
+            <enumerator name="shutter speed setting" code="ClSs"><cocoa string-value="shutterSpeed"/></enumerator>
+            <enumerator name="aperture setting" code="ClAp"><cocoa string-value="aperture"/></enumerator>
+            <enumerator name="ISO setting" code="ClIs"><cocoa string-value="iso"/></enumerator>
+            <enumerator name="exposure compensation setting" code="ClEc"><cocoa string-value="exposureCompensation"/></enumerator>
+            <enumerator name="white balance setting" code="ClWb"><cocoa string-value="whiteBalance"/></enumerator>
+            <enumerator name="color temperature setting" code="ClKe"><cocoa string-value="kelvin"/></enumerator>
+            <enumerator name="file format setting" code="ClQu" description="RAW, JPEG and their sizes."><cocoa string-value="quality"/></enumerator>
+            <enumerator name="metering setting" code="ClMe"><cocoa string-value="metering"/></enumerator>
+            <enumerator name="drive setting" code="ClDr"><cocoa string-value="drive"/></enumerator>
+            <enumerator name="picture style setting" code="ClPs"><cocoa string-value="pictureStyle"/></enumerator>
+            <enumerator name="focus mode setting" code="ClFm"><cocoa string-value="focusMode"/></enumerator>
+            <enumerator name="focus area setting" code="ClFa"><cocoa string-value="focusArea"/></enumerator>
+            <enumerator name="color space setting" code="ClCs"><cocoa string-value="colorSpace"/></enumerator>
+            <enumerator name="aspect ratio setting" code="ClAr"><cocoa string-value="aspectRatio"/></enumerator>
+            <enumerator name="noise reduction setting" code="ClNr"><cocoa string-value="noiseReduction"/></enumerator>
+            <enumerator name="auto lighting setting" code="ClAl"><cocoa string-value="autoLighting"/></enumerator>
+            <enumerator name="shutter type setting" code="ClSt"><cocoa string-value="shutterType"/></enumerator>
+            <enumerator name="silent shutter setting" code="ClSi"><cocoa string-value="silentShutter"/></enumerator>
+            <enumerator name="continuous focus setting" code="ClCf"><cocoa string-value="continuousFocus"/></enumerator>
+        </enumeration>
+        <enumeration name="photo flag" code="ClFl" description="Whether a photo is chosen.">
+            <enumerator name="picked" code="ClFp"><cocoa string-value="pick"/></enumerator>
+            <enumerator name="rejected" code="ClFr"><cocoa string-value="reject"/></enumerator>
+            <enumerator name="unflagged" code="ClFn"><cocoa string-value="none"/></enumerator>
+        </enumeration>
+        <enumeration name="photo label" code="ClLa" description="The color of a photo.">
+            <enumerator name="red label" code="ClLr"><cocoa string-value="red"/></enumerator>
+            <enumerator name="yellow label" code="ClLy"><cocoa string-value="yellow"/></enumerator>
+            <enumerator name="green label" code="ClLg"><cocoa string-value="green"/></enumerator>
+            <enumerator name="blue label" code="ClLb"><cocoa string-value="blue"/></enumerator>
+            <enumerator name="purple label" code="ClLp"><cocoa string-value="purple"/></enumerator>
+            <enumerator name="no label" code="ClLn"><cocoa string-value="none"/></enumerator>
+        </enumeration>
+
+        <class-extension extends="application" description="The camera, the shoot and what else can be asked.">
+            <element type="photo" access="r" description="The photos of the shoot. Photo 1 is the newest.">
+                <cocoa key="scriptPhotos"/>
+            </element>
+            <property name="newest photo" code="ClNp" type="photo" access="r" description="The photo that came last."><cocoa key="scriptNewestPhoto"/></property>
+            <property name="camera name" code="ClCn" type="text" access="r" description="The connected camera, or missing value."><cocoa key="scriptCameraName"/></property>
+            <property name="camera connected" code="ClCc" type="boolean" access="r"><cocoa key="scriptIsConnected"/></property>
+            <property name="battery level" code="ClBa" type="integer" access="r" description="In percent, as roughly as the camera says it."><cocoa key="scriptBattery"/></property>
+            <property name="photos remaining" code="ClPr" type="integer" access="r" description="How many photos fit on the memory card."><cocoa key="scriptPhotosLeft"/></property>
+            <property name="recording" code="ClRe" type="boolean" access="r" description="Whether a movie is being recorded."><cocoa key="scriptIsRecording"/></property>
+            <property name="series running" code="ClSr" type="boolean" access="r"><cocoa key="scriptIsInSeries"/></property>
+            <property name="shooting mode" code="ClSm" type="text" description="M, Fv, Av, Tv or P."><cocoa key="scriptMode"/></property>
+            <property name="shutter speed" code="ClSh" type="text" description="As you would type it, such as &quot;1/250&quot; or &quot;Auto&quot;."><cocoa key="scriptShutterSpeed"/></property>
+            <property name="aperture" code="ClAv" type="text" description="As you would type it, such as &quot;5.6&quot;."><cocoa key="scriptAperture"/></property>
+            <property name="ISO" code="ClIv" type="text" description="As you would type it, such as &quot;400&quot;."><cocoa key="scriptISO"/></property>
+            <property name="exposure compensation" code="ClEv" type="text" description="In stops, such as &quot;-0.7&quot;."><cocoa key="scriptCompensation"/></property>
+            <property name="white balance" code="ClWv" type="text" description="Such as &quot;Daylight&quot; or &quot;Kelvin&quot;."><cocoa key="scriptWhiteBalance"/></property>
+            <property name="color temperature" code="ClKv" type="text" description="In kelvin, such as &quot;5600&quot;."><cocoa key="scriptKelvin"/></property>
+            <property name="shoot name" code="ClSn" type="text" access="r" description="The shoot that new photos go to, or missing value."><cocoa key="scriptShootName"/></property>
+            <property name="set name" code="ClTn" type="text" access="r" description="The set that new photos go to."><cocoa key="scriptSetName"/></property>
+            <property name="shoot folder" code="ClSf" type="file" access="r" description="Where the next photo goes."><cocoa key="scriptShootFolder"/></property>
+            <property name="setup names" code="ClUn" access="r" description="The setups saved in Clickstop."><cocoa key="scriptSetupNames"/><type type="text" list="yes"/></property>
+            <property name="command names" code="ClDn" access="r" description="What &quot;do command&quot; understands."><cocoa key="scriptCommandNames"/><type type="text" list="yes"/></property>
+        </class-extension>
+
+        <class name="photo" code="ClPh" plural="photos" description="A photo of the shoot. A RAW and its JPEG are one photo.">
+            <cocoa class="ClickstopScriptPhoto"/>
+            <property name="id" code="ID  " type="text" access="r" description="Its place on the disk without an ending."><cocoa key="uniqueID"/></property>
+            <property name="name" code="pnam" type="text" access="r" description="Its name without an ending."/>
+            <property name="file" code="file" type="file" access="r" description="The JPEG of a pair, or else its only file."/>
+            <property name="all files" code="ClPf" access="r" description="The RAW and the JPEG."><cocoa key="files"/><type type="file" list="yes"/></property>
+            <property name="shoot name" code="ClSn" type="text" access="r"><cocoa key="shootName"/></property>
+            <property name="set name" code="ClTn" type="text" access="r"><cocoa key="setName"/></property>
+            <property name="date taken" code="ClPd" type="date" access="r"><cocoa key="taken"/></property>
+            <property name="stars" code="ClPt" type="integer" description="0 to 5."/>
+            <property name="flag" code="ClPg" type="photo flag"/>
+            <property name="color label" code="ClPl" type="photo label"><cocoa key="label"/></property>
+        </class>
+
+        <command name="take photo" code="ClstTake" description="Take a photo and wait until it is saved.">
+            <cocoa class="ClickstopTakePhotoCommand"/>
+            <parameter name="focusing" code="Focu" type="boolean" optional="yes" description="Whether to focus first. Otherwise as set in Clickstop."><cocoa key="focusing"/></parameter>
+            <parameter name="waiting" code="Wait" type="boolean" optional="yes" description="False goes on at once, without a photo to work with."><cocoa key="waiting"/></parameter>
+            <result type="photo" description="The new photo."/>
+        </command>
+        <command name="focus camera" code="ClstFocu" description="Focus at the place that was focused last, or in the middle.">
+            <cocoa class="ClickstopFocusCommand"/>
+        </command>
+        <command name="start series" code="ClstSeri" description="Start the series that is set up in Clickstop, or a number of photos one after the other.">
+            <cocoa class="ClickstopStartSeriesCommand"/>
+            <parameter name="shots" code="Coun" type="integer" optional="yes" description="How many photos. 0 goes on until the series is stopped."><cocoa key="photos"/></parameter>
+            <parameter name="interval" code="Ever" type="real" optional="yes" description="Seconds from one photo to the next."><cocoa key="seconds"/></parameter>
+        </command>
+        <command name="stop series" code="ClstStSe" description="End the series after the photo that is being taken.">
+            <cocoa class="ClickstopStopSeriesCommand"/>
+        </command>
+        <command name="start movie" code="ClstMovi" description="Record a movie onto the memory card.">
+            <cocoa class="ClickstopStartMovieCommand"/>
+        </command>
+        <command name="stop movie" code="ClstStMo" description="End the movie.">
+            <cocoa class="ClickstopStopMovieCommand"/>
+        </command>
+        <command name="adjust exposure" code="ClstExpo" description="Make the next photo brighter, or darker with a negative number.">
+            <cocoa class="ClickstopAdjustExposureCommand"/>
+            <direct-parameter type="real" description="In stops."/>
+            <parameter name="using" code="With" type="camera setting" optional="yes" description="Otherwise what suits the shooting mode."><cocoa key="setting"/></parameter>
+            <result type="text" description="What was changed."/>
+        </command>
+        <command name="change setting" code="ClstSett" description="Change one setting of the camera and wait until it has taken it.">
+            <cocoa class="ClickstopSetSettingCommand"/>
+            <direct-parameter type="camera setting"/>
+            <parameter name="to" code="Valu" type="text" description="As you would type it."><cocoa key="value"/></parameter>
+            <result type="text" description="The value that the camera has taken."/>
+        </command>
+        <command name="list values" code="ClstList" description="Say what the camera offers now for a setting.">
+            <cocoa class="ClickstopListValuesCommand"/>
+            <direct-parameter type="camera setting"/>
+            <result description="The values."><type type="text" list="yes"/></result>
+        </command>
+        <command name="use setup" code="ClstSetu" description="Bring back a setup that was saved in Clickstop.">
+            <cocoa class="ClickstopUseSetupCommand"/>
+            <direct-parameter type="text" description="Its name."/>
+        </command>
+        <command name="start shoot" code="ClstShoo" description="Start a new shoot with a folder of its own, or go on with today's shoot of that name.">
+            <cocoa class="ClickstopStartShootCommand"/>
+            <direct-parameter type="text" description="Its name."/>
+            <parameter name="in set" code="InSe" type="text" optional="yes" description="The first set."><cocoa key="set"/></parameter>
+            <result type="file" description="Its folder."/>
+        </command>
+        <command name="next set" code="ClstNext" description="Put the next photos into another set.">
+            <cocoa class="ClickstopStartSetCommand"/>
+            <direct-parameter type="text" optional="yes" description="Its name. Without one, it counts on from the set before."/>
+            <result type="text" description="The name of the set."/>
+        </command>
+        <command name="send to Lightroom" code="ClstLigh" description="Add photos to the open Lightroom Classic catalog where they are, with their marks.">
+            <cocoa class="ClickstopSendToLightroomCommand"/>
+            <direct-parameter description="The photos."><type type="photo"/><type type="photo" list="yes"/></direct-parameter>
+        </command>
+        <command name="do command" code="ClstDoCo" description="Do what a key or the menu bar does, such as &quot;Night Mode&quot;.">
+            <cocoa class="ClickstopDoCommandCommand"/>
+            <direct-parameter type="text" description="Its name, as in Settings &gt; Shortcuts."/>
+        </command>
+    </suite>
+</dictionary>
