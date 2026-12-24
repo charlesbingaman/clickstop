@@ -63,6 +63,11 @@ final class LightroomLink: ObservableObject {
         refresh()
     }
 
+    func mark(_ photo: URL, with marks: PhotoMarks) throws {
+        try inbox.mark(photo: photo, with: marks)
+        refresh()
+    }
+
     func retryFailed() {
         do { try inbox.retryFailed() } catch { problem = error.localizedDescription }
         refresh()

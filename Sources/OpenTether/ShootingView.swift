@@ -136,7 +136,7 @@ struct ShootingView: View {
     }
 
     private var photos: some View {
-        PhotoStrip(model: model, isVertical: layout.controlsBelow, size: size(.photos))
+        PhotoStrip(model: model, settings: settings, marks: model.marks, isVertical: layout.controlsBelow, size: size(.photos))
             .frame(width: layout.controlsBelow ? size(.photos) : nil,
                    height: layout.controlsBelow ? nil : size(.photos))
     }
@@ -223,10 +223,25 @@ struct ShootingView: View {
         return true
     }
 
+    /// 1 to 8 in the row above the letters.
+    private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28]
+
     private func press(_ event: NSEvent) -> Bool {
         guard !shoots.isChoosing else { return false }
         if settings.isEditingLines, pressForLines(event) { return true }
+        // Counted from the key's place, because some keyboards need Shift for a digit.
+        let number = Self.numberKeys.firstIndex(of: event.keyCode)
+        if let number, let set = model.markSet {
+            if number < 4, !event.isARepeat {
+                model.mark(settings.choices.markSets[set].actions[number], thenNext: settings.choices.advancesAfterMarking)
+            }
+            return true
+        }
         switch event.keyCode {
+        case 123...126 where model.reviewed != nil:
+            // Right and down go on along the filmstrip.
+            model.reviewNext([124, 125].contains(event.keyCode) ? 1 : -1)
+            return true
         case 49: // space
             if !event.isARepeat { model.takePhoto(autofocus: event.modifierFlags.contains(.shift) ? false : nil) }
             return true
@@ -244,8 +259,11 @@ struct ShootingView: View {
             break
         }
         guard let key = event.charactersIgnoringModifiers?.uppercased() else { return false }
-        if let number = Int(key), model.shootingModes.indices.contains(number - 1) {
-            model.set(.exposureMode, to: model.shootingModes[number - 1])
+        if let number {
+            guard model.shootingModes.indices.contains(number) else { return false }
+            model.set(.exposureMode, to: model.shootingModes[number])
+        } else if let set = MarkSwitches.keys.firstIndex(of: key) {
+            if !event.isARepeat, !settings.isEditingLines { model.toggleMarking(set) }
         } else if let property = dials.first(where: { $0.key == key }) {
             active = property
         } else if key == "N", shoots.current != nil {

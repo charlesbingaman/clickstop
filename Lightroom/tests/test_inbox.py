@@ -38,7 +38,8 @@ function catalog:addPhoto(path, other, position)
   assert(world.inWrite)
   if world.broken == path then error('damaged file') end
   assert(not world.photos[path], 'already there')
-  world.photos[path] = { path = path, other = other and other.path, position = position }
+  world.photos[path] = { path = path, other = other and other.path, position = position, marks = {},
+    setRawMetadata = function(self, key, value) assert(world.inWrite); self.marks[key] = value end }
   return world.photos[path]
 end
 function catalog:getChildCollectionSets() return world.sets end
@@ -148,6 +149,18 @@ try:
     note(7, "a_0001.JPG", set_name="Plums")
     plugin.work(always)
     assert jobs() == ["004.job"]
+
+    # Marks reach a photo in the catalog, can be taken away again, and never add a photo.
+    (inbox / "008.job").write_text(f"photo={raw}\npick=-1\nrating=4\ncolor=red\n")
+    absent = home / "absent.JPG"
+    absent.touch()
+    (inbox / "009.job").write_text(f"photo={absent}\npick=1\nrating=0\ncolor=none\n")
+    plugin.work(always)
+    assert jobs() == ["004.job"] and dict(world.photos[raw].marks) == {"rating": 4, "colorNameForLabel": "red", "pickStatus": -1}
+    assert world.photos[str(absent)] is None
+    (inbox / "010.job").write_text(f"photo={raw}\npick=0\nrating=0\ncolor=none\n")
+    plugin.work(always)
+    assert dict(world.photos[raw].marks) == {"colorNameForLabel": "none", "pickStatus": 0}
 
     # The loop shows it is alive, and ends when another run or Stop.lua takes the file over.
     names = []

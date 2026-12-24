@@ -12,6 +12,7 @@ struct Photo: Identifiable {
     let folder: URL
     var files: [URL]
     var preview: CGImage?
+    var shoot: Shoot?
     var id: URL { folder.appendingPathComponent(name) }
 }
 
@@ -46,6 +47,11 @@ final class ShootingModel: ObservableObject {
 
     let shoots = ShootBook()
     let lightroom = LightroomLink()
+    let marks = MarkBook()
+    /// Which of the two sets of marking buttons is over the photo.
+    @Published private(set) var markSet: Int?
+    /// The photo being looked at and its neighbors, ready to show.
+    private var opened: [URL: CGImage] = [:]
 
     private let finder = CameraFinder()
     private var session: CameraSession?
@@ -66,6 +72,7 @@ final class ShootingModel: ObservableObject {
         guard !hasStarted else { return }
         hasStarted = true
         lightroom.start()
+        if let shoot = shoots.current { loadPhotos(of: shoot) }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, transport in
             MainActor.assumeIsolated { self?.connect(name, transport) }
@@ -202,8 +209,10 @@ final class ShootingModel: ObservableObject {
 
     private func show(_ url: URL, in place: Place) async {
         // A RAW and its JPEG can be in different folders, but belong to one set.
-        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: place.shoot?.setFolder ?? place.folder,
-                          files: [url])
+        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: ShootFiles.setFolder(of: url),
+                          files: [url], shoot: place.shoot)
+        // The second half of a pair may arrive after the photo was marked.
+        if !marks[photo].isEmpty { sendMarks(of: photo) }
         if let index = photos.firstIndex(where: { $0.id == photo.id }) {
             photos[index].files.append(url)
         } else {
@@ -223,22 +232,101 @@ final class ShootingModel: ObservableObject {
 
     func review(_ photo: Photo) {
         reviewed = photo
-        reviewImage = photo.preview
+        reviewImage = opened[photo.id] ?? photo.preview
         Task {
-            // The JPEG of a pair opens faster than the RAW.
-            let file = photo.files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? photo.files[0]
-            guard let data = await Self.read(file) else {
+            guard let image = await open(photo) else {
                 if reviewed?.id == photo.id { problem = "\(photo.name) could not be opened. It may have been moved." }
                 return
             }
-            let image = await Self.decode(data, maxPixels: 3000)
-            if reviewed?.id == photo.id, let image { reviewImage = image }
+            guard reviewed?.id == photo.id else { return }
+            reviewImage = image
+            // The next key press should not have to wait.
+            let nearby = [1, -1].compactMap { neighbor(of: photo, $0) }
+            opened = opened.filter { id, _ in id == photo.id || nearby.contains { $0.id == id } }
+            for photo in nearby { _ = await open(photo) }
         }
+    }
+
+    private func open(_ photo: Photo) async -> CGImage? {
+        if let ready = opened[photo.id] { return ready }
+        // The JPEG of a pair opens faster than the RAW.
+        let file = photo.files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? photo.files[0]
+        guard let data = await Self.read(file), let image = await Self.decode(data, maxPixels: 3000) else { return nil }
+        opened[photo.id] = image
+        return image
+    }
+
+    private func neighbor(of photo: Photo, _ offset: Int) -> Photo? {
+        guard let index = photos.firstIndex(where: { $0.id == photo.id }), photos.indices.contains(index + offset) else { return nil }
+        return photos[index + offset]
+    }
+
+    /// Moves along the filmstrip in the order it is shown.
+    func reviewNext(_ offset: Int) {
+        if let photo = reviewed.flatMap({ neighbor(of: $0, offset) }) { review(photo) }
     }
 
     func closeReview() {
         reviewed = nil
         reviewImage = nil
+        markSet = nil
+        opened.removeAll()
+    }
+
+    /// Puts four marking buttons over the photo, or takes them away again.
+    func toggleMarking(_ set: Int) {
+        if markSet == set { return markSet = nil }
+        guard let photo = reviewed ?? photos.first else { return }
+        markSet = set
+        if reviewed == nil { review(photo) }
+    }
+
+    func mark(_ action: MarkAction, thenNext: Bool) {
+        guard let photo = reviewed else { return }
+        do {
+            try marks.set(action.apply(to: marks[photo]), for: photo)
+        } catch {
+            problem = "The mark is not saved. \(error.localizedDescription)"
+        }
+        sendMarks(of: photos.first { $0.id == photo.id } ?? photo)
+        if thenNext { reviewNext(1) }
+    }
+
+    private func sendMarks(of photo: Photo) {
+        guard photo.shoot?.sendsToLightroom == true else { return }
+        do {
+            for file in photo.files { try lightroom.mark(file, with: marks[photo]) }
+        } catch {
+            problem = "The marks of \(photo.name) were not sent to Lightroom. \(error.localizedDescription)"
+        }
+    }
+
+    /// Shows the photos a shoot already has, so that marking can go on another time.
+    private func loadPhotos(of shoot: Shoot) {
+        Task {
+            let found = await Self.files(of: shoot)
+            guard shoots.current?.folder == shoot.folder else { return }
+            let known = Set(photos.map(\.id))
+            photos += found.map { files in
+                Photo(name: files[0].deletingPathExtension().lastPathComponent, folder: ShootFiles.setFolder(of: files[0]),
+                      files: files, shoot: shoot)
+            }.filter { !known.contains($0.id) }
+        }
+    }
+
+    /// Small pictures are made when they come into view, and dropped again in a long shoot.
+    func loadPreview(of photo: Photo) async {
+        guard photo.preview == nil,
+              let file = photo.files.first(where: { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) }) ?? photo.files.first,
+              let data = await Self.read(file), !Task.isCancelled,
+              let large = await Self.decode(data, maxPixels: 420),
+              let index = photos.firstIndex(where: { $0.id == photo.id }), photos[index].preview == nil else { return }
+        photos[index].preview = large
+    }
+
+    func dropPreview(of photo: Photo) {
+        guard photos.count > 300, let index = photos.firstIndex(where: { $0.id == photo.id }) else { return }
+        photos[index].preview = nil
     }
 
     func showFolder() {
@@ -260,6 +348,7 @@ final class ShootingModel: ObservableObject {
             closeReview()
             photos.removeAll()
             lastPhotoImage = nil
+            loadPhotos(of: shoot)
         }
         shoots.start(shoot)
     }
@@ -413,6 +502,8 @@ final class ShootingModel: ObservableObject {
         shutterTimes.removeAll()
         session = nil
     }
+
+    nonisolated private static func files(of shoot: Shoot) async -> [[URL]] { ShootFiles.photos(in: shoot) }
 
     nonisolated private static func read(_ url: URL) async -> Data? {
         try? Data(contentsOf: url, options: .mappedIfSafe)

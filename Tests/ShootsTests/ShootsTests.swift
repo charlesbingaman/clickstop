@@ -93,3 +93,47 @@ struct ShootsTests {
         #expect(!inbox.isPluginRunning())
     }
 }
+
+struct MarkTests {
+    @Test func buttonsToggle() {
+        var marks = PhotoMarks()
+        let flags = (0..<3).map { _ in marks = MarkAction.pickOrReject.apply(to: marks); return marks.flag }
+        #expect(flags == [.pick, .reject, nil])
+        marks = MarkAction.star3.apply(to: marks)
+        marks = MarkAction.green.apply(to: marks)
+        #expect(marks == PhotoMarks(stars: 3, color: .green) && MarkAction.star3.isOn(marks) && !MarkAction.star4.isOn(marks))
+        marks = MarkAction.star4.apply(to: marks)
+        marks = MarkAction.green.apply(to: marks)
+        #expect(marks == PhotoMarks(stars: 4))
+        #expect(MarkAction.star4.apply(to: marks).isEmpty && MarkAction.clear.apply(to: marks).isEmpty)
+        #expect(MarkAction.allCases.map(\.title).contains("5 stars"))
+    }
+
+    @Test func findsPhotosOfAShoot() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let shoot = Shoot(name: "A", day: "2026-12-24", root: root)
+        for (index, path) in ["Pears/RAW/A_0001.CR3", "Pears/JPEG/A_0001.JPG", "A_0002.JPG", "notes.txt", ".A_0003.JPG"].enumerated() {
+            let file = shoot.folder.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(index))], ofItemAtPath: file.path)
+        }
+        #expect(ShootFiles.photos(in: shoot).map { $0.map(\.lastPathComponent) } == [["A_0002.JPG"], ["A_0001.JPG", "A_0001.CR3"]])
+    }
+
+    @Test func onlyTheNewestMarksWait() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = LightroomInbox(folder: root)
+        let photo = URL(fileURLWithPath: "/p/a.CR3"), start = Date(timeIntervalSince1970: 1_800_000_000)
+        try inbox.add(photo: photo, to: Shoot(name: "A", root: root), date: start)
+        try inbox.mark(photo: photo, with: PhotoMarks(stars: 3), date: start.addingTimeInterval(1))
+        try inbox.mark(photo: URL(fileURLWithPath: "/p/b.CR3"), with: PhotoMarks(), date: start.addingTimeInterval(2))
+        try inbox.mark(photo: photo, with: PhotoMarks(flag: .reject, stars: 4, color: .red), date: start.addingTimeInterval(3))
+        let names = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        #expect(names.count == 3)
+        #expect(try String(contentsOf: root.appendingPathComponent(names[1]), encoding: .utf8) == "photo=/p/b.CR3\npick=0\nrating=0\ncolor=none\n")
+        #expect(try String(contentsOf: root.appendingPathComponent(names[2]), encoding: .utf8) == "photo=/p/a.CR3\npick=-1\nrating=4\ncolor=red\n")
+    }
+}

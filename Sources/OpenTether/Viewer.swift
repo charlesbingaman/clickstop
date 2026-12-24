@@ -19,7 +19,7 @@ struct Viewer: View {
         .overlay(alignment: .bottomLeading) { if !settings.isEditingLines { readouts.padding(16) } }
         .overlay(alignment: .bottom) { if settings.isEditingLines { GuideBar(settings: settings).padding(16) } }
         .overlay(alignment: .topTrailing) {
-            if model.isConnected, !settings.isEditingLines {
+            if model.isConnected, !settings.isEditingLines, model.markSet == nil {
                 HStack(alignment: .top, spacing: 10) {
                     if showsTools { ToolTray(model: model, settings: settings) }
                     ToolRail(model: model, settings: settings, showsTools: $showsTools)
@@ -27,10 +27,29 @@ struct Viewer: View {
                 .padding(16)
             }
         }
+        .overlay {
+            if let photo = model.reviewed, let set = model.markSet {
+                MarkOverlay(model: model, marks: model.marks, photo: photo, set: settings.choices.markSets[set]) {
+                    model.mark($0, thenNext: settings.choices.advancesAfterMarking)
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let photo = model.reviewed, let place = model.photos.firstIndex(where: { $0.id == photo.id }) {
+                Text("\(photo.name), \(place + 1) of \(model.photos.count)")
+                    .font(.system(size: 14)).monospacedDigit().lineLimit(1).truncationMode(.middle)
+                    .padding(.horizontal, 14).frame(height: 36)
+                    .background(Theme.glass, in: Capsule())
+                    .padding(16)
+                    // Leaves the corners to the marking buttons.
+                    .padding(.horizontal, model.markSet == nil ? 0 : 190)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
-                if let reviewed = model.reviewed {
-                    Button("\(reviewed.name). Back to live view", action: model.closeReview)
+                if model.reviewed != nil {
+                    Button("Back to live view", action: model.closeReview)
                         .buttonStyle(PillButton())
                 }
                 if let problem = model.problem {

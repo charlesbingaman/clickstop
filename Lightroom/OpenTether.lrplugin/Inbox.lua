@@ -1,5 +1,5 @@
 -- Adds the photos that OpenTether has saved to the open catalog, where they are.
--- Each .job file in the inbox names one photo, its shoot and its set.
+-- Each .job file in the inbox names one photo with its shoot and set, or with its marks.
 
 local LrApplication = import 'LrApplication'
 local LrDate = import 'LrDate'
@@ -97,6 +97,18 @@ local function add(catalog, job)
 	change(catalog, 'Add to OpenTether set', function() target:addPhotos({ photo }) end)
 end
 
+-- Flag, stars and color. A photo that is no longer in the catalog stays out of it.
+local function mark(catalog, job)
+	local photo = catalog:findPhotoByPath(job.photo)
+	if not photo then return end
+	local rating = tonumber(job.rating)
+	change(catalog, 'Marks from OpenTether', function()
+		photo:setRawMetadata('rating', rating > 0 and rating or nil)
+		photo:setRawMetadata('colorNameForLabel', job.color)
+		photo:setRawMetadata('pickStatus', tonumber(job.pick))
+	end)
+end
+
 local function giveUp(path, reason)
 	LrFileUtils.createAllDirectories(failedFolder)
 	local target = failedFolder .. '/' .. LrPathUtils.leafName(path)
@@ -114,11 +126,12 @@ function Inbox.work(isStillMine)
 	for _, path in ipairs(jobs) do
 		if not isStillMine() then return end
 		local job = parse(read(path))
-		if not (job.photo and job.shoot and job.set) then
+		local action = job.shoot and job.set and add or job.rating and job.color and job.pick and mark
+		if not (job.photo and action) then
 			giveUp(path, 'The note could not be read.')
 		elseif LrFileUtils.exists(job.photo) then
 			-- Lua's own pcall cannot contain calls that wait, as these do.
-			local isDone, problem = LrTasks.pcall(add, LrApplication.activeCatalog(), job)
+			local isDone, problem = LrTasks.pcall(action, LrApplication.activeCatalog(), job)
 			if isDone then
 				attempts[path] = nil
 				LrFileUtils.delete(path)

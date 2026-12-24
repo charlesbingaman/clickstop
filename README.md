@@ -44,6 +44,9 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 | U | Autofocus before each photo, on or off |
 | L | Place your own guide lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
 | S, A, I, C, W | Choose shutter speed, aperture, ISO, exposure compensation or white balance |
+| R, B | Mark photos with the first or second set of four buttons |
+| 1 to 4 while marking | Press one of the four buttons |
+| Arrow keys while looking at a photo | Next or previous photo |
 | 1 to 8 | Choose the shooting mode, in the order shown |
 | Arrow keys | Change the chosen setting |
 | Z, G, F, E, H, M, P, O, V | Zoom, grid, false color, highlights, tones, mono, peaking, last photo, mirror |

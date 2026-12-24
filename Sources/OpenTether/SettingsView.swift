@@ -7,38 +7,48 @@ struct SettingsView: View {
     @ObservedObject var settings: ScreenSettings
 
     var body: some View {
-        Form {
+        TabView {
+            tab("Layout", "rectangle.split.2x1") {
             Section("Layout") {
-                LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {
-                    ForEach(PanelLayout.allCases, id: \.self, content: layoutButton)
+                    LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {
+                        ForEach(PanelLayout.allCases, id: \.self, content: layoutButton)
+                    }
+                    Button("Reset panel sizes") { settings.choices.sizes = PanelSizes() }
+                        .buttonStyle(WideButton())
                 }
-                Button("Reset panel sizes") { settings.choices.sizes = PanelSizes() }
-                    .buttonStyle(WideButton())
             }
-            Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
+            tab("Marking", "flag") { MarkSettings(settings: settings) }
+            tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
+            tab("Camera", "camera") {
             Section("Shutter count") {
-                switch model.state.shutterCount {
-                case .exact(let count):
-                    LabeledContent("Shutter count", value: count.formatted())
-                case .upTo(let mechanical, let total):
-                    LabeledContent("Mechanical shutter", value: range(mechanical))
-                    if model.photoTotal == nil { LabeledContent("All photos", value: range(total)) }
-                case nil:
-                    Text(model.isConnected ? "This camera has not given its shutter count." : "Connect a camera to see its shutter count.")
-                        .foregroundStyle(.secondary)
+                    switch model.state.shutterCount {
+                    case .exact(let count):
+                        LabeledContent("Shutter count", value: count.formatted())
+                    case .upTo(let mechanical, let total):
+                        LabeledContent("Mechanical shutter", value: range(mechanical))
+                        if model.photoTotal == nil { LabeledContent("All photos", value: range(total)) }
+                    case nil:
+                        Text(model.isConnected ? "This camera has not given its shutter count." : "Connect a camera to see its shutter count.")
+                            .foregroundStyle(.secondary)
+                    }
+                    if let total = model.photoTotal {
+                        LabeledContent("All photos, at your last shot", value: total.formatted())
+                    }
+                    if model.canRequestShutterCount {
+                        Button("Read shutter count", action: model.readShutterCount).buttonStyle(WideButton())
+                    }
                 }
-                if let total = model.photoTotal {
-                    LabeledContent("All photos, at your last shot", value: total.formatted())
-                }
-                if model.canRequestShutterCount {
-                    Button("Read shutter count", action: model.readShutterCount).buttonStyle(WideButton())
-                }
+                .monospacedDigit()
             }
-            .monospacedDigit()
         }
-        .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
+        Form(content: content)
+            .formStyle(.grouped)
+            .tabItem { Label(name, systemImage: symbol) }
     }
 
     private func layoutButton(_ layout: PanelLayout) -> some View {
