@@ -219,7 +219,13 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).jpg")
         defer { try? FileManager.default.removeItem(at: file) }
         let target = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(target, picture(300, 200), nil)
+        // A photo taken with the camera on its side: stored 200 by 300, seen 300 by 200.
+        CGImageDestinationAddImage(target, picture(200, 300), [
+            kCGImagePropertyOrientation: 6,
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:12:24 09:12:00"],
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFModel: "Canon EOS R5"],
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 42.36, kCGImagePropertyGPSLatitudeRef: "N"],
+        ] as [CFString: Any] as CFDictionary)
         try #require(CGImageDestinationFinalize(target))
         let before = try Data(contentsOf: file)
         // Across the upper part, so that a drawing upside down would show.
@@ -227,6 +233,10 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         let copy = try SketchPicture.jpeg(of: file, with: Sketch([line]))
         let source = try #require(CGImageSourceCreateWithData(copy as CFData, nil)), image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(image.width == 300 && image.height == 200)
+        let notes = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        #expect(notes[kCGImagePropertyOrientation] as? Int ?? 1 == 1 && notes[kCGImagePropertyGPSDictionary] == nil)
+        #expect((notes[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:12:24 09:12:00")
+        #expect((notes[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFModel] as? String == "Canon EOS R5")
         func pixel(_ x: Int, _ y: Int) throws -> [UInt8] {
             var pixel = [UInt8](repeating: 0, count: 4)
             let context = try #require(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,

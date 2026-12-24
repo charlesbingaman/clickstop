@@ -15,6 +15,8 @@ final class MarkBook: ObservableObject {
     var onChange: ([URL]) -> Void = { _ in }
     /// Told which photos an undo or redo touched, so that they can be shown again, and what to say about it.
     var onUndo: ([URL], String) -> Void = { _, _ in }
+    /// Sent after an undo or redo, for a view that covers the photos.
+    let undone = PassthroughSubject<Void, Never>()
     var onProblem: (Error) -> Void = { _ in }
 
     init(file: URL = Storage.folder.appendingPathComponent("marks.json")) {
@@ -49,7 +51,9 @@ final class MarkBook: ObservableObject {
         undo?.registerUndo(withTarget: self) { book in
             MainActor.assumeIsolated {
                 let text = book.undo?.isRedoing == true ? "Redone: \(name)" : "Undone: \(name)"
-                if takeBack(book) { book.onUndo(photos, text) }
+                guard takeBack(book) else { return }
+                book.onUndo(photos, text)
+                book.undone.send()
             }
         }
         undo?.setActionName(name)

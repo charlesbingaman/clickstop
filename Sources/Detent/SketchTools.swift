@@ -87,10 +87,26 @@ enum SketchPicture {
             let output = NSMutableData()
             guard let image = context.makeImage(),
                   let target = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
-            CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
+            var notes = notes(of: file)
+            notes[kCGImageDestinationLossyCompressionQuality] = 0.9
+            CGImageDestinationAddImage(target, image, notes as CFDictionary)
             guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
             return output as Data
         }
+    }
+
+    /// The date, the camera and the copyright, so that the copy sorts beside its photo. Where it was taken stays out.
+    private static func notes(of file: URL) -> [CFString: Any] {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+              let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return [:] }
+        var notes = all.filter { [kCGImagePropertyExifDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyIPTCDictionary].contains($0.key) }
+        // The picture is upright already.
+        if var tiff = notes[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            tiff[kCGImagePropertyTIFFOrientation] = nil
+            notes[kCGImagePropertyTIFFDictionary] = tiff
+        }
+        notes[kCGImagePropertyOrientation] = 1
+        return notes
     }
 }
 

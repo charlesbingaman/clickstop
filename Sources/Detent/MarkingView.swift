@@ -331,7 +331,7 @@ struct MarkBadge: View {
                     HStack(spacing: 2) { Text("\(marks.stars)").monospacedDigit(); Image(systemName: "star.fill") }
                 }
                 if let color = marks.color { Circle().fill(color.shade).frame(width: 10, height: 10) }
-                if isDrawnOn { Image(systemName: "pencil.tip") }
+                if isDrawnOn { Image(systemName: "pencil") }
             }
             .font(.system(size: 11, weight: .semibold))
             .padding(.horizontal, hasGround ? 7 : 0)
