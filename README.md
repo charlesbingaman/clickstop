@@ -135,7 +135,7 @@ will be called.
 If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
 counts them and brings them in later under the same names.
 
-If `~/Pictures/OpenTether` or `~/Pictures/Detent` exists from an earlier version, photos keep going there.
+If an earlier version made another photo folder, photos keep going there.
 
 ## Import from the card
 
