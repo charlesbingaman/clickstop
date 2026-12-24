@@ -87,6 +87,7 @@ final class SeriesControl: ObservableObject {
 struct SeriesPanel: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var series: SeriesControl
+    @FocusState private var hasFocus: Bool
 
     var body: some View {
         // Fits the smallest window: the rows scroll, while the warnings and Start stay in view.
@@ -98,6 +99,11 @@ struct SeriesPanel: View {
         .frame(width: 400)
         .monospacedDigit()
         .disabled(series.isRunning && series.isStopping)
+        // Otherwise the first text field takes the keys, and Space would not take the photos that are set here.
+        .focusable()
+        .focusEffectDisabled()
+        .focused($hasFocus)
+        .onAppear { hasFocus = true }
     }
 
     private var rows: some View {

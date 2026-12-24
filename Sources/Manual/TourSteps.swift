@@ -72,7 +72,7 @@ extension Tour {
         // Choosing
         TourStep("library", "Open the library", "Press {library}. Every photo you have is there, the newest day first.", .on(.library), at: .place, in: nil, more: "library"),
         TourStep("cull", "One photo at a time", "Choose a photo with the arrow keys and press {openLarge@grid}.", .on(.culling), in: .grid, more: "culling"),
-        TourStep("next", "Go through them", "{nextPhoto@culling} and {previousPhoto@culling}. {nextGroup@culling} and {previousGroup@culling} jump from group to group.", .change([.photo]), in: .culling, more: "culling"),
+        TourStep("next", "Go through them", "{nextPhoto@culling} and {previousPhoto@culling} go from photo to photo, {nextGroup@culling} and {previousGroup@culling} from group to group.", .change([.photo]), in: .culling, more: "culling"),
         TourStep("cull-mark", "Pick or reject", "{pick}, {reject}, {stars}, or {labels} for a color. The same keys as while you shoot.", .change([.marks]), in: .culling, more: "marks"),
         TourStep("undo", "Changed your mind?", "{=⌘Z} takes back the last mark, and the one before it.", .change([.marks]), in: .culling, more: "marks"),
         TourStep("compare", "Side by side", "{compare} puts photos of the same moment beside each other. Zoom into one, and all of them follow.", .change([.compared]), in: .culling, more: "culling"),
