@@ -19,6 +19,8 @@ struct AppMenus: Commands {
     @ObservedObject private var choice: LibraryChoice
     @ObservedObject private var client: ClientReview
 
+    @AppStorage("showsPhotoInfo") private var showsInfo = false
+    @AppStorage("gridSize") private var gridSize = 190.0
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
@@ -49,6 +51,16 @@ struct AppMenus: Commands {
             Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
+            Button("Add Folder to Library…", systemImage: "folder.badge.plus") {
+                library.isOpen = true
+                library.addFolder()
+            }
+            .disabled(importer.isOpen)
+            Button("Copy Photos to Folder…") { library.copyPhotos() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!library.isOpen || (!library.isCulling && choice.photos.isEmpty))
+            Button("Save Search…") { library.isNamingSearch = true }.disabled(!library.isOpen || library.isCulling || !library.isFiltered)
+            Divider()
             Button("Start Importing", action: importer.start)
                 .keyboardShortcut(.return)
                 .disabled(!importer.isOpen || !importer.canStart)
@@ -60,6 +72,7 @@ struct AppMenus: Commands {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
                 .keyboardShortcut("r", modifiers: [.command, .shift])
         }
+        SidebarCommands()
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
         CommandMenu("Camera") { camera }
@@ -74,6 +87,16 @@ struct AppMenus: Commands {
     @ViewBuilder private var view: some View {
         Button("Shoot", systemImage: "camera") { library.isOpen = false }.keyboardShortcut("1").disabled(importer.isOpen)
         Button("Library", systemImage: "photo.on.rectangle.angled") { library.isOpen = true }.keyboardShortcut("2").disabled(importer.isOpen)
+        Divider()
+        Group {
+            Picker("Sort Library", systemImage: "arrow.up.arrow.down", selection: $library.order) {
+                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Button("Larger Photos", systemImage: "plus.magnifyingglass") { gridSize = min(gridSize + 40, LibraryView.sizes.upperBound) }.keyboardShortcut("+")
+            Button("Smaller Photos", systemImage: "minus.magnifyingglass") { gridSize = max(gridSize - 40, LibraryView.sizes.lowerBound) }.keyboardShortcut("-")
+        }
+        .disabled(!library.isOpen || library.isCulling)
+        Toggle("Close-Ups", isOn: $settings.choices.cull.showsCloseUps).disabled(!library.isCulling)
         Divider()
         Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -95,10 +118,16 @@ struct AppMenus: Commands {
         }
         .keyboardShortcut("d", modifiers: [.command, .shift])
         Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }
-        Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
-            settings.showsInspector.toggle()
+        if library.isOpen {
+            Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(library.isCulling)
+        } else {
+            Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
+                settings.showsInspector.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
         }
-        .keyboardShortcut("i", modifiers: [.command, .option])
         Divider()
     }
 
@@ -253,6 +282,10 @@ struct ShortcutList: View {
             }
             Section("Looking at Photos") {
                 row("Next or previous photo", "Arrow keys")
+                row("Pick, reject, or clear all marks", "P", "X", "U")
+                row("Stars, or none", "1", "to", "5", "0")
+                row("Keep this one, reject the rest of its group", "K")
+                row("Compare side by side", "C")
                 row("Zoom in, and back", "Z")
                 ForEach(settings.choices.markSets, id: \.key) { set in
                     row("Mark with \(set.name)", set.key)

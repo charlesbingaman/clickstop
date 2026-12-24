@@ -799,6 +799,7 @@ final class ShootingModel: ObservableObject {
         client.stopSharing()
         cancelWork()
         marks.tidy()
+        await library.copier.stop()
         await lightroom.finish()
         await session?.close()
         finder.closeCamera()

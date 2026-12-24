@@ -26,10 +26,11 @@ struct LibraryView: View {
     @ObservedObject var choice: LibraryChoice
     let input: InputMonitor
 
+    static let sizes = 120.0...340.0
+
     @AppStorage("showsPhotoInfo") private var showsInfo = false
     @AppStorage("gridSize") private var size = 190.0
     @ViewState private var columns = 1
-    @ViewState private var isNaming = false
     @ViewState private var newName = ""
 
     var body: some View {
@@ -37,12 +38,12 @@ struct LibraryView: View {
             CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
         } else {
             NavigationSplitView {
-                LibrarySidebar(library: library, isNaming: $isNaming).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
+                LibrarySidebar(library: library).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
             } detail: {
                 VStack(spacing: 0) {
-                    FilterBar(library: library, size: $size) { isNaming = true }
+                    FilterBar(library: library, size: $size)
                     Divider()
-                    photos
+                    photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
                 }
                 .background(Theme.ground)
                 .navigationTitle(title)
@@ -58,7 +59,7 @@ struct LibraryView: View {
                 listen()
             }
             .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
-            .alert("Save This Search", isPresented: $isNaming) {
+            .alert("Save This Search", isPresented: $library.isNamingSearch) {
                 TextField("Name", text: $newName)
                 Button("Save") {
                     library.save(library.filter, as: newName.isEmpty ? "Search" : newName)
@@ -102,17 +103,28 @@ struct LibraryView: View {
                 Button("Add Folder…", action: library.addFolder)
             }
         } else {
-            ContentUnavailableView(emptyTitle, systemImage: "photo.on.rectangle.angled")
+            let words = emptyWords
+            ContentUnavailableView {
+                Label(words.title, systemImage: words.symbol)
+            } description: {
+                Text(words.advice)
+            } actions: {
+                if library.source == .lastImport {
+                    Button("Import from Camera…") { model.importer.isOpen = true }
+                } else {
+                    Button("Show All Photos") { library.source = .all }
+                }
+            }
         }
     }
 
-    private var emptyTitle: String {
+    private var emptyWords: (title: String, symbol: String, advice: String) {
         switch library.source {
-        case .picks: return "No Picks"
-        case .rejected: return "Nothing Rejected"
-        case .unrated: return "Every Photo Is Rated"
-        case .lastImport: return "Nothing Imported Yet"
-        default: return "No Photos"
+        case .picks: return ("No Picks", "flag", "Press P on a photo to pick it.")
+        case .rejected: return ("Nothing Rejected", "xmark.circle", "Press X on a photo to reject it. Rejected photos stay on the Mac.")
+        case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
+        case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
+        default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
         }
     }
 
@@ -189,7 +201,6 @@ struct LibraryView: View {
 
 private struct LibrarySidebar: View {
     @ObservedObject var library: LibraryModel
-    @Binding var isNaming: Bool
 
     var body: some View {
         List(selection: Binding(get: { library.source }, set: { if let new = $0 { library.source = new } } as (LibraryModel.Source?) -> Void)) {
@@ -266,19 +277,31 @@ private struct LibrarySidebar: View {
 private struct FilterBar: View {
     @ObservedObject var library: LibraryModel
     @Binding var size: Double
-    let save: () -> Void
 
     var body: some View {
+        // With both side columns open there is less room. The rest is in the menus then.
+        ViewThatFits(in: .horizontal) {
+            row(hasSize: true, hasWords: true)
+            row(hasSize: false, hasWords: true)
+            row(hasSize: false, hasWords: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .lineLimit(1)
+    }
+
+    private func row(hasSize: Bool, hasWords: Bool) -> some View {
         HStack(spacing: 14) {
             HStack(spacing: 4) {
                 flag(.pick, "flag.fill")
                 flag(.unflagged, "flag")
                 flag(.reject, "xmark")
             }
-            HStack(spacing: 1) {
+            HStack(spacing: 0) {
                 ForEach(1...5, id: \.self) { star in
                     Button { library.filter.minimumStars = library.filter.minimumStars == star ? 0 : star } label: {
-                        Image(systemName: library.filter.minimumStars >= star ? "star.fill" : "star").frame(width: 20, height: 28).contentShape(Rectangle())
+                        Image(systemName: library.filter.minimumStars >= star ? "star.fill" : "star").frame(width: 28, height: 32).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(star == 1 ? "1 star or more" : "\(star) stars or more")
@@ -292,7 +315,7 @@ private struct FilterBar: View {
                     Button { library.filter.colors.formSymmetricDifference([color]) } label: {
                         Circle().fill(color.shade).frame(width: 14, height: 14)
                             .overlay { if isOn { Circle().strokeBorder(.primary, lineWidth: 2).padding(-3) } }
-                            .frame(width: 24, height: 28).contentShape(Rectangle())
+                            .frame(width: 28, height: 32).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(color.rawValue.capitalized)
@@ -307,32 +330,38 @@ private struct FilterBar: View {
                 if library.lenses.count > 1 || library.filter.lens != nil { choice("Lens", library.lenses, $library.filter.lens) }
                 Divider()
                 Toggle("Only Photos with Suggestions", isOn: $library.filter.onlyWithRemarks)
+                Divider()
+                Button("Clear Filters") { library.filter = PhotoFilter() }.disabled(!library.isFiltered)
+                Button("Save Search…") { library.isNamingSearch = true }.disabled(!library.isFiltered)
             } label: {
                 Label("More Filters", systemImage: "line.3.horizontal.decrease").labelStyle(.titleAndIcon)
             }
             .fixedSize()
-            if library.isFiltered {
+            if hasWords, library.isFiltered {
                 Button("Clear") { library.filter = PhotoFilter() }.help("Show every photo again")
-                Button("Save Search…", action: save)
+                Button("Save Search…") { library.isNamingSearch = true }
             }
-            Spacer(minLength: 0)
-            Slider(value: $size, in: 120...340) { Text("Size") } minimumValueLabel: {
-                Image(systemName: "photo").imageScale(.small)
-            } maximumValueLabel: {
-                Image(systemName: "photo").imageScale(.large)
+            if hasSize {
+                Spacer(minLength: 0)
+                slider
             }
-            .labelsHidden()
-            .frame(width: 150)
-            .help("Size of the photos")
         }
-        .padding(.horizontal, 16)
-        .frame(height: 44)
-        .lineLimit(1)
+    }
+
+    private var slider: some View {
+        Slider(value: $size, in: LibraryView.sizes) { Text("Size") } minimumValueLabel: {
+            Image(systemName: "photo").imageScale(.small)
+        } maximumValueLabel: {
+            Image(systemName: "photo").imageScale(.large)
+        }
+        .labelsHidden()
+        .frame(width: 150)
+        .help("Size of the photos (⌘+ and ⌘−)")
     }
 
     private func flag(_ flag: PhotoFilter.Flag, _ symbol: String) -> some View {
         Toggle(isOn: Binding(get: { library.filter.flags.contains(flag) }, set: { _ in library.filter.flags.formSymmetricDifference([flag]) })) {
-            Label(flag.rawValue, systemImage: symbol).labelStyle(.iconOnly).frame(width: 18, height: 18)
+            Label(flag.rawValue, systemImage: symbol).labelStyle(.iconOnly).frame(width: 20, height: 22)
         }
         .toggleStyle(.button)
         .help(flag.rawValue)
@@ -500,13 +529,19 @@ private struct PhotoItems: View {
         Button("Clear Marks", systemImage: "eraser") { run(.clear) }
         Divider()
         Button("Send to Lightroom Classic", systemImage: "photo.stack") { run(.lightroom) }
+        Button("Copy to Folder…", systemImage: "folder.badge.plus") {
+            choose()
+            library.copyPhotos()
+        }
         Button("Show in Finder", systemImage: "finder") { run(.finder) }
     }
 
     private func run(_ action: MarkAction) {
-        if !library.selection.contains(item.id) { library.click(item.id, []) }
+        choose()
         library.run(action)
     }
+
+    private func choose() { if !library.selection.contains(item.id) { library.click(item.id, []) } }
 }
 
 // MARK: Inspector

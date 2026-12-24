@@ -308,13 +308,8 @@ struct ShootingView: View {
         let number = Self.numberKeys.firstIndex(of: event.keyCode)
         if desk.current != nil {
             if markKeys.pressZone(event, desk, settings.choices) { return true }
-            // A digit without a button must not change the shooting mode here.
-            if desk.markSet != nil, number != nil { return true }
-            // Zooms the photo and not the live view behind it.
-            if MarkKeys.name(event) == "Z" {
-                if !event.isARepeat { desk.toggleZoom() }
-                return true
-            }
+            // The same keys as in the library. They must not change the camera while a photo is being judged.
+            if !settings.isEditingLines, CullKeys.judge(event, desk) { return true }
         }
         switch event.keyCode {
         case 123...126 where desk.current != nil:

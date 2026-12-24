@@ -29,6 +29,7 @@ struct CullView: View {
             }
             if cull.showsCloseUps { CloseUps(desk: desk) }
         }
+        .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
         .navigationTitle(desk.current.flatMap { library.shoot(of: $0.id)?.title } ?? "Cull")
         .navigationSubtitle("\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked")
@@ -62,6 +63,8 @@ struct CullView: View {
                 .help("Faces and the focus point, large (F)")
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
+            Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
+                .help("Copy the picked photos, or this one if none is picked, to another folder (⇧⌘E)")
             Button(desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks", action: send)
                 .buttonStyle(.borderedProminent)
                 .disabled(desk.tally.picked == 0 || !model.lightroom.isInstalled)
@@ -108,29 +111,41 @@ final class CullKeys {
         case 124: desk.next(1) // right
         case 126: desk.nextGroup(-1) // up
         case 125: desk.nextGroup(1) // down
-        case 48: // tab
-            guard desk.isComparing else { return false }
-            desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)
         case 49: if !event.isARepeat { desk.toggleZoom() } // space
         case 53: // escape
             if let set = desk.markSet { desk.toggleMarking(set) } else if desk.isComparing { desk.toggleCompare() } else if desk.zoom.isZoomed { desk.toggleZoom() } else { library.stopCulling() }
         case 51, 117: return false
         default:
             if zones.pressSwitch(event, desk, settings.choices, .culling) { return true }
-            // Zones have the digits while they are up.
-            if desk.markSet == nil || MarkKeys.digit(event) == nil, let action = Self.action(event) {
-                if !event.isARepeat { desk.run(action) }
-                return true
-            }
+            if Self.judge(event, desk) { return true }
             switch MarkKeys.name(event) {
-            case "Z": if !event.isARepeat { desk.toggleZoom() }
-            case "C": if !event.isARepeat { desk.toggleCompare() }
-            case "K": if !event.isARepeat { desk.keepOnly() }
             case "N": desk.nextUnrated()
             case "G": library.stopCulling()
             case "F": if !event.isARepeat { settings.choices.cull.showsCloseUps.toggle() }
-            default: return desk.markSet != nil && MarkKeys.digit(event) != nil
+            default: return false
             }
+        }
+        return true
+    }
+
+    /// The keys that mark the photo or look at it closely, in the library and beside the live view.
+    static func judge(_ event: NSEvent, _ desk: PhotoDesk) -> Bool {
+        let isZone = desk.markSet != nil && MarkKeys.digit(event) != nil
+        // Zones have the digits while they are up, and one without a zone does nothing.
+        if isZone { return true }
+        if let action = action(event) {
+            if !event.isARepeat { desk.run(action) }
+            return true
+        }
+        if event.keyCode == 48, desk.isComparing { // tab
+            desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)
+            return true
+        }
+        switch MarkKeys.name(event) {
+        case "Z": if !event.isARepeat { desk.toggleZoom() }
+        case "C": if !event.isARepeat { desk.toggleCompare() }
+        case "K": if !event.isARepeat { desk.keepOnly() }
+        default: return false
         }
         return true
     }

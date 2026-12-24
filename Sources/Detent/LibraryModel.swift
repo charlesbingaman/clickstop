@@ -82,6 +82,8 @@ final class LibraryModel: ObservableObject {
         set { if newValue != choice.active { choice.active = newValue } }
     }
     @Published private(set) var isCulling = false
+    @Published var isNamingSearch = false
+    let copier = PhotoCopier()
     @Published private(set) var saved: [Saved]
     /// Folders the user has added beside the photo folder.
     @Published private(set) var extraRoots: [URL]
@@ -467,9 +469,23 @@ final class LibraryModel: ObservableObject {
     }
 
     func removeSaved(_ id: UUID) {
+        guard let place = saved.firstIndex(where: { $0.id == id }) else { return }
         if source == .saved(id) { source = .all }
-        saved.removeAll { $0.id == id }
+        let search = saved.remove(at: place)
         keepSaved()
+        marks.undo?.registerUndo(withTarget: self) { library in
+            MainActor.assumeIsolated { library.bringBack(search, at: place) }
+        }
+        marks.undo?.setActionName("Remove Search")
+    }
+
+    private func bringBack(_ search: Saved, at place: Int) {
+        saved.insert(search, at: min(place, saved.count))
+        keepSaved()
+        marks.undo?.registerUndo(withTarget: self) { library in
+            MainActor.assumeIsolated { library.removeSaved(search.id) }
+        }
+        marks.undo?.setActionName("Remove Search")
     }
 
     private func keepSaved() { if let data = try? JSONEncoder().encode(saved) { keep(data, "savedSearches") } }
@@ -604,6 +620,12 @@ final class LibraryModel: ObservableObject {
 
     /// Every picked photo of those being judged.
     var picks: [CullItem] { (isCulling ? desk.items : items).filter { marks[$0.id].flag == .pick } }
+
+    /// Copies the selected photos to another folder. While culling, the picks go, or the photo on show if there are none.
+    func copyPhotos() {
+        let photos = isCulling ? (picks.isEmpty ? [desk.current].compactMap { $0 } : picks) : selectedItems
+        copier.copy(photos, marks: marks) { [weak self] in self?.shoot(of: $0)?.folder.lastPathComponent ?? "" }
+    }
 
     // MARK: Suggestions
 
