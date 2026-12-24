@@ -17,6 +17,8 @@ final class PageShare: ObservableObject {
     private var shortListener: NWListener?
     private var page: LockedPage?
     private(set) var isOneTime = true
+    /// For checks on one Mac, without opening it to the network.
+    var isLocal = ProcessInfo.processInfo.arguments.contains("--client-page-local")
     private let port: NWEndpoint.Port, shortPort: NWEndpoint.Port?
 
     /// - Parameter shortPort: a second one that a browser needs no number for. The page works without it.
@@ -57,8 +59,6 @@ final class PageShare: ObservableObject {
 
     private func listen(for page: LockedPage, on port: NWEndpoint.Port) {
         let settings = NWParameters.tcp
-        // For checks on one Mac, without opening it to the network.
-        let isLocal = ProcessInfo.processInfo.arguments.contains("--client-page-local")
         // The kind of interface alone would leave the port open on every address.
         if isLocal { settings.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port) }
         do {
@@ -67,7 +67,7 @@ final class PageShare: ObservableObject {
                 Task { @MainActor in
                     // Not from one that was stopped a moment ago.
                     guard let self, let listener, self.listener === listener else { return }
-                    self.changed(to: state, page, on: port, isLocal)
+                    self.changed(to: state, page, on: port)
                 }
             }
             listener.newConnectionHandler = { visitors.admit($0, to: page) }
@@ -107,7 +107,7 @@ final class PageShare: ObservableObject {
         shortAddress = shortListener?.state == .ready ? host : "\(host):\(port)"
     }
 
-    private func changed(to state: NWListener.State, _ page: LockedPage, on wanted: NWEndpoint.Port, _ isLocal: Bool) {
+    private func changed(to state: NWListener.State, _ page: LockedPage, on wanted: NWEndpoint.Port) {
         switch state {
         case .ready:
             guard let port = listener?.port, let host = isLocal ? "127.0.0.1" : Self.networkAddress() else {

@@ -1,9 +1,17 @@
+import AppKit
 import Cameras
 import CameraSimulator
 import ClientPage
 import Foundation
 import Testing
 @testable import Clickstop
+
+private struct Nobody: RemotePageSource {
+    func state() async -> RemoteState { RemoteState() }
+    func frame() async -> RemoteFrame? { nil }
+    func picture(of id: String, size: Int) async -> Data? { nil }
+    func perform(_ action: RemoteAction) async -> Bool { false }
+}
 
 /// What a phone sees and does through the Mac.
 @MainActor
@@ -25,6 +33,32 @@ import Testing
     @Test func isOffUntilTurnedOn() {
         let model = ShootingModel()
         #expect(!model.phone.page.isOn && model.phone.page.address == nil)
+    }
+
+    @Test func opensThePageWithANewCodeEachTime() async throws {
+        let page = ShootingModel().phone.page
+        page.isLocal = true
+        var codes: [String] = []
+        for _ in 0..<2 {
+            page.start(RemotePageServer(source: Nobody()), isOneTime: true)
+            try await until { page.link != nil }
+            let address = try #require(page.address), link = try #require(page.link), code = try #require(page.guests.invitation?.ticket)
+            #expect(link.fragment == code && !address.absoluteString.contains(code))
+            #expect(page.shortAddress == "127.0.0.1:\(try #require(address.port))")
+            let (html, answer) = try await URLSession(configuration: .ephemeral).data(from: address)
+            #expect((answer as? HTTPURLResponse)?.statusCode == 200)
+            #expect(html.count < 100_000 && !String(decoding: html, as: UTF8.self).contains(code))
+            codes.append(code)
+            page.stop()
+            #expect(!page.isOn && page.link == nil && page.guests == PageGuests())
+        }
+        #expect(codes[0] != codes[1])
+    }
+
+    @Test func everyDeviceHasASymbol() {
+        for name in ["iPhone", "iPhone 2", "iPad", "Android phone", "Android tablet", "Mac", "Windows PC", "Browser"] {
+            #expect(NSImage(systemSymbolName: PageGuest.symbol(for: name), accessibilityDescription: nil) != nil, "\(name)")
+        }
     }
 
     @Test func saysNothingWithoutACamera() async {
