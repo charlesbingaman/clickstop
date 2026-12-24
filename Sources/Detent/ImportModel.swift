@@ -57,6 +57,8 @@ final class ImportModel: ObservableObject {
         var problems: [String] = []
         /// Photos that were chosen but not reached, because it was stopped or the camera left.
         var left = 0
+        /// Photos that were left out by hand.
+        var leftOut: [CardShot] = []
     }
 
     /// What was chosen for one card. Kept while the cable is out, so that the import can go on.
@@ -93,6 +95,8 @@ final class ImportModel: ObservableObject {
     @Published var secondRoot: URL? { didSet { Storage.defaults.set(secondRoot?.path, forKey: Self.secondKey) } }
     @Published var ejects: Bool { didSet { Storage.defaults.set(ejects, forKey: Self.ejectKey) } }
     @Published private(set) var problem: String?
+    /// Whether the plan, the progress and the result are beside the photos.
+    @Published var showsInspector = true
     @Published var isOpen = false {
         didSet {
             guard isOpen != oldValue else { return }
@@ -120,12 +124,19 @@ final class ImportModel: ObservableObject {
     var onCopied: (Shoot) -> Void = { _ in }
     /// Called with each photo as soon as its copy is safe.
     var onSaved: (URL, Shoot) -> Void = { _, _ in }
+    /// Told the marks that a photo got on the card, once its copy is safe, and which it was given before.
+    var onMarked: (_ marks: PhotoMarks, _ before: PhotoMarks?, _ copy: URL) -> Void = { _, _, _ in }
+    let cull = CardCull()
+    /// Photos that were rejected, or taken back in, while an import was running.
+    private var late: (rejected: Set<UInt32>, wanted: Set<UInt32>) = ([], [])
+    /// The copies made since the app started, by the address of the photo on the card. Later marks go to them too.
+    private var copies: [URL: (marks: PhotoMarks, files: [(url: URL, isInLightroom: Bool)])] = [:]
     /// Opens what was imported for culling.
     var onCull: () -> Void = {}
     /// Whether there is something to judge yet. The rest can go on being copied.
     var canCull: Bool { phase == .copying ? progress.files > 0 : (summary?.photos ?? 0) > 0 }
 
-    func cull() {
+    func cullImported() {
         guard canCull else { return }
         isOpen = false
         onCull()
@@ -146,7 +157,6 @@ final class ImportModel: ObservableObject {
     /// Names that were given out for photos that then did not arrive, by source and file. Using
     /// them again keeps the numbers without gaps.
     private var promised: [String: [UInt32: Place]] = [:]
-    private var lastToggled: UInt32?
     private var volumes: [NSObjectProtocol] = []
     /// Files that were copied before.
     private var copied: Set<UInt32> = []
@@ -156,7 +166,6 @@ final class ImportModel: ObservableObject {
     /// The shoots of each day before any were joined.
     private var parts: [String: [UInt32]] = [:]
     private var thumbnails: [UInt32: CGImage] = [:]
-    private var previews: [UInt32: CGImage] = [:]
     private var reading: Task<Void, Never>?
     private var copying: Task<Void, Never>?
 
@@ -176,6 +185,23 @@ final class ImportModel: ObservableObject {
         includesMovies = Storage.defaults.object(forKey: Self.moviesKey) as? Bool ?? true
         ejects = Storage.defaults.bool(forKey: Self.ejectKey)
         secondRoot = Storage.defaults.string(forKey: Self.secondKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        cull.onReject = { [weak self] rejected, wanted in
+            guard let self else { return }
+            // An import that is under way copies what was chosen when it began. What it leaves behind goes by the marks again.
+            guard phase != .copying else {
+                late = (late.rejected.union(rejected).subtracting(wanted), late.wanted.union(wanted).subtracting(rejected))
+                return
+            }
+            choices.excluded = choices.excluded.union(rejected).subtracting(wanted)
+        }
+        cull.onMark = { [weak self] photos in
+            guard let self else { return }
+            for photo in photos {
+                guard let known = copies[photo], known.marks != cull.marks[photo] else { continue }
+                copies[photo]?.marks = cull.marks[photo]
+                for file in known.files { pass(cull.marks[photo], before: known.marks, to: file.url, isInLightroom: file.isInLightroom) }
+            }
+        }
     }
 
     var sourceName: String { source?.name ?? "No Camera or Card" }
@@ -254,7 +280,7 @@ final class ImportModel: ObservableObject {
         reading?.cancel()
         keep()
         source = sources.first { $0.id == id }
-        (files, shots, thumbnails, previews, choices) = ([], [], [:], [:], Choices())
+        (files, shots, thumbnails, choices) = ([], [], [:], Choices())
         undo?.removeAllActions(withTarget: self)
         phase = .noSource
         log = CopyLog(file: source?.isDemo == true ? demoLogFile : Self.logFile)
@@ -268,18 +294,21 @@ final class ImportModel: ObservableObject {
 
     /// Another card can hold other photos under the same numbers. Photos that were deleted in the
     /// camera meanwhile are no reason to start over.
-    private func restoreChoices() {
-        guard let source, let before = kept.removeValue(forKey: source.id) else { return }
+    /// - Returns: whether nothing was chosen yet.
+    private func restoreChoices() -> Bool {
+        guard let source, let before = kept.removeValue(forKey: source.id) else { return true }
         let now = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
         let known = before.shots.flatMap(\.files).compactMap { old in now[old.id].map { (old: old, new: $0) } }
         if !known.isEmpty, known.allSatisfy({ $0.old.name == $0.new.name && $0.old.size == $0.new.size && $0.old.taken == $0.new.taken }) {
             choices = before.choices
         } else {
-            (interrupted, lastToggled, choices) = (nil, nil, Choices())
+            (interrupted, choices) = (nil, Choices())
             promised[source.id] = nil
-            (thumbnails, previews) = ([:], [:])
+            thumbnails = [:]
             undo?.removeAllActions(withTarget: self)
+            return true
         }
+        return false
     }
 
     // MARK: Reading the card
@@ -297,8 +326,10 @@ final class ImportModel: ObservableObject {
                 movies = contents.movies.count
                 phase = .ready
                 if source.kind == .camera { onListed(contents.photos) }
-                restoreChoices()
+                let isNew = restoreChoices()
                 list()
+                // The same card can have been culled before another one was in the reader.
+                if isNew { choices.excluded = cull.rejected(among: shots) }
                 if interrupted == source.id {
                     interrupted = nil
                     start()
@@ -336,44 +367,12 @@ final class ImportModel: ObservableObject {
         return picture
     }
 
-    /// Gets the small pictures of a shoot ready, from one photo on, so that going through it quickly
-    /// never shows an empty screen. A camera on a cable is left alone: there the photo on the screen comes first.
-    func prepare(_ shoot: CardShoot, from shot: CardShot) async {
-        guard source?.photos.isFast == true, phase != .copying else { return }
-        let start = shoot.shots.firstIndex(of: shot) ?? 0
-        var waiting = (shoot.shots[start...] + shoot.shots[..<start].reversed()).filter { thumbnails[$0.id] == nil }.makeIterator()
-        await withTaskGroup(of: Void.self) { group in
-            @MainActor func add() {
-                guard !Task.isCancelled, let shot = waiting.next() else { return }
-                group.addTask { _ = await self.thumbnail(of: shot) }
-            }
-            for _ in 0..<6 { add() }
-            while await group.next() != nil { add() }
-        }
-    }
-
-    /// What there is of a photo without waiting: the large picture, or else the small one.
-    func picture(of shot: CardShot) -> CGImage? { previews[shot.id] ?? thumbnails[shot.id] }
-
-    /// The photo at 1600 pixels or more, read from the card before anything is copied.
-    func preview(of shot: CardShot) async -> CGImage? {
-        if let ready = previews[shot.id] { return ready }
-        guard let source, !shot.isMovie else { return nil }
-        let picture = await Self.preview(of: shot.files[0], from: source.photos, maxPixels: 2400)
-        if let picture, self.source?.id == source.id {
-            // Enough to go back and forth, without filling the memory.
-            if previews.count > 12 { previews.removeAll() }
-            previews[shot.id] = picture
-        }
-        return picture
-    }
-
     func shot(after shot: CardShot, by step: Int, in shoot: CardShoot) -> CardShot? {
         guard let index = shoot.shots.firstIndex(where: { $0.id == shot.id }), shoot.shots.indices.contains(index + step) else { return nil }
         return shoot.shots[index + step]
     }
 
-    nonisolated private static func thumbnail(of file: CardFile, from source: any PhotoSource) async -> CGImage? {
+    nonisolated static func thumbnail(of file: CardFile, from source: any PhotoSource) async -> CGImage? {
         if source.isFast {
             if file.isMovie { return await frame(of: file) }
             if let small = try? await source.smallPicture(inJPEG: file), let image = picture(small.jpeg, orientation: small.orientation) { return image }
@@ -385,8 +384,13 @@ final class ImportModel: ObservableObject {
     }
 
     nonisolated private static func preview(of file: CardFile, from source: any PhotoSource, maxPixels: Int) async -> CGImage? {
-        guard let (jpeg, orientation) = try? await source.preview(of: file), !Task.isCancelled,
-              let image = CGImageSourceCreateWithData(jpeg as CFData, nil),
+        guard let (jpeg, orientation) = try? await source.preview(of: file), !Task.isCancelled else { return nil }
+        return picture(jpeg, orientation: orientation, maxPixels: maxPixels)
+    }
+
+    /// - Parameter orientation: nil if the JPEG says it itself.
+    nonisolated static func picture(_ jpeg: Data, orientation: UInt32?, maxPixels: Int) -> CGImage? {
+        guard let image = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let picture = CGImageSourceCreateThumbnailAtIndex(image, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true,
                   kCGImageSourceCreateThumbnailWithTransform: orientation == nil,
@@ -473,21 +477,39 @@ final class ImportModel: ObservableObject {
         change { $0.chosen[shoot.id] = !isChosen }
     }
 
-    /// Leaves a photo out, or takes it back in.
-    /// - Parameter shoot: extends this from the last photo that was toggled to this one, if given.
-    func toggle(_ shot: CardShot, throughIn shoot: CardShoot? = nil) {
+    /// Leaves photos out, or takes them back in if all of them are out already.
+    func toggle(_ shots: [CardShot]) {
         guard phase != .copying else { return }
-        let isOut = choices.excluded.contains(shot.id)
-        var ids = [shot.id]
-        if let all = shoot?.shots.map(\.id), let last = lastToggled.flatMap({ all.firstIndex(of: $0) }), let this = all.firstIndex(of: shot.id) {
-            ids = Array(all[min(last, this)...max(last, this)])
-            // The whole run becomes what its first photo was made.
-            let leavesOut = choices.excluded.contains(all[last])
-            change { if leavesOut { $0.excluded.formUnion(ids) } else { $0.excluded.subtract(ids) } }
-        } else {
-            change { if isOut { $0.excluded.subtract(ids) } else { $0.excluded.formUnion(ids) } }
+        leave(out: !shots.allSatisfy { choices.excluded.contains($0.id) }, shots)
+    }
+
+    func leave(out isOut: Bool, _ shots: [CardShot]) {
+        guard phase != .copying else { return }
+        change { if isOut { $0.excluded.formUnion(shots.map(\.id)) } else { $0.excluded.subtract(shots.map(\.id)) } }
+    }
+
+    func toggle(_ shot: CardShot) { toggle([shot]) }
+
+    /// Leaves out every photo without a flag, so that only the picks are imported.
+    func keepOnlyPicks() {
+        guard phase != .copying else { return }
+        let picks = Set(shots.filter { cull.marks(of: $0).flag == .pick }.map(\.id))
+        guard !picks.isEmpty else { return }
+        change {
+            for shoot in shoots {
+                let own = shoot.shots.map(\.id)
+                $0.excluded.formUnion(own.filter { !picks.contains($0) })
+                $0.excluded.subtract(own.filter(picks.contains))
+                // Someone who picks a photo wants it, also from a shoot that was not suggested.
+                if shoot.shots.contains(where: { picks.contains($0.id) && !wasCopied($0) }) { $0.chosen[shoot.id] = true }
+            }
         }
-        lastToggled = shot.id
+    }
+
+    /// Photos of the chosen shoots that were left out by hand and have never been copied. Nobody
+    /// should erase a card in the belief that they are on the Mac.
+    var leftOut: [CardShot] {
+        shoots.filter(isChosen).flatMap(\.shots).filter { choices.excluded.contains($0.id) && !wasCopied($0) }
     }
 
     /// The window's own, so that Undo in the Edit menu works.
@@ -512,7 +534,8 @@ final class ImportModel: ObservableObject {
             }
         }
         undo?.setActionName("Change of Selection")
-        regroup()
+        // Leaving photos out does not move them to another shoot, and must be quick on a full card.
+        if new.joined != old.joined || new.split != old.split { regroup() }
     }
 
     func isKnown(_ file: CardFile) -> Bool { log.status(of: file) != .new }
@@ -571,13 +594,20 @@ final class ImportModel: ObservableObject {
 
     private func isThere(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.path) }
 
-    private func hasRoom(on root: URL) -> Bool {
+    /// Asking the Mac takes about as long as drawing a frame, and the screen wants to know on every change.
+    private var room: [URL: (free: Int64, asked: Date)] = [:]
+
+    private func hasRoom(on root: URL) -> Bool { free(on: root).map { $0 >= Int64(chosenBytes) + 1_000_000_000 } ?? true }
+
+    private func free(on root: URL) -> Int64? {
+        if let known = room[root], -known.asked.timeIntervalSinceNow < 2 { return known.free }
         var folder = root
         while !isThere(folder), folder.path != "/" { folder.deleteLastPathComponent() }
-        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return true }
+        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return nil }
         // The first is zero on drives that the Mac does not tidy by itself.
         let free = max(values.volumeAvailableCapacityForImportantUsage ?? 0, Int64(values.volumeAvailableCapacity ?? 0))
-        return free >= Int64(chosenBytes) + 1_000_000_000
+        room[root] = (free, Date())
+        return free
     }
 
     func chooseRoot() {
@@ -632,6 +662,8 @@ final class ImportModel: ObservableObject {
     }
 
     func start() {
+        // An import counts on the room there is now.
+        room = [:]
         guard let source, canStart else { return }
         let jobs = shoots.flatMap { shoot in
             let target = target(of: shoot)
@@ -641,6 +673,7 @@ final class ImportModel: ObservableObject {
         phase = .copying
         progress = Progress(allFiles: jobs.count, allBytes: jobs.reduce(0) { $0 + $1.file.size })
         summary = Summary()
+        showsInspector = true
         // Taken back afterwards, a choice would tick photos again that are copied by then.
         undo?.removeAllActions(withTarget: self)
         copying = Task { await copy(jobs, from: source) }
@@ -660,6 +693,7 @@ final class ImportModel: ObservableObject {
         let second = secondRoot.flatMap { isThere($0) && hasRoom(on: $0) ? $0 : nil }
         var result = Summary()
         result.isOnTwoDrives = !isSecondOnSameDrive
+        result.leftOut = leftOut
         if secondRoot != nil, second == nil {
             result.problems.append(isSecondDriveMissing ? "The folder for second copies was not found, so there is only one copy."
                 : "The drive for second copies is full, so there is only one copy.")
@@ -708,7 +742,7 @@ final class ImportModel: ObservableObject {
                     }
                     touched[job.shoot.folder] = job.shoot
                     if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
-                    note(url, of: job, in: &result)
+                    note(url, of: job, shot: partners[job.file.id], in: &result)
                 } else if let error = outcome.error {
                     result.left += 1
                     // Given up on purpose, or together with the camera.
@@ -736,6 +770,8 @@ final class ImportModel: ObservableObject {
         // After an import that was stopped, the same choice can simply go on.
         if result.left == 0 { choices.chosen = [:] }
         phase = isGone ? .noSource : .ready
+        choices.excluded = choices.excluded.union(late.rejected).subtracting(late.wanted)
+        late = ([], [])
         findCopied()
         regroup()
         // Without this they would look as if they had been left out on purpose.
@@ -753,18 +789,30 @@ final class ImportModel: ObservableObject {
     }
 
     /// What happens to a copy that is safe: it is remembered, and passed on.
-    private func note(_ url: URL, of job: Job, in result: inout Summary) {
+    private func note(_ url: URL, of job: Job, shot: CardShot?, in result: inout Summary) {
         do {
             try log.add(name: job.file.name, size: job.file.size, taken: job.file.taken, copy: url)
         } catch {
             result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
         }
         if !job.file.isMovie { onSaved(url, job.shoot) }
+        defer { if let shot, !job.file.isMovie { mark(url, as: shot, isInLightroom: job.shoot.sendsToLightroom) } }
         // Lightroom does not read the other kinds of movies.
         guard job.shoot.sendsToLightroom, !job.file.isMovie || ["MP4", "MOV"].contains(url.pathExtension.uppercased()) else { return }
         do { try lightroom.send(url, to: job.shoot) } catch {
             result.problems.append("\(url.lastPathComponent) is copied, but was not sent to Lightroom. \(error.localizedDescription)")
         }
+    }
+
+    private func mark(_ copy: URL, as shot: CardShot, isInLightroom: Bool) {
+        let photo = cull.address(of: shot), marks = cull.marks[photo], before = copies[photo]?.marks
+        copies[photo, default: (marks, [])].files.append((copy, isInLightroom))
+        if !marks.isEmpty { pass(marks, before: before, to: copy, isInLightroom: isInLightroom) }
+    }
+
+    private func pass(_ marks: PhotoMarks, before: PhotoMarks?, to copy: URL, isInLightroom: Bool) {
+        onMarked(marks, before, copy)
+        if isInLightroom { lightroom.mark([copy: marks]) }
     }
 
     nonisolated private static func copy(_ file: CardFile, number: Int, from source: any PhotoSource, to place: Place, second: URL?, shoot: Shoot,
