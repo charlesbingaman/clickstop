@@ -442,6 +442,8 @@ struct ShootingView: View {
             typing = active
             return true
         case 43, 47: // comma, period
+            // Behind a photo no one sees what the lens does.
+            guard desk.current == nil else { return false }
             focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)
             return true
         case 123...126 where openTile != nil:
@@ -481,6 +483,9 @@ struct ShootingView: View {
             model.set(.mode, to: model.shootingModes[number])
         } else if !settings.isEditingLines, markKeys.pressSwitch(event, desk, settings.choices, .shooting) {
             return true
+        } else if showsPhotoColumn, (dials + CameraSetting.forTiles).contains(where: { $0.key == key }) {
+            // Their dials and buttons are out of sight.
+            return false
         } else if let setting = dials.first(where: { $0.key == key }) {
             active = setting
         } else if let setting = CameraSetting.forTiles.first(where: { $0.key == key }) {
