@@ -1,0 +1,70 @@
+import Foundation
+
+/// What the Mac noticed about a photo. It only ever suggests; a mark is always the photographer's.
+public struct PhotoCheck: Codable, Equatable, Sendable {
+    public struct Face: Codable, Equatable, Sendable {
+        public var area: PhotoFacts.Area
+        /// How far the eyes are open: about 0.3 is open, below 0.15 is shut. Nil if the eyes could not be found.
+        public var eyes: Double?
+        public var sharpness: Double
+
+        public init(area: PhotoFacts.Area, eyes: Double?, sharpness: Double) {
+            (self.area, self.eyes, self.sharpness) = (area, eyes, sharpness)
+        }
+
+        public var hasClosedEyes: Bool { eyes.map { $0 < PhotoCheck.shutEyes } ?? false }
+    }
+
+    static let shutEyes = 0.15
+
+    /// Main people first.
+    public var faces: [Face]
+    /// How crisp the subject is: the faces, or else where the camera focused, or else the crispest part.
+    public var sharpness: Double
+    /// How crisp the crispest part of the photo is.
+    public var sharpest: Double
+    /// The part of the subject with no detail left in the light areas, from 0 to 1.
+    public var burnt: Double
+
+    public init(faces: [Face] = [], sharpness: Double, sharpest: Double, burnt: Double = 0) {
+        (self.faces, self.sharpness, self.sharpest, self.burnt) = (faces, sharpness, sharpest, burnt)
+    }
+
+    public enum Remark: String, Codable, CaseIterable, Sendable {
+        case closedEyes = "Eyes closed"
+        case focusElsewhere = "Focus may be elsewhere"
+        case softer = "Softer than its group"
+        case soft = "Looks soft"
+        case burnt = "Subject has no detail in the highlights"
+    }
+
+    /// - Parameter best: how crisp the crispest photo of the same group is, if there is a group.
+    public func remarks(comparedTo best: Double? = nil) -> [Remark] {
+        var remarks: [Remark] = []
+        if faces.contains(where: \.hasClosedEyes) { remarks.append(.closedEyes) }
+        if let best, best > Self.clearlySharp, sharpness < best * 0.55 {
+            remarks.append(.softer)
+        } else if sharpest > Self.clearlySharp, sharpness < sharpest * 0.25 {
+            remarks.append(.focusElsewhere)
+        } else if sharpest < Self.soft {
+            remarks.append(.soft)
+        }
+        if burnt > 0.12 { remarks.append(.burnt) }
+        return remarks
+    }
+
+    static let clearlySharp = 12.0
+    static let soft = 3.0
+
+    /// The place of the best photo of a group, or nil if none stands out as better to look at first.
+    public static func best(of group: [PhotoCheck?]) -> Int? {
+        let ready = group.enumerated().compactMap { index, check in check.map { (index, $0) } }
+        guard ready.count == group.count, ready.count > 1 else { return nil }
+        // Open eyes come before focus: a sharp blink is still a blink.
+        func score(_ check: PhotoCheck) -> Double {
+            let shut = check.faces.isEmpty ? 0 : Double(check.faces.filter(\.hasClosedEyes).count) / Double(check.faces.count)
+            return check.sharpness * (1 - 0.8 * shut) * (1 - min(check.burnt, 0.5))
+        }
+        return ready.max { score($0.1) < score($1.1) }?.0
+    }
+}

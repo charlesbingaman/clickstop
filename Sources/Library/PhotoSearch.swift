@@ -1,0 +1,175 @@
+import Foundation
+import Shoots
+
+/// Which photos to show.
+public struct PhotoFilter: Codable, Equatable, Sendable {
+    public enum Flag: String, Codable, CaseIterable, Sendable {
+        case pick = "Picks", unflagged = "Unflagged", reject = "Rejected"
+    }
+    public enum Kind: String, Codable, CaseIterable, Sendable {
+        case any = "All Types", raw = "RAW", picture = "JPEG or HEIF", both = "RAW + JPEG"
+    }
+
+    /// Several may be on. None means that flags do not matter.
+    public var flags: Set<Flag> = []
+    public var minimumStars = 0
+    public var colors: Set<PhotoMarks.Color> = []
+    /// Neither a flag nor stars: still to be judged.
+    public var onlyUnrated = false
+    public var kind = Kind.any
+    public var set: String?
+    public var camera: String?
+    public var lens: String?
+    public var onlyWithRemarks = false
+    public var text = ""
+
+    public init() {}
+
+    public var isEmpty: Bool { self == PhotoFilter() }
+    /// Whether it needs what the camera wrote, which has to be read from the photos first.
+    public var needsFacts: Bool { camera != nil || lens != nil || SearchText(text).needsFacts }
+
+    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?, remarks: [PhotoCheck.Remark] = []) -> Bool {
+        if !flags.isEmpty, !flags.contains(marks.flag == .pick ? .pick : marks.flag == .reject ? .reject : .unflagged) { return false }
+        if marks.stars < minimumStars { return false }
+        if !colors.isEmpty, !(marks.color.map(colors.contains) ?? false) { return false }
+        if onlyUnrated, marks.flag != nil || marks.stars > 0 { return false }
+        switch kind {
+        case .any: break
+        case .raw: if !photo.hasRaw { return false }
+        case .picture: if !photo.hasPicture { return false }
+        case .both: if !photo.hasRaw || !photo.hasPicture { return false }
+        }
+        if let set, shoot?.set(of: photo.id) != set { return false }
+        if let camera, photo.facts?.camera != camera { return false }
+        if let lens, photo.facts?.lens != lens { return false }
+        if onlyWithRemarks, remarks.isEmpty { return false }
+        return text.isEmpty || SearchText(text).matches(photo, marks: marks, in: shoot)
+    }
+}
+
+/// What was typed in the search field. Plain words are looked for in names, shoots, sets, cameras and lenses.
+/// "iso>800", "f<4", "mm:35-85", "stars>=3", "is:pick", "color:red", "type:raw", "date:2026.12" and "-word" narrow it down.
+public struct SearchText: Sendable {
+    private enum Term: Sendable {
+        case word(String)
+        case number(Quantity, ClosedRange<Double>)
+        case flag(PhotoMarks.Flag?)
+        case unrated
+        case color(PhotoMarks.Color)
+        case type(String)
+        case date(String)
+    }
+
+    private enum Quantity: String, Sendable {
+        case iso, f, mm, stars, shutter = "s"
+    }
+
+    private var terms: [(term: Term, isWanted: Bool)] = []
+
+    public init(_ text: String) {
+        for piece in Self.pieces(text) {
+            let isWanted = !piece.hasPrefix("-") || piece.count == 1
+            let word = isWanted ? piece : String(piece.dropFirst())
+            terms.append((Self.term(word) ?? .word(word), isWanted))
+        }
+    }
+
+    public var needsFacts: Bool {
+        terms.contains { term, _ in
+            switch term {
+            case .word, .date: return true
+            case .number(let quantity, _): return quantity != .stars
+            default: return false
+            }
+        }
+    }
+
+    /// Words apart, except in quotation marks.
+    private static func pieces(_ text: String) -> [String] {
+        text.replacingOccurrences(of: "\u{201C}", with: "\"").replacingOccurrences(of: "\u{201D}", with: "\"")
+            .split(separator: "\"", omittingEmptySubsequences: false).enumerated().flatMap { index, part in
+                index % 2 == 1 ? [String(part)] : part.split(separator: " ").map(String.init)
+            }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func term(_ word: String) -> Term? {
+        guard let sign = word.firstIndex(where: { ":<>=".contains($0) }), sign > word.startIndex else { return nil }
+        let name = word[..<sign].lowercased()
+        let mark = word[sign...].prefix { ":<>=".contains($0) }
+        let value = String(word[sign...].dropFirst(mark.count)).lowercased()
+        guard !value.isEmpty else { return nil }
+        switch name {
+        case "is":
+            switch value {
+            case "pick", "picked": return .flag(.pick)
+            case "reject", "rejected": return .flag(.reject)
+            case "unflagged": return .flag(nil)
+            case "unrated": return .unrated
+            default: return nil
+            }
+        case "color", "label": return PhotoMarks.Color(rawValue: value).map(Term.color)
+        case "type": return .type(value)
+        case "date", "day": return .date(value.replacingOccurrences(of: ".", with: "-"))
+        case "star": return Self.quantity(.stars, String(mark), value)
+        default: return Quantity(rawValue: name).flatMap { Self.quantity($0, String(mark), value) }
+        }
+    }
+
+    private static func quantity(_ quantity: Quantity, _ mark: String, _ text: String) -> Term? {
+        func number(_ text: some StringProtocol) -> Double? {
+            let parts = text.replacingOccurrences(of: "f/", with: "").split(separator: "/").compactMap { Double($0) }
+            return parts.count == 2 && parts[1] != 0 ? parts[0] / parts[1] : parts.count == 1 ? parts[0] : nil
+        }
+        let ends = text.split(separator: "-").map { number($0) }
+        guard let first = ends.first ?? nil, let last = ends.last ?? nil else { return nil }
+        // Written values are rounded, so f/1.8 has to find 1.796.
+        let slack = 0.02
+        switch mark {
+        case ">": return .number(quantity, (first * (1 + slack)).nextUp...Double.infinity)
+        case ">=": return .number(quantity, first * (1 - slack)...Double.infinity)
+        case "<": return .number(quantity, -Double.infinity...(first * (1 - slack)).nextDown)
+        case "<=": return .number(quantity, -Double.infinity...first * (1 + slack))
+        default: return .number(quantity, min(first, last) * (1 - slack)...max(first, last) * (1 + slack))
+        }
+    }
+
+    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?) -> Bool {
+        terms.allSatisfy { term, isWanted in Self.fits(term, photo, marks, shoot) == isWanted }
+    }
+
+    private static func fits(_ term: Term, _ photo: PhotoRecord, _ marks: PhotoMarks, _ shoot: ShootFolder?) -> Bool {
+        switch term {
+        case .word(let word):
+            return [photo.name, shoot?.name, shoot?.set(of: photo.id), photo.facts?.camera, photo.facts?.lens]
+                .contains { $0?.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        case .number(let quantity, let range):
+            let value: Double?
+            switch quantity {
+            case .iso: value = photo.facts?.iso.map(Double.init)
+            case .f: value = photo.facts?.aperture
+            case .mm: value = photo.facts?.focalLength
+            case .stars: value = Double(marks.stars)
+            case .shutter: value = photo.facts?.shutter
+            }
+            return value.map(range.contains) ?? false
+        case .flag(let flag): return marks.flag == flag
+        case .unrated: return marks.flag == nil && marks.stars == 0
+        case .color(let color): return marks.color == color
+        case .type(let type):
+            if type == "raw" { return photo.hasRaw }
+            return photo.files.contains { $0.pathExtension.lowercased() == (type == "jpeg" ? "jpg" : type) || $0.pathExtension.lowercased() == type }
+        case .date(let date):
+            return Self.day(of: photo).hasPrefix(date) || shoot?.day?.hasPrefix(date) == true
+        }
+    }
+
+    private static func day(of photo: PhotoRecord) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        // The camera's clock is read as UTC; a file's date is the Mac's own time.
+        if photo.facts?.taken != nil { calendar.timeZone = TimeZone(identifier: "UTC")! }
+        let parts = calendar.dateComponents([.year, .month, .day], from: photo.date)
+        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+    }
+}

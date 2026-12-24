@@ -9,10 +9,12 @@ var targets: [Target] = [
     .target(name: "LiveTools"),
     .target(name: "Shoots"),
     .target(name: "Ingest", dependencies: ["CanonPTP"]),
+    .target(name: "Library", dependencies: ["Shoots"]),
     .target(name: "CameraSimulator", dependencies: ["CanonPTP"]),
     .testTarget(name: "CanonPTPTests", dependencies: ["CanonPTP", "CameraSimulator"]),
     .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
     .testTarget(name: "ShootsTests", dependencies: ["Shoots"]),
+    .testTarget(name: "LibraryTests", dependencies: ["Library", "Shoots"]),
     .testTarget(name: "IngestTests", dependencies: ["Ingest", "CanonPTP", "CameraSimulator"]),
 ]
 
@@ -23,7 +25,7 @@ products.append(.executable(name: "Detent", targets: ["Detent"]))
 targets.append(
     .executableTarget(
         name: "Detent",
-        dependencies: ["CanonPTP", "CameraSimulator", "LiveTools", "Shoots", "Ingest"],
+        dependencies: ["CanonPTP", "CameraSimulator", "LiveTools", "Shoots", "Ingest", "Library"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
