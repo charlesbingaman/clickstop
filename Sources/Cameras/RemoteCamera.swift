@@ -19,6 +19,8 @@ public enum CameraAbility: Sendable, Hashable, CaseIterable {
     case shutterCount
     /// Says what it has chosen itself, such as the shutter speed in aperture priority.
     case meter
+    /// Closes the lens to the chosen aperture during live view.
+    case depthPreview
 }
 
 /// Everything known about a connected camera.
@@ -152,6 +154,8 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     func liveFrame() async throws -> LiveFrame?
     /// - Parameter center: as fractions of the picture. Nil stays where it is.
     func zoom(_ factor: Int, center: CGPoint?) async throws
+    /// Closes the lens to the chosen aperture, or opens it again.
+    func previewDepth(_ isOn: Bool) async throws
 
     func takePhoto(autofocus: Bool) async throws
     /// Presses the shutter and keeps it down, for a burst. `letGo` must follow.
@@ -172,7 +176,8 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     func requestShutterCount() async throws
     func shotsTaken(inPhoto data: Data) -> UInt32?
 
-    func download(_ object: CameraObject, receive: @Sendable (Data) throws -> Void) async throws
+    /// - Parameter turn: is waited for before each part, so that something more urgent can go first.
+    func download(_ object: CameraObject, turn: @Sendable () async throws -> Void, receive: @Sendable (Data) throws -> Void) async throws
     /// Whether a photo seen over an earlier connection is still the same one.
     func stillHas(_ object: CameraObject) async throws -> Bool
     /// Tells the camera that a photo held in its memory is safely stored.
@@ -183,6 +188,10 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
 }
 
 extension RemoteCamera {
+    public func download(_ object: CameraObject, receive: @Sendable (Data) throws -> Void) async throws {
+        try await download(object, turn: {}, receive: receive)
+    }
+
     /// Changes a setting and waits until the camera has taken it, for up to a second.
     public func setAndWait(_ setting: CameraSetting, to value: SettingValue) async throws {
         if await status.values[setting] == value { return }
