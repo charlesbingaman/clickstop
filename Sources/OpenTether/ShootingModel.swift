@@ -1,0 +1,310 @@
+import AppKit
+import CameraSimulator
+import CanonPTP
+import ImageIO
+import SwiftUI
+
+@MainActor
+final class ShootingModel: ObservableObject {
+    @Published private(set) var status = "Connect the camera by USB and turn it on."
+    @Published private(set) var cameraName: String?
+    @Published private(set) var frame: CGImage?
+    @Published private(set) var state = CameraState()
+    @Published private(set) var lastPhoto: (url: URL, preview: CGImage?)?
+    @Published private(set) var timings = Timings()
+    @Published private(set) var isShooting = false
+    @Published private(set) var problem: String?
+    @Published private(set) var link: (name: String, isFast: Bool)?
+
+    /// Every photo the camera has ever taken, as written in the newest copied one.
+    @Published private(set) var photoTotal: UInt32?
+    @Published private(set) var isReadingShutterCount = false
+
+    let store = PhotoStore(root: FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("OpenTether", isDirectory: true))
+
+    private let finder = CameraFinder()
+    private var session: CameraSession?
+    private var work: [Task<Void, Never>] = []
+    private var shutterTimes: [ContinuousClock.Instant] = []
+    private var hasStarted = false
+    private var lastCopy: Task<Void, Never>?
+    private var openSteps = ""
+
+    var isConnected: Bool { cameraName != nil }
+
+    func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
+        finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
+        finder.onConnect = { [weak self] name, transport in
+            MainActor.assumeIsolated { self?.connect(name, transport) }
+        }
+        finder.onDisconnect = { [weak self] in
+            MainActor.assumeIsolated { self?.reset("The camera was disconnected.") }
+        }
+        if ProcessInfo.processInfo.arguments.contains("--demo") { startDemo() } else { finder.start() }
+    }
+
+    func startDemo() {
+        guard session == nil else { return }
+        let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
+        connect("Demo camera", camera)
+        work.append(Task.detached {
+            var phase = 0.0
+            while !Task.isCancelled {
+                phase += 0.02
+                await camera.setFrame(DemoPicture.jpeg(width: 960, phase: phase))
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        })
+    }
+
+    private func connect(_ name: String, _ transport: any PTPTransport) {
+        guard session == nil else { return }
+        let session = CameraSession(transport: transport)
+        self.session = session
+        status = "Starting \(name)…"
+        problem = nil
+        let began = ContinuousClock.now
+        work.append(Task {
+            do {
+                try await session.open()
+                timings.add(.connect, since: began)
+                state = await session.state
+                openSteps = await session.openSteps
+                    .map { "\($0.name) \(Int($0.duration / .milliseconds(1))) ms" }.joined(separator: ", ")
+                cameraName = name
+                link = transport is USBTransport ? USBLink.canonCamera() : nil
+                status = "Connected"
+                try await session.startLiveView()
+                work.append(Task { await self.watchLiveView(session, since: began) })
+                work.append(Task { await self.watchEvents(session) })
+            } catch {
+                await fail(error)
+            }
+        })
+    }
+
+    // MARK: Loops
+
+    private func watchLiveView(_ session: CameraSession, since began: ContinuousClock.Instant) async {
+        var previous: ContinuousClock.Instant?
+        do {
+            while !Task.isCancelled {
+                guard let jpeg = try await session.liveViewFrame() else {
+                    try await Task.sleep(for: .milliseconds(5))
+                    continue
+                }
+                guard let image = await Self.decode(jpeg, maxPixels: nil) else { continue }
+                frame = image
+                if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
+                previous = .now
+            }
+        } catch {
+            await fail(error)
+        }
+    }
+
+    private func watchEvents(_ session: CameraSession) async {
+        var lastKeepAwake = ContinuousClock.now
+        do {
+            while !Task.isCancelled {
+                try await session.pollEvents()
+                let latest = await session.state
+                if latest != state { state = latest }
+                enqueue(await session.takePendingObjects(), from: session)
+                if await session.isShuttingDown { return reset("The camera turned itself off.") }
+                if ContinuousClock.now - lastKeepAwake > .seconds(10) {
+                    lastKeepAwake = .now
+                    try await session.keepAwake()
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        } catch {
+            await fail(error)
+        }
+    }
+
+    /// Copies in the background, so settings and live view stay responsive. The
+    /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
+    private func enqueue(_ objects: [CameraObject], from session: CameraSession) {
+        for object in objects.sorted(by: { $0.size < $1.size }) {
+            let previous = lastCopy
+            let task = Task {
+                await previous?.value
+                guard !Task.isCancelled else { return }
+                await copy(object, from: session)
+            }
+            lastCopy = task
+            work.append(task)
+        }
+    }
+
+    private func copy(_ object: CameraObject, from session: CameraSession) async {
+        let shutter = shutterTimes.isEmpty ? nil : shutterTimes.removeFirst()
+        if let shutter { timings.add(.photoAnnounced, since: shutter) }
+        let began = ContinuousClock.now
+        do {
+            let url = try await store.save(object, from: session)
+            let seconds = (ContinuousClock.now - began) / .seconds(1)
+            if let shutter { timings.add(.photoSaved, since: shutter) }
+            timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
+            try await session.confirmStored(object)
+            let preview = await Task.detached { (try? Data(contentsOf: url, options: .mappedIfSafe)) }.value
+            if let total = preview.flatMap(ShutterCount.total(inPhoto:)) { photoTotal = total }
+            lastPhoto = (url, preview == nil ? nil : await Self.decode(preview!, maxPixels: 600))
+        } catch {
+            let place = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
+            problem = "\(object.fileName) was not copied. \(place) \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Actions
+
+    func takePhoto() {
+        guard let session, isConnected, !isShooting else { return }
+        isShooting = true
+        problem = nil
+        let began = ContinuousClock.now
+        shutterTimes = [began]
+        Task {
+            do {
+                try await session.takePhoto()
+                timings.add(.shutter, since: began)
+            } catch {
+                shutterTimes.removeAll()
+                problem = "No photo was taken. \(error.localizedDescription)"
+            }
+            isShooting = false
+        }
+    }
+
+    func set(_ property: CanonProperty, to value: UInt32) {
+        guard let session else { return }
+        let began = ContinuousClock.now
+        Task {
+            do {
+                try await session.set(property, to: value)
+                timings.add(.setting, since: began)
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+
+    /// Only EOS R bodies can be asked safely. Others give the count when they connect, or not at all.
+    var canRequestShutterCount: Bool {
+        isConnected && !isReadingShutterCount && (cameraName?.contains("EOS R") ?? false)
+    }
+
+    func readShutterCount() {
+        guard let session, canRequestShutterCount else { return }
+        isReadingShutterCount = true
+        Task {
+            do {
+                try await session.requestShutterCount()
+                state = await session.state
+            } catch {
+                problem = "The camera did not give its shutter count. \(error.localizedDescription)"
+            }
+            isReadingShutterCount = false
+        }
+    }
+
+    /// Moves a setting along the list of values the camera offers.
+    func step(_ property: CanonProperty, by offset: Int) {
+        guard let choices = state.choices[property], let value = state.values[property],
+              let index = choices.firstIndex(of: value), choices.indices.contains(index + offset) else { return }
+        set(property, to: choices[index + offset])
+    }
+
+    func copyReport() {
+        NSPasteboard.general.clearContents()
+        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")", "Connecting: \(openSteps)"]
+        let shown = CanonProperty.exposureControls.map { property in
+            state.values[property].map { ExposureLabel.text(for: $0, of: property) } ?? "none"
+        }
+        lines.append("Shutter count: \(state.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
+        lines.append("Settings: \(shown.joined(separator: ", "))")
+        NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
+    }
+
+    // MARK: Ending
+
+    /// Returns the camera to normal before the app quits.
+    func shutDown() async {
+        let session = self.session
+        cancelWork()
+        await session?.close()
+        finder.closeCamera()
+    }
+
+    private func fail(_ error: Error) async {
+        guard !(error is CancellationError), session != nil else { return }
+        let session = self.session
+        reset("Connection lost. Unplug the camera and plug it in again.")
+        problem = error.localizedDescription
+        await session?.close()
+        finder.closeCamera()
+    }
+
+    private func reset(_ message: String) {
+        cancelWork()
+        cameraName = nil
+        link = nil
+        frame = nil
+        photoTotal = nil
+        isReadingShutterCount = false
+        state = CameraState()
+        isShooting = false
+        status = message
+    }
+
+    private func cancelWork() {
+        work.forEach { $0.cancel() }
+        work.removeAll()
+        shutterTimes.removeAll()
+        session = nil
+    }
+
+    nonisolated private static func decode(_ data: Data, maxPixels: Int?) async -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        guard let maxPixels else {
+            return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        }
+        func thumbnail(_ creation: CFString) -> CGImage? {
+            CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                creation: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            ] as CFDictionary)
+        }
+        // The camera's own thumbnail is quick, but can be tiny with black bars.
+        if let ready = thumbnail(kCGImageSourceCreateThumbnailFromImageIfAbsent),
+           max(ready.width, ready.height) >= maxPixels { return ready }
+        return thumbnail(kCGImageSourceCreateThumbnailFromImageAlways)
+    }
+}
+
+/// A moving test picture for running without a camera.
+enum DemoPicture {
+    static func jpeg(width: Int, phase: Double) -> Data {
+        let height = width * 2 / 3
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return Data() }
+        let w = Double(width), h = Double(height)
+        context.setFillColor(CGColor(red: 0.16, green: 0.18, blue: 0.22, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        context.setFillColor(CGColor(red: 0.95, green: 0.62, blue: 0.3, alpha: 1))
+        let size = h * 0.4
+        context.fillEllipse(in: CGRect(x: w / 2 + cos(phase) * w * 0.25 - size / 2, y: (h - size) / 2, width: size, height: size))
+        guard let image = context.makeImage() else { return Data() }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else { return Data() }
+        CGImageDestinationAddImage(destination, image, nil)
+        CGImageDestinationFinalize(destination)
+        return output as Data
+    }
+}

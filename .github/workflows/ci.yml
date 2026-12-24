@@ -1,0 +1,17 @@
+name: Build and test
+on:
+  # main only takes pull requests, so testing it again after a merge adds nothing.
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: scripts/make-app.sh
