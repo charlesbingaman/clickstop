@@ -146,6 +146,8 @@ final class VoiceControl: ObservableObject {
 
     private func reply(_ words: String, isDone: Bool, isHeard: Bool = true) {
         answer = (words, isDone)
+        // What was only talk is not kept anywhere.
+        if isDone { model?.log.add(.event, "By voice: \(words)") }
         switch isHeard ? choices.answer : .none {
         case .none: break
         case .sound: NSSound(named: isDone ? "Tink" : "Funk")?.play()

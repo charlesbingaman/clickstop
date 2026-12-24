@@ -219,7 +219,11 @@ final class OnSet: ObservableObject {
             note.words = "Set as in \(name), camera held by hand"
         }
         put(note, .set)
-        if isNews, !news.new.isEmpty { signal(news.new.map(\.words).joined(separator: ". ")) }
+        if isNews, !news.new.isEmpty {
+            let words = news.new.map(\.words).joined(separator: ". ")
+            model?.log.add(.event, "\(item.name) differs from \(reference.name): \(words)")
+            signal(words)
+        }
     }
 
     /// The RAW is compared with the RAW, and the JPEG with the JPEG.
