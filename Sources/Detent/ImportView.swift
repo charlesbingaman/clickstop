@@ -65,8 +65,9 @@ struct ImportView: View {
     private var overview: String {
         guard !importer.shoots.isEmpty else { return importer.sourceName }
         let all = importer.shoots.reduce(0) { $0 + $1.shots.count }
-        let new = importer.suggestedCount
-        return "\(importer.sourceName): \(new == 0 ? "nothing new" : "\(new.formatted()) new"), \(all.formatted()) in all"
+        let new = importer.suggestedCount, left = importer.uncopiedCount
+        let news = new > 0 ? "\(new.formatted()) new" : left > 0 ? "\(left.formatted()) not copied yet" : "nothing new"
+        return "\(importer.sourceName): \(news), \(all.formatted()) in all"
     }
 
     @ViewBuilder private var card: some View {

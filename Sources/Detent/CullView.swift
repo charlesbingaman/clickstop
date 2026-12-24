@@ -82,17 +82,21 @@ struct CullView: View {
 /// The same choices in the toolbar, the menu bar and Settings.
 struct CullOptions: View {
     @ObservedObject var settings: ScreenSettings
+    var isMenu = true
+
+    /// Menus write every word large, settings only the first.
+    private func words(_ title: String) -> String { isMenu ? title : title.prefix(1) + title.dropFirst().lowercased() }
 
     var body: some View {
-        Toggle("Go to the Next Photo After Marking", isOn: $settings.choices.cull.movesOn)
-        Picker("Group Photos Taken Within", selection: $settings.choices.cull.pause) {
+        Toggle(words("Go to the Next Photo After Marking"), isOn: $settings.choices.cull.movesOn)
+        Picker(words("Group Photos Taken Within"), selection: $settings.choices.cull.pause) {
             ForEach(PhotoGroups.pauses, id: \.self) { Text(CullChoices.title(ofPause: $0)).tag($0) }
         }
-        Toggle("Suggest Closed Eyes and Missed Focus", isOn: $settings.choices.cull.showsSuggestions)
-        Divider()
-        Toggle("Show Focus Points", isOn: $settings.choices.cull.showsFocusPoints)
-        Toggle("Show Marking Bar", isOn: $settings.choices.cull.showsBar)
-        Picker("Write Over the Photo", selection: $settings.choices.cull.info) {
+        Toggle(words("Suggest Closed Eyes and Missed Focus"), isOn: $settings.choices.cull.showsSuggestions)
+        if isMenu { Divider() }
+        Toggle(words("Show Focus Points"), isOn: $settings.choices.cull.showsFocusPoints)
+        Toggle(words("Show Marking Bar"), isOn: $settings.choices.cull.showsBar)
+        Picker(words("Write Over the Photo"), selection: $settings.choices.cull.info) {
             ForEach(CullChoices.Info.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }
     }
@@ -113,7 +117,7 @@ final class CullKeys {
         case 125: desk.nextGroup(1) // down
         case 49: if !event.isARepeat { desk.toggleZoom() } // space
         case 53: // escape
-            if let set = desk.markSet { desk.toggleMarking(set) } else if desk.isComparing { desk.toggleCompare() } else if desk.zoom.isZoomed { desk.toggleZoom() } else { library.stopCulling() }
+            if !desk.stepBack() { library.stopCulling() }
         case 51, 117: return false
         default:
             if zones.pressSwitch(event, desk, settings.choices, .culling) { return true }

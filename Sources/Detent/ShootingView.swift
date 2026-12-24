@@ -347,7 +347,7 @@ struct ShootingView: View {
             if series.isOpen || showsImage || client.isOpen { series.isOpen = false; showsImage = false; client.isOpen = false; return true }
             if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
             guard showsTools || desk.current != nil else { return false }
-            if showsTools { showsTools = false } else { model.closeReview() }
+            if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
             return true
         default:
             break

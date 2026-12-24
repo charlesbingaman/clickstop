@@ -231,14 +231,16 @@ struct DialChooser: View {
     var body: some View {
         Section {
             ForEach(settings.choices.dials, id: \.self) { dial in
-                HStack {
-                    Toggle(dial.title, isOn: shows(dial)).disabled(settings.choices.dials.count == 1)
-                    Spacer()
-                    Button("Move Up", systemImage: "chevron.up") { move(dial, -1) }.disabled(settings.choices.dials.first == dial)
-                    Button("Move Down", systemImage: "chevron.down") { move(dial, 1) }.disabled(settings.choices.dials.last == dial)
+                LabeledContent(dial.title) {
+                    HStack(spacing: 8) {
+                        Button("Move \(dial.title) Up", systemImage: "chevron.up") { move(dial, -1) }.disabled(settings.choices.dials.first == dial)
+                        Button("Move \(dial.title) Down", systemImage: "chevron.down") { move(dial, 1) }.disabled(settings.choices.dials.last == dial)
+                        Toggle(dial.title, isOn: shows(dial)).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                            .disabled(settings.choices.dials.count == 1)
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
                 }
-                .labelStyle(.titleOnly)
-                .buttonStyle(.borderless)
             }
             .onMove { settings.choices.dials.move(fromOffsets: $0, toOffset: $1) }
             ForEach(CameraSetting.forDials.filter { !settings.choices.dials.contains($0) }, id: \.self) { dial in

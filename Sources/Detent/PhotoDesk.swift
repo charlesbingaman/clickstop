@@ -234,6 +234,13 @@ final class PhotoDesk: ObservableObject {
 
     var isComparing: Bool { !compared.isEmpty }
 
+    /// Escape leaves the marking buttons, the photos side by side and the zoom one after the other. False when nothing was left.
+    func stepBack() -> Bool {
+        guard current != nil else { return false }
+        if let markSet { toggleMarking(markSet) } else if isComparing { toggleCompare() } else if zoom.isZoomed { toggleZoom() } else { return false }
+        return true
+    }
+
     /// Puts the photo beside the others of its group, or beside the next one if it stands alone.
     func toggleCompare() {
         if isComparing { compared = [] } else if let place = currentPlace { compare(around: place) }

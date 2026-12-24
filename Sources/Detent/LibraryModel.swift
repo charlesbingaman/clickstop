@@ -83,8 +83,10 @@ final class LibraryModel: ObservableObject {
         set { if newValue != choice.active { choice.active = newValue } }
     }
     @Published private(set) var isCulling = false
+    /// The photos to judge are on their way.
+    @Published private(set) var isOpening = false
     @Published var isNamingSearch = false
-    /// Asks for the cursor in the search field.
+    /// Asks for the cursor in the search field. Off again once it is there.
     @Published var isSearching = false
     let copier = PhotoCopier()
     @Published private(set) var saved: [Saved]
@@ -635,9 +637,13 @@ final class LibraryModel: ObservableObject {
         self.source = source
         isOpen = true
         feed = new
+        isOpening = true
         Task {
             if case .folder(let folder) = new { _ = await photos(in: folder) }
             if isOpen, self.source == source, feed != nil { feedDesk() }
+            // The first photo of an import may still be on its way.
+            if isOpening { try? await Task.sleep(for: .seconds(3)) }
+            isOpening = false
         }
     }
 
@@ -653,6 +659,7 @@ final class LibraryModel: ObservableObject {
         desk.know(checks)
         desk.fill(photos.map { CullItem($0) })
         isCulling = true
+        isOpening = false
         if desk.current == nil { desk.show(at: 0) }
     }
 

@@ -50,6 +50,8 @@ struct LibraryView: View {
                 .navigationSubtitle(subtitle)
                 .toolbar { toolbar }
                 .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Name, lens, iso>800, is:pick")
+                // The arrow keys go to the photos that were found.
+                .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
                 .inspector(isPresented: $showsInfo) {
                     PhotoInfo(library: library, choice: choice, marks: model.marks).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
                 }
@@ -79,7 +81,7 @@ struct LibraryView: View {
         if library.shelves.isEmpty {
             empty.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            PhotoGrid(library: library, marks: model.marks, settings: settings, shelves: library.shelves, version: library.version, size: size, columns: $columns)
+            PhotoGrid(library: library, marks: model.marks, settings: settings, input: input, shelves: library.shelves, version: library.version, size: size, columns: $columns)
                 .equatable()
         }
     }
@@ -87,6 +89,8 @@ struct LibraryView: View {
     @ViewBuilder private var empty: some View {
         if !library.hasLooked {
             ProgressView("Looking for shoots")
+        } else if library.isOpening {
+            ProgressView("Opening the photos")
         } else if library.isFiltered {
             ContentUnavailableView {
                 Label("No Photos Match", systemImage: "line.3.horizontal.decrease.circle")
@@ -166,12 +170,17 @@ struct LibraryView: View {
         }
     }
 
-    /// Puts the cursor in the search field, once the toolbar is there.
+    /// Puts the cursor in the search field. If the library has only just opened, the field comes a moment later.
     private func search() {
-        library.isSearching = false
         Task {
-            let items = input.window?.toolbar?.items ?? []
-            items.lazy.compactMap { $0 as? NSSearchToolbarItem }.first?.beginSearchInteraction()
+            defer { library.isSearching = false }
+            for _ in 0..<20 {
+                if let window = input.window, let item = window.toolbar?.items.lazy.compactMap({ $0 as? NSSearchToolbarItem }).first {
+                    item.beginSearchInteraction()
+                    if window.makeFirstResponder(item.searchField) { return }
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
         }
     }
 
@@ -395,6 +404,7 @@ private struct PhotoGrid: View, Equatable {
     let library: LibraryModel
     let marks: MarkBook
     let settings: ScreenSettings
+    let input: InputMonitor
     let shelves: [LibraryModel.Shelf]
     let version: Int
     let size: Double
@@ -415,7 +425,7 @@ private struct PhotoGrid: View, Equatable {
                             ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                                 let group = shelf.groups.group(of: index) ?? index..<index + 1
                                 GridCell(library: library, choice: library.choice, marks: marks, settings: settings, item: item,
-                                         groupCount: index == group.lowerBound ? group.count : 1)
+                                         groupCount: index == group.lowerBound ? group.count : 1) { hasFocus = true }
                             }
                         } header: {
                             header(shelf)
@@ -426,7 +436,10 @@ private struct PhotoGrid: View, Equatable {
                 .padding(.bottom, 16)
             }
             .contentShape(Rectangle())
-            .onTapGesture { library.select([]) }
+            .onTapGesture {
+                hasFocus = true
+                library.select([])
+            }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .onChange(of: count, initial: true) {
                 columns = count
@@ -439,7 +452,8 @@ private struct PhotoGrid: View, Equatable {
         .focusable()
         .focusEffectDisabled()
         .focused($hasFocus)
-        .onAppear { hasFocus = true }
+        // It comes up only once the shoots are listed. Someone may be typing in the search field by then.
+        .onAppear { if !library.isSearching, !(input.window?.firstResponder is NSText) { hasFocus = true } }
         .onCommand(#selector(NSResponder.selectAll(_:)), perform: library.selectAll)
         .onCopyCommand { library.selectedItems.flatMap(\.record.files).map { NSItemProvider(object: $0 as NSURL) } }
     }
@@ -469,6 +483,8 @@ private struct GridCell: View {
     let settings: ScreenSettings
     let item: CullItem
     let groupCount: Int
+    /// A click also takes the focus from the list of shoots, or Select All would go there.
+    let takeFocus: () -> Void
 
     var body: some View {
         let marks = marks[item.id], isSelected = choice.photos.contains(item.id)
@@ -505,6 +521,7 @@ private struct GridCell: View {
         .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.18)) } }
         .overlay {
             PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id) }) { keys, count in
+                takeFocus()
                 if count == 2 { library.cull(from: item.id) } else { library.click(item.id, keys) }
             } menu: {
                 PhotoItems(library: library, marks: self.marks, settings: settings, item: item)

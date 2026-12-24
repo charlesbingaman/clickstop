@@ -21,7 +21,7 @@ struct PhotoStage: View {
         ZStack {
             Theme.photoGround
             if desk.isComparing {
-                CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints)
+                CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints, topRoom: topRoom)
             } else if let item = desk.current {
                 PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
                             focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], onSwipe: { desk.next($0) })
@@ -133,6 +133,7 @@ private struct CompareView: View {
     @ObservedObject var zoom: ZoomState
     @ObservedObject var marks: MarkBook
     let showsFocus: Bool
+    let topRoom: CGFloat
 
     var body: some View {
         // On the way out there are none left for a moment, and a step of zero would end the app.
@@ -141,7 +142,7 @@ private struct CompareView: View {
             ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
                 GridRow {
                     ForEach(all[start..<min(start + columns, all.count)]) { item in
-                        ComparedPhoto(desk: desk, marks: marks, item: item, showsFocus: showsFocus)
+                        ComparedPhoto(desk: desk, marks: marks, item: item, showsFocus: showsFocus, topRoom: start == 0 ? topRoom : 0)
                     }
                 }
             }
@@ -154,6 +155,7 @@ private struct ComparedPhoto: View {
     @ObservedObject var marks: MarkBook
     let item: CullItem
     let showsFocus: Bool
+    let topRoom: CGFloat
 
     @ViewState private var picture: Picture?
     @ViewState private var full: Picture?
@@ -175,6 +177,7 @@ private struct ComparedPhoto: View {
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(.regularMaterial, in: Capsule())
                 .padding(10)
+                .padding(.top, topRoom)
                 .allowsHitTesting(false)
             }
             .overlay { if isCurrent { Rectangle().strokeBorder(.tint, lineWidth: 3).allowsHitTesting(false) } }

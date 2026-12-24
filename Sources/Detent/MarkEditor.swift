@@ -134,6 +134,7 @@ struct MarkEditor: View {
             }
         }
         .listStyle(.sidebar)
+        .onDeleteCommand { remove(index) }
         .safeAreaInset(edge: .bottom, alignment: .leading) {
             Menu("Add Marking Button", systemImage: "plus") {
                 ForEach(MarkSet.library, id: \.name) { ready in Button(ready.name, systemImage: ready.symbol) { insert(ready) } }
@@ -262,6 +263,8 @@ struct MarkEditor: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
+        // Their middle in line with the words beside them.
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
     }
 }
 
@@ -474,7 +477,7 @@ struct MarkingSettings: View {
                     }
                 }
             }
-            Section("Culling") { CullOptions(settings: settings) }
+            Section("Culling") { CullOptions(settings: settings, isMenu: false) }
         }
         .formStyle(.grouped)
     }

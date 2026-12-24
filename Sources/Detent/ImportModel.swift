@@ -412,7 +412,7 @@ final class ImportModel: ObservableObject {
         suggestedNames = CardShoot.suggestedNames(for: shoots)
         let lastDay = shoots.last?.day ?? ""
         advice = Dictionary(uniqueKeysWithValues: shoots.map {
-            ($0.id, Advice.on($0, copied: copied, newest: log.newest, lastDay: lastDay))
+            ($0.id, Advice.on($0, copied: copied, newest: log.newest(for: $0), lastDay: lastDay))
         })
         findExisting()
     }
@@ -548,6 +548,9 @@ final class ImportModel: ObservableObject {
         shoots.filter { advice[$0.id]?.isSuggested == true }
             .reduce(0) { $0 + $1.shots.filter { !wasCopied($0) && !choices.excluded.contains($0.id) }.count }
     }
+
+    /// Everything that is only on the card, suggested or not.
+    var uncopiedCount: Int { shoots.reduce(0) { $0 + $1.shots.filter { !wasCopied($0) }.count } }
 
     /// The shoot, with its folder, that photos of a group go to.
     func target(of shoot: CardShoot) -> Shoot {
