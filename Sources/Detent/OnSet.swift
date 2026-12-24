@@ -310,9 +310,13 @@ final class OnSet: ObservableObject {
         guard !found.isEmpty else { return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: flaws.nothing(in: photo), photo: photo) }
         let isNew = flaws.isCompared(photo), first = found[0].words
         // Without an approved photo, many places are the product itself: small lights, seams, print.
-        let words = isNew ? found.count == 1 ? "New: \(first.lowercased())" : "\(found.count) new places to check, such as \(first.lowercased())"
-            : found.count == 1 ? first : found.count > 5 ? "\(found.count) small places to check. Pick a clean photo, and only new ones are shown."
-            : "\(found.count) places to check, such as \(first.lowercased())"
+        let words: String
+        switch (found.count, isNew) {
+        case (1, true): words = "New: \(first.lowercased())"
+        case (1, false): words = first
+        case (6..., false): words = "\(found.count) small places to check. Pick a clean photo, and only new ones are shown."
+        default: words = "\(found.count) \(isNew ? "new " : "")places to check, such as \(first.lowercased())"
+        }
         // Orange is for what needs a hand now.
         let isAlert = isNew || found.contains { $0.kind == .label || $0.kind == .lens }
         return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: words, isAlert: isAlert, areas: found.compactMap(\.area), photo: photo)

@@ -106,21 +106,19 @@ final class FlawFinder: ObservableObject {
                     !text.areas.contains { $0.contains(x, y, room: 0.006) }
                 }
                 isSpeckled = all.isSpeckled
-                flaws += all.places(besides: approved).filter { spot in
+                var onProduct: [Flaw] = [], behind: [Flaw] = []
+                for spot in all.places(besides: approved) {
+                    let (x, y) = (spot.area.centerX, spot.area.centerY)
                     // Skin is nobody's flaw. On people only loose hairs and threads count, and never in the face.
-                    if faces.contains(where: { $0.contains(spot.area.centerX, spot.area.centerY) }) { return false }
-                    return spot.shape == .thread || !people.contains { $0.contains(spot.area.centerX, spot.area.centerY) }
-                }
-                .sorted { a, b in
-                    // What is on the product matters more than what is behind it.
-                    func isOn(_ spot: SpotFinder.Spot) -> Bool { subject?.contains(spot.area.centerX, spot.area.centerY) ?? false }
-                    return (isOn(a) ? 1 : 0, a.strength) > (isOn(b) ? 1 : 0, b.strength)
-                }
-                .map { spot in
-                    let isOn = subject?.contains(spot.area.centerX, spot.area.centerY) ?? false, isNearFace = faces.contains { $0.contains(spot.area.centerX, spot.area.centerY, room: $0.width) }
+                    if faces.contains(where: { $0.contains(x, y) }) { continue }
+                    if spot.shape == .spot, people.contains(where: { $0.contains(x, y) }) { continue }
+                    let isOn = subject?.contains(x, y) ?? false, isNearFace = faces.contains { $0.contains(x, y, room: $0.width) }
                     let name = spot.shape == .spot ? "Dust or a speck" : isNearFace ? "Loose hair" : "Hair or lint"
-                    return Flaw(kind: spot.shape == .spot ? .spot : .thread, area: spot.area, words: isOn || isNearFace ? name : "\(name), in the background")
+                    let flaw = Flaw(kind: spot.shape == .spot ? .spot : .thread, area: spot.area, words: isOn || isNearFace ? name : "\(name), in the background")
+                    if isOn { onProduct.append(flaw) } else { behind.append(flaw) }
                 }
+                // What is on the product matters more than what is behind it. The clearest come first already.
+                flaws += onProduct + behind
             }
             return (flaws, isSpeckled)
         }.value
