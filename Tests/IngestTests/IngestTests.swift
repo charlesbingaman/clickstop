@@ -49,7 +49,7 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
     @Test func midnightDoesNotCutAShootInTwo() {
         let party = flurry("2026-12-31 22:00", count: 40, firstHandle: 1) // until 1:15
         let morning = flurry("2027-01-01 10:00", count: 5, firstHandle: 100)
-        for pause in [twoHours, 12 * 3600, nil] {
+        for pause: TimeInterval? in [twoHours, 12 * 3600, nil] {
             let shoots = CardShoot.shoots(from: party + morning, pause: pause)
             #expect(shoots.map(\.shots.count) == [40, 5] && shoots.map(\.day) == ["2026-12-31", "2027-01-01"])
         }
