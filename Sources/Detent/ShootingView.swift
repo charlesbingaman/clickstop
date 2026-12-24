@@ -72,9 +72,6 @@ struct ShootingView: View {
                     .navigationTitle(shoots.current?.title ?? "No Shoot")
                     .navigationSubtitle(shoots.current?.setTitle ?? "")
                     .toolbar(id: "shooting") { toolbar }
-                    .inspector(isPresented: $settings.showsInspector) {
-                        OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
-                    }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -84,6 +81,11 @@ struct ShootingView: View {
             input.window = $0
             if let window = $0 { client.close(with: window) }
         })
+        // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .inspector(isPresented: showsInspector) {
+            OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+        }
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
         .onAppear {
@@ -96,6 +98,12 @@ struct ShootingView: View {
         .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+    }
+
+    /// Overlays belong to the live view. The library and the marking editor bring inspectors of their own.
+    private var showsInspector: Binding<Bool> {
+        let isHere = !importer.isOpen && !library.isOpen && settings.editedMarkSet == nil
+        return Binding(get: { settings.showsInspector && isHere }, set: { if isHere { settings.showsInspector = $0 } })
     }
 
     // MARK: Toolbar
@@ -400,8 +408,8 @@ private struct ModePicker: View {
             }
             .pickerStyle(.segmented)
             .controlSize(.large)
-            // Its own width leaves the first and the last one no room beside the round ends.
-            .frame(minWidth: CGFloat(modes.count) * 44)
+            // The toolbar's capsule is only as wide as its content, and rounder than the chosen mode.
+            .padding(.horizontal, 4)
             .help("Shooting mode. Press 1 to \(modes.count).")
         }
     }
