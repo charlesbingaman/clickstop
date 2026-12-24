@@ -48,7 +48,7 @@ final class FocusControl: ObservableObject {
         target = (place, .working)
         aim = Task {
             do {
-                let result = try await camera.focus(at: place)
+                let result = try await camera.focus(at: model.turn.sent(place))
                 guard !Task.isCancelled else { return }
                 target = (place, result == .notFocused ? .failed : .focused)
             } catch {
@@ -59,6 +59,12 @@ final class FocusControl: ObservableObject {
             try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled { target = nil }
         }
+    }
+
+    /// The live view was turned, and the places move with the picture.
+    func move(places moved: (CGPoint) -> CGPoint) {
+        lastPlace = lastPlace.map(moved)
+        target = target.map { (moved($0.place), $0.result) }
     }
 
     func focusAgain() { focus(at: lastPlace ?? CGPoint(x: 0.5, y: 0.5)) }

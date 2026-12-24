@@ -17,6 +17,7 @@ struct ShootingView: View {
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var client: ClientReview
     @ObservedObject private var copies: SecondCopies
+    @ObservedObject private var space: DriveSpace
 
     @ViewState private var active = CameraSetting.shutterSpeed
     @ViewState private var typing: CameraSetting?
@@ -46,6 +47,7 @@ struct ShootingView: View {
         focus = model.focus
         client = model.client
         copies = model.copies
+        space = model.space
     }
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -86,7 +88,8 @@ struct ShootingView: View {
         // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
-            OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            // Outside the view that has this color already, and without it the headings are dim.
+            OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
@@ -104,6 +107,7 @@ struct ShootingView: View {
         .onChange(of: undoManager) { _, manager in useUndo(manager) }
         .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
+        .onChange(of: settings.choices.turn) { _, turn in model.turn = turn }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
     }
 
@@ -131,15 +135,18 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
-                Label(cameraTitle, systemImage: needsAttention ? "exclamationmark.triangle" : "camera")
+                Label(cameraTitle, systemImage: model.hasLowBattery ? "battery.25percent" : needsAttention ? "exclamationmark.triangle" : "camera")
                     .labelStyle(.titleAndIcon)
                     .monospacedDigit()
             }
             .help("The camera, its connection and Lightroom Classic")
-            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, importer: importer, sends: sends) }
+            .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
+            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
             Button("Image Settings", systemImage: "camera.filters") { showsImage.toggle() }
+                // This symbol is partly see-through on its own, and would look switched off beside the others.
+                .symbolRenderingMode(.monochrome)
                 .help("Color, file quality, metering and drive (X)")
                 .popover(isPresented: $showsImage, arrowEdge: .bottom) {
                     ImagePanel(model: model, neutral: model.neutral) { showsImage = false }
@@ -174,7 +181,7 @@ struct ShootingView: View {
 
     /// What the photographer should know about, but not be interrupted for.
     private var needsAttention: Bool {
-        copies.isAway || copies.fault != nil || model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
+        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
     }
 
     private var cameraTitle: String {
@@ -258,6 +265,7 @@ struct ShootingView: View {
         // Another screen may already be listening when this one is told that it is back.
         guard !importer.isOpen, !library.isOpen, settings.editedMarkSet == nil else { return }
         model.tools = settings.choices.tools
+        model.turn = settings.choices.turn
         model.usesAutofocus = settings.choices.usesAutofocus
         input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) || fadesPicture(at: $0) }
         input.onScroll = { steps, place in
@@ -427,6 +435,7 @@ private struct CameraDetails: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var lightroom: LightroomLink
     @ObservedObject var copies: SecondCopies
+    @ObservedObject var space: DriveSpace
     @ObservedObject var importer: ImportModel
     let sends: Bool
 
@@ -434,6 +443,12 @@ private struct CameraDetails: View {
         Form {
             Section(model.cameraName ?? "No Camera") {
                 if model.isConnected {
+                    if let level = model.camera.battery {
+                        LabeledContent("Battery") {
+                            Label("About \(level)%", systemImage: "battery.\([0, 25, 50, 75, 100].min { abs($0 - level) < abs($1 - level) } ?? 100)percent")
+                                .foregroundStyle(model.hasLowBattery ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
+                        }
+                    }
                     if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
                     if let link = model.link {
                         LabeledContent("Cable", value: link.name)
@@ -445,7 +460,15 @@ private struct CameraDetails: View {
                     Text(model.status).foregroundStyle(.secondary)
                 }
             }
-            Section("Copies") { SecondCopyStatus(copies: copies, importer: importer) }
+            Section("Copies") {
+                ForEach(space.rooms, id: \.name) { room in
+                    LabeledContent("Room on \(room.name)") {
+                        Text("About \(room.photos.formatted()) photos")
+                            .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
+                    }
+                }
+                SecondCopyStatus(copies: copies, importer: importer)
+            }
             if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }
         }
         .formStyle(.grouped)

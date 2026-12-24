@@ -20,6 +20,7 @@ struct ScreenChoices: Codable, Equatable {
     var showsExposure = false
     var histogramCorner = Corner.bottomLeft
     var isMirrored = false
+    var turn = LiveTurn.none
     var usesAutofocus = true
     var showsFocus = true
     var markSets = MarkSet.standard
@@ -87,6 +88,7 @@ struct ScreenChoices: Codable, Equatable {
         histogramCorner = read(.histogramCorner, histogramCorner)
         showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
         isMirrored = read(.isMirrored, isMirrored)
+        turn = read(.turn, turn)
         usesAutofocus = read(.usesAutofocus, usesAutofocus)
         showsFocus = read(.showsFocus, showsFocus)
         dials = read(.dials, dials)
