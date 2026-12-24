@@ -54,9 +54,9 @@ struct MarkEditor: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            list.navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
-        } detail: {
+        SidebarSplit(.marks) {
+            list
+        } content: {
             VStack(spacing: Theme.gap) {
                 // The shape of a photo in the filmstrip.
                 ZoneEditor(set: set, zone: $zone, picture: picture).aspectRatio(1.5, contentMode: .fit).frame(maxHeight: .infinity)
@@ -76,11 +76,11 @@ struct MarkEditor: View {
             .padding(Theme.gap)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.ground)
-            .navigationTitle("Marking Buttons")
-            .navigationSubtitle(set.wrappedValue.name)
-            .toolbar { toolbar }
-            .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
         }
+        .navigationTitle("Marking Buttons")
+        .navigationSubtitle(set.wrappedValue.name)
+        .toolbar { toolbar }
+        .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
         .onAppear {
             (before, latest) = (sets, sets)
             listen()
@@ -143,6 +143,8 @@ struct MarkEditor: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        MarkItem()
+        ToolbarItem(placement: .navigation) { SidebarButton(.marks) }
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Ready-Made Set", systemImage: "wand.and.stars") {
                 ForEach(MarkSet.library, id: \.name) { ready in Button(ready.name, systemImage: ready.symbol) { use(ready) } }

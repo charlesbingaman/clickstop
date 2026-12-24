@@ -33,7 +33,7 @@ struct Viewer: View {
 
     var body: some View {
         ZStack {
-            // Photos sit on a neutral gray, so that nothing colored touches them.
+            // Neutral, so that nothing colored touches a photo.
             if model.hasFrame || desk.current != nil || model.lastFrame != nil { Theme.photoGround } else { Theme.panel }
             picture
             if isDropping { dropMark }
