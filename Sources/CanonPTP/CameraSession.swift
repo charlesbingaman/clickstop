@@ -30,6 +30,8 @@ public actor CameraSession {
     private var originalDestination: UInt32?
     private var isOpen = false
     public private(set) var isShuttingDown = false
+    /// How long each part of `open()` took, for the timing report.
+    public private(set) var openSteps: [(name: String, duration: Duration)] = []
 
     public init(transport: any PTPTransport) {
         self.transport = transport
@@ -38,15 +40,25 @@ public actor CameraSession {
     // MARK: Connection
 
     public func open() async throws {
+        var mark = ContinuousClock.now
+        func finish(_ step: String) {
+            openSteps.append((step, ContinuousClock.now - mark))
+            mark = .now
+        }
         try await run(CanonOperation.setRemoteMode, [1])
         isOpen = true
+        finish("take control")
         try await run(CanonOperation.setEventMode, [1])
+        finish("turn on events")
         // The camera describes all its settings in the first events, sometimes a moment late.
-        for _ in 0..<20 {
+        var attempts = 0
+        while attempts < 20 {
+            attempts += 1
             try await pollEvents()
             if state.values[.liveViewOutput] != nil && state.values[.shutterSpeed] != nil { break }
             try await Task.sleep(for: .milliseconds(50))
         }
+        finish("read settings (\(attempts) tries)")
     }
 
     /// Puts back what was changed and returns control to the camera body.

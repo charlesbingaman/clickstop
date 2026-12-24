@@ -14,6 +14,7 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var timings = Timings()
     @Published private(set) var isShooting = false
     @Published private(set) var problem: String?
+    @Published private(set) var link: (name: String, isFast: Bool)?
 
     let store = PhotoStore(root: FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("OpenTether", isDirectory: true))
@@ -23,6 +24,8 @@ final class ShootingModel: ObservableObject {
     private var work: [Task<Void, Never>] = []
     private var shutterTimes: [ContinuousClock.Instant] = []
     private var hasStarted = false
+    private var lastCopy: Task<Void, Never>?
+    private var openSteps = ""
 
     var isConnected: Bool { cameraName != nil }
 
@@ -65,7 +68,10 @@ final class ShootingModel: ObservableObject {
                 try await session.open()
                 timings.add(.connect, since: began)
                 state = await session.state
+                openSteps = await session.openSteps
+                    .map { "\($0.name) \(Int($0.duration / .milliseconds(1))) ms" }.joined(separator: ", ")
                 cameraName = name
+                link = transport is USBTransport ? USBLink.canonCamera() : nil
                 status = "Connected"
                 try await session.startLiveView()
                 work.append(Task { await self.watchLiveView(session, since: began) })
@@ -103,7 +109,7 @@ final class ShootingModel: ObservableObject {
                 try await session.pollEvents()
                 let latest = await session.state
                 if latest != state { state = latest }
-                for object in await session.takePendingObjects() { await copy(object, from: session) }
+                enqueue(await session.takePendingObjects(), from: session)
                 if await session.isShuttingDown { return reset("The camera turned itself off.") }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
@@ -113,6 +119,21 @@ final class ShootingModel: ObservableObject {
             }
         } catch {
             await fail(error)
+        }
+    }
+
+    /// Copies in the background, so settings and live view stay responsive. The
+    /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
+    private func enqueue(_ objects: [CameraObject], from session: CameraSession) {
+        for object in objects.sorted(by: { $0.size < $1.size }) {
+            let previous = lastCopy
+            let task = Task {
+                await previous?.value
+                guard !Task.isCancelled else { return }
+                await copy(object, from: session)
+            }
+            lastCopy = task
+            work.append(task)
         }
     }
 
@@ -176,7 +197,12 @@ final class ShootingModel: ObservableObject {
 
     func copyReport() {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("\(cameraName ?? "No camera")\n\(timings.report)", forType: .string)
+        var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")", "Connecting: \(openSteps)"]
+        let shown = CanonProperty.exposureControls.map { property in
+            state.values[property].map { ExposureLabel.text(for: $0, of: property) } ?? "none"
+        }
+        lines.append("Settings: \(shown.joined(separator: ", "))")
+        NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
     }
 
     // MARK: Ending
@@ -201,6 +227,7 @@ final class ShootingModel: ObservableObject {
     private func reset(_ message: String) {
         cancelWork()
         cameraName = nil
+        link = nil
         frame = nil
         state = CameraState()
         isShooting = false
@@ -219,11 +246,17 @@ final class ShootingModel: ObservableObject {
         guard let maxPixels else {
             return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-        ] as CFDictionary)
+        func thumbnail(_ creation: CFString) -> CGImage? {
+            CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                creation: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            ] as CFDictionary)
+        }
+        // The camera's own thumbnail is quick, but can be tiny with black bars.
+        if let ready = thumbnail(kCGImageSourceCreateThumbnailFromImageIfAbsent),
+           max(ready.width, ready.height) >= maxPixels { return ready }
+        return thumbnail(kCGImageSourceCreateThumbnailFromImageAlways)
     }
 }
 

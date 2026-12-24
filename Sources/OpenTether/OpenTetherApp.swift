@@ -77,7 +77,14 @@ struct ShootingView: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(model.cameraName ?? "No camera").font(.headline)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.cameraName ?? "No camera").font(.headline)
+                if let link = model.link, !link.isFast {
+                    Label("Slow link: \(link.name). A USB 3 cable and port copy photos faster.", systemImage: "cable.connector")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
             ForEach(CanonProperty.exposureControls, id: \.self) { ExposureControl(model: model, property: $0) }
             Button(action: model.takePhoto) {
                 Text(model.isShooting ? "Shooting…" : "Take photo  (Space)")

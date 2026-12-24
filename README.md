@@ -5,8 +5,8 @@ The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
 It uses macOS's own camera support, so it needs no Canon software or developer
 account.
 
-**Status:** connection test. The protocol is tested against a simulated camera
-and has not yet been run with a real one.
+**Status:** connection test. It connects to, shoots with and copies from a real EOS R5.
+The EOS R5 C and 5DS R have not been tried yet.
 
 ## Run it
 

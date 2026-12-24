@@ -1,5 +1,6 @@
 import CanonPTP
 import Foundation
+import IOKit
 @preconcurrency import ImageCaptureCore
 
 /// Sends PTP commands through macOS's own camera support, so no driver or
@@ -58,6 +59,33 @@ final class USBTransport: PTPTransport, @unchecked Sendable {
                 }
             }
         }
+    }
+}
+
+/// How the camera is linked to the Mac. A USB 2 cable or hub limits even a USB 3
+/// camera, and nothing else tells the photographer.
+enum USBLink {
+    /// The speed name and whether it is USB 3 or faster, or nil when no Canon device is found.
+    static func canonCamera() -> (name: String, isFast: Bool)? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator)
+                == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+        while case let device = IOIteratorNext(iterator), device != 0 {
+            defer { IOObjectRelease(device) }
+            func number(_ key: String) -> Int? {
+                IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?
+                    .takeRetainedValue() as? Int
+            }
+            guard number("idVendor") == 0x04A9, let speed = number("Device Speed") else { continue }
+            switch speed {
+            case ...1: return ("USB 1", false)
+            case 2: return ("USB 2 (480 Mbit/s)", false)
+            case 3: return ("USB 3 (5 Gbit/s)", true)
+            default: return ("USB 3 (10 Gbit/s or more)", true)
+            }
+        }
+        return nil
     }
 }
 
