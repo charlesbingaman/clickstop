@@ -59,11 +59,7 @@ struct CullView: View {
             Button("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            // A filled icon and not a blue button, which would compete with the main one.
-            Button(cull.showsCloseUps ? "Hide Close-Ups" : "Show Close-Ups", systemImage: cull.showsCloseUps ? "person.crop.square.fill" : "person.crop.square") {
-                settings.choices.cull.showsCloseUps.toggle()
-            }
-            .help("Faces and the focus point, large (F)")
+            CloseUpsButton(settings: settings)
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
@@ -79,6 +75,19 @@ struct CullView: View {
         let picks = library.picks.map(\.record)
         library.sendToLightroom(picks)
         desk.say(picks.count == 1 ? "1 photo sent to Lightroom" : "\(picks.count) photos sent to Lightroom", canUndo: false)
+    }
+}
+
+/// A filled icon when on, and not a blue button, which would compete with the main one.
+struct CloseUpsButton: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        let isOn = settings.choices.cull.showsCloseUps
+        Button(isOn ? "Hide Close-Ups" : "Show Close-Ups", systemImage: isOn ? "person.crop.square.fill" : "person.crop.square") {
+            settings.choices.cull.showsCloseUps.toggle()
+        }
+        .help("Faces and the focus point, large (F)")
     }
 }
 
