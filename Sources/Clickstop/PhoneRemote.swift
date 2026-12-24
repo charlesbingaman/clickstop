@@ -133,6 +133,7 @@ struct PhoneRemoteView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollIndicators(.never)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
     }

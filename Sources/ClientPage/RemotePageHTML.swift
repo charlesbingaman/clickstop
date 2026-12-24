@@ -59,6 +59,7 @@ enum RemotePageHTML {
     dialog { border: 0; border-radius: 20px; background: var(--panel); color: var(--ink); width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); padding: 18px 20px; overflow: auto; }
     dialog::backdrop { background: rgba(0, 0, 0, .55); }
     dialog h2 { font-size: 20px; margin: 0 0 8px; }
+    dialog h2:focus-visible { outline: none; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; border-top: 1px solid #343942; }
     .row select { max-width: 62%; min-height: 44px; border-radius: 10px; background: var(--raised); padding: 0 12px; -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
     .wide { width: 100%; min-height: 50px; border-radius: 13px; background: var(--raised); margin-top: 10px; }
@@ -110,7 +111,7 @@ enum RemotePageHTML {
         </div>
       </section>
     </div>
-    <dialog id="sheet"><h2>Camera</h2><div id="lists"></div>
+    <dialog id="sheet"><h2 tabindex="-1" autofocus>Camera</h2><div id="lists"></div>
       <button class="wide" id="unfocused">Take Photo Without Focusing</button>
       <button class="wide" id="movie">Record Movie</button>
       <button class="wide main" id="done">Done</button>
