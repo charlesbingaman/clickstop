@@ -10,6 +10,7 @@ final class InputMonitor {
 
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
+    var onKeyUp: (NSEvent) -> Bool = { _ in false }
     var onScroll: (_ steps: Int, _ place: CGPoint) -> Bool = { _, _ in false }
     /// Whether scrolling changes something at this place, measured from the window's top left.
     var wantsScroll: (_ place: CGPoint) -> Bool = { _ in false }
@@ -19,7 +20,7 @@ final class InputMonitor {
 
     func start() {
         guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { [weak self] event in
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .scrollWheel]) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) ?? false } ? nil : event
         }
     }
@@ -30,6 +31,8 @@ final class InputMonitor {
     }
 
     private func handle(_ event: NSEvent) -> Bool {
+        // Never held back by a sheet or a text field, or something held down would stay down.
+        if event.type == .keyUp { return onKeyUp(event) }
         guard let window, let source = event.window, window.attachedSheet == nil else { return false }
         if event.type == .keyDown {
             guard source === window || source.parent === window,

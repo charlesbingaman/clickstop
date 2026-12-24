@@ -11,12 +11,15 @@ struct ShootingView: View {
     @ObservedObject private var shoots: ShootBook
     @ObservedObject private var lightroom: LightroomLink
     @ObservedObject private var importer: ImportModel
+    @ObservedObject private var series: SeriesControl
+    @ObservedObject private var focus: FocusControl
 
     @ViewState private var active = CameraSetting.shutterSpeed
     /// Where each dial is, so that scrolling changes the one under the pointer.
     @ViewState private var dialFrames: [CameraSetting: CGRect] = [:]
     @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
+    @ViewState private var showsImage = false
     @ViewState private var viewerFrame = CGRect.zero
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
@@ -26,13 +29,20 @@ struct ShootingView: View {
         shoots = model.shoots
         lightroom = model.lightroom
         importer = model.importer
+        series = model.series
+        focus = model.focus
     }
 
     private var layout: PanelLayout { settings.choices.layout }
 
     /// In manual exposure the camera ignores compensation, so its place goes to white balance alone.
     private var dials: [CameraSetting] {
-        settings.choices.dials.filter { !(model.camera.isManual && $0 == .exposureCompensation) }
+        var dials = settings.choices.dials.filter { !(model.camera.isManual && $0 == .exposureCompensation) }
+        // The temperature appears next to the white balance that uses it.
+        if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin), let place = dials.firstIndex(of: .whiteBalance) {
+            dials.insert(.kelvin, at: place + 1)
+        }
+        return dials
     }
 
     var body: some View {
@@ -78,6 +88,18 @@ struct ShootingView: View {
             }
             .help("The camera, its connection and Lightroom Classic")
             .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, sends: sends) }
+        }
+        ToolbarItem(id: "image", placement: .primaryAction) {
+            Button("Image Settings", systemImage: "camera.filters") { showsImage.toggle() }
+                .help("Color, file quality, metering and drive (X)")
+                .popover(isPresented: $showsImage, arrowEdge: .bottom) {
+                    ImagePanel(model: model, neutral: model.neutral) { showsImage = false }
+                }
+        }
+        ToolbarItem(id: "series", placement: .primaryAction) {
+            Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
+                .help("Bracketing, focus stacking, interval, timer and Bulb (Q)")
+                .popover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
         }
         ToolbarItem(id: "assistants", placement: .primaryAction) {
             Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
@@ -158,32 +180,9 @@ struct ShootingView: View {
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
             }
-            shutter.frame(width: isRow ? 176 : nil, height: isRow ? nil : 164)
+            ShutterButton(model: model, series: series).frame(width: isRow ? 176 : nil, height: isRow ? nil : 164)
         }
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
-    }
-
-    private var shutter: some View {
-        VStack(spacing: 8) {
-            Button { model.takePhoto() } label: {
-                Circle()
-                    .fill(Theme.accent.opacity(model.isShooting ? 0.5 : 1))
-                    .padding(6)
-                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 5).padding(-5))
-                    .padding(5)
-                    .frame(width: 116, height: 116)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!model.isConnected || model.isShooting)
-            .accessibilityLabel("Take photo")
-            HStack(spacing: 8) {
-                Text(model.isShooting ? "Shooting" : "Take Photo").font(Theme.text(14)).foregroundStyle(Theme.soft)
-                KeyCap(key: "Space")
-            }
-            .fixedSize()
-        }
-        .opacity(model.isConnected ? 1 : 0.45)
     }
 
     // MARK: Keys and scrolling
@@ -191,10 +190,14 @@ struct ShootingView: View {
     private func listen() {
         model.tools = settings.choices.tools
         model.usesAutofocus = settings.choices.usesAutofocus
-        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) }
+        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) }
         input.onScroll = { steps, place in
             if turnsLine(at: place) {
                 settings.turnLine(by: Double(steps) * 0.25)
+                return true
+            }
+            if movesLens(at: place) {
+                focus.move(steps)
                 return true
             }
             guard let setting = dial(at: place) else { return false }
@@ -203,6 +206,11 @@ struct ShootingView: View {
             return true
         }
         input.onKey = press
+        input.onKeyUp = { event in
+            guard event.keyCode == 49, model.isHolding else { return false }
+            model.shutterLetGo()
+            return true
+        }
         input.start()
     }
 
@@ -212,6 +220,10 @@ struct ShootingView: View {
 
     private func turnsLine(at place: CGPoint) -> Bool {
         settings.isEditingLines && !model.isZoomed && settings.selected != nil && !shoots.isChoosing && viewerFrame.contains(place)
+    }
+
+    private func movesLens(at place: CGPoint) -> Bool {
+        focus.isOpen && !settings.isEditingLines && model.reviewed == nil && !shoots.isChoosing && viewerFrame.contains(place)
     }
 
     /// Keys that work on the chosen line while lines are being edited.
@@ -252,7 +264,12 @@ struct ShootingView: View {
             model.reviewNext([124, 125].contains(event.keyCode) ? 1 : -1)
             return true
         case 49: // space
-            if !event.isARepeat { model.takePhoto(autofocus: event.modifierFlags.contains(.shift) ? false : nil) }
+            guard !event.isARepeat else { return true }
+            let autofocus = event.modifierFlags.contains(.shift) ? false : nil
+            if !model.shutterHeld(autofocus: autofocus) { model.pressShutter(autofocus: autofocus) }
+            return true
+        case 43, 47: // comma, period
+            focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)
             return true
         case 124, 126: // right, up
             model.step(active, by: 1)
@@ -261,6 +278,10 @@ struct ShootingView: View {
             model.step(active, by: -1)
             return true
         case 53: // escape
+            if series.isRunning { series.stop(); return true }
+            if model.neutral.isPicking { model.neutral.isPicking = false; return true }
+            if series.isOpen || showsImage { series.isOpen = false; showsImage = false; return true }
+            if focus.isOpen, model.reviewed == nil { focus.isOpen = false; return true }
             guard showsTools || model.reviewed != nil else { return false }
             if showsTools { showsTools = false } else { model.closeReview() }
             return true
@@ -279,6 +300,12 @@ struct ShootingView: View {
             model.isChoosingSet = true
         } else if key == "L" {
             if settings.isEditingLines { settings.stopEditingLines() } else { showsTools = false; settings.editLines() }
+        } else if key == "K" {
+            if !event.isARepeat, focus.canMove { focus.isOpen.toggle() }
+        } else if key == "Q" {
+            if !event.isARepeat { series.isOpen.toggle() }
+        } else if key == "X" {
+            if !event.isARepeat { showsImage.toggle() }
         } else if key == "T" {
             showsTools.toggle()
         } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools).first(where: { $0.key == key }) {

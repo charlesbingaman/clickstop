@@ -24,6 +24,9 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
     public var interval = 5.0
     public var delay = 0.0
 
+    /// Which kinds of series file each round in a folder of its own.
+    public var ownFolders: Set<Shot> = [.stack]
+
     public init() {}
 
     public var photosInRound: Int {

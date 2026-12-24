@@ -1,0 +1,92 @@
+import CameraSimulator
+import Cameras
+import CoreGraphics
+import Foundation
+import ImageIO
+import Ingest
+
+/// A moving test picture for running without a camera.
+enum DemoPicture {
+    /// Two days of photos: an evening, then a morning and an afternoon with a long break between them.
+    static func card() -> [SimulatedCamera.StoredFile] {
+        let day = 86_400.0, today = (CameraClock.now.timeIntervalSince1970 / day).rounded(.down) * day - day
+        let flurries: [(start: Double, minutes: Double, count: Int)] = [(-6 * 3600, 70, 14), (8 * 3600, 120, 32), (14.5 * 3600, 120, 26)]
+        var number = 0
+        var files: [SimulatedCamera.StoredFile] = []
+        for flurry in flurries {
+            for index in 0..<flurry.count {
+                number += 1
+                // Uneven steps, as in real life.
+                let part = (Double(index) + 0.4 * sin(Double(index) * 2.4)) / Double(flurry.count - 1)
+                let picture = jpeg(width: 900, phase: Double(number) * 0.35)
+                files.append(.init(name: String(format: "IMG_%04d.JPG", number),
+                                   taken: Date(timeIntervalSince1970: (today + flurry.start + max(0, part) * flurry.minutes * 60).rounded()),
+                                   data: picture, thumbnail: jpeg(width: 240, phase: Double(number) * 0.35)))
+            }
+        }
+        files.append(.init(name: "MVI_0099.MP4", taken: Date(timeIntervalSince1970: today + 9 * 3600), data: Data(count: 1000)))
+        return files
+    }
+
+    /// How the settings change the picture, so that dials, focusing and zoom can be tried without a camera.
+    struct Look {
+        var exposure = 0.0
+        /// Above zero is warm.
+        var warmth = 0.0
+        /// As a part of the picture's height.
+        var blur = 0.0
+        var zoom = 1.0
+        var corner = CGPoint.zero
+
+        init() {}
+
+        init(of camera: SimulatedCamera, showing status: CameraStatus) async {
+            let start: [CameraSetting: SettingValue] = [
+                .shutterSpeed: SettingValue("1/125", amount: 1 / 125), .aperture: SettingValue("f/5.6", amount: 5.6), .iso: SettingValue("100", amount: 100),
+            ]
+            for (setting, value) in start {
+                if let now = status.values[setting]?.stops(in: setting), let then = value.stops(in: setting) { exposure += now - then }
+            }
+            // The light of the demo is 5200 kelvin.
+            if status.values[.whiteBalance]?.name == "Kelvin", let kelvin = status.values[.kelvin]?.amount { warmth = log2(kelvin / 5200) }
+            blur = min(Double(abs(await camera.lens - 100)) * 0.004, 0.12)
+            zoom = Double(await camera.zoomFactor)
+            corner = await camera.zoomCorner
+            corner = CGPoint(x: corner.x / 8192, y: corner.y / 5464)
+        }
+    }
+
+    static func jpeg(width: Int, phase: Double, look: Look = Look()) -> Data {
+        let height = width * 2 / 3
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return Data() }
+        let w = Double(width), h = Double(height)
+        func color(_ red: Double, _ green: Double, _ blue: Double) -> CGColor {
+            let light = pow(2, look.exposure / 2.2), warm = pow(2, look.warmth / 2.2)
+            return CGColor(red: min(red * light * warm, 1), green: min(green * light, 1), blue: min(blue * light / warm, 1), alpha: 1)
+        }
+        let ground = color(0.18, 0.18, 0.18)
+        context.setFillColor(ground)
+        context.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        // The camera counts from the top, this canvas from the bottom.
+        context.scaleBy(x: look.zoom, y: look.zoom)
+        context.translateBy(x: -look.corner.x * w, y: -(look.zoom > 1 ? 1 - look.corner.y - 1 / look.zoom : 0) * h)
+        func disc(_ middle: CGPoint, _ size: Double, _ fill: CGColor) {
+            let soft = max(look.blur * h, 0.5), radius = size / 2
+            let clear = fill.copy(alpha: 0)!
+            guard let fade = CGGradient(colorsSpace: context.colorSpace, colors: [fill, fill, clear] as CFArray,
+                                        locations: [0, max(0, (radius - soft) / (radius + soft)), 1]) else { return }
+            context.drawRadialGradient(fade, startCenter: middle, startRadius: 0, endCenter: middle, endRadius: radius + soft, options: [])
+        }
+        disc(CGPoint(x: w / 2 + cos(phase) * w * 0.25, y: h / 2), h * 0.4, color(0.95, 0.62, 0.3))
+        // A gray card, for the white balance.
+        disc(CGPoint(x: w * 0.12, y: h * 0.82), h * 0.16, color(0.5, 0.5, 0.5))
+        guard let image = context.makeImage() else { return Data() }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else { return Data() }
+        CGImageDestinationAddImage(destination, image, nil)
+        CGImageDestinationFinalize(destination)
+        return output as Data
+    }
+}
