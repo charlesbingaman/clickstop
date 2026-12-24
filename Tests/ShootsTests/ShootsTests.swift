@@ -32,7 +32,6 @@ struct ShootsTests {
         #expect(names.place(for: "IMG_0415.CR3", in: shoot(" "), source: "R5").fileName == "2026.12.24_0415.CR3")
         let day = root.appendingPathComponent("2026.12.24", isDirectory: true)
         #expect(path(names.place(for: "IMG_0416.JPG", day: "2026-12-24", in: day, source: "R5")) == "2026.12.24/2026.12.24_0416.JPG")
-        #expect(shoot().exampleName == "2026.12.24_Winter still life_0156")
         #expect(["IMG_0156", "5D3A0156", "12345678", "DSC00123", "IMG_12345", "x_001"].map(PhotoNames.number) == ["0156", "0156", "5678", "0123", "12345", "0001"])
         #expect(["harbor", "IMG_0156-2", "..", "a:1"].map(PhotoNames.number) == ["harbor", "IMG_0156-2", "0000", "a-1"])
     }
@@ -46,6 +45,79 @@ struct ShootsTests {
         #expect(jpeg.fileName == "2026.12.24_Winter still life_0001.JPG" && raw.fileName == "2026.12.24_Winter still life_0001.CR3")
         #expect(jpeg.folder.lastPathComponent == "JPEG" && raw.folder.lastPathComponent == "RAW")
         #expect(jpeg.folder.deletingLastPathComponent() == raw.folder.deletingLastPathComponent())
+    }
+
+    @Test func namesFromParts() {
+        func filled(_ pattern: String, _ values: [NameToken: String]) -> String { NamePattern(pattern).filled { values[$0] ?? "" } }
+        #expect(NamePattern("{date}_{shoot} by {me}{").pieces == [.token(.date), .text("_"), .token(.shoot), .text(" by {me}{")])
+        // What is empty takes its separator along.
+        #expect(filled("{date}_{shoot}_{number}", [.date: "D", .number: "1"]) == "D_1" && filled("{date}_{shoot}_{number}", [.shoot: "S", .number: "1"]) == "S_1")
+        #expect(filled("{date}_{shoot}", [.date: "D"]) == "D" && filled("{shoot}_Studio", [:]) == "Studio" && filled("{date}_Studio", [.date: "D"]) == "D_Studio")
+        #expect(filled("{shoot}/{iso}: x", [.shoot: "a/b", .iso: "ISO100"]) == "a-b-ISO100- x" && filled("{set}", [:]).isEmpty)
+        #expect(NamePattern("{shoot}").tellsPhotosApart == false && NamePattern("{shoot}{counter}").tellsPhotosApart)
+        let day = Date(timeIntervalSince1970: 1_798_122_605)
+        let details = NameDetails(taken: day, camera: "Canon EOS R5", iso: 400, shutter: 1 / 250, aperture: 2.8)
+        #expect([NameToken.time, .hours, .minutes, .seconds, .camera, .iso, .shutter, .aperture].map(details.text)
+            == ["14.30.05", "14", "30", "05", "EOS R5", "ISO400", "1-250s", "f2.8"])
+        #expect(NameDetails(shutter: 30, aperture: 8).text(.shutter) == "30s" && NameDetails(shutter: 0.5).text(.shutter) == "0.5s")
+        for token in NameToken.allCases { #expect(NameDetails().text(token) == "" && NamePattern(token.text).tokens == [token]) }
+    }
+
+    @Test func foldersAlwaysStartWithTheDate() throws {
+        var naming = Naming(), pears = shoot("Pears")
+        let began = Date(timeIntervalSince1970: 1_798_122_605)
+        naming.folder = NamePattern("{time} {shoot} {camera}")
+        pears.nameFolder(by: naming, began: began, camera: "Canon EOS R5")
+        #expect(pears.folderTitle == "2026.12.24 14.30.05 Pears EOS R5" && pears.title == "Pears")
+        #expect(try JSONDecoder().decode(Shoot.self, from: JSONEncoder().encode(pears)).folder == pears.folder)
+        naming.folder = NamePattern("")
+        pears.nameFolder(by: naming, began: began, camera: nil)
+        #expect(pears.folderTitle == "2026.12.24 Pears", "A folder is never named by the date alone, which is where photos without a shoot go")
+    }
+
+    @Test func aNameFromThePhotoIsTheSameForBothFiles() {
+        var naming = Naming()
+        naming.file = NamePattern("{shoot}_{iso}_{counter}")
+        var names = PhotoNames(naming: naming)
+        let place = { (names: inout PhotoNames, file: String) in names.place(for: file, in: self.shoot("Pears"), source: "R5") }
+        let first = (place(&names, "IMG_0001.JPG"), place(&names, "IMG_0001.CR3")), second = place(&names, "IMG_0002.JPG")
+        #expect(first.0.slot != nil && first.0.slot == first.1.slot && second.slot != first.0.slot)
+        // The second photo arrives first, and the RAW does not say what the JPEG did.
+        #expect(names.name(of: second, NameDetails(iso: 200)) == "Pears_ISO200_0002.JPG")
+        #expect(names.name(of: first.0, NameDetails(iso: 100)) == "Pears_ISO100_0001.JPG" && names.name(of: first.1, NameDetails()) == "Pears_ISO100_0001.CR3")
+        #expect(place(&names, "IMG_0002.CR3").fileName == "Pears_ISO200_0002.CR3", "Its name is settled already")
+        #expect(names.next == 3)
+        // The same name for all.
+        names.naming.file = NamePattern("{shoot}")
+        #expect(["IMG_0003.JPG", "IMG_0004.JPG", "IMG_0004.CR3", "IMG_0005.JPG"].map { place(&names, $0).fileName } == ["Pears.JPG", "Pears-2.JPG", "Pears-2.CR3", "Pears-3.JPG"])
+    }
+
+    @Test func countsThroughAllShootsOrInEach() {
+        var names = PhotoNames()
+        names.naming.file = NamePattern("{counter}")
+        (names.naming.counterStart, names.naming.counterDigits) = (5, 3)
+        func name(_ file: String, _ shoot: Shoot) -> String { names.place(for: file, in: shoot, source: "").fileName }
+        let (pears, plums) = (shoot("Pears"), shoot("Plums"))
+        #expect([name("A_0001.JPG", pears), name("A_0002.JPG", plums)] == ["005.JPG", "006.JPG"])
+        names.naming.restartsInEachShoot = true
+        #expect([name("A_0003.JPG", pears), name("A_0004.JPG", pears), name("A_0005.JPG", plums)] == ["005-2.JPG", "006.JPG", "005.JPG"])
+        var later = PhotoNames(naming: names.naming, next: names.next, nextInShoot: names.nextInShoot)
+        #expect(later.upcoming(in: pears.folder) == 7 && later.upcoming(in: shoot("New").folder) == 5)
+        later.restartCounter()
+        #expect(later.upcoming(in: pears.folder) == 5)
+    }
+
+    @Test func showsTheNextName() {
+        var names = PhotoNames()
+        func next(_ newest: String? = nil) -> String {
+            names.preview(in: shoot("Pears"), day: "", folder: root, source: "R5", newest: newest, details: NameDetails(iso: 100))
+        }
+        #expect(next() == "2026.12.24_Pears_XXXX" && next("IMG_0155.CR3") == "2026.12.24_Pears_0156")
+        _ = names.place(for: "IMG_9999.JPG", in: shoot("Pears"), source: "R5")
+        #expect(next("IMG_0155.CR3") == "2026.12.24_Pears_0001")
+        names.naming.file = NamePattern("{file} {iso} {counter}")
+        #expect(next("IMG_0155.CR3") == "IMG_0001 ISO100 0001")
+        #expect(names.preview(in: nil, day: "2026-12-25", folder: root, source: "", newest: nil, details: NameDetails()) == "IMG_XXXX 0001")
     }
 
     @Test func aRepeatedNumberKeepsThePairTogether() throws {
@@ -114,7 +186,6 @@ struct ShootsTests {
         saved["nameParts"] = ["Date", "Camera"]
         let older = try JSONDecoder().decode(Shoot.self, from: JSONSerialization.data(withJSONObject: saved))
         #expect(older.folder.path == root.path + "/2026/2026-12-24 Winter still life")
-        #expect(older.exampleName == shoot().exampleName)
         #expect(shoot().folder.path == root.path + "/2026.12.24 Winter still life")
     }
 
@@ -149,7 +220,7 @@ struct ShootsTests {
         #expect(shoot("a\nb").folderTitle == "2026.12.24 a-b")
         #expect(shoot(set: "/").setFolder.deletingLastPathComponent().path == shoot().folder.path)
         let long = shoot(String(repeating: "雪", count: 200), set: String(repeating: "é", count: 200))
-        #expect(long.folderTitle.utf8.count < 255 && long.exampleName.utf8.count < 240)
+        #expect(long.folderTitle.utf8.count < 255 && PhotoNames().preview(in: long, day: "", folder: root, source: "", newest: "IMG_0155.JPG", details: NameDetails()).utf8.count < 240)
     }
 
     @Test func lightroomNotesWaitOnDisk() throws {
@@ -362,6 +433,17 @@ struct MarkTests {
 }
 
 @Suite struct ReadinessTests {
+    @Test func passesCaptionsOn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inbox = LightroomInbox(folder: folder), photo = URL(fileURLWithPath: "/p/a.CR3")
+        try inbox.describe(photo, caption: "", keywords: [" "])
+        #expect(inbox.waiting == 0)
+        try inbox.describe(photo, caption: "A pear\non a table.", keywords: ["pear", "still life, fruit"])
+        let job = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        #expect(try String(contentsOf: job, encoding: .utf8) == "photo=/p/a.CR3\nwords=yes\ncaption=A pear on a table.\nkeywords=pear,still life  fruit\n")
+    }
+
     @Test func countsPhotosThatStillFit() {
         #expect(DriveRoom(name: "A", free: 900_000_000, photoSize: 50_000_000).photos == 0)
         #expect(DriveRoom(name: "A", free: 900_000_000, photoSize: 50_000_000).level == .almostFull)

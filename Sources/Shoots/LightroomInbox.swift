@@ -50,6 +50,18 @@ public struct LightroomInbox: Sendable {
         }
     }
 
+    /// A caption and keywords for a photo that is in the catalog. The plug-in only fills in what is empty there.
+    public func describe(_ photo: URL, caption: String, keywords: [String], date: Date = Date()) throws {
+        guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
+        func line(_ text: String) -> String { text.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
+        let caption = line(caption), words = keywords.map { line($0).replacingOccurrences(of: ",", with: " ") }.filter { !$0.isEmpty }
+        guard !caption.isEmpty || !words.isEmpty else { return }
+        var note = "photo=\(photo.path)\nwords=yes\n"
+        if !caption.isEmpty { note += "caption=\(caption)\n" }
+        if !words.isEmpty { note += "keywords=\(words.joined(separator: ","))\n" }
+        try write(note, ending: "-\(UUID().uuidString).job", date: date)
+    }
+
     @discardableResult
     private func write(_ note: String, ending: String, date: Date) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

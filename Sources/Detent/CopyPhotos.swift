@@ -12,7 +12,7 @@ final class PhotoCopier: ObservableObject {
     private var hush: Task<Void, Never>?
 
     /// - Parameter shoot: the name of the photo's shoot folder.
-    func copy(_ photos: [CullItem], marks: MarkBook, shoot: (URL) -> String) {
+    func copy(_ photos: [CullItem], marks: MarkBook, words: (URL) -> PhotoDescription?, shoot: (URL) -> String) {
         let photos = photos.filter { !$0.record.files.isEmpty }
         guard !photos.isEmpty, work == nil else { return }
         let panel = NSOpenPanel()
@@ -30,10 +30,12 @@ final class PhotoCopier: ObservableObject {
         let copies = PhotoCopies(folder: folder, files: defaults.string(forKey: CopyOptions.files).flatMap(PhotoCopies.Files.init) ?? .all,
                                  writesMarks: defaults.object(forKey: CopyOptions.marks) as? Bool ?? true)
         let keepsShoots = defaults.bool(forKey: CopyOptions.shoots), addsDrawings = defaults.object(forKey: CopyOptions.drawings) as? Bool ?? true
-        run(copies, photos.map { ($0.record, marks[$0.id], addsDrawings ? marks.sketch(on: $0.id) : Sketch(), keepsShoots ? shoot($0.id) : "") })
+        // What the Mac wrote may be wrong, so it only goes along when asked for. What someone wrote always does.
+        let addsWords = defaults.bool(forKey: CopyOptions.words)
+        run(copies, photos.map { ($0.record, marks[$0.id], words($0.id).flatMap { addsWords || $0.isEdited ? $0 : nil }, addsDrawings ? marks.sketch(on: $0.id) : Sketch(), keepsShoots ? shoot($0.id) : "") })
     }
 
-    func run(_ copies: PhotoCopies, _ photos: [(record: PhotoRecord, marks: PhotoMarks, sketch: Sketch, subfolder: String)]) {
+    func run(_ copies: PhotoCopies, _ photos: [(record: PhotoRecord, marks: PhotoMarks, words: PhotoDescription?, sketch: Sketch, subfolder: String)]) {
         hush?.cancel()
         result = nil
         progress = (0, photos.count)
@@ -41,7 +43,7 @@ final class PhotoCopier: ObservableObject {
             var result = PhotoCopies.Result()
             for (index, photo) in photos.enumerated() {
                 guard !Task.isCancelled else { break }
-                result = await Self.copy(photo.record, photo.marks, photo.sketch, photo.subfolder, copies, result)
+                result = await Self.copy(photo.record, photo.marks, photo.words, photo.sketch, photo.subfolder, copies, result)
                 progress = (index + 1, photos.count)
             }
             progress = nil
@@ -55,12 +57,12 @@ final class PhotoCopier: ObservableObject {
         }
     }
 
-    nonisolated private static func copy(_ record: PhotoRecord, _ marks: PhotoMarks, _ sketch: Sketch, _ subfolder: String, _ copies: PhotoCopies,
+    nonisolated private static func copy(_ record: PhotoRecord, _ marks: PhotoMarks, _ words: PhotoDescription?, _ sketch: Sketch, _ subfolder: String, _ copies: PhotoCopies,
                                          _ result: PhotoCopies.Result) async -> PhotoCopies.Result {
         var result = result
         var drawn: (() throws -> Data)?
         if !sketch.isEmpty, let file = record.finished { drawn = { try SketchPicture.jpeg(of: file, with: sketch) } }
-        copies.copy(record, marks: marks, subfolder: subfolder, drawn: drawn, into: &result)
+        copies.copy(record, marks: marks, words: words, subfolder: subfolder, drawn: drawn, into: &result)
         return result
     }
 
@@ -74,10 +76,11 @@ final class PhotoCopier: ObservableObject {
 }
 
 private struct CopyOptions: View {
-    static let files = "copyFiles", marks = "copyMarks", shoots = "copyShoots", drawings = "copyDrawings"
+    static let files = "copyFiles", marks = "copyMarks", words = "copyWords", shoots = "copyShoots", drawings = "copyDrawings"
 
     @AppStorage(files, store: Storage.defaults) private var wanted = PhotoCopies.Files.all
     @AppStorage(marks, store: Storage.defaults) private var writesMarks = true
+    @AppStorage(words, store: Storage.defaults) private var addsWords = false
     @AppStorage(shoots, store: Storage.defaults) private var keepsShoots = false
     @AppStorage(drawings, store: Storage.defaults) private var addsDrawings = true
 
@@ -85,8 +88,10 @@ private struct CopyOptions: View {
         Form {
             Picker("Files:", selection: $wanted) { ForEach(PhotoCopies.Files.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.fixedSize()
             Toggle("Keep each shoot in a folder of its own", isOn: $keepsShoots)
-            Toggle("Write flags, stars and colors beside RAW files, for Adobe\u{2019}s and other programs", isOn: $writesMarks)
+            Toggle("Write flags, stars, colors and your captions beside RAW files, for Adobe\u{2019}s and other programs", isOn: $writesMarks)
                 .disabled(wanted == .finished)
+            Toggle("Also captions and keywords written by this Mac", isOn: $addsWords)
+                .disabled(wanted == .finished || !writesMarks).padding(.leading, 20)
             Toggle("Add a JPEG with the drawing on it, for photos you drew on", isOn: $addsDrawings)
         }
         .padding(16)

@@ -27,7 +27,7 @@ struct CullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            CullColumn(desk: desk, settings: settings)
+            CullColumn(desk: desk, settings: settings, flaws: model.onSet.flaws)
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)

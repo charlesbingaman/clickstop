@@ -1,3 +1,4 @@
+import AppKit
 import Cameras
 import Foundation
 import Shoots
@@ -101,5 +102,49 @@ import Testing
         let again = ActivityLog(file: file)
         #expect(again.entries.map(\.text) == ["Connected", "The camera is busy. Try again.", "a\tb"])
         #expect(again.entries.map(\.kind) == [.event, .problem, .photo])
+    }
+}
+
+@MainActor @Suite struct NameFieldTests {
+    @Test func everyChangeCanBeUndone() {
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 300, height: 100), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let field = PatternTextView()
+        window.contentView?.addSubview(field)
+        guard let undo = window.undoManager else { return #expect(Bool(false), "The window has no Undo") }
+        undo.groupsByEvent = false
+        var steps = [field.pattern]
+        func step(_ change: () -> Void) {
+            undo.beginUndoGrouping()
+            change()
+            undo.endUndoGrouping()
+            steps.append(field.pattern)
+        }
+        func type(_ text: String) { field.insertText(text, replacementRange: field.selectedRange()) }
+        step { type("{shoot}") }
+        step { type("one/two") }
+        step { field.add(.iso) }
+        step { type("x") }
+        step { field.add(.number) }
+        #expect(steps == ["", "{shoot}", "{shoot}onetwo", "{shoot}onetwo{iso}", "{shoot}onetwo{iso}x", "{shoot}onetwo{iso}x{number}"])
+        for before in steps.dropLast().reversed() {
+            undo.undo()
+            #expect(field.pattern == before)
+        }
+        for after in steps.dropFirst() {
+            undo.redo()
+            #expect(field.pattern == after)
+        }
+        #expect(!undo.canRedo)
+    }
+
+    @Test func theNumberStaysInTheTitleBar() {
+        let name = "2026.12.24_Portraits Lena_0001"
+        #expect(ShootingView.subtitle(set: "", next: name, room: 40) == "Next: " + name)
+        for room in 24...60 {
+            let title = ShootingView.subtitle(set: "Window light", next: name, room: room)
+            #expect(title.hasSuffix("_0001") && title.count <= room)
+        }
+        #expect(ShootingView.subtitle(set: "Window light", next: name, room: 60) == "Window light  Next: " + name)
     }
 }

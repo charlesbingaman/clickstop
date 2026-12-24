@@ -29,7 +29,8 @@ public struct PhotoFilter: Codable, Equatable, Sendable {
     /// Whether it needs what the camera wrote, which has to be read from the photos first.
     public var needsFacts: Bool { camera != nil || lens != nil || SearchText(text).needsFacts }
 
-    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?, remarks: [PhotoCheck.Remark] = []) -> Bool {
+    /// - Parameter text: what was typed, if it has been read already. That is worth it for many photos.
+    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?, remarks: [PhotoCheck.Remark] = [], words: SearchWords? = nil, text read: SearchText? = nil) -> Bool {
         if !flags.isEmpty, !flags.contains(marks.flag == .pick ? .pick : marks.flag == .reject ? .reject : .unflagged) { return false }
         if marks.stars < minimumStars { return false }
         if !colors.isEmpty, !(marks.color.map(colors.contains) ?? false) { return false }
@@ -44,11 +45,12 @@ public struct PhotoFilter: Codable, Equatable, Sendable {
         if let camera, photo.facts?.camera != camera { return false }
         if let lens, photo.facts?.lens != lens { return false }
         if onlyWithRemarks, remarks.isEmpty { return false }
-        return text.isEmpty || SearchText(text).matches(photo, marks: marks, in: shoot)
+        return text.isEmpty || (read ?? SearchText(text)).matches(photo, marks: marks, in: shoot, words: words)
     }
 }
 
-/// What was typed in the search field. Plain words are looked for in names, shoots, sets, cameras and lenses.
+/// What was typed in the search field. Plain words are looked for in names, shoots, sets, cameras, lenses and in what
+/// the Mac saw in the photo: "red dress, laughing, looking left".
 /// "iso>800", "f<4", "mm:35-85", "stars>=3", "is:pick", "color:red", "type:raw", "date:2026.12", "lens:50", "camera:r5", "name:0012"
 /// and "-word" narrow it down.
 public struct SearchText: Sendable {
@@ -61,6 +63,11 @@ public struct SearchText: Sendable {
         case color(PhotoMarks.Color)
         case type(String)
         case date(String)
+        /// "red dress"
+        case colored(Set<String>, Set<String>, typed: String)
+        case looking(Set<PhotoDescription.Gaze>)
+        case people(Int)
+        case closedEyes
     }
 
     private enum Detail: String, Sendable {
@@ -74,19 +81,61 @@ public struct SearchText: Sendable {
     private var terms: [(term: Term, isWanted: Bool)] = []
 
     public init(_ text: String) {
-        for piece in Self.pieces(text) {
+        var pieces = Self.pieces(text)[...]
+        while let piece = pieces.popFirst() {
+            if let (term, count) = Self.seen([piece] + pieces) {
+                terms.append((term, !piece.hasPrefix("-")))
+                pieces = pieces.dropFirst(count - 1)
+                continue
+            }
             let isWanted = !piece.hasPrefix("-") || piece.count == 1
             let word = isWanted ? piece : String(piece.dropFirst())
             // "iso>" is on its way to "iso>800". Until then it hides nothing.
             if Self.isUnfinished(word) { continue }
             terms.append((Self.term(word) ?? .word(word), isWanted))
         }
+        // "A cup with a handle" is about the cup and the handle.
+        let big = terms.filter { term, _ in if case .word(let word) = term { !SearchWords.small.contains(word.lowercased()) } else { true } }
+        if !big.isEmpty { terms = big }
+        meanings = terms.map { term, _ in if case .word(let word) = term { SearchWords.meanings(of: word) } else { [] } }
+    }
+
+    /// For the plain words, in the same order as the terms.
+    private var meanings: [Set<String>] = []
+
+    /// Whether it asks for something that only shows in the picture.
+    public var needsWords: Bool {
+        terms.contains { term, _ in
+            switch term {
+            case .word, .colored, .looking, .people, .closedEyes: true
+            default: false
+            }
+        }
+    }
+
+    /// Several words that mean one thing, and how many there are.
+    private static func seen(_ pieces: [String]) -> (Term, Int)? {
+        let words = pieces.prefix(4).map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ",.-")) }
+        if ["looking", "facing", "turned"].contains(words[0]), words.count > 1 {
+            // "looking to the left", "facing the camera"
+            let rest = words.dropFirst().enumerated().first { !["to", "the", "at", "straight", "into"].contains($0.element) }
+            let gazes: [String: Set<PhotoDescription.Gaze>] = ["left": [.left], "right": [.right], "up": [.up], "down": [.down], "camera": [.camera], "away": [.left, .right, .up, .down], "sideways": [.left, .right]]
+            if let rest, let gaze = gazes[rest.element] { return (.looking(gaze), rest.offset + 2) }
+        }
+        if words.count > 1, words.prefix(2).contains("closed") || words.prefix(2).contains("shut"), words.prefix(2).contains("eyes") { return (.closedEyes, 2) }
+        if words.count > 1, words[1] == "people" || words[1] == "persons" || words[1] == "faces",
+           let number = Int(words[0]) ?? ["two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8][words[0]] { return (.people(number), 2) }
+        // A comma after the color keeps the two apart: "red, dress".
+        if words.count > 1, SearchWords.colors.contains(words[0]), !pieces[0].hasSuffix(","), words[1].count > 2, words[1].allSatisfy(\.isLetter), !SearchWords.small.contains(words[1]) {
+            return (.colored(SearchWords.meanings(of: words[0]), SearchWords.meanings(of: words[1]), typed: words[1]), 2)
+        }
+        return nil
     }
 
     public var needsFacts: Bool {
         terms.contains { term, _ in
             switch term {
-            case .word, .date: return true
+            case .word, .date, .colored: return true
             case .detail(let detail, _): return detail == .camera || detail == .lens
             case .number(let quantity, _): return quantity != .stars
             default: return false
@@ -157,8 +206,26 @@ public struct SearchText: Sendable {
         }
     }
 
-    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?) -> Bool {
-        terms.allSatisfy { term, isWanted in Self.fits(term, photo, marks, shoot) == isWanted }
+    public func matches(_ photo: PhotoRecord, marks: PhotoMarks, in shoot: ShootFolder?, words: SearchWords? = nil) -> Bool {
+        terms.indices.allSatisfy { index in
+            let term = terms[index].term
+            return (Self.fits(term, photo, marks, shoot) || words.map { shows(term, meanings[index], isLast: index == terms.count - 1, $0) } ?? false) == terms[index].isWanted
+        }
+    }
+
+    /// Whether it can be seen in the photo.
+    private func shows(_ term: Term, _ meanings: Set<String>, isLast: Bool, _ words: SearchWords) -> Bool {
+        switch term {
+        case .word(let word):
+            // The last word may still be on its way: "laug".
+            return words.has(meanings) || isLast && word.count > 2 && words.has(start: word.lowercased())
+        case .colored(let color, let thing, let typed):
+            return words.has(color, on: thing) || isLast && words.has(color) && !words.has(thing) && words.has(start: typed)
+        case .looking(let gazes): return !words.gazes.isDisjoint(with: gazes)
+        case .people(let count): return words.faces == count
+        case .closedEyes: return words.hasClosedEyes
+        default: return false
+        }
     }
 
     private static func fits(_ term: Term, _ photo: PhotoRecord, _ marks: PhotoMarks, _ shoot: ShootFolder?) -> Bool {
@@ -175,7 +242,9 @@ public struct SearchText: Sendable {
             text(detail)?.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
         switch term {
-        case .word(let word): return [Detail.name, .shoot, .set, .camera, .lens].contains { has($0, word) }
+        case .word(let word):
+            let word = word.trimmingCharacters(in: CharacterSet(charactersIn: ","))
+            return [Detail.name, .shoot, .set, .camera, .lens].contains { has($0, word) }
         case .detail(let detail, let word): return has(detail, word)
         case .number(let quantity, let range):
             let value: Double?
@@ -193,6 +262,10 @@ public struct SearchText: Sendable {
         case .type(let type):
             if type == "raw" { return photo.hasRaw }
             return photo.files.contains { $0.pathExtension.lowercased() == (type == "jpeg" ? "jpg" : type) || $0.pathExtension.lowercased() == type }
+        case .colored(let color, _, let typed):
+            // A shoot or set can be called "Red dress".
+            return [Detail.name, .shoot, .set].contains { detail in color.contains { has(detail, $0) } && has(detail, typed) }
+        case .looking, .people, .closedEyes: return false
         case .date(let date):
             return Self.day(of: photo).hasPrefix(date) || shoot?.day?.hasPrefix(date) == true
         }

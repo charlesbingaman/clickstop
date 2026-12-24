@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import Combine
 import Library
 import LiveTools
@@ -34,6 +35,8 @@ final class PhotoDesk: ObservableObject {
     /// Whether the pointer draws on the photo.
     @Published private(set) var isDrawing = false
     @Published private(set) var said: Said?
+    /// Places on the photo on show that someone asked to see. They go with the photo.
+    @Published var outlined: [PhotoFacts.Area] = []
     @Published private(set) var checks: [URL: PhotoCheck] = [:]
     /// How far the work is.
     @Published private(set) var tally = (marked: 0, picked: 0)
@@ -76,7 +79,6 @@ final class PhotoDesk: ObservableObject {
     /// Which way the photographer is going, so that the right photos are got ready.
     private var direction = 1
     private var opening: Task<Void, Never>?
-    private var checking: [Task<Void, Never>] = []
     private var hush: Task<Void, Never>?
     private var counting: Task<Void, Never>?
 
@@ -195,6 +197,7 @@ final class PhotoDesk: ObservableObject {
         guard items.indices.contains(place) else { return }
         let item = items[place]
         if let old = currentPlace, old != place { direction = place > old ? 1 : -1 }
+        if current?.id != item.id, !outlined.isEmpty { outlined = [] }
         current = item
         picture = loader.best(item) ?? loader.thumbnail(item.id).flatMap(Picture.init)
         fullPicture = loader.ready(item, .full)
@@ -284,6 +287,7 @@ final class PhotoDesk: ObservableObject {
         markSet = nil
         isDrawing = false
         said = nil
+        outlined = []
         zoom.zoom(to: nil)
         loader.prepare([])
         loader.forget()
@@ -461,11 +465,28 @@ final class PhotoDesk: ObservableObject {
         return check.remarks(comparedTo: others.max())
     }
 
+    /// What the photographer has liked before, once there is enough to go by. Nil goes by focus and open eyes.
+    var taste: Taste? { didSet { if taste != oldValue { touched.send(nil) } } }
+
     /// The one of a group to look at first, if one stands out.
     func suggestedBest(of photo: URL) -> URL? {
         guard looksForProblems else { return nil }
+        let group = group(of: photo), known = group.compactMap { checks[$0.id] }
+        guard let taste else { return PhotoCheck.best(of: group.map { checks[$0.id] }).map { group[$0].id } }
+        guard known.count == group.count, known.count > 1 else { return nil }
+        // Nobody picks a blink while there is a photo without one.
+        func blinks(_ check: PhotoCheck) -> Bool { check.faces.contains(where: \.hasClosedEyes) }
+        let open = known.indices.filter { !blinks(known[$0]) }, traits = Traits.of(group, checks)
+        guard !open.isEmpty, open.count < known.count else { return taste.best(of: traits).map { group[$0].id } }
+        let scores = taste.scores(of: traits)
+        return open.max { scores[$0] < scores[$1] }.map { group[$0].id }
+    }
+
+    /// Why it is suggested: "sharper, eyes wide open".
+    func reasons(for photo: URL) -> [String] {
         let group = group(of: photo)
-        return PhotoCheck.best(of: group.map { checks[$0.id] }).map { group[$0].id }
+        guard let place = group.firstIndex(where: { $0.id == photo }) else { return [] }
+        return (taste ?? .usual).reasons(for: place, of: Traits.of(group, checks))
     }
 
     func know(_ known: [URL: PhotoCheck]) {
@@ -492,23 +513,27 @@ final class PhotoDesk: ObservableObject {
     }
 
     /// Looks at the photos nearest to the one on show first, a few at a time and only when nothing else is waiting.
+    /// A look that has begun cannot be stopped, so those at work go on with the photos that came in the meantime. New
+    /// ones for every photo of a fast series once took all threads, and Vision then waited forever.
     private func check() {
-        checking.forEach { $0.cancel() }
-        checking = []
-        guard looksForProblems || looksForFaces else { return }
-        for worker in 0..<2 {
-            checking.append(Task(priority: .background) {
-                while !Task.isCancelled, let item = nextToCheck(worker) {
+        for worker in 0..<2 where (looksForProblems || looksForFaces) && !workers.contains(worker) {
+            workers.insert(worker)
+            Task(priority: .background) {
+                while looksForProblems || looksForFaces, let item = nextToCheck(worker) {
                     let check = await PhotoChecker.check(item, loader.ready(item, .full))
-                    guard !Task.isCancelled else { return }
+                    // It may be gone by now, or its RAW has come, which is looked at instead.
+                    guard let place = places[item.id], items[place].record.shown == item.record.shown else { continue }
                     checks[item.id] = check ?? PhotoCheck(sharpness: nil, sharpest: nil)
                     touched.send(group(of: item.id).map(\.id))
                     if let check { onCheck(item, check) }
                 }
-            })
+                beingChecked[worker] = nil
+                workers.remove(worker)
+            }
         }
     }
 
+    private var workers: Set<Int> = []
     private var beingChecked: [Int: URL] = [:]
 
     private func nextToCheck(_ worker: Int) -> CullItem? {

@@ -1,4 +1,5 @@
 import AppKit
+import Ingest
 import Shoots
 import SwiftUI
 
@@ -9,6 +10,9 @@ struct NewShootView: View {
     @ObservedObject var lightroom: LightroomLink
 
     @ViewState private var draft: Shoot
+    /// When the sheet opened, for a folder that is named after the time.
+    @ViewState private var began = CameraClock.now
+    @ViewState private var showsNaming = false
     @FocusState private var isNaming: Bool
 
     init(model: ShootingModel) {
@@ -34,7 +38,7 @@ struct NewShootView: View {
                     .help(shoots.current == nil ? "Photos go to a folder for today, named by the date and the camera's number." : "")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Start Shooting") { model.startShoot(draft) }.buttonStyle(.borderedProminent)
+                Button("Start Shooting") { model.startShoot(named) }.buttonStyle(.borderedProminent)
             }
         }
         .onAppear { isNaming = true }
@@ -83,6 +87,13 @@ struct NewShootView: View {
         .formStyle(.grouped)
     }
 
+    /// The new shoot, with its folder named the way it is set.
+    private var named: Shoot {
+        var shoot = draft
+        shoot.nameFolder(by: shoots.naming, began: began, camera: model.cameraName)
+        return shoot
+    }
+
     private func chooseRoot() {
         if let folder = ImportModel.pickFolder(from: draft.root, message: "Choose where shoots are kept.") { draft.root = folder }
     }
@@ -90,16 +101,21 @@ struct NewShootView: View {
     // MARK: Result
 
     private var result: some View {
-        let name = draft.exampleName
+        let shoot = named, name = model.nextName(in: shoot)
         return VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Photos will be named").foregroundStyle(.secondary)
+                Text("Your next photo will be").foregroundStyle(.secondary)
                 Text(name + ".CR3").font(Theme.display(26)).fixedSize(horizontal: false, vertical: true)
-                Text("The number is the camera’s own.").foregroundStyle(.secondary)
+                if shoots.naming.file.contains(.number) { Text("The number is the camera’s own.").foregroundStyle(.secondary) }
+                Button("Change Names…") { showsNaming = true }
+                    .popover(isPresented: $showsNaming, arrowEdge: .leading) {
+                        Form { Section("Names") { NameFormatRows(shoots: shoots) } }.formStyle(.grouped).frame(width: 560, height: 530)
+                    }
+                    .padding(.top, 6)
             }
             VStack(alignment: .leading, spacing: 0) {
                 folder(draft.root.lastPathComponent, level: 0)
-                folder(draft.folderTitle, level: 1, isNew: true)
+                folder(shoot.folderTitle, level: 1, isNew: true)
                 let level = draft.setTitle.isEmpty ? 1 : 2
                 if level == 2 { folder(draft.setTitle, level: 2, isNew: true) }
                 if draft.separatesRaw {
@@ -116,7 +132,7 @@ struct NewShootView: View {
                 Divider()
                 VStack(alignment: .leading, spacing: 6) {
                     Text("In Lightroom Classic").foregroundStyle(.secondary)
-                    Text("\(draft.folderTitle) / \(draft.setTitle.isEmpty ? "All photos" : draft.setTitle)")
+                    Text("\(shoot.folderTitle) / \(draft.setTitle.isEmpty ? "All photos" : draft.setTitle)")
                         .fontWeight(.semibold)
                         .fixedSize(horizontal: false, vertical: true)
                     LightroomStatus(lightroom: lightroom).foregroundStyle(.secondary)

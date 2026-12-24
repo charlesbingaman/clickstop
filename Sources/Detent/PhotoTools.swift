@@ -52,6 +52,9 @@ struct TonesCard: View {
         }
         .buttonStyle(.bordered)
         .help(help)
+        .accessibilityLabel(name)
+        .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: " percent")) \(name == "Shadows" ? "blocked" : "blown")" },
+                             isOn.wrappedValue ? "shown on the photo" : "not shown on the photo"].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
     }
 }
@@ -174,6 +177,8 @@ private struct ColorLine: View {
             column("HSB", reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] }, 74)
             column("Lab", reading?.lab, 74)
         }
+        .opacity(reading == nil ? 0 : 1)
+        .overlay(alignment: .leading) { if reading == nil { Text("Point at the photo to read a color").font(Theme.text(12)).foregroundStyle(Theme.soft) } }
         .frame(maxWidth: .infinity, alignment: .leading)
         .help("The color under the pointer, averaged over 5 by 5 pixels of the photo")
         .accessibilityElement(children: .combine)

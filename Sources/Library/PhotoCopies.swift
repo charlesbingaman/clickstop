@@ -33,7 +33,7 @@ public struct PhotoCopies: Sendable {
 
     public var folder: URL
     public var files: Files
-    /// Writes flags, stars and colors into a small file beside each RAW, where Adobe's programs and others look for them.
+    /// Writes flags, stars, colors, captions and keywords into a small file beside each RAW, where Adobe's programs and others look for them.
     public var writesMarks: Bool
 
     public init(folder: URL, files: Files = .all, writesMarks: Bool = true) {
@@ -41,9 +41,10 @@ public struct PhotoCopies: Sendable {
     }
 
     /// - Parameters:
+    ///   - words: the caption and keywords, if they should go along.
     ///   - subfolder: where inside the folder the photo goes. Empty for the folder itself.
     ///   - drawn: makes a JPEG of the photo with the drawing on it, which goes beside the copy.
-    public func copy(_ photo: PhotoRecord, marks: PhotoMarks, subfolder: String = "", drawn: (() throws -> Data)? = nil, into result: inout Result) {
+    public func copy(_ photo: PhotoRecord, marks: PhotoMarks, words: PhotoDescription? = nil, subfolder: String = "", drawn: (() throws -> Data)? = nil, into result: inout Result) {
         let wanted = photo.files.filter { file in
             switch files {
             case .all: return true
@@ -67,7 +68,7 @@ public struct PhotoCopies: Sendable {
                 }
                 for ((file, place), state) in zip(zip(wanted, places), states) where state == .free {
                     try Self.copy(file, to: place)
-                    if PhotoKinds.isRaw(file) { try addNotes(of: file, marks, beside: place) }
+                    if PhotoKinds.isRaw(file) { try addNotes(of: file, marks, words, beside: place) }
                     if result.newest.count < 20 { result.newest.append(place) }
                 }
                 let drawing = try drawn.flatMap { try Self.add($0(), named: "\(name) drawing", in: target) }
@@ -127,20 +128,21 @@ public struct PhotoCopies: Sendable {
     }
 
     /// Notes that are there already say more than the marks alone, so they come along as they are.
-    private func addNotes(of file: URL, _ marks: PhotoMarks, beside copy: URL) throws {
+    private func addNotes(of file: URL, _ marks: PhotoMarks, _ words: PhotoDescription?, beside copy: URL) throws {
         let notes = copy.deletingPathExtension().appendingPathExtension("xmp")
         guard !FileManager.default.fileExists(atPath: notes.path) else { return }
         let own = file.deletingPathExtension().appendingPathExtension("xmp")
         if FileManager.default.fileExists(atPath: own.path) { return try Self.copy(own, to: notes) }
-        guard writesMarks, !marks.isEmpty else { return }
-        try Data(marks.xmp.utf8).write(to: notes, options: .withoutOverwriting)
+        guard writesMarks, !marks.isEmpty || words?.isEmpty == false else { return }
+        try Data(marks.xmp(with: words).utf8).write(to: notes, options: .withoutOverwriting)
     }
 }
 
 extension PhotoMarks {
     /// As Lightroom Classic writes them since version 13.2. Older programs know the stars and the color.
-    var xmp: String {
-        var values: [String] = []
+    func xmp(with words: PhotoDescription? = nil) -> String {
+        let words = words.map { PhotoNotes(caption: $0.caption, keywords: $0.keywords.joined(separator: ",")).words } ?? ""
+        var values = words.isEmpty ? [] : ["xmlns:dc=\"http://purl.org/dc/elements/1.1/\""]
         if stars > 0 { values.append("xmp:Rating=\"\(stars)\"") } else if flag == .reject { values.append("xmp:Rating=\"-1\"") }
         if let color { values.append("xmp:Label=\"\(color.rawValue.capitalized)\"") }
         switch flag {
@@ -155,7 +157,7 @@ extension PhotoMarks {
           <rdf:Description rdf:about=""
             xmlns:xmp="http://ns.adobe.com/xap/1.0/"
             xmlns:xmpDM="http://ns.adobe.com/xmp/1.0/DynamicMedia/"
-            \(values.joined(separator: "\n    "))/>
+            \(values.joined(separator: "\n    "))\(words.isEmpty ? "/>" : ">\n\(words)  </rdf:Description>")
          </rdf:RDF>
         </x:xmpmeta>
         <?xpacket end="w"?>

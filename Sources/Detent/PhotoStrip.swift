@@ -28,7 +28,7 @@ struct PhotoStrip: View {
                 if desk.items.isEmpty {
                     VStack(spacing: 4) {
                         Text(emptyTitle).font(.headline)
-                        Text("Press the shutter, or Space.").foregroundStyle(.secondary)
+                        Text(model.isConnected ? "Press the shutter, or Space." : "Photos appear here once a camera is connected.").foregroundStyle(.secondary)
                     }
                     .font(Theme.text(13))
                     .multilineTextAlignment(.center)
@@ -165,7 +165,7 @@ struct StripThumb: View {
         }
         .anchorPreference(key: CurrentPhotoFrame.self, value: .bounds) { [isCurrent = look.isCurrent] in isCurrent ? $0 : nil }
         .accessibilityElement()
-        .accessibilityLabel(([item.name, look.marks.spoken] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel(([item.name, look.marks.spoken, look.isBest ? "Suggested best" : ""] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(look.isCurrent ? [.isButton, .isSelected] : .isButton)
         .onAppear(perform: update)
         .onReceive(desk.touched.merge(with: desk.marks.changed.map(Optional.some)).filter { [id = item.id] in $0?.contains(id) ?? true }) { _ in update() }

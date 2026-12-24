@@ -53,6 +53,19 @@ struct ShootingView: View {
         space = model.space
     }
 
+    /// How many characters fit beside the toolbar, below the name of the shoot.
+    @ViewState private var titleRoom = 24
+
+    /// The set and the next photo. The end of the name is what changes from photo to photo, so a narrow window cuts its start.
+    static func subtitle(set: String, next: String, room: Int) -> String {
+        func cut(_ text: String, to length: Int) -> String { text.count > length ? String(text.prefix(length - 1)) + "…" : text }
+        let label = "Next: ", shortest = min(next.count, 10)
+        let forSet = room - label.count - shortest - 2
+        let set = forSet < 4 ? "" : cut(set, to: forSet)
+        let left = max(room - label.count - (set.isEmpty ? 0 : set.count + 2), shortest)
+        return (set.isEmpty ? "" : set + "  ") + label + (next.count > left ? "…" + next.suffix(left - 1) : next)
+    }
+
     private var layout: PanelLayout { settings.choices.layout }
 
     /// In manual exposure the camera ignores compensation, so it makes room for the other dials.
@@ -75,11 +88,13 @@ struct ShootingView: View {
                 panels
                     .padding(Theme.gap)
                     .navigationTitle(shoots.current?.title ?? "No Shoot")
-                    .navigationSubtitle(shoots.current?.setTitle ?? "")
+                    .navigationSubtitle(Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: titleRoom))
                     .toolbar(id: "shooting") { toolbar }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // In steps, so that it does not draw everything anew for each point.
+        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
         .background(WindowFinder {
@@ -94,6 +109,7 @@ struct ShootingView: View {
         }
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
+        .sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: desk.loader, folder: model.previewFolder(of: $0.id)) }
         .task {
             while input.window?.isVisible != true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
             try? await Task.sleep(for: .milliseconds(300))
@@ -158,6 +174,12 @@ struct ShootingView: View {
                 .help("Bracketing, focus stacking, interval, timer and Bulb (Q)")
                 .popover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
         }
+        helpItems
+    }
+
+    /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
+    @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
+        ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
         ToolbarItem(id: "assistants", placement: .primaryAction) {
             Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
                 .help("Exposure, focus and framing assistants (T)")
@@ -165,7 +187,6 @@ struct ShootingView: View {
         }
     }
 
-    /// Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
         ToolbarItem(id: "shoot", placement: .navigation) {
             Button("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
@@ -236,9 +257,12 @@ struct ShootingView: View {
     }
 
     private var viewer: some View {
-        Viewer(model: model, settings: settings)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(PlaceFinder(place: viewerPlace))
+        VStack(spacing: 0) {
+            Viewer(model: model, settings: settings)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(PlaceFinder(place: viewerPlace))
+            OnSetLine(onSet: model.onSet, voice: model.voice)
+        }
     }
 
     private var photos: some View {
@@ -362,10 +386,11 @@ struct ShootingView: View {
     private var tools: [ShootingTool] { [model.zoomTool] + settings.exposureTools + settings.framingTools + [model.depthTool].compactMap { $0 } }
 
     private func press(_ event: NSEvent) -> Bool {
-        guard !shoots.isChoosing, !model.isChoosingSet, typing == nil else { return false }
+        guard !shoots.isChoosing, !model.isChoosingSet, model.previewed == nil, typing == nil else { return false }
         if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
         // Counted from the key's place, because some keyboards need Shift for a digit.
         let number = Self.numberKeys.firstIndex(of: event.keyCode)
+        if model.onSet.press(event) { return true }
         if desk.current != nil {
             if markKeys.pressZone(event, desk, settings.choices) { return true }
             // The same keys as in the library. They must not change the camera while a photo is being judged.
@@ -416,7 +441,10 @@ struct ShootingView: View {
             if series.isRunning { series.stop(); return true }
             if openTile != nil { openTile = nil; return true }
             if model.neutral.isPicking { model.neutral.isPicking = false; return true }
-            if series.isOpen || model.showsCameraSettings || client.isOpen { series.isOpen = false; model.showsCameraSettings = false; client.isOpen = false; return true }
+            if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen {
+                (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen) = (false, false, false, false)
+                return true
+            }
             if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
             guard showsTools || desk.current != nil else { return false }
             if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
@@ -527,6 +555,7 @@ private struct CameraDetails: View {
                             .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
                     }
                 }
+                if !importer.leftOnCard.isEmpty { LabeledContent("RAW files only on the card", value: importer.leftOnCard.count.formatted()) }
                 SecondCopyStatus(copies: copies, importer: importer)
             }
             if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }

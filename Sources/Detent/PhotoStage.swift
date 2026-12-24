@@ -27,7 +27,7 @@ struct PhotoStage: View {
             if desk.isComparing {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
             } else if let item = desk.current {
-                StagePhoto(desk: desk, meter: desk.meter, marks: marks, choices: settings.choices, item: item,
+                StagePhoto(desk: desk, meter: desk.meter, marks: marks, choices: settings.choices, item: item, outlined: desk.outlined,
                            sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
                            pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
                     .accessibilityLabel(spoken(item))
@@ -109,13 +109,14 @@ private struct StagePhoto: View {
     let marks: MarkBook
     let choices: ScreenChoices
     let item: CullItem
+    let outlined: [PhotoFacts.Area]
     let sketch: Sketch
     let pen: Pen?
     let draw: (Sketch.Line) -> Bool
 
     var body: some View {
         PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
-                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
+                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
                     paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: choices.photoGuides,
                     pointed: choices.cull.showsTones ? desk.pointed : nil,
                     sketch: sketch, pen: pen, onDraw: draw, onSwipe: { desk.next($0) })
@@ -163,7 +164,8 @@ private struct PhotoCaption: View {
 
     var body: some View {
         let hint = hint
-        if info != .none || hint != nil {
+        // A place that is looked at up close may lie right below it.
+        if info != .none || hint != nil, desk.outlined.isEmpty || zoom.level == nil {
             // In a small window the exposure goes below the name. The name and the remark matter most.
             ViewThatFits(in: .horizontal) {
                 line(hint, hasExposure: info == .exposure)
@@ -181,7 +183,8 @@ private struct PhotoCaption: View {
     private var hint: (symbol: String, words: String)? {
         let remarks = desk.remarks(on: item.id), words = remarks.map(\.rawValue)
         if desk.suggestedBest(of: item.id) == item.id {
-            return ("sparkles", (["Suggested best of \(desk.group(of: item.id).count)"] + words).joined(separator: ", "))
+            let why = desk.reasons(for: item.id)
+            return ("sparkles", (["Suggested best of \(desk.group(of: item.id).count)" + (why.isEmpty ? "" : ": \(why.joined(separator: ", "))")] + words).joined(separator: ", "))
         }
         return remarks.first.map { ($0.symbol, words.joined(separator: ", ")) }
     }
@@ -365,6 +368,8 @@ struct CullColumn: View {
     @ObservedObject var settings: ScreenSettings
     /// Finding faces takes too long for photos on a cable, and beside the live view F is false color.
     var hasCloseUps = true
+    /// Nil for photos that are still on a card.
+    var flaws: FlawFinder?
 
     static let width: CGFloat = 320
 
@@ -384,7 +389,7 @@ struct CullColumn: View {
                     if showsCloseUps || cull.showsDetails {
                         ScrollView {
                             VStack(spacing: 16) {
-                                if showsCloseUps { CloseUps(desk: desk) }
+                                if showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
                                 if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape) }
                             }
                             .padding(.bottom, Self.fade)
@@ -409,6 +414,8 @@ struct CullColumn: View {
 /// Every face of the photo, or else what the camera focused on, large enough to judge without zooming.
 private struct CloseUps: View {
     @ObservedObject var desk: PhotoDesk
+    /// Nil for photos that are still on a card.
+    let flaws: FlawFinder?
 
     var body: some View {
         Group {
@@ -422,7 +429,9 @@ private struct CloseUps: View {
                     } else {
                         ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 320) }
                     }
+                    if !faces.isEmpty, desk.group(of: item.id).count > 1 { GroupFacesButton(desk: desk, photo: item.id) }
                     if faces.count < 2 { focusPoint(item, check) }
+                    if let flaws { FlawList(desk: desk, flaws: flaws, item: item) }
                 }
                 .frame(width: 320, alignment: .leading)
             }
@@ -472,11 +481,58 @@ private struct CloseUps: View {
     }
 }
 
-/// A square part of a photo that is in memory already. Nothing is copied.
-private struct PictureCrop: NSViewRepresentable {
+/// Dust, hairs and a crooked label, each close up. Only looked for when asked, because it takes a moment for each photo.
+private struct FlawList: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var flaws: FlawFinder
+    let item: CullItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if flaws.busy.contains(item.id) {
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking for dust and hair") }.foregroundStyle(Theme.soft)
+            } else if let found = flaws.found[item.id] {
+                Text(found.isEmpty ? flaws.nothing(in: item.id) : found.count == 1 ? "1 place to check" : "\(found.count) places to check").font(Theme.text(13, .semibold))
+                LazyVGrid(columns: [GridItem(.fixed(154), spacing: 12), GridItem(.fixed(154))], alignment: .leading, spacing: 12) {
+                    ForEach(found) { flaw in place(flaw) }
+                }
+            } else {
+                Button("Look for Dust and Hair", systemImage: "sparkle.magnifyingglass") { Task { await flaws.look(at: item, desk.loader) } }
+            }
+        }
+        .font(Theme.text(12))
+    }
+
+    @ViewBuilder private func place(_ flaw: Flaw) -> some View {
+        if let area = flaw.area, let picture = desk.fullPicture ?? desk.picture {
+            // Enough around it to see where on the product it is.
+            let width = min(max(area.width * 1.6, 0.06), 1), height = min(width * picture.size.width / picture.size.height, 1)
+            let shown = CGRect(x: min(max(area.centerX - width / 2, 0), 1 - width), y: min(max(area.centerY - height / 2, 0), 1 - height), width: width, height: height)
+            let turn = desk.marks.turn(of: item.id)
+            Button {
+                desk.zoom.zoom(to: 1, at: turn.shown(CGPoint(x: area.centerX, y: area.centerY)))
+                desk.outlined = [area]
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    PictureCrop(picture: picture, area: shown, turn: turn).frame(width: 154, height: 154).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Text(flaw.words).foregroundStyle(Theme.soft).lineLimit(2, reservesSpace: true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Look at this place at 100%")
+            .contextMenu { Button("Ignore This Spot") { flaws.dismiss(flaw, on: item.id) } }
+        } else {
+            Label(flaw.words, systemImage: flaw.symbol).foregroundStyle(Theme.soft)
+        }
+    }
+}
+
+/// Part of a photo that is in memory already. Nothing is copied.
+struct PictureCrop: NSViewRepresentable {
     let picture: Picture
     let area: CGRect
-    let turn: LiveTurn
+    var turn = LiveTurn.none
 
     /// A layer counts the part it shows from the bottom, unless its view counts from the top.
     final class FromTheTop: NSView {

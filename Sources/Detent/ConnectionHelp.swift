@@ -101,7 +101,7 @@ struct ConnectionHelp: View {
         switch watch.search {
         case .unseen: "Connect a Camera"
         case .opening(let camera): "Opening \(camera)"
-        case .blocked(let camera, _): "\(camera) Does Not Answer"
+        case .blocked(let camera, _): "\(camera) Isn\u{2019}t Responding"
         }
     }
 

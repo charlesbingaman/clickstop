@@ -63,6 +63,14 @@ same name. If another photo in the shoot has that number, the new one gets "-2";
 file is never replaced. Without a shoot, photos go to `~/Pictures/Detent/2026.12.24/` as
 `2026.12.24_0156.CR3`. Imported photos and movies are named the same way.
 
+Other names can be put together in Settings > Files or in New Shoot, from parts that are clicked, dragged
+or typed: shoot, set, date and time, camera, the camera's number or file name, ISO, shutter speed, aperture
+and a counter. Folders always start with the date. While you shoot, the title bar says what the next photo
+will be called.
+
+If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
+counts them and brings them in later under the same names.
+
 If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
 
 ## Import from the card
@@ -112,7 +120,18 @@ rejecting only marks.
 
 Detent can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
 on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
-so take it as a hint.
+so take it as a hint. The suggested photo comes with its reasons, and once you have judged 25 groups the
+suggestions follow what you pick, if that does better than the usual rules. Settings > Suggestions shows how
+often they are right.
+
+The Mac also describes each photo, so that a search finds what is in it: `red dress, laughing, looking left`.
+Captions and keywords can be corrected in the info column (I) and sent to Lightroom Classic, where a caption
+that is already there stays. Copies made with "Copy Photos to Folder" carry the captions you wrote beside each RAW,
+and those of the Mac if you ask for them. Captions need macOS 27 with Apple Intelligence; older versions get keywords only.
+
+"Make Client Preview" (Option-Cmd-P) puts another background behind a copy of a photo: its own, cleaned up or
+blurred, a color, or a picture. It is meant for agreeing on a direction, and is saved under "Client Previews"
+in the shoot.
 
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
 the live view. H shows the histogram for brightness and each color, and the color under the pointer in RGB, HSB
@@ -179,6 +198,21 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **A loose cable** loses nothing. Detent reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 
+## On set
+
+The eye button watches while you work. What it finds stands in one line under the picture, never on it.
+Everything runs on this Mac, and nothing is marked, moved or changed for you.
+
+- **Watch the set** compares each new photo with the approved one: a bumped camera, a light that did not fire,
+  a color shift, something that moved. Your newest pick is the reference, or any photo you choose. The backslash
+  key goes back and forth between the two.
+- **Dust and hair**: a tour from place to place at 100%, with specks, hairs, lint, a crooked label and a smudged
+  lens. Once you pick a clean photo, only what is new since then is shown, which also works on speckled enamel or
+  stone. It does not find fingerprints, or a hair that lies dead straight.
+- **Group shots**: follows everyone through the photos and says who has no good one yet.
+- **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
+  you can say. It needs macOS 26, English commands, and your permission to use the microphone.
+
 ## Showing photos to a client
 
 Shift-Cmd-D opens a window without controls that fills a second display. "Share on This Network" in the Client
@@ -208,6 +242,9 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 | Option-1 to 9 | Bring back a setup |
 | Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
 | Shift-Cmd-D, Option-Cmd-I | Client display, inspector |
+| Shift-Cmd-O, Shift-Cmd-V | What is watched on set, voice control |
+| Option-Cmd-L, then Left, Right, Delete | Look for dust and hair, go from place to place, take one off the list |
+| Backslash | The new photo and the reference, back and forth |
 | Esc | Close what is open, or go back to live view |
 
 While a photo is on screen, in the library or beside the live view:
@@ -238,6 +275,7 @@ panels to resize them, and double-click a bar to reset it.
 - `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
+- `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
 - `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.

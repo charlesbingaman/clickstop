@@ -40,6 +40,7 @@ function catalog:addPhoto(path, other, position)
   assert(not world.photos[path], 'already there')
   world.photos[path] = { path = path, other = other and other.path, position = position, marks = {},
     setRawMetadata = function(self, key, value) assert(world.inWrite); self.marks[key] = value end,
+    getFormattedMetadata = function(self, key) return self.marks[key] or '' end,
     applyDevelopPreset = function(self, preset) assert(world.inWrite); self.presets = (self.presets or '') .. preset.name end,
     keywords = {}, addKeyword = function(self, word) assert(world.inWrite); self.keywords[#self.keywords + 1] = word.name end }
   return world.photos[path]
@@ -184,6 +185,15 @@ try:
     assert dict(world.photos[jpeg].marks) == {
         "creator": "C", "copyright": "© C = 2026", "copyrightState": "copyrighted", "caption": "Pears"}
     assert list(world.photos[jpeg].keywords.values()) == ["fruit", "still life"]
+
+    # What the Mac saw fills in an empty caption, never replaces one, and never adds a photo.
+    (inbox / "012.job").write_text(f"photo={jpeg}\nwords=yes\ncaption=Three pears\nkeywords=pear,table\n")
+    (inbox / "013.job").write_text(f"photo={raw}\nwords=yes\ncaption=Three pears\n")
+    (inbox / "014.job").write_text(f"photo={absent}\nwords=yes\nkeywords=pear\n")
+    plugin.work(always)
+    assert jobs() == ["004.job"] and world.photos[str(absent)] is None
+    assert world.photos[jpeg].marks.caption == "Pears" and world.photos[raw].marks.caption == "Three pears"
+    assert list(world.photos[jpeg].keywords.values()) == ["fruit", "still life", "pear", "table"]
 
     # A preset is applied once, when the photo is added, and a preset that is gone does not stop the photo.
     def styled(order, name, preset):

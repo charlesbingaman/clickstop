@@ -197,6 +197,14 @@ import Testing
         #expect(disc(edge: 1, radius: 12).sharpness() == nil && remarks(disc(edge: 40, radius: 12)).isEmpty)
     }
 
+    @Test func smilingEyesCountAsOpen() {
+        func isShut(_ eyes: Double, _ smile: Double?) -> Bool { PhotoCheck.Face(area: .init(x: 0.4, y: 0.4, width: 0.2, height: 0.2), eyes: eyes, sharpness: 20, smile: smile).hasClosedEyes }
+        #expect(isShut(0.14, nil) && isShut(0.14, 0.84) && isShut(0.14, 0.9) && !isShut(0.15, 0.84))
+        // The limit slides with the smile, so that a slightly wider one does not turn it around.
+        #expect(!isShut(0.14, 0.99) && isShut(0.12, 0.99))
+        #expect(!isShut(0.12, 1.13) && isShut(0.1, 1.05) && isShut(0.1, 1.3))
+    }
+
     @Test func remarksOnlyOnClearCases() {
         let area = PhotoFacts.Area(x: 0.4, y: 0.4, width: 0.2, height: 0.2)
         func face(_ eyes: Double?, _ sharpness: Double = 20) -> PhotoCheck.Face { .init(area: area, eyes: eyes, sharpness: sharpness) }

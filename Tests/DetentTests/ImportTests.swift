@@ -95,6 +95,28 @@ import Testing
         #expect(files().count == 5)
     }
 
+    @Test func namesPutTogether() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let before = Storage.defaults.data(forKey: "shoots")
+        let shoots = ShootBook()
+        shoots.naming.file = NamePattern("{time} {counter}")
+        shoots.naming.folder = NamePattern("{hours} {shoot} {camera}")
+        // Nothing waits before this, so no other test starts with these names.
+        Storage.defaults.set(before, forKey: "shoots")
+        let importer = ImportModel(shoots: shoots, lightroom: LightroomLink())
+        importer.options = Shoot(name: "", root: root)
+        importer.secondRoot = nil
+        let session = CameraSession(transport: await camera(Self.photos(2, from: 8, kinds: ["CR3", "JPG"])))
+        try await session.open()
+        importer.connect(session, camera: "Canon EOS R5", isDemo: true)
+        try await until { importer.phase == .ready }
+        importer.start()
+        try await until { importer.phase == .ready }
+        let folder = "2026.12.23 08 Morning EOS R5/"
+        #expect(files() == ["08.00.00 0001.CR3", "08.00.00 0001.JPG", "08.01.00 0002.CR3", "08.01.00 0002.JPG"].map { folder + $0 })
+        Storage.defaults.set(before, forKey: "shoots")
+    }
+
     /// Someone who deletes the copies must not read that the photos are on the Mac.
     @Test func copiesThatAreGoneCanBeMadeAgain() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
@@ -125,6 +147,30 @@ import Testing
         importer.start()
         try await until { importer.phase == .ready }
         #expect(files() == all)
+    }
+
+    /// The JPEGs were copied while shooting, and the RAWs stayed on the card.
+    @Test func aRawJoinsTheShootOfItsJPEG() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8, kinds: ["CR3", "JPG"])))
+        let look = root.appendingPathComponent("2026.12.23 Pears/Look 1", isDirectory: true)
+        try FileManager.default.createDirectory(at: look, withIntermediateDirectories: true)
+        for (index, shot) in importer.shoots[0].shots.prefix(2).enumerated() {
+            let copy = look.appendingPathComponent("2026.12.23_Pears_000\(index + 1).JPG")
+            try Data([1]).write(to: copy)
+            for file in shot.files {
+                if file.name.hasSuffix("JPG") { importer.remember(file.object, copy: copy) } else { importer.staysOnCard(file.object) }
+            }
+        }
+        #expect(importer.rawsOnCard(of: importer.shoots[0]) == 2 && importer.leftOnCard.count == 2)
+        #expect(importer.unlistedRaws == 0, "They are in the list already")
+        #expect(importer.destinations.map(\.title) == ["2026.12.23 Pears", "2026.12.23 Morning"] && importer.destinations.map(\.count) == [2, 1])
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(files() == ["2026.12.23 Morning/2026.12.23_Morning_0003.CR3", "2026.12.23 Morning/2026.12.23_Morning_0003.JPG"]
+            + ["0001.CR3", "0001.JPG", "0002.CR3", "0002.JPG"].map { "2026.12.23 Pears/Look 1/2026.12.23_Pears_" + $0 })
+        #expect(importer.summary?.folders.map(\.lastPathComponent).sorted() == ["2026.12.23 Morning", "2026.12.23 Pears"])
+        #expect(importer.leftOnCard.isEmpty)
     }
 
     @Test func goesOnAfterAStop() async throws {
