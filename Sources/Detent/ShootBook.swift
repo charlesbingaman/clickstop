@@ -11,6 +11,7 @@ final class ShootBook: ObservableObject {
 
     private static let key = "shoots"
     private static let defaultRoot: URL = {
+        if let folder = Tryout.photos { return folder }
         let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
         // The app's first name. Photos that are already there stay together with new ones.
         let older = pictures.appendingPathComponent("OpenTether", isDirectory: true)
@@ -28,7 +29,7 @@ final class ShootBook: ObservableObject {
     private var saved: Saved
 
     init() {
-        saved = UserDefaults.standard.data(forKey: Self.key)
+        saved = Tryout.defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
         recent = saved.shoots
         // After a restart in the middle of a shoot, carry on. On another day, ask first.
@@ -102,6 +103,6 @@ final class ShootBook: ObservableObject {
 
     private func save() {
         saved = Saved(shoots: recent, lastUsed: Date())
-        if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Self.key) }
+        if let data = try? JSONEncoder().encode(saved) { Tryout.defaults.set(data, forKey: Self.key) }
     }
 }

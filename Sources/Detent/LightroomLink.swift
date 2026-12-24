@@ -19,7 +19,8 @@ final class LightroomLink: ObservableObject {
     @Published private(set) var failed = 0
     @Published private(set) var problem: String?
 
-    private let inbox = LightroomInbox(folder: support.appendingPathComponent("Detent/Lightroom", isDirectory: true))
+    private let inbox = LightroomInbox(folder: Tryout.isOn ? Tryout.folder.appendingPathComponent("Lightroom", isDirectory: true)
+        : support.appendingPathComponent("Detent/Lightroom", isDirectory: true))
     private var watch: Task<Void, Never>?
     private var marksToSend: [URL: PhotoMarks] = [:]
     private var marking: Task<Void, Never>?
@@ -27,7 +28,8 @@ final class LightroomLink: ObservableObject {
     init() { refresh() }
 
     func start() {
-        guard watch == nil else { return }
+        // Made-up photos have no place in a real catalog, and the plug-in belongs to the app that is really used.
+        guard watch == nil, !Tryout.isOn else { return }
         moveFromFirstName()
         // A newer app brings a newer plug-in, but only where the user has set it up before.
         if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
@@ -118,7 +120,9 @@ final class LightroomLink: ObservableObject {
 
     private func refresh() {
         let now: State
-        if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
+        if Tryout.isOn {
+            now = .ready
+        } else if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
             now = .notInstalled
         } else if !FileManager.default.fileExists(atPath: Self.plugin.path) {
             now = .needsSetup

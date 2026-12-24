@@ -107,7 +107,7 @@ final class ImportModel: ObservableObject {
         self.lightroom = lightroom
         offered = shoots.draft(sendsToLightroom: lightroom.isInstalled)
         options = offered
-        let saved = UserDefaults.standard.object(forKey: Self.pauseKey) as? Int
+        let saved = Tryout.defaults.object(forKey: Self.pauseKey) as? Int
         pauseIndex = saved.flatMap { Self.pauses.indices.contains($0) ? $0 : nil } ?? 3
     }
 
@@ -206,7 +206,7 @@ final class ImportModel: ObservableObject {
         let index = min(max(index, 0), Self.pauses.count - 1)
         guard index != pauseIndex, phase != .copying else { return }
         pauseIndex = index
-        UserDefaults.standard.set(index, forKey: Self.pauseKey)
+        Tryout.defaults.set(index, forKey: Self.pauseKey)
         joined = []
         regroup()
     }

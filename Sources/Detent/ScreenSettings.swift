@@ -87,7 +87,7 @@ struct ScreenChoices: Codable, Equatable {
 @MainActor
 final class ScreenSettings: ObservableObject {
     private static let key = "screen"
-    private let defaults = UserDefaults.standard
+    private let defaults = Tryout.defaults
 
     @Published var choices: ScreenChoices {
         didSet {

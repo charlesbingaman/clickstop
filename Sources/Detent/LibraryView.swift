@@ -26,8 +26,8 @@ struct LibraryView: View {
     @ObservedObject var choice: LibraryChoice
     let input: InputMonitor
 
-    @AppStorage("showsPhotoInfo") private var showsInfo = false
-    @AppStorage("gridSize") private var size = 190.0
+    @AppStorage("showsPhotoInfo", store: Tryout.defaults) private var showsInfo = false
+    @AppStorage("gridSize", store: Tryout.defaults) private var size = 190.0
     @ViewState private var columns = 1
     @ViewState private var isNaming = false
     @ViewState private var newName = ""

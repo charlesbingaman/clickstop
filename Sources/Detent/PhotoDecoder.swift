@@ -84,8 +84,8 @@ enum PhotoDecoder {
 /// Small pictures of every photo seen before, so that a large shoot, or one on a slow drive, shows at once.
 /// macOS may clear it; everything in it can be made again.
 struct ThumbnailStore: Sendable {
-    private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Detent/Thumbnails", isDirectory: true)
+    private let folder = Tryout.isOn ? Tryout.folder.appendingPathComponent("Thumbnails", isDirectory: true)
+        : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Detent/Thumbnails", isDirectory: true)
 
     /// Changes when the photo does.
     private func file(for record: PhotoRecord) -> URL {

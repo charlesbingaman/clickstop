@@ -109,19 +109,14 @@ final class LibraryModel: ObservableObject {
     private var checksToKeep: Set<URL> = []
     private var keepingChecks: Task<Void, Never>?
     private var pauses: Double? = 1
-    private let isDemo: Bool
-    /// Set by `--library <folder>`, for trying the app with other photos than one's own.
-    private let onlyRoot: URL?
 
     init(shoots book: ShootBook, marks: MarkBook, loader: PhotoLoader) {
         self.book = book
         self.marks = marks
         self.loader = loader
         desk = PhotoDesk(marks: marks, loader: loader)
-        let arguments = ProcessInfo.processInfo.arguments, defaults = UserDefaults.standard
-        onlyRoot = arguments.firstIndex(of: "--library").flatMap { arguments.indices.contains($0 + 1) ? URL(fileURLWithPath: arguments[$0 + 1], isDirectory: true) : nil }
-        isDemo = arguments.contains("--demo") || onlyRoot != nil
-        let caches = isDemo ? FileManager.default.temporaryDirectory.appendingPathComponent("Detent demo", isDirectory: true)
+        let defaults = Tryout.defaults
+        let caches = Tryout.isOn ? Tryout.folder
             : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Detent", isDirectory: true)
         cache = FactsCache(place: caches.appendingPathComponent("Library", isDirectory: true))
         order = defaults.string(forKey: "libraryOrder").flatMap(Order.init) ?? .oldest
@@ -131,11 +126,11 @@ final class LibraryModel: ObservableObject {
         desk.onCheck = { [weak self] item, check in self?.learned(check, of: item) }
     }
 
-    private func keep(_ value: Any, _ key: String) { if !isDemo { UserDefaults.standard.set(value, forKey: key) } }
+    private func keep(_ value: Any, _ key: String) { if !Tryout.isOn { Tryout.defaults.set(value, forKey: key) } }
 
     // MARK: Finding photos
 
-    private var roots: [URL] { onlyRoot.map { [$0] } ?? [book.root] + extraRoots.filter { $0 != book.root } }
+    private var roots: [URL] { Tryout.photos.map { [$0] } ?? [book.root] + extraRoots.filter { $0 != book.root } }
 
     /// Looks for new shoots and photos. What was found before stays on screen in the meantime.
     func refresh() {

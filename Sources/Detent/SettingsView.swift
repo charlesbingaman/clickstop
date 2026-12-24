@@ -7,7 +7,7 @@ struct SettingsView: View {
     @ObservedObject var settings: ScreenSettings
 
     /// The last pane comes back the next time.
-    @AppStorage("settingsPane") private var pane = "Layout"
+    @AppStorage("settingsPane", store: Tryout.defaults) private var pane = "Layout"
 
     var body: some View {
         TabView(selection: $pane) {
