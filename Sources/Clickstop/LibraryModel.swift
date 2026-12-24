@@ -221,6 +221,9 @@ final class LibraryModel: ObservableObject {
 
     nonisolated private static func isPart(_ shoot: ShootFolder, of folder: URL) -> Bool { shoot.folder == folder || shoot.folder.path.hasPrefix(folder.path + "/") }
 
+    /// Whether a shoot came with a folder that was added, and is not among those in the folder for shoots.
+    func isAdded(_ shoot: ShootFolder) -> Bool { isElsewhere(shoot.folder) && extraRoots.contains { Self.isPart(shoot, of: $0) } }
+
     /// Everything that a folder which was added holds.
     func shoots(in folder: URL) -> [ShootFolder] { shoots.filter { Self.isPart($0, of: folder) } }
 
@@ -621,12 +624,12 @@ final class LibraryModel: ObservableObject {
             }
             if let again {
                 if done.count < steps.count {
-                    // What could not be done can be tried again.
+                    // What could not be taken back can be tried again. A move that was not made again needs no step.
                     marks.undo?.removeAllActions(withTarget: mover)
                     let isBack = roots != nil
                     func isDone(_ step: (old: URL, new: URL)) -> Bool { done.contains { $0.old == (isBack ? step.new : step.old) } }
                     offer(Moved(steps: again.steps.filter(isDone), roots: again.roots), isBack: !isBack)
-                    offer(Moved(steps: again.steps.filter { !isDone($0) }, roots: again.roots), isBack: isBack)
+                    if isBack { offer(Moved(steps: again.steps.filter { !isDone($0) }, roots: again.roots), isBack: true) }
                 }
             } else {
                 offer(Moved(steps: done, roots: before.filter { !extraRoots.contains($0) }), isBack: true)

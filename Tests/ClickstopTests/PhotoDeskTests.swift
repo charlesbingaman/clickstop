@@ -488,7 +488,7 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         try await until { library.count == 4 }
         let shown = try #require(library.extraRoots.last)
         #expect(library.source == .folder(shown) && library.title == name && Set(library.shelves.map(\.title)) == ["Cups", "Bread", name])
-        #expect(library.shoots(in: shown).count == 3)
+        #expect(library.shoots(in: shown).count == 3 && library.shoots(in: shown).allSatisfy(library.isAdded))
 
         // Renamed in the Finder. Choosing it again notices.
         try FileManager.default.moveItem(at: folder, to: root.appendingPathComponent("Elsewhere"))
