@@ -65,6 +65,7 @@ private struct TasteSection: View {
 
     private var state: String {
         let learned = taste.taste
+        guard taste.isOn else { return "Sharp photos with open eyes are suggested. Nothing is ever marked for you." }
         if learned.groups < Taste.fewest {
             return "Detent learns when you mark one photo of a group better than another. After \(Taste.fewest) groups it begins to suggest by it. Nothing is ever marked for you."
         }

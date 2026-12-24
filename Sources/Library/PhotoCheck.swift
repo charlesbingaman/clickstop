@@ -24,8 +24,8 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
         public var isSmiling: Bool? { smile.map { $0 > 0.9 } }
     }
 
-    /// Below this the eyes count as shut. Laughing narrows them, down to 0.127 on eyes that are open.
-    static func shutEyes(smile: Double?) -> Double { smile.map { $0 > 1.05 } ?? false ? 0.11 : 0.145 }
+    /// Below this the eyes count as shut. The wider the smile, the narrower are eyes that are open, down to 0.12 when laughing.
+    static func shutEyes(smile: Double?) -> Double { 0.145 - 0.035 * min(max(((smile ?? 0) - 0.9) / 0.15, 0), 1) }
 
     /// Main people first.
     public var faces: [Face]
