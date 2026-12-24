@@ -81,7 +81,6 @@ struct MarkEditor: View {
         .navigationSubtitle(set.wrappedValue.name)
         .toolbar { toolbar }
         .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
-        .plainToolbar()
         .onAppear {
             (before, latest) = (sets, sets)
             listen()

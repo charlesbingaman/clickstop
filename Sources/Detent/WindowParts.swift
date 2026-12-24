@@ -123,11 +123,11 @@ struct SidebarEdge: View {
 
 extension View {
     /// One color behind the toolbar, from edge to edge and the same in every mode. Without it the columns of the
-    /// window reach up behind the toolbar, and their edges cut through its buttons.
+    /// window reach up behind the toolbar, and their edges cut through its buttons. Belongs around all of the window.
     func plainToolbar() -> some View {
         toolbarBackground(.hidden, for: .windowToolbar)
             .overlay(alignment: .top) {
-                Color.clear.frame(height: 0).background(Theme.ground, ignoresSafeAreaEdges: .top).allowsHitTesting(false)
+                Color.clear.frame(height: 0).background(Theme.bar, ignoresSafeAreaEdges: .top).allowsHitTesting(false)
             }
     }
 }

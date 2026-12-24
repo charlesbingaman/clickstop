@@ -107,6 +107,7 @@ struct ShootingView: View {
             // Outside the view that has this color already, and without it the headings are dim.
             OverlayInspector(model: model, settings: settings).foregroundStyle(Theme.ink).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
+        .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
         .sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: desk.loader, folder: model.previewFolder(of: $0.id)) }

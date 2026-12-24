@@ -60,7 +60,6 @@ struct LibraryView: View {
             .inspector(isPresented: $showsInfo) {
                 PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
-            .plainToolbar()
             .onAppear {
                 library.follow(settings.choices.cull)
                 listen()

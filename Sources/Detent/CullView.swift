@@ -34,7 +34,6 @@ struct CullView: View {
         .navigationTitle(library.title)
         .navigationSubtitle(subtitle)
         .toolbar { toolbar }
-        .plainToolbar()
         .onAppear {
             follow()
             listen()
