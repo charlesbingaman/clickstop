@@ -851,7 +851,21 @@ final class ShootingModel: ObservableObject {
         let scale = camera.scale(of: setting)
         guard let index = place(of: setting) else { return }
         let target = min(max(index + offset, 0), scale.count - 1)
-        if target != index { set(setting, to: scale[target]) }
+        // On Auto, the first step locks a value even where the scale ends.
+        if target != index || isAutomatic(setting) { set(setting, to: scale[target]) }
+    }
+
+    /// One step along the RAWs or the JPEG sizes, which the camera has in one list.
+    func stepFormat(raw: Int = 0, jpeg: Int = 0) {
+        guard let offered = camera.choices[.quality], let value = value(of: .quality) else { return }
+        let format = PhotoFormat(value)
+        func next(_ names: [String], _ now: String?, _ step: Int) -> String? {
+            let all = [nil] + names
+            return all[min(max((all.firstIndex(of: now) ?? 0) + step, 0), all.count - 1)]
+        }
+        let new = raw != 0 ? format.with(raw: next(PhotoFormat.raws(in: offered), format.raw, raw), in: offered)
+            : format.with(jpeg: next(PhotoFormat.jpegs(in: offered), format.jpeg, jpeg), in: offered)
+        if let new, new != value { set(.quality, to: new) }
     }
 
     /// Where the dial of a setting stands.

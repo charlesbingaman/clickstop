@@ -88,7 +88,7 @@ enum CanonValue {
     static let aspectRatio: [UInt32: String] = [0: "3:2", 1: "1:1", 2: "4:3", 7: "16:9", 0xD: "1.6x Crop"]
     static let noiseReduction: [UInt32: String] = [0: "Off", 1: "Low", 2: "Standard", 3: "High", 4: "Multi Shot"]
     static let autoLighting: [UInt32: String] = [0: "Standard", 1: "Low", 2: "High", 3: "Off"]
-    static let shutterType: [UInt32: String] = [0: "Electronic First Curtain", 3: "Electronic"]
+    static let shutterType: [UInt32: String] = [0: "Elec. 1st Curtain", 3: "Electronic"]
     static let metering: [UInt32: String] = [
         0: "Center-Weighted", 1: "Spot", 2: "Average", 3: "Evaluative", 4: "Partial", 5: "Center-Weighted Average",
     ]

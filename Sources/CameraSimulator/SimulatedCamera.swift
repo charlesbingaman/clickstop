@@ -429,8 +429,9 @@ public actor SimulatedCamera: PTPTransport {
     }
 
     private func announceQualities() {
-        let raw: UInt32 = 0xC004, compact: UInt32 = 0xC003, fine: UInt32 = 0x8003
-        let choices = [raw, compact, raw | fine << 16, compact | fine << 16, fine, 0x8013, 0x8023]
+        // As an R5 lists them: each JPEG alone and with each RAW.
+        let raws: [UInt32] = [0xC004, 0xC003], jpegs: [UInt32] = [0x8003, 0x8002, 0x8013, 0x8012, 0x80E3, 0x80E2, 0x80F3]
+        let choices = jpegs + raws.flatMap { raw in jpegs.map { raw | $0 << 16 } } + raws
         var body = Data()
         for word in [CanonProperty.quality.rawValue, 3, UInt32(choices.count)] { body.append(le: word) }
         for choice in choices { body.append(Self.qualityData(choice)) }

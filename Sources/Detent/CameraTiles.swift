@@ -51,7 +51,7 @@ struct CameraTiles: View {
                 ForEach(settings.filter { !wide.contains($0) }, id: \.self, content: tile)
             }
         }
-        .frame(width: isRow ? CGFloat(columns) * 136 : nil)
+        .frame(minWidth: isRow ? CGFloat(columns) * 92 : nil, maxWidth: isRow ? CGFloat(columns) * 136 : nil)
         .disabled(!model.isConnected)
     }
 
@@ -147,15 +147,18 @@ struct FormatGrid: View {
     private func grid(_ names: [String?], now: String?, choose: @escaping (String?) -> SettingValue?) -> some View {
         LazyVGrid(columns: ChoiceButton.columns, spacing: 8) {
             ForEach(names, id: \.self) { name in
+                let value = choose(name)
                 ChoiceButton(title: name ?? "Off", symbol: nil, isChosen: name == now) {
-                    if let value = choose(name) { model.set(.quality, to: value) }
+                    if let value { model.set(.quality, to: value) }
                 }
+                .dimmed(value == nil)
+                .help(value == nil ? "This camera has no JPEG of this size together with a RAW." : "")
             }
         }
     }
 }
 
-private struct ChoiceButton: View {
+struct ChoiceButton: View {
     static let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
     let title: String

@@ -21,6 +21,12 @@ import Testing
         #expect(both.with(jpeg: nil, in: offered)?.name == "RAW")
     }
 
+    @Test func neverDropsTheRawUnnoticed() {
+        let few = ["Large Fine JPEG", "Small 2 JPEG", "RAW + Large Fine", "RAW"].map { SettingValue($0) }
+        #expect(PhotoFormat(SettingValue("RAW + Large Fine")).with(jpeg: "Small 2", in: few) == nil)
+        #expect(PhotoFormat(SettingValue("Small 2 JPEG")).with(raw: "RAW", in: few)?.name == "RAW + Large Fine")
+    }
+
     @Test func alwaysLeavesOneFile() {
         #expect(PhotoFormat(SettingValue("RAW")).with(raw: nil, in: offered)?.name == "Large Fine JPEG")
         #expect(PhotoFormat(SettingValue("Small 2 JPEG")).with(jpeg: nil, in: offered)?.name == "RAW")

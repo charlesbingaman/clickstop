@@ -45,7 +45,18 @@ extension CameraSetting {
     /// For a row of a form, where only the first word has a capital letter.
     var rowTitle: String {
         let words = title.split(separator: " ", maxSplits: 1)
-        return words.count == 2 ? "\(words[0]) \(words[1].lowercased())" : title
+        guard words.count == 2 else { return title }
+        // "ISO" and the like keep their capitals.
+        return "\(words[0]) " + words[1].split(separator: " ").map { $0 == $0.uppercased() ? String($0) : $0.lowercased() }.joined(separator: " ")
+    }
+
+    /// For a dial with very little room.
+    var narrowTitle: String {
+        switch self {
+        case .exposureCompensation: "Comp."
+        case .kelvin: "Kelvin"
+        default: title
+        }
     }
 
     /// Chooses the dial, where a letter was left for it.
@@ -102,9 +113,11 @@ struct ExposureDial: View {
         let shown = text(model.inUse(setting))
         GeometryReader { area in
             let shape = DialShape(height: area.size.height)
-            DialRing(position: position, marks: marks, value: shown, pitch: pitch, size: area.size, shape: shape,
-                     isLive: !choices.isEmpty, isActive: isActive)
-                .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
+            if shape.hasMarks {
+                DialRing(position: position, marks: marks, value: shown, pitch: pitch, size: area.size, shape: shape,
+                         isLive: !choices.isEmpty, isActive: isActive)
+                    .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
+            }
             VStack(spacing: 0) {
                 Text(shown)
                     .font(Theme.display(shape.valueSize))
@@ -115,7 +128,7 @@ struct ExposureDial: View {
                 // The name is above the gestures, because it can carry a button.
                 Color.clear.frame(height: DialShape.label)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 6)
             .padding(.bottom, 6)
             .frame(width: area.size.width, height: area.size.height, alignment: .bottom)
         }
@@ -158,12 +171,25 @@ struct ExposureDial: View {
     }
 
     private var label: some View {
+        // A narrow dial leaves out the key first, then part of the name.
+        ViewThatFits(in: .horizontal) {
+            label(name, showsKey: true)
+            label(name, showsKey: false)
+            label(setting.narrowTitle, showsKey: false)
+        }
+        .frame(height: DialShape.label)
+        .padding(.bottom, 6)
+        .accessibilityHidden(true)
+    }
+
+    private func label(_ name: String, showsKey: Bool) -> some View {
         HStack(spacing: 7) {
             Text(name).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft).lineLimit(1).allowsHitTesting(false)
             if hasAuto {
                 Button { model.toggleAuto(setting) } label: {
                     Text("Auto").font(Theme.text(11, .semibold))
                         .foregroundStyle(isAutomatic ? Theme.onAccent : Theme.soft)
+                        .fixedSize()
                         .padding(.horizontal, 7)
                         .frame(height: 18)
                         .background(isAutomatic ? Theme.accent : .clear, in: Capsule())
@@ -174,11 +200,8 @@ struct ExposureDial: View {
                 .buttonStyle(.plain)
                 .help(isAutomatic ? "Lock the value the camera has chosen" : "Let the camera choose (Delete)")
             }
-            if let key = setting.key { KeyCap(key: key).allowsHitTesting(false) }
+            if showsKey, let key = setting.key { KeyCap(key: key).allowsHitTesting(false) }
         }
-        .frame(height: DialShape.label)
-        .padding(.bottom, 6)
-        .accessibilityHidden(true)
     }
 
     /// The whole list where it is short, or else its full stops.
@@ -226,7 +249,8 @@ struct ExposureDial: View {
                 }
                 let wanted = start - Int((move.translation.width / stride).rounded())
                 let target = min(max(wanted, 0), scale.count - 1)
-                if target != index { model.set(setting, to: scale[target]) }
+                // On Auto, the first step locks a value even where the scale ends.
+                if target != index || (isAutomatic && wanted != start) { model.set(setting, to: scale[target]) }
                 let rest = move.translation.width + CGFloat(target - start) * stride
                 shift = min(max(rest, -stride / 2), stride / 2)
             }
@@ -237,18 +261,20 @@ struct ExposureDial: View {
     }
 }
 
-/// What fits a dial of this height, from the top down. A small one leaves out the numbers, then the metal.
+/// What fits a dial of this height, from the top down. A small one leaves out the numbers, then the metal, then the marks.
 struct DialShape {
     static let label: CGFloat = 22
 
     let hasMetal: Bool
     let hasNumbers: Bool
+    let hasMarks: Bool
     let valueSize: CGFloat
 
     init(height: CGFloat) {
         hasNumbers = height >= 146
         hasMetal = height >= 112
-        let used = (hasMetal ? 56 : 32) + (hasNumbers ? 18 : 0) + Self.label + 6
+        hasMarks = height >= 90
+        let used = (hasMetal ? 56 : hasMarks ? 32 : 4) + (hasNumbers ? 18 : 0) + Self.label + 6
         valueSize = min(max((height - used) * 0.84, 24), 46)
     }
 

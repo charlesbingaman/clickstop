@@ -142,7 +142,8 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let status = await session.status
         #expect(status.values[.shutterSpeed] == SettingValue("1/125"))
         #expect(status.choices[.mode]?.map(\.name) == ["M", "Av", "Tv", "P", "Fv"])
-        #expect(status.choices[.quality]?.map(\.name).prefix(3) == ["RAW", "cRAW", "RAW + Large Fine"])
+        let qualities = status.choices[.quality]?.map(\.name) ?? []
+        #expect(qualities.count == 23 && Set(["RAW", "cRAW", "RAW + Large Fine", "cRAW + Small 1 Normal"]).isSubset(of: qualities), "\(qualities)")
         #expect(status.values[.quality]?.name == "Large Fine JPEG")
         #expect(status.abilities == Set(CameraAbility.allCases))
         #expect(status.photosLeft == 999)

@@ -366,11 +366,21 @@ struct ShootingView: View {
         case 43, 47: // comma, period
             focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)
             return true
+        case 123...126 where openTile != nil:
+            // In a grid the arrows go where they point.
+            let across = [123: -1, 124: 1][event.keyCode] ?? 0, down = [126: -1, 125: 1][event.keyCode] ?? 0
+            if openTile == .quality {
+                model.stepFormat(raw: down, jpeg: across)
+            } else if let setting = openTile, let choices = model.camera.choices[setting], let value = model.value(of: setting),
+                      let index = choices.firstIndex(of: value), choices.indices.contains(index + across + down * ChoiceButton.columns.count) {
+                model.set(setting, to: choices[index + across + down * ChoiceButton.columns.count])
+            }
+            return true
         case 124, 126: // right, up
-            model.step(openTile ?? active, by: 1)
+            model.step(active, by: 1)
             return true
         case 123, 125: // left, down
-            model.step(openTile ?? active, by: -1)
+            model.step(active, by: -1)
             return true
         case 53: // escape
             if series.isRunning { series.stop(); return true }

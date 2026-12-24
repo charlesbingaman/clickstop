@@ -24,12 +24,18 @@ public struct PhotoFormat: Sendable, Equatable {
     }
 
     /// The value with another RAW. A photo needs at least one file, so without both the first JPEG comes on.
+    /// Where a camera lacks the pair, the size of the JPEG gives way.
     public func with(raw: String?, in values: [SettingValue]) -> SettingValue? {
-        Self.find(raw, jpeg, in: values) ?? (raw == nil ? Self.find(nil, Self.jpegs(in: values).first, in: values) : Self.find(raw, nil, in: values))
+        Self.find(raw, jpeg, in: values) ?? (raw == nil ? Self.find(nil, Self.jpegs(in: values).first, in: values) : Self.pairs(raw, in: values).first ?? Self.find(raw, nil, in: values))
     }
 
+    /// The value with another JPEG. Nil where the camera has it only without a RAW, which must never go off unnoticed.
     public func with(jpeg: String?, in values: [SettingValue]) -> SettingValue? {
-        Self.find(raw, jpeg, in: values) ?? (jpeg == nil ? Self.find(Self.raws(in: values).first, nil, in: values) : Self.find(nil, jpeg, in: values))
+        Self.find(raw, jpeg, in: values) ?? (raw == nil && jpeg == nil ? Self.find(Self.raws(in: values).first, nil, in: values) : nil)
+    }
+
+    private static func pairs(_ raw: String?, in values: [SettingValue]) -> [SettingValue] {
+        values.filter { PhotoFormat($0).raw == raw && PhotoFormat($0).jpeg != nil }
     }
 
     private static func find(_ raw: String?, _ jpeg: String?, in values: [SettingValue]) -> SettingValue? {

@@ -31,6 +31,6 @@ import Testing
     }
 
     @Test func rowsHaveOneCapitalLetter() {
-        #expect([CameraSetting.whiteBalance, .iso, .pictureStyle].map(\.rowTitle) == ["White balance", "ISO", "Picture style"])
+        #expect([CameraSetting.whiteBalance, .iso, .pictureStyle, .noiseReduction].map(\.rowTitle) == ["White balance", "ISO", "Picture style", "High ISO noise reduction"])
     }
 }
