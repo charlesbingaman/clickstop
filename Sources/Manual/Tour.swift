@@ -73,6 +73,22 @@ public struct TourStep: Identifiable, Hashable, Sendable {
     init(_ id: String, _ title: String, _ text: String, _ goal: Goal? = nil, at spot: TourSpot? = nil, in place: KeyPlace? = .live, needs: TourState.Fact? = nil, more article: String) {
         (self.id, self.title, self.text, self.goal, self.spot, self.place, self.needs, self.article) = (id, curled(title), Line(text), goal, spot, place, needs, article)
     }
+
+    /// Whether it was done. That may take away what it needed: the far end of a stack closes the focus controls.
+    /// But when the camera is gone, so are its values, and nobody changed them.
+    public func isDone(from start: TourState, now: TourState) -> Bool {
+        guard let goal, needs != .connected || now[has: .connected] else { return false }
+        return goal.isMet(from: start, now: now)
+    }
+
+    /// Whether the panel it asked for is still open. There is more to do in it than to open it, so the tour does not go on meanwhile.
+    public func isInUse(_ now: TourState) -> Bool {
+        switch goal {
+        case .on(.choosesControls): now[has: .choosesControls]
+        case .on(.clientPanel): now[has: .clientPanel]
+        default: false
+        }
+    }
 }
 
 /// A few steps that belong together and take a few minutes.
