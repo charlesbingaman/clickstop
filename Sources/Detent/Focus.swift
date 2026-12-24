@@ -61,6 +61,12 @@ final class FocusControl: ObservableObject {
         }
     }
 
+    /// The live view was turned, and the places move with the picture.
+    func move(places moved: (CGPoint) -> CGPoint) {
+        lastPlace = lastPlace.map(moved)
+        target = target.map { (moved($0.place), $0.result) }
+    }
+
     func focusAgain() { focus(at: lastPlace ?? CGPoint(x: 0.5, y: 0.5)) }
 
     // MARK: In steps

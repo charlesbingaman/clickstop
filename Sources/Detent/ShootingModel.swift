@@ -136,7 +136,11 @@ final class ShootingModel: ObservableObject {
     var usesAutofocus = true
     /// How far the live view is turned on screen. All places in this class count in the turned picture.
     var turn = LiveTurn.none {
-        didSet { if turn != oldValue { zoomCenter = turn.shown(oldValue.sent(zoomCenter)) } }
+        didSet {
+            guard turn != oldValue else { return }
+            zoomCenter = turn.shown(oldValue.sent(zoomCenter))
+            focus.move { turn.shown(oldValue.sent($0)) }
+        }
     }
     private var hasWarnedOfBattery = false
 

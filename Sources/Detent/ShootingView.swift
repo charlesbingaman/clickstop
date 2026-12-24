@@ -140,6 +140,7 @@ struct ShootingView: View {
                     .monospacedDigit()
             }
             .help("The camera, its connection and Lightroom Classic")
+            .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
             .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
