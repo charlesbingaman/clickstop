@@ -134,6 +134,7 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
     let isInteractive: Bool
 
     @Environment(\.looked) private var looked
+    @Environment(\.controlActiveState) private var state
 
     func body(content: Content) -> some View {
         surface(content)
@@ -150,6 +151,7 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
             content.background(Theme.panel, in: shape).overlay { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
         } else if #available(macOS 26, *) {
             content
+                .background { if losesTint { shape.fill(tintInBackground) } }
                 // Dark glass has a bright rim of its own. White glass on white has none. Below the effect, because glass that
                 // is drawn together covers what lies on it from outside.
                 .overlay { if looked.tones.hasEdges, !looked.onGlass.isDark { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) } }
@@ -159,15 +161,28 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
         }
     }
 
+    /// While another app is in front, the Mac takes the tint away from all but clear glass, and white words over a white
+    /// photo could not be read. Clickstop often stands beside Lightroom then, so a layer of the same color takes its place.
+    private var losesTint: Bool { state == .inactive && looked.glass != .clear }
+
+    /// Measured over a black, a gray and a white photo: as bright as the tint it replaces, so that nothing jumps when another
+    /// app comes to the front. White words have at least 4.5 to 1 on it.
+    private var tintInBackground: Color {
+        let tones = looked.tones, isTinted = looked.glass == .tinted
+        return looked.isDark ? Color(tones[.raised]).opacity(isTinted ? 0.77 : 0.6) : Color(tones[.panel]).opacity(isTinted ? 0.47 : 0.84)
+    }
+
     @available(macOS 26, *) private var glass: Glass {
-        // A touch of black or white keeps the words readable over a picture of the same brightness. White takes more of it:
-        // over a dark photo the glass would be gray, and what is on it would look switched off.
-        let veil = looked.isDark ? Color.black.opacity(0.35) : .white.opacity(0.7)
+        // A layer in the color of the chosen look keeps the words readable over a picture of the same brightness. Not black, or
+        // the buttons would be black holes in a dark photo. White takes more: over a dark photo the glass would be gray, and
+        // what is on it would look switched off.
+        let tones = looked.onGlass.tones
         switch looked.glass {
         // Apple's advice is a dark layer of 35 percent. White words on it have too little contrast over a white picture.
-        case .clear: return .clear.tint(.black.opacity(0.6))
-        case .tinted: return .regular.tint(Color(looked.tones[.ground]).opacity(0.75))
-        case .standard, .solid: return .regular.tint(veil)
+        // Clear glass darkens its layer, so a little of the text color goes into it, or it would be darker than the panels.
+        case .clear: return .clear.tint(Color(Perceived(tones[.raised]).mixed(with: Perceived(tones[.ink]), by: 0.08).shade).opacity(0.74))
+        case .tinted: return .regular.tint(Color(tones[looked.isDark ? .raised : .ground]).opacity(0.75))
+        case .standard, .solid: return .regular.tint(looked.isDark ? Color(tones[.raised]).opacity(0.55) : .white.opacity(0.7))
         }
     }
 }
@@ -180,8 +195,8 @@ private struct CaptionGround<Outline: Shape>: ViewModifier {
         if looked.glass == .solid {
             content.background(Theme.panel, in: shape)
         } else {
-            // As bright as the glass beside it.
-            content.background(Theme.panel.opacity(looked.isDark ? 0 : 0.7), in: shape).background(.regularMaterial, in: shape)
+            // As bright as the glass beside it. In the dark the material alone is too gray below white words over a white picture.
+            content.background(looked.isDark ? Theme.raised.opacity(0.35) : Theme.panel.opacity(0.7), in: shape).background(.regularMaterial, in: shape)
         }
     }
 }
@@ -238,6 +253,37 @@ private struct ProminentInToolbar: ViewModifier {
     func body(content: Content) -> some View {
         // The Mac takes the blue away while another app is in front, and dims the words of a button that is off by itself.
         content.buttonStyle(.borderedProminent).foregroundStyle(isEnabled && state != .inactive ? Theme.onAccent : Theme.ink)
+    }
+}
+
+/// A button that lies on the background of the window and not over a picture. Glass has nothing to show there and turns
+/// black on black, so it has the color of the panels. That is close to the background in every look, so the border is
+/// brighter than theirs, and always there.
+struct PanelButton: ButtonStyle {
+    var isOn = false
+
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, isOn: isOn) }
+
+    private struct Face: View {
+        let configuration: ButtonStyleConfiguration
+        let isOn: Bool
+
+        @ViewState private var isPointedAt = false
+        @Environment(\.isEnabled) private var isEnabled
+
+        private var ground: Tone {
+            isOn ? Theme.ink.opacity(0.85) : isEnabled && (isPointedAt || configuration.isPressed) ? Theme.raised : Theme.panel
+        }
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Theme.panelCorner)
+            configuration.label
+                .foregroundStyle(isOn ? Theme.ground : Theme.ink)
+                .opacity(isEnabled ? 1 : 0.5)
+                .background(ground, in: shape)
+                .overlay { shape.strokeBorder(Theme.line.opacity(0.75), lineWidth: 1).allowsHitTesting(false) }
+                .onHover { isPointedAt = $0 }
+        }
     }
 }
 
