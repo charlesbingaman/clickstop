@@ -775,24 +775,18 @@ private struct PhotoWords: View {
         Section {
             field("Caption", TextField("Caption", text: $caption, prompt: Text(known == nil ? "Not described yet" : "None"), axis: .vertical).lineLimit(2...6))
             field("Keywords", TextField("Keywords", text: $keywords, prompt: Text("Separated by commas"), axis: .vertical).lineLimit(1...6))
-            HStack {
-                Button(isSent ? "Sent" : "Send to Lightroom") {
-                    keep()
-                    isSent = send([record]) > 0
+            // The inspector is often too narrow for both side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    sending
+                    Spacer()
+                    describing(again: known != nil, isAsked)
                 }
-                .disabled(isSent || (caption.isEmpty && keywords.isEmpty))
-                Spacer()
-                if isAsked { ProgressView().controlSize(.small).accessibilityLabel("Describing") }
-                Button(known == nil ? "Describe Now" : "Describe Again") {
-                    keep()
-                    if describer[record.id]?.isEdited == true { isReplacing = true } else { describer.again(record, of: shoot) }
+                VStack(alignment: .leading, spacing: 8) {
+                    sending
+                    HStack { describing(again: known != nil, isAsked) }
                 }
-                .disabled(isAsked)
-                .confirmationDialog("Replace what you wrote?", isPresented: $isReplacing) {
-                    Button("Replace") { describer.again(record, of: shoot) }
-                } message: {
-                    Text("This Mac describes \(record.name) again. Your caption and keywords stay until the new ones are there.")
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .task(id: [caption, keywords]) {
                 guard [caption, keywords] != kept else { return }
@@ -810,6 +804,28 @@ private struct PhotoWords: View {
         .onReceive(describer.changed.filter { [id = record.id] in $0.contains(id) }) { _ in if [caption, keywords] == kept { read() } }
         .onSubmit(keep)
         .onDisappear(perform: keep)
+    }
+
+    private var sending: some View {
+        Button(isSent ? "Sent" : "Send to Lightroom") {
+            keep()
+            isSent = send([record]) > 0
+        }
+        .disabled(isSent || (caption.isEmpty && keywords.isEmpty))
+    }
+
+    @ViewBuilder private func describing(again: Bool, _ isAsked: Bool) -> some View {
+        if isAsked { ProgressView().controlSize(.small).accessibilityLabel("Describing") }
+        Button(again ? "Describe Again" : "Describe Now") {
+            keep()
+            if describer[record.id]?.isEdited == true { isReplacing = true } else { describer.again(record, of: shoot) }
+        }
+        .disabled(isAsked)
+        .confirmationDialog("Replace what you wrote?", isPresented: $isReplacing) {
+            Button("Replace") { describer.again(record, of: shoot) }
+        } message: {
+            Text("This Mac describes \(record.name) again. Your caption and keywords stay until the new ones are there.")
+        }
     }
 
     /// The name above, as a filled caption and filled keywords look the same.
