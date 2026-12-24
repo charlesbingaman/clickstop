@@ -4,15 +4,17 @@ import Shoots
 import SwiftUI
 
 /// A way of working under one name: how the camera is set, what lies over the picture, how the
-/// screen is laid out, what one press does and how files are named. Each part can be left out.
+/// screen is laid out, what one press does and how files are kept. Each part can be left out.
 struct Setup: Codable, Equatable, Identifiable {
     enum Part: String, Codable, CaseIterable {
         case camera = "Camera settings", overlays = "Overlays and assistants", layout = "Layout and dials"
         case series = "Series", files = "File names and photo info"
+
+        /// The names above are in saved setups.
+        var title: String { self == .files ? "Files and photo info" : rawValue }
     }
 
     struct Files: Codable, Equatable {
-        var nameParts: [Shoot.NamePart]
         var separatesRaw: Bool
         var sendsToLightroom: Bool
         var notes: PhotoNotes?
@@ -43,7 +45,7 @@ struct Setup: Codable, Equatable, Identifiable {
         series = model.series.plan
         if model.isConnected { camera = CameraRecall.values(of: model.camera) }
         if let shoot = model.shoots.current {
-            files = Files(nameParts: shoot.nameParts, separatesRaw: shoot.separatesRaw, sendsToLightroom: shoot.sendsToLightroom, notes: shoot.notes, preset: shoot.preset)
+            files = Files(separatesRaw: shoot.separatesRaw, sendsToLightroom: shoot.sendsToLightroom, notes: shoot.notes, preset: shoot.preset)
         }
     }
 
@@ -90,7 +92,6 @@ extension ScreenSettings {
         if setup.parts.contains(.series), !model.series.isRunning { model.series.plan = setup.series }
         if setup.parts.contains(.files), let files = setup.files {
             model.shoots.change {
-                $0.nameParts = files.nameParts
                 $0.separatesRaw = files.separatesRaw
                 $0.sendsToLightroom = files.sendsToLightroom
                 $0.notes = files.notes
@@ -193,7 +194,7 @@ struct SetupsPane: View {
                 Section("Brings Back") {
                     ForEach(Setup.Part.allCases, id: \.self) { part in
                         Toggle(isOn: includes(part)) {
-                            Text(part.rawValue)
+                            Text(part.title)
                             if part == .camera { Text(current.summary.isEmpty ? "Nothing saved. Connect the camera and update." : current.summary) }
                         }
                     }

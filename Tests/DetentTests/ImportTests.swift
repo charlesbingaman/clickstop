@@ -47,7 +47,7 @@ import Testing
         try #require(condition())
     }
 
-    /// Every file below the folder, also hidden ones, as "2026.12.23 Morning/Morning_0001.JPG".
+    /// Every file below the folder, also hidden ones, as "2026.12.23 Morning/2026.12.23_Morning_0001.JPG".
     private func files() -> [String] {
         let all = FileManager.default.enumerator(atPath: root.path)?.compactMap { $0 as? String } ?? []
         return all.filter { !(($0 as NSString).pathExtension.isEmpty) && !$0.hasSuffix("Morning") && !$0.hasSuffix("Afternoon") }.sorted()
@@ -61,9 +61,9 @@ import Testing
         importer.start()
         try await until { importer.phase == .ready }
 
-        #expect(files() == ["2026.12.23 Harbor walk/Harbor-walk_0001.JPG", "2026.12.23 Harbor walk/Harbor-walk_0002.JPG",
-                            "2026.12.23 Morning/Morning_0001.JPG", "2026.12.23 Morning/Morning_0002.JPG", "2026.12.23 Morning/Morning_0003.JPG"])
-        let second = root.appendingPathComponent("2026.12.23 Morning/Morning_0002.JPG")
+        #expect(files() == ["2026.12.23 Harbor walk/2026.12.23_Harbor walk_0004.JPG", "2026.12.23 Harbor walk/2026.12.23_Harbor walk_0005.JPG",
+                            "2026.12.23 Morning/2026.12.23_Morning_0001.JPG", "2026.12.23 Morning/2026.12.23_Morning_0002.JPG", "2026.12.23 Morning/2026.12.23_Morning_0003.JPG"])
+        let second = root.appendingPathComponent("2026.12.23 Morning/2026.12.23_Morning_0002.JPG")
         #expect(try Data(contentsOf: second) == Data(repeating: 2, count: 1020))
         // Finder shows the camera's clock: one minute past eight.
         let dates = try second.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
@@ -80,12 +80,12 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = root.appendingPathComponent("2026.12.23 Morning")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data("mine".utf8).write(to: folder.appendingPathComponent("Morning_0001.JPG"))
+        try Data("mine".utf8).write(to: folder.appendingPathComponent("2026.12.23_Morning_0001.JPG"))
         let (importer, _) = try await importer(camera(Self.photos(2, from: 8)))
         importer.start()
         try await until { importer.phase == .ready }
-        #expect(files().map { ($0 as NSString).lastPathComponent } == ["Morning_0001.JPG", "Morning_0002.JPG", "Morning_0003.JPG"])
-        #expect(try Data(contentsOf: folder.appendingPathComponent("Morning_0001.JPG")) == Data("mine".utf8))
+        #expect(files().map { ($0 as NSString).lastPathComponent } == ["2026.12.23_Morning_0001-2.JPG", "2026.12.23_Morning_0001.JPG", "2026.12.23_Morning_0002.JPG"])
+        #expect(try Data(contentsOf: folder.appendingPathComponent("2026.12.23_Morning_0001.JPG")) == Data("mine".utf8))
 
         // Choosing a copied shoot again is a wish for a second copy.
         importer.toggle(importer.shoots[0])
@@ -113,12 +113,12 @@ import Testing
         importer.start()
         try await until { importer.phase == .ready }
         let expected = (1...20).flatMap { number in
-            ["CR3", "JPG"].map { "2026.12.23 Morning/" + String(format: "Morning_%04d.\($0)", number) }
+            ["CR3", "JPG"].map { "2026.12.23 Morning/" + String(format: "2026.12.23_Morning_%04d.\($0)", number) }
         }
         #expect(files() == expected)
         for number in 1...20 {
             for (kind, size) in [("CR3", 6000), ("JPG", 1000)] {
-                let file = root.appendingPathComponent("2026.12.23 Morning").appendingPathComponent(String(format: "Morning_%04d.\(kind)", number))
+                let file = root.appendingPathComponent("2026.12.23 Morning").appendingPathComponent(String(format: "2026.12.23_Morning_%04d.\(kind)", number))
                 #expect(try Data(contentsOf: file) == Data(repeating: UInt8(number), count: size + number * 10))
             }
         }
@@ -383,7 +383,7 @@ import Testing
         // One that is copied, one that is still on the card, and one that is wanted after all.
         cull.marks.set([cull.address(of: shots[0]): PhotoMarks(stars: 5), cull.address(of: shots[19]): PhotoMarks(flag: .reject),
                         cull.address(of: shots[18]): PhotoMarks()], name: "Mark")
-        #expect(given == ["Morning_0001.JPG": PhotoMarks(stars: 5)])
+        #expect(given == ["2026.12.23_Morning_0001.JPG": PhotoMarks(stars: 5)])
         importer.stop()
         try await until { importer.phase == .ready }
         #expect(importer.leftOut == [shots[19]])

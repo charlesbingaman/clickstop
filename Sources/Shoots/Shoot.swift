@@ -2,18 +2,12 @@ import Foundation
 
 /// A named shoot: decides which folder a photo goes to and what it is called.
 public struct Shoot: Codable, Equatable, Identifiable, Sendable {
-    /// What a file name can be made of, in the order it appears. The number is always there.
-    public enum NamePart: String, Codable, CaseIterable, Sendable {
-        case date = "Date", shoot = "Shoot", set = "Set", camera = "Camera"
-    }
-
     public var name: String
     /// A part of the shoot, such as a look or a product. May be empty.
     public var set: String
     /// The day the shoot began, as 2026-12-24.
     public var day: String
     public var root: URL
-    public var nameParts: [NamePart]
     public var separatesRaw: Bool
     public var sendsToLightroom: Bool
     /// Written into every photo. Nil for a shoot from before there were any.
@@ -24,12 +18,11 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     private var dateStyle: String?
 
     public init(name: String, set: String = "", day: String = Shoot.day(of: Date()), root: URL,
-                nameParts: [NamePart] = [.shoot, .set], separatesRaw: Bool = false, sendsToLightroom: Bool = false) {
+                separatesRaw: Bool = false, sendsToLightroom: Bool = false) {
         self.name = name
         self.set = set
         self.day = day
         self.root = root
-        self.nameParts = nameParts
         self.separatesRaw = separatesRaw
         self.sendsToLightroom = sendsToLightroom
         dateStyle = "dots"
@@ -61,18 +54,15 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
 
     // MARK: File names
 
-    /// Everything before the number.
-    func prefix(camera: String) -> String {
-        NamePart.allCases.filter(nameParts.contains).map { part in
-            switch part {
-            case .date: return day.replacingOccurrences(of: "-", with: "")
-            case .shoot: return Self.fileWord(title)
-            case .set: return Self.fileWord(set)
-            case .camera: return Self.shortCamera(camera)
-            }
-        }
-        .filter { !$0.isEmpty }.map { $0 + "_" }.joined()
+    /// Files are named like the folder, with the camera's own number: "2026.12.24_Winter still life_0156".
+    var filePrefix: String { Self.filePrefix(day: day, name: name) }
+
+    static func filePrefix(day: String, name: String = "") -> String {
+        [folderDate(day), folderName(name)].filter { !$0.isEmpty }.map { $0 + "_" }.joined()
     }
+
+    /// What a photo will be called, with a number made up.
+    public var exampleName: String { filePrefix + "0156" }
 
     /// - Parameter group: a folder of its own inside the set, for a focus stack or a bracket.
     func fileFolder(for fileExtension: String, group: String? = nil) -> URL {
@@ -82,24 +72,12 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
         return setFolder.appendingPathComponent(isRaw ? "RAW" : "JPEG", isDirectory: true)
     }
 
-    /// "Canon EOS R5 C" becomes "R5C".
-    static func shortCamera(_ name: String) -> String {
-        let words = name.split(separator: " ").filter { !["canon", "eos"].contains($0.lowercased()) }
-        return fileWord(words.joined())
-    }
-
     /// A name that is safe as a folder on any disk, and still reads as it was typed.
     static func folderName(_ text: String) -> String {
         let forbidden = CharacterSet(charactersIn: "/:\\<>\"|?*").union(.controlCharacters).union(.newlines)
         let cleaned = text.components(separatedBy: forbidden).joined(separator: "-")
         // A leading dot hides a folder on the Mac; Windows drops dots and spaces at the end.
         return fitted(cleaned).trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespaces))
-    }
-
-    /// Letters and digits joined by hyphens, so that underscores only separate the parts.
-    static func fileWord(_ text: String) -> String {
-        fitted(text.precomposedStringWithCanonicalMapping.components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }.joined(separator: "-"))
     }
 
     /// A file name may take 255 bytes in all.
@@ -124,65 +102,95 @@ public struct Place: Equatable, Sendable {
     }
 }
 
-/// Counts the photos of a shoot. The RAW and JPEG of one photo get the same number,
-/// and stay together if the set changes between them.
-public struct PhotoNumbers: Sendable {
-    private struct Entry {
-        let cameraName: String
-        let shoot: Shoot
-        let stem: String
+/// Names the photos after their shoot and the camera's own number. The RAW and JPEG of one photo get
+/// the same name, and stay together if the set changes between them.
+public struct PhotoNames: Sendable {
+    /// Where photos go: a shoot, or the folder of a day.
+    private struct Target {
+        let shoot: Shoot?
+        let folder: URL
+        let prefix: String
         let group: String?
+
+        func place(_ stem: String, _ fileExtension: String) -> Place {
+            let day = group.map { folder.appendingPathComponent($0, isDirectory: true) } ?? folder
+            return Place(folder: shoot?.fileFolder(for: fileExtension, group: group) ?? day,
+                         fileName: fileExtension.isEmpty ? stem : "\(stem).\(fileExtension)", shoot: shoot)
+        }
+    }
+
+    private struct Entry {
+        let photo: String
+        let target: Target
+        let stem: String
         var extensions: [String]
     }
 
     private var recent: [Entry] = []
-    /// The highest number given out, by folder and name.
-    private var last: [String: Int] = [:]
+    /// The names in each shoot, on disk or on their way, whichever set they are in.
+    private var used: [URL: Set<String>] = [:]
 
     public init() {}
 
-    public mutating func place(for cameraFile: String, in shoot: Shoot, camera: String, group: String? = nil) -> Place {
+    /// - Parameters:
+    ///   - source: the camera or card. Two cameras can give the same name to different photos.
+    ///   - photo: tells the photos of a source apart. Without it, its file name does.
+    ///   - group: a folder of its own inside the set, for a focus stack or a bracket.
+    public mutating func place(for cameraFile: String, in shoot: Shoot, source: String, photo: String? = nil, group: String? = nil) -> Place {
+        place(cameraFile, source, photo, Target(shoot: shoot, folder: shoot.folder, prefix: shoot.filePrefix, group: group))
+    }
+
+    /// For a photo without a shoot.
+    public mutating func place(for cameraFile: String, day: String, in folder: URL, source: String, group: String? = nil) -> Place {
+        place(cameraFile, source, nil, Target(shoot: nil, folder: folder, prefix: Shoot.filePrefix(day: day), group: group))
+    }
+
+    private mutating func place(_ cameraFile: String, _ source: String, _ photo: String?, _ target: Target) -> Place {
         let file = cameraFile as NSString
-        let cameraName = file.deletingPathExtension, fileExtension = file.pathExtension
-        if let index = recent.lastIndex(where: { $0.cameraName == cameraName }),
-           !recent[index].extensions.contains(fileExtension), recent[index].shoot.folder == shoot.folder {
+        let name = file.deletingPathExtension, fileExtension = file.pathExtension
+        let photo = source + "\n" + (photo ?? name)
+        if let index = recent.lastIndex(where: { $0.photo == photo }),
+           !recent[index].extensions.contains(fileExtension), recent[index].target.folder == target.folder {
             recent[index].extensions.append(fileExtension)
-            return Self.place(recent[index].stem, fileExtension, recent[index].shoot, recent[index].group)
+            return recent[index].target.place(recent[index].stem, fileExtension)
         }
-        let number = nextNumber(in: shoot, camera: camera)
-        let prefix = shoot.prefix(camera: camera)
-        last[Self.key(shoot, prefix)] = number
-        let stem = prefix + String(format: "%04d", number)
-        recent.append(Entry(cameraName: cameraName, shoot: shoot, stem: stem, group: group, extensions: [fileExtension]))
+        let stem = freeName(target.prefix + Self.number(of: name), in: target.folder)
+        recent.append(Entry(photo: photo, target: target, stem: stem, extensions: [fileExtension]))
         // A camera starts again at 0001 after 9999, so old names must not count as pairs.
         if recent.count > 50 { recent.removeFirst() }
-        return Self.place(stem, fileExtension, shoot, group)
+        return target.place(stem, fileExtension)
     }
 
-    /// Continues after the files already in the shoot, whichever set they are in.
-    public func nextNumber(in shoot: Shoot, camera: String) -> Int {
-        let prefix = shoot.prefix(camera: camera)
-        if let last = last[Self.key(shoot, prefix)] { return last + 1 }
-        let files = FileManager.default.enumerator(at: shoot.folder, includingPropertiesForKeys: nil)
-        var highest = 0
-        while let file = files?.nextObject() as? URL {
-            let stem = file.deletingPathExtension().lastPathComponent
-            guard !file.pathExtension.isEmpty, stem.hasPrefix(prefix) else { continue }
-            let digits = stem.dropFirst(prefix.count).prefix { $0.isASCII && $0.isNumber }
-            let rest = stem.dropFirst(prefix.count + digits.count)
-            if let number = Int(digits), rest.isEmpty || rest.hasPrefix("-") { highest = max(highest, number) }
+    /// Looks at the disk again, because files may have been moved or deleted since.
+    public mutating func reread() { used = [:] }
+
+    /// Another photo can have the same number already. Both files of the new one then get "-2", so they stay a pair.
+    private mutating func freeName(_ name: String, in folder: URL) -> String {
+        var names = used[folder] ?? Self.names(in: folder)
+        var free = name, copy = 2
+        // The Mac takes "a" and "A" for the same file.
+        while !names.insert(free.lowercased()).inserted {
+            free = "\(name)-\(copy)"
+            copy += 1
         }
-        return highest + 1
+        used[folder] = names
+        return free
     }
 
-    public func nextName(in shoot: Shoot, camera: String) -> String {
-        shoot.prefix(camera: camera) + String(format: "%04d", nextNumber(in: shoot, camera: camera))
+    private static func names(in folder: URL) -> Set<String> {
+        var names: Set<String> = []
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        while let file = files?.nextObject() as? URL { names.insert(file.deletingPathExtension().lastPathComponent.lowercased()) }
+        return names
     }
 
-    private static func place(_ stem: String, _ fileExtension: String, _ shoot: Shoot, _ group: String?) -> Place {
-        Place(folder: shoot.fileFolder(for: fileExtension, group: group),
-              fileName: fileExtension.isEmpty ? stem : "\(stem).\(fileExtension)", shoot: shoot)
+    /// The number the camera gave: "0156" for "IMG_0156". A name without one is used whole.
+    static func number(of name: String) -> String {
+        let digits = String(name.reversed().prefix { $0.isASCII && $0.isNumber }.reversed())
+        // Cameras use four letters or digits of their own, which can be set, and then four digits.
+        if name.count == 8, digits.count >= 4 { return String(digits.suffix(4)) }
+        if digits.count >= 3 { return String(repeating: "0", count: max(0, 4 - digits.count)) + digits }
+        let word = Shoot.folderName(name)
+        return word.isEmpty ? "0000" : word
     }
-
-    private static func key(_ shoot: Shoot, _ prefix: String) -> String { shoot.folder.path + "\n" + prefix }
 }
