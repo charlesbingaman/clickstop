@@ -23,7 +23,7 @@ public actor SimulatedCamera: PTPTransport {
         .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
         .drive: 0, .metering: 3, .pictureStyle: 0x81, .kelvin: 5200, .focusMode: 0, .focusArea: 1, .battery: 2, .quality: 0x8003, .displayVersion: 0x13,
         .colorSpace: 1, .aspectRatio: 0, .noiseReduction: 2, .autoLighting: 0x10303, .shutterType: 0, .silentShutter: 0,
-        .continuousFocus: 0, .reviewTime: 2, .autoPowerOff: 60,
+        .continuousFocus: 0, .reviewTime: 2, .autoPowerOff: 60, .depthPreview: 0,
     ]
     /// Where the lens is focused, in small steps from the nearest point. Large steps are ten small ones.
     public private(set) var lens = 100

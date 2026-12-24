@@ -137,8 +137,9 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
   shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
   of overlays can be saved.
-- **Movies**: Camera > Record Movie records onto the card. Movies stay there, because copying one would hold up
-  the photos.
+- **Movies**: Camera > Record Movie records onto the card, and Detent copies the movie afterwards. Photos go first, and
+  a movie over 4 GB stays on the card. Camera > Record Live View makes a movie of what the live view shows.
+- **Zoom** (Z) magnifies 5 and then 10 times. Depth of field preview (/) closes the lens to the aperture of the photo.
 - **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.

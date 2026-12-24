@@ -441,7 +441,7 @@ struct ShootingView: View {
             if !event.isARepeat { model.showsCameraSettings.toggle() }
         } else if key == "T" {
             showsTools.toggle()
-        } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools).first(where: { $0.key == key }) {
+        } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools + [model.depthTool].compactMap { $0 }).first(where: { $0.key == key }) {
             if !event.isARepeat { tool.toggle() }
         } else {
             return false

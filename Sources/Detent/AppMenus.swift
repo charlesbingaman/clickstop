@@ -19,6 +19,7 @@ struct AppMenus: Commands {
     @ObservedObject private var choice: LibraryChoice
     @ObservedObject private var client: ClientReview
     @ObservedObject private var night: NightMode
+    @ObservedObject private var recorder: LiveRecorder
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
@@ -39,6 +40,7 @@ struct AppMenus: Commands {
         choice = model.library.choice
         client = model.client
         night = settings.night
+        recorder = model.recorder
     }
 
     var body: some Commands {
@@ -168,8 +170,12 @@ struct AppMenus: Commands {
         Button(model.camera.isRecording ? "Stop Recording" : "Record Movie", systemImage: model.camera.isRecording ? "stop.circle" : "record.circle",
                action: model.toggleMovie)
             .disabled(!model.canRecord)
+        Toggle("Copy Movies to This Mac", isOn: $model.copiesMovies)
+        Button(recorder.since == nil ? "Record Live View" : "Stop Recording Live View", systemImage: "rectangle.inset.badge.record", action: model.toggleLiveRecording)
+            .disabled(recorder.since == nil && !model.hasFrame)
         Divider()
         ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
+        Toggle("Depth of Field Preview", isOn: Binding(get: { model.showsDepth }, set: { _ in model.toggleDepth() })).disabled(model.depthTool == nil)
         Button(focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls") { focus.isOpen.toggle() }.disabled(!focus.canMove)
         Button("Focus Nearer") { focus.move(-1) }.disabled(!focus.canMove)
         Button("Focus Farther") { focus.move(1) }.disabled(!focus.canMove)

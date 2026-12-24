@@ -84,6 +84,10 @@ struct Viewer: View {
                           "Taken while the cable was out. They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
                 }
                 if model.camera.isRecording { recording }
+                LiveRecording(recorder: model.recorder, stop: model.toggleLiveRecording)
+                if let movie = model.moviePart {
+                    strip("Copying \(movie.name)", "\(movie.percent)%. Photos go first.", "film", Theme.ink)
+                }
                 if codes.isOn, model.hasFrame, desk.current == nil { codeHint }
                 if let problem = model.problem { notice(problem) }
                 if neutral.isPicking || neutral.isWorking { neutralHint }
@@ -206,6 +210,27 @@ struct Viewer: View {
             ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {
             ConnectionHelp(model: model)
+        }
+    }
+}
+
+/// Says that the live view goes into a file.
+private struct LiveRecording: View {
+    @ObservedObject var recorder: LiveRecorder
+    let stop: () -> Void
+
+    var body: some View {
+        if let since = recorder.since {
+            HStack(spacing: 12) {
+                Circle().fill(.red).frame(width: 12, height: 12)
+                Text("Live View")
+                Text(since, style: .timer).monospacedDigit()
+                Button("Stop", action: stop).buttonStyle(.borderless)
+            }
+            .font(Theme.text(13))
+            .padding(.horizontal, 16).frame(height: 44)
+            .floatingGlass(in: Capsule())
+            .accessibilityElement(children: .contain)
         }
     }
 }

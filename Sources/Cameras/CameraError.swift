@@ -13,6 +13,7 @@ public enum CameraError: Error, Equatable, LocalizedError {
     case shortTransfer(expected: Int, received: Int)
     case notTaken(CameraSetting, SettingValue)
     case notSupported
+    case tooLarge
 
     public var errorDescription: String? {
         switch self {
@@ -28,6 +29,7 @@ public enum CameraError: Error, Equatable, LocalizedError {
         case .shortTransfer(let expected, let received):
             return "The photo is incomplete: \(received) of \(expected) bytes arrived."
         case .notTaken(_, let value): return "The camera did not change to \(value.name)."
+        case .tooLarge: return "It is over 4 GB, which this camera cannot send whole."
         case .notSupported: return "This camera cannot do that from the computer."
         }
     }
