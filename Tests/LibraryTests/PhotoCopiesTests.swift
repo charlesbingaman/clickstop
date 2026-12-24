@@ -1,0 +1,63 @@
+import Foundation
+import Shoots
+import Testing
+@testable import Library
+
+@Suite struct PhotoCopiesTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    private var target: URL { root.appendingPathComponent("To the client", isDirectory: true) }
+
+    private func photo(_ name: String, in shoot: String = "Pears", _ files: [String: String]) throws -> PhotoRecord {
+        let folder = root.appendingPathComponent(shoot, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let made = try files.sorted { $0.key < $1.key }.map { kind, content in
+            let file = folder.appendingPathComponent("\(name).\(kind)")
+            try Data(content.utf8).write(to: file)
+            return file
+        }
+        return PhotoRecord(id: folder.appendingPathComponent(name), files: made.filter { $0.pathExtension != "xmp" }, size: 1, modified: Date())
+    }
+
+    private func names() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: target.path)) ?? []).sorted() }
+    private func text(_ name: String) throws -> String { try String(contentsOf: target.appendingPathComponent(name), encoding: .utf8) }
+
+    @Test func copiesOnceAndReplacesNothing() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let copies = PhotoCopies(folder: target)
+        let pear = try photo("P_1", ["CR3": "raw", "JPG": "jpeg"])
+        var result = PhotoCopies.Result()
+        copies.copy(pear, marks: PhotoMarks(flag: .pick, stars: 4, color: .red), into: &result)
+        #expect(names() == ["P_1.CR3", "P_1.JPG", "P_1.xmp"] && result.copied == 1)
+        let notes = try text("P_1.xmp")
+        #expect(notes.contains(#"xmp:Rating="4""#) && notes.contains(#"xmp:Label="Red""#) && notes.contains(#"xmpDM:pick="1""#))
+        copies.copy(pear, marks: PhotoMarks(), into: &result)
+        #expect(result.known == 1 && result.copied == 1 && names().count == 3)
+        // Another photo with the same name stands beside it.
+        copies.copy(try photo("P_1", in: "Apples", ["CR3": "another raw", "JPG": "jpeg"]), marks: PhotoMarks(), into: &result)
+        #expect(names() == ["P_1 2.CR3", "P_1 2.JPG", "P_1.CR3", "P_1.JPG", "P_1.xmp"])
+        #expect(try text("P_1.CR3") == "raw" && text("P_1 2.CR3") == "another raw")
+        #expect(result.summary == "2 photos copied, 1 was there already")
+    }
+
+    @Test func takesOnlyWhatIsAskedFor() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var result = PhotoCopies.Result()
+        let copies = PhotoCopies(folder: target, files: .finished)
+        copies.copy(try photo("P_1", ["CR3": "raw", "JPG": "jpeg"]), marks: PhotoMarks(stars: 1), subfolder: "2026.12.24 Pears", into: &result)
+        copies.copy(try photo("P_2", ["CR3": "raw"]), marks: PhotoMarks(), into: &result)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: target.appendingPathComponent("2026.12.24 Pears").path) == ["P_1.JPG"])
+        #expect(result.copied == 1 && result.missing == 1)
+    }
+
+    @Test func bringsNotesAlongAndSaysWhatFailed() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var result = PhotoCopies.Result()
+        let copies = PhotoCopies(folder: target)
+        copies.copy(try photo("P_1", ["CR3": "raw", "xmp": "from Lightroom"]), marks: PhotoMarks(stars: 5), into: &result)
+        #expect(try text("P_1.xmp") == "from Lightroom")
+        let gone = PhotoRecord(id: root.appendingPathComponent("Gone"), files: [root.appendingPathComponent("Gone.CR3")], size: 1, modified: Date())
+        copies.copy(gone, marks: PhotoMarks(), into: &result)
+        #expect(result.failed == ["Gone"] && names() == ["P_1.CR3", "P_1.xmp"], "No half file is left")
+        #expect(PhotoMarks(flag: .reject).xmp.contains(#"xmp:Rating="-1""#))
+    }
+}
