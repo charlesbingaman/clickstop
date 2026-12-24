@@ -471,7 +471,7 @@ private struct RatioFields: View {
                 side("Width", $ratio.width)
                 Text(":")
                 side("Height", $ratio.height)
-                Button("Turn", systemImage: "rotate.right") { ratio = ratio.turned }.labelStyle(.iconOnly).help("Swap width and height")
+                Button("Rotate", systemImage: "rotate.right") { ratio = ratio.turned }.labelStyle(.iconOnly).help("Swap width and height")
             }
         }
     }

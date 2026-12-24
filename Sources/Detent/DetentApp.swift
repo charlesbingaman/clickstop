@@ -15,8 +15,6 @@ struct DetentApp: App {
         Window("Shooting", id: "main") {
             ShootingView(model: delegate.model, settings: delegate.settings, input: delegate.input)
                 .frame(minWidth: 1100, minHeight: 720)
-                // Dark like other apps for looking at photos: a bright window changes how a photo is judged.
-                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1512, height: 945)
         .commands { AppMenus(model: delegate.model, settings: delegate.settings) }
@@ -28,6 +26,8 @@ struct DetentApp: App {
         Window("Client Display", id: "client") {
             ClientDisplay(model: delegate.model, settings: delegate.settings, client: delegate.model.client, desk: delegate.model.desk)
                 .frame(minWidth: 480, minHeight: 320)
+                .dressed(delegate.settings.looks, in: .photo)
+                // Seen across a room, with nothing but the photo on it.
                 .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1080, height: 720)
@@ -50,14 +50,19 @@ struct DetentApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = ShootingModel()
+    /// First, because it looks whether anything was saved before.
     let settings = ScreenSettings()
+    let model = ShootingModel()
     let input = InputMonitor()
     private var isEnding = false
+
+    /// Before there is a window, so that none opens in the wrong appearance.
+    func applicationWillFinishLaunching(_ notification: Notification) { settings.looks.apply() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        input.settings = settings
         model.start()
     }
 

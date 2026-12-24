@@ -1,4 +1,5 @@
 import Cameras
+import Shortcuts
 import SwiftUI
 
 extension CameraSetting {
@@ -38,6 +39,8 @@ extension CameraSetting {
         switch self {
         case .quality: "File Format"
         case .pictureStyle: "Style"
+        case .noiseReduction: "Noise Reduction"
+        case .autoLighting: "Auto Lighting"
         default: title
         }
     }
@@ -59,18 +62,6 @@ extension CameraSetting {
         }
     }
 
-    /// Chooses the dial, where a letter was left for it.
-    var key: String? {
-        switch self {
-        case .shutterSpeed: "S"
-        case .aperture: "A"
-        case .iso: "I"
-        case .exposureCompensation: "C"
-        case .whiteBalance: "W"
-        case .drive: "D"
-        default: nil
-        }
-    }
 }
 
 /// One camera setting on a lens ring. The ring turns and the blue dot stays: it marks where
@@ -81,6 +72,8 @@ struct ExposureDial: View {
     let isActive: Bool
     /// Set while a value is being typed, by a double-click or the Return key.
     @Binding var typing: CameraSetting?
+    /// Opens the choice of what is beside the live view.
+    let customize: () -> Void
     let activate: () -> Void
 
     @ViewState private var typed = ""
@@ -91,6 +84,7 @@ struct ExposureDial: View {
     @ViewState private var dragStart: Int?
     @ViewState private var shift: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.keys) private var keys
 
     private var choices: [SettingValue] { model.camera.choices[setting] ?? [] }
     /// What the ring carries.
@@ -103,9 +97,13 @@ struct ExposureDial: View {
     private var name: String { isAutomatic && !hasAuto && model.inUse(setting)?.isAuto == false ? "Auto \(setting.title)" : setting.title }
     /// Whether the large value is what a photo would be taken with now.
     private var isCurrent: Bool {
-        guard isAutomatic, model.camera.abilities.contains(.meter) else { return !choices.isEmpty }
+        guard isAutomatic, model.camera.abilities.contains(.meter) else { return canTurn }
         return model.camera.metered[setting]?.isLive ?? !choices.isEmpty
     }
+    private var canTurn: Bool { model.camera.canTurn(setting) }
+    /// Compensation while everything is set by hand. The dial keeps its place, and says that it does nothing.
+    private var isIdle: Bool { setting == .exposureCompensation && model.camera.ignoresCompensation }
+    private var mode: String { model.camera.values[.mode]?.name ?? "" }
     private var pitch: CGFloat { setting == .kelvin ? 30 : 44 }
 
     var body: some View {
@@ -115,7 +113,7 @@ struct ExposureDial: View {
             let shape = DialShape(height: area.size.height)
             if shape.hasMarks {
                 DialRing(position: position, marks: marks, value: shown, pitch: pitch, size: area.size, shape: shape,
-                         isLive: !choices.isEmpty, isActive: isActive)
+                         isLive: canTurn, isActive: isActive && !isIdle)
                     .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
             }
             VStack(spacing: 0) {
@@ -134,6 +132,7 @@ struct ExposureDial: View {
         }
         .background(isActive ? Theme.raised : Theme.panel)
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .edged()
         .contentShape(Rectangle())
         .overlay {
             GeometryReader { area in
@@ -144,27 +143,30 @@ struct ExposureDial: View {
                         // The large value is not a step, so only it waits for the second click.
                         if steps != 0 { model.step(setting, by: steps) }
                     }
-                    .simultaneousGesture(TapGesture(count: 2).onEnded { if !choices.isEmpty { typing = setting } })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { if canTurn { typing = setting } })
             }
         }
         .overlay(alignment: .bottom) { label }
         .popover(isPresented: Binding(get: { typing == setting }, set: { if !$0, typing == setting { typing = nil } }), arrowEdge: .leading) { entry }
         .simultaneousGesture(drag)
         .onHover { if $0 { activate() } }
-        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : hasAuto ? "Scroll, drag, or double-click to type a value. Delete sets it to Auto."
+        .help(isIdle ? idleHelp : choices.isEmpty ? "The camera sets this itself in this shooting mode." : hasAuto ? "Scroll, drag, or double-click to type a value. Delete sets it to Auto."
             : "Scroll, drag, or double-click to type a value.")
         .contextMenu {
-            ForEach(menuValues, id: \.self) { value in Button(value.name) { model.set(setting, to: value) } }
-            if !choices.isEmpty {
+            if canTurn {
+                ForEach(menuValues, id: \.self) { value in Button(value.name) { model.set(setting, to: value) } }
                 Divider()
                 Button("Type a Value…") { typing = setting }
             }
             if hasAuto, isAutomatic { Button("Lock This Value") { model.lock(setting) } }
             if CameraStatus.exposure.contains(where: model.camera.canBeAuto) { Button("Set All to Auto", action: model.resetExposure) }
+            Divider()
+            Button("Customize Dials and Buttons…", action: customize)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue(text(model.inUse(setting)))
+        .accessibilityHint(isIdle ? idleHelp : "")
         .accessibilityAdjustableAction { direction in
             model.step(setting, by: direction == .increment ? 1 : -1)
         }
@@ -173,15 +175,28 @@ struct ExposureDial: View {
 
     private var label: some View {
         // A narrow dial leaves out the key first, then part of the name.
-        ViewThatFits(in: .horizontal) {
-            label(name, showsKey: true)
-            label(name, showsKey: false)
-            label(setting.narrowTitle, showsKey: false)
+        Group {
+            if isIdle {
+                ViewThatFits(in: .horizontal) {
+                    label("\(setting.title) has no effect in \(mode)", showsKey: false)
+                    label("No effect in \(mode)", showsKey: false)
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    label(name, showsKey: true)
+                    label(name, showsKey: false)
+                    label(setting.narrowTitle, showsKey: false)
+                }
+            }
         }
         .frame(height: DialShape.label)
         .padding(.horizontal, 5)
         .padding(.bottom, 6)
         .accessibilityHidden(true)
+    }
+
+    private var idleHelp: String {
+        mode == "M" ? "Everything is set by hand. Set the ISO to Auto, or choose another mode, to use compensation." : "The camera does not use compensation in this mode."
     }
 
     private func label(_ name: String, showsKey: Bool) -> some View {
@@ -195,15 +210,15 @@ struct ExposureDial: View {
                         .fixedSize()
                         .padding(.horizontal, 7)
                         .frame(height: 18)
-                        .background(isAutomatic ? Theme.accent : .clear, in: Capsule())
+                        .background(isAutomatic ? Theme.mark : .clear, in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.line, lineWidth: isAutomatic ? 0 : 1))
                         // Larger than it looks, for a finger.
                         .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
-                .help(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : "Let the camera choose again (Delete)")
+                .help(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : keys.tip("Let the camera choose again", .resetValue))
             }
-            if showsKey, let key = setting.key { KeyCap(key: key).allowsHitTesting(false) }
+            if showsKey, let command = KeyCommand(setting) { CommandKey(command: command, place: model.desk.current == nil ? .live : .photo) }
         }
     }
 
@@ -245,7 +260,7 @@ struct ExposureDial: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { move in
-                guard let start = dragStart ?? index else { return }
+                guard canTurn, let start = dragStart ?? index else { return }
                 if dragStart == nil {
                     dragStart = start
                     activate()
@@ -303,6 +318,8 @@ private struct DialRing: View, Animatable {
     let isLive: Bool
     let isActive: Bool
 
+    @Environment(\.looked) private var looked
+
     var animatableData: Double {
         get { position }
         set { position = newValue }
@@ -321,9 +338,9 @@ private struct DialRing: View, Animatable {
             let step = pitch / radius, reach = asin(min(1, size.width / 2 / radius)) + 0.05
 
             if shape.hasMetal {
-                // Bright metal beside a photo would draw the eye, so only the dial in use is lit.
+                // Bright metal beside a photo would draw the eye, so only the dial in use is lit. On a light panel there is nothing to outshine.
                 var metal = context
-                metal.opacity = isActive ? 0.55 : 0.28
+                metal.opacity = (isActive ? 0.55 : 0.28) + (looked.isDark ? 0 : 0.25)
                 grip(metal, size, radius: radius + 12, turn: position * step, reach: reach) { line($0, from: $1, to: $2) }
             }
 
@@ -337,10 +354,10 @@ private struct DialRing: View, Animatable {
                 // Marks fade as they turn away.
                 let fade = 1 - pow(abs(angle) / reach, 3)
                 context.stroke(line(angle, from: radius, to: radius - (mark.isLong ? 17 : 10)),
-                               with: .color((mark.isLong ? Theme.ink : Theme.line).opacity(fade)), lineWidth: mark.isLong ? 3 : 1.75)
+                               with: .color(looked[mark.isLong ? .ink : .line].opacity(fade)), lineWidth: mark.isLong ? 3 : 1.75)
                 // The chosen value is already there in large.
                 guard shape.hasNumbers, !mark.label.isEmpty, abs(Double(index) - position) > 0.6 else { continue }
-                let label = context.resolve(Text(mark.label).font(Theme.display(16)).foregroundColor(Theme.soft))
+                let label = context.resolve(Text(mark.label).font(Theme.display(16)).foregroundColor(looked[.soft]))
                 let center = place(radius - 28, angle), space = label.measure(in: size)
                 let box = CGRect(x: center.x - space.width / 2, y: center.y - space.height / 2, width: space.width, height: space.height)
                 // Half a word at the edge, or one against the large value, is worse than none.
@@ -348,13 +365,14 @@ private struct DialRing: View, Animatable {
                 var turned = context
                 turned.translateBy(x: center.x, y: center.y)
                 turned.rotate(by: .radians(angle))
-                turned.opacity = fade
+                // Fainter than this, the next value could not be read.
+                turned.opacity = max(fade, 0.75)
                 turned.draw(label, at: .zero)
             }
 
             let dot = CGRect(x: middle.x - 5, y: 4, width: 10, height: 10)
-            context.fill(Path(ellipseIn: dot), with: .color(isLive ? Theme.accent : Theme.line))
-            context.stroke(Path(ellipseIn: dot.insetBy(dx: -1.5, dy: -1.5)), with: .color(Theme.ink.opacity(isLive ? 1 : 0.4)), lineWidth: 1.5)
+            context.fill(Path(ellipseIn: dot), with: .color(looked[isLive ? .accent : .line]))
+            context.stroke(Path(ellipseIn: dot.insetBy(dx: -1.5, dy: -1.5)), with: .color(looked[.ink].opacity(isLive ? 1 : 0.4)), lineWidth: 1.5)
         }
         .accessibilityHidden(true)
     }

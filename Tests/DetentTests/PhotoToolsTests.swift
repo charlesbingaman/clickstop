@@ -107,7 +107,7 @@ import UniformTypeIdentifiers
         undo.beginUndoGrouping()
         desk.turn(by: 90)
         undo.endUndoGrouping()
-        #expect(book.turn(of: item.id) == .right && desk.look(of: item.id).turn == .right && undo.undoActionName == "Turn Right")
+        #expect(book.turn(of: item.id) == .right && desk.look(of: item.id).turn == .right && undo.undoActionName == "Rotate Right")
         #expect(MarkBook(file: folder.appendingPathComponent("marks.json")).turn(of: item.id) == .right)
         #expect(item.record.shape(turned: .right) == CGSize(width: 600, height: 900))
         undo.undo()

@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import Shoots
+import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -138,13 +139,13 @@ struct DrawBar: View {
                     .accessibilityAddTraits(color == each ? .isSelected : [])
                 }
                 BarDivider()
-                BarButton(name: "Undo", symbol: "arrow.uturn.backward", key: "⌘Z") { marks.undo?.undo() }.dimmed(marks.undo?.canUndo != true)
+                BarButton(name: "Undo", symbol: "arrow.uturn.backward") { marks.undo?.undo() }.dimmed(marks.undo?.canUndo != true)
                 BarButton(name: "Remove the whole drawing", symbol: "trash") { marks.draw(Sketch(), on: current.id, name: "Remove Drawing") }
                     .dimmed(marks.sketch(on: current.id).isEmpty)
                 BarDivider()
                 Button(action: desk.toggleDrawing) { Text("Done").font(Theme.text(13, .semibold)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
-                    .help("Stop drawing (D)")
+                    .tip("Stop drawing", .draw)
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
@@ -157,21 +158,23 @@ struct DrawBar: View {
 struct BarButton: View {
     let name: String
     let symbol: String
-    var key: String?
+    /// The command whose key does the same.
+    var command: KeyCommand?
     var width: CGFloat = 44
     var isOn = false
     let action: () -> Void
+    @Environment(\.keys) private var keys
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+                .foregroundStyle(isOn ? AnyShapeStyle(Theme.ground) : AnyShapeStyle(.primary))
                 .frame(width: width, height: 44)
-                .background { if isOn { Circle().fill(.white.opacity(0.85)).frame(width: 36, height: 36) } }
+                .background { if isOn { Circle().fill(Theme.ink.opacity(0.85)).frame(width: 36, height: 36) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(key.map { "\(name) (\($0))" } ?? name)
+        .help(command.map { keys.tip(name, $0) } ?? name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

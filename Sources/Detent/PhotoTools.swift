@@ -3,6 +3,7 @@ import ImageIO
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -199,8 +200,8 @@ struct PhotoRail: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing).dimmed(desk.isComparing)
-            BarButton(name: "Histogram", symbol: "chart.bar.fill", key: "H", isOn: settings.choices.cull.showsTones) { settings.choices.cull.showsTones.toggle() }
+            BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing).dimmed(desk.isComparing)
+            BarButton(name: "Histogram", symbol: "chart.bar.fill", command: .histogram, isOn: settings.choices.cull.showsTones) { settings.choices.cull.showsTones.toggle() }
             GridRailButton(settings: settings, isPhoto: true)
             Menu { PhotoAssistants(settings: settings, desk: desk) } label: {
                 Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).contentShape(Circle())
@@ -234,8 +235,8 @@ struct PhotoAssistants: View {
         }
         CropPicker(settings: settings).disabled(!settings.choices.cull.showsGuides)
         Divider()
-        Button("Turn Left", systemImage: "rotate.left") { desk.turn(by: -90) }
-        Button("Turn Right", systemImage: "rotate.right") { desk.turn(by: 90) }
+        Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }
+        Button("Rotate Right", systemImage: "rotate.right") { desk.turn(by: 90) }
     }
 
     /// Nothing is chosen while grid lines are off, and choosing one shows it.
@@ -245,36 +246,6 @@ struct PhotoAssistants: View {
             settings.choices.overlayIndex = new
             settings.choices.cull.showsGuides = true
         })
-    }
-}
-
-extension CullKeys {
-    /// The keys of the live view's assistants, for the photo on show. They stay on from photo to photo.
-    static func assist(_ event: NSEvent, _ desk: PhotoDesk, _ settings: ScreenSettings, _ place: MarkLook.Place) -> Bool {
-        let hasShift = event.modifierFlags.contains(.shift)
-        func toggle(_ choice: WritableKeyPath<CullChoices, Bool>, _ words: String? = nil) {
-            guard !event.isARepeat else { return }
-            settings.choices.cull[keyPath: choice].toggle()
-            // On a photo without any there would be nothing to see.
-            if let words, settings.choices.cull[keyPath: choice] { desk.say(words, canUndo: false) }
-        }
-        let limits = settings.choices.cull.limits
-        if event.keyCode == 53, settings.isPlacingPoint { // escape
-            settings.isPlacingPoint = false
-            return true
-        }
-        switch MarkKeys.name(event) {
-        case "H" where hasShift: if !event.isARepeat { settings.nextScope(isPhoto: true) }
-        case "H": toggle(\.showsTones)
-        case "E": toggle(\.showsHighlights, "Highlights from \(Int(limits.highlights))% are red")
-        case "J": toggle(\.showsShadows, "Shadows up to \(Int(limits.shadows))% are blue")
-        case "I": toggle(\.showsDetails)
-        case "Y": toggle(\.showsFocusPoints)
-        // In the library G alone goes back to all photos, as in Lightroom.
-        case "G" where hasShift || place == .shooting: toggle(\.showsGuides)
-        default: return false
-        }
-        return true
     }
 }
 

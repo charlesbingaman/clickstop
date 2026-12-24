@@ -88,7 +88,7 @@ final class MarkBook: ObservableObject {
         return true
     }
 
-    // MARK: Turning
+    // MARK: Rotating
 
     /// How far a photo is turned on screen. Its file is as it was.
     func turn(of photo: URL) -> LiveTurn { turns[photo.path] }
@@ -97,7 +97,7 @@ final class MarkBook: ObservableObject {
     @discardableResult
     func turn(_ photos: [URL], by degrees: Int) -> Bool {
         let new = Dictionary(photos.map { ($0, turn(of: $0).turned(by: degrees)) }) { first, _ in first }
-        return turn(new, name: "Turn \(degrees < 0 ? "Left" : "Right")")
+        return turn(new, name: "Rotate \(degrees < 0 ? "Left" : "Right")")
     }
 
     private func turn(_ new: [URL: LiveTurn], name: String) -> Bool {
@@ -121,6 +121,25 @@ final class MarkBook: ObservableObject {
         do { try store.set([photo.path: marks]) } catch { onProblem(error) }
         changed.send([photo])
         onChange([photo])
+    }
+
+    // MARK: Folders that move
+
+    /// Marks, drawings and turns also count for the photos at another place, where the folder is about to go.
+    func copy(from old: URL, to new: URL) throws {
+        objectWillChange.send()
+        try store.copy(from: old.path, to: new.path)
+        try sketches.copy(from: old.path, to: new.path)
+        try turns.copy(from: old.path, to: new.path)
+    }
+
+    /// For a place where the photos no longer are. Steps to undo from before would mark them there, so they go too.
+    func forget(_ folder: URL) {
+        objectWillChange.send()
+        try? store.forget(folder.path)
+        try? sketches.forget(folder.path)
+        try? turns.forget(folder.path)
+        undo?.removeAllActions(withTarget: self)
     }
 
     func tidy() {

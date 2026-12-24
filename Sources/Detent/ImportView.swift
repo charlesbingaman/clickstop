@@ -2,6 +2,7 @@ import AppKit
 import Cameras
 import Ingest
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// Shows the memory card as days and shoots. Each shoot takes a name, and the right side
@@ -20,7 +21,8 @@ struct ImportView: View {
     @ViewState private var anchor: UInt32?
     @ViewState private var head: UInt32?
     @ViewState private var shown = Shown()
-    @ViewState private var keys = CardCullKeys()
+    @ViewState private var keys = CullKeys()
+    @ViewState private var reader = KeyReader()
     @ViewState private var pauseFrame = CGRect.zero
     @FocusState private var naming: UInt32?
 
@@ -38,6 +40,7 @@ struct ImportView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .inspector(isPresented: Binding { importer.showsInspector && !cull.isOpen } set: { if !cull.isOpen { importer.showsInspector = $0 } }) {
                 ImportPlan(importer: importer, lightroom: importer.lightroom, pauseFrame: $pauseFrame)
+                    .matchedPane(Theme.panel)
                     .inspectorColumnWidth(min: 320, ideal: 360, max: 460)
             }
             .navigationTitle(!cull.isOpen ? "Import" : isCopying || importer.shoots.allSatisfy { importer.advice[$0.id] == .copied } ? "Cull Photos" : "Cull Before Importing")
@@ -92,7 +95,7 @@ struct ImportView: View {
                 .disabled(isCopying || cull.desk.tally.picked == 0)
                 .help("Leave out every photo that is not picked, and go back to name the shoots")
             Button(action: stopCulling) { Text("Done").toolbarWords() }
-                .buttonStyle(.borderedProminent)
+                .prominentInToolbar()
                 .help("Back to the shoots. Rejected photos are left out (Esc)")
         }
     }
@@ -106,14 +109,14 @@ struct ImportView: View {
         ToolbarItem(placement: .primaryAction) {
             if isCopying {
                 // The menu has the same shortcut, but can be a moment behind.
-                Button(action: importer.stop) { Text("Stop").toolbarWords() }.keyboardShortcut(".").help("Stop here. The originals stay where they are (⌘.)")
+                Button(action: importer.stop) { Text("Stop").toolbarWords() }.menuKey(.stopImport, settings.keys).tip("Stop here. The originals stay where they are", .stopImport)
             } else {
                 StartButton(importer: importer, isNaming: naming != nil)
             }
         }
         ToolbarItem(placement: .primaryAction) {
             Button(importer.showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { importer.showsInspector.toggle() }
-                .help("\(importer.showsInspector ? "Hide" : "Show") folders and options (⌥⌘I)")
+                .tip("\(importer.showsInspector ? "Hide" : "Show") folders and options", .inspector)
         }
     }
 
@@ -325,7 +328,7 @@ struct ImportView: View {
                 }
                 Button("Cull Photos", systemImage: "eye") { startCulling(at: shoot.shots.first) }
                     .labelStyle(.iconOnly)
-                    .help("Look at these photos large, and choose which to import (V)")
+                    .tip("Look at these photos large, and choose which to import", .judgeCard)
             }
             ScrollViewReader { strip in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -355,6 +358,7 @@ struct ImportView: View {
         .controlSize(.large)
         .padding(12)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .edged()
         .overlay {
             if active == shoot.id { RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(Theme.line, lineWidth: 1) }
         }
@@ -459,35 +463,48 @@ struct ImportView: View {
     }
 
     private func press(_ event: NSEvent) -> Bool {
-        let shoots = order
-        let index = shoots.firstIndex { $0.id == active }
-        if cull.isOpen { return keys.press(event, cull.desk, settings, close: stopCulling) }
-        switch event.keyCode {
-        case 53 where !selected.isEmpty: selected = [] // escape
-        case 53: importer.isOpen = false
-        case 123 where !selected.isEmpty: move(-1, extends: event.modifierFlags.contains(.shift)) // left
-        case 124 where !selected.isEmpty: move(1, extends: event.modifierFlags.contains(.shift)) // right
-        case 49 where !selected.isEmpty: if !event.isARepeat { importer.toggle(selectedShots) } // space
-        case 125, 126: // down, up
-            selected = []
-            let step = event.keyCode == 125 ? 1 : -1
-            let next = index.map { $0 + step } ?? 0
-            guard let shoot = shoots[safe: next] else { break }
-            active = shoot.id
-            // On the way up the day comes into view with its first shoot.
-            let isFirst = step < 0 && shoots[safe: next - 1]?.day != shoot.day
-            show(isFirst ? Line.place(of: shoot.day) : Line.place(of: shoot.id))
-        case 123: importer.setPause(importer.pauseIndex - 1)
-        case 124: importer.setPause(importer.pauseIndex + 1)
-        case 49: if !event.isARepeat, let index { importer.toggle(shoots[index]) }
+        if cull.isOpen { return keys.press(event, in: .card, cull.desk, settings, close: stopCulling, otherwise: input.run) }
+        let shoots = order, index = shoots.firstIndex { $0.id == active }, extends = event.modifierFlags.contains(.shift)
+        switch event.plainKey {
+        case "Esc" where !selected.isEmpty: selected = []
+        case "Esc": importer.isOpen = false
+        case "Left" where !selected.isEmpty: move(-1, extends: extends)
+        case "Right" where !selected.isEmpty: move(1, extends: extends)
+        case "Left": importer.setPause(importer.pauseIndex - 1)
+        case "Right": importer.setPause(importer.pauseIndex + 1)
+        case "Space" where !selected.isEmpty: if !event.isARepeat { importer.toggle(selectedShots) }
+        case "Space": if !event.isARepeat, let index { importer.toggle(shoots[index]) }
+        case "Up", "Down": go(event.plainKey == "Down" ? 1 : -1, from: index, in: shoots)
         default:
-            let key = event.charactersIgnoringModifiers?.uppercased()
-            if key == "N", active != nil { naming = active; return true }
-            if key == "C", importer.canCull { importer.cullImported(); return true }
-            if key == "V", let index { startCulling(at: selectedShots.first ?? shoots[index].shots.first); return true }
-            guard let index, key == "D" else { return false }
-            let day = shoots[index].day
-            if !event.isARepeat, importer.partCount(of: day) > 1 { importer.setWhole(day, !importer.isWhole(day)) }
+            guard case .command(let command) = reader.read(event, in: .importing, nil, settings) else { return false }
+            return perform(command, on: index.map { shoots[$0] })
+        }
+        return true
+    }
+
+    /// On to the next shoot, or back to the one before.
+    private func go(_ step: Int, from index: Int?, in shoots: [CardShoot]) {
+        selected = []
+        let next = index.map { $0 + step } ?? 0
+        guard let shoot = shoots[safe: next] else { return }
+        active = shoot.id
+        // On the way up the day comes into view with its first shoot.
+        let isFirst = step < 0 && shoots[safe: next - 1]?.day != shoot.day
+        show(isFirst ? Line.place(of: shoot.day) : Line.place(of: shoot.id))
+    }
+
+    private func perform(_ command: KeyCommand, on shoot: CardShoot?) -> Bool {
+        switch command {
+        case .nameShoot:
+            guard shoot != nil else { return false }
+            naming = active
+        case .judgeCard:
+            guard let shoot else { return false }
+            startCulling(at: selectedShots.first ?? shoot.shots.first)
+        case .joinDay:
+            guard let day = shoot?.day, importer.partCount(of: day) > 1 else { return false }
+            importer.setWhole(day, !importer.isWhole(day))
+        default: return input.run(command)
         }
         return true
     }
@@ -647,7 +664,7 @@ private struct ImportPlan: View {
                 }
                 .monospacedDigit()
                 Button("Start Culling", action: importer.cullImported).disabled(!importer.canCull)
-                    .help("Judge the photos that are here already. The others join them as they arrive (C)")
+                    .tip("Cull the photos that are here already. The others join them as they arrive", .cullImported)
             }
         } else if let summary = importer.summary {
             Section("Last Import") { result(summary) }
@@ -689,7 +706,7 @@ private struct ImportPlan: View {
         }
         if importer.canCull || !summary.folders.isEmpty {
             HStack {
-                if importer.canCull { Button("Cull These Photos", action: importer.cullImported).help("Judge them one by one (C)") }
+                if importer.canCull { Button("Cull These Photos", action: importer.cullImported).tip("Look at them one by one", .cullImported) }
                 if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
             }
         }
@@ -743,7 +760,7 @@ private struct StartButton: View {
 
     var body: some View {
         Button(action: importer.startOrAsk) { Text(label).toolbarWords() }
-            .buttonStyle(.borderedProminent)
+            .prominentInToolbar()
             // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
             .keyboardShortcut(isNaming ? nil : .defaultAction)
             .disabled(!importer.canStart)
@@ -766,6 +783,8 @@ private struct DayLine: View {
     let isChosen: (CardShoot) -> Bool
     let choose: (UInt32) -> Void
 
+    @Environment(\.looked) private var looked
+
     var body: some View {
         let midnight = CameraClock.calendar.startOfDay(for: shoots[0].start)
         // A shoot that runs past midnight makes the line longer.
@@ -774,7 +793,7 @@ private struct DayLine: View {
             GeometryReader { space in
                 Canvas { context, size in
                     let width = size.width / (hours * 6)
-                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(Theme.raised))
+                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(looked[.raised]))
                     let counts = shoots.map { shoot in
                         Dictionary(grouping: shoot.shots) { Int($0.taken.timeIntervalSince(midnight) / 600) }.mapValues(\.count)
                     }
@@ -784,7 +803,7 @@ private struct DayLine: View {
                             // The root keeps a single photo visible next to a long burst.
                             let height = max(4, size.height * (Double(count) / Double(highest)).squareRoot())
                             context.fill(Path(CGRect(x: Double(slot) * width, y: size.height - height, width: max(width - 1, 2), height: height)),
-                                         with: .color(isChosen(shoot) ? Theme.accent : Theme.line))
+                                         with: .color(looked[isChosen(shoot) ? .mark : .line]))
                         }
                     }
                 }
@@ -926,6 +945,7 @@ private struct ShotPicture: View, Equatable {
 /// Opens the import from the toolbar. The badge counts new photos, or those still to copy.
 struct ImportButton: View {
     @ObservedObject var importer: ImportModel
+    @Environment(\.keys) private var keys
 
     var body: some View {
         let isCopying = importer.phase == .copying
@@ -934,10 +954,10 @@ struct ImportButton: View {
         let left = importer.progress.secondsLeft.map { ". " + ClockText.wait($0) } ?? ""
         let symbol = importer.needsLook ? "exclamationmark.triangle" : "square.and.arrow.down"
         let button = Button("Import Photos", systemImage: symbol) { importer.isOpen = true }
-            .help(importer.needsLook ? "Some photos were not copied. Click to see why (⇧⌘I)"
-                : isCopying ? "Importing, \(count(waiting, "file")) to go\(left)"
-                : raws > 0 && raws == waiting ? "Import \(count(raws, "RAW file")) that are only on the card (⇧⌘I)"
-                : waiting > 0 ? "Import \(count(waiting, "new photo")) (⇧⌘I)" : "Import photos from the camera or a card (⇧⌘I)")
+            .help(isCopying && !importer.needsLook ? "Importing, \(count(waiting, "file")) to go\(left)"
+                : keys.tip(importer.needsLook ? "Some photos were not copied. Click to see why"
+                    : raws > 0 && raws == waiting ? "Import \(count(raws, "RAW file")) that are only on the card"
+                    : waiting > 0 ? "Import \(count(waiting, "new photo"))" : "Import photos from the camera or a card", .importPhotos))
         if #available(macOS 26, *) { button.badge(waiting) } else { button }
     }
 }

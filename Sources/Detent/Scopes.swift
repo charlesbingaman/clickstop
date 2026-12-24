@@ -2,6 +2,7 @@ import AppKit
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// The newest measurement. Only what draws it watches it, because in the live view it changes with every picture.
@@ -133,7 +134,7 @@ struct LiveScopePanel: View {
                 small
             }
         }
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .captionGround(in: RoundedRectangle(cornerRadius: 14))
         .background(PlaceFinder(place: settings.scopePlace))
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .offset(travel)
@@ -281,7 +282,7 @@ struct ScopeCard: View {
                             }
                         }
                         .pickerStyle(.segmented).labelsHidden()
-                        .help("Histogram, waveform, RGB parade, vectorscope or zones (⇧H)")
+                        .tip("Histogram, waveform, RGB parade, vectorscope or zones", .nextScope)
                         Spacer(minLength: 0)
                         ScopeMenu(settings: settings, hasName: false)
                         if let shrink {
@@ -329,6 +330,7 @@ struct ScopeCard: View {
 
 /// The options of the view on show. With its name where there is no room for all views beside each other.
 private struct ScopeMenu: View {
+    @Environment(\.keys) private var keys
     @ObservedObject var settings: ScreenSettings
     let hasName: Bool
 
@@ -344,7 +346,7 @@ private struct ScopeMenu: View {
             }
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .help(hasName ? "Another view, and its options (⇧H for the next one)" : "Options for this view, and what is measured")
+        .help(hasName ? keys.tip("Options and another view. The next one", .nextScope) : "Options for this view, and what is measured")
         .accessibilityLabel(hasName ? "View: \(kind.rawValue)" : "Options")
     }
 }
@@ -386,6 +388,7 @@ struct ScopeItems: View {
 
 /// One of the two warnings with how much it covers. It paints the picture in the color of its box.
 private struct ScopeWarningButton: View {
+    @Environment(\.keys) private var keys
     @ObservedObject var feed: ScopeFeed
     let warnings: ScopeWarnings
     let isHighlights: Bool
@@ -407,8 +410,8 @@ private struct ScopeWarningButton: View {
             .frame(minHeight: isSmall ? 24 : nil)
             .contentShape(Rectangle())
         }
-        .help(isHighlights ? "Paint blown highlights red (E). At least one color is at \(Int(limits.highlights))% or above there."
-              : "Paint blocked shadows blue (J). All three colors are at \(Int(limits.shadows))% or below there.")
+        .help(isHighlights ? keys.tip("Paint blown highlights red", .highlights) + ". At least one color is at \(Int(limits.highlights))% or above there."
+              : keys.tip("Paint blocked shadows blue", .shadows) + ". All three colors are at \(Int(limits.shadows))% or below there.")
         .accessibilityLabel(name)
         .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: " percent")) \(isHighlights ? "blown" : "blocked")" },
                              isOn.wrappedValue ? "shown on the picture" : "not shown on the picture"].compactMap { $0 }.joined(separator: ", "))
@@ -508,7 +511,7 @@ private struct PointRows: View {
             Text(point.letter).fontWeight(.semibold)
             RoundedRectangle(cornerRadius: Theme.notch)
                 .fill(patch.map { Color(.sRGB, red: $0.red / 255, green: $0.green / 255, blue: $0.blue / 255) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(.white.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 18, height: 18)
             Text(patch.map { "\(Int(($0.level / 2.55).rounded()))%" } ?? "–")
             Text(patch.map { Light.text($0.stops) } ?? "–")
@@ -533,7 +536,7 @@ private struct ColorLine: View {
         let reading = pointed.reading
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: Theme.control).fill(reading.map { Color(cgColor: $0.color) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.white.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 30, height: 30)
             column(reading?.spaceName ?? "RGB", reading.map { [$0.patch.red, $0.patch.green, $0.patch.blue] })
             column("HSB", reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] })
@@ -566,7 +569,7 @@ private struct PointedSwatch: View {
         let patch = pointed.reading?.patch
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: Theme.notch).fill(pointed.reading.map { Color(cgColor: $0.color) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(.white.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 18, height: 18)
             Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "Color").font(Theme.text(12)).monospacedDigit()
                 .foregroundStyle(patch == nil ? Theme.soft : Theme.ink).lineLimit(1).minimumScaleFactor(0.75)

@@ -2,6 +2,7 @@ import AppKit
 import Library
 import LiveTools
 import Shoots
+import Shortcuts
 import SwiftUI
 
 /// The photo being judged, as large as it gets, or several side by side. The marking buttons are on the filmstrip, so that nothing is in the way here.
@@ -39,11 +40,11 @@ struct PhotoStage: View {
             if let item = desk.current, !desk.isComparing {
                 GeometryReader { space in
                     // Between the buttons in the corners if there is room for it in the middle, and else below the left one.
-                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 900
+                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 980
                     PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
                         .padding(.top, isBelow ? 16 + cornerRoom : 16)
-                        .padding(.leading, hasCorners && !isBelow ? 194 : 16)
-                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 194) : 16)
+                        .padding(.leading, hasCorners && !isBelow ? 234 : 16)
+                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 234) : 16)
                         .frame(maxWidth: .infinity, alignment: isBelow ? .leading : .center)
                 }
             }
@@ -66,6 +67,7 @@ struct PhotoStage: View {
             .animation(.easeOut(duration: 0.15), value: desk.said)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .contextMenu { SurroundItems(looks: settings.looks, place: .photo) }
     }
 
     /// Every pixel if they are there. Nothing is measured that no one has asked for.
@@ -200,7 +202,7 @@ private struct PhotoCaption: View {
     private var exposure: String? { (item.record.facts?.exposure).flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") } }
 
     /// The usual gray is hard to read over a mid-tone photo.
-    private var quiet: Color { .white.opacity(0.8) }
+    private var quiet: Tone { Theme.ink.opacity(0.85) }
 
     private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true, below: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -223,7 +225,7 @@ private struct PhotoCaption: View {
         }
         .font(Theme.text(13)).monospacedDigit().lineLimit(1)
         .padding(.horizontal, 14).frame(height: below == nil ? 32 : 50)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .captionGround(in: RoundedRectangle(cornerRadius: 16))
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
     }
@@ -305,7 +307,7 @@ private struct ComparedPhoto: View {
                 }
                 .font(Theme.text(12)).lineLimit(1)
                 .padding(.horizontal, 12).frame(height: 28)
-                .background(.regularMaterial, in: Capsule())
+                .captionGround(in: Capsule())
                 .padding(10)
                 .padding(.top, topRoom)
                 .allowsHitTesting(false)
@@ -328,16 +330,23 @@ private struct CullBar: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var zoom: ZoomState
     @ObservedObject var marks: MarkBook
+    @Environment(\.keys) private var keys
+
+    /// "Color label (6, 7, 8, 9)"
+    private var colorTip: String {
+        let all = [KeyCommand.red, .yellow, .green, .blue, .purple].compactMap { keys.shortcut(for: $0)?.title }
+        return all.isEmpty ? "Color label" : "Color label (\(all.joined(separator: ", ")))"
+    }
 
     var body: some View {
         if let current = desk.current {
             let marks = marks[current.id]
             HStack(spacing: 2) {
-                BarButton(name: "Reject", symbol: "xmark", key: "X", isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
-                BarButton(name: "Pick", symbol: "flag.fill", key: "P", isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
+                BarButton(name: "Reject", symbol: "xmark", command: .reject, isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
+                BarButton(name: "Pick", symbol: "flag.fill", command: .pick, isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
                 BarDivider()
                 ForEach(1...5, id: \.self) { star in
-                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", key: "\(star)", width: 34) { desk.run(.stars(star)) }
+                    BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", command: KeyCommand.stars[star], width: 34) { desk.run(.stars(star)) }
                 }
                 BarDivider()
                 Menu {
@@ -349,17 +358,17 @@ private struct CullBar: View {
                         .frame(width: 18, height: 18).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                .help("Color label (6 to 9)")
+                .help(colorTip)
                 .accessibilityLabel("Color label")
                 BarDivider()
                 if desk.group(of: current.id).count > 1 {
-                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", key: "K") { desk.keepOnly() }
+                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
                 }
-                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", key: "C", isOn: desk.isComparing) { desk.toggleCompare() }
-                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", key: "Z") {
+                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", command: .compare, isOn: desk.isComparing) { desk.toggleCompare() }
+                BarButton(name: zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", command: .zoom) {
                     desk.toggleZoom()
                 }
-                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing) }
+                if !desk.isOnCard { BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", command: .draw, action: desk.toggleDrawing) }
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
@@ -381,6 +390,7 @@ struct PhotoColumn: View {
     var flaws: FlawFinder?
     /// Along the bottom of the window, where the dials can be too.
     var isRow = false
+    @Environment(\.keys) private var keys
 
     /// Where nothing else decides it.
     static let width: CGFloat = 320
@@ -399,7 +409,7 @@ struct PhotoColumn: View {
             if isRow {
                 HStack(alignment: .top, spacing: Theme.gap) {
                     if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
-                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape) }
+                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
                     close
                 }
             } else {
@@ -417,7 +427,7 @@ struct PhotoColumn: View {
                             scroller {
                                 VStack(spacing: 16) {
                                     if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
-                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape) }
+                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
                                 }
                             }
                             .frame(minHeight: 120)
@@ -430,7 +440,7 @@ struct PhotoColumn: View {
     }
 
     private func tones(_ item: CullItem) -> some View {
-        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isLow: isRow).background(Theme.panel, in: Self.shape)
+        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isLow: isRow).background(Theme.panel, in: Self.shape).edged()
     }
 
     /// What goes on below fades out, so that one can tell.
@@ -445,13 +455,19 @@ struct PhotoColumn: View {
             }
     }
 
+    /// "Close. H or I brings it back."
+    private var closeTip: String {
+        let back = [KeyCommand.histogram, .photoInfo].compactMap { keys.shortcut(for: $0, in: desk.isOnCard ? .card : .photo)?.title }
+        return back.isEmpty ? "Close" : "Close. \(back.joined(separator: " or ")) brings it back."
+    }
+
     private var close: some View {
         Button { settings.choices.cull.showsColumn = false } label: {
             Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
                 .frame(width: 32, height: 32).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Close. H or I brings it back.")
+        .help(closeTip)
         .accessibilityLabel("Close the column beside the photo")
     }
 }

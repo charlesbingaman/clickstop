@@ -1,5 +1,6 @@
 import Cameras
 import LiveTools
+import Shortcuts
 import SwiftUI
 
 /// The live view, or a photo being looked at, with the chosen assistants on top.
@@ -34,13 +35,14 @@ struct Viewer: View {
 
     var body: some View {
         ZStack {
-            // Neutral, so that nothing colored touches a photo.
-            if model.hasFrame || desk.current != nil || model.lastFrame != nil { Theme.photoGround } else { Theme.panel }
+            if desk.current != nil { Theme.photoGround } else if model.hasFrame || model.lastFrame != nil { Theme.liveGround } else { Theme.panel }
             picture
             if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+        // Where other apps for photos have it: a right click beside the picture.
+        .contextMenu { SurroundItems(looks: settings.looks, place: .shooting) }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
             do { try settings.overlay(url) } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
@@ -53,7 +55,7 @@ struct Viewer: View {
             model.scopes = new
         }
         .overlay(alignment: .bottom) {
-            if settings.isEditingLines, !model.isZoomed {
+            if settings.isEditingLines, !model.isZoomed, desk.current == nil {
                 GuideBar(settings: settings).padding(16)
             } else if focus.isOpen, model.hasFrame, desk.current == nil {
                 FocusBar(model: model, focus: focus).padding(16)
@@ -68,7 +70,10 @@ struct Viewer: View {
             // Where the way back is in every window.
             if desk.current != nil {
                 Button(action: model.closeReview) {
-                    Label("Back to Live View", systemImage: "camera.viewfinder")
+                    HStack(spacing: 8) {
+                        Label("Back to Live View", systemImage: "camera.viewfinder")
+                        if let shortcut = settings.keys.switchKey(isBack: true) { KeyCaps(shortcut: shortcut).accessibilityHidden(true) }
+                    }
                         .font(Theme.text(13, .medium))
                         .padding(.horizontal, 16)
                         .frame(height: 44)
@@ -114,7 +119,7 @@ struct Viewer: View {
     }
 
     /// How things stand, for as long as they do.
-    private func strip(_ title: String, _ text: String, _ symbol: String, _ color: Color) -> some View {
+    private func strip(_ title: String, _ text: String, _ symbol: String, _ color: Tone) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(color)
             VStack(alignment: .leading, spacing: 1) {
@@ -277,7 +282,7 @@ private struct Readouts: View {
             if choices.showsExposure, !exposure.isEmpty {
                 Text(exposure).font(Theme.display(28)).monospacedDigit().fixedSize()
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .captionGround(in: RoundedRectangle(cornerRadius: 14))
                     .allowsHitTesting(false)
             }
             if choices.showsHistogram { LiveScopePanel(model: model, settings: settings, room: room) }
@@ -294,7 +299,7 @@ private struct Readouts: View {
                     }
                 }
                 .padding(12)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .captionGround(in: RoundedRectangle(cornerRadius: 14))
                 .allowsHitTesting(false)
             }
         }
