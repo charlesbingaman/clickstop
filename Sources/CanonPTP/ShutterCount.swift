@@ -53,7 +53,7 @@ public enum ShutterCount: Sendable, Equatable {
         return count
     }
 
-    private static func exifBlock(inJPEG data: Data) -> Data? {
+    static func exifBlock(inJPEG data: Data) -> Data? {
         let reader = ByteReader(data)
         guard reader.u16(0) == 0xD8FF else { return nil }
         var offset = 2
@@ -101,13 +101,13 @@ public enum ShutterCount: Sendable, Equatable {
         return nil
     }
 
-    private static func child(_ path: [String], of data: Data) -> Data? {
+    static func child(_ path: [String], of data: Data) -> Data? {
         path.reduce(data as Data?) { parent, name in
             parent.flatMap { boxes(in: $0).first { $0.name == name }?.body }
         }
     }
 
-    private static func boxes(in data: Data) -> [(name: String, body: Data)] {
+    static func boxes(in data: Data) -> [(name: String, body: Data)] {
         let reader = ByteReader(data)
         var found: [(name: String, body: Data)] = []
         var offset = 0
@@ -122,7 +122,7 @@ public enum ShutterCount: Sendable, Equatable {
 }
 
 /// Just enough little-endian TIFF, the layout of Canon's photo information.
-private struct TIFF {
+struct TIFF {
     private let reader: ByteReader
     init(_ data: Data) { reader = ByteReader(data) }
 

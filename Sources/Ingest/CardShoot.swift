@@ -18,6 +18,9 @@ public enum CameraClock {
 
     static func hour(of date: Date) -> Int { calendar.component(.hour, from: date) }
 
+    /// This Mac's clock, read the way the camera's is.
+    public static var now: Date { Date().addingTimeInterval(Double(TimeZone.current.secondsFromGMT())) }
+
     /// The same clock reading in this Mac's time zone, for a file's date in Finder.
     public static func local(_ date: Date) -> Date {
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)

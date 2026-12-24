@@ -77,6 +77,11 @@ final class ShootBook: ObservableObject {
         return numbers.place(for: fileName, in: current, camera: camera ?? "Camera")
     }
 
+    /// For photos that are already on the card. They share the count with new ones, so numbers never clash.
+    func place(importing fileName: String, in shoot: Shoot, camera: String?) -> Place {
+        numbers.place(for: fileName, in: shoot, camera: camera ?? "Camera")
+    }
+
     /// The sets that already have a folder in the current shoot.
     func sets() -> [String] {
         guard let current else { return [] }

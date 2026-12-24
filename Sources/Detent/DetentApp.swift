@@ -17,6 +17,8 @@ struct DetentApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Shoot") { delegate.model.shoots.isChoosing = true }
                     .keyboardShortcut("n")
+                Button("Import from Camera…") { delegate.model.importer.isOpen = true }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
             }
             CommandMenu("Camera") {
                 Button("Use Demo Camera") { delegate.model.startDemo() }

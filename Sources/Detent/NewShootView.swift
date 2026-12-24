@@ -38,6 +38,7 @@ struct NewShootView: View {
         VStack(alignment: .leading, spacing: 24) {
             BrandPicture(name: "detent-wordmark-white").frame(height: 24)
             Text("New shoot").font(Theme.display(44))
+            ImportRow(importer: model.importer)
             field("Shoot name", text: $draft.name, prompt: "Untitled shoot").focused($isNaming)
             field("First set (optional)", text: $draft.set, prompt: "A look, a product, a scene")
             VStack(alignment: .leading, spacing: 8) {

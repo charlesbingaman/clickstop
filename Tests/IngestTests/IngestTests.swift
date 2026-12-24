@@ -95,6 +95,7 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         try log.add(name: "IMG_0009.JPG", size: 5, taken: nil, copy: copy)
 
         let again = CopyLog(file: url)
+        #expect(again.copy(of: photo)?.path == copy.path)
         #expect(again.status(of: photo) == .copied && again.newest == photo.taken)
         #expect(again.status(of: file("IMG_0001.JPG", "2026-12-24 08:00", handle: 1, size: 101)) == .new)
         #expect(again.status(of: file("IMG_0001.JPG", "2025-12-24 08:00", handle: 1)) == .new)
@@ -109,7 +110,10 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         }
         #expect(advice(old, [], nil) == .leftBehind && advice(new, [], nil) == .latestDay)
         #expect(advice(old, [1, 2, 3], old.end) == .copied && advice(new, [1, 2, 3], old.end) == .newSinceLastImport)
-        #expect(advice(old, [2], old.end) == .partlyCopied(1) && advice(old, [], new.end) == .leftBehind)
+        #expect(advice(old, [2], old.end) == .partlyCopied(1, restIsNew: true) && advice(old, [], new.end) == .leftBehind)
+        // The last photo is copied, so the first was left out on purpose.
+        #expect(advice(new, [11, 12], new.end) == .partlyCopied(2, restIsNew: false))
+        #expect(!advice(new, [11, 12], new.end).isSuggested && advice(new, [10], new.start).isSuggested)
     }
 }
 
@@ -169,6 +173,23 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         for length in 1..<record.count {
             #expect(throws: CameraError.malformedReply) { try CardEntry.parse(record.prefix(length)) }
         }
+    }
+
+    @Test func orientation() {
+        var tiff = Data([0x49, 0x49, 42, 0])
+        tiff.append(le: UInt32(8))
+        for word: UInt16 in [1, 0x0112, 3, 1, 0, 6, 0, 0, 0] { tiff.append(le: word) }
+        #expect(PhotoHeader.orientation(in: tiff) == 6) // CR2
+        let exif = Data("Exif\0\0".utf8) + tiff
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(exif.count + 2)]) + exif + Data([0xFF, 0xDA, 0, 0])
+        #expect(PhotoHeader.orientation(in: jpeg) == 6)
+        func box(_ name: String, _ body: Data) -> Data {
+            let size = body.count + 8
+            return Data([0, 0, UInt8(size >> 8), UInt8(size & 255)]) + Data(name.utf8) + body
+        }
+        let cr3 = box("ftyp", Data(count: 16)) + box("moov", box("uuid", Data(count: 16) + box("CMT1", tiff)))
+        #expect(PhotoHeader.orientation(in: cr3) == 6)
+        #expect(PhotoHeader.orientation(in: Data()) == nil && PhotoHeader.orientation(in: cr3.prefix(60)) == nil)
     }
 
     @Test func times() {

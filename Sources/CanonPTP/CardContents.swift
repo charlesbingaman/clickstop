@@ -56,6 +56,13 @@ extension CameraSession {
         try await run(CardOperation.getThumb, [file.id], busyRetries: 20).data
     }
 
+    /// Which way up the camera was, as the number that photo files use (1 is upright). The
+    /// small picture does not say it. Reads only the start of the file.
+    public func orientation(of file: CardFile) async throws -> UInt32 {
+        let start = try await run(CanonOperation.getPartialObject, [file.id, 0, UInt32(min(file.size, 1 << 17))], busyRetries: 20).data
+        return PhotoHeader.orientation(in: start) ?? 1
+    }
+
     private enum Kind { case photo, movie, other }
 
     private static func kind(of file: CardFile) -> Kind {
@@ -195,5 +202,17 @@ struct CardEntry: Equatable {
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return calendar.date(from: DateComponents(year: number(0..<4), month: number(4..<6), day: number(6..<8),
                                                   hour: number(8..<10), minute: number(10..<12), second: number(12..<14)))
+    }
+}
+
+enum PhotoHeader {
+    /// - Parameter start: the first part of a JPEG, CR3 or CR2.
+    static func orientation(in start: Data) -> UInt32? {
+        let block = ShutterCount.exifBlock(inJPEG: start)
+            ?? ShutterCount.child(["moov", "uuid"], of: start).flatMap { ShutterCount.child(["CMT1"], of: $0.dropFirst(16)) }
+            ?? start
+        let tiff = TIFF(block)
+        let value = tiff.firstDirectory.flatMap { tiff.u32(0x0112, in: $0) }.map { $0 & 0xFFFF }
+        return value.flatMap { (1...8).contains($0) ? $0 : nil }
     }
 }

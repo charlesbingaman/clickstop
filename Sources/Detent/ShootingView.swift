@@ -10,6 +10,7 @@ struct ShootingView: View {
     let input: InputMonitor
     @ObservedObject private var shoots: ShootBook
     @ObservedObject private var lightroom: LightroomLink
+    @ObservedObject private var importer: ImportModel
 
     @ViewState private var active = CanonProperty.shutterSpeed
     /// Where each dial is, so that scrolling changes the one under the pointer.
@@ -24,6 +25,7 @@ struct ShootingView: View {
         self.input = input
         shoots = model.shoots
         lightroom = model.lightroom
+        importer = model.importer
     }
 
     private var layout: PanelLayout { settings.choices.layout }
@@ -36,7 +38,9 @@ struct ShootingView: View {
 
     var body: some View {
         Group {
-            if shoots.isChoosing {
+            if importer.isOpen {
+                ImportView(importer: importer, input: input).onDisappear(perform: listen)
+            } else if shoots.isChoosing {
                 NewShootView(model: model)
             } else {
                 VStack(spacing: 0) {
@@ -75,6 +79,7 @@ struct ShootingView: View {
             }
             Text(model.cameraName ?? "No camera")
             if let left = model.state.values[.availableShots] { Text("\(left) shots left").monospacedDigit() }
+            ImportButton(importer: importer)
             SettingsLink {
                 Image(systemName: "gearshape")
                     .font(Theme.text(18))

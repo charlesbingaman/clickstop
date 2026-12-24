@@ -32,6 +32,18 @@ shoot, photos go to `~/Pictures/Detent/<date>/` under the camera's own names.
 
 If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
 
+## Import from the card
+
+Press Shift-Cmd-I, or use the import button. Detent reads the camera's card over USB and
+groups the photos by day and by breaks in time, so a morning and an afternoon become two
+shoots. New photos are ticked. Name each shoot, or make one of the whole day, then import.
+It only reads the card and never deletes from it. Copied photos are remembered in
+`~/Library/Application Support/Detent/Copied photos.txt`, so they are not offered twice.
+Movies are not imported yet.
+
+In that screen: Up and Down choose a shoot, Space ticks it, Return names it, Left and Right
+change the break, D joins or splits the day, Cmd-Return imports and Esc closes.
+
 ## Lightroom Classic
 
 Choose "Set up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
@@ -56,6 +68,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 | Z, G, F, E, H, M, P, O, V | Zoom, grid, false color, highlights, tones, mono, peaking, last photo, mirror |
 | N | Change the set |
 | Cmd-N | Start a new shoot |
+| Shift-Cmd-I | Import photos from the card |
 | T | Show all tools |
 | Esc | Close the tools, or go back to live view |
 | Cmd-Shift-C | Copy the timing report |
@@ -68,6 +81,7 @@ panels to resize them, and double-click a bar to reset it.
 
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
 - `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
+- `Sources/Ingest`: grouping the card's photos into shoots, and what was copied. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.

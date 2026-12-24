@@ -48,9 +48,17 @@ public struct CopyLog: Sendable {
 
     /// Name and exact size together identify a photo. The time settles it where both are known.
     public func status(of photo: CardFile) -> Status {
-        let matches = (entries[Self.key(photo.name, photo.size)] ?? []).filter { $0.taken == nil || $0.taken == photo.taken }
-        if matches.isEmpty { return .new }
-        return matches.contains { FileManager.default.fileExists(atPath: $0.path) } ? .copied : .copiedAndGone
+        if matches(photo).isEmpty { return .new }
+        return copy(of: photo) == nil ? .copiedAndGone : .copied
+    }
+
+    /// The newest copy that is still where it was put.
+    public func copy(of photo: CardFile) -> URL? {
+        matches(photo).last { FileManager.default.fileExists(atPath: $0.path) }.map { URL(fileURLWithPath: $0.path) }
+    }
+
+    private func matches(_ photo: CardFile) -> [Entry] {
+        (entries[Self.key(photo.name, photo.size)] ?? []).filter { $0.taken == nil || $0.taken == photo.taken }
     }
 
     private mutating func remember(_ entry: Entry) {
@@ -67,16 +75,17 @@ public enum Advice: Equatable, Sendable {
     case newSinceLastImport
     /// Nothing was ever imported, so the last day on the card is the best guess.
     case latestDay
-    /// An import that did not finish, or photos added to a shoot that was copied.
-    case partlyCopied(Int)
+    /// Some photos are copied. The rest is new if it was taken later, as after an import that was
+    /// stopped. Otherwise it was probably left out on purpose.
+    case partlyCopied(Int, restIsNew: Bool)
     /// Older photos that were left on the card last time.
     case leftBehind
     case copied
 
     public var isSuggested: Bool {
         switch self {
-        case .newSinceLastImport, .latestDay, .partlyCopied: return true
-        case .leftBehind, .copied: return false
+        case .newSinceLastImport, .latestDay, .partlyCopied(_, restIsNew: true): return true
+        case .leftBehind, .copied, .partlyCopied(_, restIsNew: false): return false
         }
     }
 
@@ -84,9 +93,11 @@ public enum Advice: Equatable, Sendable {
     ///   - copied: the files that were copied before.
     ///   - lastDay: the newest day on the card.
     public static func on(_ shoot: CardShoot, copied: Set<UInt32>, newest: Date?, lastDay: String) -> Advice {
-        let done = shoot.shots.filter { $0.files.allSatisfy { copied.contains($0.id) } }.count
-        if done == shoot.shots.count { return .copied }
-        if done > 0 { return .partlyCopied(done) }
+        let rest = shoot.shots.filter { !$0.files.allSatisfy { copied.contains($0.id) } }
+        guard let last = rest.last else { return .copied }
+        if shoot.shots.contains(where: { $0.files.contains { copied.contains($0.id) } }) {
+            return .partlyCopied(shoot.shots.count - rest.count, restIsNew: newest.map { last.taken >= $0 } ?? true)
+        }
         guard let newest else { return shoot.day == lastDay ? .latestDay : .leftBehind }
         return shoot.end > newest ? .newSinceLastImport : .leftBehind
     }
