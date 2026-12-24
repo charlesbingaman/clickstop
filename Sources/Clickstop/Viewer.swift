@@ -184,10 +184,7 @@ struct Viewer: View {
             }
             HStack {
                 Button("Import…") { model.importer.isOpen = true }
-                if model.canCopyAgain {
-                    Button("Try Again", action: model.copyAgain).buttonStyle(.borderedProminent)
-                        .help("Copy straight from the camera, into the shoot they were taken for")
-                }
+                if model.canCopyAgain { copyAgain }
             }
             .controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -196,6 +193,11 @@ struct Viewer: View {
         .frame(maxWidth: 440)
         .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .contain)
+    }
+
+    private var copyAgain: some View {
+        Button("Try Again", action: model.copyAgain).buttonStyle(.borderedProminent)
+            .help("Copy straight from the camera, into the shoot they were taken for")
     }
 
     private func notice(_ problem: String) -> some View {
@@ -210,6 +212,8 @@ struct Viewer: View {
                 Button("Take It Without Focusing") { model.takePhoto(autofocus: false) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .frame(maxWidth: .infinity, alignment: .trailing)
+            } else if model.isAboutCopy, model.canCopyAgain {
+                copyAgain.controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .font(Theme.text(13))
