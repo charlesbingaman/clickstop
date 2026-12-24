@@ -129,6 +129,7 @@ final class ScreenSettings: ObservableObject {
     /// The marking button that is being set up on a photo.
     @Published var editedMarkSet: Int?
     @Published var selectedLine: UUID?
+    let night = NightMode()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()
     /// How large the live view is drawn, for angles.

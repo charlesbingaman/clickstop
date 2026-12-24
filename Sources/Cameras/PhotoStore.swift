@@ -4,8 +4,8 @@ import Foundation
 /// complete and has been read back, and an existing file is never replaced.
 public enum PhotoStore {
     public static func save(_ object: CameraObject, from camera: any RemoteCamera, in folder: URL,
-                            as fileName: String) async throws -> URL {
-        try await save(in: folder, as: fileName) { try await camera.download(object, receive: $0) }
+                            as fileName: String, turn: @Sendable () async throws -> Void = {}) async throws -> URL {
+        try await save(in: folder, as: fileName) { try await camera.download(object, turn: turn, receive: $0) }
     }
 
     /// - Parameter progress: is told how many more bytes have arrived.

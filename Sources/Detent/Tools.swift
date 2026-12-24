@@ -39,9 +39,14 @@ extension ScreenSettings {
 
 extension ShootingModel {
     var zoomTool: ShootingTool {
-        ShootingTool(name: "Zoom", key: "Z", symbol: "plus.magnifyingglass", isOn: isZoomed) { [weak self] in
-            self?.toggleZoom()
-        }
+        ShootingTool(name: isZoomed ? "Zoom \(Int(zoomFactor))×" : "Zoom", key: "Z", symbol: nextZoom == nil ? "minus.magnifyingglass" : "plus.magnifyingglass",
+                     isOn: isZoomed) { [weak self] in self?.toggleZoom() }
+    }
+
+    /// Nil when the camera cannot do it from the computer.
+    var depthTool: ShootingTool? {
+        guard camera.abilities.contains(.depthPreview) else { return nil }
+        return ShootingTool(name: "Depth of Field", key: "/", symbol: "camera.aperture", isOn: showsDepth) { [weak self] in self?.toggleDepth() }
     }
 }
 
@@ -81,7 +86,7 @@ struct ToolTray: View {
     var body: some View {
         Form {
             Section("Exposure") { grid(settings.exposureTools) }
-            Section("Focus and Framing") { grid([model.zoomTool] + settings.framingTools) }
+            Section("Focus and Framing") { grid([model.zoomTool] + settings.framingTools + [model.depthTool].compactMap { $0 }) }
             Section("Live View") {
                 Picker("Overlay set", selection: overlaySet) {
                     ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
@@ -99,10 +104,12 @@ struct ToolTray: View {
                         .help("Colors, grids, crops, pictures and limits (Command-Option-I)")
                 }
             }
+            Section { NightRows(night: settings.night) }
         }
         .formStyle(.grouped)
+        .scrollIndicatorsFlash(onAppear: true)
+        .atMost(height: 640)
         .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Nothing is chosen while overlays are off.

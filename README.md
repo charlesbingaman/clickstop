@@ -36,6 +36,21 @@ Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
 the app without a camera, run `open dist/Detent.app --args --demo`.
 
+## Cameras
+
+| Camera | State |
+|---|---|
+| Canon EOS R5 | Tried: connection, live view, exposure settings, tap to focus, copying, shutter count |
+| Canon EOS R5 C, EOS 5DS R | Meant to work, not tried yet |
+| Other Canon EOS cameras with EOS Utility support | May work, not tried |
+| Other makers | Not supported |
+
+A model that was not tried can be used all the same. Detent says so once when it connects.
+
+If no camera is found, the window lists what to check, and says whether the Mac sees the camera at all or another
+app may be holding it. Help > Activity Log keeps connections, photos and problems, and copies them for a bug report.
+It stays on the Mac.
+
 ## Shoots and folders
 
 Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and
@@ -130,12 +145,16 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
   Everything else the camera lets the computer change is in Camera Settings (X).
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
-- **Series** (Q): brackets, focus stacks between two points set on the live view, intervals, a timer and Bulb.
+- **Series** (Q): brackets of up to 19 photos by shutter speed, aperture or ISO, focus stacks between two points set on
+  the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
+- **Night Mode** (Option-Cmd-N) darkens and reddens the display, for work in the dark. The Mac's own colors come back
+  when Detent quits.
 - **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
   shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
   of overlays can be saved.
-- **Movies**: Camera > Record Movie records onto the card. Movies stay there, because copying one would hold up
-  the photos.
+- **Movies**: Camera > Record Movie records onto the card, and Detent copies the movie afterwards. Photos go first, and
+  a movie over 4 GB stays on the card. Camera > Record Live View makes a movie of what the live view shows.
+- **Zoom** (Z) magnifies 5 and then 10 times. Depth of field preview (/) closes the lens to the aperture of the photo.
 - **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.

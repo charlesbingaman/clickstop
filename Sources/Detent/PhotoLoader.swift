@@ -52,7 +52,8 @@ final class PhotoLoader {
     private var openingThumbnails: [URL: Task<CGImage?, Never>] = [:]
     private static let store = ThumbnailStore()
     nonisolated private static let thumbnailPixels = 480
-    private static let mostThumbnails = 1500
+    /// Each takes 0.6 MB, and as much again once it was on screen. Older ones come back from the disk.
+    private static let mostThumbnails = 400
 
     init() {
         let store = Self.store

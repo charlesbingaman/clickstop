@@ -104,7 +104,7 @@ final class FocusControl: ObservableObject {
     private func magnify() async {
         calm?.cancel()
         guard magnifies, let model, !model.isZoomed else { return }
-        await model.zoom(true, at: lastPlace)
+        await model.zoom(to: ShootingModel.zoomFactors[0], at: lastPlace)
         hasMagnified = model.isZoomed
     }
 
@@ -116,7 +116,7 @@ final class FocusControl: ObservableObject {
             try? await Task.sleep(for: .seconds(2.5))
             guard !Task.isCancelled, let model else { return }
             hasMagnified = false
-            await model.zoom(false, at: nil)
+            await model.zoom(to: nil, at: nil)
         }
     }
 
@@ -184,8 +184,8 @@ struct LiveTouch: View {
                     .gesture(pan(in: space.size))
                     .simultaneousGesture(MagnifyGesture().onEnded { pinch in
                         let place = whole(CGPoint(x: pinch.startAnchor.x, y: pinch.startAnchor.y))
-                        if pinch.magnification > 1.15, !model.isZoomed { Task { await model.zoom(true, at: place) } }
-                        if pinch.magnification < 0.85, model.isZoomed { Task { await model.zoom(false, at: nil) } }
+                        if pinch.magnification > 1.15, let more = model.nextZoom { Task { await model.zoom(to: more, at: place) } }
+                        if pinch.magnification < 0.85, model.isZoomed { Task { await model.zoom(to: model.previousZoom, at: model.zoomCenter) } }
                     })
                     .pointerCross(neutral.isPicking)
             }
@@ -198,7 +198,7 @@ struct LiveTouch: View {
     /// From a place in the part on screen to one in the whole picture.
     private func whole(_ place: CGPoint) -> CGPoint {
         guard model.isZoomed else { return place }
-        let side = 1 / ShootingModel.zoomFactor, center = model.zoomCenter
+        let side = 1 / model.zoomFactor, center = model.zoomCenter
         return CGPoint(x: center.x + (place.x - 0.5) * side, y: center.y + (place.y - 0.5) * side)
     }
 
@@ -212,8 +212,8 @@ struct LiveTouch: View {
                 guard model.isZoomed else { return }
                 let start = panStart ?? model.zoomCenter
                 panStart = start
-                model.moveZoom(to: CGPoint(x: start.x - value.translation.width / size.width / ShootingModel.zoomFactor,
-                                           y: start.y - value.translation.height / size.height / ShootingModel.zoomFactor))
+                model.moveZoom(to: CGPoint(x: start.x - value.translation.width / size.width / model.zoomFactor,
+                                           y: start.y - value.translation.height / size.height / model.zoomFactor))
             }
             .onEnded { _ in panStart = nil }
     }
@@ -221,8 +221,8 @@ struct LiveTouch: View {
     private func mark(_ target: (place: CGPoint, result: FocusControl.Result), in size: CGSize) -> some View {
         var place = target.place
         if model.isZoomed {
-            place.x = 0.5 + (place.x - model.zoomCenter.x) * ShootingModel.zoomFactor
-            place.y = 0.5 + (place.y - model.zoomCenter.y) * ShootingModel.zoomFactor
+            place.x = 0.5 + (place.x - model.zoomCenter.x) * model.zoomFactor
+            place.y = 0.5 + (place.y - model.zoomCenter.y) * model.zoomFactor
         }
         let color: Color = switch target.result {
         case .working: .white

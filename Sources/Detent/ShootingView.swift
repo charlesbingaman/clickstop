@@ -26,6 +26,7 @@ struct ShootingView: View {
     @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
     /// The setting whose values are open in a grid.
+    @ViewState private var showsNight = false
     @ViewState private var openTile: CameraSetting?
     /// Asked for its place when something happens there, because a reported one can be out of date.
     @ViewState private var viewerPlace = PlaceFinder.Place()
@@ -175,6 +176,13 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
+        // Few need it, so it waits in View > Customize Toolbar.
+        ToolbarItem(id: "night", placement: .primaryAction) {
+            Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
+                .help("Darken and redden the display (Command-Option-N)")
+                .popover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
+        }
+        .defaultCustomization(.hidden)
     }
 
     private var sends: Bool { shoots.current?.sendsToLightroom == true }
@@ -436,7 +444,7 @@ struct ShootingView: View {
             if !event.isARepeat { model.showsCameraSettings.toggle() }
         } else if key == "T" {
             showsTools.toggle()
-        } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools).first(where: { $0.key == key }) {
+        } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools + [model.depthTool].compactMap { $0 }).first(where: { $0.key == key }) {
             if !event.isARepeat { tool.toggle() }
         } else {
             return false
@@ -497,6 +505,10 @@ private struct CameraDetails: View {
                             Label("A USB 3 cable and port copy photos faster.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
                         }
                     }
+                    if model.link?.isBehindHub == true {
+                        Label("Connected through a hub. Plug it into the Mac itself if the connection drops.", systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    }
+                    if model.isUntried { Label("This model has not been tried with Detent.", systemImage: "questionmark.circle").foregroundStyle(.secondary) }
                 } else {
                     Text(model.status).foregroundStyle(.secondary)
                 }
