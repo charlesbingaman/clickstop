@@ -85,7 +85,8 @@ public struct PhotoDetails: Equatable, Sendable {
         let programs = [1: "Program (P)", 2: "Shutter priority (Tv)", 3: "Aperture priority (Av)", 4: "Manual (M)", 7: "Bulb (B)", 8: "Flexible priority (Fv)"]
         program = value(0x0001, 20).flatMap { programs[$0] } ?? program
         let kelvin = value(0x00A0, 9)
-        if let number = value(0x00A0, 8) ?? value(0x0004, 7), let name = Self.whiteBalances[number] {
+        // The R5 leaves the first place at -1 and fills in only the second.
+        if let number = [value(0x00A0, 8), value(0x0004, 7)].compactMap({ $0 }).first(where: { $0 >= 0 }), let name = Self.whiteBalances[number] {
             whiteBalance = number == 9 ? kelvin.map { "\($0) K" } ?? name : name
         }
         pictureStyle = value(0x00A0, 10).flatMap { Self.pictureStyles[$0] } ?? pictureStyle
