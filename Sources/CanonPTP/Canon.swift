@@ -26,6 +26,7 @@ public enum CanonOperation {
     public static let moveFocus: UInt16 = 0x9155
     public static let zoom: UInt16 = 0x9158
     public static let zoomPosition: UInt16 = 0x9159
+    public static let depthPreview: UInt16 = 0x9156
     public static let focusPoint: UInt16 = 0x915B
     public static let endFocus: UInt16 = 0x9160
 }
@@ -50,6 +51,8 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case focusArea = 0xD1BA
     case liveViewOutput = 0xD1B0
     case liveViewMode = 0xD1B1
+    /// 1 while the lens is closed to the chosen aperture.
+    case depthPreview = 0xD1B2
     /// 4 while a movie goes to the card, 0 otherwise.
     case recording = 0xD1B8
     /// How reports of the camera's displays are laid out.

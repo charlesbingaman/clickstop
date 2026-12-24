@@ -45,6 +45,7 @@ public actor CameraSession: RemoteCamera {
     private var previous: CameraSession?
     private var isOpen = false
     private var isZoomed = false
+    private var isDepthShown = false
     private var isInMovieMode = false
     private var focusFrames: [FocusFrame] = []
     public private(set) var isShuttingDown = false
@@ -241,7 +242,19 @@ public actor CameraSession: RemoteCamera {
         isZoomed = factor > 1
     }
 
+    /// An R5 has a property for it. Others may have only the operation.
+    public func previewDepth(_ isOn: Bool) async throws {
+        if state.values[.depthPreview] != nil {
+            try await set(.depthPreview, to: isOn ? 1 : 0)
+        } else {
+            guard info.operations.contains(CanonOperation.depthPreview) else { throw CameraError.notSupported }
+            try await run(CanonOperation.depthPreview, [isOn ? 1 : 0], busyRetries: 20)
+        }
+        isDepthShown = isOn
+    }
+
     public func stopLiveView() async {
+        if isDepthShown { try? await previewDepth(false) }
         if isZoomed { try? await zoom(1, center: nil) }
         guard let output = originals.output else { return }
         originals.output = nil
@@ -392,9 +405,10 @@ public actor CameraSession: RemoteCamera {
     // MARK: Downloads
 
     /// Reads a photo from the camera in order, passing each part on as it arrives.
-    public func download(_ object: CameraObject, receive: @Sendable (Data) throws -> Void) async throws {
+    public func download(_ object: CameraObject, turn: @Sendable () async throws -> Void, receive: @Sendable (Data) throws -> Void) async throws {
         var offset = 0
         while offset < object.size {
+            try await turn()
             let length = min(Self.chunkSize, object.size - offset)
             let reply = try await run(CanonOperation.getPartialObject,
                                       [object.handle, UInt32(offset), UInt32(length)], busyRetries: 20)

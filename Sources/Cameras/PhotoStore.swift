@@ -7,13 +7,14 @@ public typealias PhotoNamer = @Sendable (URL) async -> String
 /// complete and has been read back, and an existing file is never replaced.
 public enum PhotoStore {
     public static func save(_ object: CameraObject, from camera: any RemoteCamera, in folder: URL,
-                            as fileName: String) async throws -> URL {
-        try await save(object, from: camera, in: folder) { _ in fileName }
+                            as fileName: String, turn: @escaping @Sendable () async throws -> Void = {}) async throws -> URL {
+        try await save(object, from: camera, in: folder, turn: turn) { _ in fileName }
     }
 
+    /// - Parameter turn: waits between the parts of a long file until it may go on.
     public static func save(_ object: CameraObject, from camera: any RemoteCamera, in folder: URL,
-                            namer: @escaping PhotoNamer) async throws -> URL {
-        try await save(in: folder, namer: namer) { try await camera.download(object, receive: $0) }
+                            turn: @escaping @Sendable () async throws -> Void = {}, namer: @escaping PhotoNamer) async throws -> URL {
+        try await save(in: folder, namer: namer) { try await camera.download(object, turn: turn, receive: $0) }
     }
 
     /// - Parameter progress: is told how many more bytes have arrived.
