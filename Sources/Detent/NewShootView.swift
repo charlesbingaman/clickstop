@@ -53,7 +53,12 @@ struct NewShootView: View {
                 LabeledContent("Name files by") {
                     HStack(spacing: 6) {
                         ForEach(Shoot.NamePart.allCases, id: \.self) { part in
-                            Toggle(part.rawValue, isOn: includes(part)).toggleStyle(.button)
+                            let isOn = includes(part)
+                            Toggle(isOn: isOn) {
+                                // The Mac's own color for this is dark, which is hard to read on the accent color.
+                                Text(part.rawValue).foregroundStyle(isOn.wrappedValue ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                            }
+                            .toggleStyle(.button)
                         }
                         Text("Number").foregroundStyle(.secondary)
                     }
