@@ -188,7 +188,7 @@ final class OnSet: ObservableObject {
                 searching = Task {
                     while let next = unsearched, let loader = desk?.loader {
                         unsearched = nil
-                        let found = await flaws.look(at: next, loader)
+                        let found = await flaws.look(at: next, loader, besides: reference(for: next.id))
                         if unsearched == nil, choices.findsFlaws { put(flawNote(found, next.id), .flaws) }
                     }
                     searching = nil
@@ -306,9 +306,14 @@ final class OnSet: ObservableObject {
     // MARK: Flaws
 
     private func flawNote(_ found: [Flaw], _ photo: URL) -> Note {
-        guard !found.isEmpty else { return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: "No dust or hair found", photo: photo) }
+        guard !found.isEmpty else { return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: nothing(photo), photo: photo) }
         let words = found.count == 1 ? found[0].words : "\(found.count) places to check, such as \(found[0].words.lowercased())"
         return Note(kind: .flaws, symbol: "sparkle.magnifyingglass", words: words, isAlert: true, areas: found.compactMap(\.area), photo: photo)
+    }
+
+    private func nothing(_ photo: URL) -> String {
+        if flaws.speckled.contains(photo) { return "The surface is speckled. Pick a clean photo, and only new dust is shown." }
+        return reference(for: photo).map { "No new dust or hair since \(Self.number($0.name))" } ?? "No dust or hair found"
     }
 
     /// Looks at the photo on show, or else at the newest.
@@ -316,10 +321,10 @@ final class OnSet: ObservableObject {
         guard let desk, let item = desk.current ?? desk.items.first else { return }
         Task {
             isLooking = true
-            let found = await flaws.look(at: item, desk.loader)
+            let found = await flaws.look(at: item, desk.loader, besides: reference(for: item.id))
             isLooking = false
             put(flawNote(found, item.id), .flaws)
-            if !found.isEmpty { show(.flaws) } else if desk.current != nil { desk.say("No dust or hair found", canUndo: false) }
+            if !found.isEmpty { show(.flaws) } else if desk.current != nil { desk.say(nothing(item.id), canUndo: false) }
         }
     }
 

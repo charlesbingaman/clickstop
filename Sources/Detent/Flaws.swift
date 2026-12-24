@@ -29,22 +29,41 @@ final class FlawFinder: ObservableObject {
     /// Under the address of the photo. Empty if it looked and found nothing.
     @Published private(set) var found: [URL: [Flaw]] = [:]
     @Published private(set) var busy: Set<URL> = []
+    /// Photos of a surface with so many specks of its own that dust cannot be told from them.
+    private(set) var speckled: Set<URL> = []
+    /// What was there already when the photo of the set was approved.
+    private var approved: (photo: URL, spots: SpotFinder.Result)?
     /// What the photographer has waved away. The same speck in the next photo is no news.
     private var known: [(folder: URL, area: PhotoFacts.Area)] = []
     private var order: [URL] = []
 
+    /// - Parameter reference: the approved photo of the set. What can be seen in it as well is left out.
     @discardableResult
-    func look(at item: CullItem, _ loader: PhotoLoader) async -> [Flaw] {
+    func look(at item: CullItem, _ loader: PhotoLoader, besides reference: CullItem? = nil) async -> [Flaw] {
         guard !busy.contains(item.id) else { return found[item.id] ?? [] }
         busy.insert(item.id)
         defer { busy.remove(item.id) }
+        var before: SpotFinder.Result?
+        if let reference, reference.id != item.id {
+            if approved?.photo != reference.id, let picture = await loader.load(reference, .full) {
+                approved = (reference.id, await Task.detached(priority: .userInitiated) { Self.gray(picture).map { SpotFinder.find(in: $0) } ?? .init() }.value)
+            }
+            if approved?.photo == reference.id { before = approved?.spots }
+        }
         guard let picture = await loader.load(item, .full) else { return [] }
-        let all = await Self.find(in: picture)
+        let all = await Self.find(in: picture, besides: before)
         let folder = item.id.deletingLastPathComponent()
-        let flaws = all.filter { flaw in flaw.area.map { area in !known.contains { $0.folder == folder && $0.area.isAbout(area) } } ?? true }
+        let flaws = all.flaws.filter { flaw in flaw.area.map { area in !known.contains { $0.folder == folder && $0.area.isAbout(area) } } ?? true }
         found[item.id] = flaws
+        if all.isSpeckled, before == nil { speckled.insert(item.id) } else { speckled.remove(item.id) }
         order.append(item.id)
-        if order.count > 200 { found[order.removeFirst()] = nil }
+        if order.count > 200 {
+            let old = order.removeFirst()
+            if !order.contains(old) {
+                found[old] = nil
+                speckled.remove(old)
+            }
+        }
         return flaws
     }
 
@@ -56,16 +75,14 @@ final class FlawFinder: ObservableObject {
 
     /// The photo is measured at this long side: half of a 45 megapixel photo, where a hair is still a pixel wide.
     private nonisolated static let pixels = 4096
-    /// More than this is a texture, or a list that nobody goes through.
-    private nonisolated static let most = 12
 
-    nonisolated static func find(in picture: Picture) async -> [Flaw] {
-        await Task.detached(priority: .userInitiated) { () -> [Flaw] in
+    nonisolated static func find(in picture: Picture, besides approved: SpotFinder.Result? = nil) async -> (flaws: [Flaw], isSpeckled: Bool) {
+        await Task.detached(priority: .userInitiated) { () -> (flaws: [Flaw], isSpeckled: Bool) in
             async let writing = Task.detached(priority: .userInitiated) { Seeing.writing(in: picture) }.value
             async let smudge = smudge(in: picture)
             let subject = Seeing.subject(in: picture)
             let faces = faces(in: picture), people = faces.isEmpty ? [] : Seeing.people(in: picture)
-            var flaws: [Flaw] = []
+            var flaws: [Flaw] = [], isSpeckled = false
             let text = await writing
             if let tilt = LabelTilt.find(in: text.lines) {
                 let areas = text.areas, left = areas.map(\.x).min() ?? 0, top = areas.map(\.y).min() ?? 0
@@ -74,11 +91,12 @@ final class FlawFinder: ObservableObject {
             }
             if await smudge { flaws.append(Flaw(kind: .lens, area: nil, words: "The lens may be smudged")) }
             if let gray = gray(picture) {
-                let spots = SpotFinder.find(in: gray) { x, y in
+                let all = SpotFinder.find(in: gray) { x, y in
                     // Dots and strokes of the writing on a label are no dust.
                     !text.areas.contains { $0.contains(x, y, room: 0.006) }
                 }
-                flaws += spots.filter { spot in
+                isSpeckled = all.isSpeckled
+                flaws += all.places(besides: approved).filter { spot in
                     // Skin is nobody's flaw. On people only loose hairs and threads count, and never in the face.
                     if faces.contains(where: { $0.contains(spot.area.centerX, spot.area.centerY) }) { return false }
                     return spot.shape == .thread || !people.contains { $0.contains(spot.area.centerX, spot.area.centerY) }
@@ -88,14 +106,13 @@ final class FlawFinder: ObservableObject {
                     func isOn(_ spot: SpotFinder.Spot) -> Bool { subject?.contains(spot.area.centerX, spot.area.centerY) ?? false }
                     return (isOn(a) ? 1 : 0, a.strength) > (isOn(b) ? 1 : 0, b.strength)
                 }
-                .prefix(most)
                 .map { spot in
                     let isOn = subject?.contains(spot.area.centerX, spot.area.centerY) ?? false, isNearFace = faces.contains { $0.contains(spot.area.centerX, spot.area.centerY, room: $0.width) }
                     let name = spot.shape == .spot ? "Dust or a speck" : isNearFace ? "Loose hair" : "Hair or lint"
                     return Flaw(kind: spot.shape == .spot ? .spot : .thread, area: spot.area, words: isOn || isNearFace ? name : "\(name), in the background")
                 }
             }
-            return flaws
+            return (flaws, isSpeckled)
         }.value
     }
 

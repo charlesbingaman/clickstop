@@ -54,6 +54,34 @@ struct Layer: Sendable {
         return Layer(width: w, height: h, values: small)
     }
 
+    /// Weighed with one set of numbers along the rows and another along the columns. The border stays empty.
+    func filtered(_ row: [Float], _ column: [Float]) -> [Float] {
+        let reach = row.count / 2
+        var across = [Float](repeating: 0, count: values.count), result = across
+        guard width > 2 * reach, height > 2 * reach else { return result }
+        values.withUnsafeBufferPointer { from in
+            across.withUnsafeMutableBufferPointer { to in
+                for (part, weight) in row.enumerated() where weight != 0 {
+                    for y in 0..<height {
+                        let start = y * width
+                        for x in reach..<width - reach { to[start + x] += weight * from[start + x + part - reach] }
+                    }
+                }
+            }
+        }
+        across.withUnsafeBufferPointer { from in
+            result.withUnsafeMutableBufferPointer { to in
+                for y in reach..<height - reach {
+                    for (part, weight) in column.enumerated() where weight != 0 {
+                        let (start, other) = (y * width, (y + part - reach) * width)
+                        for x in 0..<width { to[start + x] += weight * from[other + x] }
+                    }
+                }
+            }
+        }
+        return result
+    }
+
     /// The mean of the square around each pixel. The time does not depend on its size.
     func blurred(_ radius: Int) -> Layer {
         guard radius > 0 else { return self }

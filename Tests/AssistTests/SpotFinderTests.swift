@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func leavesACleanProductAlone() {
-        #expect(SpotFinder.find(in: picture()).isEmpty, "\(SpotFinder.find(in: picture()))")
+        #expect(SpotFinder.find(in: picture()).places().isEmpty, "\(SpotFinder.find(in: picture()).places())")
     }
 
     @Test func findsDustAndAHair() throws {
@@ -33,7 +33,7 @@ import Testing
             // A curved hair on the label.
             if (380..<500).contains(x), abs(y - 330 - 18 * sin((x - 380) / 40)) < 1.3 { return -110 }
             return nil
-        })
+        }).places()
         #expect(found.count == 3, "\(found)")
         let hair = try #require(found.first { $0.shape == .thread }, "\(found)")
         #expect(abs(hair.area.centerX - 440.0 / 900) < 0.03 && hair.area.width > 0.08)
@@ -45,13 +45,37 @@ import Testing
         let found = SpotFinder.find(in: picture { x, y in
             (310..<590).contains(x) && y > 430 && hypot((x / 14).truncatingRemainder(dividingBy: 1) - 0.5, (y / 14).truncatingRemainder(dividingBy: 1) - 0.5) < 0.2 ? 60 : nil
         })
-        #expect(found.isEmpty, "\(found)")
+        #expect(found.places().isEmpty, "\(found.places())")
+    }
+
+    @Test func leavesPrintAndReflectionsAlone() {
+        // The minutes of a watch, letters, and a light on glass.
+        let found = SpotFinder.find(in: picture { x, y in
+            if (90...250).contains(x), abs(y - 200) < 5, Int(x - 90) % 20 < 4 { return -150 }
+            if (60..<250).contains(x), abs(hypot((x - 60).truncatingRemainder(dividingBy: 38) - 19, (y - 330) / 2.2) - 13) < 1.2 { return -120 }
+            if hypot(x - 450, y - 150) < 4 { return 120 }
+            return nil
+        })
+        #expect(found.places().isEmpty, "\(found.places())")
     }
 
     @Test func looksOnlyWhereAsked() {
         let dusty = picture { x, y in hypot(x - 450, y - 150) < 3 || hypot(x - 100, y - 150) < 3 ? -70 : nil }
-        #expect(SpotFinder.find(in: dusty).count == 2)
-        #expect(SpotFinder.find(in: dusty) { x, _ in x > 0.3 }.count == 1)
+        #expect(SpotFinder.find(in: dusty).places().count == 2)
+        #expect(SpotFinder.find(in: dusty) { x, _ in x > 0.3 }.places().count == 1)
+    }
+
+    @Test func knowsWhatIsNewSinceTheApprovedPhoto() {
+        // Speckled stone, and then one more speck that looks like all the others.
+        func stone(_ x: Double, _ y: Double) -> Double? {
+            let (row, column) = ((y / 60).rounded(.down), (x / 60).rounded(.down))
+            return x < 290 && y < 590 && hypot(x - column * 60 - 25 - row * 1.5, y - row * 60 - 30 - column) < 2.5 ? -60 : nil
+        }
+        let approved = SpotFinder.find(in: picture(stone)), next = SpotFinder.find(in: picture { x, y in stone(x, y) ?? (hypot(x - 58, y - 300) < 2.5 ? -60 : nil) })
+        #expect(next.isSpeckled && next.places().isEmpty, "\(next.places())")
+        let new = next.places(besides: approved)
+        #expect(new.count == 1 && abs((new.first?.area.centerX ?? 0) - 58.0 / 900) < 0.004, "\(new)")
+        #expect(approved.places(besides: approved).isEmpty)
     }
 
     @Test func measuresACrookedLabel() {

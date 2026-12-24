@@ -3,161 +3,315 @@ import Library
 
 /// Finds small things on smooth surfaces that may be dust, lint or a hair. It measures only, so it cannot know
 /// whether a speck belongs to the product. That is for a closer look to decide.
-public struct SpotFinder: Sendable {
-    public enum Shape: String, Codable, Sendable { case spot, thread }
+public enum SpotFinder {
+    public enum Shape: Sendable { case spot, thread }
 
-    public struct Spot: Codable, Equatable, Sendable {
+    public struct Spot: Equatable, Sendable {
         public var shape: Shape
         /// In parts of the photo.
         public var area: PhotoFacts.Area
-        /// How far it stands out from the surface, for what the surface does by itself. Above 1.
+        /// How far it stands out from the surface, for what the surface does by itself. The higher, the clearer.
         public var strength: Double
+        /// Clear enough to be shown. The others only help to recognize a place again.
+        public var isClear = true
+        /// One of many alike: print, or the surface itself.
+        public var isCommon = false
 
-        public init(shape: Shape, area: PhotoFacts.Area, strength: Double) {
-            (self.shape, self.area, self.strength) = (shape, area, strength)
+        /// About the same place in another photo of the set, also after a small bump.
+        func isNear(_ other: Spot) -> Bool { hypot(area.centerX - other.area.centerX, area.centerY - other.area.centerY) < 0.008 }
+    }
+
+    public struct Result: Equatable, Sendable {
+        public var spots: [Spot] = []
+        /// The surface has so many specks of its own that dust cannot be told from them.
+        public var isSpeckled = false
+
+        /// What is worth a look, the clearest first.
+        /// - Parameter approved: what was found in the approved photo of the set. What was there already is no news.
+        public func places(besides approved: Result? = nil) -> [Spot] {
+            let clear = spots.filter(\.isClear).sorted { $0.strength > $1.strength }
+            let new = approved.map { approved in clear.filter { spot in !approved.spots.contains { $0.isNear(spot) } } } ?? clear
+            // The same view as in the approved photo: even among a thousand specks of the surface, the new ones stand out.
+            if approved != nil, new.count <= most { return new }
+            let rare = new.filter { !$0.isCommon }
+            return Array((isSpeckled && rare.count > most ? rare.filter { $0.shape == .thread } : rare).prefix(most))
         }
     }
 
-    /// The most that are worth a look. A photo with more shows a textured thing, not a dirty one.
-    public static let most = 24
+    /// The most that are worth a look.
+    public static let most = 12
+    /// As many alike are the surface itself: enamel, stone, bread.
+    private static let ofTheSurface = 24
+    /// As many alike with hard contrast are printed: the minutes of a watch, the letters of a word.
+    private static let printed = 5
 
     /// - Parameter isWanted: whether a place, in parts of the photo, belongs to what is looked at.
-    public static func find(in picture: GrayPicture, isWanted: (Double, Double) -> Bool = { _, _ in true }) -> [Spot] {
+    public static func find(in picture: GrayPicture, isWanted: (Double, Double) -> Bool = { _, _ in true }) -> Result {
         let layer = Layer(width: picture.width, height: picture.height, values: picture.levels.map { Float($0) / 255 })
-        var found: [Candidate] = []
-        // Fine hairs, specks, and larger crumbs.
-        for radius in [1, 3, 7] { found += candidates(in: layer, radius) }
-        found.sort { $0.strength > $1.strength }
-        var kept: [Candidate] = []
-        for candidate in found where !kept.contains(where: { $0.overlaps(candidate) }) {
-            let (x, y) = (Double(candidate.left + candidate.right) / 2 / Double(layer.width), Double(candidate.top + candidate.bottom) / 2 / Double(layer.height))
-            if isWanted(x, y) { kept.append(candidate) }
+        let (width, height) = (Double(layer.width), Double(layer.height))
+        let lines = threads(in: layer).filter { isWanted(Double($0.x) / width, Double($0.y) / height) }
+        var result = Result()
+        for line in lines {
+            let isCommon = line.length < 120 && lines.count { line.isLike($0) } > printed
+            result.spots.append(Spot(shape: .thread, area: area(line.left, line.top, line.right, line.bottom, layer), strength: Double(line.strength), isCommon: isCommon))
         }
-        kept = withoutTexture(kept, layer)
-        return kept.prefix(most).map { candidate in
-            Spot(shape: candidate.isThread ? .thread : .spot,
-                 area: PhotoFacts.Area(x: Double(candidate.left) / Double(layer.width), y: Double(candidate.top) / Double(layer.height),
-                                       width: Double(candidate.right - candidate.left + 1) / Double(layer.width),
-                                       height: Double(candidate.bottom - candidate.top + 1) / Double(layer.height)),
-                 strength: Double(candidate.strength))
+        let marks = apart([1, 2, 4, 7].flatMap { specks(in: layer, $0) }).filter { mark in
+            // A speck at the end of a hair is the hair.
+            isWanted(Double(mark.x) / width, Double(mark.y) / height)
+                && !lines.contains { mark.x > $0.left - 4 && mark.x < $0.right + 4 && mark.y > $0.top - 4 && mark.y < $0.bottom + 4 }
         }
+        for mark in marks where mark.isApart {
+            let alike = marks.filter { mark.isLike($0) }, isClear = mark.strength > 1 && mark.unrest < 0.4
+            // The mark itself is one of them.
+            let isSurface = alike.count(where: \.isApart) > ofTheSurface + 1, isPrint = alike.count > printed && abs(mark.depth) > 0.45
+            if isClear, isSurface { result.isSpeckled = true }
+            result.spots.append(Spot(shape: .spot, area: area(mark.x - mark.reach, mark.y - mark.reach, mark.x + mark.reach, mark.y + mark.reach, layer),
+                                     strength: Double(mark.strength), isClear: isClear, isCommon: isSurface || isPrint))
+        }
+        return result
     }
 
-    private struct Candidate {
-        var left, top, right, bottom: Int
+    private static func area(_ left: Int, _ top: Int, _ right: Int, _ bottom: Int, _ layer: Layer) -> PhotoFacts.Area {
+        let (width, height) = (Double(layer.width), Double(layer.height))
+        return PhotoFacts.Area(x: Double(left) / width, y: Double(top) / height, width: Double(right - left + 1) / width, height: Double(bottom - top + 1) / height)
+    }
+
+    // MARK: Specks
+
+    private struct Mark {
+        var x, y, radius, reach: Int
+        /// Lighter than the surface if positive.
+        var depth: Float
+        var size: Float
+        /// The depth, for how much the surface around it changes by itself. 1 is enough to be seen as a speck.
         var strength: Float
-        var isThread: Bool
+        /// The strongest thing in the surface around it, for its own depth.
+        var unrest: Float
+        /// Nearly good enough. What stands in a crowd, such as the minutes of a watch, is not.
+        var isApart: Bool { strength > 0.66 && unrest < 0.6 }
 
-        func overlaps(_ other: Candidate) -> Bool {
-            left <= other.right + 3 && other.left <= right + 3 && top <= other.bottom + 3 && other.top <= bottom + 3
+        func isLike(_ other: Mark) -> Bool {
+            (depth > 0) == (other.depth > 0) && abs(log(depth / other.depth)) < 0.35 && abs(log(size / other.size)) < 0.35
         }
     }
 
-    /// Many of a kind close together are seeds, sparkles or fabric.
-    private static func withoutTexture(_ all: [Candidate], _ layer: Layer) -> [Candidate] {
-        let near = Float(max(layer.width, layer.height)) / 14
-        return all.filter { one in
-            let (x, y) = (Float(one.left + one.right) / 2, Float(one.top + one.bottom) / 2)
-            let neighbors = all.count { hypot(Float($0.left + $0.right) / 2 - x, Float($0.top + $0.bottom) / 2 - y) < near }
-            return neighbors <= 7
-        }
-    }
-
-    private static func candidates(in layer: Layer, _ radius: Int) -> [Candidate] {
-        let (width, height) = (layer.width, layer.height)
-        let around = 3 * radius + 2
-        guard width > 12 * radius + 20, height > 12 * radius + 20 else { return [] }
-        var gap = layer.blurred(radius)
-        let ground = layer.blurred(around)
-        for i in gap.values.indices { gap.values[i] -= ground.values[i] }
-        var size = gap
-        for i in size.values.indices { size.values[i] = abs(size.values[i]) }
-        // What the surface does by itself.
-        let usual = size.blurred(8 * radius + 8)
-        // A hair raises the usual level along its own way, so its weaker parts only have to go on from a strong one.
-        var isOpen = [Bool](repeating: false, count: width * height)
-        for i in isOpen.indices { isOpen[i] = size.values[i] > max(0.022, 2 * usual.values[i]) && usual.values[i] < 0.05 }
-        var all: [Candidate] = []
-        // The border is left out, because the means there are lopsided.
-        for y in around..<height - around {
-            for x in around..<width - around where isOpen[y * width + x] && size.values[y * width + x] > 4 * usual.values[y * width + x] {
-                if let one = gather(from: y * width + x, &isOpen, gap, usual, layer, radius) { all.append(one) }
+    /// The clearest of those that are about the same place.
+    private static func apart(_ all: [Mark]) -> [Mark] {
+        var kept: [Mark] = []
+        for mark in all.sorted(by: { $0.strength > $1.strength }) {
+            let isNew = kept.allSatisfy { other in
+                hypot(Float(mark.x - other.x), Float(mark.y - other.y)) > Float(4 * max(mark.radius, other.radius) + 4)
             }
+            if isNew { kept.append(mark) }
         }
-        return all
+        return kept
     }
 
-    private static func gather(from start: Int, _ isOpen: inout [Bool], _ gap: Layer, _ usual: Layer, _ layer: Layer, _ radius: Int) -> Candidate? {
-        let width = gap.width, isLight = gap.values[start] > 0
-        var waiting = [start], places: [Int] = []
-        isOpen[start] = false
-        while let i = waiting.popLast() {
-            places.append(i)
-            // An edge of the product goes on and on.
-            if places.count > 6000 * radius { return nil }
-            for dy in -1...1 {
-                for dx in -1...1 {
-                    let j = i + dy * width + dx
-                    guard j >= 0, j < isOpen.count, isOpen[j], (gap.values[j] > 0) == isLight else { continue }
-                    isOpen[j] = false
-                    waiting.append(j)
+    /// Everything of about this size that stands alone on a calm surface. The surface is judged on a ring around it.
+    private static func specks(in layer: Layer, _ radius: Int) -> [Mark] {
+        let (width, height) = (layer.width, layer.height)
+        let inner = 3 * radius + 3, outer = Int(4.5 * Float(radius)) + 9, border = outer + 2
+        guard width > 2 * border + 1, height > 2 * border + 1 else { return [] }
+        // As fine as the speck itself, so that the noise of a high ISO does not count against a larger one.
+        let fine = layer.blurred(max(1, radius * 3 / 4))
+        var gap = layer.blurred(radius)
+        let ground = layer.blurred(3 * radius + 2)
+        for i in gap.values.indices { gap.values[i] = abs(gap.values[i] - ground.values[i]) }
+        var ring: [(offset: Int, x: Float, y: Float)] = []
+        for y in -outer...outer {
+            for x in -outer...outer where (inner * inner + 1...outer * outer).contains(x * x + y * y) { ring.append((y * width + x, Float(x), Float(y))) }
+        }
+        let count = Float(ring.count), spread = ring.reduce(0) { $0 + $1.x * $1.x }
+        var found: [Mark] = []
+        gap.values.withUnsafeBufferPointer { gap in
+            fine.values.withUnsafeBufferPointer { fine in
+                func isTop(_ i: Int) -> Bool {
+                    for dy in -radius - 1...radius + 1 {
+                        for dx in -radius - 1...radius + 1 where gap[i + dy * width + dx] > gap[i] { return false }
+                    }
+                    return true
+                }
+                for y in border..<height - border {
+                    for x in border..<width - border where gap[y * width + x] > 0.03 && isTop(y * width + x) {
+                        let i = y * width + x
+                        // The surface may get lighter to one side.
+                        var (level, slopeX, slopeY) = (Float(0), Float(0), Float(0))
+                        for place in ring {
+                            let value = fine[i + place.offset]
+                            level += value
+                            slopeX += value * place.x
+                            slopeY += value * place.y
+                        }
+                        (level, slopeX, slopeY) = (level / count, slopeX / spread, slopeY / spread)
+                        let depth = fine[i] - level
+                        guard abs(depth) >= 0.05 else { continue }
+                        var (sum, top) = (Float(0), Float(0))
+                        for place in ring {
+                            let rest = fine[i + place.offset] - level - slopeX * place.x - slopeY * place.y
+                            sum += rest * rest
+                            top = max(top, abs(rest))
+                        }
+                        let strength = abs(depth) / ((sum / count).squareRoot() + 0.006) / 12, unrest = top / abs(depth)
+                        // Weaker ones are only counted, to know how many there are of a kind.
+                        guard strength > 0.4, unrest < 1 else { continue }
+                        // A bright light on something glossy is a reflection.
+                        if depth > 0, fine[i] > 0.75 { continue }
+                        // How far it goes until half its depth is gone, in eight directions.
+                        var (short, long, mean) = (Float(outer), Float(0), Float(0))
+                        for turn in 0..<8 {
+                            let (dx, dy) = (cos(Float(turn) * .pi / 4), sin(Float(turn) * .pi / 4))
+                            var way: Float = 1
+                            while way < Float(outer), (fine[i + Int((dy * way).rounded()) * width + Int((dx * way).rounded())] - level) / depth >= 0.5 { way += 1 }
+                            (short, long, mean) = (min(short, way), max(long, way), mean + way / 8)
+                        }
+                        guard long < 3.2 * short + 2 else { continue }
+                        found.append(Mark(x: x, y: y, radius: radius, reach: Int(long) + 1, depth: depth, size: mean, strength: strength, unrest: unrest))
+                    }
                 }
             }
         }
-        guard places.count >= 3 else { return nil }
-        let count = Float(places.count)
-        var (meanX, meanY, top) = (Float(0), Float(0), Float(0))
-        var (left, right, upper, lower) = (Int.max, 0, Int.max, 0)
-        for i in places {
-            let (x, y) = (i % width, i / width)
-            meanX += Float(x) / count
-            meanY += Float(y) / count
-            top = max(top, abs(gap.values[i]))
-            (left, right, upper, lower) = (min(left, x), max(right, x), min(upper, y), max(lower, y))
-        }
-        var (xx, yy, xy) = (Float(0.08), Float(0.08), Float(0))
-        for i in places {
-            let (dx, dy) = (Float(i % width) - meanX, Float(i / width) - meanY)
-            xx += dx * dx / count
-            yy += dy * dy / count
-            xy += dx * dy / count
-        }
-        let middle = (xx + yy) / 2, spread = (((xx - yy) / 2) * ((xx - yy) / 2) + xy * xy).squareRoot()
-        let length = (12 * (middle + spread)).squareRoot()
-        // A bent hair is long for the area it covers, however it lies.
-        let thickness = count / max(length, Float(max(right - left, lower - upper)), 1)
-        let isThread = length > 5 * thickness && length > Float(6 * radius + 12)
-        // Neither a line nor a speck: a patch of shine or shade.
-        if !isThread, length > Float(9 * radius + 6) { return nil }
-        guard isApart(places, isThread, meanX, meanY, length, thickness, top, isLight, layer, radius) else { return nil }
-        let strength = top / max(0.022, 4 * usual.values[start])
-        return Candidate(left: left, top: upper, right: right, bottom: lower, strength: strength, isThread: isThread)
+        return found
     }
 
-    /// Whether the surface is the same on all sides. An edge has another surface behind it, and is no speck.
-    private static func isApart(_ places: [Int], _ isThread: Bool, _ x: Float, _ y: Float, _ length: Float, _ thickness: Float,
-                                _ top: Float, _ isLight: Bool, _ layer: Layer, _ radius: Int) -> Bool {
-        let width = layer.width
-        if isThread {
-            // On both sides of a few places along it, in whichever direction it runs there.
-            let away = thickness / 2 + Float(radius) * 2 + 2, sorted = places.sorted()
-            let steps = (1...15).compactMap { part -> Float? in
-                let i = sorted[sorted.count * part / 16], (px, py) = (Float(i % width), Float(i / width))
-                return (0..<4).compactMap { turn -> Float? in
-                    let (dx, dy) = (cos(Float(turn) * .pi / 4) * away, sin(Float(turn) * .pi / 4) * away)
-                    guard let one = layer.value(px + dx, py + dy), let two = layer.value(px - dx, py - dy) else { return nil }
-                    return abs(one - two)
-                }.max()
+    // MARK: Hairs
+
+    private struct Line {
+        var left, top, right, bottom: Int
+        var length, depth: Float
+        var isDark: Bool
+        var strength: Float
+        var x: Int { (left + right) / 2 }
+        var y: Int { (top + bottom) / 2 }
+
+        func isLike(_ other: Line) -> Bool {
+            isDark == other.isDark && abs(log(depth / other.depth)) < 0.4 && abs(log(length / other.length)) < 0.4
+        }
+    }
+
+    /// The middle of a line at one pixel, and what is beside it.
+    private struct Step {
+        var place: Int
+        var depth, side: Float
+        /// How much the surface beside it changes, and how much of the line is left four pixels from its middle. For its depth.
+        var unrest, width: Float
+        var isDark: Bool
+    }
+
+    /// Thin bent lines with a loose end, and the same calm surface on both sides.
+    private static func threads(in layer: Layer) -> [Line] {
+        let (width, height) = (layer.width, layer.height), border = 16
+        guard width > 4 * border, height > 4 * border else { return [] }
+        let steps = ridges(in: layer, border)
+        var index = [Int32](repeating: -1, count: width * height)
+        for (number, step) in steps.enumerated() { index[step.place] = Int32(number) }
+        var lines: [Line] = []
+        for start in steps.indices where index[steps[start].place] >= 0 {
+            let isDark = steps[start].isDark
+            var waiting = [start], line: [Step] = []
+            index[steps[start].place] = -1
+            while let one = waiting.popLast() {
+                line.append(steps[one])
+                // A gap of two pixels does not end a hair.
+                for dy in -3...3 {
+                    for dx in -3...3 {
+                        let next = steps[one].place + dy * width + dx
+                        guard next >= 0, next < index.count, index[next] >= 0, steps[Int(index[next])].isDark == isDark else { continue }
+                        waiting.append(Int(index[next]))
+                        index[next] = -1
+                    }
+                }
             }
-            return steps.count > 8 && steps.sorted()[steps.count / 2] < top * 0.7
+            if let hair = hair(line, layer) { lines.append(hair) }
         }
-        let away = length / 2 + Float(radius) * 2 + 2
-        let ring = (0..<12).compactMap { step -> Float? in
-            let turn = Float(step) * .pi / 6
-            return layer.value(x + cos(turn) * away, y + sin(turn) * away)
+        return lines
+    }
+
+    private static func hair(_ line: [Step], _ layer: Layer) -> Line? {
+        let width = layer.width
+        guard line.count >= 27 else { return nil }
+        func middle(_ values: [Float], _ part: Double = 0.5) -> Float { values.sorted()[Int(Double(values.count - 1) * part)] }
+        let depth = middle(line.map(\.depth))
+        guard depth >= 0.045, middle(line.map(\.unrest)) < 0.5, middle(line.map(\.unrest), 0.8) < 0.8, middle(line.map(\.width)) < 0.35 else { return nil }
+        let places = line.map { (x: Float($0.place % width), y: Float($0.place / width)) }, count = Float(places.count)
+        let x = places.reduce(0) { $0 + $1.x } / count, y = places.reduce(0) { $0 + $1.y } / count
+        var (xx, yy, xy) = (Float(0), Float(0), Float(0))
+        for place in places {
+            xx += (place.x - x) * (place.x - x)
+            yy += (place.y - y) * (place.y - y)
+            xy += (place.x - x) * (place.y - y)
         }
-        guard ring.count >= 10, let low = ring.min(), let high = ring.max() else { return false }
-        return high - low < top * 0.9
+        // Along its longest direction, and across.
+        let turn = atan2(2 * xy, xx - yy) / 2, (c, s) = (cos(turn), sin(turn))
+        let along = places.map { ($0.x - x) * c + ($0.y - y) * s }, across = places.map { ($0.y - y) * c - ($0.x - x) * s }
+        let first = along.indices.min { along[$0] < along[$1] }!, last = along.indices.max { along[$0] < along[$1] }!
+        let length = along[last] - along[first], bend = across.max()! - across.min()!
+        // A straight one is an edge, a scratch or print. A bush of lines is a structure.
+        guard length >= 45, bend > 0.05 * length, count < 4 * length else { return nil }
+        // Something that goes on behind both ends is part of the product. On a circle around a loose end, the line is met once.
+        let looseEnds = [first, last].count { end in
+            let side = line[end].side
+            var meets = 0, wasOn = false, isFirstOn = false
+            for turn in 0..<32 {
+                let angle = Float(turn) * .pi / 16
+                guard let value = layer.value(places[end].x + cos(angle) * 9, places[end].y + sin(angle) * 9) else { return false }
+                let isOn = (line[0].isDark ? side - value : value - side) > 0.4 * depth
+                if turn == 0 { isFirstOn = isOn }
+                if isOn, !wasOn { meets += 1 }
+                wasOn = isOn
+            }
+            return meets - (wasOn && isFirstOn && meets > 1 ? 1 : 0) <= 1
+        }
+        guard looseEnds > 0 else { return nil }
+        // A bright line on something glossy is a reflection.
+        if !line[0].isDark, middle(line.map(\.side)) + depth > 0.75 { return nil }
+        let left = places.map(\.x).min()!, right = places.map(\.x).max()!, top = places.map(\.y).min()!, bottom = places.map(\.y).max()!
+        return Line(left: Int(left), top: Int(top), right: Int(right), bottom: Int(bottom), length: length, depth: depth, isDark: line[0].isDark, strength: 1 + depth / 0.045)
+    }
+
+    /// Every pixel in the middle of a thin line. How the brightness bends says where a line is and which way it runs.
+    private static func ridges(in layer: Layer, _ border: Int) -> [Step] {
+        let (width, height) = (layer.width, layer.height)
+        let sigma: Float = 1.6, reach = 6
+        var smooth = (-reach...reach).map { exp(-Float($0 * $0) / (2 * sigma * sigma)) }
+        let sum = smooth.reduce(0, +)
+        smooth = smooth.map { $0 / sum }
+        let slope = (-reach...reach).map { -Float($0) / (sigma * sigma) * smooth[$0 + reach] }
+        let bend = (-reach...reach).map { (Float($0 * $0) / (sigma * sigma) - 1) / (sigma * sigma) * smooth[$0 + reach] }
+        let xx = layer.filtered(bend, smooth), yy = layer.filtered(smooth, bend), xy = layer.filtered(slope, slope)
+        var strength = [Float](repeating: 0, count: width * height)
+        let scale = sigma * sigma * 1.6
+        for i in strength.indices {
+            let half = (xx[i] - yy[i]) / 2, turn = (half * half + xy[i] * xy[i]).squareRoot(), mean = (xx[i] + yy[i]) / 2
+            let big = abs(mean) + turn
+            // Bent in one direction only, or it is a dot.
+            if abs(abs(mean) - turn) < 0.5 * big { strength[i] = big * scale }
+        }
+        var steps: [Step] = []
+        layer.values.withUnsafeBufferPointer { values in
+            for y in border..<height - border {
+                for x in border..<width - border {
+                    let i = y * width + x, own = strength[i]
+                    guard own > 0.02 else { continue }
+                    let isDark = xx[i] + yy[i] > 0
+                    // Across the line.
+                    let turn = atan2(2 * xy[i], xx[i] - yy[i]) / 2
+                    let (dx, dy) = isDark ? (cos(turn), sin(turn)) : (-sin(turn), cos(turn))
+                    let next = Int(dy.rounded()) * width + Int(dx.rounded())
+                    guard own >= strength[i + next], own >= strength[i - next] else { continue }
+                    func value(_ way: Float) -> Float { values[i + Int((dy * way).rounded()) * width + Int((dx * way).rounded())] }
+                    let one = (value(5) + value(6.5) + value(8)) / 3, two = (value(-5) + value(-6.5) + value(-8)) / 3
+                    let depth = isDark ? min(one, two) - values[i] : values[i] - max(one, two)
+                    guard depth > 0.02, abs(one - two) < 0.6 * depth else { continue }
+                    var beside: [Float] = []
+                    for way in [Float(5), 7, 9, 11, 14] { beside += [value(way), value(-way)] }
+                    beside.sort()
+                    let side = (beside[4] + beside[5]) / 2
+                    steps.append(Step(place: i, depth: depth, side: side, unrest: (beside[9] - beside[0]) / depth,
+                                      width: max(abs(value(4) - side), abs(value(-4) - side)) / depth, isDark: isDark))
+                }
+            }
+        }
+        return steps
     }
 }
 
