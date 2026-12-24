@@ -87,6 +87,7 @@ final class OnSet: ObservableObject {
 
     init() {
         choices = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Choices.self, from: $0) } ?? Choices()
+        flaws.reference = { [weak self] in self?.reference(for: $0) }
     }
 
     private var desk: PhotoDesk? { model?.desk }
@@ -189,7 +190,7 @@ final class OnSet: ObservableObject {
                 searching = Task {
                     while let next = unsearched, let loader = desk?.loader {
                         unsearched = nil
-                        let found = await flaws.look(at: next, loader, besides: reference(for: next.id))
+                        let found = await flaws.look(at: next, loader)
                         if unsearched == nil, choices.findsFlaws { put(flawNote(found, next.id), .flaws) }
                     }
                     searching = nil
@@ -327,7 +328,7 @@ final class OnSet: ObservableObject {
         guard let desk, let item = desk.current ?? desk.items.first else { return }
         Task {
             isLooking = true
-            let found = await flaws.look(at: item, desk.loader, besides: reference(for: item.id))
+            let found = await flaws.look(at: item, desk.loader)
             isLooking = false
             put(flawNote(found, item.id), .flaws)
             if !found.isEmpty { show(.flaws) } else if desk.current != nil { desk.say(flaws.nothing(in: item.id), canUndo: false) }

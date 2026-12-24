@@ -38,13 +38,16 @@ final class FlawFinder: ObservableObject {
     private var known: [(folder: URL, area: PhotoFacts.Area)] = []
     private var order: [URL] = []
 
-    /// - Parameter reference: the approved photo of the set. What can be seen in it as well is left out.
+    /// The approved photo of the set that a photo belongs to. What can be seen in it as well is left out.
+    var reference: (URL) -> CullItem? = { _ in nil }
+
     @discardableResult
-    func look(at item: CullItem, _ loader: PhotoLoader, besides reference: CullItem? = nil) async -> [Flaw] {
+    func look(at item: CullItem, _ loader: PhotoLoader) async -> [Flaw] {
         guard !busy.contains(item.id) else { return found[item.id] ?? [] }
         busy.insert(item.id)
         defer { busy.remove(item.id) }
         var before: SpotFinder.Result?
+        let reference = reference(item.id)
         if let reference, reference.id != item.id {
             if approved?.photo != reference.id, let picture = await loader.load(reference, .full) {
                 approved = (reference.id, await Task.detached(priority: .userInitiated) { Self.gray(picture).map { SpotFinder.find(in: $0) } ?? .init() }.value)

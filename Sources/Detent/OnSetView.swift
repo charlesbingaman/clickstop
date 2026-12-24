@@ -195,7 +195,8 @@ struct GroupFaces: View {
         VStack(alignment: .leading, spacing: 0) {
             faces(columns)
             Text("Outlined: the best of each person. Dimmed: eyes closed, or looking away.").font(Theme.text(11)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true).padding([.horizontal, .bottom], 16)
+                // The line it opens from allows only one.
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true).padding([.horizontal, .bottom], 16)
         }
         .frame(width: max(min(CGFloat(columns.count) * (Self.side + 6) + 32, 680), 250))
     }
