@@ -101,6 +101,9 @@ public actor SimulatedCamera: PTPTransport {
 
     public func setFrame(_ frame: Data) { self.frame = frame }
 
+    /// What the next shots look like.
+    public func setPhoto(_ photo: Data) { self.photo = photo }
+
     /// As if someone turned a dial on the camera.
     public func change(_ property: CanonProperty, to value: UInt32) {
         values[property] = value
