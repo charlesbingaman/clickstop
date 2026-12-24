@@ -249,14 +249,19 @@ public struct PhotoTones: Equatable, Sendable {
     // MARK: Drawing
 
     /// Heights from 0 to 1 for a histogram, all four on one scale so that they can be compared.
-    /// A plain white or black background would flatten everything else, so the two ends do not count for the scale.
+    /// A plain white or black background would flatten everything else, so the two ends do not count for the scale. A few
+    /// columns that stand far above the rest, as from a dark backdrop, reach the top and do not set it either.
     /// - Parameter liftsSmall: makes small amounts taller, so that a few pixels can be seen.
     public func heights(_ columns: Int = 128, liftsSmall: Bool = false) -> (brightness: [Double], red: [Double], green: [Double], blue: [Double]) {
         let lists = [brightness, red, green, blue].map { list -> [Double] in
             let size = 256 / columns
             return (0..<columns).map { Double(list[$0 * size..<($0 + 1) * size].reduce(0, +)) }
         }
-        let inside = lists.map { $0.dropFirst().dropLast().max() ?? 0 }.max() ?? 0
+        let inside = lists.map { list -> Double in
+            let tallest = list.dropFirst().dropLast().sorted(by: >)
+            guard let top = tallest.first, tallest.count > 4 else { return tallest.first ?? 0 }
+            return max(top / 6, min(top, tallest[4] * 1.25))
+        }.max() ?? 0
         let most = inside > 0 ? inside : lists.compactMap { $0.max() }.max() ?? 1
         let scaled = lists.map { $0.map { count -> Double in
             let part = min(1, count / max(most, 1))

@@ -413,16 +413,39 @@ public struct ScopeReading: Sendable {
     /// Every place in its own color, so that no one has to know the directions by heart.
     private static func vectors(_ counts: [UInt32], _ size: Int, _ all: Double, _ near: Double) -> ScopeImage {
         var bytes = [UInt8](repeating: 0, count: size * size * 4)
-        let glow = Glow { min(1, pow($0 / all * 2500, 0.45) * 0.88 + 0.12) }
+        let counts = softened(counts, size)
         bytes.withUnsafeMutableBufferPointer { bytes in
             for y in 0..<size {
                 for x in 0..<size where counts[y * size + x] > 0 {
                     let blue = (Double(x - size / 2) + 0.5) / near, red = (Double(size / 2 - y) - 0.5) / near
-                    add(Chroma.color(blue, red), glow.light(counts[y * size + x]), to: bytes, (y * size + x) * 4)
+                    // A single pixel is still seen, and fades out around it.
+                    let count = Double(counts[y * size + x]) / 256, light = min(1, pow(count / all * 2500, 0.45) * 0.88 + min(1, count) * 0.12)
+                    add(Chroma.color(blue, red), light, to: bytes, (y * size + x) * 4)
                 }
             }
         }
         return ScopeImage(width: size, height: size, bytes: bytes)
+    }
+
+    /// Spreads each count over its neighbors, 256 parts for each. The 8-bit colors fall on some cells twice and on others not
+    /// at all, which would look like cracks.
+    static func softened(_ counts: [UInt32], _ size: Int) -> [UInt32] {
+        func pass(_ cells: [UInt32], along step: Int, across: Int) -> [UInt32] {
+            var to = [UInt32](repeating: 0, count: cells.count)
+            to.withUnsafeMutableBufferPointer { to in
+                cells.withUnsafeBufferPointer { cells in
+                    for line in 0..<size {
+                        let start = line * across
+                        func from(_ place: Int) -> UInt32 { place >= 0 && place < size ? cells[start + place * step] : 0 }
+                        for place in 0..<size {
+                            to[start + place * step] = from(place - 2) + from(place + 2) + 4 * (from(place - 1) + from(place + 1)) + 6 * from(place)
+                        }
+                    }
+                }
+            }
+            return to
+        }
+        return pass(pass(counts, along: 1, across: size), along: size, across: 1)
     }
 
     @inline(__always) private static func add(_ color: (Double, Double, Double), _ light: Double, to bytes: UnsafeMutableBufferPointer<UInt8>, _ place: Int) {

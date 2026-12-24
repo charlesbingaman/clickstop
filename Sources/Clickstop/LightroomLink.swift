@@ -15,7 +15,13 @@ final class LightroomLink: ObservableObject {
     private static let lightroomID = "com.adobe.LightroomClassicCC7"
     private static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     /// Lightroom Classic looks here for plug-ins when it opens.
-    private static let plugin = support.appendingPathComponent("Adobe/Lightroom/Modules/Clickstop.lrplugin", isDirectory: true)
+    private static let modules = support.appendingPathComponent("Adobe/Lightroom/Modules", isDirectory: true)
+    private static let plugin = modules.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
+    /// From when the app was called Detent, and OpenTether before that.
+    private static var olderPlugins: [URL] {
+        ["Detent", "OpenTether"].map { modules.appendingPathComponent("\($0).lrplugin", isDirectory: true) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
     private static var bundledPlugin: URL? { Bundle.main.url(forResource: "Clickstop", withExtension: "lrplugin") }
 
     @Published private(set) var state = State.notInstalled
@@ -34,12 +40,14 @@ final class LightroomLink: ObservableObject {
         // Made-up photos have no place in a real catalog, and the plug-in belongs to the app that is really used.
         guard watch == nil, !Storage.isTryout else { return }
         moveFromFirstName()
+        replaceOlderPlugins()
         // A newer app brings a newer plug-in, but only where the user has set it up before.
         if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
         refresh()
         watch = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
+                self?.replaceOlderPlugins()
                 self?.refresh()
             }
         }
@@ -49,17 +57,24 @@ final class LightroomLink: ObservableObject {
 
     func setUp() {
         guard !Storage.isTryout else { return }
+        // The plug-in looks for photos under the app's new name.
+        guard Storage.hasNewName else {
+            problem = "Another copy of the app is open. Quit both, open Clickstop again, and set up Lightroom Classic then."
+            return
+        }
         problem = nil
-        do {
-            guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
-            let files = FileManager.default
-            try files.createDirectory(at: Self.plugin.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if files.fileExists(atPath: Self.plugin.path) { try files.removeItem(at: Self.plugin) }
-            try files.copyItem(at: source, to: Self.plugin)
-        } catch {
+        do { try addPlugin() } catch {
             problem = "The Lightroom plug-in could not be added. \(error.localizedDescription)"
         }
         refresh()
+    }
+
+    private func addPlugin() throws {
+        guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
+        let files = FileManager.default
+        try files.createDirectory(at: Self.modules, withIntermediateDirectories: true)
+        if files.fileExists(atPath: Self.plugin.path) { try files.removeItem(at: Self.plugin) }
+        try files.copyItem(at: source, to: Self.plugin)
     }
 
     func open() {
@@ -119,12 +134,15 @@ final class LightroomLink: ObservableObject {
         let jobs = ((try? files.contentsOfDirectory(at: older, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "job" }
         if !jobs.isEmpty { try? files.createDirectory(at: inbox.folder, withIntermediateDirectories: true) }
         for job in jobs { try? files.moveItem(at: job, to: inbox.folder.appendingPathComponent(job.lastPathComponent)) }
-        // Two plug-ins would look after the same photos.
-        let plugin = Self.plugin.deletingLastPathComponent().appendingPathComponent("OpenTether.lrplugin")
-        if files.fileExists(atPath: plugin.path) {
-            setUp()
-            if problem == nil { try? files.removeItem(at: plugin) }
-        }
+    }
+
+    /// Two plug-ins would look after the same photos, so the older one goes once the new one is there. An open Lightroom
+    /// keeps the older one until it quits: it goes on working, and Lightroom still needs its files then.
+    private func replaceOlderPlugins() {
+        let older = Self.olderPlugins
+        guard !older.isEmpty, Storage.hasNewName, NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).isEmpty,
+              (try? addPlugin()) != nil else { return }
+        for plugin in older { try? FileManager.default.removeItem(at: plugin) }
     }
 
     private var isPluginCurrent: Bool {
@@ -146,7 +164,7 @@ final class LightroomLink: ObservableObject {
             now = .ready
         } else if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
             now = .notInstalled
-        } else if !FileManager.default.fileExists(atPath: Self.plugin.path) {
+        } else if !FileManager.default.fileExists(atPath: Self.plugin.path), Self.olderPlugins.isEmpty {
             now = .needsSetup
         } else if let lightroom = NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).first {
             now = inbox.isPluginRunning() ? .ready : whyNotRunning(since: lightroom.launchDate)

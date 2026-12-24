@@ -116,6 +116,25 @@ import Testing
         #expect(abs(hypot(place.x, place.y) - 1) < 0.05 && abs(atan2(place.y, place.x) - atan2(blue.y, blue.x)) < 0.05)
     }
 
+    @Test func softeningKeepsAllThatWasCounted() {
+        var counts = [UInt32](repeating: 0, count: 64 * 64)
+        counts[20 * 64 + 30] = 3
+        let soft = ScopeReading.softened(counts, 64)
+        #expect(soft.reduce(0, +) == 3 * 256 && soft.max() == soft[20 * 64 + 30] && soft[20 * 64 + 33] == 0 && soft[20 * 64 + 28] == soft[18 * 64 + 30])
+    }
+
+    /// A JPEG keeps colors in whole steps, which do not reach every cell. The drawing must not show that as a pattern.
+    @Test func evenColorsOfAJPEGHaveNoCracks() throws {
+        func level(_ value: Double) -> UInt8 { UInt8(min(max(value.rounded(), 0), 255)) }
+        let image = try #require(read(256, 256, wish(.vectorscope) { $0.zoom = 2 }) { x, y in
+            let blue = Double(x % 64 - 32), red = Double(y % 64 - 32)
+            return (level(130 + 1.402 * red), level(130 - 0.344 * blue - 0.714 * red), level(130 + 1.772 * blue))
+        }.image)
+        var lights: [UInt8] = []
+        for y in -12...12 { for x in -12...12 { lights.append(image.bytes[((image.height / 2 + y) * image.width + image.width / 2 + x) * 4 + 3]) } }
+        #expect(Double(lights.min()!) > 0.4 * Double(lights.max()!), "\(lights.min()!) to \(lights.max()!)")
+    }
+
     // MARK: Areas and points
 
     @Test func onlyTheAreaIsMeasured() {

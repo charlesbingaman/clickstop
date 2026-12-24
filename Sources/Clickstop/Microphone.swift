@@ -1,5 +1,6 @@
 import Assist
 import AVFoundation
+import Combine
 import CoreAudio
 
 /// A microphone in this Mac, plugged into it, or nearby.
@@ -16,17 +17,17 @@ struct Microphone: Codable, Hashable, Identifiable {
 final class Microphones: ObservableObject {
     @Published private(set) var all: [Microphone] = []
     @Published private(set) var usual: Microphone?
-
-    private var watchers: [any NSObjectProtocol] = []
+    /// After every look, also if nothing is different: a headset can come back as a new device under its old name.
+    let looked = PassthroughSubject<Void, Never>()
 
     init() {
         // Asking for the first time can take a while, and may not hold up the start of the app.
         Task { await look() }
-        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
-            watchers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in await self?.look() } })
+        guard DemoVoice.shared == nil else { return }
+        for what in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice] {
+            var address = SoundDevice.address(what)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in Task { @MainActor in await self?.look() } }
         }
-        var address = Self.usualAddress
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in Task { @MainActor in await self?.look() } }
     }
 
     /// The chosen one, or the Mac's own choice if there is none or it is not connected.
@@ -36,34 +37,72 @@ final class Microphones: ObservableObject {
         let (found, usual) = await Task.detached { Self.find() }.value
         if found != all { all = found }
         if usual != self.usual { self.usual = usual }
+        looked.send()
     }
 
     private nonisolated static func find() -> (all: [Microphone], usual: Microphone?) {
         if let demo = DemoVoice.shared { return ([demo.microphone], demo.microphone) }
-        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-            .map { Microphone(id: $0.uniqueID, name: $0.localizedName, isBluetooth: bluetooth.contains(UInt32(bitPattern: $0.transportType))) }
-        let id = usualID() ?? AVCaptureDevice.default(for: .audio)?.uniqueID
-        return (found, found.first { $0.id == id } ?? found.first)
+        let found = SoundDevice.all.compactMap(\.microphone), usual = SoundDevice.usual?.uid
+        return (found, found.first { $0.id == usual } ?? found.first)
+    }
+}
+
+/// A device as Core Audio knows it. Its number is new each time it is connected.
+struct SoundDevice: Equatable {
+    let id: AudioDeviceID
+
+    static var all: [SoundDevice] {
+        var address = Self.address(kAudioHardwarePropertyDevices), size = UInt32(0)
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &ids) == noErr else { return [] }
+        return ids.prefix(Int(size) / MemoryLayout<AudioDeviceID>.size).map(SoundDevice.init)
     }
 
-    private nonisolated static let bluetooth = [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE]
-    private nonisolated static let usualAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-
     /// What is chosen in System Settings, under Sound.
-    private nonisolated static func usualID() -> String? {
-        var address = usualAddress, device = AudioDeviceID(0), size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr, device != 0 else { return nil }
-        address.mSelector = kAudioDevicePropertyDeviceUID
-        var id: Unmanaged<CFString>?
-        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &id) == noErr else { return nil }
-        return id?.takeRetainedValue() as String?
+    static var usual: SoundDevice? {
+        let id: AudioDeviceID? = SoundDevice(id: AudioDeviceID(kAudioObjectSystemObject)).read(kAudioHardwarePropertyDefaultInputDevice, 0)
+        return id.flatMap { $0 == 0 ? nil : SoundDevice(id: $0) }
+    }
+
+    static func named(_ uid: String) -> SoundDevice? { all.first { $0.uid == uid } }
+
+    var uid: String? { text(kAudioDevicePropertyDeviceUID) }
+    var rate: Double { read(kAudioDevicePropertyNominalSampleRate, 0.0) ?? 0 }
+
+    /// Nil for speakers, and for what macOS builds for itself.
+    var microphone: Microphone? {
+        guard hasInput, read(kAudioDevicePropertyIsHidden, UInt32(0)) != 1, let uid, !uid.hasPrefix("CADefaultDeviceAggregate"), let name = text(kAudioObjectPropertyName) else { return nil }
+        let way = read(kAudioDevicePropertyTransportType, UInt32(0))
+        return Microphone(id: uid, name: name, isBluetooth: way == kAudioDeviceTransportTypeBluetooth || way == kAudioDeviceTransportTypeBluetoothLE)
+    }
+
+    private var hasInput: Bool {
+        var address = Self.address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput), size = UInt32(0)
+        return AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr && size > 0
+    }
+
+    private func read<Value>(_ what: AudioObjectPropertySelector, _ empty: Value) -> Value? {
+        var address = Self.address(what), value = empty, size = UInt32(MemoryLayout<Value>.size)
+        return withUnsafeMutablePointer(to: &value) { AudioObjectGetPropertyData(id, &address, 0, nil, &size, $0) } == noErr ? value : nil
+    }
+
+    private func text(_ what: AudioObjectPropertySelector) -> String? {
+        var address = Self.address(what), value: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard withUnsafeMutablePointer(to: &value, { AudioObjectGetPropertyData(id, &address, 0, nil, &size, $0) }) == noErr else { return nil }
+        return value?.takeRetainedValue() as String?
+    }
+
+    static func address(_ what: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: what, mScope: scope, mElement: kAudioObjectPropertyElementMain)
     }
 }
 
 /// The sound of one microphone, on its way to the speech recognition. It is measured and passed on, and never kept.
 protocol SoundSource: AnyObject {
-    func start()
+    /// False once it is gone, even if one of the same name came back.
+    var isThere: Bool { get }
+    func start() throws
     func stop()
 }
 
@@ -110,55 +149,56 @@ struct SoundMoment: @unchecked Sendable {
     let kind: String
 }
 
-/// Listens to one microphone. Unlike Apple's audio engine it does not touch the speakers, and does not stop when headphones are plugged in.
-final class MicrophoneSource: NSObject, SoundSource, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
-    private let session = AVCaptureSession()
-    private let output = AVCaptureAudioDataOutput()
-    /// Starting takes a moment, and may not hold up the sound.
-    private let control = DispatchQueue(label: "app.opentether.microphone.control", qos: .userInitiated)
+/// Listens to one microphone, by asking the device itself. AirPods change from 48000 to 24000 Hz a moment after something
+/// listens to them. Apple's capture session goes silent then, and the audio engine starts over; the device just goes on.
+final class MicrophoneSource: SoundSource, @unchecked Sendable {
+    private let microphone: Microphone
+    private let device: SoundDevice
     private let queue = DispatchQueue(label: "app.opentether.microphone", qos: .userInitiated)
     private let converter: SoundConverter
     private let hear: @Sendable (SoundMoment) -> Void
-    private var watcher: (any NSObjectProtocol)?
+    private var listener: AudioDeviceIOProcID?
 
-    /// - Parameters:
-    ///   - fail: what went wrong while listening, on any queue.
-    ///   - hear: called on a queue of its own.
-    init(_ microphone: Microphone, format: AVAudioFormat, fail: @escaping @Sendable (String) -> Void, hear: @escaping @Sendable (SoundMoment) -> Void) throws {
-        (converter, self.hear) = (SoundConverter(to: format), hear)
-        super.init()
-        guard let device = AVCaptureDevice(uniqueID: microphone.id) else { throw VoiceFault.noMicrophone }
-        let input = try AVCaptureDeviceInput(device: device)
-        guard session.canAddInput(input), session.canAddOutput(output) else { throw VoiceFault.busy(microphone.name) }
-        // Plain numbers, whatever the microphone sends. Its rate and channels stay.
-        output.audioSettings = [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]
-        output.setSampleBufferDelegate(self, queue: queue)
-        session.addInput(input)
-        session.addOutput(output)
-        watcher = NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { note in
-            fail((note.userInfo?[AVCaptureSessionErrorKey] as? NSError)?.localizedDescription ?? "The microphone stopped.")
-        }
+    /// - Parameter hear: called on a queue of its own.
+    init(_ microphone: Microphone, format: AVAudioFormat, hear: @escaping @Sendable (SoundMoment) -> Void) throws {
+        guard let device = SoundDevice.named(microphone.id) else { throw VoiceFault.noMicrophone }
+        (self.microphone, self.device, converter, self.hear) = (microphone, device, SoundConverter(to: format), hear)
     }
 
-    deinit { if let watcher { NotificationCenter.default.removeObserver(watcher) } }
+    deinit { stop() }
 
-    func start() { control.async { self.session.startRunning() } }
+    var isThere: Bool { SoundDevice.named(microphone.id) == device }
+
+    func start() throws {
+        let isReady = AudioDeviceCreateIOProcIDWithBlock(&listener, device.id, queue) { [weak self] _, sound, _, _, _ in self?.take(sound) } == noErr
+        guard isReady, AudioDeviceStart(device.id, listener) == noErr else {
+            stop()
+            throw VoiceFault.busy(microphone.name)
+        }
+    }
 
     func stop() {
-        output.setSampleBufferDelegate(nil, queue: nil)
-        control.async { self.session.stopRunning() }
+        guard let listener else { return }
+        AudioDeviceStop(device.id, listener)
+        AudioDeviceDestroyIOProcID(device.id, listener)
+        self.listener = nil
     }
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let kind = sample.formatDescription?.audioStreamBasicDescription, kind.mFormatID == kAudioFormatLinearPCM, kind.mBitsPerChannel == 32, kind.mChannelsPerFrame > 0,
-              let block = sample.dataBuffer else { return }
-        let count = block.dataLength / MemoryLayout<Float>.size
-        let samples = [Float](unsafeUninitializedCapacity: count) { room, filled in
-            guard count > 0, let start = room.baseAddress else { return filled = 0 }
-            let isCopied = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * MemoryLayout<Float>.size, destination: start) == noErr
-            filled = isCopied ? count : 0
+    /// Core Audio always sends plain numbers here, one sample of every channel after the other.
+    private func take(_ list: UnsafePointer<AudioBufferList>) {
+        let parts = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list)).compactMap { part -> (samples: UnsafeBufferPointer<Float>, channels: Int)? in
+            guard let data = part.mData, part.mNumberChannels > 0 else { return nil }
+            return (UnsafeBufferPointer(start: data.assumingMemoryBound(to: Float.self), count: Int(part.mDataByteSize) / MemoryLayout<Float>.size), Int(part.mNumberChannels))
         }
-        guard let (sound, loudness, length) = converter.convert(samples, channels: Int(kind.mChannelsPerFrame), rate: kind.mSampleRate) else { return }
+        guard let first = parts.first else { return }
+        var samples = Array(first.samples), channels = first.channels
+        // Some sound interfaces have a stream for each pair of sockets.
+        if parts.count > 1 {
+            let frames = parts.map { $0.samples.count / $0.channels }.min() ?? 0
+            channels = parts.map(\.channels).reduce(0, +)
+            samples = (0..<frames).flatMap { frame in parts.flatMap { part in (0..<part.channels).map { part.samples[frame * part.channels + $0] } } }
+        }
+        guard let (sound, loudness, length) = converter.convert(samples, channels: channels, rate: device.rate) else { return }
         hear(SoundMoment(sound: sound, loudness: loudness, length: length, kind: converter.kind))
     }
 }
@@ -185,6 +225,7 @@ final class DemoSource: SoundSource, @unchecked Sendable {
     private let hear: @Sendable (SoundMoment) -> Void
     private var timer: (any DispatchSourceTimer)?
     private var place = 0
+    let isThere = true
 
     init(_ voice: DemoVoice, format: AVAudioFormat, hear: @escaping @Sendable (SoundMoment) -> Void) throws {
         let file = try AVAudioFile(forReading: voice.file, commonFormat: .pcmFormatFloat32, interleaved: true)

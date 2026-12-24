@@ -1,8 +1,7 @@
-<!-- The repository keeps its first name, open-tether. -->
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/clickstop-white.svg">
-    <img src="docs/clickstop-black.svg" width="250" alt="Clickstop">
+    <img src="docs/clickstop-black.svg" width="349" alt="Clickstop">
   </picture>
 </h1>
 
@@ -71,7 +70,7 @@ will be called.
 If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
 counts them and brings them in later under the same names.
 
-If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
+If `~/Pictures/OpenTether` or `~/Pictures/Detent` exists from an earlier version, photos keep going there.
 
 ## Import from the card
 
