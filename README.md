@@ -195,7 +195,8 @@ Everything runs on this Mac, and nothing is marked, moved or changed for you.
   a color shift, something that moved. Your newest pick is the reference, or any photo you choose. The backslash
   key goes back and forth between the two.
 - **Dust and hair**: a tour from place to place at 100%, with specks, hairs, lint, a crooked label and a smudged
-  lens. It does not find fingerprints on the product.
+  lens. Once you pick a clean photo, only what is new since then is shown, which also works on speckled enamel or
+  stone. It does not find fingerprints, or a hair that lies dead straight.
 - **Group shots**: follows everyone through the photos and says who has no good one yet.
 - **Voice control** (Shift-Cmd-V): "Camera, next set, two stops down, mark that one". The panel lists what
   you can say. It needs macOS 26, English commands, and your permission to use the microphone.
