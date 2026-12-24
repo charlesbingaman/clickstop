@@ -1,0 +1,40 @@
+name: Pictures of the Wi-Fi demo
+on:
+  push:
+    branches: [wireless-look]
+permissions:
+  contents: write
+concurrency:
+  group: look
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/make-app.sh
+      - name: The app itself
+        run: |
+          mkdir shots
+          defaults write app.opentether.tryout wirelessCameras -data 
+          open -n dist/Clickstop.app --args --demo --demo-wifi --demo-faults
+          shot() { screencapture -x -t jpg "shots/app-$1.jpg"; }
+          sleep 5; shot 1-asking
+          sleep 9; shot 2-connected
+          osascript -e 'tell application "System Events" to tell process "Clickstop" to click menu item "Take Photo" of menu 1 of menu bar item "Camera" of menu bar 1' || true
+          osascript -e 'tell application "System Events" to tell process "Clickstop" to click menu item "Connect over Wi-Fi…" of menu 1 of menu bar item "Camera" of menu bar 1' || true
+          sleep 3; shot 3-window
+          osascript -e 'tell application "System Events" to tell process "Clickstop" to click button 1 of window "Connect over Wi-Fi"' || true
+          sleep 1; shot 4-photo
+          for n in 1 2 3 4 5 6 7 8 9; do sleep 3; shot "5-away-$n"; done
+          ps -axo rss,pcpu,args | grep "[C]lickstop.app/Contents" | tee shots/ps.txt
+          pkill -f "dist/Clickstop.app" || true
+      - name: Each state of the window
+        run: PICTURES=$PWD/shots swift test --filter WirelessLook 2>&1 | tail -20
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir out && cp -R shots out/ && cd out && git init -q -b wireless-pictures && git add -A
+          git -c user.name=look -c user.email=look@localhost commit -qm "Pictures, to be deleted"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" wireless-pictures
