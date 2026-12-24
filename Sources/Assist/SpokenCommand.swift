@@ -241,6 +241,9 @@ public enum SpokenCommand: Equatable, Sendable {
         return rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
     }
 
+    /// What the Mac runs together.
+    private static let run = ["stopup": ["stop", "up"], "stopdown": ["stop", "down"], "stopsup": ["stops", "up"], "stopsdown": ["stops", "down"], "fh": ["f8"]]
+
     /// Lower case, without marks between sentences. "f/2.8" and "1/250" stay whole.
     private static func words(in text: String) -> [String] {
         text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2013}", with: "-")
@@ -249,7 +252,7 @@ public enum SpokenCommand: Equatable, Sendable {
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'()-\u{2026}")) }
             .filter { !$0.isEmpty }
             // "two-stop" and "f-stop" are two words here; numbers such as "twenty-five" stay one.
-            .flatMap { word in word.contains("-") && word.contains("stop") ? word.split(separator: "-").map(String.init) : [word] }
+            .flatMap { word in run[word] ?? (word.contains("-") && word.contains("stop") ? word.split(separator: "-").map(String.init) : [word]) }
     }
 
     // MARK: What it says back
