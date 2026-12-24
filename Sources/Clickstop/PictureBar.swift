@@ -6,8 +6,7 @@ import SwiftUI
 enum BarSize {
     static let width: CGFloat = 52, margin: CGFloat = 16
     /// What a photo leaves free at the right, so that the bar stands beside it and not on it.
-    static let isInTitle = ProcessInfo.processInfo.arguments.contains("--title-bar")
-    static let room: CGFloat = isInTitle ? 0 : width + margin + 8
+    static let room = width + margin + 8
     static let clear = ClearRoom(right: room)
     private static let button: CGFloat = 44, gap: CGFloat = 2
 
@@ -27,13 +26,13 @@ struct PictureBar<Panel: View>: View {
     @ViewBuilder let panel: () -> Panel
 
     var body: some View {
-        if !BarSize.isInTitle { GeometryReader { space in
+        GeometryReader { space in
             // In a very low window the extra ones are only behind the last button.
             buttons(space.size.height >= BarSize.height(extras: extras.count) ? extras : [])
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
         .padding(BarSize.margin)
-        .onDisappear { settings.showsAssistants = false } }
+        .onDisappear { settings.showsAssistants = false }
     }
 
     private func buttons(_ extras: [ShootingTool]) -> some View {
@@ -55,20 +54,6 @@ struct PictureBar<Panel: View>: View {
 
     private func button(_ tool: ShootingTool) -> some View {
         BarButton(name: tool.name, symbol: tool.symbol, command: tool.command, place: place, isOn: tool.isOn, action: tool.toggle).dimmed(!tool.isAvailable)
-    }
-}
-
-struct TitleTool: View {
-    let tool: ShootingTool
-    var body: some View { Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) { Label(tool.name, systemImage: tool.symbol) }.toggleStyle(.button).help(tool.name) }
-}
-
-struct TitleAssistants<Panel: View>: View {
-    @ObservedObject var settings: ScreenSettings
-    @ViewBuilder let panel: () -> Panel
-    var body: some View {
-        Button("All Assistants", systemImage: ToolSymbol.assistants) { settings.showsAssistants.toggle() }
-            .matchedPopover(isPresented: $settings.showsAssistants, arrowEdge: .bottom, content: panel)
     }
 }
 

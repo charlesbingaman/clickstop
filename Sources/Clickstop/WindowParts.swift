@@ -273,6 +273,7 @@ extension View {
             .overlay(alignment: .top) {
                 Color.clear.frame(height: 0).background(Theme.bar, ignoresSafeAreaEdges: .top).allowsHitTesting(false)
             }
+            .background(FullScreenBar().frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
 
