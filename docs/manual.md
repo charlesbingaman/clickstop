@@ -287,7 +287,7 @@ An orange triangle in the filmstrip means that there is no photo yet in which ev
 | Take a photo, or start and stop a series | Space |
 | Open the newest photo, and go back to the live view | Tab |
 | On Set: what is watched, and the microphone | ⇧⌘O |
-| Focus areas | Y |
+| Focus points | Y |
 | Compare side by side | C |
 | Keep this one, reject the rest of its group | K |
 | Next group | ↓ |
@@ -549,7 +549,7 @@ Click the place in the live view. The frame is white while the camera focuses, g
 
 - **Magnify**: `Z` shows 5 times, then 10 times. Drag to look around.
 - **Peaking**: `P` draws a colored line along sharp edges. Color and strength are in the grid line inspector, `⌥⌘I`.
-- **Focus areas**: `Y` shows where the camera focuses, as in its own viewfinder.
+- **Focus points**: `Y` shows where the camera focuses, as in its own viewfinder.
 - **Depth of field**: `/` closes the lens to the aperture of the photo, so that you see how much is sharp.
 
 | Action | Keys |
@@ -777,7 +777,7 @@ Turn the camera, and the live view and the window turn with it.
 
 Hold the camera vertically and the live view is upright a moment later. The filmstrip moves to the side opposite the controls, so the picture has the whole height of the window. Turn the camera back and everything is as before.
 
-Focus areas, grid lines, crop, histogram and the client’s display turn with it. A click still focuses where you click.
+Focus points, grid lines, crop, histogram and the client’s display turn with it. A click still focuses where you click.
 
 #### When the camera is not enough
 

@@ -17,6 +17,8 @@ struct ShootingTool: Identifiable {
 /// The symbols of what helps with a picture. Each is the same in every view and menu, so that it is found at a glance.
 enum ToolSymbol {
     static let histogram = "chart.bar.fill", grid = "grid", info = "info.circle", assistants = "slider.horizontal.3"
+    /// Where the camera focuses, or did. Without the point it is `autofocus`, which makes the camera focus.
+    static let focusPoint = CommandLine.arguments.firstIndex(of: "--focus-symbol").map { CommandLine.arguments[$0 + 1] } ?? "dot.viewfinder", autofocus = "viewfinder"
 }
 
 extension ScreenSettings {
@@ -31,6 +33,7 @@ extension ScreenSettings {
     func histogramTool(isPhoto: Bool) -> ShootingTool { tool("Histogram", .histogram, ToolSymbol.histogram, isPhoto ? \.cull.showsTones : \.showsHistogram) }
     func gridTool(isPhoto: Bool) -> ShootingTool { tool("Grid Lines", .overlays, ToolSymbol.grid, isPhoto ? \.cull.showsGuides : \.showsGuides) }
     func infoTool(isPhoto: Bool) -> ShootingTool { tool("Info", .photoInfo, ToolSymbol.info, isPhoto ? \.cull.showsDetails : \.showsExposure) }
+    func focusTool(isPhoto: Bool) -> ShootingTool { tool("Focus Points", .focusAreas, ToolSymbol.focusPoint, isPhoto ? \.cull.showsFocusPoints : \.showsFocus) }
     var falseColorTool: ShootingTool { tool("False Color", .falseColor, "swatchpalette", \.tools.falseColor) }
     var monoTool: ShootingTool { tool("Mono", .mono, "circle.lefthalf.filled", \.tools.mono) }
     var closeUpsTool: ShootingTool { tool("Close-Ups", .closeUps, "person.crop.square", \.cull.showsCloseUps) }
@@ -44,11 +47,11 @@ extension ScreenSettings {
 
     var framingTools: [ShootingTool] {
         [gridTool(isPhoto: false),
-         tool("Focus Areas", .focusAreas, "viewfinder.rectangular", \.showsFocus),
+         focusTool(isPhoto: false),
          tool("Peaking", .peaking, "scope", \.tools.peaking),
          tool("Picture", .pictureOverlay, "square.on.square", \.showsLastPhoto),
          tool("Mirror", .mirror, "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
-         tool("Focus Before Shot", .focusBeforeShot, "camera.metering.center.weighted", \.usesAutofocus)]
+         tool("Focus Before Shot", .focusBeforeShot, ToolSymbol.autofocus, \.usesAutofocus)]
     }
 
     /// The same for photos that have been taken.
@@ -59,7 +62,7 @@ extension ScreenSettings {
     }
 
     var photoFramingTools: [ShootingTool] {
-        [gridTool(isPhoto: true), tool("Focus Areas", .focusAreas, "viewfinder.rectangular", \.cull.showsFocusPoints)]
+        [gridTool(isPhoto: true), focusTool(isPhoto: true)]
     }
 }
 

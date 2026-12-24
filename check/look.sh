@@ -59,4 +59,14 @@ small() {
     start 1512 945 "$midnight" '{"showsExposure":true}'; key 2 "command down" 4; code 124; code 36 "" 4; read -r x y <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to get position of window 1" | tr ',' ' ')"
     /tmp/click $((x + 1125)) $((y + 230)); sleep 2; shot chevron-1; stop
 }
+place() { read -r x y <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to get position of window 1" | tr ',' ' ')"; }
+focus() {
+    for name in dot.viewfinder target dot.scope; do
+        start 1512 945 "$midnight" '{"showsExposure":false}' --focus-symbol "$name"; key t; shot "focus-$name-live"
+        if [ "$name" = dot.viewfinder ]; then code 53; place; /tmp/click $((x + 1276)) $((y + 732)); sleep 2; shot focus-area; code 53; key k; shot focus-controls; code 53; code 49 "" 3; code 48 "" 2; key t; shot focus-photo; fi
+        stop
+    done
+    start 1512 945 "$light" '{"showsExposure":false}'; key t; shot focus-light; stop
+    start 1512 945 "$midnight" '{"showsExposure":true}'; key 2 "command down" 4; code 124; code 36 "" 4; key t; shot focus-cull; stop
+}
 for scene in "$@"; do "$scene"; done

@@ -161,7 +161,7 @@ extension KeyCommand {
         row(.falseColor, "False color", .live, at: [.live], ["F"], menu: true),
         row(.mono, "Mono, in black and white", .live, at: [.live], ["M"], menu: true),
         row(.peaking, "Focus peaking", .live, at: [.live], ["P"], menu: true),
-        row(.focusAreas, "Focus areas", .live, .photos, at: KeyPlace.large.union([.live]), ["Y"]),
+        row(.focusAreas, "Focus points", .live, .photos, at: KeyPlace.large.union([.live]), ["Y"]),
         row(.focusControls, "Focus controls", .live, at: [.live], ["K"], menu: true),
         row(.focusNearer, "Focus nearer", .live, at: [.live], [","], menu: true),
         row(.focusFarther, "Focus farther", .live, at: [.live], ["."], menu: true),
