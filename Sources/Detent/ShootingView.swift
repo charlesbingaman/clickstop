@@ -130,7 +130,7 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "setups", placement: .primaryAction) {
             Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
-                .help("Bring back saved camera settings, overlays, layout and file names")
+                .help("Bring back saved camera settings, overlays, layout and how files are kept")
         }
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {

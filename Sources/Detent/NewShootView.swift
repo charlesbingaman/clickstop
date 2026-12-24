@@ -31,7 +31,7 @@ struct NewShootView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(shoots.current == nil ? "Skip" : "Cancel") { shoots.isChoosing = false }
-                    .help(shoots.current == nil ? "Photos go to a folder for today, with the camera's own file names." : "")
+                    .help(shoots.current == nil ? "Photos go to a folder for today, named by the date and the camera's number." : "")
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Start Shooting") { model.startShoot(draft) }.buttonStyle(.borderedProminent)
@@ -51,19 +51,6 @@ struct NewShootView: View {
                 HintField(title: "First set", text: $draft.set, hint: "Optional: a look, a product, a scene")
             }
             Section("Files") {
-                LabeledContent("Name files by") {
-                    HStack(spacing: 6) {
-                        ForEach(Shoot.NamePart.allCases, id: \.self) { part in
-                            let isOn = includes(part)
-                            Toggle(isOn: isOn) {
-                                // The Mac's own color for this is dark, which is hard to read on the accent color.
-                                Text(part.rawValue).foregroundStyle(isOn.wrappedValue ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                            }
-                            .toggleStyle(.button)
-                        }
-                        Text("Number").foregroundStyle(.secondary)
-                    }
-                }
                 Toggle("Keep RAW and JPEG in separate folders", isOn: $draft.separatesRaw)
                 LabeledContent("Keep shoots in") {
                     HStack {
@@ -96,14 +83,6 @@ struct NewShootView: View {
         .formStyle(.grouped)
     }
 
-    /// The parts follow each other in the order they were switched on.
-    private func includes(_ part: Shoot.NamePart) -> Binding<Bool> {
-        Binding(get: { draft.nameParts.contains(part) }, set: { isOn in
-            draft.nameParts.removeAll { $0 == part }
-            if isOn { draft.nameParts.append(part) }
-        })
-    }
-
     private func chooseRoot() {
         if let folder = ImportModel.pickFolder(from: draft.root, message: "Choose where shoots are kept.") { draft.root = folder }
     }
@@ -111,11 +90,12 @@ struct NewShootView: View {
     // MARK: Result
 
     private var result: some View {
-        let name = shoots.nextName(in: draft, camera: model.cameraName)
+        let name = draft.exampleName
         return VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Your next photo will be").foregroundStyle(.secondary)
+                Text("Photos will be named").foregroundStyle(.secondary)
                 Text(name + ".CR3").font(Theme.display(26)).fixedSize(horizontal: false, vertical: true)
+                Text("The number is the camera’s own.").foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 0) {
                 folder(draft.root.lastPathComponent, level: 0)
