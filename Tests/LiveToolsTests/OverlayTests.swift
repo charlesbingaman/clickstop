@@ -71,4 +71,20 @@ struct OverlayTests {
         #expect(run([5, 60]) { $0.shadows = true } == [60, 60])
         #expect(run([0, 60]) { $0.shadows = true; $0.shadowLimit = 0 } == [60, 60])
     }
+
+    @Test func changesTheDesign() {
+        var set = OverlaySet.standard[1]
+        set.overlays[1].inset = 5
+        set.show(.spiral)
+        #expect(set.shown == [.spiral] && set.overlays.count == 3, "The others are only switched off")
+        set.show(.safeArea)
+        #expect(set.shown == [.safeArea] && set.overlays[1].inset == 5, "It comes back as it was")
+        set.show(.thirds, adds: true)
+        #expect(set.shown == [.safeArea, .thirds])
+        set.show(.safeArea, adds: true)
+        #expect(set.shown == [.thirds])
+        var seen: [Overlay.Kind] = []
+        for _ in 0..<Overlay.Kind.allCases.count - 1 { set.showNext(); seen.append(contentsOf: set.shown) }
+        #expect(seen.last == .thirds && Set(seen).count == seen.count && !seen.contains(.lines), "All in turn, without lines nobody has placed")
+    }
 }

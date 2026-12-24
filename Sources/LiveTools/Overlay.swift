@@ -211,6 +211,26 @@ public struct OverlaySet: Codable, Equatable, Identifiable, Sendable {
         self.crop = crop
     }
 
+    /// The designs that show.
+    public var shown: Set<Overlay.Kind> { Set(overlays.filter(\.isOn).map(\.kind)) }
+
+    /// Shows one design alone, in the look it had before. The others are only switched off.
+    /// - Parameter adds: puts it beside those that show, or takes it away again.
+    public mutating func show(_ kind: Overlay.Kind, adds: Bool = false) {
+        let isOn = !adds || !shown.contains(kind)
+        if !overlays.contains(where: { $0.kind == kind }) { overlays.append(Overlay(kind)) }
+        for index in overlays.indices {
+            if overlays[index].kind == kind { overlays[index].isOn = isOn } else if !adds { overlays[index].isOn = false }
+        }
+    }
+
+    /// The design after the one that shows. Lines of one's own only count if there are some.
+    public mutating func showNext() {
+        let all = Overlay.Kind.allCases.filter { kind in kind != .lines || overlays.contains { $0.kind == .lines && !$0.lines.isEmpty } }
+        let now = all.lastIndex(where: shown.contains) ?? all.count - 1
+        show(all[(now + 1) % all.count])
+    }
+
     public func copy(named name: String) -> OverlaySet { OverlaySet(name, overlays.map { $0.copy() }, crop: crop) }
 
     public static var standard: [OverlaySet] {

@@ -196,7 +196,7 @@ struct CardCullView: View {
                 }
                 .frame(height: Filmstrip.culling)
             }
-            CullColumn(desk: desk, settings: settings, hasCloseUps: canCheck)
+            if PhotoColumn.isShown(choices, hasCloseUps: canCheck) { PhotoColumn(desk: desk, settings: settings, hasCloseUps: canCheck).frame(width: PhotoColumn.width) }
         }
         .padding(Theme.gap)
         .onAppear(perform: follow)

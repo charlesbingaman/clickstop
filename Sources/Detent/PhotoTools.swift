@@ -14,12 +14,14 @@ struct TonesCard: View {
     let pointed: PointedColor
     @ObservedObject var settings: ScreenSettings
     let item: CullItem
+    /// Along the bottom there is little height.
+    var isLow = false
 
     private var cull: CullChoices { settings.choices.cull }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ToneChart(tones: meter.tones, choices: $settings.choices.cull).frame(height: 96)
+            ToneChart(tones: meter.tones, choices: $settings.choices.cull).frame(height: isLow ? nil : 96).help(isLow ? source : "")
             HStack {
                 warning("Shadows", meter.tones?.blocked(at: cull.limits), $settings.choices.cull.showsShadows, TonePaint.shadowColor,
                         "Paint blocked shadows blue (J). All three colors are at \(Int(cull.limits.shadows))% or below there.")
@@ -28,7 +30,7 @@ struct TonesCard: View {
                         "Paint blown highlights red (E). At least one color is at \(Int(cull.limits.highlights))% or above there.")
             }
             ColorLine(pointed: pointed)
-            Text(source).font(Theme.text(11)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+            if !isLow { Text(source).font(Theme.text(11)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(12)
     }
@@ -173,9 +175,9 @@ private struct ColorLine: View {
             RoundedRectangle(cornerRadius: Theme.control).fill(reading.map { Color(cgColor: $0.color) } ?? .clear)
                 .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.white.opacity(0.35)))
                 .frame(width: 30, height: 30)
-            column(reading?.spaceName ?? "RGB", reading.map { [$0.patch.red, $0.patch.green, $0.patch.blue] }, 78)
-            column("HSB", reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] }, 74)
-            column("Lab", reading?.lab, 74)
+            column(reading?.spaceName ?? "RGB", reading.map { [$0.patch.red, $0.patch.green, $0.patch.blue] })
+            column("HSB", reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] })
+            column("Lab", reading?.lab)
         }
         .opacity(reading == nil ? 0 : 1)
         .overlay(alignment: .leading) { if reading == nil { Text("Point at the photo to read a color").font(Theme.text(12)).foregroundStyle(Theme.soft) } }
@@ -185,14 +187,14 @@ private struct ColorLine: View {
         .accessibilityLabel("Color under the pointer")
     }
 
-    private func column(_ name: String, _ values: [Double]?, _ width: CGFloat) -> some View {
+    private func column(_ name: String, _ values: [Double]?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(Theme.text(11)).foregroundStyle(Theme.soft)
             // Without a minus before a zero.
             Text(values?.map { "\(Int($0.rounded()))" }.joined(separator: " ") ?? "–").font(Theme.text(12, .medium)).monospacedDigit()
         }
-        .lineLimit(1)
-        .frame(width: width, alignment: .leading)
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -291,13 +293,16 @@ private enum SystemNotes {
 /// The notes as a list beside the photo.
 struct DetailsCard: View {
     let item: CullItem
+    /// Several groups side by side.
+    var isWide = false
 
     /// Of the last photo until the next one is read, so that the list does not blink.
     @ViewState private var notes: CameraNotes?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            group("Photo", [("Name", item.name), ("Files", files), ("Taken", item.record.facts?.taken.map { $0.formatted(PhotoRecord.time) }),
+        let layout = isWide ? AnyLayout(GroupFlow()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+        layout {
+            group("File", [("Name", item.name), ("Files", files), ("Taken", item.record.facts?.taken.map { $0.formatted(PhotoRecord.time) }),
                             ("Dimensions", item.record.pictureSize.map { "\(Int($0.width)) × \(Int($0.height))" })])
             ForEach(notes?.groups ?? []) { group in self.group(group.name, group.lines.map { ($0.name, $0.value) }) }
         }
@@ -335,7 +340,58 @@ extension PhotoRecord {
     }()
 }
 
-// MARK: Menus
+/// Puts groups below each other in as many columns as there is room for, each into the shortest one.
+private struct GroupFlow: Layout {
+    private static let least: CGFloat = 240, across: CGFloat = 24, down: CGFloat = 14
+
+    private func places(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
+        let count = max(1, Int((width + Self.across) / (Self.least + Self.across)))
+        let side = (width - CGFloat(count - 1) * Self.across) / CGFloat(count)
+        var ends = [CGFloat](repeating: 0, count: count), frames: [CGRect] = []
+        for view in subviews {
+            let column = ends.indices.min { ends[$0] < ends[$1] } ?? 0
+            let height = view.sizeThatFits(ProposedViewSize(width: side, height: nil)).height
+            frames.append(CGRect(x: CGFloat(column) * (side + Self.across), y: ends[column], width: side, height: height))
+            ends[column] += height + Self.down
+        }
+        return (frames, max((ends.max() ?? 0) - Self.down, 0))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.map { $0.isFinite ? $0 : Self.least } ?? Self.least
+        return CGSize(width: width, height: places(width, subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, places(bounds.width, subviews).frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
+// MARK: Buttons and menus
+
+/// On the photo, beside the live view. The histogram and the grid lines are where the live view has them.
+struct PhotoRail: View {
+    @ObservedObject var settings: ScreenSettings
+    @ObservedObject var desk: PhotoDesk
+
+    var body: some View {
+        VStack(spacing: 2) {
+            BarButton(name: "Draw on the photo", symbol: "pencil.tip.crop.circle", key: "D", action: desk.toggleDrawing).dimmed(desk.isComparing)
+            BarButton(name: "Histogram", symbol: "chart.bar.fill", key: "H", isOn: settings.choices.cull.showsTones) { settings.choices.cull.showsTones.toggle() }
+            GridRailButton(settings: settings, isPhoto: true)
+            Menu { PhotoAssistants(settings: settings, desk: desk) } label: {
+                Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).contentShape(Circle())
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .help("Warnings, focus points, photo info, crops and more")
+            .accessibilityLabel("Assistants for the photo")
+        }
+        .padding(4)
+        .floatingGlass(in: Capsule(), isInteractive: true)
+    }
+}
 
 /// What helps to judge a photo, for the toolbar, the menu bar and the button on the photo.
 struct PhotoAssistants: View {
@@ -349,8 +405,9 @@ struct PhotoAssistants: View {
         Toggle(isOn: $settings.choices.cull.showsFocusPoints) { Label("Focus Points", systemImage: "viewfinder.rectangular") }
         Toggle(isOn: $settings.choices.cull.showsDetails) { Label("Photo Info", systemImage: "info.circle") }
         Divider()
-        Toggle(isOn: $settings.choices.cull.showsGuides) { Label("Overlays", systemImage: "grid") }
-        Picker("Overlay Set", selection: set) {
+        Toggle(isOn: $settings.choices.cull.showsGuides) { Label("Grid Lines", systemImage: "grid") }
+        Menu("Grid Design") { GridItems(settings: settings, isPhoto: true) }
+        Picker("Grid Line Set", selection: set) {
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
         }
         CropPicker(settings: settings).disabled(!settings.choices.cull.showsGuides)
@@ -359,7 +416,7 @@ struct PhotoAssistants: View {
         Button("Turn Right", systemImage: "rotate.right") { desk.turn(by: 90) }
     }
 
-    /// Nothing is chosen while overlays are off, and choosing one shows it.
+    /// Nothing is chosen while grid lines are off, and choosing one shows it.
     private var set: Binding<Int?> {
         Binding(get: { settings.choices.cull.showsGuides ? settings.choices.overlayIndex : nil }, set: { new in
             guard let new else { return }

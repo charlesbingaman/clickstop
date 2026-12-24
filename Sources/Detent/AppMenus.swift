@@ -127,10 +127,11 @@ struct AppMenus: Commands {
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
         Button(turnsPhoto ? "Turn Photo Left" : "Turn Live View Left", systemImage: "rotate.left") { turn(by: -90) }.keyboardShortcut("l").disabled(!canTurn)
         Button(turnsPhoto ? "Turn Photo Right" : "Turn Live View Right", systemImage: "rotate.right") { turn(by: 90) }.keyboardShortcut("r").disabled(!canTurn)
-        Picker("Overlay Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
+        Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: shown.current != nil) }
+        Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
         }
-        Menu("Add Overlay") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
+        Menu("Add Grid Lines") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
         Button(settings.isEditingLines ? "Finish Editing Lines" : "Edit Your Own Lines") {
             if settings.isEditingLines { settings.stopEditingLines() } else { settings.editLines() }
         }
@@ -152,7 +153,7 @@ struct AppMenus: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(library.isCulling)
         } else {
-            Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
+            Button(settings.showsInspector ? "Hide Grid Line Inspector" : "Show Grid Line Inspector", systemImage: "sidebar.right") {
                 settings.showsInspector.toggle()
             }
             .keyboardShortcut("i", modifiers: [.command, .option])
@@ -429,7 +430,7 @@ struct ShortcutList: View {
                 row("Focus nearer or farther", ",", ".")
                 row("In large steps", "Shift", ",", ".")
                 row("Second display for the client", "⇧⌘D")
-                row("Customize the overlays", "⌥⌘I")
+                row("Customize the grid lines", "⌥⌘I")
             }
             Section("Importing") {
                 row("Choose a shoot", "Up", "Down")
@@ -457,7 +458,7 @@ struct ShortcutList: View {
         row("Blown highlights in red", "E")
         row("Blocked shadows in blue", "J")
         row("Focus points", "Y")
-        row("Overlays on the photo", "Shift", "G")
+        row("Grid lines on the photo", "Shift", "G")
         row("What the camera wrote", "I")
         row("Turn the photo left or right", "⌘L", "⌘R")
     }
