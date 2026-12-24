@@ -80,7 +80,14 @@ struct PhotoStrip: View {
             if isGroup {
                 ground.shape.fill(Theme.raised)
                     .padding(.leading, ground.gaps.leading).padding(.trailing, ground.gaps.trailing)
-                    .padding(.bottom, ground.isBridge ? -GroupGround.space : 0)
+            }
+        }
+        .background(alignment: .bottom) {
+            if let bridge = ground.bridge {
+                // A little under both pieces, so that no line shows between them.
+                Rectangle().fill(Theme.raised).frame(height: GroupGround.space + 2)
+                    .padding(.leading, bridge.leading).padding(.trailing, bridge.trailing)
+                    .offset(y: GroupGround.space + 1)
             }
         }
         .padding(.bottom, ground.below ? 0 : GroupGround.space)
@@ -91,10 +98,10 @@ struct PhotoStrip: View {
 struct GroupGround {
     /// Whether the group goes on there.
     let left: Bool, right: Bool, above: Bool, below: Bool
-    /// Whether it has to reach over the space that others in its line leave below them.
-    let isBridge: Bool
     /// To another group in the same line.
     let gaps: (leading: CGFloat, trailing: CGFloat)
+    /// Over the space that others in its line leave below them, down to the next piece: the gaps beside it. Nil if there is none.
+    let bridge: (leading: CGFloat, trailing: CGFloat)?
 
     /// Below a group.
     static let space: CGFloat = 6
@@ -105,8 +112,13 @@ struct GroupGround {
         right = column < columns - 1 && group.contains(index + 1)
         above = group.contains(index - columns)
         below = group.contains(index + columns)
-        isBridge = below && (group.lowerBound > line || group.upperBound < line + 2 * columns)
-        gaps = (column > 0 && !left ? 2 : 0, column < columns - 1 && !right ? 2 : 0)
+        /// Beside this piece, or beside two that lie below each other.
+        func gaps(_ goesLeft: Bool, _ goesRight: Bool) -> (leading: CGFloat, trailing: CGFloat) {
+            (column > 0 && !goesLeft ? 2 : 0, column < columns - 1 && !goesRight ? 2 : 0)
+        }
+        self.gaps = gaps(left, right)
+        let hasSpace = group.lowerBound > line || group.upperBound < line + 2 * columns
+        bridge = below && hasSpace ? gaps(left && group.contains(index + columns - 1), right && group.contains(index + columns + 1)) : nil
     }
 
     /// Round only where the group ends on both sides of a corner.
