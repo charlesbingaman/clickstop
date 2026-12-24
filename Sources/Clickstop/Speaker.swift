@@ -23,6 +23,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         stop()
         // "⅓ stop" is read out as a sign otherwise.
         let text = words.replacingOccurrences(of: "⅓", with: " a third of a").replacingOccurrences(of: "⅔", with: " two thirds of a").replacingOccurrences(of: "°", with: " degrees")
+            // "f slash 4, one slash 200" takes long and sounds like a web address.
+            .replacingOccurrences(of: "f/", with: "f ").replacingOccurrences(of: #"\b1/(?=\d)"#, with: "one over ", options: .regularExpression)
         let utterance = AVSpeechUtterance(string: text)
         current = utterance
         if DemoVoice.shared != nil { return whisper(utterance, text) }

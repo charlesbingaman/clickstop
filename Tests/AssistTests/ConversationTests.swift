@@ -54,6 +54,19 @@ import Testing
         #expect(result.commands.isEmpty && !result.isMeant)
     }
 
+    /// Two voices at once arrive late, and as one sentence.
+    @Test func hearsStopWithinItsOwnAnswer() {
+        var talk = Conversation(name: "Camera", needsName: true)
+        #expect(say("Camera, f4, ISO 800", at: 1, to: &talk).commands.count == 2)
+        talk.speaks("f 4. ISO 800. one over 200", at: 3)
+        talk.isSilent(at: 7)
+        #expect(talk.hear(words("F slash 4, ISO 800 stop one slash200 daylight.", at: 3.2), isFinal: true).commands == [.halt])
+        // Its own "stop" is none.
+        talk.speaks("1 stop brighter", at: 10)
+        talk.isSilent(at: 12)
+        #expect(say("One stop brighter", at: 10.2, to: &talk).commands.isEmpty)
+    }
+
     /// Talk that sounds like commands cannot keep it awake.
     @Test func fallsAsleep() {
         var talk = Conversation(name: "Camera", needsName: true)

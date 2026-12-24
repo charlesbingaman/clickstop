@@ -166,7 +166,9 @@ struct VoiceOrders {
         switch setting {
         case .aperture, .shutterSpeed: value.isAuto ? "\(setting.title) Auto" : value.name
         case .kelvin: "\(value.name.filter(\.isNumber)) kelvin"
-        case .mode, .whiteBalance: value.name
+        // "M" would be read out as "capital M".
+        case .mode: ["M": "Manual", "Av": "Aperture priority", "Tv": "Shutter priority", "P": "Program", "Fv": "Flexible priority", "B": "Bulb"][value.name] ?? value.name
+        case .whiteBalance: value.name
         default: "\(setting.title) \(value.name)"
         }
     }

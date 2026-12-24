@@ -414,7 +414,9 @@ final class VoiceControl: ObservableObject {
         case .none: break
         case .sound: if !problems.isEmpty { speaker.play("Funk") } else if !report.isObvious { speaker.play("Tink") }
         case .voice:
-            let words = report.isObvious ? problems : report.spoken + problems
+            // Two seconds at most. Everything is on screen, and whoever speaks over a voice is hardly understood.
+            let isLong = report.spoken.count > 2 || !problems.isEmpty && !report.spoken.isEmpty
+            let words = problems.prefix(1) + (report.isObvious ? [] : !isLong ? report.spoken : problems.isEmpty ? ["All done"] : ["The rest is done"])
             // Whoever goes on talking is not interrupted. The words stand on screen.
             let isTalking = (ears.pause ?? 1) < 0.25
             if !words.isEmpty, !isTalking { speaker.say(words.joined(separator: ". ")) }

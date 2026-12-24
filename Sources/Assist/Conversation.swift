@@ -99,6 +99,8 @@ public struct Conversation: Sendable {
                 (clean, over) = (clean + [word], over + [word])
                 continue
             }
+            // Two voices at once come as one sentence: "ISO 800 stop one slash 200". The app never says "stop" by itself, or then it does not count.
+            if SpokenGrammar.words(in: word.text).contains(where: { ["stop", "quiet", "silence", "enough"].contains($0.text) && !speech.words.contains($0.text) }) { return [word] }
             if !SpokenGrammar.words(in: word.text).allSatisfy({ speech.words.contains($0.text) }) { over.append(word) }
         }
         guard clean.count < over.count else { return clean }

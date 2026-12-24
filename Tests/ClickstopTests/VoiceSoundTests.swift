@@ -15,7 +15,8 @@ import Testing
     /// What happened, in seconds since it began to listen.
     @MainActor
     private final class Course {
-        var model = ShootingModel()
+        let model = ShootingModel()
+        let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0))
         var answers: [(time: Double, words: String, isDone: Bool)] = []
         var speeches: [(start: Double, end: Double)] = []
         /// What the Mac understood, each time that it had more to say.
@@ -76,7 +77,7 @@ import Testing
         return (whole, ends)
     }
 
-    private func listen(to sentences: [(String, Double)], answer: VoiceControl.Choices.Answer, _ prepare: (ShootingModel) async throws -> Void = { _ in }) async throws -> Course {
+    private func listen(to sentences: [(String, Double)], answer: VoiceControl.Choices.Answer, shutter: Duration = .zero, _ prepare: (ShootingModel) async throws -> Void = { _ in }) async throws -> Course {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Clickstop voice \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer {
@@ -87,7 +88,8 @@ import Testing
         DemoVoice.shared = DemoVoice(file: file)
         let course = Course(), model = course.model, voice = model.voice
         course.ends = ends
-        model.startDemo(with: SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0)))
+        await course.camera.setShutterDelay(shutter)
+        model.startDemo(with: course.camera)
         voice.model = model
         for _ in 0..<500 where !model.hasFrame || model.camera.choices.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         try await prepare(model)
@@ -117,7 +119,7 @@ import Testing
 
     /// "Compare" was once carried out again and again, because the app obeyed its own answer. Each of these is an order when it comes back.
     @Test func neverObeysItself() async throws {
-        let course = try await listen(to: [("Camera, four stars.", 7), ("Camera, compare.", 7), ("Camera, brighter.", 7), ("Camera, ISO 400.", 7), ("Camera, next set.", 12)], answer: .voice) { model in
+        let course = try await listen(to: [("Camera, four stars.", 7), ("Camera, compare.", 7), ("Camera, brighter.", 7), ("Camera, ISO 400.", 7), ("Camera, five stars.", 12)], answer: .voice) { model in
             _ = await VoiceOrders(model: model, voice: model.voice).carryOut([.shoot, .shoot])
             for _ in 0..<500 where model.desk.items.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
         }
@@ -138,13 +140,13 @@ import Testing
         #expect(course.speeches.count == (answer == .voice ? 2 : 0))
     }
 
-    /// Over the app's own voice, without the name.
-    @Test func isSilencedAtOnce() async throws {
-        let course = try await listen(to: [("Camera, manual mode.", 5), ("Camera, f 4, ISO 800, one two-hundredth, daylight.", 3), ("Stop.", 6), ("Camera, ISO 100.", 6)], answer: .voice)
-        course.tell("stop")
+    /// Without the name, while the camera takes one photo after the other.
+    @Test func isStoppedAtOnce() async throws {
+        let course = try await listen(to: [("Camera, take twenty photos.", 3), ("Stop.", 6), ("Camera, ISO 100.", 6)], answer: .voice, shutter: .milliseconds(400))
+        let photos = await course.camera.exposures.map { ($0.time - course.began) / .seconds(1) }
+        course.tell("stop, after \(photos.count) photos, the last one at \(photos.last ?? 0) s")
+        #expect((2...12).contains(photos.count) && (photos.last ?? 99) < course.ends[1] + 1.8)
         #expect(course.answers.contains { $0.words == "Stopped" })
-        // The app had begun to speak, and "Stop" was said over it.
-        #expect(course.speeches.count > 1 && course.speeches[1].start < course.ends[2] - 0.3 && course.speeches[1].end < course.ends[2] + 1.5)
         // Afterwards it listens as before.
         #expect(names(course.model, .iso).first?.contains("100") == true)
     }
