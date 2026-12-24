@@ -198,7 +198,7 @@ import Testing
         #expect(result.commands.isEmpty)
         #expect(result.unclear == ["is over there next to the door"] && result.question.isEmpty)
         // Said to it in other words, a language model may know more.
-        #expect(say("Camera, get some more light in here", at: 40, to: &talk).question == "get some more light in here")
+        #expect(say("Camera, let me control everything myself", at: 40, to: &talk).question == "let me control everything myself")
         #expect(say("Camera, f8 and take a photo", at: 60, to: &talk).question.isEmpty)
     }
 }

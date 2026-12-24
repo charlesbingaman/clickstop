@@ -16,6 +16,8 @@ struct SpokenGrammar {
         var commands: [SpokenCommand]
         var count: Int
         var cost = 1.0
+        /// "It's too dark": what is wrong. Where it is followed by what to do, only that counts.
+        var isReason = false
     }
 
     private let words: [String]
@@ -36,11 +38,12 @@ struct SpokenGrammar {
         guard words.count <= 48, !words.contains(where: Self.conditions.contains) else { return SpokenOrder(unclear: [words.joined(separator: " ")]) }
         // One word that is too short for a sentence, but clear after the name.
         if isAddressed, words.count == 1, ["photo", "picture", "shot", "click", "snap", "cheese"].contains(words[0]) { return SpokenOrder(commands: [.shoot], share: 1, beginsWell: true) }
-        enum Step { case match(Match), filler, unknown }
-        var best: [(cost: Double, step: Step)] = Array(repeating: (0, .filler), count: words.count + 1)
+        enum Step { case match(Match), filler(Int), unknown }
+        var best: [(cost: Double, step: Step)] = Array(repeating: (0, .filler(1)), count: words.count + 1)
         for place in words.indices.reversed() {
             var choice: (cost: Double, step: Step) = (10 + best[place + 1].cost, .unknown)
-            if let cost = filler(words[place]), cost + best[place + 1].cost < choice.cost { choice = (cost + best[place + 1].cost, .filler) }
+            if let cost = filler(words[place]), cost + best[place + 1].cost < choice.cost { choice = (cost + best[place + 1].cost, .filler(1)) }
+            if isAddressed, let count = skip(place, Self.asides), 0.6 + best[place + count].cost < choice.cost { choice = (0.6 + best[place + count].cost, .filler(count)) }
             for match in matches(at: place) {
                 // What belongs together is said without a pause.
                 let breaks = Double(ends[place..<(place + match.count - 1)].count { $0 }) * 0.4, cost = match.cost + breaks + best[place + match.count].cost
@@ -48,11 +51,17 @@ struct SpokenGrammar {
             }
             best[place] = choice
         }
-        var order = SpokenOrder(), place = 0, known = 0, all = 0, unknown: [Range<Int>] = [], isJoined = false, late: [SpokenCommand] = []
+        var order = SpokenOrder(), place = 0, known = 0, all = 0, unknown: [Range<Int>] = [], isJoined = false, late: [SpokenCommand] = [], reasons: [SpokenCommand] = []
         while place < words.count {
             switch best[place].step {
             case .match(let match):
                 if known == 0 { order.beginsWell = all == 0 }
+                if match.isReason {
+                    reasons += match.commands
+                    (known, all, isJoined) = (known + match.count, all + match.count, false)
+                    place += match.count
+                    continue
+                }
                 if !match.commands.allSatisfy(\.isSetting) {
                     order.commands += late
                     late = []
@@ -78,16 +87,18 @@ struct SpokenGrammar {
                     order.unclear = unknown.map { words[$0].joined(separator: " ") } + [words[place...].joined(separator: " ")]
                     order.share = Double(known) / Double(all + words.count - place)
                     order.commands += late
+                    if order.commands.isEmpty { order.commands = reasons }
                     return order
                 }
                 // "me an email": what stands between two unknown words belongs to them.
                 if isJoined, let last = unknown.last { unknown[unknown.count - 1] = last.lowerBound..<(place + 1) } else { unknown.append(place..<(place + 1)) }
                 (all, isJoined) = (all + 1, true)
                 place += 1
-            case .filler: place += 1
+            case .filler(let count): place += count
             }
         }
         order.commands += late
+        if !order.commands.contains(where: \.isSetting) { order.commands = reasons + order.commands }
         // "Camera, aperture", and then a pause to think: the value comes in the next sentence.
         if let last = unknown.last, Self.isOpen(words[last.lowerBound...]) {
             order.open = zip(words[last.lowerBound...], ends[last.lowerBound...]).map { Word(text: $0, endsClause: $1) }
@@ -133,6 +144,13 @@ struct SpokenGrammar {
         "cool", "thank", "well", "lens", "settings", "setting", "after", "first", "finally", "quickly", "do", "keep", "plus", "but", "again", "sorry", "mean", "camera", "of", "by", "image", "picture", "photo", "shot",
     ]
 
+    /// The same for several words together, each of which could mean something alone.
+    private static let asides: [[String]] = [
+        "this one", "that one", "these two", "from now on", "over here", "in here", "here", "there", "oh", "for me", "for us", "real quick", "right now", "a second", "one second", "if you can", "if you could",
+        "for the flash", "for the flashes", "for the strobe", "for the strobes", "for the background", "on the lens", "of it", "of them", "of these", "of those", "some", "as well", "too", "you know",
+        "bring it down to", "bring it up to", "bring it to", "take it down to", "take it up to", "take it to", "go down to", "go up to", "go back to", "back to", "that was great", "that was good", "that was perfect", "that was nice", "that's great", "that's good", "that's perfect", "looks good", "looks great",
+    ].map { $0.split(separator: " ").map(String.init) }
+
     /// What it costs to pass over a word, or nil if it means something.
     private func filler(_ word: String) -> Double? {
         if Self.fillers.contains(word) { return 0.5 }
@@ -143,12 +161,18 @@ struct SpokenGrammar {
 
     private func matches(at place: Int) -> [Match] {
         let rest = words[place...]
-        var all = Self.phrases.filter { rest.starts(with: $0.words) }.map { Match(commands: [$0.command], count: $0.words.count) }
-        all += glued(place) + sets(place) + stars(place) + photos(place) + values(place) + changes(place) + warmth(place)
+        var all = Self.phrases.filter { rest.starts(with: $0.words) && (!Self.isLoose($0.words) || isOver(place + $0.words.count)) }.map { Match(commands: [$0.command], count: $0.words.count) }
+        all += glued(place) + sets(place) + stars(place) + photos(place) + values(place) + changes(place) + warmth(place) + flaws(place) + freeze(place)
         // "One more stop" is no photo.
         if words[place] == "one", skip(place, [["one", "more", "stop"], ["one", "more", "stops"]]) != nil { all.removeAll { $0.commands == [.shoot] } }
         return all.filter { $0.count > 0 && place + $0.count <= words.count }
     }
+
+    /// Whether something else begins here, or nothing.
+    private func isOver(_ place: Int) -> Bool { place >= words.count || ends[place - 1] || ["and", "then", "please", "now"].contains(words[place]) }
+
+    /// "Put it back on the table" and "throw it out the window" are about things.
+    private static func isLoose(_ words: [String]) -> Bool { ["put", "throw", "toss", "change"].contains(words[0]) && words.count <= 5 && words.last != "was" || words == ["grab", "it"] || words == ["take", "it"] || words == ["get", "one"] }
 
     /// Whether these words stand there. The longest of them wins.
     private func skip(_ place: Int, _ phrases: [[String]]) -> Int? {
@@ -167,31 +191,31 @@ struct SpokenGrammar {
     static let phrases: [(words: [String], command: SpokenCommand)] = {
         let table: [(SpokenCommand, [String])] = [
             (.shoot, ["shoot", "take a photo", "take the photo", "take a picture", "take the picture", "take one", "take another", "take another one", "take another photo", "take another picture", "one more", "one more photo", "take the shot", "take a shot",
-                      "take it", "fire", "capture", "press the shutter", "snap a photo", "snap a picture", "shoot it", "get the shot", "shoot one", "take a pic"]),
+                      "take it", "fire", "capture", "press the shutter", "snap a photo", "snap a picture", "shoot it", "get the shot", "shoot one", "take a pic", "grab one", "grab a frame", "grab a shot", "grab a photo", "grab a picture", "grab it", "grab another", "grab another one", "another one", "another photo", "another picture", "another shot", "another frame", "get a photo", "get a picture", "get a shot", "get one"]),
             (.focus, ["focus", "autofocus", "auto focus", "focus again", "refocus", "focus on it", "get focus", "focus the lens"]),
             (.record(true), ["start recording", "record", "start the recording", "start the movie", "start a movie", "record a movie", "record a video", "roll camera", "start filming"]),
             (.record(false), ["stop recording", "stop the recording", "stop the movie", "end the recording", "stop filming"]),
             (.act(.flag(.pick)), ["pick", "pick it", "pick that", "pick this", "pick that one", "pick this one", "mark it", "mark that", "mark this", "mark that one", "mark this one", "mark the one",
-                                  "keep it", "keep that", "keep that one", "keep this one", "flag it", "flag that one", "that's the one", "love it"]),
-            (.act(.flag(.reject)), ["reject", "reject it", "reject that", "reject this", "reject that one", "reject this one", "not that one", "not this one"]),
+                                  "keep it", "keep that", "keep that one", "keep this one", "flag it", "flag that one", "that's the one", "love it", "that's a keeper", "a keeper", "that's a winner", "a winner", "is a keeper", "is a winner"]),
+            (.act(.flag(.reject)), ["reject", "reject it", "reject that", "reject this", "reject that one", "reject this one", "not that one", "not this one", "throw it out", "throw that out", "throw that one out", "toss it", "toss that one"]),
             (.act(.flag(nil)), ["unflag", "no flag", "remove the flag", "unmark", "unmark it", "unmark that one"]),
             (.act(.clear), ["clear marks", "clear the marks", "clear all marks"]),
             (.act(.color(nil)), ["no color", "no label", "remove the color", "remove the label"]),
             (.act(.stars(0)), ["no stars", "zero stars", "remove the stars"]),
-            (.act(.next), ["next", "next photo", "next picture", "next one", "forward"]),
+            (.act(.next), ["next", "next photo", "next picture", "next one", "forward", "following photo", "following picture", "following one", "jump to the next one", "jump to the following picture", "jump to the next photo", "jump to the next picture"]),
             (.act(.previous), ["previous", "previous photo", "previous picture", "previous one", "back", "go back", "last one", "one back", "go back one", "go back to one", "the one before"]),
             (.act(.nextGroup), ["next group", "next burst"]),
             (.act(.previousGroup), ["previous group", "previous burst"]),
-            (.act(.zoom), ["zoom", "zoom in", "zoom in on it", "magnify", "magnify it", "show focus", "check focus", "check the focus", "is it sharp"]),
-            (.act(.compare), ["compare", "compare them", "compare these", "compare it", "compare the photos", "compare these two", "compare side by side", "side by side"]),
-            (.leave(.zoom), ["zoom out", "zoom back out", "zoom all the way out", "show the whole photo", "show the whole picture", "fit to screen"]),
+            (.act(.zoom), ["zoom", "zoom in", "zoom in on it", "magnify", "magnify it", "show focus", "check focus", "check the focus", "is it sharp", "look closer", "closer look", "a closer look", "take a closer look", "go in closer", "see that bigger", "see it bigger", "make it bigger", "show it bigger"]),
+            (.act(.compare), ["compare", "compare them", "compare these", "compare it", "compare the photos", "compare these two", "compare side by side", "side by side", "next to each other", "these side by side", "these two side by side", "these two next to each other", "them next to each other", "them side by side", "show me both", "show both", "see both"]),
+            (.leave(.zoom), ["zoom out", "zoom back out", "zoom all the way out", "show the whole photo", "show the whole picture", "fit to screen", "the whole photo", "the whole picture", "bring back the whole photo", "bring back the whole picture", "back to the whole photo", "back to the whole picture"]),
             (.leave(.compare), ["stop comparing", "stop the comparison", "stop compare", "close the comparison", "just this one", "only this one"]),
-            (.latest, ["latest", "latest photo", "latest picture", "newest", "newest photo", "show the latest", "show the latest photo", "show the last one", "show the last photo", "show me the last one", "show me the last photo", "show me the latest", "see the last one", "see the last photo", "see the latest", "see the latest photo", "see the last shot", "show me the last shot", "the last photo", "last photo", "show me the photo", "show the photo"]),
-            (.undo, ["undo", "undo that", "undo it", "take that back", "undo the last one"]),
+            (.latest, ["latest", "latest photo", "latest picture", "newest", "newest photo", "show the latest", "show the latest photo", "show the last one", "show the last photo", "show me the last one", "show me the last photo", "show me the latest", "see the last one", "see the last photo", "see the latest", "see the latest photo", "see the last shot", "show me the last shot", "the last photo", "last photo", "show me the photo", "show the photo", "the one i just took", "the photo i just took", "the picture i just took", "show me the one i just took", "show me the photo i just took", "show me what i just took", "show the one i just took"]),
+            (.undo, ["undo", "undo that", "undo it", "take that back", "undo the last one", "put that back", "put it back", "change it back", "change that back", "put that back the way it was", "put it back the way it was", "back the way it was", "back to the way it was", "back to how it was", "go back to how it was"]),
             (.makeReference, ["use as reference", "use as a reference", "use as the reference", "use this as reference", "use this as a reference", "use this as the reference", "use that as the reference",
-                              "make this the reference", "this is the reference", "set reference", "set the reference"]),
-            (.findFlaws, ["check for dust", "check for flaws", "find flaws", "find dust", "look for dust", "look for flaws", "any dust", "is it clean", "is there any dust", "check it for dust", "check it for flaws", "check the photo"]),
-            (.showLiveView, ["live view", "show live view", "back to live view", "back to the live view", "go to live view", "show the live view", "live"]),
+                              "make this the reference", "this is the reference", "set reference", "set the reference", "this is how the set should look", "this is how it should look", "this is how it's supposed to look"]),
+            (.findFlaws, ["check for dust", "check for flaws", "find flaws", "find dust", "look for dust", "look for flaws", "any dust", "is it clean", "is there any dust", "check it for dust", "check it for flaws", "check the photo", "is the plate clean"]),
+            (.showLiveView, ["live view", "show live view", "back to live view", "back to the live view", "go to live view", "show the live view", "live", "live picture", "the live picture", "see the live picture", "see the live view", "show me the live view", "show me the live picture"]),
             (.showPhotos, ["library", "show the library", "show photos", "show the photos", "open the library", "go to the library", "show all photos"]),
             (.stopListening, ["stop listening", "stop voice", "voice off", "stop voice control", "voice control off", "turn off voice control", "turn voice control off", "turn yourself off"]),
             (.halt, ["stop", "stop it", "stop that", "cancel", "cancel that", "cancel it", "never mind", "forget it", "stop now", "stop the series", "enough"]),
@@ -199,8 +223,10 @@ struct SpokenGrammar {
             (.speakUp, ["talk to me", "answer out loud", "answer aloud", "speak to me", "say it out loud", "start talking", "speak your answers"]),
             (.stops(nil, 1.0 / 3), ["brighter", "a bit brighter", "a little brighter", "lighter"]),
             (.stops(nil, -1.0 / 3), ["darker", "a bit darker", "a little darker"]),
-            (.stops(.aperture, -1), ["stop down", "close down", "close the aperture", "more depth of field", "more in focus"]),
-            (.stops(.aperture, 1), ["open up", "open the aperture", "less depth of field", "shallower depth of field", "more background blur"]),
+            (.stops(.aperture, -1), ["stop down", "close down", "close the aperture", "more depth of field", "more in focus", "everything in focus", "everything sharp", "front to back in focus", "everything from front to back in focus", "sharp from front to back", "more of it in focus", "a sharper background", "sharper background"]),
+            (.stops(.aperture, 1), ["open up", "open the aperture", "less depth of field", "shallower depth of field", "shallow depth of field", "a shallow depth of field", "a shallower depth of field", "more background blur", "blur the background", "blur the background more", "blur the background a bit more", "blur the background a little more", "blur out the background", "blurrier background", "a blurrier background", "softer background", "a softer background", "make the background blurrier", "make the background softer", "background blurrier", "background softer", "background should be blurrier", "background should be softer"]),
+            (.stops(.iso, 1), ["double the iso"]),
+            (.stops(.iso, -1), ["halve the iso", "half the iso", "cut the iso in half"]),
             // Further than any lens goes, so it ends at the widest that this one has.
             (.stops(.aperture, 20), ["wide open", "all the way open", "open all the way", "widest aperture", "open it all the way"]),
             (.change(.mode, "M"), ["manual mode", "manual modes", "manual", "manual exposure", "full manual"]),
@@ -212,17 +238,23 @@ struct SpokenGrammar {
         var all = table.flatMap { command, texts in texts.map { ($0.split(separator: " ").map(String.init), command) } }
         // "white balance daylight", "daylight balance", "set the white balance to daylight"
         for (value, names) in ["Auto": ["auto", "automatic"], "Daylight": ["daylight", "sun", "sunny", "sunlight"], "Shade": ["shade", "shady"], "Cloudy": ["cloudy", "clouds"], "Tungsten": ["tungsten", "incandescent"], "Fluorescent": ["fluorescent"], "Flash": ["flash", "strobe", "strobes"]] {
+            // "Tungsten light". The sun and a flash are talked about for other reasons, too.
+            if ["Daylight", "Shade", "Cloudy", "Tungsten", "Fluorescent"].contains(value) { all += names.filter { !["sun", "clouds"].contains($0) }.flatMap { [([$0, "light"], .change(.whiteBalance, value)), ([$0, "settings"], .change(.whiteBalance, value))] } }
             for name in names { for lead in [["white", "balance"], ["white", "balance", "to"], ["white", "balance", "for"], ["white", "balance", "on"]] { all += [(lead + [name], .change(.whiteBalance, value)), ([name, "white", "balance"], .change(.whiteBalance, value)), ([name, "balance"], .change(.whiteBalance, value))] } }
         }
         for color in PhotoMarks.Color.allCases {
-            for lead in [[], ["label"], ["mark", "it"], ["mark", "that"], ["color"], ["label", "it"]] { all.append((lead + [color.rawValue], .act(.color(color)))) }
+            for lead in [[], ["label"], ["mark", "it"], ["mark", "that"], ["color"], ["label", "it"], ["make", "that", "one"], ["make", "this", "one"], ["mark", "that", "one"], ["mark", "this", "one"], ["label", "that", "one"], ["label", "this", "one"]] { all.append((lead + [color.rawValue], .act(.color(color)))) }
         }
         return all.map { (words: $0.0, command: $0.1) }
     }()
 
     // MARK: Sets, stars, photos
 
-    static let newSet = [["start", "a", "new", "set"], ["start", "new", "set"], ["next", "set"], ["new", "set"], ["next", "look"], ["new", "look"]]
+    static let newSet: [[String]] = {
+        let leads: [[String]] = [["start", "a", "new"], ["start", "new"], ["next"], ["new"], ["on", "to", "the", "next"]]
+        let things = ["set", "look", "setup", "dish", "plate", "product", "outfit"]
+        return leads.flatMap { lead in things.map { lead + [$0] } }
+    }()
     /// Words that belong to other commands. With them, it was more likely a command that was misheard than a name.
     private static let taken: Set<String> = Set(phrases.flatMap(\.words)).union(["stop", "stops", "stars", "star", "iso", "aperture", "shutter", "kelvin", "guys", "everyone", "everybody", "f"]).subtracting(PhotoMarks.Color.allCases.map(\.rawValue))
 
@@ -251,8 +283,14 @@ struct SpokenGrammar {
         return all
     }
 
+    /// "Give this one the full five stars"
+    private static let beforeStars: [[String]] = {
+        let verbs = ["give", "mark", "rate"], things: [[String]] = [["it"], ["that"], ["this"], ["that", "one"], ["this", "one"]], much: [[String]] = [[], ["the", "full"], ["all"]]
+        return verbs.flatMap { verb in things.flatMap { thing in much.map { [verb] + thing + $0 } } } + [["full"], ["all"]]
+    }()
+
     private func stars(_ place: Int) -> [Match] {
-        let lead = skip(place, [["give", "it"], ["mark", "it"], ["rate", "it"], ["give", "that"], ["rate", "that"]]) ?? 0
+        let lead = skip(place, Self.beforeStars) ?? 0
         guard let number = SpokenNumber(Self.heard(words[(place + lead)...])), !number.isPart, (1...5).contains(number.value), number.value == number.value.rounded(),
               skip(place + lead + number.words, [["star"], ["stars"]]) != nil else { return [] }
         return [Match(commands: [.act(.stars(Int(number.value)))], count: lead + number.words + 1)]
@@ -260,12 +298,33 @@ struct SpokenGrammar {
 
     /// "take three photos"
     private func photos(_ place: Int) -> [Match] {
-        guard let lead = skip(place, [["take"], ["shoot"], ["fire"], ["capture"], ["snap"]]) else { return [] }
+        guard let lead = skip(place, [["take"], ["shoot"], ["fire"], ["fire", "off"], ["capture"], ["snap"], ["grab"], ["get"]]) else { return [] }
         let start = pass(place + lead, ["me", "us", "another"])
         guard start < words.count, let number = SpokenNumber(Self.heard(words[start...])), !number.isPart, (1...20).contains(number.value), number.value == number.value.rounded() else { return [] }
-        let next = pass(start + number.words, ["more", "quick"])
-        guard let end = skip(next, [["photos"], ["photo"], ["pictures"], ["picture"], ["shots"], ["shot"], ["frames"], ["frame"]]) else { return [] }
+        let next = pass(start + number.words, ["more", "quick"]), isOver = isOver(next)
+        // "Take three", but not "take two stops off".
+        let isWhole = isAddressed && ["take", "shoot", "grab"].contains(words[place]) && number.value > 1 && isOver
+        guard let end = skip(next, [["photos"], ["photo"], ["pictures"], ["picture"], ["shots"], ["shot"], ["frames"], ["frame"], ["ones"]]) ?? (isWhole ? 0 : nil) else { return [] }
         return [Match(commands: Array(repeating: .shoot, count: Int(number.value)), count: next + end - place)]
+    }
+
+    /// "Is there a hair on the plate?", "any fingerprints on the glass"
+    private func flaws(_ place: Int) -> [Match] {
+        guard let lead = skip(place, [["is", "there"], ["are", "there"], ["any"], ["check", "for"], ["look", "for"], ["do", "you", "see"], ["can", "you", "see"]]) else { return [] }
+        let start = pass(place + lead, ["a", "any", "some"])
+        guard start < words.count, ["hair", "hairs", "dust", "dirt", "lint", "crumb", "crumbs", "fingerprint", "fingerprints", "smudge", "smudges", "scratch", "scratches", "flaws", "spots"].contains(words[start]) else { return [] }
+        var end = start + 1
+        if let on = skip(end, [["on", "the"], ["in", "the"], ["on", "my"], ["on", "this"], ["on", "that"]]), end + on < words.count { end += on + 1 } else { end += skip(end, [["on", "it"], ["on", "there"], ["in", "there"]]) ?? 0 }
+        return [Match(commands: [.findFlaws], count: end - place)]
+    }
+
+    /// "Freeze the splash"
+    private func freeze(_ place: Int) -> [Match] {
+        guard isAddressed, words[place] == "freeze" else { return [] }
+        let the = skip(place + 1, [["the"], ["that"], ["this"], ["his"], ["her"], ["their"]]) ?? 0, thing = place + 1 + the
+        // "Freeze!" is for people.
+        guard thing < words.count, the > 0 || ["motion", "movement", "action"].contains(words[thing]) else { return [] }
+        return [Match(commands: [.stops(.shutterSpeed, -1)], count: the + 2)]
     }
 
     // MARK: A value
@@ -304,6 +363,8 @@ struct SpokenGrammar {
             for (setting, count) in setting(at: place + auto) where CameraStatus.exposure.contains(setting) { all.append(Match(commands: [.change(setting, "Auto")], count: auto + count)) }
         }
         all += apertures(at: place)
+        // "Put the lens at five six"
+        if isAddressed, let lead = skip(place, [["lens", "at"], ["lens", "to"], ["lens", "on"]]) { all += Self.apertures(Array(words[(place + lead)...])).map { Match(commands: $0.commands, count: lead + $0.count, cost: $0.cost) } }
         // The number first, and then what it is.
         for number in SpokenNumber.readings(words[place...]) where !number.isPart {
             for (setting, count) in setting(at: place + number.words) where [.iso, .kelvin].contains(setting) && words[place + number.words] != "white" {
@@ -456,6 +517,10 @@ struct SpokenGrammar {
 
     /// Only a number. Beside other settings it is clear what "2.8" and "400" are.
     private func bare(_ place: Int) -> [Match] {
+        // "Switch to daylight", "f 4, daylight"
+        if let light = ["daylight": "Daylight", "shade": "Shade", "cloudy": "Cloudy", "tungsten": "Tungsten", "fluorescent": "Fluorescent"][words[place]], isOver(place + 1), place == 0 || ends[place - 1] || ["to", "on", "use", "and"].contains(words[place - 1]) {
+            return [Match(commands: [.change(.whiteBalance, light)], count: 1, cost: 2)]
+        }
         // "2.8" is an aperture wherever it stands.
         if let number = SpokenNumber.readings(words[place...]).last, !number.isPart, number.value != number.value.rounded(), Self.isUsual(number.value, .aperture) {
             return [Match(commands: [.change(.aperture, Self.text(number.value))], count: number.words, cost: 3)]
@@ -528,7 +593,7 @@ struct SpokenGrammar {
         let spoken = Self.heard(words[place...]).map { ["3rd": "third", "3rds": "thirds", "stock": "stop", "stocks": "stops", "ev": "stop"][$0] ?? $0 }
         func has(_ at: Int, _ phrase: [String]) -> Bool { at <= spoken.count && spoken[at...].starts(with: phrase) }
         let parts: [([String], Double)] = [
-            (["a", "half"], 0.5), (["half", "a"], 0.5), (["half"], 0.5), (["one", "half"], 0.5), (["1/2"], 0.5), (["a", "third"], 1.0 / 3), (["the", "third"], 1.0 / 3), (["one", "third"], 1.0 / 3), (["1", "third"], 1.0 / 3), (["third"], 1.0 / 3),
+            (["a", "half"], 0.5), (["half", "a"], 0.5), (["half"], 0.5), (["one", "half"], 0.5), (["1/2"], 0.5), (["a", "third"], 1.0 / 3), (["the", "third"], 1.0 / 3), (["another", "third"], 1.0 / 3), (["another", "half"], 0.5), (["one", "third"], 1.0 / 3), (["1", "third"], 1.0 / 3), (["third"], 1.0 / 3),
             (["1/3"], 1.0 / 3), (["two", "thirds"], 2.0 / 3), (["2", "thirds"], 2.0 / 3), (["2/3"], 2.0 / 3),
         ]
         var starts: [(Double, Int)] = parts.filter { has(0, $0.0) }.map { ($0.1, $0.0.count) }
@@ -588,21 +653,28 @@ struct SpokenGrammar {
         (["open", "up"], .wider), (["open"], .wider), (["close", "down"], .narrower), (["stop", "down"], .narrower), (["speed", "up"], .faster), (["slow", "down"], .slower),
     ]
     private static let some: [(words: [String], stops: Double)] = [
-        (["a", "little", "bit"], 1.0 / 3), (["a", "little"], 1.0 / 3), (["a", "bit"], 1.0 / 3), (["a", "touch"], 1.0 / 3), (["a", "tad"], 1.0 / 3), (["a", "hair"], 1.0 / 3), (["slightly"], 1.0 / 3), (["little"], 1.0 / 3), (["bit"], 1.0 / 3),
+        (["a", "little", "bit"], 1.0 / 3), (["a", "little"], 1.0 / 3), (["a", "bit"], 1.0 / 3), (["a", "touch"], 1.0 / 3), (["a", "tad"], 1.0 / 3), (["a", "hair"], 1.0 / 3), (["slightly"], 1.0 / 3), (["little"], 1.0 / 3), (["bit"], 1.0 / 3), (["some"], 1.0 / 3),
         (["a", "lot"], 1), (["much"], 1), (["way"], 1), (["a", "good", "bit"], 1),
     ]
     private static let objects: Set<String> = ["the", "it", "my", "this", "that", "image", "picture", "photo", "shot", "everything", "exposure", "things", "lens", "by", "to", "on", "a"]
 
     /// What is wrong with the picture, instead of what to do.
-    private static let complaints: [(words: [String], stops: Double)] = [
-        (["too", "dark"], 2.0 / 3), (["too", "bright"], -2.0 / 3), (["not", "bright", "enough"], 2.0 / 3), (["not", "dark", "enough"], -2.0 / 3), (["underexposed"], 2.0 / 3), (["overexposed"], -2.0 / 3),
+    private static let complaints: [(words: [String], command: SpokenCommand)] = [
+        (["too", "dark"], .stops(nil, 2.0 / 3)), (["too", "bright"], .stops(nil, -2.0 / 3)), (["not", "bright", "enough"], .stops(nil, 2.0 / 3)), (["not", "dark", "enough"], .stops(nil, -2.0 / 3)),
+        (["underexposed"], .stops(nil, 2.0 / 3)), (["overexposed"], .stops(nil, -2.0 / 3)), (["too", "noisy"], .stops(.iso, -1)), (["too", "grainy"], .stops(.iso, -1)),
+        (["too", "cold"], .warmth(400)), (["too", "cool"], .warmth(400)), (["too", "blue"], .warmth(400)), (["too", "warm"], .warmth(-400)), (["too", "orange"], .warmth(-400)), (["too", "yellow"], .warmth(-400)),
     ]
+    private static let seen: Set<String> = ["it", "it's", "that", "that's", "this", "is", "are", "the", "image", "picture", "photo", "shot", "exposure", "skin", "colors", "color", "background", "food", "whites", "everything", "a", "bit", "little", "way", "far", "much", "still", "just", "really", "looks", "look", "looking"]
 
     private func changes(_ place: Int) -> [Match] {
         var all: [Match] = []
         if isAddressed {
-            let start = pass(place, ["it's", "that's", "it", "this", "that", "is", "looks", "still", "a", "bit", "little"])
-            for (said, stops) in Self.complaints where words[start...].starts(with: said) { all.append(Match(commands: [.stops(nil, stops)], count: start + said.count - place)) }
+            let start = pass(place, Self.seen)
+            for (said, command) in Self.complaints where words[start...].starts(with: said) { all.append(Match(commands: [command], count: start + said.count - place, isReason: true)) }
+            // "It looks a bit cold", but not "it's cold in here"
+            if words[place..<start].contains(where: { $0.hasPrefix("look") }), start < words.count, let warmer = ["cold": 200.0, "cool": 200, "blue": 200, "warm": -200, "orange": -200, "yellow": -200][words[start]] {
+                all.append(Match(commands: [.warmth(warmer)], count: start + 1 - place, isReason: true))
+            }
         }
         // "bring it down a stop", "take the exposure up a third"
         if ["bring", "take", "turn", "push", "pull", "move", "dial"].contains(words[place]) {
@@ -635,7 +707,8 @@ struct SpokenGrammar {
         let few = Self.some.filter { words[place...].starts(with: $0.words) }.map { (stops: $0.stops, end: place + $0.words.count) }
         for (stops, end) in amounts(at: place).filter(\.hasUnit).map({ ($0.stops, place + $0.count) }) + few {
             for (way, last) in ways(end, Self.after) {
-                add(way, nil, stops, to: last)
+                // "A little more salt"
+                if ![.up, .down].contains(way) || words[end - 1].hasPrefix("stop") || isOver(last) { add(way, nil, stops, to: last) }
                 for (setting, last) in target(last) { add(way, setting, stops, to: last) }
             }
         }

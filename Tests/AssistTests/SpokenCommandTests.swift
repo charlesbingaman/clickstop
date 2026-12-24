@@ -53,6 +53,38 @@ import Testing
         #expect(SpokenCommand.read("stop listening") == [.stopListening])
     }
 
+    /// Said as one would say it to an assistant.
+    private static let natural: [String: [SpokenCommand]] = [
+        "get a little more light in here": [.stops(nil, 1.0 / 3)], "I need some more light on this": [.stops(nil, 1.0 / 3)], "the picture is way too dark for me": [.stops(nil, 2.0 / 3)],
+        "can we go two stops darker on this one": [.stops(nil, -2)], "give it another third of a stop of light": [.stops(nil, 1.0 / 3)], "blur the background a bit more": [.stops(.aperture, 1)],
+        "I want everything from front to back in focus": [.stops(.aperture, -1)], "freeze the splash": [.stops(.shutterSpeed, -1)], "that's too noisy, bring the sensitivity down": [.stops(.iso, -1)],
+        "it looks a bit cold": [.warmth(200)], "the skin looks too orange": [.warmth(-400)], "alright let's grab three quick ones": [.shoot, .shoot, .shoot], "get me another picture of that": [.shoot],
+        "a bit more light and then grab one": [.stops(nil, 1.0 / 3), .shoot], "let's go with f four on the lens and grab a shot": [.change(.aperture, "4"), .shoot],
+        "put the lens at five six and the ISO at two hundred, then shoot": [.change(.aperture, "5.6"), .change(.iso, "200"), .shoot], "I need a two fiftieth and ISO 100 for the flash": [.change(.shutterSpeed, "1/250"), .change(.iso, "100")],
+        "let's bring it down to f eight and bump the ISO up to eight hundred": [.change(.aperture, "8"), .change(.iso, "800")], "switch to daylight and drop the ISO to one hundred": [.change(.whiteBalance, "Daylight"), .change(.iso, "100")],
+        "use tungsten light settings": [.change(.whiteBalance, "Tungsten")], "double the ISO": [.stops(.iso, 1)], "can you take three more": [.shoot, .shoot, .shoot], "a stop darker please, then take two": [.stops(nil, -1), .shoot, .shoot],
+        // What is wrong, and then what to do about it: only that counts.
+        "too dark, ISO 800": [.change(.iso, "800")], "that's a bit too bright, close down half a stop": [.stops(.aperture, -0.5)],
+        "put these two next to each other": [.act(.compare)], "compare these and then look closer": [.act(.compare), .act(.zoom)], "bring back the whole picture": [.leave(.zoom)], "let's see the live picture again": [.showLiveView],
+        "that was great, mark it green and go to the next one": [.act(.color(.green)), .act(.next)], "give this one the full five stars": [.act(.stars(5))], "reject this one and take another": [.act(.flag(.reject)), .shoot],
+        "show me the one I just took": [.latest], "is there a hair on the plate": [.findFlaws], "on to the next dish": [.nextSet(nil)], "new setup called red velvet": [.nextSet("Red velvet")],
+        "this is how the set should look from now on": [.makeReference], "oh put that back the way it was": [.undo], "undo that and go back to ISO 100": [.undo, .change(.iso, "100")],
+    ]
+
+    @Test(arguments: natural.keys.sorted()) func understandsNaturalSentences(_ text: String) {
+        let order = SpokenCommand.order(text)
+        #expect(order.isWhole && order.commands == Self.natural[text]!, "\(text): \(order)")
+    }
+
+    /// Talk on a set, even right after the name.
+    @Test(arguments: ["is really heavy today", "can someone get me a coffee", "needs a new battery soon", "bag is in the other room", "what time is lunch", "could you move a little to the left", "smile for me", "I like how the sauce runs down there",
+                      "look at the camera and smile", "is that too much salt on the plate", "it's too hot in this room", "let's take a break", "take two steps back", "grab the reflector please", "grab me a coffee", "get some water", "put it back on the table",
+                      "the light is too bright in my eyes", "freeze right there", "hold that pose", "throw it out the window", "one second", "the blue one is prettier", "can you give it a little more salt", "get the red plate", "a bit more to the left",
+                      "open the window", "close the door", "some more sauce here"]) func ignoresTalkAfterTheName(_ text: String) {
+        let order = SpokenCommand.order(text)
+        #expect(!order.isWorthDoing, "\(text): \(order)")
+    }
+
     /// What is said after the name, and what comes of it. The first ones are what the Mac writes for the same sentence.
     private static let sentences: [String: [SpokenCommand]] = {
         let three: [SpokenCommand] = [.change(.aperture, "2.8"), .change(.iso, "400"), .change(.shutterSpeed, "1/100")]
