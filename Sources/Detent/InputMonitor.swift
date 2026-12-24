@@ -39,6 +39,11 @@ final class InputMonitor {
         for case let menu? in NSApp.mainMenu?.items.map(\.submenu) ?? [] { menu.delegate?.menuNeedsUpdate?(menu) }
     }
 
+    /// No menu shortcut, because in a text field these keys delete a word.
+    private static func isOptionDelete(_ event: NSEvent) -> Bool {
+        [51, 117].contains(event.keyCode) && event.modifierFlags.intersection([.command, .control, .option]) == .option
+    }
+
     private func handle(_ event: NSEvent) -> Bool {
         // Never held back by a sheet or a text field, or something held down would stay down.
         if event.type == .keyUp { return onKeyUp(event) }
@@ -46,7 +51,7 @@ final class InputMonitor {
         guard let window, let source = event.window, window.attachedSheet == nil else { return false }
         if event.type == .keyDown {
             guard source === window || source.parent === window,
-                  event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                  event.modifierFlags.intersection([.command, .control, .option]).isEmpty || Self.isOptionDelete(event),
                   !(source.firstResponder is NSText) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
             if NSApp.isFullKeyboardAccessEnabled, source.firstResponder !== source, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
@@ -121,5 +126,6 @@ struct PlaceFinder: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) { place.view = view }
+    /// A view on its way out is updated once more, and must not take the place of the one that follows it.
+    func updateNSView(_ view: NSView, context: Context) {}
 }
