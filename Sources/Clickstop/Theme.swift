@@ -134,6 +134,7 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
     let isInteractive: Bool
 
     @Environment(\.looked) private var looked
+    @Environment(\.controlActiveState) private var state
 
     func body(content: Content) -> some View {
         surface(content)
@@ -150,6 +151,7 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
             content.background(Theme.panel, in: shape).overlay { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
         } else if #available(macOS 26, *) {
             content
+                .background { if losesTint { shape.fill(looked.isDark ? Theme.raised.opacity(0.65) : Theme.panel.opacity(0.7)) } }
                 // Dark glass has a bright rim of its own. White glass on white has none. Below the effect, because glass that
                 // is drawn together covers what lies on it from outside.
                 .overlay { if looked.tones.hasEdges, !looked.onGlass.isDark { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) } }
@@ -158,6 +160,10 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
             content.background(.regularMaterial, in: shape)
         }
     }
+
+    /// While another app is in front, the Mac takes the tint away from all but clear glass, and white words over a white
+    /// photo could not be read. Clickstop often stands beside Lightroom then, so a layer of the same color takes its place.
+    private var losesTint: Bool { state == .inactive && looked.glass != .clear }
 
     @available(macOS 26, *) private var glass: Glass {
         // A layer in the color of the chosen look keeps the words readable over a picture of the same brightness. Not black, or
