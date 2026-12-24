@@ -81,6 +81,7 @@ struct ShootingView: View {
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
     private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
+
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
@@ -441,6 +442,8 @@ struct ShootingView: View {
             typing = active
             return true
         case 43, 47: // comma, period
+            // Behind a photo no one sees what the lens does.
+            guard desk.current == nil else { return false }
             focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)
             return true
         case 123...126 where openTile != nil:
@@ -469,8 +472,10 @@ struct ShootingView: View {
                 return true
             }
             if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
-            guard showsTools || desk.current != nil else { return false }
-            if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
+            if showsTools { showsTools = false; return true }
+            // Any other panel closes by itself, and the photo behind it stays open.
+            guard desk.current != nil, event.window?.parent == nil else { return false }
+            if !desk.stepBack() { model.closeReview() }
             return true
         default:
             break
@@ -481,6 +486,9 @@ struct ShootingView: View {
             model.set(.mode, to: model.shootingModes[number])
         } else if !settings.isEditingLines, markKeys.pressSwitch(event, desk, settings.choices, .shooting) {
             return true
+        } else if showsPhotoColumn, (dials + CameraSetting.forTiles).contains(where: { $0.key == key }) {
+            // Their dials and buttons are out of sight.
+            return false
         } else if let setting = dials.first(where: { $0.key == key }) {
             active = setting
         } else if let setting = CameraSetting.forTiles.first(where: { $0.key == key }) {
