@@ -221,7 +221,7 @@ struct ScopeDrawing {
             let x = (plot.minX + plot.width * Light.level(at: Double(stops)) / 255).rounded()
             context.fill(Path(CGRect(x: x, y: plot.minY, width: 1, height: plot.height)), with: .color(stops == 0 ? .white.opacity(0.3) : Self.faint))
             if hasScale, stops.isMultiple(of: 2) {
-                write(Light.text(Double(stops)).replacingOccurrences(of: ".0", with: ""), at: CGPoint(x: x, y: plot.maxY + 8), context)
+                write(Light.text(Double(stops)).replacingOccurrences(of: ".0", with: ""), at: CGPoint(x: x, y: plot.maxY + 8), .center, context)
             }
         }
         guard let tones = reading?.tones else { return }
@@ -350,7 +350,7 @@ struct ScopeDrawing {
                 let spot = place(target.place)
                 context.stroke(Path(CGRect(x: spot.x - 4, y: spot.y - 4, width: 8, height: 8)), with: .color(color), lineWidth: 1)
             }
-            write(target.name, color, 10, .bold, at: edge(direction, 1 - 9 / Double(max(radius, 10))), context)
+            write(target.name, color, 10, .bold, at: edge(direction, 1 - 9 / Double(max(radius, 10))), .center, context)
         }
         for (point, patch) in points {
             var spot = VectorMarks.place(patch, zoom: scopes.zoom)
@@ -371,13 +371,13 @@ struct ScopeDrawing {
             let gray = Path(roundedRect: CGRect(x: bar.minX, y: plot.maxY - foot + 3, width: bar.width, height: 10), cornerRadius: 2)
             context.fill(gray, with: .color(Color(white: Double(zone) / 10)))
             context.stroke(gray, with: .color(.white.opacity(0.25)), lineWidth: 1)
-            if hasNumbers { write("\(zone)", isMarked ? Color(hex: TonePaint.zoneColor) : zone == 5 ? .white : Self.words, 10, at: CGPoint(x: bar.midX, y: plot.maxY - 6), context) }
+            if hasNumbers { write("\(zone)", isMarked ? Color(hex: TonePaint.zoneColor) : zone == 5 ? .white : Self.words, 10, at: CGPoint(x: bar.midX, y: plot.maxY - 6), .center, context) }
             guard let share = shares?[zone] else { continue }
             // What is there at all has a bar.
             let height = share > 0 ? max(room * share / most, 1.5) : 0, top = plot.maxY - foot - height
             context.fill(Path(roundedRect: CGRect(x: bar.minX, y: top, width: bar.width, height: height), cornerRadius: min(3, height / 2)),
                          with: .color(isMarked ? Color(hex: TonePaint.zoneColor) : .white.opacity(0.78)))
-            if hasNumbers, share >= 0.005 { write("\(Int((share * 100).rounded()))", at: CGPoint(x: bar.midX, y: top - 6), context) }
+            if hasNumbers, share >= 0.005 { write("\(Int((share * 100).rounded()))", at: CGPoint(x: bar.midX, y: top - 6), .center, context) }
         }
         for (point, patch) in points {
             guard let zone = (0..<PhotoTones.zones).first(where: { PhotoTones.levels(of: $0).contains(Int(patch.level)) }) else { continue }
