@@ -72,6 +72,7 @@ final class SwitchGlass {
     /// The system's glass at rest without a word, and the words without the glass.
     private let pill: NSSegmentedControl, words: NSView
     private let lens: NSView
+    private let shine = NSView(), rim = CAGradientLayer()
     /// The words as seen through the lens. They are missing from the others there.
     private let near: NSView, nearWords: NSSegmentedControl
     private let lensShape = CALayer(), hole = CAShapeLayer()
@@ -83,9 +84,9 @@ final class SwitchGlass {
     /// How much larger the lens gets than the glass at rest, and the words in it.
     private let growth: CGSize
     private static let zoom: CGFloat = 0.07
-    /// The system blends its words with the glass below, which copies cannot. So it takes over softly at the end.
-    private static let fade: CFTimeInterval = 0.08
-    private static let takeover = 1.5 * fade
+    /// At the end the system's control takes over within one frame. If one faded into the other, the words would lie on
+    /// each other and look bold for a moment. This much later everything is cleared away, when that frame has surely been seen.
+    private static let takeover: CFTimeInterval = 0.05
 
     /// `blank` makes a control as large as this one with nothing chosen, and with or without its words.
     init(for control: NSSegmentedControl, rests: [CGRect], lift: CGFloat, blank: (_ hasWords: Bool) -> NSSegmentedControl) {
@@ -98,7 +99,7 @@ final class SwitchGlass {
         let room = rests.first ?? .zero, widest = rests.map(\.width).max() ?? 0
         let size = CGSize(width: widest + growth.width, height: room.height + growth.height)
         lens = NSView(frame: CGRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2, width: size.width, height: size.height))
-        layers = [pill, words, lens, near]
+        layers = [words, lens, pill, near]
         let farWords = blank(true)
         words.addSubview(farWords)
         near.addSubview(nearWords)
@@ -130,6 +131,30 @@ final class SwitchGlass {
         inside.addSubview(glass)
         container.contentView = inside
         lens.addSubview(container)
+        addShine()
+    }
+
+    /// How bright glass is on its own depends on the version of macOS: on black, that of macOS 26 is as dark as the switch and
+    /// has hardly a rim. So the glass at rest lies on the lens all the way, and the lens has a little light and a rim itself.
+    private func addShine() {
+        shine.frame = lens.bounds
+        shine.wantsLayer = true
+        shine.layer?.cornerRadius = lens.bounds.height / 2
+        let line = CALayer()
+        for each in [rim, line] { each.frame = lens.bounds }
+        (line.cornerRadius, line.borderWidth, line.borderColor) = (lens.bounds.height / 2, 1, .black)
+        rim.mask = line
+        shine.layer?.addSublayer(rim)
+        lens.addSubview(shine)
+    }
+
+    private var isDark: Bool { control.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+
+    /// Light on dark ground, and a line of shade on light ground. The rim is strongest above and below, as light falls on glass.
+    private func colorShine() {
+        let isDark = isDark
+        shine.layer?.backgroundColor = CGColor(gray: 1, alpha: isDark ? 0.04 : 0)
+        rim.colors = [1, 0.35, 0.7].map { CGColor(gray: isDark ? 1 : 0, alpha: $0 * (isDark ? 0.4 : 0.12)) }
     }
 
     /// Real glass folds letters this small into blots. So they are cut at its rim, and a little larger inside, as the system has them.
@@ -201,6 +226,7 @@ final class SwitchGlass {
             pill.displayIfNeeded()
         }
         still {
+            colorShine()
             control.alphaValue = 0
             for each in layers { each.alphaValue = 1 }
             animate()
@@ -234,14 +260,15 @@ final class SwitchGlass {
             let height = rests[index].height + growth.height * step.lift
             return CGRect(x: step.x - width / 2, y: rests[index].midY - height / 2, width: width, height: height)
         }
-        run("opacity", steps.map { min(2.5 * $0.lift, 1) }, on: lens.layer, for: glide)
-        // The system's control comes first, and halfway the words below it go, so that they never get pale or bold.
+        // In the dark the lens is never less bright than the glass at rest, which lies on it. Light glass is clear, as the
+        // system's is: there the glass at rest gets paler, and the rim shows where it is.
+        let isDark = isDark
+        run("opacity", steps.map { min(2.5 * $0.lift, 1) * (isDark ? 0.6 : 1) }, on: lens.layer, for: glide)
         let isHeld = glide.sinks == nil, settled = glide.start + glide.length
-        let comes = times.map { isHeld ? 0 : Glide.ease(($0 - settled) / Self.fade) }
-        let goes = times.map { isHeld ? 0 : Glide.ease(($0 - settled) / Self.fade - 0.5) }
-        run("opacity", comes, on: control.layer, for: glide)
-        run("opacity", zip(steps, comes).map { (1 - 0.6 * min(1.5 * $0.lift, 1)) * (1 - $1) }, on: pill.layer, for: glide)
-        for each in [words, near] { run("opacity", goes.map { 1 - $0 }, on: each.layer, for: glide) }
+        let comes: [CGFloat] = times.map { isHeld || $0 < settled ? 0 : 1 }
+        run("opacity", comes, on: control.layer, for: glide, isStepped: true)
+        for each in [words, near] { run("opacity", comes.map { 1 - $0 }, on: each.layer, for: glide, isStepped: true) }
+        run("opacity", zip(steps, comes).map { (1 - (isDark ? 0 : 0.5) * min(1.5 * $0.lift, 1)) * (1 - $1) }, on: pill.layer, for: glide, isStepped: true)
         for (layer, from) in [(pill.layer, rests[index]), (lens.layer, lens.frame), (lensShape, lens.frame), (hole, lens.frame)] {
             guard let layer else { continue }
             run("transform", boxes.map { Self.shape(from, as: $0, around: layer.position) }, on: layer, for: glide)
@@ -254,10 +281,11 @@ final class SwitchGlass {
         }, on: layer, for: glide)
     }
 
-    private func run(_ path: String, _ values: [Any], on layer: CALayer?, for glide: Glide) {
+    private func run(_ path: String, _ values: [Any], on layer: CALayer?, for glide: Glide, isStepped: Bool = false) {
         guard let layer else { return }
         let animation = CAKeyframeAnimation(keyPath: path)
         animation.values = values
+        if isStepped { animation.calculationMode = .discrete }
         animation.duration = Double(values.count - 1) / 120
         animation.beginTime = layer.convertTime(glide.start, from: nil)
         animation.fillMode = .both
