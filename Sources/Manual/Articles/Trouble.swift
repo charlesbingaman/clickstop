@@ -13,6 +13,7 @@ extension Handbook {
             @ cable.connector | The plug | Most cameras have a small clamp for the cable. Use it, or tape the cable to the tripod.
             @ point.3.connected.trianglepath.dotted | The hub | Plug the cable into the Mac itself.
             @ battery.25percent | The battery | An almost empty battery ends the connection first. The toolbar shows it early.
+            @ wifi.exclamationmark | The Wi-Fi | Over [Wi-Fi](wireless), bring the camera and the Mac closer together, and use a 5 GHz network.
 
             Photos taken in the meantime are not lost. They are fetched when the camera is back.
 
@@ -30,6 +31,7 @@ extension Handbook {
             """),
         Article("trouble-copying", "Photos arrive slowly or not at all", "tortoise", "Speed is a question of the cable, and room a question of the drive.", words: "slow transfer usb 2 speed missing photos not appearing drive full waiting", """
             @ cable.connector | Look at the cable | Click the camera button in the toolbar. If it says USB 2, a USB 3 cable and port are several times as fast.
+            @ wifi | Over Wi-Fi | It is always slower than a good cable. The same panel shows how fast the last photos came.
             @ photo | Copy less | **Settings > Files** can copy only the JPEG while you shoot. The RAWs stay on the card, and [Import](import) brings them in later.
             @ internaldrive | Make room | Clickstop warns before a drive is full. Photos stay on the card until there is room.
             @ externaldrive.badge.questionmark | Find the second drive | If the drive for second copies is away, photos wait for it, and shooting goes on.

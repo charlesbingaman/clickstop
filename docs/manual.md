@@ -2,11 +2,11 @@
 
 The same pages are in the app, under Help > Clickstop Help. There they show the keys that you have chosen; here they show the ones the app comes with.
 
-- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [The shooting screen](#screen), [Learn at your own pace](#learn)
+- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [Learn at your own pace](#learn)
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
-- **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Control from iPhone or iPad](#phone), [Night Mode](#night)
+- **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Control from Phone or Tablet](#phone), [Night Mode](#night)
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
 - **Handing Photos On**: [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
@@ -53,6 +53,40 @@ The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have
 #### A fast cable
 
 Click the camera’s name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
+
+Is a cable in the way? [Connect over Wi-Fi](#wireless) instead.
+
+<a id="wireless"></a>
+### Connect over Wi-Fi
+
+Shoot without a cable, when it would be in the way.
+
+Open **Camera > Connect over Wi-Fi** and follow its steps on the camera. The names below are those of an EOS R5.
+
+1. Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi.
+2. In the camera’s menu, open the wireless features. Under Wi-Fi settings, choose **Enable**.
+3. Open **Wi-Fi/Bluetooth connection**, then **Remote control (EOS Utility)**, then **Add a device to connect to**.
+4. Choose **Switch network** and pick the Wi-Fi that this Mac uses. Without a studio Wi-Fi, join the network whose name and password the camera shows from the Mac’s Wi-Fi menu. The Mac may then have no internet.
+5. Choose OK until the camera waits for pairing. It appears in the window: click **Connect**, and choose OK on the camera when it asks.
+
+The camera asks only the first time. Later, choose the saved connection under **Wi-Fi/Bluetooth connection**, and Clickstop connects by itself. The first time, macOS asks whether Clickstop may find devices on your network. Choose **Allow**.
+
+#### What is different from the cable
+
+- **Speed**: Photos take longer to arrive, and the live view is less smooth. **Settings > Files** can copy only the JPEG while the RAW stays on the card. A 5 GHz network and a short distance help most.
+- **Out of reach**: Go on shooting. Photos stay on the card, and Clickstop connects again by itself and copies them when the camera is back.
+- **Back to the cable**: Plug it in. If the camera is still on Wi-Fi, end that connection on the camera, and Clickstop goes on over the cable.
+
+#### The camera does not appear
+
+- **The wrong kind of connection**: **Connect to smartphone** is for Canon’s phone app. Clickstop needs **Remote control (EOS Utility)**.
+- **Permission**: In **System Settings > Privacy & Security > Local Network**, turn Clickstop on. If it is on already, turn it off and on.
+- **The network**: Guest networks often keep devices from finding each other. Type the camera’s IP address into the window, or use the camera’s own network.
+- **Canon’s EOS Utility**: Quit it. Only one app at a time can control the camera.
+
+| Action | Keys |
+|---|---|
+| Connect a camera over Wi-Fi | none at first |
 
 <a id="screen"></a>
 ### The shooting screen
@@ -376,8 +410,16 @@ Who decides about the exposure: you, the camera, or both.
 The modes stand in the middle of the toolbar. `1` to `9` choose them in that order. On a camera with a real mode dial, such as the EOS 5DS R, the dial on the camera decides, and Clickstop shows which one is on.
 
 - **M**: You set all three. The best choice for flash and for sets that have to match.
-- **Av and Tv**: You set the aperture or the shutter speed, and the camera the rest. Its choice shows on the dial, follows the light, and says Auto.
+- **Av and Tv**: You set the aperture or the shutter speed, and the camera the rest. Its dial has a blue **Auto** and turns by itself. You can’t turn it, but compensation, ISO and light move it.
 - **Fv**: Each value by itself is yours or the camera’s. The most flexible mode, and all of it is in reach here.
+
+#### What the camera chooses
+
+A dial on Auto shows what the camera would take now. After a change, Clickstop wakes the camera’s meter with a short half press, without focusing or taking a photo. If only the light has changed, point at the dial to measure again.
+
+- **At the end**: **Widest**, **slowest** or another such word says that the camera can go no further with this value.
+- **May be too dark or too bright**: Everything on Auto is at its end. Change a value you have set yourself, or the light.
+- **Last 800**: Some cameras do not say which ISO they will choose. The dial then shows the ISO of the last photo.
 
 #### Fv in practice
 
@@ -885,7 +927,9 @@ Turn on **Share on this network**. Clickstop shows a code: point the phone’s c
 - **Hearts**: A heart on the phone can become a pick, five stars or a purple label here.
 - **Notes**: Notes stand under the photo in Clickstop, at the place that was tapped.
 
-The page is open only while sharing is on, and only for someone with the link, which is new each time. It is not encrypted, so use a network you trust. Nothing goes to the internet, and the page cannot change or delete a photo.
+If a device cannot scan the code, open the address beside it in the browser and enter the number.
+
+The page is open only while sharing is on, and only for someone with the code, which is new each time. The panel lists who is in: **Remove** takes someone out and makes a new code for the next one. Everything the page shows and sends is encrypted, nothing goes to the internet, and the page cannot change or delete a photo.
 
 | Action | Keys |
 |---|---|
@@ -893,27 +937,38 @@ The page is open only while sharing is on, and only for someone with the link, w
 | Share with the client | none at first |
 
 <a id="phone"></a>
-### Control from iPhone or iPad
+### Control from Phone or Tablet
 
-Stand beside the subject and shoot from your phone.
+Stand beside the subject and shoot from any phone or tablet.
 
-**Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone’s camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera stays on its cable.
+**Camera > Control from Phone or Tablet** opens a small window. Turn the switch on and point the device’s camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera stays connected to the Mac, by cable or over [Wi-Fi](#wireless). Any iPhone, iPad, or Android phone or tablet with a browser from 2021 or later will do, and so will another computer.
+
+If a device cannot scan the code, open the address beside it in the browser and enter the six digits.
 
 - **Live view**: Tap the picture to focus there. The frame turns green when it is sharp.
-- **Dials**: Choose shutter, aperture, ISO or compensation, then drag the dial. **Auto** gives a value back to the camera.
+- **Dials**: Choose shutter, aperture, ISO or compensation, then drag the dial. A tablet shows all four at once. **Auto** gives a value back to the camera.
 - **Shutter**: One photo, or the series that is set up on the Mac. **Timer** waits 2, 5 or 10 seconds, so that you can step into the picture.
 - **More**: White balance, file format, drive and the other settings, a movie, or a photo without focusing.
-- **Photos**: Tap the small picture to see the last photos large, give stars, pick or reject. The marks are the same as on the Mac.
+- **Photos**: Tap a small picture to see the last photos large, give stars, pick or reject. The marks are the same as on the Mac.
 
 Photos are copied to this Mac and filed as always. The Mac stays awake while the switch is on and a camera is connected.
 
 #### Who can use it
 
-Everyone with the link can take photos and change settings until you turn the switch off. The link is new each time and has nothing to do with the client’s page. It is not encrypted, so use a network you trust. From the phone nobody can delete a photo or change a file.
+- **One code, one device**: A code is used up as soon as it has let a device in. A photo of your screen or a forwarded link opens nothing afterwards. **Connect Another Device** makes the next code.
+- **Who is in**: The window lists every device. **Remove** takes one out at once. Turning the switch off takes everyone out.
+- **Wrong numbers**: After ten wrong numbers only scanning works, until you make a new code.
+- **Encrypted**: Others on the network cannot read the live view, the photos or the commands, and cannot send any of their own.
+
+From a phone nobody can delete a photo or change a file, and the client’s page has its own code that never reaches the camera.
+
+#### On a network you do not trust
+
+The browser still says “Not Secure” beside the address, because it knows only the certificates of websites. What that leaves open: someone who controls the network itself could replace the page while a device opens it. In a hotel or at a trade show, turn on **Personal Hotspot** on the phone and join it with the Mac, and nobody else is on the network.
 
 | Action | Keys |
 |---|---|
-| Control from iPhone or iPad | none at first |
+| Control from Phone or Tablet | none at first |
 
 <a id="night"></a>
 ### Night Mode
@@ -1299,7 +1354,7 @@ What Clickstop does so that no photo is lost, and what is left to you.
 - **On the card**: Clickstop never deletes a photo from the card. Until you format it, it is your first backup.
 - **On the Mac**: A photo counts as copied only when all of it is there. A file that exists is never replaced.
 - **On a second drive**: Choose a folder on another drive in **Settings > Files**, and each photo follows a moment later. If the drive is away, photos wait for it.
-- **Cable out**: Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
+- **Cable out, or out of reach**: Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
 - **Quitting**: If photos are still only in the camera, Clickstop copies them first, or asks.
 
 The camera button in the toolbar says whether your photos are in two places, and warns when a drive or the card fills up.
@@ -1512,6 +1567,7 @@ The Mac sees the camera, but Clickstop cannot get through.
 - **The plug**: Most cameras have a small clamp for the cable. Use it, or tape the cable to the tripod.
 - **The hub**: Plug the cable into the Mac itself.
 - **The battery**: An almost empty battery ends the connection first. The toolbar shows it early.
+- **The Wi-Fi**: Over [Wi-Fi](#wireless), bring the camera and the Mac closer together, and use a 5 GHz network.
 
 Photos taken in the meantime are not lost. They are fetched when the camera is back.
 
@@ -1538,6 +1594,7 @@ If one of the camera’s settings is dimmed, the shooting mode does not allow it
 Speed is a question of the cable, and room a question of the drive.
 
 - **Look at the cable**: Click the camera button in the toolbar. If it says USB 2, a USB 3 cable and port are several times as fast.
+- **Over Wi-Fi**: It is always slower than a good cable. The same panel shows how fast the last photos came.
 - **Copy less**: **Settings > Files** can copy only the JPEG while you shoot. The RAWs stay on the card, and [Import](#import) brings them in later.
 - **Make room**: Clickstop warns before a drive is full. Photos stay on the card until there is room.
 - **Find the second drive**: If the drive for second copies is away, photos wait for it, and shooting goes on.

@@ -26,7 +26,7 @@ enum DemoPicture {
                                    data: picture, thumbnail: jpeg(width: 240, phase: Double(number) * 0.35)))
             }
         }
-        files.append(.init(name: "MVI_0099.MP4", taken: Date(timeIntervalSince1970: today + 9 * 3600), data: Data(count: 1000)))
+        files.append(.init(name: "MVI_0099.MP4", taken: Date(timeIntervalSince1970: today + 9 * 3600), data: Data([0, 0, 3, 0xE8] + "ftyp".utf8) + Data(count: 992)))
         return files
     }
 

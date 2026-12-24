@@ -43,6 +43,22 @@ import Testing
         await model.shutDown()
     }
 
+    @Test func anotherTryBringsThePhotoIntoItsShoot() async throws {
+        let size = 1_112_239
+        let (model, camera) = try await connected(photoSize: size)
+        await camera.fail(CanonOperation.getPartialObject, with: Array(repeating: 0x2002, count: 3))
+        model.takePhoto(autofocus: false)
+        try await until { !model.notCopied.isEmpty }
+        #expect(model.canCopyAgain && model.isAboutCopy && files(ofSize: size) == 0)
+        model.report("Something else")
+        #expect(!model.isAboutCopy && model.canCopyAgain, "Another message offers no copy")
+        model.copyAgain()
+        #expect(model.notCopied.isEmpty && model.problem == nil)
+        try await until { model.desk.items.count == 1 }
+        #expect(files(ofSize: size) == 1 && model.photosNotSaved == 0)
+        await model.shutDown()
+    }
+
     @Test func quittingWaitsForEveryPhoto() async throws {
         let size = 2_112_229
         let (model, camera) = try await connected(photoSize: size)

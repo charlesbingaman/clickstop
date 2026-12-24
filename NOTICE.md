@@ -11,4 +11,15 @@ where Canon photos keep their white balance, picture style, exposure mode and fi
 How they report being held vertically was learned from [groundglass](https://github.com/akhater/groundglass), whose author
 measured it on an EOS R6 Mark III. No code from these projects is included.
 
+How Canon cameras are found, paired and led over Wi-Fi was learned from the documentation of
+libgphoto2 (LGPL-2.1-or-later), from groundglass, from
+[Julian Schroden's articles](https://julianschroden.com) on PTP/IP,
+[canon_custom_connect](https://github.com/huynguyen305/canon_custom_connect) and
+canon-eos-utility-linux (GPL). No code from these projects is included.
+
+The pages for phones and tablets contain [TweetNaCl.js](https://github.com/dchest/tweetnacl-js) 1.0.3 by its contributors,
+unchanged and in the public domain, for the keys that browsers do not offer to pages on a local network. How the browser
+and the Mac greet each other follows the [Noise Protocol Framework](https://noiseprotocol.org) by Trevor Perrin, which is
+in the public domain, and is tested against the values published by the cacophony project.
+
 This project is not affiliated with or endorsed by Canon.

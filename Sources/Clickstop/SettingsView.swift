@@ -99,6 +99,8 @@ struct SettingsView: View {
     private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
         Form(content: content)
             .formStyle(.grouped)
+            // The longest one is higher than the display of a laptop.
+            .atMost(height: 700)
             .tabItem { Label(name, systemImage: symbol) }
             .tag(name)
     }

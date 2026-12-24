@@ -80,6 +80,8 @@ struct ShootingView: View {
 
     /// How many characters fit beside the toolbar, below the name of the shoot.
     @ViewState private var titleRoom = 24
+    /// The camera's name leaves the toolbar first, so that no button has to.
+    @ViewState private var isNarrow = false
 
     /// The set and the next photo. The end of the name is what changes from photo to photo, so a narrow window cuts its start.
     static func subtitle(set: String, next: String, room: Int) -> String {
@@ -122,6 +124,7 @@ struct ShootingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // In steps, so that it does not draw everything anew for each point.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 2 } action: { titleRoom = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 1240 } action: { isNarrow = $0 }
         .background(Theme.ground)
         .inked()
         .background(WindowFinder {
@@ -191,10 +194,10 @@ struct ShootingView: View {
         ToolbarItem(id: "camera", placement: .primaryAction) {
             Button { showsCamera = true } label: {
                 Label(cameraTitle, systemImage: model.hasLowBattery ? "battery.25percent" : needsAttention ? "exclamationmark.triangle" : "camera")
-                    .labelStyle(.titleAndIcon)
+                    .labelStyle(CameraLabelStyle(isShort: isNarrow))
                     .monospacedDigit()
             }
-            .help("The camera, its connection and Lightroom Classic")
+            .help(isNarrow ? "\(cameraTitle). The camera, its connection and Lightroom Classic" : "The camera, its connection and Lightroom Classic")
             .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
             .matchedPopover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
         }
@@ -561,8 +564,21 @@ private struct ModePicker: View {
     }
 }
 
+/// Two styles cannot change places in one view, so this one draws both.
+private struct CameraLabelStyle: LabelStyle {
+    let isShort: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if isShort {
+            configuration.icon
+        } else {
+            HStack(spacing: 6) { configuration.icon; configuration.title }
+        }
+    }
+}
+
 /// What the camera button in the toolbar opens.
-private struct CameraDetails: View {
+struct CameraDetails: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var lightroom: LightroomLink
     @ObservedObject var copies: SecondCopies
@@ -581,6 +597,15 @@ private struct CameraDetails: View {
                         }
                     }
                     if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
+                    if model.isWireless {
+                        LabeledContent("Connection", value: "Wi-Fi")
+                        if let speed = model.timings.summary(.downloadRate) {
+                            LabeledContent("Copying speed", value: "About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s")
+                        }
+                        Label(model.copiesOnlyJPEG ? "RAW files stay on the card. Import brings them in later."
+                            : "RAW files take a while over Wi-Fi. Settings > Files can leave them on the card and copy only the JPEG.", systemImage: "info.circle")
+                            .foregroundStyle(Theme.soft)
+                    }
                     if let link = model.link {
                         LabeledContent("Cable", value: link.name)
                         if !link.isFast {

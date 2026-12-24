@@ -78,25 +78,37 @@ extension Handbook {
             @ heart | Hearts | A heart on the phone can become a pick, five stars or a purple label here.
             @ text.bubble | Notes | Notes stand under the photo in Clickstop, at the place that was tapped.
 
-            The page is open only while sharing is on, and only for someone with the link, which is new each time. It is not encrypted, so use a network you trust.
-            Nothing goes to the internet, and the page cannot change or delete a photo.
+            If a device cannot scan the code, open the address beside it in the browser and enter the number.
+
+            The page is open only while sharing is on, and only for someone with the code, which is new each time. The panel lists who is in: **Remove** takes someone out and makes a new code for the next one.
+            Everything the page shows and sends is encrypted, nothing goes to the internet, and the page cannot change or delete a photo.
 
             ! clientDisplay shareWithClient
             """),
-        Article("phone", "Control from iPhone or iPad", "iphone", "Stand beside the subject and shoot from your phone.", words: "remote control tablet wireless browser qr code trigger self portrait assistant", """
-            **Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone's camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera
-            stays on its cable.
+        Article("phone", "Control from Phone or Tablet", "av.remote", "Stand beside the subject and shoot from any phone or tablet.", words: "remote control iphone ipad android samsung pixel wireless browser qr code number password security encrypted trigger self portrait assistant", """
+            **Camera > Control from Phone or Tablet** opens a small window. Turn the switch on and point the device's camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera
+            stays connected to the Mac, by cable or over [Wi-Fi](wireless). Any iPhone, iPad, or Android phone or tablet with a browser from 2021 or later will do, and so will another computer.
+
+            If a device cannot scan the code, open the address beside it in the browser and enter the six digits.
             @ viewfinder | Live view | Tap the picture to focus there. The frame turns green when it is sharp.
-            @ dial.low | Dials | Choose shutter, aperture, ISO or compensation, then drag the dial. **Auto** gives a value back to the camera.
+            @ dial.low | Dials | Choose shutter, aperture, ISO or compensation, then drag the dial. A tablet shows all four at once. **Auto** gives a value back to the camera.
             @ camera.circle | Shutter | One photo, or the series that is set up on the Mac. **Timer** waits 2, 5 or 10 seconds, so that you can step into the picture.
             @ slider.horizontal.3 | More | White balance, file format, drive and the other settings, a movie, or a photo without focusing.
-            @ star | Photos | Tap the small picture to see the last photos large, give stars, pick or reject. The marks are the same as on the Mac.
+            @ star | Photos | Tap a small picture to see the last photos large, give stars, pick or reject. The marks are the same as on the Mac.
 
             Photos are copied to this Mac and filed as always. The Mac stays awake while the switch is on and a camera is connected.
 
             ## Who can use it
-            Everyone with the link can take photos and change settings until you turn the switch off. The link is new each time and has nothing to do with the client's page. It is not encrypted, so use a network
-            you trust. From the phone nobody can delete a photo or change a file.
+            @ qrcode | One code, one device | A code is used up as soon as it has let a device in. A photo of your screen or a forwarded link opens nothing afterwards. **Connect Another Device** makes the next code.
+            @ list.bullet | Who is in | The window lists every device. **Remove** takes one out at once. Turning the switch off takes everyone out.
+            @ number | Wrong numbers | After ten wrong numbers only scanning works, until you make a new code.
+            @ lock | Encrypted | Others on the network cannot read the live view, the photos or the commands, and cannot send any of their own.
+
+            From a phone nobody can delete a photo or change a file, and the client's page has its own code that never reaches the camera.
+
+            ## On a network you do not trust
+            The browser still says "Not Secure" beside the address, because it knows only the certificates of websites. What that leaves open: someone who controls the network itself could replace the page while a
+            device opens it. In a hotel or at a trade show, turn on **Personal Hotspot** on the phone and join it with the Mac, and nobody else is on the network.
 
             ! phoneRemote
             """),
