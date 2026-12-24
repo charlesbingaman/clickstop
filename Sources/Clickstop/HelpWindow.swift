@@ -13,7 +13,7 @@ struct HelpWindow: View {
 
     var body: some View {
         NavigationSplitView {
-            list.navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 320)
+            list.navigationSplitViewColumnWidth(min: 230, ideal: 285, max: 360)
         } detail: {
             detail.navigationTitle("Clickstop Help")
         }
@@ -53,12 +53,12 @@ struct HelpWindow: View {
                 }
             } else {
                 Section {
-                    Label("Guided Tour", systemImage: "signpost.right").tag(HelpDesk.Page.start)
-                    Label("Practice Shortcuts", systemImage: "keyboard").tag(HelpDesk.Page.practice)
+                    ListLabel(title: "Guided Tour", symbol: "signpost.right").tag(HelpDesk.Page.start)
+                    ListLabel(title: "Practice Shortcuts", symbol: "keyboard").tag(HelpDesk.Page.practice)
                 }
                 ForEach(Handbook.parts) { part in
                     Section(part.title) {
-                        ForEach(part.articles) { Label($0.title, systemImage: $0.symbol).tag(HelpDesk.Page.article($0.id)) }
+                        ForEach(part.articles) { ListLabel(title: $0.title, symbol: $0.symbol).tag(HelpDesk.Page.article($0.id)) }
                     }
                 }
             }
@@ -91,6 +91,21 @@ struct HelpWindow: View {
     }
 }
 
+/// Some symbols are wider than the column for them and would touch the words, such as the three people.
+private struct ListLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        Label { Text(title) } icon: { Image(systemName: symbol).imageScale(isWide ? .small : .medium) }
+    }
+
+    private var isWide: Bool {
+        guard let size = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.size else { return false }
+        return size.width > size.height * 1.7
+    }
+}
+
 /// What someone shoots, and the tour that fits.
 private struct StartPage: View {
     @ObservedObject var help: HelpDesk
@@ -102,7 +117,7 @@ private struct StartPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 title("What do you mostly shoot?")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(MainUse.allCases) { use in UseButton(use: use, isChosen: help.use == use) { help.use = use } }
+                    ForEach(MainUse.allCases) { use in UseButton(use: use, isChosen: help.mainUse == use) { help.use = use } }
                 }
             }
             begin

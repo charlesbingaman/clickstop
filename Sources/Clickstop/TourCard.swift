@@ -68,7 +68,7 @@ struct TourCard: View {
     // MARK: A step
 
     @ViewBuilder private func page(_ step: TourStep) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(step.title).font(.title3.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             ManualLine(step.text, size: 13).frame(maxWidth: .infinity, alignment: .leading)
         }

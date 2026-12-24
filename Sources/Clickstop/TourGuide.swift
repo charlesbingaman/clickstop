@@ -279,8 +279,9 @@ final class TourGuide: ObservableObject {
             default: break
             }
         }
-        let picture = TourSpots.frame(of: .picture, in: window)
-        panels.show(self, settings, on: window, spot: spot, picture: picture, isPhotoOpen: model?.desk.current != nil, isNew: isNew)
+        // The import lies over the live view, which is still there below it.
+        let picture = model?.importer.isOpen == true ? nil : TourSpots.frame(of: .picture, in: window)
+        panels.show(self, settings, on: window, spot: spot, picture: picture, isPhotoOpen: model?.desk.current != nil || model?.library.isCulling == true, isNew: isNew)
         isNew = false
     }
 }

@@ -13,7 +13,10 @@ enum TourSpots {
     ]
 
     fileprivate static func add(_ view: NSView, for spot: TourSpot) {
-        views[spot, default: .weakObjects()].add(view)
+        // Not with a default value: calling a method of an object only reads it, and it would never be kept.
+        let table = views[spot] ?? .weakObjects()
+        table.add(view)
+        views[spot] = table
     }
 
     /// Measured from the window's lower left. Nil if it is not on screen.

@@ -55,12 +55,23 @@ import Testing
 
     @Test func nothingIsLeftUnread() {
         for (id, line) in lines {
-            for case .text(let words) in line.parts {
+            for part in line.parts {
+                // Bold words too: a key between the stars would stay as it is written.
+                guard case .text(let words) = part else {
+                    if case .strong(let words) = part { #expect(!words.contains { "{}[]|".contains($0) }, "\(id): \(words)") }
+                    continue
+                }
                 #expect(!words.contains { "{}[]|".contains($0) }, "\(id): \(words)")
                 #expect(!words.contains("**") && !words.contains("\u{2014}"), "\(id): \(words)")
             }
         }
         for article in Handbook.articles { #expect(!article.blocks.contains(.keys([])), "\(article.id)") }
+    }
+
+    @Test func quotesAreCurled() {
+        #expect(Line("Say \"Camera, shoot\" or \"next\".").plain(keys) == "Say \u{201C}Camera, shoot\u{201D} or \u{201C}next\u{201D}.")
+        #expect(Line("The client's phone").plain(keys) == "The client\u{2019}s phone")
+        for article in Handbook.articles { #expect(!(article.title + article.summary).contains { "'\"".contains($0) }, "\(article.id)") }
     }
 
     @Test func linksLeadSomewhere() {
