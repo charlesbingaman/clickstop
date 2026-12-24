@@ -53,7 +53,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Live view
     case switchView, newestPhoto, liveView, assistants, zoom, focusControls, focusNearer, focusFarther, focusMuchNearer, focusMuchFarther
     case histogram, nextScope, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, nextGrid, pictureOverlay, mirror, ownLines, depth
-    case rotateLeft, rotateRight
+    case rotateLeft, rotateRight, autoRotate
     // Camera settings
     case shutterSpeed, aperture, iso, compensation, kelvin, valueUp, valueDown, typeValue, resetValue, resetExposure
     case quality, whiteBalance, drive, metering, focusMode, focusArea, pictureStyle, aspectRatio, shutterType
@@ -152,6 +152,7 @@ extension KeyCommand {
         row(.zoom, "Zoom in, and back", .live, .photos, at: KeyPlace.large.union([.live]), ["Z"], only: [("Space", KeyPlace.judging)]),
         row(.rotateLeft, "Rotate left", .live, .photos, at: KeyPlace.everywhere.subtracting([.importing]), ["R L", "⌘L"], menu: true),
         row(.rotateRight, "Rotate right", .live, .photos, at: KeyPlace.everywhere.subtracting([.importing]), ["R R", "⌘R"], menu: true),
+        row(.autoRotate, "Rotate the live view with the camera", .live, at: [.live], ["R A"], menu: true),
         row(.assistants, "All assistants", .live, at: KeyPlace.shooting, ["T"]),
         row(.histogram, "Histogram, and the color under the pointer", .live, .photos, at: KeyPlace.large.union([.live]), ["H"]),
         row(.nextScope, "Next histogram view: waveform, parade, vectorscope, zones", .live, .photos, at: KeyPlace.large.union([.live]), ["⇧H"], menu: true),

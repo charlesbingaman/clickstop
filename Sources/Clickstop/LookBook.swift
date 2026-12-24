@@ -67,10 +67,13 @@ struct Looked: Equatable {
     let isStrong: Bool
     let isBesidePhoto: Bool
     let glass: Look.Glass
+    /// Whether it is dark only because it lies on clear glass.
+    let isTurned: Bool
     let tones: Tones
 
-    init(_ look: Look = Look(), in place: Look.Place = .shooting, isDark: Bool = true, isStrong: Bool = false, isBesidePhoto: Bool = false, glass: Look.Glass? = nil) {
-        (self.look, self.place, self.isDark, self.isStrong, self.isBesidePhoto) = (look, place, isDark, isStrong, isBesidePhoto)
+    init(_ look: Look = Look(), in place: Look.Place = .shooting, isDark: Bool = true, isStrong: Bool = false, isBesidePhoto: Bool = false, glass: Look.Glass? = nil,
+         isTurned: Bool = false) {
+        (self.look, self.place, self.isDark, self.isStrong, self.isBesidePhoto, self.isTurned) = (look, place, isDark, isStrong, isBesidePhoto, isTurned)
         self.glass = glass ?? look.glass
         tones = Tones(look, in: place, isDark: isDark, isStrong: isStrong, isBesidePhoto: isBesidePhoto)
     }
@@ -78,10 +81,17 @@ struct Looked: Equatable {
     /// For a drawing, which takes only plain colors.
     subscript(role: Tones.Role) -> Color { Color(tones[role]) }
 
-    var besidePhoto: Looked { isBesidePhoto ? self : Looked(look, in: place, isDark: isDark, isStrong: isStrong, isBesidePhoto: true, glass: glass) }
+    var besidePhoto: Looked { isBesidePhoto ? self : Looked(look, in: place, isDark: isDark, isStrong: isStrong, isBesidePhoto: true, glass: glass, isTurned: isTurned) }
 
     /// For what lies on the glass itself.
-    var onGlass: Looked { glass == .clear && !isDark ? Looked(look, in: place, isDark: true, isStrong: isStrong, isBesidePhoto: isBesidePhoto, glass: glass) : self }
+    var onGlass: Looked { glass == .clear && !isDark ? turned(true) : self }
+
+    /// For what opens from the glass and has a ground of its own.
+    var offGlass: Looked { isTurned ? turned(false) : self }
+
+    private func turned(_ isTurned: Bool) -> Looked {
+        Looked(look, in: place, isDark: isTurned, isStrong: isStrong, isBesidePhoto: isBesidePhoto, glass: glass, isTurned: isTurned)
+    }
 
     static let standard = Looked()
     static let standardLight = Looked(isDark: false)

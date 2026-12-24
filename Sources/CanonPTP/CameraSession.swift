@@ -58,6 +58,8 @@ public actor CameraSession: RemoteCamera {
     private let start = ContinuousClock.now
     /// The latest live view reply as it came, for the timing report.
     private(set) var lastLiveView = Data()
+    /// What it has said about how the camera is held.
+    private(set) var levels = LevelLog()
     /// How long each part of `open()` took, for the timing report.
     private(set) var openSteps: [(name: String, duration: Duration)] = []
 
@@ -109,6 +111,7 @@ public actor CameraSession: RemoteCamera {
         isOpen = false
         if isInMovieMode { try? await stopMovie() }
         await stopLiveView()
+        if levels.isAsked { _ = try? await run(CanonOperation.reportLevel, [0]) }
         if let destination = originals.destination {
             try? await set(.captureDestination, to: destination)
         }
@@ -276,9 +279,21 @@ public actor CameraSession: RemoteCamera {
             lastLiveView = reply.data
             let frame = LiveView.frame(in: reply.data, sensor: sensor)
             focusFrames = frame?.focus ?? []
+            if frame != nil, levels.add(reply.data, at: ContinuousClock.now - start) { await askForLevel() }
             return frame
         case PTPResponse.deviceBusy, PTPResponse.canonNotReady: return nil
         default: throw CameraError.refused(operation: CanonOperation.getLiveView, response: reply.code)
+        }
+    }
+
+    /// An R6 Mark III sends it without being asked. Others may not, and older ones may stop when live view starts again.
+    private func askForLevel() async {
+        guard info.operations.contains(CanonOperation.reportLevel) else { return levels.answer = "not offered" }
+        do {
+            try await run(CanonOperation.reportLevel, [1], busyRetries: 2)
+            (levels.isAsked, levels.answer) = (true, "taken")
+        } catch {
+            levels.answer = "refused, \(error.localizedDescription)"
         }
     }
 

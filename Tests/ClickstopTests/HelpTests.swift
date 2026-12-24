@@ -80,11 +80,21 @@ struct HelpTests {
         let dial = CGRect(x: 1230, y: 400, width: 250, height: 90)
         #expect(place(dial).maxX < dial.minX)
         #expect(!place(dial).intersects(dial))
+        // One beside the picture's own buttons does not push the card onto them.
+        let buttons = CGRect(x: picture.maxX - 70, y: 560, width: 55, height: 270)
+        #expect(!place(CGRect(x: 1230, y: 560, width: 250, height: 280)).intersects(buttons))
+        // In the library and the import the first photos and names stay free, and so do the lists beside them.
+        let below = CGRect(origin: TourPanels.place(for: size, spot: nil, picture: nil, isPhotoOpen: false, room: room, others: []), size: size)
+        #expect(below.maxY < room.midY && below.minX > 250 && below.maxX < room.maxX - 340)
         // The live view has it in a corner.
         #expect(picture.contains(place(picture)))
         // A popover below the toolbar pushes it away.
         let popover = CGRect(x: 20, y: 500, width: 360, height: 340)
         #expect(!place(CGRect(x: 60, y: 870, width: 40, height: 30), [popover]).intersects(popover))
+        // The sheet for a new shoot leaves no free place in a small window. Its first fields must stay in sight.
+        let sheet = CGRect(x: 306, y: 150, width: 900, height: 645), small = CGRect(x: 0, y: 0, width: 1512, height: 893)
+        let beside = CGRect(origin: TourPanels.place(for: size, spot: nil, picture: picture, isPhotoOpen: false, room: small, others: [sheet]), size: size)
+        #expect(beside.maxY < sheet.midY)
         for spot in [dial, picture, nil] { #expect(room.contains(place(spot))) }
     }
 }

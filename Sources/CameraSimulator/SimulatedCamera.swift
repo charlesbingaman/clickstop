@@ -44,11 +44,16 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var lastBulb: Duration?
     /// Whether the picture can be made sharp. Off, focusing fails as in the dark.
     public var canFocus = true
+    /// How it is held: roll and pitch in degrees. Nil if it does not say.
+    public private(set) var level: (roll: Double, pitch: Double)? = (0, 0)
+    /// Whether it says so only after it was asked.
+    private var levelWaits = false
     private static let sensor = CGSize(width: 8192, height: 5464)
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
         CanonOperation.endFocus, CanonOperation.movieModeOn, CanonOperation.movieModeOff, CanonOperation.reportDisplay,
+        CanonOperation.reportLevel,
     ]
     public private(set) var photo: Data
     public private(set) var remoteMode: UInt32 = 0
@@ -60,6 +65,8 @@ public actor SimulatedCamera: PTPTransport {
     private var failures: [UInt16: [UInt16]] = [:]
     private var isUnplugged = false
     private var names: [UInt32: String] = [:]
+    /// What the last photos show. The next one can look different while they are still being copied.
+    private var pictures: [(handle: UInt32, data: Data)] = []
     private var queue = Data()
     private var frame: Data
     /// Photos in the camera's memory that the computer has not let go. It takes no more once that is full.
@@ -122,6 +129,11 @@ public actor SimulatedCamera: PTPTransport {
         if property == .exposureMode { followMode() }
         meter()
     }
+
+    /// As if someone held the camera another way.
+    public func hold(roll: Double, pitch: Double = 0) { level = (roll, pitch) }
+
+    public func setLevelWaits(_ waits: Bool) { levelWaits = waits }
 
     public func setUsesBothCards(_ uses: Bool) { usesBothCards = uses }
 
@@ -204,6 +216,8 @@ public actor SimulatedCamera: PTPTransport {
             reportsDisplay = parameters[0] == 0x000E
             metered = []
             meter()
+        case CanonOperation.reportLevel:
+            levelWaits = parameters[0] == 0
         case CanonOperation.requestProperty:
             announceShutterCount()
         case CanonOperation.releaseOn where values[.captureDestination] == 4 && held.count >= Self.memoryRoom:
@@ -229,6 +243,10 @@ public actor SimulatedCamera: PTPTransport {
                           min(max(focusPoint.y * Self.sensor.height - size.height / 2, 0), Self.sensor.height - size.height)]
             for word in [36, 8, 1, focusState == 0 ? 0x10 : focusState, 0, UInt32(corner[0]), UInt32(corner[1]),
                          UInt32(size.width), UInt32(size.height)] { data.append(le: word) }
+            if let level, !levelWaits {
+                func hundredths(_ degrees: Double) -> UInt32 { UInt32((degrees + (degrees < 0 ? 360 : 0)) * 100) }
+                for word in [24, 0x10, 2, 0, hundredths(level.roll), hundredths(level.pitch)] { data.append(le: word) }
+            }
             data.append(le: UInt32(frame.count + 8))
             data.append(le: UInt32(1))
             data.append(frame)
@@ -242,7 +260,7 @@ public actor SimulatedCamera: PTPTransport {
             return PTPReply(code: PTPResponse.ok, data: list([Self.dcim, Self.photoFolder] + card.indices.map(Self.handle)))
         case CardOperation.getObjectInfo:
             // A photo from this session is known by the name in its event.
-            let shot = names[parameters[0]].map { StoredFile(name: $0, taken: .now, data: photo) }
+            let shot = names[parameters[0]].map { StoredFile(name: $0, taken: .now, data: picture(parameters[0])) }
             guard let info = shot.map({ describe($0) }) ?? info(of: parameters[0]) else { return PTPReply(code: 0x2009) }
             return PTPReply(code: PTPResponse.ok, data: info)
         case CardOperation.getThumb:
@@ -250,7 +268,7 @@ public actor SimulatedCamera: PTPTransport {
             return PTPReply(code: PTPResponse.ok, data: file.thumbnail)
         case CanonOperation.getPartialObject:
             if readDelay > .zero { try? await Task.sleep(for: readDelay) }
-            let photo = stored(parameters[0])?.data ?? photo
+            let photo = stored(parameters[0])?.data ?? picture(parameters[0])
             let start = min(Int(parameters[1]), photo.count)
             let end = min(start + Int(parameters[2]), photo.count)
             return PTPReply(code: PTPResponse.ok, data: photo.subdata(in: start..<end))
@@ -306,6 +324,8 @@ public actor SimulatedCamera: PTPTransport {
         let index = Int(handle - Self.photoFolder) - 1
         return card.indices.contains(index) ? card[index] : nil
     }
+
+    private func picture(_ handle: UInt32) -> Data { pictures.last { $0.handle == handle }?.data ?? photo }
 
     private func list(_ words: [UInt32]) -> Data {
         var data = Data()
@@ -505,6 +525,7 @@ public actor SimulatedCamera: PTPTransport {
 
     private func announceFile(_ handle: UInt32, on card: UInt32, _ fileName: String, _ format: UInt32, _ name: Data) {
         names[handle] = fileName
+        pictures = pictures.suffix(2 * Self.memoryRoom - 1) + [(handle, photo)]
         var body = Data()
         if values[.captureDestination] == 4 {
             for word in [handle, format, 0, UInt32(photo.count), 0] { body.append(le: word) }

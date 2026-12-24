@@ -79,6 +79,7 @@ extension CameraSession {
          "Live view: " + (lastLiveView.isEmpty ? "none" : LiveView.parts(of: lastLiveView).map { part in
              "\(part.type) (\(part.body.count)) " + Self.hex(part.body.prefix(48))
          }.joined(separator: ", ")),
+         "Level: " + levels.description,
          "Files: " + (announced.suffix(4).map { "\($0.fileName) \(String($0.handle, radix: 16))" }
              + repeats.suffix(4).map { "again \($0.fileName) \(String($0.handle, radix: 16))" }).joined(separator: ", "),
          "Codes: " + [CanonProperty.exposureMode, .shutterSpeed, .aperture, .iso, .shutterType, .autoLighting, .aspectRatio].map { property in

@@ -13,7 +13,10 @@ enum TourSpots {
     ]
 
     fileprivate static func add(_ view: NSView, for spot: TourSpot) {
-        views[spot, default: .weakObjects()].add(view)
+        // Not with a default value: calling a method of an object only reads it, and it would never be kept.
+        let table = views[spot] ?? .weakObjects()
+        table.add(view)
+        views[spot] = table
     }
 
     /// Measured from the window's lower left. Nil if it is not on screen.
@@ -25,8 +28,15 @@ enum TourSpots {
 
     static func isInToolbar(_ spot: TourSpot) -> Bool { items[spot] != nil || spot == .search }
 
-    private static func item(for spot: TourSpot, in window: NSWindow) -> NSToolbarItem? {
-        guard let all = window.toolbar?.visibleItems else { return nil }
+    /// Whether its button has no room in the toolbar and stands in the menu at the toolbar's end.
+    static func isInMoreMenu(_ spot: TourSpot, in window: NSWindow) -> Bool {
+        guard let toolbar = window.toolbar, toolbar.isVisible else { return false }
+        return item(for: spot, among: toolbar.visibleItems ?? []) == nil && item(for: spot, among: toolbar.items) != nil
+    }
+
+    private static func item(for spot: TourSpot, in window: NSWindow) -> NSToolbarItem? { item(for: spot, among: window.toolbar?.visibleItems ?? []) }
+
+    private static func item(for spot: TourSpot, among all: [NSToolbarItem]) -> NSToolbarItem? {
         if spot == .search { return all.first { $0 is NSSearchToolbarItem } }
         guard let name = items[spot] else { return nil }
         return all.first { $0.itemIdentifier.rawValue == name } ?? all.first { $0.itemIdentifier.rawValue.hasSuffix(name) }

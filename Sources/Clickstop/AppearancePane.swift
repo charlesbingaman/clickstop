@@ -158,7 +158,7 @@ struct AppearancePane: View {
             ForEach(Look.Glass.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         } label: {
             Text("Liquid Glass")
-            Text(isOpaque ? "The Mac\u{2019}s Reduce Transparency is on." : "Of the controls that float over the picture")
+            Text(isOpaque ? "The Mac\u{2019}s Reduce Transparency is on." : "Of pop-ups, and of the controls that float over the picture")
         }
         .pickerStyle(.segmented)
         .disabled(isOpaque)

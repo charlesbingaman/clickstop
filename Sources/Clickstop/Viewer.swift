@@ -266,28 +266,45 @@ private struct LiveFrame: View {
 }
 
 /// The histogram, and what is only read. They float over the picture on a standard material and not on glass.
-private struct Readouts: View {
+struct Readouts: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     let room: CGSize
 
-    private var exposure: String {
+    private var exposure: [String] {
         func name(_ setting: CameraSetting) -> String? { model.inUse(setting)?.name }
-        return [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 }.joined(separator: "   ")
+        return [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 }
+    }
+
+    /// The room on each side of an upright picture. Nil for a picture that takes the whole width.
+    static func margin(of picture: CGSize, in room: CGSize) -> CGFloat? {
+        picture.height > picture.width ? max((room.width - room.height * picture.width / picture.height) / 2, 0) : nil
+    }
+
+    /// Whether they would lie on the buttons in the top right corner: one that is large, or many in a low window.
+    private func reachesButtons(_ isStacked: Bool) -> Bool {
+        let choices = settings.choices
+        return choices.showsHistogram && (choices.showsScopeDetails || isStacked && choices.tools.falseColor && room.height < 760)
     }
 
     var body: some View {
-        let choices = settings.choices
-        HStack(alignment: choices.histogramCorner == .topLeft ? .top : .bottom, spacing: 12) {
+        let choices = settings.choices, corner = choices.histogramCorner
+        // Beside an upright picture they stand on top of each other, so that they cover little or nothing of it.
+        let margin = model.frame.flatMap { Self.margin(of: CGSize(width: $0.width, height: $0.height), in: room) }
+        let isStacked = margin != nil
+        let arrangement = isStacked ? AnyLayout(VStackLayout(alignment: corner == .bottomRight ? .trailing : .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: corner == .topLeft ? .top : .bottom, spacing: 12))
+        arrangement {
             if choices.showsExposure, !exposure.isEmpty {
-                Text(exposure).font(Theme.display(28)).monospacedDigit().fixedSize()
+                Text(exposure.joined(separator: isStacked ? "\n" : "   ")).font(Theme.display(28)).monospacedDigit().fixedSize()
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .captionGround(in: RoundedRectangle(cornerRadius: 14))
                     .allowsHitTesting(false)
             }
-            if choices.showsHistogram { LiveScopePanel(model: model, settings: settings, room: room) }
+            if choices.showsHistogram { LiveScopePanel(model: model, settings: settings, room: room, margin: margin) }
             if choices.tools.falseColor {
-                HStack(spacing: 14) {
+                let legend = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))
+                legend {
                     ForEach(FalseColor.legend, id: \.name) { entry in
                         HStack(spacing: 7) {
                             RoundedRectangle(cornerRadius: Theme.notch)
@@ -304,9 +321,8 @@ private struct Readouts: View {
             }
         }
         .padding(16)
-        // Large and in the right corner, it would reach the buttons above.
-        .padding(.trailing, choices.histogramCorner == .bottomRight && choices.showsHistogram && choices.showsScopeDetails ? 52 : 0)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: choices.histogramCorner.alignment)
+        .padding(.trailing, corner == .bottomRight && reachesButtons(isStacked) ? 52 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
         .coordinateSpace(name: LiveScopePanel.space)
     }
 }

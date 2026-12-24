@@ -18,7 +18,7 @@ public struct Article: Identifiable, Hashable, Sendable {
     /// - Parameters:
     ///   - text: see `Block.read`.
     init(_ id: String, _ title: String, _ symbol: String, _ summary: String, step: String? = nil, words: String = "", _ text: String) {
-        (self.id, self.title, self.symbol, self.summary, self.step, self.words) = (id, title, symbol, summary, step, words)
+        (self.id, self.title, self.symbol, self.summary, self.step, self.words) = (id, curled(title), symbol, curled(summary), step, words)
         blocks = Block.read(text)
     }
 

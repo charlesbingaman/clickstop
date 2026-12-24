@@ -1,4 +1,5 @@
 import Cameras
+import LiveTools
 import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
@@ -41,6 +42,8 @@ struct ShutterPanel: View {
     let row: ControlRow?
     /// How many of the chosen buttons have room.
     let fits: Int
+    /// Where the controls are.
+    let side: PanelLayout.Side
     /// While photo info is in the place of the dials, there is nothing to see of a change.
     let canCustomize: Bool
 
@@ -60,17 +63,17 @@ struct ShutterPanel: View {
             }
             .frame(maxHeight: .infinity)
             // From the whole panel, so that it opens over the live view and what it changes stays in sight.
-            .popover(isPresented: Binding(get: { settings.isChoosingControls && canCustomize }, set: { settings.isChoosingControls = $0 }), arrowEdge: edge) {
+            .matchedPopover(isPresented: Binding(get: { settings.isChoosingControls && canCustomize }, set: { settings.isChoosingControls = $0 }), arrowEdge: edge) {
                 ControlChooser(settings: settings, values: model.camera.values, fits: fits)
             }
             .onDisappear { settings.isChoosingControls = false }
     }
 
     private var edge: Edge {
-        switch settings.choices.layout {
-        case .controlsLeft: .trailing
-        case .controlsRight: .leading
-        default: .top
+        switch side {
+        case .left: .trailing
+        case .right: .leading
+        case .bottom: .top
         }
     }
 
@@ -115,8 +118,6 @@ private struct ControlChooser: View {
         }
         .padding(16)
         .frame(width: 384)
-        // The live view behind it can be white, and the system's own background is then too light for white text.
-        .background(Theme.panel.opacity(0.85))
     }
 }
 

@@ -148,7 +148,7 @@ struct ExposureDial: View {
             }
         }
         .overlay(alignment: .bottom) { label }
-        .popover(isPresented: Binding(get: { typing == setting }, set: { if !$0, typing == setting { typing = nil } }), arrowEdge: .leading) { entry }
+        .matchedPopover(isPresented: Binding(get: { typing == setting }, set: { if !$0, typing == setting { typing = nil } }), arrowEdge: .leading) { entry }
         .simultaneousGesture(drag)
         .onHover { if $0 { activate() } }
         .help(isIdle ? idleHelp : choices.isEmpty ? "The camera sets this itself in this shooting mode." : hasAuto ? "Scroll, drag, or double-click to type a value. Delete sets it to Auto."

@@ -39,9 +39,12 @@ struct PhotoStage: View {
             // Side by side, each photo has its own words.
             if let item = desk.current, !desk.isComparing {
                 GeometryReader { space in
-                    // Between the buttons in the corners if there is room for it in the middle, and else below the left one.
-                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 980
-                    PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
+                    // Beside an upright photo, where a face may be right at the top. Otherwise between the buttons in the corners if
+                    // there is room for it in the middle, and else below the left one.
+                    let margin = Readouts.margin(of: item.record.shape(turned: marks.turn(of: item.id)), in: space.size) ?? 0
+                    let beside: CGFloat? = margin < 180 ? nil : min(margin - 28, 320)
+                    let hasCorners = cornerRoom > 0, isBelow = beside != nil || hasCorners && space.size.width < 980
+                    PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note, width: beside)
                         .padding(.top, isBelow ? 16 + cornerRoom : 16)
                         .padding(.leading, hasCorners && !isBelow ? 234 : 16)
                         .padding(.trailing, hasCorners ? (isBelow ? 76 : 234) : 16)
@@ -171,20 +174,26 @@ private struct PhotoCaption: View {
     @ObservedObject var marks: MarkBook
     let info: CullChoices.Info
     let note: String?
+    /// Of the room beside an upright photo, if it is there.
+    let width: CGFloat?
 
     var body: some View {
         let hint = hint
         // A place that is looked at up close may lie right below it.
         if info != .none || hint != nil, desk.outlined.isEmpty || zoom.level == nil {
-            // In a small window the exposure goes below the name. The name and the remark matter most.
-            ViewThatFits(in: .horizontal) {
-                line(hint, hasExposure: info == .exposure)
-                if info == .exposure, let exposure {
-                    line(hint, hasExposure: false, below: exposure)
-                    line(hint, hasExposure: false, hasPlace: false, below: exposure)
+            if let width {
+                lines(hint).frame(maxWidth: width, alignment: .leading)
+            } else {
+                // In a small window the exposure goes below the name. The name and the remark matter most.
+                ViewThatFits(in: .horizontal) {
+                    line(hint, hasExposure: info == .exposure)
+                    if info == .exposure, let exposure {
+                        line(hint, hasExposure: false, below: exposure)
+                        line(hint, hasExposure: false, hasPlace: false, below: exposure)
+                    }
+                    line(hint, hasExposure: false)
+                    line(hint, hasExposure: false, hasPlace: false)
                 }
-                line(hint, hasExposure: false)
-                line(hint, hasExposure: false, hasPlace: false)
             }
         }
     }
@@ -203,6 +212,32 @@ private struct PhotoCaption: View {
 
     /// The usual gray is hard to read over a mid-tone photo.
     private var quiet: Tone { Theme.ink.opacity(0.85) }
+
+    /// The same words below each other, each as long as it needs.
+    private func lines(_ hint: (symbol: String, words: String)?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if info != .none {
+                HStack(spacing: 8) {
+                    MarkBadge(marks: marks[item.id], hasGround: false)
+                    Text(item.name).truncationMode(.middle).fontWeight(.semibold).lineLimit(2)
+                }
+                let place = desk.currentPlace.map { "\($0 + 1) of \(desk.items.count)" }, percent = zoom.percent.map { "\($0)%" }
+                let kind = info == .exposure && !item.record.files.isEmpty ? item.record.kind : nil
+                let facts: [String?] = [place, kind, note, percent]
+                Text(facts.compactMap { $0 }.joined(separator: ", ")).foregroundStyle(quiet)
+                if info == .exposure, let exposure { Text(exposure).foregroundStyle(quiet) }
+            }
+            if let hint {
+                HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: hint.symbol); Text(hint.words) }.fontWeight(.medium)
+            }
+        }
+        .font(Theme.text(13)).monospacedDigit()
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .captionGround(in: RoundedRectangle(cornerRadius: 16))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+    }
 
     private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true, below: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {

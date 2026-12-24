@@ -134,7 +134,7 @@ private struct FacesButton: View {
     var body: some View {
         Button("Faces") { isOpen.toggle() }
             .help("Everyone in every photo of the group")
-            .popover(isPresented: $isOpen, arrowEdge: .leading) {
+            .matchedPopover(isPresented: $isOpen, arrowEdge: .leading) {
                 if let desk = onSet.model?.desk { GroupFaces(cast: cast, photos: photos, desk: desk) { (isOpen, onSet.isOpen) = (false, false) } }
             }
     }
@@ -149,7 +149,7 @@ struct GroupFacesButton: View {
     var body: some View {
         Button("Compare Faces of the Group", systemImage: "person.crop.rectangle.stack") { isOpen.toggle() }
             .help("Everyone in every photo of this group, side by side")
-            .popover(isPresented: $isOpen, arrowEdge: .leading) {
+            .matchedPopover(isPresented: $isOpen, arrowEdge: .leading) {
                 // The oldest on the left, whichever way the photos are sorted.
                 let photos = desk.group(of: photo).sorted { ($0.record.date, $0.name) < ($1.record.date, $1.name) }
                 GroupFaces(cast: GroupCast(photos.map { item in desk.checks[item.id].map { $0.faces.map(GroupCast.Face.init) } }), photos: photos, desk: desk) { isOpen = false }
@@ -263,7 +263,7 @@ struct OnSetButton: View {
         }
         .tip("Watch the set, look for dust, follow a group, and voice control", .onSet)
         .accessibilityValue(count > 0 ? "\(count) to look at" : voice.isOn ? "Listening" : "")
-        .popover(isPresented: $onSet.isOpen, arrowEdge: .bottom) { OnSetPanel(model: model, onSet: onSet, voice: voice, marks: model.marks) }
+        .matchedPopover(isPresented: $onSet.isOpen, arrowEdge: .bottom) { OnSetPanel(model: model, onSet: onSet, voice: voice, marks: model.marks) }
         if #available(macOS 26, *) { button.badge(count) } else { button }
     }
 

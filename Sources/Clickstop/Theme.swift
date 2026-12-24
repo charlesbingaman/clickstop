@@ -114,6 +114,12 @@ extension View {
     /// Below words over a photo, which are read and not pressed.
     func captionGround<Outline: Shape>(in shape: Outline) -> some View { modifier(CaptionGround(shape: shape)) }
 
+    /// A pop-up whose words can be read over any photo. Its glass comes from the Mac and turns as dark or as bright as what
+    /// is below, so a layer of the panel's color goes on it, more or less of it as chosen for the glass.
+    func matchedPopover<Inside: View>(isPresented: Binding<Bool>, arrowEdge: Edge, @ViewBuilder content: @escaping () -> Inside) -> some View {
+        popover(isPresented: isPresented, arrowEdge: arrowEdge) { content().modifier(PopoverGround()) }
+    }
+
     /// A list or a form at the side of the window, which would otherwise be gray in every look. The boxes of a form
     /// are a little darker than what they lie on, so it needs the brighter tone.
     func matchedPane(_ tone: Tone = Theme.bar) -> some View { scrollContentBackground(.hidden).background(tone) }
@@ -143,7 +149,11 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
         } else if looked.glass == .solid {
             content.background(Theme.panel, in: shape).overlay { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
         } else if #available(macOS 26, *) {
-            content.glassEffect(glass.interactive(isInteractive), in: shape)
+            content
+                // Dark glass has a bright rim of its own. White glass on white has none. Below the effect, because glass that
+                // is drawn together covers what lies on it from outside.
+                .overlay { if looked.tones.hasEdges, !looked.onGlass.isDark { shape.stroke(Theme.edge, lineWidth: 1).allowsHitTesting(false) } }
+                .glassEffect(glass.interactive(isInteractive), in: shape)
         } else {
             content.background(.regularMaterial, in: shape)
         }
@@ -176,6 +186,27 @@ private struct CaptionGround<Outline: Shape>: ViewModifier {
     }
 }
 
+private struct PopoverGround: ViewModifier {
+    @Environment(\.looked) private var opener
+    private var looked: Looked { opener.offGlass }
+
+    private var strength: Double {
+        switch looked.glass {
+        case .clear: 0.7
+        case .standard: 0.75
+        case .tinted: 0.85
+        case .solid: 1
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content.background(Theme.panel.opacity(strength), ignoresSafeAreaEdges: .all)
+            // Clear glass is dark in Light too, and what opens from it would be.
+            .environment(\.colorScheme, looked.isDark ? .dark : .light)
+            .environment(\.looked, looked)
+    }
+}
+
 private struct Edged: ViewModifier {
     let corner: CGFloat
     @Environment(\.looked) private var looked
@@ -205,8 +236,8 @@ private struct ProminentInToolbar: ViewModifier {
     @Environment(\.controlActiveState) private var state
 
     func body(content: Content) -> some View {
-        // The Mac takes the blue away while another app is in front.
-        content.buttonStyle(.borderedProminent).foregroundStyle(!isEnabled ? Theme.soft : state == .inactive ? Theme.ink : Theme.onAccent)
+        // The Mac takes the blue away while another app is in front, and dims the words of a button that is off by itself.
+        content.buttonStyle(.borderedProminent).foregroundStyle(isEnabled && state != .inactive ? Theme.onAccent : Theme.ink)
     }
 }
 

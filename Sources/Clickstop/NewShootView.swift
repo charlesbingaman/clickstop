@@ -113,7 +113,7 @@ struct NewShootView: View {
                 Text(name + ".CR3").font(Theme.display(26)).fixedSize(horizontal: false, vertical: true)
                 if shoots.naming.file.contains(.number) { Text("The number is the camera’s own.").foregroundStyle(.secondary) }
                 Button("Change Names…") { showsNaming = true }
-                    .popover(isPresented: $showsNaming, arrowEdge: .leading) {
+                    .matchedPopover(isPresented: $showsNaming, arrowEdge: .leading) {
                         Form { Section("Names") { NameFormatRows(shoots: shoots) } }.formStyle(.grouped).frame(width: 560, height: 530)
                     }
                     .padding(.top, 6)

@@ -77,6 +77,48 @@ import Testing
             #expect(sizes.size(panel, in: layout) == standard)
         }
     }
+
+    @Test(arguments: PanelLayout.allCases)
+    func panelsFillTheWindow(_ layout: PanelLayout) {
+        let area = CGRect(x: 8, y: 8, width: 1496, height: 860), frames = PanelFrames(layout, PanelSizes(), in: area, gap: 8)
+        let all = [frames.picture, frames.photos, frames.controls, frames.photosEdge, frames.controlsEdge]
+        #expect(all.reduce(0) { $0 + $1.width * $1.height } == area.width * area.height)
+        for (index, frame) in all.enumerated() {
+            #expect(area.contains(frame) && !frame.isEmpty)
+            for other in all[(index + 1)...] { #expect(frame.intersection(other).isEmpty) }
+        }
+        let sides: [PanelLayout.Side: (CGRect) -> Bool] = [.left: { $0.maxX < frames.picture.minX }, .right: { $0.minX > frames.picture.maxX },
+                                                          .bottom: { $0.minY > frames.picture.maxY }]
+        #expect(sides[layout.photos]!(frames.photos) && sides[layout.controls]!(frames.controls))
+        // The picture is never squeezed out.
+        let narrow = PanelFrames(layout, PanelSizes(), in: CGRect(x: 0, y: 0, width: 700, height: 400), gap: 8)
+        #expect(narrow.picture.width >= 240 && narrow.picture.height >= 240)
+    }
+
+    @Test(arguments: PanelLayout.allCases)
+    func uprightPicturesGetTheMostRoom(_ layout: PanelLayout) {
+        let upright = layout.upright
+        #expect(upright.photos != .bottom && upright.controls != .bottom && upright.photos != upright.controls && upright.upright == upright)
+        // What is at a side already does not jump to the other one.
+        #expect(layout.photos == .bottom || layout.photos == upright.photos)
+        #expect(layout.controls == .bottom || layout.controls == upright.controls)
+        func height(_ layout: PanelLayout) -> Double {
+            let room = PanelFrames(layout, PanelSizes(), in: CGRect(x: 0, y: 0, width: 1496, height: 860), gap: 8).picture
+            return min(room.height, room.width * 1.5)
+        }
+        #expect(height(upright) == 860 && height(layout) <= 860)
+    }
+
+    @Test func sizesOfAnOlderVersionStay() throws {
+        var sizes = try JSONDecoder().decode(PanelSizes.self, from: Data(#"{"photos":200,"controls":400}"#.utf8))
+        sizes.update(for: .controlsRight)
+        #expect(sizes.size(.photos, in: .controlsRight) == 200 && sizes.size(.controls, in: .controlsRight) == 400)
+        // The height of a strip says nothing about a column.
+        #expect(sizes.size(.photos, in: .sidesControlsRight) == 148 && sizes.size(.controls, in: .sidesControlsRight) == 400)
+        sizes.set(.photos, to: 180, in: .sidesControlsRight)
+        let kept = try JSONDecoder().decode(PanelSizes.self, from: JSONEncoder().encode(sizes))
+        #expect(kept == sizes && kept.size(.photos, in: .controlsRight) == 200 && kept.size(.photos, in: .sidesControlsRight) == 180)
+    }
 }
 
 @Test func patchAveragesAroundAPlace() {

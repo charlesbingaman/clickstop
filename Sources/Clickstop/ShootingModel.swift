@@ -201,14 +201,28 @@ final class ShootingModel: ObservableObject {
     /// What the histogram shows, or nil while no one sees it. Then nothing is measured.
     var scopes: LiveScopes? { didSet { if scopes == nil { live.show(nil) } } }
     var usesAutofocus = true
-    /// How far the live view is turned on screen. All places in this class count in the turned picture.
-    var turn = LiveTurn.none {
+    /// How far the live view is turned on screen. All places in this class count in the turned picture. It changes together with
+    /// the first picture that is drawn that way.
+    @Published private(set) var turn = LiveTurn.none {
         didSet {
             guard turn != oldValue else { return }
             zoomCenter = turn.shown(oldValue.sent(zoomCenter))
             focus.move { turn.shown(oldValue.sent($0)) }
+            arrange()
         }
     }
+    /// Whether the window is arranged for a picture that is higher than wide.
+    @Published private(set) var isUpright = false
+    /// Whether the live view turns with the camera, and was not turned by hand since.
+    @Published private(set) var followsCamera = true
+    /// Works out how the live view has to be turned.
+    private var rotation = AutoTurn() {
+        didSet { if rotation.isFollowing != followsCamera { followsCamera = rotation.isFollowing } }
+    }
+    /// The camera that was measured last.
+    private var heldCamera: CameraID?
+    /// What the last photos said about how the camera was held, for the timing report.
+    private var photoTurns: [String] = []
     private var hasWarnedOfBattery = false
 
     var isConnected: Bool { cameraName != nil }
@@ -278,33 +292,46 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// With a camera that someone else moves and sets.
+    func startDemo(with camera: SimulatedCamera) {
+        demo = camera
+        connect("Demo camera", .demo(camera))
+    }
+
     func startDemo() {
         guard session == nil else { return }
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
-        demo = camera
-        connect("Demo camera", .demo(camera))
+        startDemo(with: camera)
         Task.detached { [importer] in
             await camera.insertCard(DemoPicture.card())
             // About as long as a large photo takes over a fast cable, so an import can be watched and stopped.
             await camera.setReadDelay(.milliseconds(100))
             // Drawing the card takes longer than connecting, so it may have looked empty at first.
             await importer.read()
-            var phase = 0.0, shown = -1
+            var phase = 0.0, shown = -1, held = LiveTurn.none
             var scene: CIImage?
+            let began = ContinuousClock.now
             while true {
                 phase += 0.02
                 let look = await DemoPicture.Look(of: camera, showing: self.camera)
                 let shots = await camera.exposures.count, scenes = DemoPicture.scenes
-                if !scenes.isEmpty, shots != shown {
-                    // The last photo is still being copied.
-                    if shown >= 0 { try? await Task.sleep(for: .seconds(3)) }
-                    shown = shots
-                    let file = scenes[shots % scenes.count]
-                    scene = CIImage(contentsOf: file, options: [.applyOrientationProperty: true])
-                    if let photo = try? Data(contentsOf: file) { await camera.setPhoto(photo) }
+                let turn = DemoPicture.held(after: ContinuousClock.now - began)
+                let file = scenes.isEmpty ? nil : scenes[shots % scenes.count], isNew = file != nil && shots != shown
+                if let file, isNew { scene = CIImage(contentsOf: file, options: [.applyOrientationProperty: true]) }
+                if isNew || turn != held {
+                    (shown, held) = (shots, turn)
+                    await camera.hold(roll: [.right: -90, .left: 90][turn] ?? 0)
+                    if turn == .none, let photo = file.flatMap({ try? Data(contentsOf: $0) }) {
+                        await camera.setPhoto(photo)
+                    } else {
+                        // Like a camera's, it lies on its side and says so.
+                        let photo = scene.map { DemoPicture.view(of: DemoPicture.lying($0, turn), width: 3000, look: DemoPicture.Look()) }
+                            ?? DemoPicture.jpeg(width: 3000, phase: 0, turn: turn)
+                        await camera.setPhoto(turn.noted(in: photo))
+                    }
                 }
-                await camera.setFrame(scene.map { DemoPicture.view(of: $0, width: 1440, look: look) }
-                    ?? DemoPicture.jpeg(width: 960, phase: phase, look: look))
+                await camera.setFrame(scene.map { DemoPicture.view(of: DemoPicture.lying($0, turn), width: 1440, look: look) }
+                    ?? DemoPicture.jpeg(width: 960, phase: phase, look: look, turn: turn))
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
@@ -341,6 +368,8 @@ final class ShootingModel: ObservableObject {
     /// - Parameter open: the session, if the camera was already connected beside another one.
     private func connect(_ name: String, _ driver: CameraDriver, open: (any RemoteCamera)? = nil) {
         guard session == nil else { return }
+        if heldCamera != name { rotation.forget() }
+        heldCamera = name
         // The camera may still have settings that were changed over the lost connection.
         let session = open ?? driver.connect(lost?.camera == name ? lost?.session : nil)
         self.session = session
@@ -503,6 +532,39 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    // MARK: Turning the live view
+
+    /// Takes over what was chosen for the live view.
+    func rotate(by choices: ScreenChoices) {
+        var new = rotation
+        (new.isOn, new.chosen) = (choices.rotatesWithCamera, choices.turn)
+        rotation = new
+        turnNow()
+    }
+
+    /// Lets the camera have its say again.
+    func followCamera() {
+        rotation.follow()
+        turnNow()
+    }
+
+    /// - Returns: what to keep for the next time. Nil if it is only for as long as the camera is held like this.
+    func turnLiveView(by degrees: Int) -> LiveTurn? {
+        let new = rotation.turn.turned(by: degrees)
+        defer { turnNow() }
+        return rotation.turnByHand(to: new) ? new : nil
+    }
+
+    /// While pictures come, the next one brings the turn with it.
+    private func turnNow() {
+        if !hasFrame || isLiveViewResting, turn != rotation.turn { turn = rotation.turn }
+    }
+
+    /// Makes room for the picture as it is turned. Not while a photo is open: the filmstrip would jump between two photos.
+    func arrange() {
+        if desk.current == nil, isUpright != turn.isSideways { isUpright = turn.isSideways }
+    }
+
     // MARK: Loops
 
     private func watch(_ session: any RemoteCamera, since began: ContinuousClock.Instant) {
@@ -534,7 +596,8 @@ final class ShootingModel: ObservableObject {
                 let asks = !isCopying
                 async let coming = asks ? session.liveFrame() : nil
                 let probe = live.probe
-                let turn = turn
+                if let level = news.level { rotation.measured(roll: level.roll, pitch: level.pitch, at: ProcessInfo.processInfo.systemUptime) }
+                let turn = rotation.turn
                 guard let shown = await Self.draw(news.jpeg, turn, with: tools, zone: scopes?.choices.markedLevels, probe: probe, wish: scopeWish) else {
                     ahead = try await coming
                     continue
@@ -542,6 +605,7 @@ final class ShootingModel: ObservableObject {
                 live.show(scopes == nil ? nil : shown.reading)
                 live.patch = shown.patch
                 live.count += 1
+                if turn != self.turn { self.turn = turn }
                 live.focus = turn == .none ? news.focus : news.focus.map { FocusFrame(area: turn.shown($0.area), state: $0.state) }
                 live.jpeg = news.jpeg
                 recorder.add(news.jpeg)
@@ -814,6 +878,11 @@ final class ShootingModel: ObservableObject {
         let record = await Self.record(of: url, id: id, beside: known)
         desk.add(CullItem(record), at: 0)
         library.arrived(record)
+        if known == nil, camera == cameraName, let facts = record.facts {
+            rotation.photo(orientation: facts.orientation)
+            photoTurns = photoTurns.suffix(7) + ["\(facts.orientation) at \(turn.rawValue)"]
+            turnNow()
+        }
         // Between the photos of a focus stack the picture changes on purpose, and other cameras see the set from elsewhere.
         if known == nil, camera == cameraName, !(series.isRunning && series.plan.shot == .stack) { onSet.arrived(CullItem(record)) }
         // The second half of a pair may arrive after the photo was marked.
@@ -1377,6 +1446,8 @@ final class ShootingModel: ObservableObject {
     private func writeReport() {
         NSPasteboard.general.clearContents()
         var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + notes
+        lines.append("Rotation: \(turn.rawValue), \(followsCamera ? "with the camera" : "by hand"), camera \(rotation.held.map { "held for \($0.rawValue)" } ?? "said nothing")"
+            + "\(rotation.isSteep ? ", steep" : "")\(rotation.isReversed ? ", reversed" : ""), photos \(photoTurns.isEmpty ? "none" : photoTurns.joined(separator: ", "))")
         lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
         lines += CameraSetting.allCases.map { setting in
             "\(setting.title): \(camera.values[setting]?.name ?? "not given"), \(camera.choices[setting]?.count ?? 0) choices"
