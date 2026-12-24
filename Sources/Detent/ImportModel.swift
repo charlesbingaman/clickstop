@@ -160,6 +160,8 @@ final class ImportModel: ObservableObject {
     private var volumes: [NSObjectProtocol] = []
     /// Files that were copied before.
     private var copied: Set<UInt32> = []
+    /// Files whose copies were checked during the import that is under way.
+    private var safe: Set<UInt32> = []
     private var suggestedNames: [UInt32: String] = [:]
     /// Shoots that already have a folder on the Mac, by day.
     private var existing: [String: [String]] = [:]
@@ -477,15 +479,30 @@ final class ImportModel: ObservableObject {
         change { $0.chosen[shoot.id] = !isChosen }
     }
 
-    /// Leaves photos out, or takes them back in if all of them are out already.
+    /// Whether a photo is one of those that the import would copy, or has copied before.
+    func isIncluded(_ shot: CardShot, in shoot: CardShoot) -> Bool { isChosen(shoot) && !choices.excluded.contains(shot.id) }
+
+    /// Leaves photos out, or takes them in if none of them would be copied.
     func toggle(_ shots: [CardShot]) {
-        guard phase != .copying else { return }
-        leave(out: !shots.allSatisfy { choices.excluded.contains($0.id) }, shots)
+        let ids = Set(shots.map(\.id))
+        leave(out: shoots.contains { shoot in isChosen(shoot) && shoot.shots.contains { ids.contains($0.id) && !choices.excluded.contains($0.id) } }, shots)
     }
 
+    /// Taking in a photo of a shoot that is not chosen chooses the shoot, but none of its other photos.
     func leave(out isOut: Bool, _ shots: [CardShot]) {
         guard phase != .copying else { return }
-        change { if isOut { $0.excluded.formUnion(shots.map(\.id)) } else { $0.excluded.subtract(shots.map(\.id)) } }
+        let ids = Set(shots.map(\.id))
+        change {
+            if isOut { return $0.excluded.formUnion(ids) }
+            for shoot in shoots where !isChosen(shoot) {
+                // A photo that is on the Mac is copied again only if all of its shoot is.
+                let isAgain = advice[shoot.id] == .copied
+                guard shoot.shots.contains(where: { ids.contains($0.id) && (isAgain || !wasCopied($0)) }) else { continue }
+                $0.chosen[shoot.id] = true
+                $0.excluded.formUnion(shoot.shots.map(\.id))
+            }
+            $0.excluded.subtract(ids)
+        }
     }
 
     func toggle(_ shot: CardShot) { toggle([shot]) }
@@ -510,6 +527,19 @@ final class ImportModel: ObservableObject {
     /// should erase a card in the belief that they are on the Mac.
     var leftOut: [CardShot] {
         shoots.filter(isChosen).flatMap(\.shots).filter { choices.excluded.contains($0.id) && !wasCopied($0) }
+    }
+
+    /// What is neither on the Mac, nor chosen, nor left out by hand. After an import it is easily forgotten.
+    var forgotten: [CardShot] {
+        let movies = includesMovies ? [] : CardShot.shots(from: files.filter { $0.isMovie && log.status(of: $0) == .new })
+        return shoots.filter { !isChosen($0) }.flatMap(\.shots).filter { !wasCopied($0) && !choices.excluded.contains($0.id) } + movies
+    }
+
+    func chooseForgotten() {
+        guard phase != .copying else { return }
+        let ids = Set(forgotten.map(\.id))
+        if !includesMovies, forgotten.contains(where: \.isMovie) { includesMovies = true }
+        change { for shoot in shoots where shoot.shots.contains(where: { ids.contains($0.id) }) { $0.chosen[shoot.id] = true } }
     }
 
     /// The window's own, so that Undo in the Edit menu works.
@@ -541,6 +571,8 @@ final class ImportModel: ObservableObject {
     func isKnown(_ file: CardFile) -> Bool { log.status(of: file) != .new }
 
     func wasCopied(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) } }
+    /// Also true for a photo that arrived a moment ago, while the others are still on their way.
+    func isOnMac(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) || safe.contains($0.id) } }
 
     func suggestedName(of shoot: CardShoot) -> String { suggestedNames[shoot.id] ?? "Photos" }
 
@@ -662,6 +694,7 @@ final class ImportModel: ObservableObject {
     }
 
     func start() {
+        safe = []
         // An import counts on the room there is now.
         room = [:]
         guard let source, canStart else { return }
@@ -728,6 +761,7 @@ final class ImportModel: ObservableObject {
                 let job = jobs[outcome.index]
                 if let url = outcome.url {
                     undone.remove(job.file.id)
+                    safe.insert(job.file.id)
                     promised[source.id]?[job.file.id] = nil
                     if stems.insert(partners[job.file.id]?.id ?? job.file.id).inserted {
                         if job.file.isMovie { result.movies += 1 } else { result.photos += 1 }
@@ -772,6 +806,7 @@ final class ImportModel: ObservableObject {
         phase = isGone ? .noSource : .ready
         choices.excluded = choices.excluded.union(late.rejected).subtracting(late.wanted)
         late = ([], [])
+        safe = []
         findCopied()
         regroup()
         // Without this they would look as if they had been left out on purpose.

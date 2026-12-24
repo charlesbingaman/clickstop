@@ -53,7 +53,9 @@ Esc closes. While you type a name, Return goes to the next name and Cmd-Return i
 Cmd-Period stops an import.
 
 A click selects a photo, Shift and Command select more, and Space or the check in the corner
-leaves them out. The result says how many were left out, so that nobody erases a card too early.
+leaves them out. A blue check always means that a photo will be copied. The title counts everything
+that is not on the Mac yet, and the result lists what was left out and what was never selected, so
+that nobody erases a card too early.
 
 A double-click or V opens the culling view on the card, with the same keys as in the library.
 Rejected photos are left out of the import, "Keep Only Picks" leaves out all others too, and

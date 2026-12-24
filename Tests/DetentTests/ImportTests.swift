@@ -255,6 +255,35 @@ import Testing
         #expect(importer.chosenCount == 10 && importer.leftOut.isEmpty)
     }
 
+    @Test func saysWhatIsStillOnlyOnTheCard() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8) + Self.photos(4, from: 14.5, first: 4)))
+        let (morning, afternoon) = (importer.shoots[0], importer.shoots[1])
+        importer.toggle(afternoon)
+        #expect(importer.uncopiedCount == 7 && importer.chosenCount == 3 && importer.forgotten == afternoon.shots)
+        importer.toggle(morning.shots[0])
+        // Leaving a photo out does not make the number smaller.
+        #expect(importer.uncopiedCount == 7 && importer.chosenCount == 2)
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(importer.uncopiedCount == 5 && importer.forgotten == afternoon.shots)
+        importer.chooseForgotten()
+        #expect(importer.chosenCount == 4 && importer.forgotten.isEmpty)
+    }
+
+    @Test func onePhotoOfAShootThatIsNotChosenComesAlone() async throws {
+        let (importer, _) = try await importer(camera(Self.photos(5, from: 8)))
+        let shoot = importer.shoots[0]
+        importer.toggle(shoot)
+        #expect(importer.chosenCount == 0 && !importer.isIncluded(shoot.shots[2], in: shoot))
+        importer.toggle(shoot.shots[2])
+        #expect(importer.chosenCount == 1 && importer.isIncluded(shoot.shots[2], in: shoot) && importer.leftOut.count == 4)
+        importer.toggle(shoot.shots[3])
+        #expect(importer.chosenCount == 2)
+        importer.toggle(Array(shoot.shots[2...3]))
+        #expect(importer.chosenCount == 0)
+    }
+
     @Test func leavingOutKeepsTheShootsAndUndoRestoresThem() async throws {
         let (importer, _) = try await importer(camera(Self.photos(10, from: 8)))
         let undo = UndoManager()
