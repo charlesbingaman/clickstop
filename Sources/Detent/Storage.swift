@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the app keeps what it needs. To try it out, `--demo` starts with a simulated camera, and `--library <folder>`
-/// with other photos than one's own. Then nothing reaches one's photos, marks and choices, or Lightroom.
+/// with other photos than one's own and no camera. Then nothing reaches one's photos, marks and choices, the real camera, or Lightroom.
 enum Storage {
     private static let arguments = ProcessInfo.processInfo.arguments
     private static let library: URL? = arguments.firstIndex(of: "--library").flatMap { index in
