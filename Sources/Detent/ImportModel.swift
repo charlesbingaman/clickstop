@@ -826,7 +826,8 @@ final class ImportModel: ObservableObject {
 
     private func copy(_ jobs: [Job], from source: ImportSource) async {
         let partners = Dictionary(shots.flatMap { shot in shot.files.map { ($0.id, shot) } }, uniquingKeysWith: { first, _ in first })
-        let again = Set(jobs.map(\.file.id)).intersection(copied)
+        // A second copy gets a name of its own. One that replaces a lost copy goes back to its partner.
+        let again = Set(jobs.map(\.file.id)).intersection(copied).subtracting(gone)
         let second = secondRoot.flatMap { isThere($0) && hasRoom(on: $0) ? $0 : nil }
         var result = Summary()
         result.isOnTwoDrives = !isSecondOnSameDrive

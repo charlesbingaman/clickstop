@@ -363,10 +363,10 @@ struct ImportView: View {
         let all = contents(shoot.shots)
         let photos = kept.count == shoot.shots.count ? all : "\(kept.count.formatted()) of \(all)"
         let missing = shoot.shots.count(where: importer.isGone)
-        let gone = missing == 0 ? "" : ", \(missing == shoot.shots.count ? "" : missing.formatted() + " ")since moved or deleted"
+        let gone = missing == 0 ? "" : ", \(missing == shoot.shots.count ? "since" : missing.formatted()) moved or deleted"
         switch importer.advice[shoot.id] {
-        case .copied: return "\(all), all copied before" + gone
-        case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied before" + gone
+        case .copied: return missing > 0 ? "\(all) copied" + gone : "\(all), all copied before"
+        case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied\(missing > 0 ? gone : " before")"
         case .leftBehind: return "\(photos), not copied yet"
         default: return "\(photos), \(size(kept.reduce(0) { $0 + $1.size }))"
         }

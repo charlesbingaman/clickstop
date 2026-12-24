@@ -115,6 +115,16 @@ import Testing
         importer.start()
         try await until { importer.phase == .ready }
         #expect(files() == all && importer.goneCount == 0)
+
+        // Only the JPEG is gone. It belongs beside its RAW, under the same name.
+        for file in all where file.hasSuffix("0003.JPG") { try FileManager.default.removeItem(at: root.appendingPathComponent(file)) }
+        importer.isOpen = false
+        importer.isOpen = true
+        try await until { importer.phase == .ready && importer.goneCount == 1 }
+        importer.toggle(importer.shoots[0])
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(files() == all)
     }
 
     @Test func goesOnAfterAStop() async throws {
