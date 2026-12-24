@@ -60,7 +60,7 @@ struct ShutterPanel: View {
             }
             .frame(maxHeight: .infinity)
             // From the whole panel, so that it opens over the live view and what it changes stays in sight.
-            .popover(isPresented: Binding(get: { settings.isChoosingControls && canCustomize }, set: { settings.isChoosingControls = $0 }), arrowEdge: edge) {
+            .matchedPopover(isPresented: Binding(get: { settings.isChoosingControls && canCustomize }, set: { settings.isChoosingControls = $0 }), arrowEdge: edge) {
                 ControlChooser(settings: settings, values: model.camera.values, fits: fits)
             }
             .onDisappear { settings.isChoosingControls = false }

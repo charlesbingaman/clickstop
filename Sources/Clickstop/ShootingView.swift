@@ -156,7 +156,7 @@ struct ShootingView: View {
         ToolbarItem(id: "client", placement: .primaryAction) {
             Button("Client", systemImage: "person.2") { client.isOpen.toggle() }
                 .help("Show photos on a second display, or on the client's phone or tablet")
-                .popover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
+                .matchedPopover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
         }
         ToolbarItem(id: "setups", placement: .primaryAction) {
             Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
@@ -170,21 +170,21 @@ struct ShootingView: View {
             }
             .help("The camera, its connection and Lightroom Classic")
             .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
-            .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
+            .matchedPopover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
             Button("Camera Settings", systemImage: "camera.aperture") { model.showsCameraSettings.toggle() }
                 // This symbol is partly see-through on its own, and would look switched off beside the others.
                 .symbolRenderingMode(.monochrome)
                 .tip("RAW and JPEG, color, drive, focus and all other camera settings", .cameraSettings)
-                .popover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
+                .matchedPopover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
                     CameraSettingsPanel(model: model, neutral: model.neutral) { model.showsCameraSettings = false }
                 }
         }
         ToolbarItem(id: "series", placement: .primaryAction) {
             Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
                 .tip("Bracketing, focus stacking, interval, timer and Bulb", .series)
-                .popover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
+                .matchedPopover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
         }
         helpItems
     }
@@ -195,7 +195,7 @@ struct ShootingView: View {
         ToolbarItem(id: "assistants", placement: .primaryAction) {
             Button("Assistants", systemImage: "slider.horizontal.3") { showsTools.toggle() }
                 .tip("Exposure, focus and framing assistants", .assistants)
-                .popover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
+                .matchedPopover(isPresented: $showsTools, arrowEdge: .bottom) { ToolTray(model: model, settings: settings) { showsTools = false } }
         }
     }
 
@@ -204,7 +204,7 @@ struct ShootingView: View {
         ToolbarItem(id: "shoot", placement: .navigation) {
             LeadingButton("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
                 .tip("Change the set or start a new shoot", .changeSet)
-                .popover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
+                .matchedPopover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
@@ -216,7 +216,7 @@ struct ShootingView: View {
         ToolbarItem(id: "night", placement: .primaryAction) {
             Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
                 .tip("Darken and redden the display", .nightMode)
-                .popover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
+                .matchedPopover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
         }
         .defaultCustomization(.hidden)
     }

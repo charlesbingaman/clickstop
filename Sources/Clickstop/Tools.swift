@@ -92,7 +92,7 @@ struct GridRailButton: View {
             .buttonStyle(.plain)
             .tip("Choose other grid lines. The next design", .nextGrid)
             .accessibilityLabel("Choose other grid lines")
-            .popover(isPresented: $isChoosing, arrowEdge: .leading) { GridPanel(settings: settings, isPhoto: isPhoto) { isChoosing = false } }
+            .matchedPopover(isPresented: $isChoosing, arrowEdge: .leading) { GridPanel(settings: settings, isPhoto: isPhoto) { isChoosing = false } }
         }
         .contextMenu { GridItems(settings: settings, isPhoto: isPhoto) }
     }

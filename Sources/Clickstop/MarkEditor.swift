@@ -364,7 +364,7 @@ private struct SymbolButton: View {
         Button { isOpen = true } label: {
             if let current { Image(systemName: current) } else { Text("Automatic") }
         }
-        .popover(isPresented: $isOpen, arrowEdge: .leading) {
+        .matchedPopover(isPresented: $isOpen, arrowEdge: .leading) {
             VStack(spacing: 12) {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(36), spacing: 6), count: 6), spacing: 6) {
                     ForEach(MarkEditor.symbols, id: \.self) { symbol in
