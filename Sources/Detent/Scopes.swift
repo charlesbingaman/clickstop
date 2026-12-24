@@ -282,6 +282,7 @@ struct ScopeCard: View {
                         }
                         .pickerStyle(.segmented).labelsHidden()
                         .help("Histogram, waveform, RGB parade, vectorscope or zones (⇧H)")
+                        Spacer(minLength: 0)
                         ScopeMenu(settings: settings, hasName: false)
                         if let shrink {
                             Button(action: shrink) {
@@ -334,9 +335,15 @@ private struct ScopeMenu: View {
     var body: some View {
         let kind = settings.choices.scopes.kind
         Menu { ScopeItems(settings: settings) } label: {
-            if hasName { Text(kind.rawValue).font(Theme.text(12, .medium)) } else { Image(systemName: "ellipsis.circle").font(.system(size: 15)) }
+            if hasName {
+                // A plain button leaves the menu's own arrow out.
+                Text("\(kind.rawValue) \(Text(Image(systemName: "chevron.up.chevron.down")).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.soft))")
+                    .font(Theme.text(12, .medium))
+            } else {
+                Image(systemName: "ellipsis.circle").font(.system(size: 15))
+            }
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(hasName ? .visible : .hidden).fixedSize()
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         .help(hasName ? "Another view, and its options (⇧H for the next one)" : "Options for this view, and what is measured")
         .accessibilityLabel(hasName ? "View: \(kind.rawValue)" : "Options")
     }
