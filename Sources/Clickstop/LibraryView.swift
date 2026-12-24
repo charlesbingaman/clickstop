@@ -690,7 +690,8 @@ private struct GridCell: View {
             HStack(spacing: 6) {
                 Text(item.name).lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal, 4)
-                    .background { if isSelected { RoundedRectangle(cornerRadius: 4).fill(.selection) } }
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor)) : AnyShapeStyle(.foreground))
+                    .background { if isSelected { RoundedRectangle(cornerRadius: 4).fill(Color(nsColor: .selectedContentBackgroundColor)) } }
                     .padding(.horizontal, -4)
                 Spacer(minLength: 0)
                 MarkBadge(marks: marks, hasGround: false, isDrawnOn: look.isDrawnOn)

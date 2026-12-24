@@ -36,7 +36,7 @@ extension CameraSession {
         }
         for (setting, property) in Self.properties {
             guard let reading = state.readings[property], let value = CanonValue.metered(reading.code, of: property) else { continue }
-            status.metered[setting] = CameraStatus.Metered(value: value, isLive: reading.isLit)
+            status.metered[setting] = CameraStatus.Metered(value: value, isLive: reading.isLit, scale: CanonValue.scale(between: reading.ends, of: property))
         }
         status.photosLeft = state.values[.availableShots].map(Int.init)
         status.battery = state.values[.battery].flatMap { [0: 10, 1: 50, 2: 100, 4: 75, 5: 25][$0] }
@@ -46,7 +46,7 @@ extension CameraSession {
         if sensor != nil, operations.contains(CanonOperation.focus) { status.abilities.insert(.focusPoint) }
         if operations.contains(CanonOperation.moveFocus) { status.abilities.insert(.focusSteps) }
         if operations.contains(CanonOperation.reportDisplay) { status.abilities.insert(.meter) }
-        if operations.contains(CanonOperation.startBulb) { status.abilities.insert(.bulb) }
+        if operations.contains(CanonOperation.startBulb) || operations.contains(CanonOperation.releaseOn) { status.abilities.insert(.bulb) }
         if operations.contains(CanonOperation.movieModeOn) { status.abilities.insert(.movie) }
         if state.values[.depthPreview] != nil || operations.contains(CanonOperation.depthPreview) { status.abilities.insert(.depthPreview) }
         status.isRecording = state.values[.recording] == 4
@@ -70,7 +70,9 @@ extension CameraSession {
 
     public var notes: [String] {
         ["Connecting: " + openSteps.map { "\($0.name) \(Int($0.duration / .milliseconds(1))) ms" }.joined(separator: ", "),
+         "Long exposures: \(info.operations.contains(CanonOperation.startBulb) ? "by command" : "by holding the button")",
          "Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")",
+         "Meter: \(measures.isEmpty ? "not woken" : measures.suffix(8).joined(separator: ", "))",
          "Display: version \(state.values[.displayVersion].map { String($0, radix: 16) } ?? "not given"), last report "
              + (lastDisplay.isEmpty ? "none" : Self.hex(lastDisplay)),
          "Displays: " + (displays.isEmpty ? "none" : displays.map { (time: Duration, body: Data) -> String in

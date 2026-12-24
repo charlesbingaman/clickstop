@@ -16,17 +16,31 @@ public struct PTPReply: Sendable, Equatable {
 
 /// Carries PTP transactions to a camera, one at a time.
 public protocol PTPTransport: Sendable {
+    /// Whether it goes over a network. Cameras are begun and ended in another way there than on a cable.
+    var isWireless: Bool { get }
     func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply
+    /// Lets go of the camera after the last command.
+    func end() async
+}
+
+extension PTPTransport {
+    public var isWireless: Bool { false }
+    public func end() async {}
 }
 
 public enum PTPOperation {
     public static let getDeviceInfo: UInt16 = 0x1001
+    /// Both are for a network only. On a cable the Mac itself does this.
+    public static let openSession: UInt16 = 0x1002
+    public static let closeSession: UInt16 = 0x1003
     public static let getObjectInfo: UInt16 = 0x1008
 }
 
 public enum PTPResponse {
     public static let ok: UInt16 = 0x2001
+    public static let sessionNotOpen: UInt16 = 0x2003
     public static let deviceBusy: UInt16 = 0x2019
+    public static let sessionAlreadyOpen: UInt16 = 0x201E
     /// Canon: the live view stream has no frame to hand over yet.
     public static let canonNotReady: UInt16 = 0xA102
 }
@@ -57,13 +71,14 @@ public enum PTPContainer {
 }
 
 /// What a camera says about itself in the standard way.
-struct DeviceInfo: Equatable {
-    var operations: Set<UInt16> = []
-    var model = ""
+package struct DeviceInfo: Equatable {
+    package var operations: Set<UInt16> = []
+    package var model = ""
+    package var serial: String?
 
-    init() {}
+    package init() {}
 
-    init?(_ data: Data) {
+    package init?(_ data: Data) {
         let reader = ByteReader(data)
         guard let note = reader.bytes(8, 1)?.first else { return nil }
         var offset = 9 + Int(note) * 2 + 2
@@ -75,7 +90,16 @@ struct DeviceInfo: Equatable {
         guard let operations = numbers(), numbers() != nil, numbers() != nil, numbers() != nil, numbers() != nil,
               let maker = reader.bytes(offset, 1)?.first else { return nil }
         self.operations = Set(operations)
-        model = reader.ptpString(offset + 1 + Int(maker) * 2) ?? ""
+        offset += 1 + Int(maker) * 2
+        func text() -> String? {
+            guard let count = reader.bytes(offset, 1)?.first else { return nil }
+            defer { offset += 1 + Int(count) * 2 }
+            return reader.ptpString(offset)
+        }
+        model = text() ?? ""
+        // Its version comes in between.
+        _ = text()
+        serial = text().flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 

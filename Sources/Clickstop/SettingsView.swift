@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
+    let events: AutomationEvents
 
     /// The last pane comes back the next time.
     @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Appearance"
@@ -55,6 +56,7 @@ struct SettingsView: View {
             ShortcutsPane(model: model, settings: settings).tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag("Shortcuts")
             SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             SuggestionsPane(model: model, library: model.library).tabItem { Label("Suggestions", systemImage: "sparkles") }.tag("Suggestions")
+            AutomationPane(events: events, help: settings.help).tabItem { Label("Automation", systemImage: "gearshape.2") }.tag("Automation")
             tab("Lightroom", "photo.stack") {
                 Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
                 Section { SendsWords(describer: model.library.describer) }
@@ -97,6 +99,8 @@ struct SettingsView: View {
     private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
         Form(content: content)
             .formStyle(.grouped)
+            // The longest one is higher than the display of a laptop.
+            .atMost(height: 700)
             .tabItem { Label(name, systemImage: symbol) }
             .tag(name)
     }

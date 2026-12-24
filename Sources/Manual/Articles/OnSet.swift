@@ -85,7 +85,7 @@ extension Handbook {
             """),
         Article("phone", "Control from iPhone or iPad", "iphone", "Stand beside the subject and shoot from your phone.", words: "remote control tablet wireless browser qr code trigger self portrait assistant", """
             **Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone's camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera
-            stays on its cable.
+            stays connected to the Mac, by cable or over [Wi-Fi](wireless).
             @ viewfinder | Live view | Tap the picture to focus there. The frame turns green when it is sharp.
             @ dial.low | Dials | Choose shutter, aperture, ISO or compensation, then drag the dial. **Auto** gives a value back to the camera.
             @ camera.circle | Shutter | One photo, or the series that is set up on the Mac. **Timer** waits 2, 5 or 10 seconds, so that you can step into the picture.

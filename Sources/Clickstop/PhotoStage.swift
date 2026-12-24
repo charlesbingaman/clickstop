@@ -28,10 +28,14 @@ struct PhotoStage: View {
             if desk.isComparing {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
             } else if let item = desk.current {
-                StagePhoto(desk: desk, meter: desk.meter, marks: marks, settings: settings, item: item, outlined: desk.outlined,
-                           sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
-                           pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
-                    .accessibilityLabel(spoken(item))
+                GeometryReader { space in
+                    let room = room(for: item, in: space.size)
+                    StagePhoto(desk: desk, meter: desk.meter, marks: marks, settings: settings, item: item, outlined: desk.outlined,
+                               topRoom: room.top, bottomRoom: room.bottom,
+                               sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
+                               pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
+                        .accessibilityLabel(spoken(item))
+                }
                 if desk.picture == nil { ProgressView() }
             }
         }
@@ -78,6 +82,17 @@ struct PhotoStage: View {
         .contextMenu { SurroundItems(looks: settings.looks, place: .photo) }
     }
 
+    /// An upright photo fills the height, and its name would cover a face and the bar the feet. A wide one has room there anyway,
+    /// and would only get smaller.
+    private func room(for item: CullItem, in space: CGSize) -> (top: CGFloat, bottom: CGFloat) {
+        let shape = item.record.shape(turned: marks.turn(of: item.id))
+        guard place == .culling, shape.height > shape.width, !desk.isDrawing else { return (0, 0) }
+        let bottom: CGFloat = cull.showsBar ? 80 : 0
+        // The name stands beside the photo where there is room for it.
+        let isBeside = (Readouts.margin(of: shape, in: space) ?? 0) >= 180
+        return (cull.info != .none && !isBeside ? 56 : bottom > 0 ? 12 : 0, bottom)
+    }
+
     /// Every pixel if they are there. Nothing is measured that no one has asked for.
     private var wish: PhotoMeter.Wish {
         let paint = desk.isComparing ? nil : settings.choices.photoPaint
@@ -112,13 +127,15 @@ private struct StagePhoto: View {
     @ObservedObject var settings: ScreenSettings
     let item: CullItem
     let outlined: [PhotoFacts.Area]
+    let topRoom: CGFloat, bottomRoom: CGFloat
     let sketch: Sketch
     let pen: Pen?
     let draw: (Sketch.Line) -> Bool
 
     var body: some View {
         let choices = settings.choices
-        PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
+        PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
+                    topRoom: topRoom, bottomRoom: bottomRoom, turn: marks.turn(of: item.id),
                     focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
                     paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: choices.photoGuides,
                     pointed: choices.cull.showsTones ? desk.pointed : nil,

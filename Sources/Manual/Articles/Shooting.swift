@@ -34,8 +34,15 @@ extension Handbook {
             the camera decides, and Clickstop shows which one is on.
 
             @ m.circle | M | You set all three. The best choice for flash and for sets that have to match.
-            @ a.circle | Av and Tv | You set the aperture or the shutter speed, and the camera the rest. Its choice shows on the dial, follows the light, and says Auto.
+            @ a.circle | Av and Tv | You set the aperture or the shutter speed, and the camera the rest. Its dial has a blue **Auto** and turns by itself. You can't turn it, but compensation, ISO and light move it.
             @ f.circle | Fv | Each value by itself is yours or the camera's. The most flexible mode, and all of it is in reach here.
+
+            ## What the camera chooses
+            A dial on Auto shows what the camera would take now. After a change, Clickstop wakes the camera's meter with a short half press, without focusing or taking a photo. If only the light has changed, point at the dial to measure again.
+
+            @ arrow.left.and.right | At the end | **Widest**, **slowest** or another such word says that the camera can go no further with this value.
+            @ exclamationmark.triangle | May be too dark or too bright | Everything on Auto is at its end. Change a value you have set yourself, or the light.
+            @ number | Last 800 | Some cameras do not say which ISO they will choose. The dial then shows the ISO of the last photo.
 
             ## Fv in practice
             1. Everything begins on Auto. The dials show what the camera would take right now.
@@ -124,7 +131,7 @@ extension Handbook {
 
             @ plusminus | Bracket | 3 to 19 photos with different shutter speeds, apertures or ISO values. **Automatic** takes the shutter speed on M and the compensation where the camera sets the exposure.
             @ square.3.layers.3d | Focus stack | Photos from near to far, for a product that has to be sharp all the way.
-            @ timer | Bulb | Exposures as long as you like. The camera has to be on B.
+            @ timer | Bulb | Exposures as long as you like. Clickstop sets the camera to B and back. A camera with B on a mode dial needs the dial there first.
             @ repeat | Repeat | Any of these again, every few seconds or minutes, a number of times or until you stop it.
             @ calendar | Schedule | Starts and ends by the clock, also on chosen days of the week. Leave the Mac open and on power.
 

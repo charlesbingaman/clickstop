@@ -60,7 +60,7 @@ struct AppearancePane: View {
         }
         .formStyle(.grouped)
         .modifier(HardTopEdge())
-        .atMost(height: 780)
+        .atMost(height: 700)
     }
 
     private var tint: Binding<Look.Tint> { Binding(get: { look[tintOf: place] }, set: { looks.look[tintOf: place] = $0 }) }

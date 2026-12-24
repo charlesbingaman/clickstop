@@ -1,4 +1,5 @@
 import AppKit
+import Automation
 import SwiftUI
 
 @main
@@ -20,7 +21,7 @@ struct ClickstopApp: App {
         .commands { AppMenus(model: delegate.model, settings: delegate.settings) }
 
         Settings {
-            SettingsView(model: delegate.model, settings: delegate.settings)
+            SettingsView(model: delegate.model, settings: delegate.settings, events: delegate.automation.events)
         }
 
         Window("Client Display", id: "client") {
@@ -36,6 +37,12 @@ struct ClickstopApp: App {
 
         Window("Control from iPhone or iPad", id: PhoneRemote.window) {
             PhoneRemoteView(remote: delegate.model.phone)
+        }
+        .windowResizability(.contentSize)
+        .commandsRemoved()
+
+        Window("Connect over Wi-Fi", id: WirelessCameras.window) {
+            WirelessView(wireless: delegate.model.wireless)
         }
         .windowResizability(.contentSize)
         .commandsRemoved()
@@ -66,6 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = ScreenSettings()
     let model = ShootingModel()
     let input = InputMonitor()
+    /// What Apple's Shortcuts and AppleScript talk to.
+    private(set) lazy var automation = AutomationDesk(model, settings, input)
     private var isEnding = false
 
     /// Before there is a window, so that none opens in the wrong appearance.
@@ -76,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         input.settings = settings
         model.start()
+        Scripted.app = automation
         settings.help.begin(model, settings, input)
     }
 
@@ -84,12 +94,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !isEnding else { return .terminateLater }
         let left = model.photosOnlyInCamera
-        if left > 0 ? !shouldQuit(without: left) : model.moviesToCopy > 0 && !shouldQuit(whileCopying: model.moviesToCopy) { return .terminateCancel }
+        guard shouldQuit(left) else { return .terminateCancel }
         isEnding = true
         Task {
             await model.saveLastPhotos()
-            // The cable may have come out while the last photos were copied.
-            let now = model.photosOnlyInCamera
+            // The cable may have come out while the last photos were copied, or the camera has stopped sending them.
+            let now = model.photosNotSaved
             if now > left, !shouldQuit(without: now) {
                 isEnding = false
                 model.stay()
@@ -106,6 +116,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return .terminateLater
+    }
+
+    /// Asks once at most, about what matters most.
+    private func shouldQuit(_ left: Int) -> Bool {
+        if model.importer.isCopying { return shouldQuit(whileImporting: model.importer.progress) }
+        if left > 0 { return shouldQuit(without: left) }
+        if model.moviesToCopy > 0 { return shouldQuit(whileCopying: model.moviesToCopy) }
+        let onCard = model.notCopied.count
+        guard onCard > 0 else { return true }
+        return shouldQuit(onCard == 1 ? "1 file is only on the memory card" : "\(onCard) files are only on the memory card",
+                          "Copying failed for \(model.notCopied.prefix(3).map(\.name).joined(separator: ", "))\(onCard > 3 ? " and others" : ""). Use Import from Camera or a card reader before you format the card.")
+    }
+
+    private func shouldQuit(whileImporting progress: ImportModel.Progress) -> Bool {
+        shouldQuit("Photos are still being imported",
+                   "\(progress.files.formatted()) of \(progress.allFiles.formatted()) files are done. If you quit now, the rest stays only on the card. Import again before you format it: Clickstop knows which files it has copied.")
     }
 
     private func shouldQuit(without photos: Int) -> Bool {

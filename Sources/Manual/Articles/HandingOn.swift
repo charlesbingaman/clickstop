@@ -34,5 +34,55 @@ extension Handbook {
 
             ! copyToFolder showInFinder
             """),
+        Article("automation", "Shortcuts and AppleScript", "gearshape.2", "Let other apps work the camera, and let each new photo set off what you would do by hand.",
+                words: "apple shortcuts automate automation script applescript javascript osascript siri spotlight action workflow run event trigger terminal", """
+            ## Actions for Apple Shortcuts
+            The Shortcuts app lists them under Clickstop. Some are ready to use there and in Spotlight.
+
+            @ camera | Shooting | Take a photo, focus, start and stop a series or a movie. **Take Photo** waits until the photo is on the Mac and passes it on to the next action.
+            @ dial.medium | Camera settings | Read and change any setting, make the photo brighter or darker by stops, or use a [saved setup](setups).
+            @ folder | Shoots and photos | Start a shoot or a set, find photos by flag, stars and set, mark them, and send them to Lightroom Classic.
+            @ command | Everything else | **Run Command** does what any key does, such as false color or the second display.
+
+            Type values as you would say them: 5.6, 1/250, 400 or Daylight. If the camera does not have the value, the shortcut stops and says so.
+
+            > Current versions of macOS run these actions only if Clickstop is signed with an Apple developer account. A copy that you built yourself lists them, and then says that it
+            could not communicate with the app. **Settings > Automation** tells you which one you have. In such a copy, use the action **Run AppleScript** with the scripts below.
+
+            ## Run a shortcut by itself
+            Choose one in **Settings > Automation** for each of these moments:
+
+            - A photo is saved. The shortcut gets its JPEG, or the RAW if there is no JPEG.
+            - A photo is picked.
+            - A series is finished. The shortcut gets all of its photos.
+            - A set or a shoot starts. The shortcut gets the folder.
+            - A camera connects. The shortcut gets its name.
+
+            They run one after the other beside Clickstop, so shooting never waits for them. What a shortcut does in Clickstop does not start another one.
+
+            > Shortcuts get the photo itself, not a copy. Let them write to another place if the original should stay as it is.
+
+            ## AppleScript
+            **Settings > Automation > Open Dictionary** shows every word in Script Editor. The first time, macOS asks whether the other app may control Clickstop. This takes one
+            photo at each of three shutter speeds and picks the last one:
+
+            $ tell application "Clickstop"
+            $     start shoot "Bottles" in set "Green"
+            $     set aperture to "8"
+            $     repeat with speed in {"1/60", "1/125", "1/250"}
+            $         set shutter speed to speed
+            $         set lastPhoto to take photo without focusing
+            $     end repeat
+            $     set flag of lastPhoto to picked
+            $     set stars of lastPhoto to 3
+            $ end tell
+
+            This sends the photos with five stars to Lightroom Classic and goes on with the next set:
+
+            $ tell application "Clickstop"
+            $     send to Lightroom (photos whose stars is 5)
+            $     next set
+            $ end tell
+            """),
     ]
 }

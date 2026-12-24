@@ -39,6 +39,8 @@ public actor SimulatedCamera: PTPTransport {
     private var usesBothCards = false
     /// Shutter speed, aperture and ISO by the meter, in the camera's codes.
     private var metered: [UInt32] = []
+    /// While it rests, the display report keeps the old values.
+    private var isMeterAwake = true
     private var bulbBegan: ContinuousClock.Instant?
     /// How long the last bulb photo was open.
     public private(set) var lastBulb: Duration?
@@ -49,6 +51,8 @@ public actor SimulatedCamera: PTPTransport {
     /// Whether it says so only after it was asked.
     private var levelWaits = false
     private static let sensor = CGSize(width: 8192, height: 5464)
+    /// An EOS R5 has none, and holds the shutter open while the button is held on B.
+    private let hasBulbCommand: Bool
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
@@ -80,8 +84,9 @@ public actor SimulatedCamera: PTPTransport {
     private var card: [StoredFile] = []
     private var readDelay = Duration.zero
 
-    public init(photo: Data, frame: Data, offersShutterCount: Bool = true) {
+    public init(photo: Data, frame: Data, offersShutterCount: Bool = true, hasBulbCommand: Bool = true) {
         self.offersShutterCount = offersShutterCount
+        self.hasBulbCommand = hasBulbCommand
         self.photo = photo
         self.frame = frame
     }
@@ -132,6 +137,12 @@ public actor SimulatedCamera: PTPTransport {
 
     /// As if someone held the camera another way.
     public func hold(roll: Double, pitch: Double = 0) { level = (roll, pitch) }
+
+    /// As some seconds after the last half press.
+    public func restMeter() {
+        isMeterAwake = false
+        if !metered.isEmpty { reportMeter() }
+    }
 
     public func setLevelWaits(_ waits: Bool) { levelWaits = waits }
 
@@ -222,6 +233,13 @@ public actor SimulatedCamera: PTPTransport {
             announceShutterCount()
         case CanonOperation.releaseOn where values[.captureDestination] == 4 && held.count >= Self.memoryRoom:
             return PTPReply(code: PTPResponse.deviceBusy)
+        case CanonOperation.releaseOn where parameters[0] == 1:
+            guard !isMeterAwake else { break }
+            isMeterAwake = true
+            metered = []
+            meter()
+        case CanonOperation.releaseOn where parameters[0] == 2 && values[.exposureMode] == 4:
+            bulbBegan = bulbBegan ?? .now
         case CanonOperation.releaseOn where parameters[0] == 2:
             shoot()
             // In a continuous drive mode it goes on until the button comes up.
@@ -231,6 +249,11 @@ public actor SimulatedCamera: PTPTransport {
                 while (try? await Task.sleep(for: .milliseconds(100))) != nil { shoot() }
             }
         case CanonOperation.releaseOff:
+            if parameters[0] == 2, let bulbBegan {
+                lastBulb = .now - bulbBegan
+                self.bulbBegan = nil
+                shoot()
+            }
             burst?.cancel()
         case CanonOperation.getLiveView:
             guard values[.liveViewOutput] == 2 else { return PTPReply(code: PTPResponse.canonNotReady) }
@@ -273,7 +296,7 @@ public actor SimulatedCamera: PTPTransport {
             let end = min(start + Int(parameters[2]), photo.count)
             return PTPReply(code: PTPResponse.ok, data: photo.subdata(in: start..<end))
         case PTPOperation.getDeviceInfo:
-            return PTPReply(code: PTPResponse.ok, data: Self.deviceInfo)
+            return PTPReply(code: PTPResponse.ok, data: Self.deviceInfo(hasBulbCommand))
         case CanonOperation.focusPoint:
             focusPoint = CGPoint(x: Double(parameters[1]) / Self.sensor.width, y: Double(parameters[2]) / Self.sensor.height)
             focusState = 0
@@ -295,7 +318,7 @@ public actor SimulatedCamera: PTPTransport {
         case CanonOperation.movieModeOn: isInMovieMode = true
         case CanonOperation.movieModeOff: isInMovieMode = false
         case CanonOperation.startBulb:
-            guard values[.exposureMode] == 4, bulbBegan == nil else { return PTPReply(code: 0x2002) }
+            guard hasBulbCommand, values[.exposureMode] == 4, bulbBegan == nil else { return PTPReply(code: 0x2002) }
             bulbBegan = .now
         case CanonOperation.endBulb:
             guard let bulbBegan else { return PTPReply(code: 0x2002) }
@@ -418,7 +441,7 @@ public actor SimulatedCamera: PTPTransport {
     /// Chooses what the mode leaves to the camera. The scene is four stops brighter at the right edge than at
     /// the left, and 1/125, f/5.6 and ISO 100 suit its middle.
     private func meter() {
-        guard reportsDisplay else { return }
+        guard reportsDisplay, isMeterAwake else { return }
         let mode = values[.exposureMode], light = Int((focusPoint.x - 0.5) * 4 * 8)
         var shutter = Int(values[.shutterSpeed] ?? 0x70), aperture = Int(values[.aperture] ?? 0x30), iso = Int(values[.iso] ?? 0x48)
         let wanted = 0x70 + 0x30 - 0x48 + light - Int(Int8(truncatingIfNeeded: values[.exposureCompensation] ?? 0))
@@ -439,13 +462,18 @@ public actor SimulatedCamera: PTPTransport {
         let now = [UInt32(min(max(shutter, 0x10), 0xA0)), UInt32(min(max(aperture, 0x20), 0x50)), UInt32(min(max(iso, 0x48), 0x90))]
         guard now != metered else { return }
         metered = now
+        reportMeter()
+    }
+
+    private func reportMeter() {
+        let now = metered, light: UInt8 = isMeterAwake ? 1 : 0
         var body = Data()
         body.append(le: UInt32(8 + 7 + 9 + 7))
         body.append(le: UInt16(0x000E))
         body.append(le: UInt16(0))
-        body.append(Data([1, 1, 0xA0, 0x10, 0, UInt8(now[0]), 0]))
-        body.append(Data([1, 1, 0, 0x50, 0, 0x20, 0, UInt8(now[1]), 0]))
-        body.append(Data([1, 1, 0, UInt8(now[2]), UInt8(now[2]), 0x28, 0]))
+        body.append(Data([light, 1, 0xA0, 0x10, 0, UInt8(now[0]), 0]))
+        body.append(Data([light, 1, 0, 0x50, 0, 0x20, 0, UInt8(now[1]), 0]))
+        body.append(Data([light, 1, 0, UInt8(now[2]), UInt8(now[2]), 0x28, 0]))
         record(0xC1A5, body)
     }
 
@@ -488,7 +516,8 @@ public actor SimulatedCamera: PTPTransport {
         }
     }
 
-    private static let deviceInfo: Data = {
+    private static func deviceInfo(_ hasBulbCommand: Bool) -> Data {
+        let operations = Self.operations.filter { hasBulbCommand || ![CanonOperation.startBulb, CanonOperation.endBulb].contains($0) }
         func text(_ text: String) -> Data {
             var data = Data([UInt8(text.utf16.count + 1)])
             for unit in Array(text.utf16) + [0] { data.append(le: unit) }
@@ -501,7 +530,7 @@ public actor SimulatedCamera: PTPTransport {
         operations.forEach { data.append(le: $0) }
         for _ in 0..<4 { data.append(le: UInt32(0)) }
         return data + text("Canon.Inc") + text("Canon EOS R5")
-    }()
+    }
 
     private func shoot() {
         exposures.append((values, lens, .now))

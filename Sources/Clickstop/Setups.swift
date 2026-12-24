@@ -75,7 +75,9 @@ struct Setup: Codable, Equatable, Identifiable {
 }
 
 extension ScreenSettings {
-    func use(_ setup: Setup, on model: ShootingModel) {
+    /// - Returns: the camera taking its settings, if it is told any.
+    @discardableResult
+    func use(_ setup: Setup, on model: ShootingModel) -> Task<Void, Never>? {
         change("Use Setup") { now in
             let saved = setup.screen
             if setup.parts.contains(.overlays) {
@@ -114,8 +116,8 @@ extension ScreenSettings {
                 $0.preset = files.preset
             }
         }
-        guard setup.parts.contains(.camera), !setup.camera.isEmpty, model.isConnected else { return }
-        Task {
+        guard setup.parts.contains(.camera), !setup.camera.isEmpty, model.isConnected else { return nil }
+        return Task {
             let missed = await model.recall(setup.camera)
             guard !missed.isEmpty else { return }
             let names = missed.map { "\($0.title.lowercased()) \(setup.camera[$0]?.name ?? "")" }.formatted()

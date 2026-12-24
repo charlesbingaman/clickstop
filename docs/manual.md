@@ -2,14 +2,14 @@
 
 The same pages are in the app, under Help > Clickstop Help. There they show the keys that you have chosen; here they show the ones the app comes with.
 
-- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [The shooting screen](#screen), [Learn at your own pace](#learn)
+- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [Learn at your own pace](#learn)
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
 - **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Control from iPhone or iPad](#phone), [Night Mode](#night)
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
-- **Handing Photos On**: [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies)
+- **Handing Photos On**: [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
 - **Making It Yours**: [Change the shortcuts](#shortcuts), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
 - **If Something Is Wrong**: [The camera does not connect](#trouble-camera), [It does not take the photo](#trouble-shutter), [Photos arrive slowly or not at all](#trouble-copying), [Lightroom gets no photos](#trouble-lightroom), [Report a problem](#report)
 
@@ -53,6 +53,40 @@ The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have
 #### A fast cable
 
 Click the camera’s name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
+
+Is a cable in the way? [Connect over Wi-Fi](#wireless) instead.
+
+<a id="wireless"></a>
+### Connect over Wi-Fi
+
+Shoot without a cable, when it would be in the way.
+
+Open **Camera > Connect over Wi-Fi** and follow its steps on the camera. The names below are those of an EOS R5.
+
+1. Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi.
+2. In the camera’s menu, open the wireless features. Under Wi-Fi settings, choose **Enable**.
+3. Open **Wi-Fi/Bluetooth connection**, then **Remote control (EOS Utility)**, then **Add a device to connect to**.
+4. Choose **Switch network** and pick the Wi-Fi that this Mac uses. Without a studio Wi-Fi, join the network whose name and password the camera shows from the Mac’s Wi-Fi menu. The Mac may then have no internet.
+5. Choose OK until the camera waits for pairing. It appears in the window: click **Connect**, and choose OK on the camera when it asks.
+
+The camera asks only the first time. Later, choose the saved connection under **Wi-Fi/Bluetooth connection**, and Clickstop connects by itself. The first time, macOS asks whether Clickstop may find devices on your network. Choose **Allow**.
+
+#### What is different from the cable
+
+- **Speed**: Photos take longer to arrive, and the live view is less smooth. **Settings > Files** can copy only the JPEG while the RAW stays on the card. A 5 GHz network and a short distance help most.
+- **Out of reach**: Go on shooting. Photos stay on the card, and Clickstop connects again by itself and copies them when the camera is back.
+- **Back to the cable**: Plug it in. If the camera is still on Wi-Fi, end that connection on the camera, and Clickstop goes on over the cable.
+
+#### The camera does not appear
+
+- **The wrong kind of connection**: **Connect to smartphone** is for Canon’s phone app. Clickstop needs **Remote control (EOS Utility)**.
+- **Permission**: In **System Settings > Privacy & Security > Local Network**, turn Clickstop on. If it is on already, turn it off and on.
+- **The network**: Guest networks often keep devices from finding each other. Type the camera’s IP address into the window, or use the camera’s own network.
+- **Canon’s EOS Utility**: Quit it. Only one app at a time can control the camera.
+
+| Action | Keys |
+|---|---|
+| Connect a camera over Wi-Fi | none at first |
 
 <a id="screen"></a>
 ### The shooting screen
@@ -376,8 +410,16 @@ Who decides about the exposure: you, the camera, or both.
 The modes stand in the middle of the toolbar. `1` to `9` choose them in that order. On a camera with a real mode dial, such as the EOS 5DS R, the dial on the camera decides, and Clickstop shows which one is on.
 
 - **M**: You set all three. The best choice for flash and for sets that have to match.
-- **Av and Tv**: You set the aperture or the shutter speed, and the camera the rest. Its choice shows on the dial, follows the light, and says Auto.
+- **Av and Tv**: You set the aperture or the shutter speed, and the camera the rest. Its dial has a blue **Auto** and turns by itself. You can’t turn it, but compensation, ISO and light move it.
 - **Fv**: Each value by itself is yours or the camera’s. The most flexible mode, and all of it is in reach here.
+
+#### What the camera chooses
+
+A dial on Auto shows what the camera would take now. After a change, Clickstop wakes the camera’s meter with a short half press, without focusing or taking a photo. If only the light has changed, point at the dial to measure again.
+
+- **At the end**: **Widest**, **slowest** or another such word says that the camera can go no further with this value.
+- **May be too dark or too bright**: Everything on Auto is at its end. Change a value you have set yourself, or the light.
+- **Last 800**: Some cameras do not say which ISO they will choose. The dial then shows the ISO of the last photo.
 
 #### Fv in practice
 
@@ -519,7 +561,7 @@ One press, many photos, and the camera as it was before when they are done.
 
 - **Bracket**: 3 to 19 photos with different shutter speeds, apertures or ISO values. **Automatic** takes the shutter speed on M and the compensation where the camera sets the exposure.
 - **Focus stack**: Photos from near to far, for a product that has to be sharp all the way.
-- **Bulb**: Exposures as long as you like. The camera has to be on B.
+- **Bulb**: Exposures as long as you like. Clickstop sets the camera to B and back. A camera with B on a mode dial needs the dial there first.
 - **Repeat**: Any of these again, every few seconds or minutes, a number of times or until you stop it.
 - **Schedule**: Starts and ends by the clock, also on chosen days of the week. Leave the Mac open and on power.
 
@@ -897,7 +939,7 @@ The page is open only while sharing is on, and only for someone with the link, w
 
 Stand beside the subject and shoot from your phone.
 
-**Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone’s camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera stays on its cable.
+**Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone’s camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera stays connected to the Mac, by cable or over [Wi-Fi](#wireless).
 
 - **Live view**: Tap the picture to focus there. The frame turns green when it is sharp.
 - **Dials**: Choose shutter, aperture, ISO or compensation, then drag the dial. **Auto** gives a value back to the camera.
@@ -1299,7 +1341,7 @@ What Clickstop does so that no photo is lost, and what is left to you.
 - **On the card**: Clickstop never deletes a photo from the card. Until you format it, it is your first backup.
 - **On the Mac**: A photo counts as copied only when all of it is there. A file that exists is never replaced.
 - **On a second drive**: Choose a folder on another drive in **Settings > Files**, and each photo follows a moment later. If the drive is away, photos wait for it.
-- **Cable out**: Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
+- **Cable out, or out of reach**: Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime.
 - **Quitting**: If photos are still only in the camera, Clickstop copies them first, or asks.
 
 The camera button in the toolbar says whether your photos are in two places, and warns when a drive or the card fills up.
@@ -1359,6 +1401,64 @@ Drag photos out of the library or the filmstrip into another app, or choose **Ph
 |---|---|
 | Copy photos to a folder | ⇧⌘E |
 | Show in the Finder | ⇧⌘R |
+
+<a id="automation"></a>
+### Shortcuts and AppleScript
+
+Let other apps work the camera, and let each new photo set off what you would do by hand.
+
+#### Actions for Apple Shortcuts
+
+The Shortcuts app lists them under Clickstop. Some are ready to use there and in Spotlight.
+
+- **Shooting**: Take a photo, focus, start and stop a series or a movie. **Take Photo** waits until the photo is on the Mac and passes it on to the next action.
+- **Camera settings**: Read and change any setting, make the photo brighter or darker by stops, or use a [saved setup](#setups).
+- **Shoots and photos**: Start a shoot or a set, find photos by flag, stars and set, mark them, and send them to Lightroom Classic.
+- **Everything else**: **Run Command** does what any key does, such as false color or the second display.
+
+Type values as you would say them: 5.6, 1/250, 400 or Daylight. If the camera does not have the value, the shortcut stops and says so.
+
+> Current versions of macOS run these actions only if Clickstop is signed with an Apple developer account. A copy that you built yourself lists them, and then says that it could not communicate with the app. **Settings > Automation** tells you which one you have. In such a copy, use the action **Run AppleScript** with the scripts below.
+
+#### Run a shortcut by itself
+
+Choose one in **Settings > Automation** for each of these moments:
+
+- A photo is saved. The shortcut gets its JPEG, or the RAW if there is no JPEG.
+- A photo is picked.
+- A series is finished. The shortcut gets all of its photos.
+- A set or a shoot starts. The shortcut gets the folder.
+- A camera connects. The shortcut gets its name.
+
+They run one after the other beside Clickstop, so shooting never waits for them. What a shortcut does in Clickstop does not start another one.
+
+> Shortcuts get the photo itself, not a copy. Let them write to another place if the original should stay as it is.
+
+#### AppleScript
+
+**Settings > Automation > Open Dictionary** shows every word in Script Editor. The first time, macOS asks whether the other app may control Clickstop. This takes one photo at each of three shutter speeds and picks the last one:
+
+```applescript
+tell application "Clickstop"
+    start shoot "Bottles" in set "Green"
+    set aperture to "8"
+    repeat with speed in {"1/60", "1/125", "1/250"}
+        set shutter speed to speed
+        set lastPhoto to take photo without focusing
+    end repeat
+    set flag of lastPhoto to picked
+    set stars of lastPhoto to 3
+end tell
+```
+
+This sends the photos with five stars to Lightroom Classic and goes on with the next set:
+
+```applescript
+tell application "Clickstop"
+    send to Lightroom (photos whose stars is 5)
+    next set
+end tell
+```
 
 ## Making It Yours
 
@@ -1454,6 +1554,7 @@ The Mac sees the camera, but Clickstop cannot get through.
 - **The plug**: Most cameras have a small clamp for the cable. Use it, or tape the cable to the tripod.
 - **The hub**: Plug the cable into the Mac itself.
 - **The battery**: An almost empty battery ends the connection first. The toolbar shows it early.
+- **The Wi-Fi**: Over [Wi-Fi](#wireless), bring the camera and the Mac closer together, and use a 5 GHz network.
 
 Photos taken in the meantime are not lost. They are fetched when the camera is back.
 
@@ -1480,6 +1581,7 @@ If one of the camera’s settings is dimmed, the shooting mode does not allow it
 Speed is a question of the cable, and room a question of the drive.
 
 - **Look at the cable**: Click the camera button in the toolbar. If it says USB 2, a USB 3 cable and port are several times as fast.
+- **Over Wi-Fi**: It is always slower than a good cable. The same panel shows how fast the last photos came.
 - **Copy less**: **Settings > Files** can copy only the JPEG while you shoot. The RAWs stay on the card, and [Import](#import) brings them in later.
 - **Make room**: Clickstop warns before a drive is full. Photos stay on the card until there is room.
 - **Find the second drive**: If the drive for second copies is away, photos wait for it, and shooting goes on.
