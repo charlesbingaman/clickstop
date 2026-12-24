@@ -418,6 +418,43 @@ import Testing
         #expect(given.sorted() == [1, 4, 5])
     }
 
+    private static func rated(_ number: Int, _ stars: Int, hour: Double = 10) -> SimulatedCamera.StoredFile {
+        let notes = Data("http://ns.adobe.com/xap/1.0/\0<rdf:Description xmp:Rating=\"\(stars)\"/>".utf8)
+        let data = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(notes.count + 2)]) + notes + Data([0xFF, 0xDA]) + Data(count: 900)
+        return .init(name: String(format: "IMG_%04d.JPG", number), taken: midnight + hour * 3600 + Double(number), data: data)
+    }
+
+    /// Otherwise "Keep Only These" would leave out photos with stars that nobody has seen yet.
+    @Test func starsAreLookedForAgainAfterAnImport() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera((1...90).map { Self.rated($0, 3) } + [Self.rated(91, 5, hour: 15)]))
+        let shoots = importer.shoots
+        importer.toggle(shoots[0].day == shoots[1].day && shoots[0].shots.count == 90 ? shoots[0] : shoots[1])
+        #expect(importer.chosenCount == 1)
+        importer.findStars()
+        importer.start()
+        #expect(importer.starsToFind == 0)
+        try await until { importer.phase == .ready && importer.summary != nil && importer.rated.count == 90 }
+        #expect(importer.starsToFind == 0 && !importer.canFindStars)
+    }
+
+    @Test func starsThatWereTakenAwayStayAway() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera([Self.rated(1, 3), Self.rated(2, 0)]))
+        var given: [Int] = []
+        importer.onMarked = { marks, _, _ in given.append(marks.stars) }
+        #expect(!importer.hasNoStars)
+        importer.findStars()
+        try await until { importer.starsToFind == 0 }
+        #expect(importer.rated.count == 1 && !importer.hasNoStars)
+        importer.cull.marks.set([importer.cull.address(of: importer.rated[0]): PhotoMarks()], name: "Rate")
+        #expect(importer.rated.isEmpty && importer.hasNoStars && !importer.canFindStars)
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        // The copy is told, because the file still says 3.
+        #expect(given == [0])
+    }
+
     @Test func starsComeAlongWithoutBeingLookedFor() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let notes = Data("http://ns.adobe.com/xap/1.0/\0<rdf:Description xmp:Rating=\"3\"/>".utf8)

@@ -174,6 +174,10 @@ final class ImportModel: ObservableObject {
     private var findingStars: Task<Void, Never>?
     /// How many photos are still to be looked at for stars that were given on the camera.
     @Published private(set) var starsToFind = 0
+    /// How many there were when the search began.
+    private(set) var starsInAll = 0
+    /// An import came first. The photos that stay on the card are looked at after it.
+    private var hasStarsLeft = false
     private var copying: Task<Void, Never>?
 
     private static let pauseKey = "importPause"
@@ -357,15 +361,23 @@ final class ImportModel: ObservableObject {
     /// Photos with stars that are not on the Mac yet.
     var rated: [CardShot] { shots.filter { !wasCopied($0) && cull.marks(of: $0).stars > 0 } }
     var canFindStars: Bool { starsToFind == 0 && phase == .ready && shots.contains { !$0.isMovie && !cull.knowsStars(of: $0) } }
+    /// Every photo that is only on the card was looked at, and none has stars.
+    var hasNoStars: Bool {
+        let photos = shots.filter { !$0.isMovie && !wasCopied($0) }
+        return starsToFind == 0 && !photos.isEmpty && photos.allSatisfy { cull.knowsStars(of: $0) && cull.marks(of: $0).stars == 0 }
+    }
 
     func findStars() {
         findingStars?.cancel()
         let waiting = shots.filter { !$0.isMovie && !cull.knowsStars(of: $0) }
+        starsInAll = waiting.count
         starsToFind = waiting.count
         guard let source, !waiting.isEmpty else { return }
+        // Over a cable one photo can take as long as a hundred from a card, and the bar must move.
+        let step = source.photos.isFast ? 60 : 4
         findingStars = Task {
-            for start in stride(from: 0, to: waiting.count, by: 60) {
-                let some = Array(waiting[start..<min(start + 60, waiting.count)])
+            for start in stride(from: 0, to: waiting.count, by: step) {
+                let some = Array(waiting[start..<min(start + step, waiting.count)])
                 let found = await Self.stars(of: some, from: source.photos)
                 guard !Task.isCancelled else { return }
                 for shot in some { if let stars = found[shot.id] { cull.adopt(stars, of: shot) } }
@@ -376,6 +388,7 @@ final class ImportModel: ObservableObject {
 
     private func stopFindingStars() {
         findingStars?.cancel()
+        hasStarsLeft = starsToFind > 0
         starsToFind = 0
     }
 
@@ -853,7 +866,7 @@ final class ImportModel: ObservableObject {
                     touched[job.shoot.folder] = job.shoot
                     if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
                     if let stars = outcome.stars, let shot = partners[job.file.id] { cull.adopt(stars, of: shot) }
-                    note(url, of: job, shot: partners[job.file.id], in: &result)
+                    note(url, of: job, shot: partners[job.file.id], stars: outcome.stars ?? 0, in: &result)
                 } else if let error = outcome.error {
                     result.left += 1
                     // Given up on purpose, or together with the camera.
@@ -897,18 +910,21 @@ final class ImportModel: ObservableObject {
             choose(sources.last?.id)
         } else if ejects, source.kind == .card, result.left == 0, result.problems.isEmpty {
             eject()
+        } else if hasStarsLeft {
+            findStars()
         }
     }
 
     /// What happens to a copy that is safe: it is remembered, and passed on.
-    private func note(_ url: URL, of job: Job, shot: CardShot?, in result: inout Summary) {
+    /// - Parameter stars: what the file itself says.
+    private func note(_ url: URL, of job: Job, shot: CardShot?, stars: Int, in result: inout Summary) {
         do {
             try log.add(name: job.file.name, size: job.file.size, taken: job.file.taken, copy: url)
         } catch {
             result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
         }
         if !job.file.isMovie { onSaved(url, job.shoot) }
-        defer { if let shot, !job.file.isMovie { mark(url, as: shot, isInLightroom: job.shoot.sendsToLightroom) } }
+        defer { if let shot, !job.file.isMovie { mark(url, as: shot, hasStars: stars > 0, isInLightroom: job.shoot.sendsToLightroom) } }
         // Lightroom does not read the other kinds of movies.
         guard job.shoot.sendsToLightroom, !job.file.isMovie || ["MP4", "MOV"].contains(url.pathExtension.uppercased()) else { return }
         do { try lightroom.send(url, to: job.shoot) } catch {
@@ -916,10 +932,11 @@ final class ImportModel: ObservableObject {
         }
     }
 
-    private func mark(_ copy: URL, as shot: CardShot, isInLightroom: Bool) {
+    private func mark(_ copy: URL, as shot: CardShot, hasStars: Bool, isInLightroom: Bool) {
         let photo = cull.address(of: shot), marks = cull.marks[photo], before = copies[photo]?.marks
         copies[photo, default: (marks, [])].files.append((copy, isInLightroom))
-        if !marks.isEmpty { pass(marks, before: before, to: copy, isInLightroom: isInLightroom) }
+        // Lightroom reads the stars in the file. Those that were taken away here must not come back there.
+        if !marks.isEmpty || hasStars { pass(marks, before: before, to: copy, isInLightroom: isInLightroom) }
     }
 
     private func pass(_ marks: PhotoMarks, before: PhotoMarks?, to copy: URL, isInLightroom: Bool) {
