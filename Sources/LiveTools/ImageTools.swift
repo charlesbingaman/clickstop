@@ -2,10 +2,11 @@ import Foundation
 
 /// The assistants that redraw the live view itself.
 public struct ImageTools: Codable, Equatable, Sendable {
-    public var falseColor = false
+    /// False color and black and white both replace the picture's colors, so one turns the other off.
+    public var falseColor = false { didSet { if falseColor { mono = false } } }
     public var highlights = false
     public var peaking = false
-    public var mono = false
+    public var mono = false { didSet { if mono { falseColor = false } } }
     /// Marks what is almost black, as `highlights` does for almost white.
     public var shadows = false
 
@@ -47,7 +48,7 @@ public struct ImageTools: Codable, Equatable, Sendable {
         falseColor = read(.falseColor, falseColor)
         highlights = read(.highlights, highlights)
         peaking = read(.peaking, peaking)
-        mono = read(.mono, mono)
+        mono = !falseColor && read(.mono, mono)
         shadows = read(.shadows, shadows)
         highlightLimit = read(.highlightLimit, highlightLimit)
         shadowLimit = read(.shadowLimit, shadowLimit)
