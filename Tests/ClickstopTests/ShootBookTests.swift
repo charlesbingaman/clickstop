@@ -122,6 +122,29 @@ import Testing
         #expect(try Data(contentsOf: folder.appendingPathComponent("marks.json")) == marks)
     }
 
+    /// Lightroom has one plug-in of the app at any time, also when something goes wrong in between.
+    @Test func newPluginTakesThePlaceOfTheOlder() throws {
+        let files = FileManager.default, root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? files.removeItem(at: root) }
+        let modules = root.appendingPathComponent("Modules", isDirectory: true), source = root.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
+        for plugin in [source, modules.appendingPathComponent("Other.lrplugin")] {
+            try files.createDirectory(at: plugin, withIntermediateDirectories: true)
+            try Data(plugin.path.utf8).write(to: plugin.appendingPathComponent("Info.lua"))
+        }
+        // Lightroom was never set up.
+        LightroomLink.replaceOlderPlugins(in: modules, with: source)
+        #expect(try files.contentsOfDirectory(atPath: modules.path) == ["Other.lrplugin"])
+
+        try files.copyItem(at: source, to: modules.appendingPathComponent("Detent.lrplugin"))
+        // The new one cannot be added, so the older one stays.
+        LightroomLink.replaceOlderPlugins(in: modules, with: root.appendingPathComponent("Missing.lrplugin"))
+        #expect(try files.contentsOfDirectory(atPath: modules.path).sorted() == ["Detent.lrplugin", "Other.lrplugin"])
+
+        LightroomLink.replaceOlderPlugins(in: modules, with: source)
+        #expect(try files.contentsOfDirectory(atPath: modules.path).sorted() == ["Clickstop.lrplugin", "Other.lrplugin"])
+        #expect(files.contentsEqual(atPath: source.path, andPath: modules.appendingPathComponent("Clickstop.lrplugin").path))
+    }
+
     @Test func rowsHaveOneCapitalLetter() {
         #expect([CameraSetting.whiteBalance, .iso, .pictureStyle, .noiseReduction].map(\.rowTitle) == ["White balance", "ISO", "Picture style", "High ISO noise reduction"])
     }
