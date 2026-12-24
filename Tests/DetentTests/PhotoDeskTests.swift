@@ -96,6 +96,16 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(desk.current == nil && desk.picture == nil)
     }
 
+    @Test func aPhotoGetsStarsAndAColor() {
+        let desk = desk()
+        desk.movesOn = CullChoices().movesOn
+        desk.show(at: 0)
+        step { desk.run(.stars(5)) }
+        step { desk.run(.color(.green)) }
+        step { desk.run(.flag(.pick)) }
+        #expect(marks[desk.items[0].id] == PhotoMarks(flag: .pick, stars: 5, color: .green) && name(desk) == "P0")
+    }
+
     @Test func marksGoOnAndComeBack() throws {
         let desk = desk()
         desk.movesOn = true
@@ -361,15 +371,30 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         let library = try await library()
         #expect(library.shelves.map(\.title) == ["Apples", "Pears"])
         #expect(library.counts.all == 8 && library.counts.unrated == 8)
-        #expect(names(library).prefix(3) == ["Apples_0001", "Apples_0002", "Apples_0003"])
+        #expect(library.order == .newest && names(library).prefix(4) == ["Apples_0003", "Apples_0002", "Apples_0001", "Pears_0005"])
+        #expect(library.days.map(\.id) == ["2026-12-24", "2026-12-23"] && library.days.map(\.count) == [3, 5])
         let pear = library.shelves[1].items[0].id
         #expect(library.title == "All Photos" && library.shootTitle(of: pear) == "Pears")
         library.source = .shoot(library.shoots[1].folder)
         #expect(library.title == "Pears" && library.shootTitle(of: pear) == nil)
         try await until { names(library).count == 5 }
-        #expect(library.sets == ["Bowl"])
-        library.order = .newest
-        try await until { names(library).first == "Pears_0005" }
+        #expect(library.sets == ["Bowl"] && names(library).first == "Pears_0005")
+        #expect(library.days.map(\.id) == [""], "One shoot is shown by its sets, without a day above them")
+        library.order = .oldest
+        try await until { names(library).first == "Pears_0001" }
+        library.source = .all
+        try await until { names(library).count == 8 }
+        #expect(library.days.map(\.id) == ["2026-12-23", "2026-12-24"] && names(library).last == "Apples_0003")
+    }
+
+    @Test func standsByDayAndThenByShoot() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try await library()
+        try write("2026.12.24 Plums/Plums_0001.jpg", taken: "2026:12:24 15:00:00")
+        library.refresh()
+        try await until { library.shelves.count == 3 }
+        #expect(library.days.map { $0.shelves.map(\.title) } == [["Plums", "Apples"], ["Pears"]], "The shoot with the newest photo first")
+        #expect(library.shelves.map(\.start) == [0, 1, 4])
     }
 
     @Test func searchesAndFilters() async throws {
@@ -434,7 +459,7 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         try await until { library.desk.items.count == 2 }
         #expect(library.desk.current?.name == "Plums_0001", "The photo on screen stays")
         library.stopCulling()
-        try await until { names(library) == ["Plums_0001", "Plums_0002"] }
+        try await until { names(library) == ["Plums_0002", "Plums_0001"] }
     }
 
     @Test func leavesPhotosAlone() async throws {

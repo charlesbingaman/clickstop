@@ -59,6 +59,19 @@ struct OverlayTests {
         #expect(copy.id != set.id && copy.overlays[0].id != set.overlays[0].id && copy.overlays[0].ratio == set.overlays[0].ratio)
     }
 
+    @Test func falseColorAndMonoTakeTurns() throws {
+        var tools = ImageTools()
+        tools.mono.toggle()
+        tools.falseColor.toggle()
+        #expect(tools.falseColor && !tools.mono)
+        tools[keyPath: \.mono].toggle()
+        #expect(tools.mono && !tools.falseColor)
+        tools.mono.toggle()
+        #expect(!tools.mono && !tools.falseColor, "Off stays off")
+        let both = try JSONDecoder().decode(ImageTools.self, from: Data(#"{"falseColor":true,"mono":true}"#.utf8))
+        #expect(both.falseColor && !both.mono)
+    }
+
     @Test func limitsAndColorsFollowTheChoices() {
         func run(_ grays: [UInt8], _ change: (inout ImageTools) -> Void) -> [UInt8] {
             var tools = ImageTools()

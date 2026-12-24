@@ -60,8 +60,9 @@ struct CullView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        MarkItem()
         ToolbarItem(placement: .navigation) {
-            Button("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
+            LeadingButton("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             CloseUpsButton(settings: settings)
@@ -117,7 +118,12 @@ struct CullOptions: View {
     private func words(_ title: String) -> String { isMenu ? title : title.prefix(1) + title.dropFirst().lowercased() }
 
     var body: some View {
-        Toggle(words("Go to the Next Photo After Marking"), isOn: $settings.choices.cull.movesOn)
+        Toggle(isOn: $settings.choices.cull.movesOn) {
+            Text(words("Auto-Advance on Rating"))
+            // Menus would show it as a second line.
+            if !isMenu { Text("Shows the next photo after a flag, stars or a color") }
+        }
+        .help("Shows the next photo after a flag, stars or a color")
         Picker(words("Group Photos Taken Within"), selection: $settings.choices.cull.pause) {
             ForEach(PhotoGroups.pauses, id: \.self) { Text(CullChoices.title(ofPause: $0)).tag($0) }
         }
