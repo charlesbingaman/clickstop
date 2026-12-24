@@ -152,9 +152,16 @@ public struct RemotePageServer: PageServer {
         case ("GET", nil, _): return .html(RemotePageHTML.text)
         case ("GET", "state", 1): return .json(await source.state())
         case ("GET", "live", 1):
-            guard let frame = await source.frame() else { return .missing }
-            // The phone has this one already.
-            if let seen = request.query["after"], Int(seen) == frame.number { return .done }
+            guard var frame = await source.frame() else { return .missing }
+            // The phone has this one already. It gets the next one at once, without asking again and again.
+            if let seen = request.query["after"].flatMap({ Int($0) }) {
+                for _ in 0..<50 where frame.number == seen {
+                    try? await Task.sleep(for: .milliseconds(10))
+                    guard let next = await source.frame() else { return .missing }
+                    frame = next
+                }
+                if frame.number == seen { return .done }
+            }
             var reply = PageReply.jpeg(frame.jpeg, isKept: false)
             reply.number = frame.number
             return reply
