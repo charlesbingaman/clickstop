@@ -292,11 +292,16 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// With a camera that someone else moves and sets.
+    func startDemo(with camera: SimulatedCamera) {
+        demo = camera
+        connect("Demo camera", .demo(camera))
+    }
+
     func startDemo() {
         guard session == nil else { return }
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
-        demo = camera
-        connect("Demo camera", .demo(camera))
+        startDemo(with: camera)
         Task.detached { [importer] in
             await camera.insertCard(DemoPicture.card())
             // About as long as a large photo takes over a fast cable, so an import can be watched and stopped.

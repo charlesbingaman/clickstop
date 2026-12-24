@@ -1,0 +1,79 @@
+import CanonPTP
+import CameraSimulator
+import Foundation
+import ImageIO
+import LiveTools
+import Testing
+@testable import Clickstop
+
+/// The live view that turns with the camera, and the window that follows it.
+@MainActor
+@Suite(.serialized) struct VerticalTests {
+    private func until(_ isDone: () -> Bool) async throws {
+        for _ in 0..<400 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(isDone())
+    }
+
+    @Test func choicesOfAnOlderVersionStay() throws {
+        let old = #"{"layout":"photosLeft","sizes":{"photos":300,"controls":200},"turn":90}"#
+        let choices = try JSONDecoder().decode(ScreenChoices.self, from: Data(old.utf8))
+        #expect(choices.turn == .right && choices.rotatesWithCamera && choices.movesPhotosAside)
+        #expect(choices.sizes.size(.photos, in: .photosLeft) == 300 && choices.sizes.size(.controls, in: .photosLeft) == 200)
+        #expect(choices.sizes.size(.controls, in: choices.layout.upright) == PanelSizes.standard(.controls, in: .controlsRight))
+        #expect(try JSONDecoder().decode(ScreenChoices.self, from: JSONEncoder().encode(choices)) == choices)
+    }
+
+    @Test func thePictureIsUprightAndTheWindowFollows() async throws {
+        let model = ShootingModel(), settings = ScreenSettings()
+        settings.choices = ScreenChoices()
+        model.rotate(by: settings.choices)
+        let camera = SimulatedCamera(photo: Data(), frame: DemoPicture.jpeg(width: 480, phase: 0))
+        model.startDemo(with: camera)
+        try await until { model.hasFrame }
+        #expect(model.turn == .none && !model.isUpright)
+        await camera.hold(roll: -90)
+        try await until { model.turn == .right }
+        // Both at once: no picture lies in a window that is arranged for an upright one.
+        let frame = try #require(model.frame)
+        #expect(model.isUpright && frame.height > frame.width)
+
+        // By hand, until the camera is held another way.
+        settings.turnLiveView(by: 90, on: model)
+        try await until { model.turn == .half }
+        #expect(!model.isUpright && !model.followsCamera && settings.choices.turn == .none)
+        await camera.hold(roll: 90)
+        try await until { model.turn == .left }
+        #expect(model.isUpright && model.followsCamera)
+
+        // Off, it stays as it is.
+        settings.toggleAutoRotation(of: model)
+        #expect(!settings.choices.rotatesWithCamera && settings.choices.turn == .left && !model.followsCamera)
+        await camera.hold(roll: 0)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.turn == .left)
+        settings.toggleAutoRotation(of: model)
+        try await until { model.turn == .none }
+        #expect(!model.isUpright && settings.choices.rotatesWithCamera)
+        await model.shutDown()
+    }
+
+    @Test func withoutACameraItIsTurnedAtOnce() {
+        let model = ShootingModel(), settings = ScreenSettings()
+        settings.choices = ScreenChoices()
+        model.rotate(by: settings.choices)
+        settings.turnLiveView(by: 90, on: model)
+        // Kept for a camera that does not say how it is held.
+        #expect(model.turn == .right && model.isUpright && settings.choices.turn == .right)
+        settings.rotate(model, to: LiveTurn.none)
+        #expect(model.turn == .none && !model.isUpright && !settings.choices.rotatesWithCamera)
+    }
+
+    @Test func demoPicturesLieAsTheCameraIsHeld() throws {
+        // The orange disc moves left and right in the scene, so a camera held vertically sees it move up and down.
+        for turn in [LiveTurn.right, .left] {
+            let jpeg = DemoPicture.jpeg(width: 300, phase: 0, turn: turn)
+            let picture = try #require(CGImageSourceCreateWithData(jpeg as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+            #expect(picture.width == 300 && picture.height == 200)
+        }
+    }
+}
