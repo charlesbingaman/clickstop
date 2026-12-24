@@ -396,11 +396,11 @@ final class PhotoDesk: ObservableObject {
         }
     }
 
-    /// Goes back to the photo that an undo changed.
-    func returnTo(_ photos: [URL], undid name: String) {
+    /// Goes back to the photo that an undo or redo changed.
+    func returnTo(_ photos: [URL], saying text: String) {
         guard current != nil, let first = photos.compactMap({ places[$0] }).min() else { return }
         if !photos.contains(where: { $0 == current?.id }) { show(at: first) }
-        say("Undone: \(name)", canUndo: false)
+        say(text, canUndo: false)
     }
 
     // MARK: Suggestions
