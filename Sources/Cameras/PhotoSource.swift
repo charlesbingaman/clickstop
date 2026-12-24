@@ -73,6 +73,53 @@ extension PhotoSource {
         }
     }
 
+    /// The stars that a photo was given on the back of the camera, or in another program that wrote
+    /// them into the file. Only a few small parts of the file are read, in as few requests as possible:
+    /// over a cable each one takes its time, however little it asks for.
+    public func stars(of file: CardFile) async throws -> Int {
+        // The notes are padded with empty space, and what matters is at the front.
+        let most = 1 << 13
+        switch (file.name as NSString).pathExtension.uppercased() {
+        case "CR3":
+            var offset = 0
+            let start = try await bytes(of: file, from: 0, upTo: min(64, file.size))
+            for _ in 0..<8 where offset < file.size {
+                guard let box = try await box(of: file, at: offset, start: start) else { return 0 }
+                if box.name == "uuid", box.id == PhotoHeader.notesID {
+                    return PhotoHeader.stars(in: try await bytes(of: file, from: offset, upTo: min(box.size, most, file.size - offset)))
+                }
+                offset += box.size
+            }
+        case "CR2":
+            let tiff = TIFF(try await bytes(of: file, from: 0, upTo: min(file.size, 1 << 12)))
+            guard let place = tiff.firstDirectory.flatMap({ tiff.offset(0x02BC, in: $0) }), place < file.size else { return 0 }
+            return PhotoHeader.stars(in: try await bytes(of: file, from: place, upTo: min(most, file.size - place)))
+        case "JPG", "JPEG":
+            var place = 0, part = Data(), offset = 2
+            /// What the file holds at the offset.
+            func here(_ count: Int) async throws -> Data {
+                let count = min(count, file.size - offset)
+                if part.isEmpty || offset + count > place + part.count {
+                    place = part.isEmpty ? 0 : offset
+                    part = try await bytes(of: file, from: place, upTo: min(most, file.size - place))
+                }
+                return Data(part.dropFirst(offset - place).prefix(count))
+            }
+            for _ in 0..<16 where offset + 4 < file.size {
+                let head = [UInt8](try await here(40))
+                // Notes and the like come first. After them there is only the picture.
+                guard head[0] == 0xFF, (0xE0...0xEF).contains(head[1]) || head[1] == 0xFE else { return 0 }
+                let length = Int(head[2]) << 8 | Int(head[3])
+                if head[1] == 0xE1, head.dropFirst(4).starts(with: Data("http://ns.adobe.com/xap/1.0/".utf8)) {
+                    return PhotoHeader.stars(in: try await here(min(length + 2, most)))
+                }
+                offset += 2 + max(length, 2)
+            }
+        default: break
+        }
+        return 0
+    }
+
     /// Whether the size that the source gives for a movie is the true one. A camera has 32 bits
     /// for it, so a movie over 4 GB would be cut off without a word. The parts of the movie each
     /// say how long they are, and together they must fill it exactly.

@@ -255,6 +255,69 @@ import Testing
         #expect(importer.chosenCount == 10 && importer.leftOut.isEmpty)
     }
 
+    @Test func saysWhatIsStillOnlyOnTheCard() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8) + Self.photos(4, from: 14.5, first: 4)))
+        let (morning, afternoon) = (importer.shoots[0], importer.shoots[1])
+        importer.toggle(afternoon)
+        #expect(importer.uncopiedCount == 7 && importer.chosenCount == 3 && importer.forgotten == afternoon.shots)
+        importer.toggle(morning.shots[0])
+        // Leaving a photo out does not make the number smaller.
+        #expect(importer.uncopiedCount == 7 && importer.chosenCount == 2)
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        // They were taken after the newest copy, so they are suggested for the next import.
+        #expect(importer.uncopiedCount == 5 && importer.remaining == afternoon.shots && importer.chosenCount == 4)
+        importer.toggle(afternoon)
+        #expect(importer.remaining == afternoon.shots && importer.forgotten == afternoon.shots)
+        importer.chooseForgotten()
+        #expect(importer.chosenCount == 4 && importer.forgotten.isEmpty)
+    }
+
+    @Test func photosLeftOutInAShootThatWasNotChosenAreNotForgotten() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera(Self.photos(3, from: 8) + Self.photos(4, from: 14.5, first: 4)))
+        let morning = importer.shoots[0]
+        // One photo alone leaves the others out, and then the whole shoot is not wanted after all.
+        importer.toggle(morning)
+        importer.toggle(morning.shots[0])
+        importer.toggle(morning)
+        importer.cull.marks.set([importer.cull.address(of: morning.shots[2]): PhotoMarks(flag: .reject)], name: "Reject")
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(importer.uncopiedCount == 3 && importer.summary?.leftOut == [] && importer.remaining == morning.shots)
+        #expect(importer.forgotten == Array(morning.shots[0...1]))
+        importer.chooseForgotten()
+        #expect(importer.chosenCount == 2 && importer.forgotten.isEmpty)
+    }
+
+    @Test func moviesThatAreTurnedOffStillCountAsNotCopied() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let movie = SimulatedCamera.StoredFile(name: "MVI_0003.MP4", taken: Self.midnight + 8 * 3600 + 300, data: Data(repeating: 3, count: 3000))
+        let (importer, _) = try await importer(camera(Self.photos(2, from: 8) + [movie]))
+        importer.toggle(importer.shoots[0].shots[2])
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        // The choice is kept for all, so it is changed back before another test has its turn.
+        importer.includesMovies = false
+        #expect(importer.shoots[0].shots.count == 2 && importer.allCount == 3 && importer.uncopiedCount == 1)
+        importer.includesMovies = true
+        #expect(importer.allCount == 3 && importer.uncopiedCount == 1)
+    }
+
+    @Test func onePhotoOfAShootThatIsNotChosenComesAlone() async throws {
+        let (importer, _) = try await importer(camera(Self.photos(5, from: 8)))
+        let shoot = importer.shoots[0]
+        importer.toggle(shoot)
+        #expect(importer.chosenCount == 0 && !importer.isIncluded(shoot.shots[2], in: shoot))
+        importer.toggle(shoot.shots[2])
+        #expect(importer.chosenCount == 1 && importer.isIncluded(shoot.shots[2], in: shoot) && importer.leftOut.count == 4)
+        importer.toggle(shoot.shots[3])
+        #expect(importer.chosenCount == 2)
+        importer.toggle(Array(shoot.shots[2...3]))
+        #expect(importer.chosenCount == 0)
+    }
+
     @Test func leavingOutKeepsTheShootsAndUndoRestoresThem() async throws {
         let (importer, _) = try await importer(camera(Self.photos(10, from: 8)))
         let undo = UndoManager()
@@ -327,6 +390,81 @@ import Testing
         importer.start()
         try await until { importer.phase == .ready }
         #expect(files().count == 19 && importer.leftOut == [shots[19]] && importer.chosenCount == 0)
+    }
+
+    @Test func starsFromTheCameraGoToTheCopies() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        func photo(_ number: Int, _ stars: Int) -> SimulatedCamera.StoredFile {
+            let notes = Data("http://ns.adobe.com/xap/1.0/\0<rdf:Description xmp:Rating=\"\(stars)\"/>".utf8)
+            let data = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(notes.count + 2)]) + notes + Data([0xFF, 0xDA]) + Data(repeating: UInt8(number), count: 900 + number)
+            return .init(name: "IMG_000\(number).JPG", taken: Self.midnight + 36_000 + Double(number), data: data)
+        }
+        let (importer, _) = try await importer(camera([photo(1, 0), photo(2, 3), photo(3, 5), photo(4, 1)]))
+        var given: [Int] = []
+        importer.onMarked = { marks, _, _ in given.append(marks.stars) }
+        let shots = importer.shoots[0].shots
+        // Over a cable nobody looks for them without being asked.
+        #expect(importer.rated.isEmpty && importer.canFindStars)
+        importer.cull.marks.set([importer.cull.address(of: shots[1]): PhotoMarks(stars: 4)], name: "Rate")
+        importer.findStars()
+        try await until { importer.starsToFind == 0 }
+        #expect(importer.rated == Array(shots[1...3]) && !importer.canFindStars)
+        // What was given here counts more than what the camera says.
+        #expect(shots.map { importer.cull.marks(of: $0).stars } == [0, 4, 5, 1])
+        importer.keepOnlyRated()
+        #expect(importer.chosenCount == 3)
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(given.sorted() == [1, 4, 5])
+    }
+
+    private static func rated(_ number: Int, _ stars: Int, hour: Double = 10) -> SimulatedCamera.StoredFile {
+        let notes = Data("http://ns.adobe.com/xap/1.0/\0<rdf:Description xmp:Rating=\"\(stars)\"/>".utf8)
+        let data = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(notes.count + 2)]) + notes + Data([0xFF, 0xDA]) + Data(count: 900)
+        return .init(name: String(format: "IMG_%04d.JPG", number), taken: midnight + hour * 3600 + Double(number), data: data)
+    }
+
+    /// Otherwise "Keep Only These" would leave out photos with stars that nobody has seen yet.
+    @Test func starsAreLookedForAgainAfterAnImport() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera((1...90).map { Self.rated($0, 3) } + [Self.rated(91, 5, hour: 15)]))
+        let shoots = importer.shoots
+        importer.toggle(shoots[0].day == shoots[1].day && shoots[0].shots.count == 90 ? shoots[0] : shoots[1])
+        #expect(importer.chosenCount == 1)
+        importer.findStars()
+        importer.start()
+        #expect(importer.starsToFind == 0)
+        try await until { importer.phase == .ready && importer.summary != nil && importer.rated.count == 90 }
+        #expect(importer.starsToFind == 0 && !importer.canFindStars)
+    }
+
+    @Test func starsThatWereTakenAwayStayAway() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (importer, _) = try await importer(camera([Self.rated(1, 3), Self.rated(2, 0)]))
+        var given: [Int] = []
+        importer.onMarked = { marks, _, _ in given.append(marks.stars) }
+        #expect(!importer.hasNoStars)
+        importer.findStars()
+        try await until { importer.starsToFind == 0 }
+        #expect(importer.rated.count == 1 && !importer.hasNoStars)
+        importer.cull.marks.set([importer.cull.address(of: importer.rated[0]): PhotoMarks()], name: "Rate")
+        #expect(importer.rated.isEmpty && importer.hasNoStars && !importer.canFindStars)
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        // The copy is told, because the file still says 3.
+        #expect(given == [0])
+    }
+
+    @Test func starsComeAlongWithoutBeingLookedFor() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notes = Data("http://ns.adobe.com/xap/1.0/\0<rdf:Description xmp:Rating=\"3\"/>".utf8)
+        let data = Data([0xFF, 0xD8, 0xFF, 0xE1, 0, UInt8(notes.count + 2)]) + notes + Data([0xFF, 0xDA]) + Data(count: 900)
+        let (importer, _) = try await importer(camera([.init(name: "IMG_0001.JPG", taken: Self.midnight + 36_000, data: data)]))
+        var given: [Int] = []
+        importer.onMarked = { marks, _, _ in given.append(marks.stars) }
+        importer.start()
+        try await until { importer.phase == .ready && importer.summary != nil }
+        #expect(given == [3])
     }
 
     @Test func keepsOnlyThePicks() async throws {
