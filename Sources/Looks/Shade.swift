@@ -77,8 +77,9 @@ public struct Perceived: Hashable, Sendable {
 
     /// The color on a display. What is too strong for it becomes weaker, but keeps its hue and lightness.
     public var shade: Shade {
+        // Room for rounding only: near black even a little more is a color of its own, and black would not be black.
         func isPossible(_ light: (Double, Double, Double)) -> Bool {
-            [light.0, light.1, light.2].allSatisfy { $0 >= -0.0001 && $0 <= 1.0001 }
+            [light.0, light.1, light.2].allSatisfy { $0 >= -0.000001 && $0 <= 1.000001 }
         }
         var chroma = chroma
         if !isPossible(light(chroma)) {
