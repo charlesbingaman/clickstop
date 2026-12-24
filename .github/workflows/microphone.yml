@@ -1,0 +1,18 @@
+name: Microphone check
+on:
+  push:
+    branches: [microphone-check]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew install --cask blackhole-2ch 2>&1 | tail -3
+          sudo killall coreaudiod || true
+          sleep 3
+          system_profiler SPAudioDataType | head -40
+      - run: bash check/run.sh
