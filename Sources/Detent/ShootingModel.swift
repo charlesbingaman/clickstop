@@ -80,6 +80,8 @@ final class ShootingModel: ObservableObject {
     @Published private var wanted: [CameraSetting: SettingValue] = [:]
     private(set) var timings = Timings()
     @Published private(set) var isShooting = false
+    @Published private(set) var recordingSince: Date?
+    @Published private(set) var isSwitchingMovie = false
     @Published private(set) var problem: String? {
         didSet { canSkipFocus = false }
     }
@@ -323,6 +325,10 @@ final class ShootingModel: ObservableObject {
     /// Copies in the background, so settings and live view stay responsive. The
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera) {
+        if let movie = objects.last(where: \.isMovie) {
+            problem = "\(movie.fileName) stays on the memory card. Detent copies photos only."
+        }
+        let objects = objects.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
         // Numbers follow the order the photos were taken in, not the order they are copied in.
         let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName, group: seriesFolders?.folder(for: $0.fileName))) }
@@ -598,6 +604,7 @@ final class ShootingModel: ObservableObject {
 
     /// What Space does: takes a photo, starts the series, or stops it.
     func pressShutter(autofocus: Bool? = nil) {
+        if camera.isRecording { return toggleMovie() }
         if series.isRunning { return series.stop() }
         if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
     }
@@ -629,7 +636,7 @@ final class ShootingModel: ObservableObject {
     }
 
     /// In a continuous drive mode the camera fires for as long as the shutter is held.
-    private var holdsForBurst: Bool { camera.isContinuous && series.plan.isJustOnePhoto && !series.isRunning }
+    private var holdsForBurst: Bool { !camera.isRecording && camera.isContinuous && series.plan.isJustOnePhoto && !series.isRunning }
 
     /// - Returns: false when holding means nothing now, and a press should take one photo.
     @discardableResult
@@ -680,7 +687,7 @@ final class ShootingModel: ObservableObject {
 
     /// - Parameter autofocus: nil follows the user's choice.
     func takePhoto(autofocus: Bool? = nil) {
-        guard let session, isConnected, !isShooting else { return }
+        guard let session, isConnected, !isShooting, !camera.isRecording else { return }
         isShooting = true
         problem = nil
         closeReview()
@@ -697,6 +704,27 @@ final class ShootingModel: ObservableObject {
             }
             notes = await session.notes
             isShooting = false
+        }
+    }
+
+    var canRecord: Bool { isConnected && camera.abilities.contains(.movie) && !series.isRunning && !isShooting && !isSwitchingMovie }
+
+    func toggleMovie() {
+        guard let session, canRecord else { return }
+        isSwitchingMovie = true
+        problem = nil
+        closeReview()
+        let stops = camera.isRecording
+        Task {
+            do {
+                if stops { try await session.stopMovie() } else { try await session.startMovie() }
+                recordingSince = stops ? nil : .now
+            } catch {
+                problem = stops ? "The camera did not stop recording. Stop it with its own button. \(error.localizedDescription)"
+                    : "The camera did not start recording. \(error.localizedDescription)"
+            }
+            if self.session === session { camera = await session.status }
+            isSwitchingMovie = false
         }
     }
 
@@ -910,6 +938,7 @@ final class ShootingModel: ObservableObject {
         isZoomed = false
         camera = CameraStatus()
         isShooting = false
+        recordingSince = nil
         isHolding = false
         holdEnd?.cancel()
         series.stop()

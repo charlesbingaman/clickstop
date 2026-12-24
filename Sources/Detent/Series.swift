@@ -204,7 +204,7 @@ struct ShutterButton: View {
     private var face: some View {
         ZStack {
             Circle().fill(Theme.accent.opacity(model.isShooting ? 0.5 : 1)).padding(6)
-            if series.isRunning { RoundedRectangle(cornerRadius: 6).fill(Theme.onAccent).frame(width: 34, height: 34) }
+            if series.isRunning || model.camera.isRecording { RoundedRectangle(cornerRadius: 6).fill(Theme.onAccent).frame(width: 34, height: 34) }
         }
         .overlay {
             ZStack {
@@ -226,6 +226,7 @@ struct ShutterButton: View {
         if series.isStopping { return "Stopping" }
         guard let progress = series.progress else {
             if model.isShooting { return "Shooting" }
+            if model.camera.isRecording { return "Stop Recording" }
             return series.plan.isJustOnePhoto ? "Take Photo" : series.summary
         }
         let count = progress.total.map { "\(progress.taken) of \($0)" } ?? "\(progress.taken)"

@@ -335,6 +335,36 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await camera.zoomCorner == CGPoint(x: 3276, y: 4371))
     }
 
+    @Test func recordsMovies() async throws {
+        let camera = makeCamera(photoSize: 10), session = try await openSession(camera)
+        #expect(await session.status.abilities.contains(.movie))
+        // The change to movies can take a moment.
+        await camera.fail(CanonOperation.setProperty, with: [0x2002, 0x2002])
+        try await session.startMovie()
+        #expect(await session.status.isRecording)
+        #expect(await camera.values[.recording] == 4)
+        try await session.stopMovie()
+        try await session.pollEvents()
+        #expect(await session.status.isRecording == false)
+        #expect(await camera.isInMovieMode == false)
+        let files = await session.takePendingObjects()
+        #expect(files.map(\.isMovie) == [true])
+
+        // Closing the connection also ends a movie.
+        try await session.startMovie()
+        await session.close()
+        #expect(await camera.values[.recording] == 0)
+        #expect(await camera.isInMovieMode == false)
+    }
+
+    @Test func leavesMovieModeWhenRecordingFails() async throws {
+        let camera = makeCamera(photoSize: 10), session = try await openSession(camera)
+        await camera.fail(CanonOperation.setProperty, with: Array(repeating: 0x2002, count: 10))
+        await #expect(throws: CameraError.self) { try await session.startMovie() }
+        #expect(await camera.isInMovieMode == false)
+        #expect(await session.status.isRecording == false)
+    }
+
     @Test func closingEndsZoom() async throws {
         let camera = makeCamera()
         let session = try await openSession(camera)

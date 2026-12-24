@@ -7,8 +7,9 @@ The target bodies are the EOS R5, EOS R5 C and EOS 5DS R.
 It uses macOS's own camera support, so it needs no Canon software or developer
 account.
 
-**Status:** early. It connects to, shoots with and copies from a real EOS R5.
-The EOS R5 C and 5DS R have not been tried yet.
+**Status:** early. Connecting, live view, exposure settings and copying have been tried with a real
+EOS R5. Focus control, series, movies and image quality have only been tried with the simulated
+camera, and the EOS R5 C and 5DS R not at all.
 
 ## Run it
 
@@ -61,6 +62,8 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
   shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
   of overlays can be saved.
+- **Movies**: Camera > Record Movie records onto the card. Movies stay there, because copying one would hold up
+  the photos.
 - **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and file names at once.
 - **Photo info**: copyright, caption and keywords go into a sidecar file beside each RAW and into Lightroom.
 - **Barcodes**: hold a barcode or QR code into the live view to start a set with its name.
