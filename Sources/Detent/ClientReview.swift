@@ -398,6 +398,7 @@ struct ClientPanel: View {
                     Toggle("Overlays on the live view", isOn: choice(\.showsOverlays))
                 }
                 .disabled(!client.isDisplaying)
+                .foregroundStyle(client.isDisplaying ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
             }
             Section {
                 Toggle("Share on this network", isOn: Binding(get: { client.isShared }, set: { isOn in
