@@ -18,6 +18,8 @@ public enum CameraError: Error, Equatable, LocalizedError {
     case cardHidden
     /// It is connected as a disk or for copying, and not for being controlled.
     case wrongConnection
+    /// Some cameras start live view only while they are set to take photos.
+    case noLiveViewInMovieMode
     case notSupported
     case tooLarge
 
@@ -39,6 +41,7 @@ public enum CameraError: Error, Equatable, LocalizedError {
         case .cardHidden: return "This camera hides its memory card while the computer controls it. Put the card into a reader."
         case .wrongConnection:
             return "The camera is not set to be controlled. On a Sony, choose USB Connection > PC Remote in its Setup menu, and plug the cable in again."
+        case .noLiveViewInMovieMode: return "This camera does not start live view while it is set to movies. Choose a photo mode on the camera, such as Auto or M."
         case .tooLarge: return "It is over 4 GB, which this camera cannot send whole."
         case .notSupported: return "This camera cannot do that from the computer."
         }

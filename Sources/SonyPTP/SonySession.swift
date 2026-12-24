@@ -184,6 +184,8 @@ public actor SonySession: RemoteCamera {
         let latest = report.isWhole ? report.entries : entries.merging(report.entries) { $1 }
         guard latest != entries else { return }
         let isOther = [.mode, .focalLength].contains { latest[$0.rawValue]?.value != value($0) }
+        // What it refused before may work in the new one.
+        if latest[SonyProperty.mode.rawValue]?.value != value(.mode) { (liveViewRefusals, liveViewRestsUntil) = (0, .now) }
         entries = latest
         reportOrder = report.order
         translated = nil
@@ -384,8 +386,10 @@ public actor SonySession: RemoteCamera {
         let operation = liveViewNeedsIntroduction ? PTPOperation.getObjectInfo : PTPOperation.getObject
         // Until the third refusal it can be passing, as while the camera wakes up.
         func refused() throws -> LiveFrame? {
-            if liveViewRefusals > 2 { throw CameraError.refused(operation: operation, response: PTPResponse.none) }
-            return nil
+            guard liveViewRefusals > 2 else { return nil }
+            // Sony's own webcam program asks owners of an A5100 to start in Auto and to turn to movies later.
+            let isMovie = value(.mode).map { SonyValue.movieModes.contains($0 & 0xFFFF) } == true
+            throw isMovie ? CameraError.noLiveViewInMovieMode : CameraError.refused(operation: operation, response: PTPResponse.none)
         }
         guard .now >= liveViewRestsUntil else { return try refused() }
         let reply = try await send(operation, [SonyObject.liveView])

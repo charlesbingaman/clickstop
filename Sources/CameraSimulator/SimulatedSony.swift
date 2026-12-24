@@ -44,7 +44,7 @@ public actor SimulatedSony: PTPTransport {
     /// Whether the picture can be made sharp.
     private var canFocus = true
     private var takesManySteps = true
-    /// Refuses live view by stalling the cable, as a real A5100 did while it was in Movie mode with an empty battery.
+    /// Refuses live view by stalling the cable, as a real A5100 did in Movie mode. This one always does so there.
     private var stallsLiveView = false
     /// The command after a stall is lost on its way.
     private var isStalled = false
@@ -178,7 +178,7 @@ public actor SimulatedSony: PTPTransport {
                 memory.removeFirst()
                 countPhotos()
                 return PTPReply(code: PTPResponse.ok, data: first.data)
-            case SonyObject.liveView where stallsLiveView:
+            case SonyObject.liveView where stallsLiveView || body == .a5100 && (0x8050...0x8054).contains(entries[0x500E]?.value ?? 0):
                 isStalled = true
                 throw CameraError.malformedReply
             case SonyObject.liveView:

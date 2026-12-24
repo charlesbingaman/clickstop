@@ -210,6 +210,20 @@ private final class Received: @unchecked Sendable {
         #expect(try await session.liveFrame() != nil)
     }
 
+    @Test func saysThatMovieModeHidesLiveViewAndGoesOnInAnother() async throws {
+        let (camera, session) = try await connected { await $0.change(.mode, to: 0x8050) }
+        try await session.startLiveView()
+        var told: (any Error)?
+        for _ in 0..<600 where told == nil {
+            do { _ = try await session.liveFrame() } catch { told = error }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(told as? CameraError == .noLiveViewInMovieMode)
+        await camera.change(.mode, to: 1)
+        try await session.read()
+        #expect(try await session.liveFrame() != nil)
+    }
+
     @Test func aStallBehindAnEarlierProgramDoesNotStopTheConnection() async throws {
         let (camera, _) = try await connected { await $0.setStallsLiveView(true) }
         _ = try? await camera.send(PTPOperation.getObject, [SonyObject.liveView], payload: nil)

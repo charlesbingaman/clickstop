@@ -98,6 +98,7 @@ enum SonyValue {
         0x8019: "Pet", 0x801A: "Gourmet", 0x801B: "Fireworks", 0x801C: "High Sensitivity", 0x8020: "Memory Recall", 0x8041: "Sweep Panorama",
         0x8050: "Movie P", 0x8051: "Movie Av", 0x8052: "Movie Tv", 0x8053: "Movie M", 0x8054: "Movie Scene",
     ]
+    static let movieModes: ClosedRange<Int64> = 0x8050...0x8054
     /// What the switch for the shooting mode has a place for, in its order.
     static let modesToOffer: [Int64] = [1, 3, 4, 2]
 

@@ -17,7 +17,7 @@ setting back, and writes down every command with its answer. It never lists, wri
 | Vendor and product on PC Remote | 0x054C 0x0957, confirmed | 0x0A6B, reported | 0x0E90, reported |
 | Protocol | 0x00C8, by steps, confirmed | by steps, reported | 0x012C, by values, assumed from its age |
 | Connecting, list of settings | Confirmed, 36 settings | Not tried | Not tried |
-| Live view | Refused so far, see below | Not tried | Not tried |
+| Live view | Refused in Movie mode, see below | Not tried. Sony's own app has it. | Not tried |
 | Shutter speed, aperture, ISO, compensation | Turned in steps | Turned in steps | Set directly |
 | Photos on the memory card too | No, assumed: it has no setting for it | No, assumed | Yes, reported for its generation |
 | Place to focus from the computer | No, confirmed: it lists no such control | Not known | Yes, reported |
@@ -50,8 +50,12 @@ twice: never a step of a dial, and never the fetching of a photo.
 ## Live view
 
 `0x1008` and then `0x1009` for the handle 0xFFFFC002. The real A5100 stalled at `0x1008`, twice, while it was in Movie mode with an
-empty battery (confirmed). Which of the two was the reason, or whether it wants `0x1009` alone, is not known yet. 0xD221 was
-0 the first time and 2 the second, and Sony's own words for 2 are likely "on" (assumed).
+empty battery (confirmed). The likely reason is the mode: Sony's Imaging Edge Webcam shows live view of the A5100 over this very
+connection, and its [instructions](https://support.d-imaging.sony.co.jp/app/webcam/en/instruction) ask to set this camera to Auto
+first and to turn to movies only once there is a picture. Whether M works from the start is to be tried. Sony's Imaging Edge
+Remote controls the A5100 without live view, and shows it for the A7R II
+([list](https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/index.php)). 0xD221 was 0 the first time and 2 the
+second; 2 probably means that live view is on (assumed).
 
 ImageCaptureCore on macOS 27 opens the camera and passes these commands on (confirmed).
 
