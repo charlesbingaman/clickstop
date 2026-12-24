@@ -112,7 +112,7 @@ public enum FocusDirection: String, Codable, Sendable {
 
 /// A camera under remote control. Each maker's camera answers to this in its own way, and
 /// the screens and the shooting series know nothing else.
-public protocol RemoteCamera: AnyObject, Sendable {
+public protocol RemoteCamera: AnyObject, PhotoSource {
     func open() async throws
     /// Puts back what was changed and gives control back to the camera.
     func close() async
@@ -158,13 +158,6 @@ public protocol RemoteCamera: AnyObject, Sendable {
     func stillHas(_ object: CameraObject) async throws -> Bool
     /// Tells the camera that a photo held in its memory is safely stored.
     func confirmStored(_ object: CameraObject) async throws
-
-    /// What is on the memory card. Nothing here can change or delete a file.
-    func cardContents() async throws -> CardContents
-    /// The small picture the camera keeps for each photo, as a JPEG.
-    func thumbnail(of file: CardFile) async throws -> Data
-    /// Which way up the camera was, as the number that photo files use (1 is upright).
-    func orientation(of file: CardFile) async throws -> UInt32
 
     /// How connecting and the last photo went, for the timing report.
     var notes: [String] { get async }
