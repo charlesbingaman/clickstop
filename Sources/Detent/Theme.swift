@@ -156,8 +156,8 @@ private struct FloatingGlass<Outline: Shape>: ViewModifier {
         // over a dark photo the glass would be gray, and what is on it would look switched off.
         let veil = looked.isDark ? Color.black.opacity(0.35) : .white.opacity(0.7)
         switch looked.glass {
-        // Apple's advice for clear glass over bright pictures.
-        case .clear: return .clear.tint(.black.opacity(0.35))
+        // Apple's advice is a dark layer of 35 percent. White words on it have too little contrast over a white picture.
+        case .clear: return .clear.tint(.black.opacity(0.6))
         case .tinted: return .regular.tint(Color(looked.tones[.ground]).opacity(0.75))
         case .standard, .solid: return .regular.tint(veil)
         }
