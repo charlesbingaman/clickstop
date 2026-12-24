@@ -978,7 +978,7 @@ final class ImportModel: ObservableObject {
     }
 
     nonisolated private static func copy(_ file: CardFile, number: Int, from source: any PhotoSource, to place: Place, second: URL?, shoot: Shoot,
-                                         turns: Turns, count: @escaping @Sendable (Int) -> Void, namer: @escaping PhotoStore.Namer) async -> Outcome {
+                                         turns: Turns, count: @escaping @Sendable (Int) -> Void, namer: @escaping PhotoNamer) async -> Outcome {
         var outcome = Outcome(index: number)
         do {
             if file.isMovie, !source.isFast {
