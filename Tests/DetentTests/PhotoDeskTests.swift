@@ -297,7 +297,10 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(library.shelves.map(\.title) == ["Apples", "Pears"])
         #expect(library.counts.all == 8 && library.counts.unrated == 8)
         #expect(names(library).prefix(3) == ["Apples_0001", "Apples_0002", "Apples_0003"])
+        let pear = library.shelves[1].items[0].id
+        #expect(library.title == "All Photos" && library.shootTitle(of: pear) == "Pears")
         library.source = .shoot(library.shoots[1].folder)
+        #expect(library.title == "Pears" && library.shootTitle(of: pear) == nil)
         try await until { names(library).count == 5 }
         #expect(library.sets == ["Bowl"])
         library.order = .newest

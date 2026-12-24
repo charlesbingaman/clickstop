@@ -326,6 +326,25 @@ final class LibraryModel: ObservableObject {
 
     func shoot(of photo: URL) -> ShootFolder? { shoots.first { photo.path.hasPrefix($0.folder.path + "/") } }
 
+    /// Names what is shown, in the grid and while culling.
+    var title: String {
+        switch source {
+        case .all: return "All Photos"
+        case .lastImport: return "Last Import"
+        case .picks: return "Picks"
+        case .unrated: return "Unrated"
+        case .rejected: return "Rejected"
+        case .shoot(let folder): return ShootFolder(folder: folder).title
+        case .saved(let id): return saved.first { $0.id == id }?.name ?? "Search"
+        }
+    }
+
+    /// The shoot of a photo, where the title does not name it already.
+    func shootTitle(of photo: URL) -> String? {
+        if case .shoot = source { return nil }
+        return shoot(of: photo)?.title
+    }
+
     /// For Lightroom Classic, which keeps a collection for each shoot and set.
     func shoot(for photo: URL) -> Shoot {
         let folder = shoot(of: photo) ?? ShootFolder(folder: photo.deletingLastPathComponent())

@@ -31,8 +31,8 @@ struct CullView: View {
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
         .padding(Theme.gap)
-        .navigationTitle(desk.current.flatMap { library.shoot(of: $0.id)?.title } ?? "Cull")
-        .navigationSubtitle("\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked")
+        .navigationTitle(library.title)
+        .navigationSubtitle(subtitle)
         .toolbar { toolbar }
         .onAppear {
             follow()
@@ -40,6 +40,11 @@ struct CullView: View {
         }
         .onDisappear { desk.looksForFaces = false }
         .onChange(of: settings.choices.cull) { follow() }
+    }
+
+    private var subtitle: String {
+        let shoot = desk.current.flatMap { library.shootTitle(of: $0.id) }.map { "\($0), " } ?? ""
+        return "\(shoot)\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked"
     }
 
     private func follow() {
