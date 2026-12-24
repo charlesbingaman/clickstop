@@ -12,6 +12,10 @@ public protocol PhotoSource: Sendable {
     func contents() async throws -> CardContents
     /// - Returns: at least one byte before the end of the file, and at most `count`.
     func bytes(of file: CardFile, from offset: Int, count: Int) async throws -> Data
+    /// A small picture, as a JPEG that can lack the way up.
+    func thumbnail(of file: CardFile) async throws -> Data
+    /// Which way up the camera was, as the number that photo files use (1 is upright).
+    func orientation(of file: CardFile) async throws -> UInt32
     /// Passes the whole file on, in order.
     func read(_ file: CardFile, receive: @Sendable (Data) throws -> Void) async throws
 }
@@ -26,6 +30,12 @@ extension PhotoSource {
             try receive(part)
             offset += part.count
         }
+    }
+
+    public func thumbnail(of file: CardFile) async throws -> Data { try await preview(of: file).jpeg }
+
+    public func orientation(of file: CardFile) async throws -> UInt32 {
+        PhotoHeader.orientation(in: try await bytes(of: file, from: 0, count: min(file.size, 1 << 17))) ?? 1
     }
 
     /// The picture that the camera put into a photo for looking at it, as a JPEG, and which way

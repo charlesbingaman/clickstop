@@ -595,7 +595,7 @@ final class ImportModel: ObservableObject {
         let count: @Sendable (Int) -> Void = { bytes in Task { @MainActor [weak self] in self?.arrived(bytes, since: began) } }
 
         await withTaskGroup(of: Outcome.self) { group in
-            func add() {
+            @MainActor func add() {
                 guard next < jobs.count, !isEnding, !Task.isCancelled else { return }
                 let (index, job) = (next, jobs[next])
                 next += 1
@@ -795,6 +795,9 @@ private struct Queued: PhotoSource {
 
     func contents() async throws -> CardContents { try await source.contents() }
     func bytes(of file: CardFile, from offset: Int, count: Int) async throws -> Data { try await source.bytes(of: file, from: offset, count: count) }
+
+    func thumbnail(of file: CardFile) async throws -> Data { try await source.thumbnail(of: file) }
+    func orientation(of file: CardFile) async throws -> UInt32 { try await source.orientation(of: file) }
 
     func read(_ file: CardFile, receive: @Sendable (Data) throws -> Void) async throws {
         await turns.take()
