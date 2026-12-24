@@ -69,6 +69,8 @@ import Testing
         "that was great, mark it green and go to the next one": [.act(.color(.green)), .act(.next)], "give this one the full five stars": [.act(.stars(5))], "reject this one and take another": [.act(.flag(.reject)), .shoot],
         "show me the one I just took": [.latest], "is there a hair on the plate": [.findFlaws], "on to the next dish": [.nextSet(nil)], "new setup called red velvet": [.nextSet("Red velvet")],
         "this is how the set should look from now on": [.makeReference], "oh put that back the way it was": [.undo], "undo that and go back to ISO 100": [.undo, .change(.iso, "100")],
+        // Heard wrongly, and still clear.
+        "for some hair.": [.act(.compare)], "is there some hair on it": [.findFlaws], "next step": [.nextSet(nil)], "f2.a dizo 400": [.change(.aperture, "2.8"), .change(.iso, "400")],
     ]
 
     @Test(arguments: natural.keys.sorted()) func understandsNaturalSentences(_ text: String) {

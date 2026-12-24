@@ -46,8 +46,10 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         onChange(nil)
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { MainActor.assumeIsolated { ended(utterance) } }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { MainActor.assumeIsolated { ended(utterance) } }
+    /// In a try-out it has only been written down then, and is still to be heard.
+    private func finished(_ utterance: AVSpeechUtterance) { if DemoVoice.shared == nil { ended(utterance) } }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { MainActor.assumeIsolated { finished(utterance) } }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { MainActor.assumeIsolated { finished(utterance) } }
 
     /// In a try-out nothing is heard in the room. The voice goes straight into the simulated microphone, as it would through the air.
     private func whisper(_ utterance: AVSpeechUtterance, _ text: String) {

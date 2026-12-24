@@ -18,22 +18,27 @@ import Testing
         var model = ShootingModel()
         var answers: [(time: Double, words: String, isDone: Bool)] = []
         var speeches: [(start: Double, end: Double)] = []
+        /// What the Mac understood, each time that it had more to say.
+        var heard: [(time: Double, words: String)] = []
         /// When each sentence of the voice ends.
         var ends: [Double] = []
         var began = ContinuousClock.now
-        private var following: AnyCancellable?
+        private var following: Set<AnyCancellable> = []
 
         var now: Double { (ContinuousClock.now - began) / .seconds(1) }
 
         func follow() {
-            following = model.voice.$answer.dropFirst().sink { [weak self] answer in
+            model.voice.$answer.dropFirst().sink { [weak self] answer in
                 MainActor.assumeIsolated { if let self, let answer { self.answers.append((self.now, answer.words, answer.isDone)) } }
-            }
+            }.store(in: &following)
+            model.voice.$talk.dropFirst().sink { [weak self] talk in
+                MainActor.assumeIsolated { if let self, !talk.isEmpty { self.heard.append((self.now, talk)) } }
+            }.store(in: &following)
         }
 
         func tell(_ title: String) {
             func words(_ time: Double) -> String { String(format: "%6.2f s", time) }
-            let lines = ends.map { ($0, "the voice ends a sentence") } + answers.map { ($0.time, "\($0.isDone ? "done" : "NOT DONE"): \($0.words)") } + speeches.flatMap { [($0.start, "the app speaks"), ($0.end, "the app is silent")] }
+            let lines = ends.map { ($0, "the voice ends a sentence") } + heard.map { ($0.time, "    heard: \($0.words)") } + answers.map { ($0.time, "\($0.isDone ? "done" : "NOT DONE"): \($0.words)") } + speeches.flatMap { [($0.start, "the app speaks"), ($0.end, "the app is silent")] }
             print("--- \(title)")
             for line in lines.sorted(by: { $0.0 < $1.0 }) { print(words(line.0), line.1) }
         }
@@ -122,9 +127,9 @@ import Testing
         #expect(names(course.model, .iso).first?.contains("400") == true)
     }
 
-    /// The photographer's own example, word for word.
+    /// The photographer's own example. The voice reads "1/100th" as something else, so it is written as it is said.
     @Test(arguments: [VoiceControl.Choices.Answer.none, .voice]) func setsThreeValuesAtOnce(_ answer: VoiceControl.Choices.Answer) async throws {
-        let course = try await listen(to: [("Camera, manual mode.", 5), ("Camera f2.8 ISO 400 1/100th of a second.", 9)], answer: answer)
+        let course = try await listen(to: [("Camera, manual mode.", 5), ("Camera, f two point eight, I S O four hundred, one one hundredth of a second.", 9)], answer: answer)
         course.tell("three values, answer: \(answer.rawValue)")
         #expect(names(course.model, .aperture, .shutterSpeed) == ["f/2.8", "1/100"])
         #expect(names(course.model, .iso).first?.contains("400") == true)

@@ -87,6 +87,7 @@ import Testing
     /// The whole way of a sentence, and "stop" while the camera works.
     @Test func stopsAtOnce() async throws {
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0))
+        await camera.setShutterDelay(.milliseconds(150))
         let model = try await model(camera), voice = model.voice, before = voice.choices
         defer { voice.choices = before }
         voice.choices.answer = .none

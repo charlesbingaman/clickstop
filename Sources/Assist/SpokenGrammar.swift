@@ -193,7 +193,7 @@ struct SpokenGrammar {
             (.shoot, ["shoot", "take a photo", "take the photo", "take a picture", "take the picture", "take one", "take another", "take another one", "take another photo", "take another picture", "one more", "one more photo", "take the shot", "take a shot",
                       "take it", "fire", "capture", "press the shutter", "snap a photo", "snap a picture", "shoot it", "get the shot", "shoot one", "take a pic", "grab one", "grab a frame", "grab a shot", "grab a photo", "grab a picture", "grab it", "grab another", "grab another one", "another one", "another photo", "another picture", "another shot", "another frame", "get a photo", "get a picture", "get a shot", "get one"]),
             (.focus, ["focus", "autofocus", "auto focus", "focus again", "refocus", "focus on it", "get focus", "focus the lens"]),
-            (.record(true), ["start recording", "record", "start the recording", "start the movie", "start a movie", "record a movie", "record a video", "roll camera", "start filming"]),
+            (.record(true), ["start recording", "record", "start the recording", "start the movie", "start a movie", "record a movie", "record a video", "start rolling", "roll camera", "start filming"]),
             (.record(false), ["stop recording", "stop the recording", "stop the movie", "end the recording", "stop filming"]),
             (.act(.flag(.pick)), ["pick", "pick it", "pick that", "pick this", "pick that one", "pick this one", "mark it", "mark that", "mark this", "mark that one", "mark this one", "mark the one",
                                   "keep it", "keep that", "keep that one", "keep this one", "flag it", "flag that one", "that's the one", "love it", "that's a keeper", "a keeper", "that's a winner", "a winner", "is a keeper", "is a winner"]),
@@ -518,7 +518,7 @@ struct SpokenGrammar {
     /// Only a number. Beside other settings it is clear what "2.8" and "400" are.
     private func bare(_ place: Int) -> [Match] {
         // "Switch to daylight", "f 4, daylight"
-        if let light = ["daylight": "Daylight", "shade": "Shade", "cloudy": "Cloudy", "tungsten": "Tungsten", "fluorescent": "Fluorescent"][words[place]], isOver(place + 1), place == 0 || ends[place - 1] || ["to", "on", "use", "and"].contains(words[place - 1]) {
+        if let light = ["daylight": "Daylight", "shade": "Shade", "cloudy": "Cloudy", "tungsten": "Tungsten", "fluorescent": "Fluorescent"][words[place]], isOver(place + 1), place == 0 || !["the", "this", "that", "in", "of", "some", "more", "less", "no", "much", "nice", "good"].contains(words[place - 1]) {
             return [Match(commands: [.change(.whiteBalance, light)], count: 1, cost: 2)]
         }
         // "2.8" is an aperture wherever it stands.
@@ -798,10 +798,10 @@ struct SpokenGrammar {
     /// How numbers and units are written, brought into one form.
     private static let forms: [(String, String)] = [
         // How the Mac writes down what it did not quite hear.
-        (#"\b(wide|why|white|light|right|wife) balanced?\b"#, "white balance"), (#"\b(niso|dyso|isot|isos)\b"#, "iso"), (#"\bi saw (?=\d)"#, "iso "), (#"\biso ?(lato|auto)\b"#, "iso auto"),
+        (#"\b(wide|why|white|light|right|wife) balanced?\b"#, "white balance"), (#"\b(niso|dyso|dizo|diso|isot|isos)\b"#, "iso"), (#"\bi saw (?=\d)"#, "iso "), (#"\biso ?(lato|auto)\b"#, "iso auto"),
         (#"\bstop(s?) ?(writer|rider|bridger|righter)\b"#, "stop$1 brighter"), (#"\bstop(s?) ?(marker|barker)\b"#, "stop$1 darker"), (#"\ba big (?=warmer|cooler|brighter|darker)"#, "a bit "),
         (#"\b(raise|open|mark|lower|increase|reduce)e?d (?=the|up|it|that)"#, "$1 "),
-        (#"\bf ?2h\b"#, "f2.8"), (#"\bf(h|a|as)\b"#, "f8"), (#"\b2nd\b"#, "second"), (#"\bone\.(?=\d)"#, "1."), (#"(?<=\d)\.one\b"#, ".1"), (#"\+\s?(?=[a-z])"#, "plus "),
+        (#"\bf ?2(h|\.a|\.h)\b"#, "f2.8"), (#"\b(next|new) (step|sat|seth|sets)\b"#, "$1 set"), (#"(?<!there )(?<!see )(?<!any )\b(for )?(some hair|come pair|some pair|come pear|compere)[.!?]?$"#, "compare"), (#"\bf(h|a|as)\b"#, "f8"), (#"\b2nd\b"#, "second"), (#"\bone\.(?=\d)"#, "1."), (#"(?<=\d)\.one\b"#, ".1"), (#"\+\s?(?=[a-z])"#, "plus "),
         (#"\b(up|down) to (\d+\.?\d*)s\b"#, "$1 to $2"),
         // "one two-fiftieth" and "one 100 of a second"
         (#"\b(?:1|one) (?:to|2|two) 50(?=th|\b)"#, "1 250"), (#"\b(?:one|1) (\d{2,5})(?:th|s)?(?= of a)"#, "1/$1"), (#"\bone (?=\d+(?:th|rd|nd|st)\b)"#, "1 "),
