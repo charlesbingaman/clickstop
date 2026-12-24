@@ -100,6 +100,11 @@ struct TonesTests {
 
     @Test func blackIsOnlyForTheDark() {
         #expect(Tones(look { $0.appearance = .black }, in: .library, isDark: true)[.ground] == .black)
+        // Black is off on an OLED display, however strong the tint is.
+        for tint in Look.Tint.all + [.own(Shade(0x0000FF))] {
+            let tones = Tones(look { ($0.appearance, $0.tint, $0.strength) = (.black, tint, Look.strongest) }, in: .shooting, isDark: true)
+            #expect(tones[.ground].hex == 0 && tones[.bar].hex == 0, "\(tint)")
+        }
         #expect(Tones(look { $0.appearance = .auto }, in: .library, isDark: true).scheme == .dark)
         #expect(Tones(look { $0.darkIsBlack = true }, in: .library, isDark: true).scheme == .black)
         #expect(Tones(look { $0.darkIsBlack = true }, in: .library, isDark: false).scheme == .light)
