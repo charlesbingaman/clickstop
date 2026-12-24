@@ -96,6 +96,12 @@ final class OnSet: ObservableObject {
         // The faces of a photo are known a moment after it has arrived.
         desk.$checks.dropFirst().debounce(for: .milliseconds(60), scheduler: RunLoop.main).sink { [weak self] _ in self?.updateGroup() }.store(in: &links)
         desk.$current.map { $0?.id }.removeDuplicates().sink { [weak self] photo in self?.moved(to: photo) }.store(in: &links)
+        // What was said about photos of another shoot has no meaning in this one.
+        desk.$items.debounce(for: .milliseconds(100), scheduler: RunLoop.main).sink { [weak self] items in
+            guard let self, notes.contains(where: { note in !items.contains { $0.id == note.photo } }) else { return }
+            notes.removeAll { note in !items.contains { $0.id == note.photo } }
+            cast = nil
+        }.store(in: &links)
     }
 
     private func follow(_ old: Choices) {

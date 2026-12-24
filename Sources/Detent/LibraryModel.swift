@@ -210,6 +210,14 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// Reads the shoots a while after the start, so that the Mac can describe new photos without the library ever being opened.
+    func lookQuietly() {
+        Task {
+            try? await Task.sleep(for: .seconds(30))
+            if !hasLooked, !isOpen, describer.choices.isOn { refresh() }
+        }
+    }
+
     /// The last photo of the newest shoot, also before the library was opened for the first time.
     func newest() async -> CullItem? {
         for shoot in shoots.isEmpty ? await Self.shoots(in: roots) : shoots {

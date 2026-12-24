@@ -129,7 +129,7 @@ private struct VoiceStatus: View {
                     } else if let answer = voice.answer {
                         Text(answer.words).foregroundStyle(answer.isDone ? Theme.ink : Theme.alert)
                     } else {
-                        Text(voice.choices.needsName ? "Say \u{201C}\(voice.choices.name), next set\u{201D}" : "Say \u{201C}Next set\u{201D}").foregroundStyle(Theme.soft)
+                        Text(voice.choices.needsName ? "Say \u{201C}\(voice.choices.ownName), next set\u{201D}" : "Say \u{201C}Next set\u{201D}").foregroundStyle(Theme.soft)
                     }
                 }
             }
@@ -158,6 +158,23 @@ private struct FacesButton: View {
             .help("Everyone in every photo of the group")
             .popover(isPresented: $isOpen, arrowEdge: .top) {
                 if let desk = onSet.model?.desk { GroupFaces(cast: cast, photos: photos, desk: desk) { isOpen = false } }
+            }
+    }
+}
+
+/// While culling: everyone of the photos taken in one go.
+struct GroupFacesButton: View {
+    @ObservedObject var desk: PhotoDesk
+    let photo: URL
+    @ViewState private var isOpen = false
+
+    var body: some View {
+        Button("Compare Faces of the Group", systemImage: "person.crop.rectangle.stack") { isOpen.toggle() }
+            .help("Everyone in every photo of this group, side by side")
+            .popover(isPresented: $isOpen, arrowEdge: .leading) {
+                // The oldest on the left, whichever way the photos are sorted.
+                let photos = desk.group(of: photo).sorted { ($0.record.date, $0.name) < ($1.record.date, $1.name) }
+                GroupFaces(cast: GroupCast(photos.map { item in desk.checks[item.id].map { $0.faces.map(GroupCast.Face.init) } }), photos: photos, desk: desk) { isOpen = false }
             }
     }
 }
@@ -294,8 +311,11 @@ struct OnSetPanel: View {
                 if case .failed(let reason) = voice.state { Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) }
                 if voice.isOn {
                     Toggle(isOn: $voice.choices.needsName) {
-                        Text("Begin with \u{201C}\(voice.choices.name)\u{201D}")
+                        Text("Begin with \u{201C}\(voice.choices.ownName)\u{201D}")
                         Text("Without it, talk on the set can set something off.")
+                    }
+                    if voice.choices.needsName {
+                        TextField("Name to listen for", text: $voice.choices.name, prompt: Text(SpokenCommand.usualName))
                     }
                     Picker("\u{201C}Two stops down\u{201D} changes", selection: $voice.choices.stops) {
                         ForEach([CameraSetting.aperture, .shutterSpeed, .iso], id: \.self) { Text($0.title).tag($0) }
@@ -303,7 +323,7 @@ struct OnSetPanel: View {
                     .help("In manual exposure. Otherwise it changes the exposure compensation.")
                     Picker("Answer with", selection: $voice.choices.answer) { ForEach(VoiceControl.Choices.Answer.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                 }
-                DisclosureGroup("What you can say", isExpanded: $showsPhrases) { PhraseList(name: voice.choices.needsName ? voice.choices.name : nil) }
+                DisclosureGroup("What you can say", isExpanded: $showsPhrases) { PhraseList(name: voice.choices.needsName ? voice.choices.ownName : nil) }
             } footer: {
                 Text("Everything here happens on this Mac. Sound is not kept, and no photo is ever marked or changed for you.").formFooter()
             }

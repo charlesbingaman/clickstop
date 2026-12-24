@@ -17,6 +17,8 @@ final class VoiceControl: ObservableObject {
         /// Whether a command begins with the name. Without it, a crew that talks may set something off.
         var needsName = true
         var name = SpokenCommand.usualName
+        /// An empty field means the usual one.
+        var ownName: String { name.contains(where: \.isLetter) ? name : SpokenCommand.usualName }
         var answer = Answer.sound
         /// What "two stops down" turns while the exposure is manual.
         var stops = CameraSetting.aperture
@@ -59,7 +61,7 @@ final class VoiceControl: ObservableObject {
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
                 return state = .failed("Detent may not use the microphone. Allow it in System Settings, under Privacy & Security.")
             }
-            let ear = Ear(names: [choices.name])
+            let ear = Ear(names: [choices.ownName])
             do {
                 let words = try await ear.listen()
                 guard !Task.isCancelled else { return await ear.stop() }
@@ -97,10 +99,10 @@ final class VoiceControl: ObservableObject {
             obey(order)
             (sentence, used) = ("", 0)
         } else if let order, !order.isEmpty {
-            // Quick where the words make sense already, and patient where they do not yet.
-            let isClear = SpokenCommand.read(order) != nil
+            // Quick where the words make sense already, and patient where more may come: a name for the set, or the rest of a command.
+            let commands = SpokenCommand.read(order), wait = commands == nil ? 1600 : commands?.last == .nextSet(nil) ? 1100 : 600
             pausing = Task {
-                try? await Task.sleep(for: .milliseconds(isClear ? 450 : 1600))
+                try? await Task.sleep(for: .milliseconds(wait))
                 if !Task.isCancelled { obey(order) }
             }
         }
@@ -111,7 +113,7 @@ final class VoiceControl: ObservableObject {
     /// Nil if the words were not meant for the camera.
     private func order(in text: String) -> String? {
         guard choices.needsName else { return text }
-        if let order = SpokenCommand.order(in: text, after: choices.name) {
+        if let order = SpokenCommand.order(in: text, after: choices.ownName) {
             if order.isEmpty { awakeUntil = .now + .seconds(6) }
             return order
         }
@@ -124,7 +126,10 @@ final class VoiceControl: ObservableObject {
         hearing = ""
         guard let commands = SpokenCommand.read(order) else {
             // Without the name, everything that is no command is just talk.
-            if choices.needsName { reply("\u{201C}\(order)\u{201D} is not a command", isDone: false) }
+            if choices.needsName {
+                // "The camera is over there" was meant for someone else, so a long sentence is no reason for a sound.
+                reply("\u{201C}\(order)\u{201D} is not a command", isDone: false, isHeard: order.split(separator: " ").count <= 4)
+            }
             return
         }
         awakeUntil = .now
@@ -139,9 +144,9 @@ final class VoiceControl: ObservableObject {
         reply(done.joined(separator: ", "), isDone: true)
     }
 
-    private func reply(_ words: String, isDone: Bool) {
+    private func reply(_ words: String, isDone: Bool, isHeard: Bool = true) {
         answer = (words, isDone)
-        switch choices.answer {
+        switch isHeard ? choices.answer : .none {
         case .none: break
         case .sound: NSSound(named: isDone ? "Tink" : "Funk")?.play()
         case .voice: model?.onSet.say(words)

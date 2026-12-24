@@ -178,6 +178,7 @@ final class ShootingModel: ObservableObject {
         lightroom.start()
         connectPhotos()
         loadPhotos()
+        library.lookQuietly()
         importer.onOpen = { [weak self] _ in self?.restLiveViewIfHidden() }
         importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onCopied = { [weak self] shoot in

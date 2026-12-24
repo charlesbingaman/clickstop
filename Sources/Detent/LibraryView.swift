@@ -761,6 +761,8 @@ private struct PhotoWords: View {
     @ViewState private var caption = ""
     @ViewState private var keywords = ""
     @ViewState private var isSent = false
+    /// As it was last read, to tell whether someone is writing.
+    @ViewState private var kept = ["", ""]
 
     var body: some View {
         let known = describer[record.id]
@@ -783,7 +785,7 @@ private struct PhotoWords: View {
         }
         .labelsHidden()
         .onAppear(perform: read)
-        .onReceive(describer.changed.filter { [id = record.id] in $0.contains(id) }) { _ in read() }
+        .onReceive(describer.changed.filter { [id = record.id] in $0.contains(id) }) { _ in if [caption, keywords] == kept { read() } }
         .onSubmit(keep)
         .onDisappear(perform: keep)
     }
@@ -792,6 +794,8 @@ private struct PhotoWords: View {
         let known = describer[record.id]
         caption = known?.caption ?? ""
         keywords = known?.keywords.joined(separator: ", ") ?? ""
+        kept = [caption, keywords]
+        isSent = false
     }
 
     private func keep() {
@@ -799,6 +803,7 @@ private struct PhotoWords: View {
         guard describer[record.id] != nil || !caption.isEmpty || !keywords.isEmpty else { return }
         let words = keywords.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         describer.write(caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), keywords: words, for: record.id, of: shoot)
+        kept = [caption, keywords]
     }
 }
 

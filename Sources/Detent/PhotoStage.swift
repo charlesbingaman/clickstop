@@ -307,6 +307,7 @@ struct CloseUps: View {
                     } else {
                         ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 320) }
                     }
+                    if !faces.isEmpty, desk.group(of: item.id).count > 1 { GroupFacesButton(desk: desk, photo: item.id) }
                     if faces.count < 2 { focusPoint(item, check) }
                     if let flaws { FlawList(desk: desk, flaws: flaws, item: item) }
                 }
