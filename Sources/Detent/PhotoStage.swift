@@ -110,7 +110,7 @@ private struct PhotoCaption: View {
                 Text(item.name).truncationMode(.middle).fontWeight(.medium)
                 if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(.secondary) }
                 if hasExposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(.secondary) }
-                if hasPlace, let note { Text(note).foregroundStyle(.secondary) }
+                if let note { Text(note).foregroundStyle(.secondary) }
                 if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(.secondary) }
                 if hint != nil { Divider().frame(height: 14) }
             }
