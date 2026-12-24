@@ -22,6 +22,8 @@ public actor SimulatedCamera: PTPTransport {
         .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3, .whiteBalance: 0,
         .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
         .drive: 0, .metering: 3, .pictureStyle: 0x81, .kelvin: 5200, .focusMode: 0, .focusArea: 1, .battery: 2, .quality: 0x8003, .displayVersion: 0x13,
+        .colorSpace: 1, .aspectRatio: 0, .noiseReduction: 2, .autoLighting: 0x10303, .shutterType: 0, .silentShutter: 0,
+        .continuousFocus: 0, .reviewTime: 2, .autoPowerOff: 60,
     ]
     /// Where the lens is focused, in small steps from the nearest point. Large steps are ten small ones.
     public private(set) var lens = 100
@@ -31,6 +33,10 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var zoomCorner = CGPoint.zero
     private var focusState: UInt32 = 0
     private var reportsDisplay = false
+    /// What was set by hand before Fv, while it is on.
+    private var beforeFv: [CanonProperty: UInt32]?
+    /// Whether each photo goes to both cards, and is announced for both.
+    private var usesBothCards = false
     /// Shutter speed, aperture and ISO by the meter, in the camera's codes.
     private var metered: [UInt32] = []
     private var bulbBegan: ContinuousClock.Instant?
@@ -112,6 +118,8 @@ public actor SimulatedCamera: PTPTransport {
         meter()
     }
 
+    public func setUsesBothCards(_ uses: Bool) { usesBothCards = uses }
+
     public func setCanFocus(_ canFocus: Bool) { self.canFocus = canFocus }
 
     /// Makes the next calls to an operation answer with these response codes.
@@ -143,12 +151,21 @@ public actor SimulatedCamera: PTPTransport {
             announceChoices(.iso, [0, 0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58, 0x5B, 0x5D, 0x60])
             announceChoices(.exposureCompensation, [0xF8, 0xFB, 0xFD, 0, 3, 5, 8])
             announceChoices(.exposureMode, [0, 1, 2, 3, 4, 0x37])
-            announceChoices(.whiteBalance, [0, 1, 8, 2, 3, 4, 5, 9])
+            announceChoices(.whiteBalance, [0, 23, 1, 8, 2, 3, 4, 5, 9])
             announceChoices(.kelvin, (25...100).map { $0 * 100 })
             announceChoices(.drive, [0, 0x12, 4, 5, 0x10, 0x11])
             announceChoices(.metering, [3, 4, 1, 5])
             announceChoices(.pictureStyle, [0x87, 0x81, 0x82, 0x83, 0x88, 0x84, 0x85, 0x86])
             announceChoices(.focusMode, [0, 1])
+            announceChoices(.colorSpace, [1, 2])
+            announceChoices(.aspectRatio, [0, 0xD, 1, 2, 7])
+            announceChoices(.noiseReduction, [0, 1, 2, 3])
+            announceChoices(.autoLighting, [0x10303, 0x10101, 0x10000, 0x10202])
+            announceChoices(.shutterType, [0, 3])
+            announceChoices(.silentShutter, [0, 1])
+            announceChoices(.continuousFocus, [0, 1])
+            announceChoices(.reviewTime, [0, 2, 4, 8, 0xFF])
+            announceChoices(.autoPowerOff, [30, 60, 180, 300, 600, 0])
             announceChoices(.focusArea, [10, 1, 5, 6, 4, 2])
             announceQualities()
         case CanonOperation.getEvents:
@@ -351,9 +368,18 @@ public actor SimulatedCamera: PTPTransport {
 
     /// The camera chooses the shutter speed or aperture itself in some modes, and then offers no values for it.
     private func followMode() {
-        let mode = values[.exposureMode]
-        announceChoices(.shutterSpeed, [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
-        announceChoices(.aperture, [0, 1].contains(mode) ? [] : Self.apertures)
+        let mode = values[.exposureMode], isFlexible = mode == 0x37
+        if isFlexible != (beforeFv != nil) {
+            // On Fv everything starts on Auto, and what was set by hand comes back afterwards.
+            let new = isFlexible ? [.shutterSpeed: 0, .aperture: 0, .iso: 0] : beforeFv ?? [:]
+            beforeFv = isFlexible ? values.filter { new.keys.contains($0.key) } : nil
+            for (property, value) in new {
+                values[property] = value
+                announce(property, value)
+            }
+        }
+        announceChoices(.shutterSpeed, isFlexible ? [0] + Self.shutterSpeeds : [0, 2].contains(mode) ? [] : Self.shutterSpeeds)
+        announceChoices(.aperture, isFlexible ? [0] + Self.apertures : [0, 1].contains(mode) ? [] : Self.apertures)
     }
 
     /// Chooses what the mode leaves to the camera. The scene is four stops brighter at the right edge than at
@@ -366,6 +392,12 @@ public actor SimulatedCamera: PTPTransport {
         let hasAutoISO = iso == 0
         if hasAutoISO { iso = 0x58 }
         switch mode {
+        case 0x37:
+            // The aperture stays in the middle if the shutter speed can follow the light, and ISO comes last.
+            let isShutterAuto = shutter == 0, isApertureAuto = aperture == 0
+            if isApertureAuto { aperture = isShutterAuto ? 0x30 : wanted + iso - shutter }
+            aperture = isApertureAuto ? min(max(aperture, 0x20), 0x50) : aperture
+            if isShutterAuto { shutter = wanted + iso - aperture } else if hasAutoISO { iso = shutter + aperture - wanted }
         case 0: (aperture, shutter) = (0x30, wanted + iso - 0x30)
         case 1: aperture = wanted + iso - shutter
         case 2: shutter = wanted + iso - aperture
@@ -448,7 +480,11 @@ public actor SimulatedCamera: PTPTransport {
         shots += 1
         let fileName = String(format: "DEMO%04d.", shots) + type
         let name = Data(fileName.utf8) + Data([0])
-        let handle = 0x9000_0000 + shots
+        announceFile(0x9000_0000 + shots, on: 0x0002_0001, fileName, format, name)
+        if usesBothCards { announceFile(0xA000_0000 + shots, on: 0x0001_0001, fileName, format, name) }
+    }
+
+    private func announceFile(_ handle: UInt32, on card: UInt32, _ fileName: String, _ format: UInt32, _ name: Data) {
         names[handle] = fileName
         var body = Data()
         if values[.captureDestination] == 4 {
@@ -456,7 +492,7 @@ public actor SimulatedCamera: PTPTransport {
             held.insert(handle)
             record(0xC186, body + name)
         } else {
-            for word in [handle, 0x0002_0001, format, 0, 0, UInt32(photo.count), 0, 0, 0] { body.append(le: word) }
+            for word in [handle, card, format, 0, 0, UInt32(photo.count), 0, 0, 0] { body.append(le: word) }
             record(0xC1A7, body + name)
         }
     }

@@ -25,7 +25,8 @@ struct ShootingView: View {
     @ViewState private var dialFrames: [CameraSetting: CGRect] = [:]
     @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
-    @ViewState private var showsImage = false
+    /// The setting whose values are open in a grid.
+    @ViewState private var openTile: CameraSetting?
     /// Asked for its place when something happens there, because a reported one can be out of date.
     @ViewState private var viewerPlace = PlaceFinder.Place()
     private var viewerFrame: CGRect { viewerPlace.frame }
@@ -52,13 +53,11 @@ struct ShootingView: View {
 
     private var layout: PanelLayout { settings.choices.layout }
 
-    /// In manual exposure the camera ignores compensation, so its place goes to white balance alone.
+    /// In manual exposure the camera ignores compensation, so it makes room for the other dials.
     private var dials: [CameraSetting] {
         var dials = settings.choices.dials.filter { !(model.camera.isManual && $0 == .exposureCompensation) }
-        // The temperature appears next to the white balance that uses it.
-        if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin), let place = dials.firstIndex(of: .whiteBalance) {
-            dials.insert(.kelvin, at: place + 1)
-        }
+        // The temperature appears while the white balance uses it.
+        if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin) { dials.append(.kelvin) }
         return dials
     }
 
@@ -144,12 +143,12 @@ struct ShootingView: View {
             .popover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
         }
         ToolbarItem(id: "image", placement: .primaryAction) {
-            Button("Image Settings", systemImage: "camera.filters") { showsImage.toggle() }
+            Button("Camera Settings", systemImage: "camera.aperture") { model.showsCameraSettings.toggle() }
                 // This symbol is partly see-through on its own, and would look switched off beside the others.
                 .symbolRenderingMode(.monochrome)
-                .help("Color, file quality, metering and drive (X)")
-                .popover(isPresented: $showsImage, arrowEdge: .bottom) {
-                    ImagePanel(model: model, neutral: model.neutral) { showsImage = false }
+                .help("RAW and JPEG, color, drive, focus and all other camera settings (X)")
+                .popover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
+                    CameraSettingsPanel(model: model, neutral: model.neutral) { model.showsCameraSettings = false }
                 }
         }
         ToolbarItem(id: "series", placement: .primaryAction) {
@@ -249,6 +248,7 @@ struct ShootingView: View {
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
             }
+            if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, isRow: isRow) }
             ShutterButton(model: model, series: series).frame(width: isRow ? 176 : nil, height: isRow ? nil : 164)
         }
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
@@ -351,6 +351,14 @@ struct ShootingView: View {
             let autofocus = event.modifierFlags.contains(.shift) ? false : nil
             if !model.shutterHeld(autofocus: autofocus) { model.pressShutter(autofocus: autofocus) }
             return true
+        case 36, 76 where openTile != nil:
+            openTile = nil
+            return true
+        case 51, 117: // backspace, delete: like the trash button on the camera
+            guard desk.current == nil else { return false }
+            if event.isARepeat { return true }
+            if event.modifierFlags.contains(.option) { model.resetExposure() } else { model.reset(active) }
+            return true
         case 36, 76: // return, enter
             guard dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
             typing = active
@@ -359,15 +367,16 @@ struct ShootingView: View {
             focus.move(event.keyCode == 43 ? -1 : 1, event.modifierFlags.contains(.shift) ? .large : nil)
             return true
         case 124, 126: // right, up
-            model.step(active, by: 1)
+            model.step(openTile ?? active, by: 1)
             return true
         case 123, 125: // left, down
-            model.step(active, by: -1)
+            model.step(openTile ?? active, by: -1)
             return true
         case 53: // escape
             if series.isRunning { series.stop(); return true }
+            if openTile != nil { openTile = nil; return true }
             if model.neutral.isPicking { model.neutral.isPicking = false; return true }
-            if series.isOpen || showsImage || client.isOpen { series.isOpen = false; showsImage = false; client.isOpen = false; return true }
+            if series.isOpen || model.showsCameraSettings || client.isOpen { series.isOpen = false; model.showsCameraSettings = false; client.isOpen = false; return true }
             if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
             guard showsTools || desk.current != nil else { return false }
             if showsTools { showsTools = false } else if !desk.stepBack() { model.closeReview() }
@@ -383,6 +392,9 @@ struct ShootingView: View {
             return true
         } else if let setting = dials.first(where: { $0.key == key }) {
             active = setting
+        } else if let setting = CameraSetting.forTiles.first(where: { $0.key == key }) {
+            // Without its button, the grid has no place to open from.
+            if settings.choices.tiles.contains(setting) { openTile = openTile == setting ? nil : setting } else { model.showsCameraSettings = true }
         } else if key == "N", shoots.current != nil {
             model.isChoosingSet = true
         } else if key == "L" {
@@ -392,7 +404,7 @@ struct ShootingView: View {
         } else if key == "Q" {
             if !event.isARepeat { series.isOpen.toggle() }
         } else if key == "X" {
-            if !event.isARepeat { showsImage.toggle() }
+            if !event.isARepeat { model.showsCameraSettings.toggle() }
         } else if key == "T" {
             showsTools.toggle()
         } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools).first(where: { $0.key == key }) {

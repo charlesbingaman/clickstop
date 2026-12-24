@@ -2,10 +2,9 @@ import Cameras
 import SwiftUI
 
 extension CameraSetting {
-    /// What can be on a dial, in the order they are listed.
-    static let forDials: [CameraSetting] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .whiteBalance, .kelvin, .drive,
-                                            .quality, .metering, .pictureStyle, .focusArea]
-    static let standardDials: [CameraSetting] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .whiteBalance]
+    /// What can be on a dial, in the order they are listed: only numbers, which have a before and an after.
+    static let forDials: [CameraSetting] = [.shutterSpeed, .aperture, .iso, .exposureCompensation, .kelvin]
+    static let standardDials: [CameraSetting] = [.shutterSpeed, .aperture, .iso, .exposureCompensation]
 
     var title: String {
         switch self {
@@ -16,12 +15,30 @@ extension CameraSetting {
         case .exposureCompensation: "Compensation"
         case .whiteBalance: "White Balance"
         case .kelvin: "Color Temperature"
-        case .quality: "Image Quality"
+        case .quality: "File Format"
         case .metering: "Metering"
         case .drive: "Drive"
         case .pictureStyle: "Picture Style"
         case .focusMode: "Focus Mode"
         case .focusArea: "Focus Area"
+        case .colorSpace: "Color Space"
+        case .aspectRatio: "Aspect Ratio"
+        case .noiseReduction: "High ISO Noise Reduction"
+        case .autoLighting: "Auto Lighting Optimizer"
+        case .shutterType: "Shutter Type"
+        case .silentShutter: "Silent Shutter"
+        case .continuousFocus: "Continuous Focus"
+        case .reviewTime: "Image Review"
+        case .autoPowerOff: "Auto Power Off"
+        }
+    }
+
+    /// For a small button.
+    var shortTitle: String {
+        switch self {
+        case .quality: "File Format"
+        case .pictureStyle: "Style"
+        default: title
         }
     }
 
@@ -43,9 +60,6 @@ extension CameraSetting {
         default: nil
         }
     }
-
-    /// Words need more room than numbers.
-    var hasWords: Bool { ![.shutterSpeed, .aperture, .iso, .exposureCompensation, .kelvin].contains(self) }
 }
 
 /// One camera setting on a lens ring. The ring turns and the blue dot stays: it marks where
@@ -68,20 +82,20 @@ struct ExposureDial: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private var choices: [SettingValue] { model.camera.choices[setting] ?? [] }
-    private var index: Int? { model.value(of: setting).flatMap { choices.firstIndex(of: $0) } }
-    /// Nothing is asked of the camera while a new value is on its way to it.
-    private var isAutomatic: Bool { model.camera.isAutomatic(setting) && model.value(of: setting) == model.camera.values[setting] }
+    /// What the ring carries.
+    private var scale: [SettingValue] { model.camera.scale(of: setting) }
+    private var index: Int? { model.place(of: setting) }
+    private var isAutomatic: Bool { model.isAutomatic(setting) }
+    /// Whether this setting alone can be left to the camera, as each can on Fv.
+    private var hasAuto: Bool { model.camera.canBeAuto(setting) }
     /// Where the camera's choice shows large, the name says that it was the camera.
-    private var name: String { isAutomatic && model.inUse(setting)?.name != "Auto" ? "Auto \(setting.title)" : setting.title }
+    private var name: String { isAutomatic && !hasAuto && model.inUse(setting)?.isAuto == false ? "Auto \(setting.title)" : setting.title }
     /// Whether the large value is what a photo would be taken with now.
     private var isCurrent: Bool {
         guard isAutomatic, model.camera.abilities.contains(.meter) else { return !choices.isEmpty }
         return model.camera.metered[setting]?.isLive ?? !choices.isEmpty
     }
-    private var pitch: CGFloat {
-        if setting.hasWords { return choices.contains { $0.name.count > 14 } ? 140 : 96 }
-        return setting == .kelvin ? 30 : 44
-    }
+    private var pitch: CGFloat { setting == .kelvin ? 30 : 44 }
 
     var body: some View {
         let position = Double(index ?? 0) - shift / stride
@@ -98,12 +112,8 @@ struct ExposureDial: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(isCurrent ? Theme.ink : Theme.soft)
-                HStack(spacing: 7) {
-                    Text(name)
-                        .font(Theme.text(13, .medium)).foregroundStyle(Theme.soft).lineLimit(1)
-                    if let key = setting.key { KeyCap(key: key) }
-                }
-                .frame(height: DialShape.label)
+                // The name is above the gestures, because it can carry a button.
+                Color.clear.frame(height: DialShape.label)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
@@ -124,16 +134,19 @@ struct ExposureDial: View {
                     .simultaneousGesture(TapGesture(count: 2).onEnded { if !choices.isEmpty { typing = setting } })
             }
         }
+        .overlay(alignment: .bottom) { label }
         .popover(isPresented: Binding(get: { typing == setting }, set: { if !$0, typing == setting { typing = nil } }), arrowEdge: .leading) { entry }
         .simultaneousGesture(drag)
         .onHover { if $0 { activate() } }
-        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : "Scroll, drag, or double-click to type a value.")
+        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : hasAuto ? "Scroll, drag, or double-click to type a value. Delete sets it to Auto."
+            : "Scroll, drag, or double-click to type a value.")
         .contextMenu {
             ForEach(menuValues, id: \.self) { value in Button(value.name) { model.set(setting, to: value) } }
             if !choices.isEmpty {
                 Divider()
                 Button("Type a Value…") { typing = setting }
             }
+            if CameraStatus.exposure.contains(where: model.camera.canBeAuto) { Button("Set All to Auto", action: model.resetExposure) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
@@ -141,6 +154,31 @@ struct ExposureDial: View {
         .accessibilityAdjustableAction { direction in
             model.step(setting, by: direction == .increment ? 1 : -1)
         }
+        .accessibilityActions { if hasAuto { Button(isAutomatic ? "Lock" : "Set to Auto") { model.toggleAuto(setting) } } }
+    }
+
+    private var label: some View {
+        HStack(spacing: 7) {
+            Text(name).font(Theme.text(13, .medium)).foregroundStyle(Theme.soft).lineLimit(1).allowsHitTesting(false)
+            if hasAuto {
+                Button { model.toggleAuto(setting) } label: {
+                    Text("Auto").font(Theme.text(11, .semibold))
+                        .foregroundStyle(isAutomatic ? Theme.onAccent : Theme.soft)
+                        .padding(.horizontal, 7)
+                        .frame(height: 18)
+                        .background(isAutomatic ? Theme.accent : .clear, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.line, lineWidth: isAutomatic ? 0 : 1))
+                        // Larger than it looks, for a finger.
+                        .contentShape(Rectangle().inset(by: -12))
+                }
+                .buttonStyle(.plain)
+                .help(isAutomatic ? "Lock the value the camera has chosen" : "Let the camera choose (Delete)")
+            }
+            if let key = setting.key { KeyCap(key: key).allowsHitTesting(false) }
+        }
+        .frame(height: DialShape.label)
+        .padding(.bottom, 6)
+        .accessibilityHidden(true)
     }
 
     /// The whole list where it is short, or else its full stops.
@@ -170,8 +208,8 @@ struct ExposureDial: View {
 
     /// Full stops are long and carry a number.
     private var marks: [DialRing.Mark] {
-        choices.enumerated().map { index, value in
-            let isLong = setting == .kelvin ? index % 5 == 0 : value.isFullStop(in: setting) || index == 0 || index == choices.count - 1
+        scale.enumerated().map { index, value in
+            let isLong = setting == .kelvin ? index % 5 == 0 : value.isFullStop(in: setting) || index == 0 || index == scale.count - 1
             return DialRing.Mark(isLong: isLong, label: isLong ? text(value) : "")
         }
     }
@@ -187,8 +225,8 @@ struct ExposureDial: View {
                     activate()
                 }
                 let wanted = start - Int((move.translation.width / stride).rounded())
-                let target = min(max(wanted, 0), choices.count - 1)
-                if target != index { model.set(setting, to: choices[target]) }
+                let target = min(max(wanted, 0), scale.count - 1)
+                if target != index { model.set(setting, to: scale[target]) }
                 let rest = move.translation.width + CGFloat(target - start) * stride
                 shift = min(max(rest, -stride / 2), stride / 2)
             }

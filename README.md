@@ -104,9 +104,11 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 
 ## Shooting
 
-- **Settings** are dials: scroll over one, drag it, use the arrow keys, or double-click it to type a value.
+- **Numbers** are dials: scroll over one, drag it, use the arrow keys, or double-click it to type a value.
   Where the camera chooses, as the shutter speed on Av, the dial follows its meter and says Auto.
-  Mode, drive, quality, metering, picture style and color temperature can be changed too.
+  On Fv, turn a dial to lock its value, and press Delete or click Auto to give it back to the camera.
+- **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
+  Everything else the camera lets the computer change is in Camera Settings (X).
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
 - **Series** (Q): brackets, focus stacks between two points set on the live view, intervals, a timer and Bulb.
 - **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
@@ -138,11 +140,13 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 |---|---|
 | Space | Take a photo, or start or stop a series. Hold it for a burst in a continuous drive mode |
 | Shift-Space | Take a photo without focusing first |
-| S, A, I, C, W, D | Choose shutter speed, aperture, ISO, exposure compensation, white balance or drive |
+| S, A, I, C | Choose shutter speed, aperture, ISO or exposure compensation |
+| Delete, Option-Delete | Set the chosen value to Auto, or all of them, where the camera allows it, as on Fv |
+| W, D | Open white balance or drive |
 | Arrow keys, Return | Change the chosen setting, or type its value |
 | 1 to 8 | Choose the shooting mode, in the order shown |
 | K; comma and period | Focus controls; focus nearer and farther, with Shift in large steps |
-| Q, X, T | Series, image settings, all assistants |
+| Q, X, T | Series, camera settings, all assistants |
 | Z, G, O, V, Y, U | Zoom, overlays, picture overlay, mirror, focus areas, focusing before each shot |
 | F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
 | L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |

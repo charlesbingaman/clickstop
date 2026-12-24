@@ -63,6 +63,7 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var isHolding = false
     /// Whether the list of sets is open.
     @Published var isChoosingSet = false
+    @Published var showsCameraSettings = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
     @Published private var wanted: [CameraSetting: SettingValue] = [:]
     private(set) var timings = Timings()
@@ -847,10 +848,31 @@ final class ShootingModel: ObservableObject {
 
     /// Moves a setting along the list of values the camera offers.
     func step(_ setting: CameraSetting, by offset: Int) {
-        guard let choices = camera.choices[setting], let value = value(of: setting),
-              let index = choices.firstIndex(of: value) else { return }
-        let target = min(max(index + offset, 0), choices.count - 1)
-        if target != index { set(setting, to: choices[target]) }
+        let scale = camera.scale(of: setting)
+        guard let index = place(of: setting) else { return }
+        let target = min(max(index + offset, 0), scale.count - 1)
+        if target != index { set(setting, to: scale[target]) }
+    }
+
+    /// Where the dial of a setting stands.
+    func place(of setting: CameraSetting) -> Int? {
+        camera.place(of: inUse(setting), on: setting) ?? (camera.canBeAuto(setting) ? camera.place(of: .auto, on: setting) : nil)
+    }
+
+    /// Whether a setting is left to the camera, or is about to be.
+    func isAutomatic(_ setting: CameraSetting) -> Bool { wanted[setting].map(\.isAuto) ?? camera.isAutomatic(setting) }
+
+    /// Hands one setting back to the camera, like the trash button on its body.
+    func reset(_ setting: CameraSetting) {
+        if let value = camera.resetValue(of: setting), value != self.value(of: setting) { set(setting, to: value) }
+    }
+
+    func resetExposure() { (CameraStatus.exposure + [.exposureCompensation]).forEach(reset) }
+
+    /// Keeps the value that the camera has chosen, or lets it choose again.
+    func toggleAuto(_ setting: CameraSetting) {
+        guard isAutomatic(setting) else { return reset(setting) }
+        if let place = place(of: setting) { set(setting, to: camera.scale(of: setting)[place]) }
     }
 
     func copyReport() {

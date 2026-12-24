@@ -48,21 +48,6 @@ public struct CameraStatus: Sendable, Equatable {
         }
     }
 
-    /// Whether the camera chooses this itself now, in its shooting mode or because it is set to Auto.
-    public func isAutomatic(_ setting: CameraSetting) -> Bool {
-        guard [.shutterSpeed, .aperture, .iso].contains(setting), let value = values[setting], value.name != "Bulb" else { return false }
-        // In manual exposure a setting without choices is one that cannot be changed, such as a lens without contacts.
-        return value.name == "Auto" || (!isManual && choices[setting]?.isEmpty != false)
-    }
-
-    /// What a photo would be taken with. Without a word from the meter, a camera that has one says "Auto",
-    /// because the value that was last set by hand would be wrong.
-    public func inUse(_ setting: CameraSetting) -> SettingValue? {
-        guard isAutomatic(setting) else { return values[setting] }
-        return metered[setting]?.value ?? (abilities.contains(.meter) ? SettingValue("Auto") : values[setting])
-    }
-
-    public var isManual: Bool { values[.mode]?.name == "M" }
     public var isContinuous: Bool { values[.drive]?.name.localizedCaseInsensitiveContains("continuous") == true }
 }
 
@@ -89,6 +74,11 @@ public struct CameraObject: Sendable, Equatable {
         self.size = size
         self.name = name
         self.isHeldForHost = isHeldForHost
+    }
+
+    /// A second announcement of the same file has the same handle, or on another card the same name and size.
+    package func isSameFile(as other: CameraObject) -> Bool {
+        handle == other.handle ? size == other.size : name != nil && name != "" && name == other.name && size == other.size
     }
 
     package static let folderFormat: UInt16 = 0x3001

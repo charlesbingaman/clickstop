@@ -369,6 +369,54 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         await session.close()
     }
 
+    @Test func locksAndFreesEachValueOnFv() async throws {
+        let session = try await openSession(makeCamera())
+        try await session.setAndWait(.mode, to: SettingValue("Fv"))
+        try await session.pollEvents()
+        var status = await session.status
+        for setting in CameraStatus.exposure {
+            #expect(status.isAutomatic(setting) && status.canBeAuto(setting))
+            #expect(status.inUse(setting)?.isAuto == false)
+            #expect(!status.scale(of: setting).contains(.auto))
+        }
+        // Turning goes on from what the camera has chosen.
+        let place = try #require(status.place(of: .auto, on: .shutterSpeed))
+        #expect(status.scale(of: .shutterSpeed)[place] == status.inUse(.shutterSpeed))
+        try await session.setAndWait(.shutterSpeed, to: SettingValue("1/60"))
+        status = await session.status
+        #expect(!status.isAutomatic(.shutterSpeed) && status.isAutomatic(.aperture) && !status.isManual)
+        try await session.setAndWait(.aperture, to: SettingValue("f/4"))
+        try await session.setAndWait(.iso, to: SettingValue("400"))
+        #expect(await session.status.isManual)
+        for setting in CameraStatus.exposure {
+            let reset = try #require(await session.status.resetValue(of: setting))
+            try await session.setAndWait(setting, to: reset)
+        }
+        status = await session.status
+        #expect(CameraStatus.exposure.allSatisfy(status.isAutomatic))
+        // What was set by hand comes back with the old mode.
+        try await session.setAndWait(.mode, to: SettingValue("M"))
+        try await session.pollEvents()
+        status = await session.status
+        #expect(status.inUse(.shutterSpeed)?.name == "1/125" && !status.canBeAuto(.shutterSpeed) && status.canBeAuto(.iso))
+    }
+
+    @Test(arguments: [CaptureDestination.card, .computer])
+    func takesAPhotoOnTwoCardsOnce(_ destination: CaptureDestination) async throws {
+        let camera = makeCamera()
+        await camera.setUsesBothCards(true)
+        let session = try await openSession(camera)
+        try await session.setDestination(destination)
+        try await session.takePhoto(autofocus: true)
+        try await session.takePhoto(autofocus: true)
+        try await session.pollEvents()
+        let objects = await session.takePendingObjects()
+        #expect(objects.map(\.fileName) == ["DEMO0001.JPG", "DEMO0002.JPG"])
+        for object in objects { try await session.confirmStored(object) }
+        // Both copies in the camera's memory are let go, or it would fill up.
+        #expect(await camera.calls.filter { $0.operation == CanonOperation.transferComplete }.count == (destination == .computer ? 4 : 0))
+    }
+
     @Test func saysAutoUntilTheMeterAnswers() {
         var status = CameraStatus()
         status.values = [.mode: SettingValue("Av"), .shutterSpeed: SettingValue("1/125")]

@@ -54,6 +54,15 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case recording = 0xD1B8
     /// How reports of the camera's displays are laid out.
     case displayVersion = 0xD199
+    case colorSpace = 0xD10F
+    case aspectRatio = 0xD194
+    case noiseReduction = 0xD178
+    case autoLighting = 0xD1C1
+    case shutterType = 0xD21A
+    case silentShutter = 0xD129
+    case continuousFocus = 0xD1C9
+    case reviewTime = 0xD1A9
+    case autoPowerOff = 0xD114
 
     /// The shooting modes to offer, in the order photographers know them. Bulb, movie and
     /// the automatic scenes are left out because the app cannot run them properly yet.
@@ -68,7 +77,8 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
 
     var valueSize: Int {
         switch self {
-        case .availableShots, .captureDestination, .liveViewOutput, .kelvin, .focusArea, .displayVersion: return 4
+        case .availableShots, .captureDestination, .liveViewOutput, .kelvin, .focusArea, .displayVersion,
+             .aspectRatio, .autoLighting, .shutterType, .silentShutter, .continuousFocus, .autoPowerOff: return 4
         default: return 2
         }
     }

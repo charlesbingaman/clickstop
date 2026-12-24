@@ -7,6 +7,9 @@ extension CameraSession {
         .mode: .exposureMode, .shutterSpeed: .shutterSpeed, .aperture: .aperture, .iso: .iso,
         .exposureCompensation: .exposureCompensation, .whiteBalance: .whiteBalance, .kelvin: .kelvin, .quality: .quality,
         .metering: .metering, .drive: .drive, .pictureStyle: .pictureStyle, .focusMode: .focusMode, .focusArea: .focusArea,
+        .colorSpace: .colorSpace, .aspectRatio: .aspectRatio, .noiseReduction: .noiseReduction, .autoLighting: .autoLighting,
+        .shutterType: .shutterType, .silentShutter: .silentShutter, .continuousFocus: .continuousFocus,
+        .reviewTime: .reviewTime, .autoPowerOff: .autoPowerOff,
     ]
 
     public var status: CameraStatus {
@@ -16,7 +19,15 @@ extension CameraSession {
             status.values[setting] = state.values[property].map { CanonValue.value($0, of: property) }
             guard var offered = state.choices[property] ?? (property == .exposureMode ? [] : nil) else { continue }
             if property == .exposureMode { offered = CanonProperty.shootingModes(offered: offered, camera: info.model) }
-            status.choices[setting] = offered.map { CanonValue.value($0, of: property) }
+            var choices: [SettingValue] = []
+            for value in offered.map({ CanonValue.value($0, of: property) }) where !choices.contains(value) { choices.append(value) }
+            status.choices[setting] = choices
+        }
+        // On Fv each of the three can be handed back to the camera, also if its list does not say so.
+        if status.values[.mode]?.name == "Fv" {
+            for setting in CameraStatus.exposure where status.choices[setting]?.isEmpty == false && !status.canBeAuto(setting) {
+                status.choices[setting]?.insert(.auto, at: 0)
+            }
         }
         for (setting, property) in Self.properties {
             guard let reading = state.readings[property], let value = CanonValue.metered(reading.code, of: property) else { continue }
@@ -54,6 +65,12 @@ extension CameraSession {
          "Last shot: \(lastShot.isEmpty ? "none" : lastShot), focus mode \(state.values[.focusMode].map(String.init) ?? "not given")",
          "Display: version \(state.values[.displayVersion].map { String($0, radix: 16) } ?? "not given"), last report "
              + (lastDisplay.isEmpty ? "none" : lastDisplay.map { String(format: "%02x", $0) }.joined(separator: " ")),
+         "Files: " + (announced.suffix(4).map { "\($0.fileName) \(String($0.handle, radix: 16))" }
+             + repeats.suffix(4).map { "again \($0.fileName) \(String($0.handle, radix: 16))" }).joined(separator: ", "),
+         "Codes: " + [CanonProperty.exposureMode, .shutterSpeed, .aperture, .iso, .shutterType, .autoLighting, .aspectRatio].map { property in
+             let hex = { (code: UInt32) in String(code, radix: 16) }
+             return "\(property) \(state.values[property].map(hex) ?? "none") of [\((state.choices[property] ?? []).map(hex).joined(separator: " "))]"
+         }.joined(separator: ", "),
          "Model: \(info.model.isEmpty ? "not given" : info.model), \(info.operations.count) operations"]
     }
 

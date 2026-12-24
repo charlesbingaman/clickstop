@@ -8,7 +8,7 @@ enum CanonValue {
         case .shutterSpeed:
             return shutter[code].map { SettingValue($0, amount: seconds($0)) } ?? unknown(code)
         case .aperture:
-            return aperture[code].map { SettingValue("f/" + $0, amount: Double($0)) } ?? (code == 0 ? SettingValue("Auto") : unknown(code))
+            return aperture[code].map { SettingValue("f/" + $0, amount: Double($0)) } ?? ([0, 0xB0, 0xFFFF].contains(code) ? .auto : unknown(code))
         case .iso: return iso[code].map { SettingValue($0, amount: Double($0)) } ?? unknown(code)
         case .exposureCompensation: return compensation(code)
         case .whiteBalance: return SettingValue(whiteBalance[code] ?? "Custom \(code)")
@@ -20,6 +20,15 @@ enum CanonValue {
         case .focusMode: return SettingValue(focusMode[code] ?? "Focus \(code)")
         case .focusArea: return SettingValue(focusArea[code] ?? "Area \(code)")
         case .quality: return SettingValue(ImageQuality(code: code).name)
+        case .colorSpace: return SettingValue(colorSpace[code] ?? "Space \(code)")
+        case .aspectRatio: return SettingValue(aspectRatio[code] ?? "Ratio \(code)")
+        case .noiseReduction: return SettingValue(noiseReduction[code] ?? "Level \(code)")
+        // The other bytes say whether it also works on M.
+        case .autoLighting: return SettingValue(autoLighting[code & 0xFF] ?? "Level \(code & 0xFF)")
+        case .shutterType: return SettingValue(shutterType[code] ?? "Type \(code)")
+        case .silentShutter, .continuousFocus: return SettingValue(code == 0 ? "Off" : "On")
+        case .reviewTime: return SettingValue(code == 0 ? "Off" : code == 0xFF ? "Hold" : "\(code) s", amount: Double(code))
+        case .autoPowerOff: return powerOff(code)
         default: return SettingValue(String(code), amount: Double(code))
         }
     }
@@ -38,15 +47,23 @@ enum CanonValue {
         if let code = offered.first(where: { self.value($0, of: property) == value }) { return code }
         // Not every body lists what it takes.
         if property == .kelvin { return value.amount.map { UInt32($0) } }
+        if property == .aperture, value.isAuto { return 0 }
         return tables[property]?.keys.sorted().first { self.value($0, of: property) == value }
     }
 
     private static let tables: [CanonProperty: [UInt32: String]] = [
         .shutterSpeed: shutter, .aperture: aperture, .iso: iso, .whiteBalance: whiteBalance, .exposureMode: mode, .drive: drive,
         .metering: metering, .pictureStyle: pictureStyle, .focusMode: focusMode, .focusArea: focusArea,
+        .colorSpace: colorSpace, .aspectRatio: aspectRatio, .noiseReduction: noiseReduction, .shutterType: shutterType,
+        .silentShutter: [0: "Off", 1: "On"], .continuousFocus: [0: "Off", 1: "On"],
     ]
 
     private static func unknown(_ code: UInt32) -> SettingValue { SettingValue("?" + String(code, radix: 16)) }
+
+    private static func powerOff(_ code: UInt32) -> SettingValue {
+        guard code != 0, code != .max else { return SettingValue("Never") }
+        return SettingValue(code < 60 ? "\(code) s" : "\(code / 60) min", amount: Double(code))
+    }
 
     private static func seconds(_ name: String) -> Double? {
         if name.hasSuffix("\"") { return Double(name.dropLast()) }
@@ -67,6 +84,11 @@ enum CanonValue {
         0x10: "Timer 10 s", 0x11: "Timer 2 s", 0x12: "Continuous High+", 0x13: "Single Silent", 0x14: "Continuous Silent",
         0x15: "Continuous High Silent", 0x16: "Continuous Low Silent",
     ]
+    static let colorSpace: [UInt32: String] = [1: "sRGB", 2: "Adobe RGB"]
+    static let aspectRatio: [UInt32: String] = [0: "3:2", 1: "1:1", 2: "4:3", 7: "16:9", 0xD: "1.6x Crop"]
+    static let noiseReduction: [UInt32: String] = [0: "Off", 1: "Low", 2: "Standard", 3: "High", 4: "Multi Shot"]
+    static let autoLighting: [UInt32: String] = [0: "Standard", 1: "Low", 2: "High", 3: "Off"]
+    static let shutterType: [UInt32: String] = [0: "Electronic First Curtain", 3: "Electronic"]
     static let metering: [UInt32: String] = [
         0: "Center-Weighted", 1: "Spot", 2: "Average", 3: "Evaluative", 4: "Partial", 5: "Center-Weighted Average",
     ]
@@ -88,6 +110,7 @@ enum CanonValue {
         0: "P", 1: "Tv", 2: "Av", 3: "M", 4: "Bulb", 7: "C1", 0x10: "C2", 0x11: "C3", 0x14: "Movie", 0x16: "A+", 0x37: "Fv",
     ]
     static let shutter: [UInt32: String] = [
+        0x00: "Auto",
         0x04: "Bulb", 0x0C: "Bulb", 0x10: "30\"", 0x13: "25\"", 0x14: "20\"", 0x15: "20\"",
         0x18: "15\"", 0x1B: "13\"", 0x1C: "10\"", 0x1D: "10\"", 0x20: "8\"", 0x23: "6.3\"",
         0x24: "6\"", 0x25: "5\"", 0x28: "4\"", 0x2B: "3.2\"", 0x2C: "3\"", 0x2D: "2.5\"",

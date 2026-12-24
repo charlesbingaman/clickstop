@@ -32,6 +32,10 @@ public actor CameraSession: RemoteCamera {
     /// `state` in plain words. It is asked for many times a second and seldom changes.
     var translated: CameraStatus?
     private var pendingObjects: [CameraObject] = []
+    /// The newest files the camera announced, to know one that it announces again.
+    private(set) var announced: [CameraObject] = []
+    /// Other announcements of the same files, for the timing report too.
+    private(set) var repeats: [CameraObject] = []
     /// What the camera was set to before this app changed it.
     struct Originals: Sendable, Equatable {
         var output: UInt32?
@@ -149,7 +153,13 @@ public actor CameraSession: RemoteCamera {
             guard let property = CanonProperty(rawValue: id) else { return }
             state.choices[property] = choices
         case .objectReady(let object):
-            pendingObjects.append(object)
+            // A camera that writes to both of its cards announces each photo twice, under two handles.
+            if announced.contains(where: { $0.isSameFile(as: object) }) {
+                repeats = repeats.suffix(99) + [object]
+            } else {
+                announced = announced.suffix(499) + [object]
+                pendingObjects.append(object)
+            }
         case .displayChanged(let body):
             lastDisplay = body
             readDisplay()
@@ -411,8 +421,10 @@ public actor CameraSession: RemoteCamera {
 
     /// Tells the camera that a photo held in its memory is safely stored.
     public func confirmStored(_ object: CameraObject) async throws {
-        guard object.isHeldForHost else { return }
-        try await run(CanonOperation.transferComplete, [object.handle])
+        for copy in [object] + repeats where copy.isHeldForHost && (copy.handle == object.handle || copy.isSameFile(as: object)) {
+            try await run(CanonOperation.transferComplete, [copy.handle])
+        }
+        repeats.removeAll { $0.isHeldForHost && $0.isSameFile(as: object) }
     }
 
     // MARK: Transactions
