@@ -60,11 +60,16 @@ enum SampleFiles {
     static func photo(orientation: Int = 1, second: String = "30", fraction: String = "25") -> (main: [Int: Value], exif: [Int: Value], canon: [Int: Value]) {
         // Three focus points of 100 by 50 in a picture of 1000 by 500. The first two are in focus.
         let focus = [0, 2, 3, 3, 1000, 500, 1000, 500] + [100, 100, 100] + [50, 50, 50] + [0, 200, -300].map { $0 & 0xFFFF } + [0, 100, 0] + [0b011]
-        return ([0x0110: .text("Canon EOS R5"), 0x0112: .short([orientation])],
+        // The first value of each list is its length in bytes. 20 is the shooting mode; 8, 9 and 10 are white balance, kelvin and picture style.
+        var settings = [Int](repeating: 0, count: 26), developing = [Int](repeating: 0, count: 14)
+        (settings[0], settings[20]) = (52, 8)
+        (developing[0], developing[8], developing[9], developing[10]) = (28, 9, 5600, 0x88)
+        return ([0x0110: .text("Canon EOS R5"), 0x0112: .short([orientation]), 0x013B: .text("A Photographer"), 0x8298: .text(" ")],
                 [0x829A: .ratio(1, 250), 0x829D: .ratio(28, 10), 0x8827: .short([400]), 0x920A: .ratio(85, 1),
                  0x9003: .text("2026:12:24 10:15:\(second)"), 0x9291: .text(fraction), 0xA434: .text("RF85mm F1.2 L USM"),
-                 0xA002: .long([8192]), 0xA003: .long([5464])],
-                [0x0026: .short(focus)])
+                 0xA002: .long([8192]), 0xA003: .long([5464]), 0x8822: .short([1]), 0x9207: .short([5]), 0x9209: .short([16]),
+                 0xA001: .short([65_535]), 0xA403: .short([1]), 0xA431: .text("012345678901"), 0xA435: .text("0000000000")],
+                [0x0026: .short(focus), 0x0001: .short(settings), 0x0007: .text("Firmware Version 2.1.0"), 0x00A0: .short(developing)])
     }
 
     static func box(_ name: String, _ body: Data) -> Data { big(body.count + 8, 4) + Data(name.utf8) + body }
