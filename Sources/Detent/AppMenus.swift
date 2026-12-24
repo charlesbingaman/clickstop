@@ -73,6 +73,14 @@ struct AppMenus: Commands {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
                 .keyboardShortcut("r", modifiers: [.command, .shift])
         }
+        CommandGroup(after: .textEditing) {
+            Button("Find Photos…", systemImage: "magnifyingglass") {
+                library.isOpen = true
+                library.isSearching = true
+            }
+            .keyboardShortcut("f")
+            .disabled(hasSheet || (library.isOpen && library.isCulling))
+        }
         SidebarCommands()
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
@@ -299,6 +307,7 @@ struct ShortcutList: View {
             }
             Section("Library and Culling") {
                 row("Shooting, or the library", "⌘1", "⌘2")
+                row("Find photos", "⌘F")
                 row("Open the photo large", "Return")
                 row("Next or previous photo", "Left", "Right")
                 row("Next or previous group", "Up", "Down")

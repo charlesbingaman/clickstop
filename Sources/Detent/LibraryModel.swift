@@ -84,6 +84,8 @@ final class LibraryModel: ObservableObject {
     }
     @Published private(set) var isCulling = false
     @Published var isNamingSearch = false
+    /// Asks for the cursor in the search field.
+    @Published var isSearching = false
     let copier = PhotoCopier()
     @Published private(set) var saved: [Saved]
     /// Folders the user has added beside the photo folder.

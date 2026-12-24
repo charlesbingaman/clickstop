@@ -59,6 +59,7 @@ struct LibraryView: View {
                 listen()
             }
             .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
+            .onChange(of: library.isSearching, initial: true) { if library.isSearching { search() } }
             .alert("Save This Search", isPresented: $library.isNamingSearch) {
                 TextField("Name", text: $newName)
                 Button("Save") {
@@ -162,6 +163,15 @@ struct LibraryView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(library.count == 0)
                 .help("Judge these photos one by one (Return)")
+        }
+    }
+
+    /// Puts the cursor in the search field, once the toolbar is there.
+    private func search() {
+        library.isSearching = false
+        Task {
+            let items = input.window?.toolbar?.items ?? []
+            items.lazy.compactMap { $0 as? NSSearchToolbarItem }.first?.beginSearchInteraction()
         }
     }
 
