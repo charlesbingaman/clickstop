@@ -317,7 +317,8 @@ struct OverlayInspector: View {
                 ForEach(ImageTools.PeakingStrength.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             Toggle("Histogram in color", isOn: settings.edit(\.histogramHasColors, "Change Histogram"))
-            Picker("Histogram place", selection: settings.edit(\.histogramCorner, "Change Histogram")) {
+            Toggle("Exposure in large type", isOn: settings.edit(\.showsExposure, "Change Readout"))
+            Picker("Place of the readouts", selection: settings.edit(\.histogramCorner, "Change Histogram")) {
                 ForEach(ScreenChoices.Corner.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
         }

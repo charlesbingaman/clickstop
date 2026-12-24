@@ -1,3 +1,4 @@
+import Cameras
 import LiveTools
 import SwiftUI
 
@@ -9,6 +10,7 @@ struct Viewer: View {
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var neutral: NeutralPicker
     @ObservedObject private var client: ClientReview
+    @ObservedObject private var shoots: ShootBook
 
     @ViewState private var isDropping = false
 
@@ -18,6 +20,7 @@ struct Viewer: View {
         focus = model.focus
         neutral = model.neutral
         client = model.client
+        shoots = model.shoots
     }
 
     private var choices: ScreenChoices { settings.choices }
@@ -25,7 +28,7 @@ struct Viewer: View {
     var body: some View {
         ZStack {
             // Photos sit on a neutral gray, so that nothing colored touches them.
-            if model.hasFrame || model.reviewed != nil { Theme.photoGround } else { Theme.panel }
+            if model.hasFrame || model.reviewed != nil || model.lastFrame != nil { Theme.photoGround } else { Theme.panel }
             picture
             if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
@@ -37,7 +40,7 @@ struct Viewer: View {
             return true
         } isTargeted: { isDropping = $0 }
         .overlay(alignment: choices.histogramCorner.alignment) {
-            if !settings.isEditingLines, !focus.isOpen, model.reviewed == nil { Readouts(live: model.live, choices: choices).padding(16) }
+            if !settings.isEditingLines, !focus.isOpen, model.reviewed == nil { Readouts(model: model, live: model.live, choices: choices).padding(16) }
         }
         .overlay(alignment: .bottom) {
             if settings.isEditingLines, !model.isZoomed {
@@ -81,6 +84,12 @@ struct Viewer: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if !model.isConnected, model.lastFrame != nil, model.reviewed == nil {
+                    strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
+                } else if model.collecting > 0 {
+                    strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
+                          "Taken while the cable was out. They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
+                }
                 if let problem = model.problem { notice(problem) }
                 if neutral.isPicking || neutral.isWorking { neutralHint }
             }
@@ -90,6 +99,21 @@ struct Viewer: View {
 
     @ViewBuilder private var dropMark: some View {
         RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(.tint, lineWidth: 4).allowsHitTesting(false)
+    }
+
+    /// How things stand, for as long as they do.
+    private func strip(_ title: String, _ text: String, _ symbol: String, _ color: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(Theme.text(13, .semibold))
+                Text(text).font(Theme.text(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .frame(maxWidth: 480)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .combine)
     }
 
     private var neutralHint: some View {
@@ -155,13 +179,19 @@ struct Viewer: View {
                         if settings.isEditingLines { GuideEditor(settings: settings) }
                     }
                 }
+        } else if let last = model.lastFrame {
+            // The picture that was there, plainly not a live one.
+            Image(decorative: last, scale: 1).resizable().scaledToFit()
+                .scaleEffect(x: choices.isMirrored ? -1 : 1)
+                .saturation(0).opacity(0.35)
+        } else if model.isConnected {
+            ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {
-            VStack(spacing: 12) {
-                Image(systemName: model.isConnected ? "camera.viewfinder" : "cable.connector").font(.system(size: 40, weight: .light))
-                Text(model.status).font(.title3).multilineTextAlignment(.center).frame(maxWidth: 420)
+            ContentUnavailableView {
+                Label("Connect a Camera", systemImage: "cable.connector")
+            } description: {
+                Text(model.status)
             }
-            .foregroundStyle(.secondary)
-            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -179,12 +209,23 @@ private struct LiveFrame: View {
 
 /// These are read, not pressed, so they sit on a standard material and not on glass.
 private struct Readouts: View {
+    @ObservedObject var model: ShootingModel
     @ObservedObject var live: LivePicture
     let choices: ScreenChoices
+
+    private var exposure: String {
+        func name(_ setting: CameraSetting) -> String? { model.value(of: setting)?.name }
+        return [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 }.joined(separator: "   ")
+    }
 
     var body: some View {
         if live.frame != nil {
             HStack(alignment: .bottom, spacing: 12) {
+                if choices.showsExposure, !exposure.isEmpty {
+                    Text(exposure).font(Theme.display(28)).monospacedDigit().fixedSize()
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                }
                 if choices.showsHistogram {
                     HistogramView(histogram: live.histogram, hasColors: choices.histogramHasColors)
                         .frame(width: 184, height: 56)
