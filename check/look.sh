@@ -13,7 +13,7 @@ start() { # <width> <height> <look> <screen> <arguments...>
     osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $app) to true" || true
     sleep 1; code 53; size "$w" "$h"
 }
-size() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to set {position, size} of window 1 to {{40, 40}, {$1, $2}}" || true; sleep 1.5; }
+size() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to set size of window 1 to {$1, $2}" || true; sleep 1.5; }
 stop() { kill "$app"; sleep 1; kill -9 "$app" 2> /dev/null; true; }
 shot() { screencapture -x -o -t png -l "$(/tmp/window $app)" /tmp/w.png 2> /dev/null && sips -s format jpeg -s formatOptions 82 /tmp/w.png --out "$out/w-$1.jpg" > /dev/null; screencapture -x -t png /tmp/s.png; sips -s format jpeg -s formatOptions 82 /tmp/s.png --out "$out/$1.jpg" > /dev/null; kill -0 "$app" 2> /dev/null || echo "GONE at $1" >> "$out/errors.txt"; }
 key() { osascript -e "tell application \"System Events\" to keystroke \"$1\"${2:+ using $2}" || true; sleep "${3:-1.2}"; }
@@ -47,5 +47,16 @@ title() {
     start 1512 945 "$midnight" '{}' --title-bar
     shot title-1-live; code 49 "" 3; code 48 "" 2; shot title-2-photo; code 48; size 1100 720; shot title-3-small; size 1512 945
     key 2 "command down" 4; code 124; code 36 "" 4; shot title-4-cull; code 124 "" 2; shot title-5-cull; code 124 "" 2; shot title-6-cull; stop
+}
+small() {
+    start 1100 720 "$midnight" '{"showsExposure":true}'
+    shot small-1-live; key f; shot small-2-falsecolor; key f; key t; shot small-3-assistants; code 53
+    code 49 "" 3; code 48 "" 2; shot small-4-photo; key i; key h; shot small-5-wide; key i; key h; code 48
+    key 2 "command down" 4; code 124; code 36 "" 4; shot small-6-cull; code 124 "" 2; shot small-7-cull; code 124 "" 2; shot small-8-cull; key c "" 3; shot small-9-compare; key c
+    /tmp/click 734 366; sleep 2; shot small-10-click; stop
+    start 1100 720 "$light" '{"showsExposure":true}' --demo-vertical
+    shot small-11-upright; key f; shot small-12-upright; key f; code 49 "" 3; code 48 "" 2; shot small-13-upright; stop
+    start 1512 945 "$midnight" '{"showsExposure":true}'; key 2 "command down" 4; code 124; code 36 "" 4; read -r x y <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to get position of window 1" | tr ',' ' ')"
+    /tmp/click $((x + 1128)) $((y + 177)); sleep 2; shot chevron-1; stop
 }
 for scene in "$@"; do "$scene"; done
