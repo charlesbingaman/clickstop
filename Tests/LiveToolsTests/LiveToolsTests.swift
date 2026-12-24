@@ -63,3 +63,12 @@ import Testing
         }
     }
 }
+
+@Test func patchAveragesAroundAPlace() {
+    // The left half is dark red, the right half light blue.
+    var pixels: [UInt8] = (0..<20).flatMap { _ in (0..<40).flatMap { x -> [UInt8] in x < 20 ? [100, 0, 0, 255] : [0, 0, 200, 255] } }
+    let (left, right) = pixels.withUnsafeMutableBufferPointer {
+        (LiveImage.patch(at: (0.1, 0.5), in: $0, width: 40, height: 20), LiveImage.patch(at: (1, 1), in: $0, width: 40, height: 20))
+    }
+    #expect(left == Patch(red: 100, green: 0, blue: 0) && right == Patch(red: 0, green: 0, blue: 200))
+}

@@ -1,0 +1,270 @@
+import Foundation
+
+/// Several photos from one press: a bracket, a focus stack or a timed exposure, once or
+/// again and again, after a delay if wanted.
+public struct SeriesPlan: Codable, Equatable, Sendable {
+    public enum Shot: String, Codable, CaseIterable, Sendable {
+        case single = "Single", bracket = "Bracket", stack = "Focus Stack", bulb = "Bulb"
+    }
+
+    public var shot = Shot.single
+    /// Always odd, so that the middle photo has the exposure on the dials.
+    public var bracketCount = 3
+    public var bracketStops = 1.0
+    public var stackCount = 10
+    public var stackStep = FocusStep.small
+    /// How many steps lie between two photos of a stack.
+    public var stackSpacing = 1
+    public var stackDirection = FocusDirection.far
+    public var bulbSeconds = 30.0
+
+    /// Zero goes on until it is stopped.
+    public var rounds = 1
+    /// From the start of one round to the start of the next.
+    public var interval = 5.0
+    public var delay = 0.0
+
+    /// Which kinds of series file each round in a folder of its own.
+    public var ownFolders: Set<Shot> = [.stack]
+
+    public init() {}
+
+    public var photosInRound: Int {
+        switch shot {
+        case .single, .bulb: 1
+        case .bracket: bracketCount
+        case .stack: stackCount
+        }
+    }
+
+    /// Nil when it goes on until it is stopped.
+    public var photos: Int? { rounds == 0 ? nil : rounds * photosInRound }
+
+    public var isJustOnePhoto: Bool { photos == 1 && shot == .single && delay == 0 }
+
+    /// In stops from the dials: the middle one first, as cameras do, then darker and brighter.
+    public var bracketOffsets: [Double] {
+        [0] + (1...max(1, bracketCount / 2)).flatMap { [-Double($0) * bracketStops, Double($0) * bracketStops] }
+    }
+
+    // MARK: Before it starts
+
+    /// Roughly how long it takes, or nil without an end.
+    public func duration(on status: CameraStatus) -> Double? {
+        guard rounds > 0 else { return nil }
+        let round = roundDuration(on: status)
+        return delay + Double(rounds - 1) * max(interval, round) + round
+    }
+
+    /// A photo takes about half a second besides its exposure, and a focus step a fifth.
+    func roundDuration(on status: CameraStatus) -> Double {
+        let exposure = status.values[.shutterSpeed]?.amount ?? 0
+        switch shot {
+        case .single: return exposure + 0.5
+        case .bulb: return bulbSeconds + 0.5
+        case .stack: return Double(stackCount) * (exposure + 0.5 + 0.2 * Double(stackSpacing))
+        case .bracket:
+            guard let targets = try? bracket(on: status) else { return Double(bracketCount) * 0.7 }
+            return targets.values.reduce(0) { $0 + (targets.setting == .shutterSpeed ? $1.amount ?? 0 : exposure) + 0.7 }
+        }
+    }
+
+    /// Why this cannot start, in words for the photographer.
+    public func problem(on status: CameraStatus) -> String? {
+        switch shot {
+        case .single: break
+        case .bracket:
+            do { _ = try bracket(on: status) } catch { return error.localizedDescription }
+        case .stack:
+            if !status.abilities.contains(.focusSteps) { return "This camera cannot move the lens from the computer." }
+            if status.values[.focusMode]?.name == "Manual" { return "Switch the lens to AF, so that the camera can move it." }
+        case .bulb:
+            if !status.abilities.contains(.bulb) { return "This camera cannot hold the shutter open from the computer." }
+        }
+        if let photos, let left = status.photosLeft, photos > left { return "The card has room for only \(left) photos." }
+        return nil
+    }
+
+    struct Problem: LocalizedError { let errorDescription: String? }
+
+    /// The values to go through. The shutter speed changes where it can, because it leaves
+    /// depth of field and noise alone.
+    func bracket(on status: CameraStatus) throws -> (setting: CameraSetting, values: [SettingValue]) {
+        for setting in [CameraSetting.shutterSpeed, .exposureCompensation] {
+            // In manual exposure, compensation does nothing.
+            if setting == .exposureCompensation, status.isManual { continue }
+            guard let offered = status.choices[setting], offered.count > 1, let now = status.values[setting],
+                  let middle = now.stops(in: setting) else { continue }
+            let values = bracketOffsets.compactMap { offset -> SettingValue? in
+                if offset == 0 { return now }
+                return offered.compactMap { value in value.stops(in: setting).map { (value, abs($0 - middle - offset)) } }
+                    .filter { $0.1 < 0.25 }.min { $0.1 < $1.1 }?.0
+            }
+            if values.count == bracketOffsets.count { return (setting, values) }
+        }
+        throw Problem(errorDescription: status.isManual
+            ? "The bracket goes past the camera's fastest or slowest shutter speed."
+            : "The bracket goes past what the camera offers in this shooting mode.")
+    }
+}
+
+public struct SeriesProgress: Sendable, Equatable {
+    public enum Phase: Sendable, Equatable {
+        case shooting
+        /// Until the next round or the first photo.
+        case waiting(until: Date)
+        /// The shutter is open.
+        case exposing(until: Date)
+    }
+
+    public var phase = Phase.shooting
+    public var taken = 0
+    public var total: Int?
+    /// Photos that were taken although the camera could not focus.
+    public var unfocused = 0
+
+    public init(total: Int? = nil) { self.total = total }
+}
+
+/// Carries out a plan. Cancelling its task stops it after the photo that is being taken, and
+/// in every case the camera gets its settings and the lens its place back.
+public struct SeriesRunner: Sendable {
+    let plan: SeriesPlan
+    let camera: any RemoteCamera
+    let autofocus: Bool
+    let report: @Sendable (SeriesProgress) async -> Void
+
+    public init(_ plan: SeriesPlan, on camera: any RemoteCamera, autofocus: Bool,
+                report: @escaping @Sendable (SeriesProgress) async -> Void) {
+        self.plan = plan
+        self.camera = camera
+        self.autofocus = autofocus
+        self.report = report
+    }
+
+    public func run() async throws {
+        var progress = SeriesProgress(total: plan.photos)
+        if plan.delay > 0 { try await wait(until: .now + .seconds(plan.delay), &progress) }
+        let began = ContinuousClock.now
+        var round = 0
+        while plan.rounds == 0 || round < plan.rounds {
+            // Counted from the very start, so that small delays do not add up.
+            let due = began + .seconds(plan.interval) * round
+            if due > .now { try await wait(until: due, &progress) }
+            try Task.checkCancellation()
+            progress.phase = .shooting
+            await report(progress)
+            switch plan.shot {
+            case .single: try await take(&progress, autofocus: autofocus)
+            case .bracket: try await bracket(&progress)
+            case .stack: try await stack(&progress)
+            case .bulb: try await bulb(&progress)
+            }
+            round += 1
+        }
+    }
+
+    private func wait(until due: ContinuousClock.Instant, _ progress: inout SeriesProgress) async throws {
+        progress.phase = .waiting(until: Date(timeIntervalSinceNow: (due - .now) / .seconds(1)))
+        await report(progress)
+        try await Task.sleep(until: due, clock: .continuous)
+    }
+
+    private func take(_ progress: inout SeriesProgress, autofocus: Bool) async throws {
+        do {
+            try await fire(autofocus: autofocus)
+        } catch CameraError.notFocused {
+            // In a series, a soft photo is worth more than a gap.
+            try await fire(autofocus: false)
+            progress.unfocused += 1
+        }
+        progress.taken += 1
+        await report(progress)
+        // The camera takes no orders while the shutter is open.
+        if let seconds = await camera.status.values[.shutterSpeed]?.amount, seconds > 0.1 { try await Task.sleep(for: .seconds(seconds)) }
+    }
+
+    /// The camera is busy while it writes to the card, so a refusal is worth another try.
+    private func fire(autofocus: Bool) async throws {
+        for _ in 0..<20 {
+            do {
+                return try await camera.takePhoto(autofocus: autofocus)
+            } catch CameraError.refused {
+                try await Task.sleep(for: .milliseconds(250))
+            }
+        }
+        try await camera.takePhoto(autofocus: autofocus)
+    }
+
+    private func bracket(_ progress: inout SeriesProgress) async throws {
+        let (setting, values) = try plan.bracket(on: await camera.status)
+        try await restoring {
+            for (index, value) in values.enumerated() {
+                try Task.checkCancellation()
+                try await camera.setAndWait(setting, to: value)
+                // Focusing again would shift the picture between the photos.
+                try await take(&progress, autofocus: autofocus && index == 0)
+            }
+        } finally: { [camera] in
+            try await camera.setAndWait(setting, to: values[0])
+        }
+    }
+
+    private func stack(_ progress: inout SeriesProgress) async throws {
+        var moved = 0
+        do {
+            for index in 0..<plan.stackCount {
+                try Task.checkCancellation()
+                if index > 0 {
+                    for _ in 0..<plan.stackSpacing {
+                        try await camera.moveFocus(plan.stackStep, plan.stackDirection)
+                        moved += 1
+                    }
+                    // The lens needs a moment to come to rest.
+                    try await Task.sleep(for: .milliseconds(150))
+                }
+                try await take(&progress, autofocus: false)
+            }
+        } catch {
+            await returnLens(moved)
+            throw error
+        }
+        await returnLens(moved)
+    }
+
+    private func returnLens(_ steps: Int) async {
+        await Task { [camera, plan] in
+            for _ in 0..<steps { try? await camera.moveFocus(plan.stackStep, plan.stackDirection.opposite) }
+        }.value
+    }
+
+    private func bulb(_ progress: inout SeriesProgress) async throws {
+        let mode = await camera.status.values[.mode]
+        try await camera.setAndWait(.mode, to: SettingValue("Bulb"))
+        try await restoring {
+            try await camera.startBulb()
+            let end = ContinuousClock.now + .seconds(plan.bulbSeconds)
+            progress.phase = .exposing(until: Date(timeIntervalSinceNow: plan.bulbSeconds))
+            await report(progress)
+            // Stopping ends the exposure early, but the photo counts.
+            try? await Task.sleep(until: end, clock: .continuous)
+            try await Task { [camera] in try await camera.endBulb() }.value
+            progress.taken += 1
+            await report(progress)
+            try Task.checkCancellation()
+        } finally: { [camera] in
+            if let mode { try await camera.setAndWait(.mode, to: mode) }
+        }
+    }
+
+    /// Cleans up even when the series was stopped, which would otherwise stop the cleaning too.
+    private func restoring(_ work: () async throws -> Void, finally clean: @escaping @Sendable () async throws -> Void) async throws {
+        do {
+            try await work()
+        } catch {
+            _ = await Task { try await clean() }.result
+            throw error
+        }
+        try await Task { try await clean() }.value
+    }
+}

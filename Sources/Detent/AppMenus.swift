@@ -1,4 +1,4 @@
-import CanonPTP
+import Cameras
 import LiveTools
 import Shoots
 import SwiftUI
@@ -10,6 +10,9 @@ struct AppMenus: Commands {
     @ObservedObject var settings: ScreenSettings
     @ObservedObject private var shoots: ShootBook
     @ObservedObject private var importer: ImportModel
+    @ObservedObject private var marks: MarkBook
+    @ObservedObject private var series: SeriesControl
+    @ObservedObject private var focus: FocusControl
 
     @Environment(\.openWindow) private var openWindow
 
@@ -18,6 +21,9 @@ struct AppMenus: Commands {
         self.settings = settings
         shoots = model.shoots
         importer = model.importer
+        marks = model.marks
+        series = model.series
+        focus = model.focus
     }
 
     var body: some Commands {
@@ -77,22 +83,30 @@ struct AppMenus: Commands {
     // MARK: Camera
 
     @ViewBuilder private var camera: some View {
-        Button("Take Photo", systemImage: "camera") { model.takePhoto() }.disabled(!model.isConnected)
+        Button(series.isRunning ? "Stop Series" : series.plan.isJustOnePhoto ? "Take Photo" : "Start Series", systemImage: "camera") { model.pressShutter() }
+            .disabled(!model.isConnected)
         Button("Take Photo Without Focusing") { model.takePhoto(autofocus: false) }.disabled(!model.isConnected)
         ForEach(settings.framingTools.filter { $0.key == "U" }) { ToolItem(tool: $0) }
-        ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
+        Button("Series…") { series.isOpen = true }.disabled(!model.isConnected)
         Divider()
-        choice(of: .exposureMode, from: model.shootingModes)
-        ForEach(CanonProperty.exposureControls, id: \.self) { choice(of: $0, from: model.state.choices[$0] ?? []) }
+        ToolItem(tool: model.zoomTool).disabled(!model.isConnected)
+        Button(focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls") { focus.isOpen.toggle() }.disabled(!focus.canMove)
+        Button("Focus Nearer") { focus.move(-1) }.disabled(!focus.canMove)
+        Button("Focus Farther") { focus.move(1) }.disabled(!focus.canMove)
+        Button("White Balance from Live View", systemImage: "eyedropper", action: model.neutral.begin).disabled(!model.hasFrame)
+        Divider()
+        choice(of: .mode)
+        ForEach(CameraSetting.forDials, id: \.self, content: choice)
         Divider()
         Button("Read Shutter Count", action: model.readShutterCount).disabled(!model.canRequestShutterCount)
-        Button("Copy Timing Report", action: model.copyReport).keyboardShortcut("c", modifiers: [.command, .shift])
+        Button("Copy Timing Report", action: model.copyReport)
         Button("Use Demo Camera", action: model.startDemo).disabled(model.isConnected)
     }
 
-    private func choice(of property: CanonProperty, from values: [UInt32]) -> some View {
-        Picker(property.title, selection: Binding(get: { model.value(of: property) ?? 0 }, set: { model.set(property, to: $0) })) {
-            ForEach(values, id: \.self) { Text(ExposureLabel.text(for: $0, of: property)).tag($0) }
+    private func choice(of setting: CameraSetting) -> some View {
+        let values = model.camera.choices[setting] ?? []
+        return Picker(setting.title, selection: model.choice(of: setting)) {
+            ForEach(values, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
         }
         .disabled(values.isEmpty)
     }
@@ -100,7 +114,7 @@ struct AppMenus: Commands {
     // MARK: Photo
 
     @ViewBuilder private var photo: some View {
-        let marks = model.reviewed.map { model.marks[$0] } ?? PhotoMarks()
+        let marks = model.reviewed.map { self.marks[$0] } ?? PhotoMarks()
         Button("Open Newest Photo", systemImage: "photo") { model.photos.first.map(model.review) }.disabled(model.photos.isEmpty)
         Button("Next Photo", systemImage: "arrow.right") { model.reviewNext(1) }.disabled(model.reviewed == nil)
         Button("Previous Photo", systemImage: "arrow.left") { model.reviewNext(-1) }.disabled(model.reviewed == nil)
@@ -161,8 +175,12 @@ struct ShortcutList: View {
             Section("Shooting") {
                 row("Take a photo", "Space")
                 row("Take a photo without focusing", "Shift", "Space")
+                row("Take a burst, in a continuous drive mode", "Hold Space")
+                row("Series: bracket, stack, interval, Bulb", "Q")
+                row("Stop a series", "Esc")
+                row("Color, quality, metering and drive", "X")
                 row("Choose the shooting mode", "1", "to", "8")
-                row("Choose a setting", "S", "A", "I", "C", "W")
+                row("Choose a setting", "S", "A", "I", "C", "W", "D")
                 row("Change the chosen setting", "Arrow keys")
                 row("Next set", "N")
             }
@@ -179,6 +197,9 @@ struct ShortcutList: View {
                 row("Zoom in to check focus", "Z")
                 ForEach(settings.exposureTools + settings.framingTools) { row($0.name, $0.key) }
                 row("Your own lines", "L")
+                row("Focus controls", "K")
+                row("Focus nearer or farther", ",", ".")
+                row("In large steps", "Shift", ",", ".")
             }
             Section("Importing") {
                 row("Choose a shoot", "Up", "Down")

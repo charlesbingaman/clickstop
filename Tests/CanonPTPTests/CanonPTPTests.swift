@@ -1,4 +1,5 @@
 import CameraSimulator
+@testable import Cameras
 import Foundation
 import Testing
 @testable import CanonPTP
@@ -59,19 +60,47 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
             var broken = good
             broken[position] = 0xFF
             _ = CanonEvent.parse(broken)
-            _ = LiveView.jpeg(in: broken)
+            _ = LiveView.frame(in: broken, sensor: CGSize(width: 100, height: 100))
         }
     }
 
-    @Test func labels() {
-        #expect(ExposureLabel.text(for: 0x70, of: .shutterSpeed) == "1/125")
-        #expect(ExposureLabel.text(for: 0x38, of: .shutterSpeed) == "1\"")
-        #expect(ExposureLabel.text(for: 0x20, of: .aperture) == "f/2.8")
-        #expect(ExposureLabel.text(for: 0x48, of: .iso) == "100")
-        #expect(ExposureLabel.text(for: 0, of: .iso) == "Auto")
-        #expect(ExposureLabel.text(for: 0x0B, of: .exposureCompensation) == "+1.3")
-        #expect(ExposureLabel.text(for: 0xFD, of: .exposureCompensation) == "-0.3")
-        #expect(ExposureLabel.text(for: 0xF8, of: .exposureCompensation) == "-1.0")
+    @Test func values() {
+        func name(_ code: UInt32, _ property: CanonProperty) -> String { CanonValue.value(code, of: property).name }
+        #expect(name(0x70, .shutterSpeed) == "1/125")
+        #expect(CanonValue.value(0x70, of: .shutterSpeed).amount == 1.0 / 125)
+        #expect(CanonValue.value(0x38, of: .shutterSpeed) == SettingValue("1\""))
+        #expect(CanonValue.value(0x35, of: .shutterSpeed).amount == 1.3)
+        #expect(name(0x20, .aperture) == "f/2.8")
+        #expect(name(0x48, .iso) == "100")
+        #expect(name(0, .iso) == "Auto")
+        #expect(name(0x0B, .exposureCompensation) == "+1.3")
+        #expect(name(0xFD, .exposureCompensation) == "-0.3")
+        #expect(name(0xF8, .exposureCompensation) == "-1.0")
+        // Two codes mean 20 seconds. The camera's own choice decides.
+        #expect(CanonValue.code(for: SettingValue("20\""), of: .shutterSpeed, offered: [0x10, 0x15]) == 0x15)
+        #expect(CanonValue.code(for: SettingValue("Cloudy"), of: .whiteBalance, offered: []) == 2)
+        #expect(CanonValue.code(for: SettingValue("1/3"), of: .shutterSpeed, offered: [0x10]) == nil)
+    }
+
+    @Test func fullStops() {
+        func full(_ codes: [UInt32], _ property: CanonProperty, _ setting: CameraSetting) -> [String] {
+            codes.map { CanonValue.value($0, of: property) }.filter { $0.isFullStop(in: setting) }.map(\.name)
+        }
+        #expect(full([0x68, 0x6B, 0x6D, 0x70, 0x73, 0x75, 0x78], .shutterSpeed, .shutterSpeed) == ["1/60", "1/125", "1/250"])
+        #expect(full([0x18, 0x1B, 0x1D, 0x20, 0x23, 0x25, 0x28, 0x2B, 0x2D, 0x30], .aperture, .aperture) == ["f/2", "f/2.8", "f/4", "f/5.6"])
+        #expect(full([0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58], .iso, .iso) == ["100", "200", "400"])
+    }
+
+    @Test func quality() {
+        let both = bytes("02 00 00 00 10 00 00 00 06 00 00 00 00 00 00 00 03 00 00 00 10 00 00 00 01 00 00 00 0f 00 00 00 02 00 00 00")
+        var offset = 0
+        let quality = ImageQuality(ByteReader(both), at: &offset)
+        #expect(offset == both.count)
+        #expect(quality?.name == "cRAW + Small 2 Normal")
+        #expect(quality.map { ImageQuality(code: $0.code) } == quality)
+        #expect(quality?.data == both)
+        #expect(ImageQuality(code: 0x8003).name == "Large Fine JPEG")
+        #expect(ImageQuality(code: 0xC004).name == "RAW")
     }
 
     @Test func timingSummary() {
@@ -88,6 +117,15 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let state = await session.state
         #expect(state.values[.shutterSpeed] == 0x70)
         #expect(state.choices[.iso]?.count == 11)
+        #expect(await session.info.model == "Canon EOS R5")
+        let status = await session.status
+        #expect(status.values[.shutterSpeed] == SettingValue("1/125"))
+        #expect(status.choices[.mode]?.map(\.name) == ["M", "Av", "Tv", "P", "Fv"])
+        #expect(status.choices[.quality]?.map(\.name).prefix(3) == ["RAW", "cRAW", "RAW + Large Fine"])
+        #expect(status.values[.quality]?.name == "Large Fine JPEG")
+        #expect(status.abilities == Set(CameraAbility.allCases))
+        #expect(status.photosLeft == 999)
+        #expect(status.battery == 100)
     }
 
     @Test func changesASetting() async throws {
@@ -120,9 +158,9 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
 
     @Test func liveView() async throws {
         let session = try await openSession(makeCamera())
-        #expect(try await session.liveViewFrame() == nil)
+        #expect(try await session.liveFrame() == nil)
         try await session.startLiveView()
-        #expect(try await session.liveViewFrame()?.count == 7)
+        #expect(try await session.liveFrame()?.jpeg.count == 7)
     }
 
     @Test func shutterIsReleasedWhenTheShotFails() async throws {
@@ -139,10 +177,10 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let session = try await openSession(camera)
         let busy = PTPResponse.deviceBusy
         await camera.fail(CanonOperation.releaseOn, with: Array(repeating: busy, count: 15) + [PTPResponse.ok, busy, busy])
-        try await session.takePhoto()
+        try await session.takePhoto(autofocus: true)
 
         await camera.fail(CanonOperation.releaseOn, with: [PTPResponse.ok] + Array(repeating: busy, count: 21))
-        await #expect(throws: CameraError.notFocused) { try await session.takePhoto() }
+        await #expect(throws: CameraError.notFocused) { try await session.takePhoto(autofocus: true) }
         #expect(await session.lastShot.contains("full press refused with 0x2019"))
         #expect(await camera.calls.last == .init(operation: CanonOperation.releaseOff, parameters: [1]))
 
@@ -162,7 +200,7 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let camera = makeCamera()
         let session = try await openSession(camera)
         try await session.setDestination(destination)
-        try await session.takePhoto()
+        try await session.takePhoto(autofocus: true)
         try await session.pollEvents()
         let objects = await session.takePendingObjects()
         try #require(objects.count == 1)
@@ -188,6 +226,39 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let left = try FileManager.default.subpathsOfDirectory(atPath: root.path)
         #expect(left.isEmpty)
     }
+
+    @Test func photosSurviveALostConnection() async throws {
+        let camera = makeCamera()
+        let first = try await openSession(camera)
+        try await first.startLiveView()
+        for _ in 0..<2 { try await first.takePhoto(autofocus: true) }
+        try await first.pollEvents()
+        let photos = await first.takePendingObjects()
+        #expect(photos.count == 2)
+
+        await camera.setUnplugged(true)
+        await #expect(throws: CameraError.disconnected) { try await first.download(photos[0]) { _ in } }
+        await camera.setUnplugged(false)
+
+        let second = CameraSession(transport: camera, following: first)
+        try await second.open()
+        #expect(try await second.stillHas(photos[0]))
+        // The camera now uses this handle for another photo.
+        await camera.rename(photos[1].handle, to: "OTHER.JPG")
+        #expect(try await !second.stillHas(photos[1]))
+        #expect(try await !second.stillHas(CameraObject(handle: 1, format: 0, size: 1, name: "A", isHeldForHost: false)))
+        // Settings changed before the fault are still put back at the end.
+        await second.close()
+        #expect(await camera.values[.liveViewOutput] == 0)
+    }
+
+    @Test func tellsALostLinkFromARefusal() {
+        #expect(CameraError.isLinkLost(CameraError.noReply))
+        #expect(CameraError.isLinkLost(CameraError.linkFailed("USB")))
+        #expect(!CameraError.isLinkLost(CameraError.refused(operation: 0x9153, response: 0x2002)))
+        #expect(!CameraError.isLinkLost(CocoaError(.fileWriteOutOfSpace)))
+    }
+
 
     /// The camera reports a change a moment later, and live view can be wanted back before that.
     @Test func liveViewComesBackAtOnce() async throws {
@@ -228,10 +299,46 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await session.state.choices[.aperture]?.isEmpty == false)
     }
 
+    @Test func setsInPlainWords() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.setAndWait(.quality, to: SettingValue("cRAW + Large Fine"))
+        #expect(await camera.values[.quality] == 0x8003_C003)
+        try await session.setAndWait(.kelvin, to: SettingValue("4300 K", amount: 4300))
+        #expect(await camera.values[.kelvin] == 4300)
+        await #expect(throws: CameraError.notSupported) { try await session.set(.iso, to: SettingValue("Bright")) }
+    }
+
+    @Test func focusesAtAPlace() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.startLiveView()
+        let live = Task { while !Task.isCancelled { _ = try await session.liveFrame() } }
+        defer { live.cancel() }
+        #expect(try await session.focus(at: CGPoint(x: 0.25, y: 0.75)) == .focused)
+        let frame = try #require(try await session.liveFrame()?.focus.first)
+        #expect(frame.state == .focused)
+        #expect(abs(frame.area.midX - 0.25) < 0.001 && abs(frame.area.midY - 0.75) < 0.001)
+        #expect(await camera.calls.contains(.init(operation: CanonOperation.endFocus, parameters: [])))
+
+        await camera.setCanFocus(false)
+        #expect(try await session.focus(at: .zero) == .notFocused)
+        try await session.moveFocus(.small, .near)
+        try await session.moveFocus(.large, .far)
+        #expect(await camera.lens == 109)
+    }
+
+    @Test func magnifiesAroundAPlace() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.zoom(5, center: CGPoint(x: 0.5, y: 1))
+        #expect(await camera.zoomCorner == CGPoint(x: 3276, y: 4371))
+    }
+
     @Test func closingEndsZoom() async throws {
         let camera = makeCamera()
         let session = try await openSession(camera)
-        try await session.setZoom(5)
+        try await session.zoom(5, center: nil)
         await session.close()
         let zooms = await camera.calls.filter { $0.operation == CanonOperation.zoom }.map(\.parameters)
         #expect(zooms == [[5], [1]])

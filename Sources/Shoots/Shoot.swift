@@ -70,7 +70,9 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
         .filter { !$0.isEmpty }.map { $0 + "_" }.joined()
     }
 
-    func fileFolder(for fileExtension: String) -> URL {
+    /// - Parameter group: a folder of its own inside the set, for a focus stack or a bracket.
+    func fileFolder(for fileExtension: String, group: String? = nil) -> URL {
+        let setFolder = group.map { self.setFolder.appendingPathComponent($0, isDirectory: true) } ?? setFolder
         guard separatesRaw else { return setFolder }
         let isRaw = ["cr3", "cr2", "crw"].contains(fileExtension.lowercased())
         return setFolder.appendingPathComponent(isRaw ? "RAW" : "JPEG", isDirectory: true)
@@ -125,6 +127,7 @@ public struct PhotoNumbers: Sendable {
         let cameraName: String
         let shoot: Shoot
         let stem: String
+        let group: String?
         var extensions: [String]
     }
 
@@ -134,22 +137,22 @@ public struct PhotoNumbers: Sendable {
 
     public init() {}
 
-    public mutating func place(for cameraFile: String, in shoot: Shoot, camera: String) -> Place {
+    public mutating func place(for cameraFile: String, in shoot: Shoot, camera: String, group: String? = nil) -> Place {
         let file = cameraFile as NSString
         let cameraName = file.deletingPathExtension, fileExtension = file.pathExtension
         if let index = recent.lastIndex(where: { $0.cameraName == cameraName }),
            !recent[index].extensions.contains(fileExtension), recent[index].shoot.folder == shoot.folder {
             recent[index].extensions.append(fileExtension)
-            return Self.place(recent[index].stem, fileExtension, recent[index].shoot)
+            return Self.place(recent[index].stem, fileExtension, recent[index].shoot, recent[index].group)
         }
         let number = nextNumber(in: shoot, camera: camera)
         let prefix = shoot.prefix(camera: camera)
         last[Self.key(shoot, prefix)] = number
         let stem = prefix + String(format: "%04d", number)
-        recent.append(Entry(cameraName: cameraName, shoot: shoot, stem: stem, extensions: [fileExtension]))
+        recent.append(Entry(cameraName: cameraName, shoot: shoot, stem: stem, group: group, extensions: [fileExtension]))
         // A camera starts again at 0001 after 9999, so old names must not count as pairs.
         if recent.count > 50 { recent.removeFirst() }
-        return Self.place(stem, fileExtension, shoot)
+        return Self.place(stem, fileExtension, shoot, group)
     }
 
     /// Continues after the files already in the shoot, whichever set they are in.
@@ -172,8 +175,8 @@ public struct PhotoNumbers: Sendable {
         shoot.prefix(camera: camera) + String(format: "%04d", nextNumber(in: shoot, camera: camera))
     }
 
-    private static func place(_ stem: String, _ fileExtension: String, _ shoot: Shoot) -> Place {
-        Place(folder: shoot.fileFolder(for: fileExtension),
+    private static func place(_ stem: String, _ fileExtension: String, _ shoot: Shoot, _ group: String?) -> Place {
+        Place(folder: shoot.fileFolder(for: fileExtension, group: group),
               fileName: fileExtension.isEmpty ? stem : "\(stem).\(fileExtension)", shoot: shoot)
     }
 

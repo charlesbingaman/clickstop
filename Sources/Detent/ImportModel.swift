@@ -1,5 +1,5 @@
 import AppKit
-import CanonPTP
+import Cameras
 import CoreImage
 import ImageIO
 import Ingest
@@ -78,7 +78,11 @@ final class ImportModel: ObservableObject {
 
     let lightroom: LightroomLink
     private let book: ShootBook
-    private var session: CameraSession?
+    private var session: (any RemoteCamera)?
+    /// Called with everything on the card each time it was read.
+    var onListed: ([CardFile]) -> Void = { _ in }
+    /// New for each launch, so that the demo starts afresh.
+    private static let demoLogFile = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
     private var log = CopyLog(file: ImportModel.logFile)
     private var shots: [CardShot] = []
     /// Files that were copied before.
@@ -109,13 +113,15 @@ final class ImportModel: ObservableObject {
 
     // MARK: Reading the card
 
-    func connect(_ session: CameraSession, camera: String, isDemo: Bool) {
+    func connect(_ session: any RemoteCamera, camera: String, isDemo: Bool) {
         self.session = session
         cameraName = camera
         // The demo camera's photos must not count as copied from a real one.
-        log = CopyLog(file: isDemo ? FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt") : Self.logFile)
+        log = CopyLog(file: isDemo ? Self.demoLogFile : Self.logFile)
         read()
     }
+
+    func isKnown(_ file: CardFile) -> Bool { log.status(of: file) != .new }
 
     func disconnect() {
         reading?.cancel()
@@ -141,6 +147,7 @@ final class ImportModel: ObservableObject {
                 movies = contents.movies
                 shots = CardShot.shots(from: contents.photos)
                 phase = .ready
+                onListed(contents.photos)
                 findCopied()
                 regroup()
             } catch is CancellationError {
@@ -327,7 +334,7 @@ final class ImportModel: ObservableObject {
         await copying?.value
     }
 
-    private func copy(_ jobs: [(file: CardFile, shoot: Shoot)], from session: CameraSession) async {
+    private func copy(_ jobs: [(file: CardFile, shoot: Shoot)], from session: any RemoteCamera) async {
         let partners = Dictionary(shots.flatMap { shot in shot.files.map { ($0.id, shot) } }, uniquingKeysWith: { first, _ in first })
         let again = Set(jobs.map(\.file.id)).intersection(copied)
         var result = Summary()
