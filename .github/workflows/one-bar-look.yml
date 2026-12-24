@@ -8,24 +8,12 @@ concurrency:
   group: one-bar-look
   cancel-in-progress: true
 jobs:
-  mac:
+  sheet:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          mkdir -p shots
-          set -o pipefail
-          scripts/make-app.sh 2>&1 | tee /tmp/build.txt | grep -E "error|warning: var|Built|Compiling|Build" || true
-          grep -E "error:|warning:" /tmp/build.txt | sort -u > shots/build.txt || true
-          tail -15 /tmp/build.txt >> shots/build.txt
-          test -d dist/Clickstop.app
-      - name: Look
-        run: |
-          for tool in mode window click; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
-          /tmp/mode | tee shots/modes.txt; sleep 2
-          defaults write com.apple.dock autohide -bool true; killall Dock
-          check/look.sh shots small title
+      - run: mkdir -p shots && sw_vers && swiftc check/sheet.swift -o /tmp/sheet && /tmp/sheet shots/sheet.png > shots/names.txt
       - name: Hand over
         if: always()
         run: |
