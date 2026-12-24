@@ -579,7 +579,7 @@ final class ImportModel: ObservableObject {
 
     /// Photos of the card that came to the Mac another way, as with Finder or EOS Utility, and where they are.
     private var elsewhere: [String: URL] = [:]
-    private static func key(_ file: CardFile) -> String { "\(file.name)|\(file.size)" }
+    nonisolated private static func key(_ file: CardFile) -> String { "\(file.name)|\(file.size)" }
 
     /// The photo folder, and those that were added to the library.
     private var placesToLook: [URL] {

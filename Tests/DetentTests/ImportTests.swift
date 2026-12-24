@@ -213,7 +213,7 @@ import Testing
         let other = root.appendingPathComponent("From Finder", isDirectory: true)
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         // All three have the same size, so only the time tells them apart.
-        try files[1].data.write(to: other.appendingPathComponent("Pears.jpg"))
+        try photo("08:01:00").write(to: other.appendingPathComponent("Pears.jpg"))
         let (importer, _) = try await importer(camera(files))
         let shots = importer.shoots[0].shots
         #expect(shots.map(importer.wasCopied) == [false, true, false] && importer.chosenCount == 2)
