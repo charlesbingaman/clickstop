@@ -15,9 +15,12 @@ final class PhotoLoader {
         case full
     }
 
+    /// The file and not only the photo, because the RAW of a pair often arrives after its JPEG and then takes its place.
     private struct Key: Hashable {
-        let id: URL
+        let file: URL
         let size: Size
+
+        init(_ item: CullItem, _ size: Size) { (file, self.size) = (item.record.shown ?? item.id, size) }
     }
 
     private struct Kept<Value> {
@@ -59,8 +62,8 @@ final class PhotoLoader {
     // MARK: Large pictures
 
     /// The picture if it is in memory.
-    func ready(_ id: URL, _ size: Size) -> Picture? {
-        let key = Key(id: id, size: size)
+    func ready(_ item: CullItem, _ size: Size) -> Picture? {
+        let key = Key(item, size)
         guard let picture = kept[key]?.value else { return nil }
         uses += 1
         kept[key]?.lastUse = uses
@@ -68,17 +71,17 @@ final class PhotoLoader {
     }
 
     /// The sharpest picture in memory for showing the whole photo.
-    func best(_ id: URL) -> Picture? { ready(id, .screen) ?? ready(id, .preview) }
+    func best(_ item: CullItem) -> Picture? { ready(item, .screen) ?? ready(item, .preview) }
 
     func load(_ item: CullItem, _ size: Size) async -> Picture? {
-        if let picture = ready(item.id, size) { return picture }
+        if let picture = ready(item, size) { return picture }
         return await start(item, size, .userInitiated).value[size]
     }
 
     /// Replaces what is to be got ready. Work that has begun is finished, as it is short.
     func prepare(_ wishes: [(item: CullItem, size: Size)]) {
         plan = wishes
-        planned = Set(wishes.map { Key(id: $0.item.id, size: $0.size) })
+        planned = Set(wishes.map { Key($0.item, $0.size) })
         work()
     }
 
@@ -92,7 +95,7 @@ final class PhotoLoader {
     private func work() {
         while busy < workers, !plan.isEmpty {
             let next = plan.removeFirst()
-            guard kept[Key(id: next.item.id, size: next.size)] == nil, running[Self.key(next.item, next.size)] == nil else { continue }
+            guard kept[Key(next.item, next.size)] == nil, running[Self.key(next.item, next.size)] == nil else { continue }
             busy += 1
             let task = start(next.item, next.size, .utility)
             Task {
@@ -104,7 +107,7 @@ final class PhotoLoader {
     }
 
     /// The two large sizes come from opening the photo once.
-    private static func key(_ item: CullItem, _ size: Size) -> Key { Key(id: item.id, size: size == .preview ? .preview : .full) }
+    private static func key(_ item: CullItem, _ size: Size) -> Key { Key(item, size == .preview ? .preview : .full) }
 
     private func start(_ item: CullItem, _ size: Size, _ priority: TaskPriority) -> Task<[Size: Picture], Never> {
         let key = Self.key(item, size)
@@ -115,7 +118,7 @@ final class PhotoLoader {
         Task {
             let pictures = await task.value
             running[key] = nil
-            for (size, picture) in pictures { keep(picture, for: Key(id: item.id, size: size)) }
+            for (size, picture) in pictures { keep(picture, for: Key(item, size)) }
         }
         return task
     }
@@ -125,8 +128,8 @@ final class PhotoLoader {
         if let own = item.picture {
             picture = await own(size == .preview ? 1620 : 20_000).flatMap(Picture.init)
         } else {
-            guard !item.record.files.isEmpty else { return [:] }
-            picture = autoreleasepool { PhotoDecoder.surface(of: item.record.quickest, isPreview: size == .preview) }
+            guard let file = item.record.shown else { return [:] }
+            picture = autoreleasepool { PhotoDecoder.surface(of: file, isPreview: size == .preview) }
         }
         guard let picture else { return [:] }
         return size == .preview ? [.preview: picture] : [.full: picture, .screen: picture.shrunk(to: screen) ?? picture]
@@ -177,9 +180,9 @@ final class PhotoLoader {
 
     nonisolated private static func openThumbnail(_ item: CullItem, _ store: ThumbnailStore) async -> CGImage? {
         if let picture = item.picture { return await picture(thumbnailPixels) }
-        guard !item.record.files.isEmpty else { return nil }
+        guard let file = item.record.shown else { return nil }
         if let image = store.read(item.record) { return image }
-        let image = autoreleasepool { PhotoDecoder.picture(of: item.record.quickest, maxPixels: thumbnailPixels) }
+        let image = autoreleasepool { PhotoDecoder.picture(of: file, maxPixels: thumbnailPixels) }
         if let image { store.write(image, for: item.record) }
         return image
     }

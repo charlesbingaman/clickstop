@@ -3,7 +3,7 @@ import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Sets up the marking buttons on a real photo: choose a zone, and change what it does.
+/// Sets up the marking buttons on a real photo, much larger than in the filmstrip: choose a zone, and change what it does.
 struct MarkEditor: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
@@ -11,6 +11,7 @@ struct MarkEditor: View {
 
     @ViewState private var zone = 0
     @ViewState private var picture: Picture?
+    @ViewState private var item: CullItem?
     @ViewState private var isExporting = false
     @ViewState private var problem: (title: String, text: String)?
     /// What it was like before, for Reset.
@@ -58,13 +59,18 @@ struct MarkEditor: View {
         } detail: {
             VStack(spacing: Theme.gap) {
                 ZoneEditor(set: set, zone: $zone, picture: picture)
-                // In a small window all names side by side would push the columns out of it.
-                ViewThatFits(in: .horizontal) {
-                    layouts.pickerStyle(.segmented)
-                    layouts.pickerStyle(.menu)
+                HStack(spacing: 20) {
+                    sample
+                    VStack(alignment: .leading, spacing: 8) {
+                        // In a small window all names side by side would push the columns out of it.
+                        ViewThatFits(in: .horizontal) {
+                            layouts.pickerStyle(.segmented)
+                            layouts.pickerStyle(.menu)
+                        }
+                        Text("Click a zone to change it, or drag it onto another to swap them. Drag the handle to resize.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                 }
-                Text("Click a zone to change it, or drag it onto another to swap them. Drag the handle to resize.")
-                    .font(.callout).foregroundStyle(.secondary)
             }
             .padding(Theme.gap)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -89,6 +95,16 @@ struct MarkEditor: View {
         .alert(problem?.title ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {} message: { Text(problem?.text ?? "") }
     }
 
+    /// As large as in a filmstrip of the usual height, where names may not fit.
+    private var sample: some View {
+        let photo = CGRect(x: 0, y: 0, width: 147, height: 98)
+        let size = MarkZones.place(on: photo, in: CGSize(width: 320, height: 110), for: set.wrappedValue.zones).size
+        return VStack(spacing: 4) {
+            ZoneSample(set: set.wrappedValue, item: item, loader: model.desk.loader).frame(width: size.width, height: size.height)
+            Text("In the filmstrip").font(Theme.text(11)).foregroundStyle(.secondary)
+        }
+    }
+
     private var layouts: some View {
         Picker("Layout", selection: set.layout) {
             ForEach(ZoneLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -99,10 +115,9 @@ struct MarkEditor: View {
     /// The photo that is on show anyway, or else the newest one.
     private func open() async {
         let desk = model.library.desk.current == nil ? model.desk : model.library.desk
-        if let ready = desk.picture { picture = ready; return }
-        var item = desk.current ?? model.desk.items.first ?? model.library.shelves.first?.items.first
+        item = desk.current ?? model.desk.items.first ?? model.library.shelves.first?.items.first
         if item == nil { item = await model.library.newest() }
-        if let item { picture = await desk.loader.load(item, .screen) }
+        if let ready = desk.picture { picture = ready } else if let item { picture = await desk.loader.load(item, .screen) }
     }
 
     /// Goes to the button and the zone that Undo or Redo has changed.
@@ -213,7 +228,7 @@ struct MarkEditor: View {
         settings.editedMarkSet = min(self.index, sets.count - 1)
     }
 
-    /// The zones over the photo belong to a place in the list, which is about to change.
+    /// The zones on the photo belong to a place in the list, which is about to change.
     private func stopMarking() {
         model.desk.stopMarking()
         model.library.desk.stopMarking()

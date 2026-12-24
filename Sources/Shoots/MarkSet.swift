@@ -51,7 +51,7 @@ public enum ZoneLayout: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// How the buttons over the photo look.
+/// How the buttons on the photo look.
 public struct MarkLook: Codable, Equatable, Sendable {
     public enum Showing: String, Codable, CaseIterable, Sendable {
         case always = "Always", pointing = "When Pointing at It", held = "While the Key Is Held"
@@ -87,7 +87,7 @@ public struct MarkLook: Codable, Equatable, Sendable {
     }
 }
 
-/// A button beside the filmstrip, and the buttons it puts over the photo.
+/// A button beside the filmstrip, and the buttons it puts on the photo that is chosen there.
 public struct MarkSet: Equatable, Sendable {
     public var name: String
     /// The name of an SF Symbol.

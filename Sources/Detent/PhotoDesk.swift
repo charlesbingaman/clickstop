@@ -28,7 +28,7 @@ final class PhotoDesk: ObservableObject {
     @Published private(set) var groups = PhotoGroups()
     /// Photos side by side. The one on show is always among them.
     @Published private(set) var compared: [CullItem] = [] { didSet { touched.send((oldValue + compared).map(\.id)) } }
-    /// Which set of marking buttons is over the photo.
+    /// Which set of marking buttons is on the photo in the filmstrip.
     @Published private(set) var markSet: Int?
     /// Whether the pointer draws on the photo.
     @Published private(set) var isDrawing = false
@@ -89,13 +89,14 @@ final class PhotoDesk: ObservableObject {
     /// Shows other photos. The one on show stays if it is among them.
     func fill(_ new: [CullItem]) {
         let old = currentPlace
+        for item in new { if let place = places[item.id] { _ = noticeChange(from: items[place], to: item) } }
         items = new
         index()
         compared = compared.compactMap { places[$0.id].map { new[$0] } }
         if compared.count < 2 { compared = [] }
         if let current {
             if let place = places[current.id] {
-                self.current = new[place]
+                replaceCurrent(with: new[place])
             } else if new.isEmpty {
                 close()
             } else {
@@ -108,13 +109,33 @@ final class PhotoDesk: ObservableObject {
     /// A photo that has just arrived, or the other half of one.
     func add(_ item: CullItem, at place: Int) {
         if let known = places[item.id] {
+            let isChanged = noticeChange(from: items[known], to: item)
             items[known] = item
-            if current?.id == item.id { current = item }
+            if let index = compared.firstIndex(where: { $0.id == item.id }) { compared[index] = item }
+            if current?.id == item.id { replaceCurrent(with: item) }
+            if isChanged { check() }
             return
         }
         items.insert(item, at: min(place, items.count))
         index()
         if looksForProblems || looksForFaces { check() }
+    }
+
+    /// The RAW of a pair takes the place of the JPEG that came before it. What was found in the JPEG,
+    /// which can be much smaller, must not be compared with the RAWs around it.
+    private func noticeChange(from old: CullItem, to new: CullItem) -> Bool {
+        guard old.record.shown != new.record.shown else { return false }
+        checks[new.id] = nil
+        return true
+    }
+
+    /// The picture stays until the one of the RAW is open.
+    private func replaceCurrent(with item: CullItem) {
+        let isNewPicture = current?.record.shown != item.record.shown
+        current = item
+        guard isNewPicture else { return }
+        opening?.cancel()
+        opening = Task { await open(item, hasPicture: picture != nil) }
     }
 
     /// New notes about photos that are already in the row.
@@ -171,19 +192,19 @@ final class PhotoDesk: ObservableObject {
         let item = items[place]
         if let old = currentPlace, old != place { direction = place > old ? 1 : -1 }
         current = item
-        picture = loader.best(item.id) ?? loader.thumbnail(item.id).flatMap(Picture.init)
-        fullPicture = loader.ready(item.id, .full)
+        picture = loader.best(item) ?? loader.thumbnail(item.id).flatMap(Picture.init)
+        fullPicture = loader.ready(item, .full)
         if !compared.isEmpty, !compared.contains(where: { $0.id == item.id }) { compare(around: place) }
         opening?.cancel()
-        opening = Task { await open(item) }
+        opening = Task { await open(item, hasPicture: false) }
         prepare()
     }
 
-    private func open(_ item: CullItem) async {
-        if loader.best(item.id) == nil {
+    private func open(_ item: CullItem, hasPicture: Bool) async {
+        if !hasPicture, loader.best(item) == nil {
             let preview = await loader.load(item, .preview)
             guard current?.id == item.id else { return }
-            if let preview, loader.ready(item.id, .screen) == nil { picture = preview }
+            if let preview, loader.ready(item, .screen) == nil { picture = preview }
         }
         // The photo at every pixel comes with it, so zooming in never waits.
         let sharp = await loader.load(item, .screen)
@@ -314,18 +335,17 @@ final class PhotoDesk: ObservableObject {
     func toggleMarking(_ set: Int) {
         if markSet == set { return markSet = nil }
         guard current != nil || !items.isEmpty else { return }
-        isDrawing = false
         markSet = set
         if current == nil { show(at: 0) }
     }
 
     func stopMarking() { markSet = nil }
 
-    /// Drawing needs the whole photo for the pointer, so it takes the place of marking zones and of comparing.
+    /// Drawing needs the pointer and the whole photo, so it takes the place of comparing.
     func toggleDrawing() {
         guard current != nil else { return }
         guard !isOnCard else { return say("Import the photo first, then you can draw on it", canUndo: false) }
-        if !isDrawing { (markSet, compared) = (nil, []) }
+        if !isDrawing { compared = [] }
         isDrawing.toggle()
     }
 
@@ -462,7 +482,7 @@ final class PhotoDesk: ObservableObject {
         for worker in 0..<2 {
             checking.append(Task(priority: .background) {
                 while !Task.isCancelled, let item = nextToCheck(worker) {
-                    let check = await PhotoChecker.check(item, loader.ready(item.id, .full))
+                    let check = await PhotoChecker.check(item, loader.ready(item, .full))
                     guard !Task.isCancelled else { return }
                     checks[item.id] = check ?? PhotoCheck(sharpness: nil, sharpest: nil)
                     touched.send(group(of: item.id).map(\.id))

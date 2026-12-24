@@ -89,8 +89,11 @@ are kept apart from the photo, which never changes.
 their flags, stars and colors in a sidecar file beside each RAW, and a JPEG with the drawing on it for
 each photo you drew on.
 
-**Marking buttons** lie over the photo as large zones for touch or keys, while shooting and while
-culling. Up to six sets, each with two to six zones of any size, can be changed on a real photo: what a
+A RAW and its JPEG are one photo everywhere: both files are kept, the RAW is shown, and a mark counts
+for both.
+
+**Marking buttons** divide the chosen photo in the filmstrip into zones for touch or keys, while shooting
+and while culling, and leave the large picture free. Up to six sets, each with two to six zones of any size, can be changed on a real photo: what a
 tap and a long press do (several steps in a row if you like), names, icons, colors, labels and keys.
 Sets can be exported and shared.
 
