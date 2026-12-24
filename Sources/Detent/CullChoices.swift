@@ -7,8 +7,8 @@ struct CullChoices: Codable, Equatable {
     /// What is written over the photo.
     enum Info: String, Codable, CaseIterable { case none = "Nothing", name = "Name", exposure = "Name and Exposure" }
 
-    /// Whether P, X, the stars and the colors go on to the next photo.
-    var movesOn = true
+    /// Whether P, X, the stars and the colors go on to the next photo. Off, so that a photo can get stars and a color.
+    var movesOn = false
     /// The longest pause inside a group, in seconds. Nil puts every photo on its own.
     var pause: Double? = 1
     var showsSuggestions = true
@@ -67,7 +67,9 @@ struct CullChoices: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case movesOn, pause, showsSuggestions, showsCloseUps, showsFocusPoints, showsBar, info
+        // Under a name of its own, because it was on at first, and older versions saved that without anyone choosing it.
+        case movesOn = "autoAdvances"
+        case pause, showsSuggestions, showsCloseUps, showsFocusPoints, showsBar, info
         case showsTones, showsHighlights, showsShadows, limits, showsGuides, showsDetails
     }
 

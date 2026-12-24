@@ -106,8 +106,9 @@ These" leaves out everything without stars. Close-ups and suggestions need a car
 
 ## Library and culling
 
-Cmd-2 opens the library: every shoot in the photo folder, newest first, plus any folder or drive
-you add. It reads photos where they are and never moves, renames or deletes one. Search by name,
+Cmd-2 opens the library: every photo in the photo folder, newest first, by day and by shoot inside
+each day, plus any folder or drive you add. A shoot that goes past midnight stays under the day it is
+named after. It reads photos where they are and never moves, renames or deletes one. Search by name,
 camera, lens or exposure (`iso>800 is:pick`, `lens:50 -camera:r6`), filter by flag, stars, color, set,
 camera or lens, and save a search in the sidebar.
 
@@ -116,7 +117,8 @@ one at full size at once. Home and End go to the first and the last.
 Photos taken in one go are grouped: Up and Down jump from group to group,
 K keeps the photo on screen and rejects the rest of its group, and C puts them side by side with one
 shared zoom. The zoom stays on the same spot from photo to photo. Every mark can be undone, and
-rejecting only marks.
+rejecting only marks. A photo stays on screen when you mark it, so it can get stars and a color; turn on
+Settings > Marking > Auto-advance on rating to see the next one at once.
 
 Detent can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
 on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
