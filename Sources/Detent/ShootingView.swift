@@ -52,6 +52,16 @@ struct ShootingView: View {
         space = model.space
     }
 
+    /// How many characters fit beside the toolbar, below the name of the shoot.
+    @ViewState private var titleRoom = 24
+
+    /// The end of the name is what changes from photo to photo, so a narrow window cuts the start.
+    private var shortNextName: String {
+        let name = model.nextName, set = shoots.current?.setTitle ?? ""
+        let room = max(titleRoom - 6 - (set.isEmpty ? 0 : set.count + 2), 10)
+        return name.count > room ? "…" + name.suffix(room - 1) : name
+    }
+
     private var layout: PanelLayout { settings.choices.layout }
 
     /// In manual exposure the camera ignores compensation, so it makes room for the other dials.
@@ -74,11 +84,13 @@ struct ShootingView: View {
                 panels
                     .padding(Theme.gap)
                     .navigationTitle(shoots.current?.title ?? "No Shoot")
-                    .navigationSubtitle([shoots.current?.setTitle ?? "", "Next: \(model.nextName)"].filter { !$0.isEmpty }.joined(separator: "  "))
+                    .navigationSubtitle([shoots.current?.setTitle ?? "", "Next: \(shortNextName)"].filter { !$0.isEmpty }.joined(separator: "  "))
                     .toolbar(id: "shooting") { toolbar }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // In steps, so that it does not draw everything anew for each point.
+        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1100) / 28, 0) * 4 } action: { titleRoom = $0 }
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
         .background(WindowFinder {

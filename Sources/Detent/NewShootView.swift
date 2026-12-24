@@ -109,7 +109,7 @@ struct NewShootView: View {
                 if shoots.naming.file.contains(.number) { Text("The number is the camera’s own.").foregroundStyle(.secondary) }
                 Button("Change Names…") { showsNaming = true }
                     .popover(isPresented: $showsNaming, arrowEdge: .leading) {
-                        Form { Section("Names") { NameFormatRows(shoots: shoots) } }.formStyle(.grouped).frame(width: 560, height: 480)
+                        Form { Section("Names") { NameFormatRows(shoots: shoots) } }.formStyle(.grouped).frame(width: 560, height: 530)
                     }
                     .padding(.top, 6)
             }

@@ -63,6 +63,17 @@ final class ShootBook: ObservableObject {
         }
     }
 
+    /// Changes the names in a way that can be undone.
+    func use(_ naming: Naming, _ name: String, undo: UndoManager?) {
+        let before = self.naming
+        guard before != naming else { return }
+        self.naming = naming
+        undo?.registerUndo(withTarget: self) { book in
+            MainActor.assumeIsolated { book.use(before, name, undo: undo) }
+        }
+        undo?.setActionName(name)
+    }
+
     /// The number the counter gives next in the current shoot.
     var nextCount: Int { names.upcoming(in: mainFolder) }
     func restartCounter() {

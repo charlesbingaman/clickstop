@@ -95,7 +95,7 @@ extension ScreenSettings {
         }
         if setup.parts.contains(.series), !model.series.isRunning { model.series.plan = setup.series }
         if setup.parts.contains(.files), let files = setup.files {
-            if let naming = files.naming { model.shoots.naming = naming }
+            if let naming = files.naming { model.shoots.use(naming, "Use Setup", undo: undo) }
             model.shoots.change {
                 $0.separatesRaw = files.separatesRaw
                 $0.sendsToLightroom = files.sendsToLightroom
