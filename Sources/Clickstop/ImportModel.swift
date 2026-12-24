@@ -82,6 +82,8 @@ final class ImportModel: ObservableObject {
     @Published private(set) var summary: Summary?
     @Published private(set) var sources: [ImportSource] = []
     @Published private(set) var source: ImportSource?
+    /// The camera that is connected and does not show its card.
+    @Published var hidden: String?
     /// An import ended behind the shooting screen and left photos on the card.
     @Published private(set) var needsLook = false
     @Published private(set) var movies = 0
@@ -1248,7 +1250,7 @@ final class ImportModel: ObservableObject {
         // An import that ended between a RAW and its JPEG goes on with the same name.
         if !isAgain, let partner = shot?.files.first(where: { $0.id != file.id }).flatMap({ log.copy(of: $0) }) {
             let folder = partner.deletingLastPathComponent()
-            let kind = ["CR3", "CR2", "CRW"].contains(fileExtension.uppercased()) ? "RAW" : "JPEG"
+            let kind = RawHold<CardFile>.isRaw(file.name) ? "RAW" : "JPEG"
             let isApart = ShootFiles.setFolder(of: partner) != folder
             return Place(folder: isApart ? folder.deletingLastPathComponent().appendingPathComponent(kind, isDirectory: true) : folder,
                          fileName: "\(partner.deletingPathExtension().lastPathComponent).\(fileExtension)", shoot: shoot)

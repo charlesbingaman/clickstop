@@ -81,7 +81,7 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     func fileFolder(for fileExtension: String, group: String? = nil) -> URL {
         let setFolder = group.map { self.setFolder.appendingPathComponent($0, isDirectory: true) } ?? setFolder
         guard separatesRaw else { return setFolder }
-        let isRaw = ["cr3", "cr2", "crw"].contains(fileExtension.lowercased())
+        let isRaw = ShootFiles.raw.contains(fileExtension.lowercased())
         return setFolder.appendingPathComponent(isRaw ? "RAW" : "JPEG", isDirectory: true)
     }
 

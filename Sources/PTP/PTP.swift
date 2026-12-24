@@ -1,7 +1,8 @@
 @_exported import Cameras
 import Foundation
 
-/// A completed PTP transaction.
+/// A completed PTP transaction. PTP is the language that cameras of all makers share on USB and networks. Each maker
+/// adds commands of its own to it, which have a module of their own too.
 public struct PTPReply: Sendable, Equatable {
     public var code: UInt16
     public var parameters: [UInt32]
@@ -34,15 +35,17 @@ public enum PTPOperation {
     public static let openSession: UInt16 = 0x1002
     public static let closeSession: UInt16 = 0x1003
     public static let getObjectInfo: UInt16 = 0x1008
+    public static let getObject: UInt16 = 0x1009
 }
 
 public enum PTPResponse {
     public static let ok: UInt16 = 0x2001
     public static let sessionNotOpen: UInt16 = 0x2003
+    public static let operationNotSupported: UInt16 = 0x2005
+    public static let invalidObject: UInt16 = 0x2009
+    public static let accessDenied: UInt16 = 0x200F
     public static let deviceBusy: UInt16 = 0x2019
     public static let sessionAlreadyOpen: UInt16 = 0x201E
-    /// Canon: the live view stream has no frame to hand over yet.
-    public static let canonNotReady: UInt16 = 0xA102
 }
 
 /// The 12-byte header plus parameters that PTP puts around commands and responses.
@@ -100,6 +103,42 @@ package struct DeviceInfo: Equatable {
         // Its version comes in between.
         _ = text()
         serial = text().flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
+/// The standard description of a file on a camera.
+package struct ObjectInfo: Equatable {
+    package let format: UInt16
+    /// Full for anything of 4 GB and more.
+    package let size: Int
+    package let name: String
+    /// When it was made and last changed, by the camera's clock.
+    package let times: [Date]
+
+    package init?(_ data: Data) {
+        let reader = ByteReader(data)
+        guard let format = reader.u16(4), let size = reader.u32(8), let name = reader.ptpString(52),
+              let nameLength = reader.bytes(52, 1)?.first else { return nil }
+        let created = 53 + Int(nameLength) * 2
+        let modified = created + 1 + Int(reader.bytes(created, 1)?.first ?? 0) * 2
+        (self.format, self.size, self.name) = (format, Int(size), name)
+        times = [created, modified].compactMap(reader.ptpString).compactMap(PhotoHeader.time)
+    }
+
+    /// As a camera sends it, for the simulated ones.
+    package static func data(format: UInt16, size: Int, name: String, taken: String = "") -> Data {
+        var data = Data()
+        data.append(le: UInt32(0x0001_0001))
+        data.append(le: format)
+        data.append(le: UInt16(0))
+        data.append(le: UInt32(clamping: size))
+        data.append(Data(count: 52 - data.count))
+        for text in [name, taken, ""] {
+            let units = text.isEmpty ? [] : Array(text.utf16) + [0]
+            data.append(UInt8(units.count))
+            units.forEach { data.append(le: $0) }
+        }
+        return data
     }
 }
 

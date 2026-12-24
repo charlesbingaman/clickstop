@@ -1,5 +1,10 @@
-import Cameras
+@_exported import PTP
 import Foundation
+
+extension PTPResponse {
+    /// The live view stream has no frame to hand over yet.
+    public static let canonNotReady: UInt16 = 0xA102
+}
 
 /// Canon EOS operation codes. Canon does not publish these. They are documented
 /// by the libgphoto2 project (see NOTICE.md).

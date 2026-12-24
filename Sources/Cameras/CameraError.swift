@@ -12,6 +12,12 @@ public enum CameraError: Error, Equatable, LocalizedError {
     case notFocused
     case shortTransfer(expected: Int, received: Int)
     case notTaken(CameraSetting, SettingValue)
+    /// It did not start or stop recording.
+    case recordingNotTaken(Bool)
+    /// The camera shows its card only to a card reader or in another of its USB modes.
+    case cardHidden
+    /// It is connected as a disk or for copying, and not for being controlled.
+    case wrongConnection
     case notSupported
     case tooLarge
 
@@ -29,6 +35,10 @@ public enum CameraError: Error, Equatable, LocalizedError {
         case .shortTransfer(let expected, let received):
             return "The photo is incomplete: \(received) of \(expected) bytes arrived."
         case .notTaken(_, let value): return "The camera did not change to \(value.name)."
+        case .recordingNotTaken(let isOn): return isOn ? "The camera did not start to record." : "The camera did not stop recording. Stop it on the camera."
+        case .cardHidden: return "This camera hides its memory card while the computer controls it. Put the card into a reader."
+        case .wrongConnection:
+            return "The camera is not set to be controlled. On a Sony, choose USB Connection > PC Remote in its Setup menu, and plug the cable in again."
         case .tooLarge: return "It is over 4 GB, which this camera cannot send whole."
         case .notSupported: return "This camera cannot do that from the computer."
         }

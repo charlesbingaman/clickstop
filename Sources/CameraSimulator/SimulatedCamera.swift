@@ -384,18 +384,8 @@ public actor SimulatedCamera: PTPTransport {
     }
 
     private func describe(_ file: StoredFile?) -> Data {
-        var data = Data()
-        data.append(le: UInt32(0x0001_0001))
-        data.append(le: file?.format ?? 0x3001)
-        data.append(le: UInt16(0))
-        data.append(le: UInt32(file?.data.count ?? 0))
-        data.append(Data(count: 52 - data.count))
-        for text in [file?.name ?? "DCIM", file.map { Self.clock.string(from: $0.taken) } ?? "", ""] {
-            let units = text.isEmpty ? [] : Array(text.utf16) + [0]
-            data.append(UInt8(units.count))
-            units.forEach { data.append(le: $0) }
-        }
-        return data
+        ObjectInfo.data(format: file?.format ?? 0x3001, size: file?.data.count ?? 0, name: file?.name ?? "DCIM",
+                        taken: file.map { Self.clock.string(from: $0.taken) } ?? "")
     }
 
     private static let clock: DateFormatter = {

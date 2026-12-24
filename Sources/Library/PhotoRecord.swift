@@ -45,8 +45,8 @@ public struct PhotoRecord: Identifiable, Equatable, Sendable {
 }
 
 public enum PhotoKinds {
-    /// Canon first. macOS can open the others, for photos from elsewhere.
-    static let raw: Set<String> = ["cr3", "cr2", "crw", "nef", "arw", "raf", "dng", "orf", "rw2", "pef"]
+    /// Canon and Sony first. macOS can open the others, for photos from elsewhere.
+    static let raw: Set<String> = ["cr3", "cr2", "crw", "arw", "nef", "raf", "dng", "orf", "rw2", "pef"]
     static let finished: Set<String> = ["jpg", "jpeg", "hif", "heic", "heif", "tif", "tiff", "png"]
 
     static func hasWholePicture(_ file: URL) -> Bool { ["cr3", "cr2"].contains(file.pathExtension.lowercased()) }

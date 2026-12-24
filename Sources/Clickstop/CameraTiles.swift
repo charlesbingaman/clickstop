@@ -14,16 +14,18 @@ extension CameraSetting {
         case .quality: return "photo"
         case .whiteBalance:
             return ["Auto": "a.circle", "White Priority": "w.circle", "Daylight": "sun.max", "Shade": "cloud.sun", "Cloudy": "cloud",
-                    "Tungsten": "lightbulb", "Fluorescent": "light.panel", "Flash": "bolt", "Kelvin": "thermometer.medium"][name] ?? "square.dashed"
+                    "Tungsten": "lightbulb", "Fluorescent": "light.panel", "Flash": "bolt", "Kelvin": "thermometer.medium"][name]
+                ?? (name.hasPrefix("Fluorescent") ? "light.panel" : "square.dashed")
         case .drive:
             if name.contains("Timer") { return "timer" }
             return name.contains("Continuous") ? "square.stack.3d.down.right" : "square"
         case .metering:
-            return ["Spot": "camera.metering.spot", "Partial": "camera.metering.partial", "Evaluative": "camera.metering.matrix",
+            return ["Spot": "camera.metering.spot", "Partial": "camera.metering.partial", "Evaluative": "camera.metering.matrix", "Multi": "camera.metering.matrix",
                     "Center-Weighted": "camera.metering.center.weighted"][name] ?? "camera.metering.center.weighted.average"
-        case .focusMode: return ["One Shot": "scope", "Servo": "figure.run", "Manual": "hand.draw"][name] ?? "sparkles"
+        case .focusMode: return ["One Shot": "scope", "AF-S": "scope", "Servo": "figure.run", "AF-C": "figure.run", "Manual": "hand.draw", "DMF": "hand.draw"][name] ?? "sparkles"
         case .focusArea:
             if name.contains("Zone") { return "rectangle.dashed" }
+            if name.hasPrefix("Flexible Spot") { return "smallcircle.filled.circle" }
             return ["Spot": "smallcircle.filled.circle", "1 Point": ToolSymbol.focusPoint, "Expand Cross": "plus", "Expand Around": "square.grid.3x3",
                     "Face and Tracking": "face.dashed"][name] ?? "viewfinder"
         case .pictureStyle: return "camera.filters"
