@@ -293,11 +293,8 @@ struct ScopeCard: View {
                         }
                     }
                     chart.aspectRatio(1.5, contentMode: .fit)
-                    HStack {
-                        ScopeWarningButton(feed: numbers, warnings: warnings, isHighlights: false)
-                        Spacer(minLength: 4)
-                        ScopeWarningButton(feed: numbers, warnings: warnings, isHighlights: true)
-                    }
+                    // In a narrow column the same, smaller.
+                    ViewThatFits(in: .horizontal) { warningRow(warnings); warningRow(warnings).font(Theme.text(11)).controlSize(.small) }
                     if size == .full { ScopeNumbers(feed: numbers, limits: warnings.limits.wrappedValue) }
                     if let pointed { ColorLine(pointed: pointed) }
                     if size == .full { PointRows(feed: numbers, settings: settings, isWhole: isWhole) }
@@ -307,6 +304,14 @@ struct ScopeCard: View {
             }
         }
         .padding(12)
+    }
+
+    private func warningRow(_ warnings: ScopeWarnings) -> some View {
+        HStack {
+            ScopeWarningButton(feed: numbers, warnings: warnings, isHighlights: false)
+            Spacer(minLength: 4)
+            ScopeWarningButton(feed: numbers, warnings: warnings, isHighlights: true)
+        }
     }
 
     /// An area that is not there is measured as the whole picture, and that should not go unnoticed.
@@ -392,7 +397,6 @@ private struct ScopeWarningButton: View {
                     .frame(width: 12, height: 12)
                 Text(isSmall ? part.map(PhotoTones.text) ?? "–" : "\(name) \(part.map(PhotoTones.text) ?? "")").monospacedDigit().lineLimit(1)
             }
-            .font(isSmall ? Theme.text(12) : nil)
             .frame(minHeight: isSmall ? 24 : nil)
             .contentShape(Rectangle())
         }
@@ -402,7 +406,7 @@ private struct ScopeWarningButton: View {
         .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: " percent")) \(isHighlights ? "blown" : "blocked")" },
                              isOn.wrappedValue ? "shown on the picture" : "not shown on the picture"].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-        if isSmall { button.buttonStyle(.plain) } else { button.buttonStyle(.bordered) }
+        if isSmall { button.buttonStyle(.plain).font(Theme.text(12)) } else { button.buttonStyle(.bordered) }
     }
 }
 
