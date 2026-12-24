@@ -32,6 +32,32 @@ extension Handbook {
             ## A fast cable
             Click the camera's name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is
             often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
+
+            Is a cable in the way? [Connect over Wi-Fi](wireless) instead.
+            """),
+        Article("wireless", "Connect over Wi-Fi", "wifi", "Shoot without a cable, when it would be in the way.", words: "wireless wlan network pair pairing eos utility cable free ip address smartphone", """
+            Open **Camera > Connect over Wi-Fi** and follow its steps on the camera. The names below are those of an EOS R5.
+            1. Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi.
+            2. In the camera's menu, open the wireless features. Under Wi-Fi settings, choose **Enable**.
+            3. Open **Wi-Fi/Bluetooth connection**, then **Remote control (EOS Utility)**, then **Add a device to connect to**.
+            4. Choose **Switch network** and pick the Wi-Fi that this Mac uses. Without a studio Wi-Fi, join the network whose name and password the camera shows from the Mac's Wi-Fi menu. The Mac may then have no internet.
+            5. Choose OK until the camera waits for pairing. It appears in the window: click **Connect**, and choose OK on the camera when it asks.
+
+            The camera asks only the first time. Later, choose the saved connection under **Wi-Fi/Bluetooth connection**, and Clickstop connects by itself.
+            The first time, macOS asks whether Clickstop may find devices on your network. Choose **Allow**.
+
+            ## What is different from the cable
+            @ tortoise | Speed | Photos take longer to arrive, and the live view is less smooth. **Settings > Files** can copy only the JPEG while the RAW stays on the card. A 5 GHz network and a short distance help most.
+            @ figure.walk | Out of reach | Go on shooting. Photos stay on the card, and Clickstop connects again by itself and copies them when the camera is back.
+            @ cable.connector | Back to the cable | Plug it in. If the camera is still on Wi-Fi, end that connection on the camera, and Clickstop goes on over the cable.
+
+            ## The camera does not appear
+            @ iphone.slash | The wrong kind of connection | **Connect to smartphone** is for Canon's phone app. Clickstop needs **Remote control (EOS Utility)**.
+            @ lock | Permission | In **System Settings > Privacy & Security > Local Network**, turn Clickstop on. If it is on already, turn it off and on.
+            @ network.slash | The network | Guest networks often keep devices from finding each other. Type the camera's IP address into the window, or use the camera's own network.
+            @ xmark.app | Canon's EOS Utility | Quit it. Only one app at a time can control the camera.
+
+            ! wireless
             """),
         Article("screen", "The shooting screen", "macwindow", "What is where, and what each part is for.", step: "place", words: "window toolbar layout interface buttons overview parts", """
             @ photo | Live view | The picture from the camera. Click to focus, pinch or press {zoom@live} to magnify.

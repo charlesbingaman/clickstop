@@ -229,6 +229,10 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Barcodes**: hold a barcode or QR code into the live view to start a set with its name.
 - **A second copy** of every photo can go to another drive a moment after the first is safe. If the drive is away,
   photos wait and follow. The camera button in the toolbar says whether your photos are in 2 places.
+- **Wi-Fi instead of the cable**: Camera > Connect over Wi-Fi finds a Canon camera that waits for a computer, without
+  Canon's software. Someone chooses OK on the camera once. Live view, settings, series and copying work as on the cable,
+  only slower. Out of reach, photos stay on the card and are copied when the camera is back. If both are there, the
+  cable goes first. It has been tried with a simulated camera behind real network connections, not yet with a real one.
 - **A loose cable** loses nothing. Clickstop reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 
@@ -285,7 +289,7 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 Camera > Control from iPhone or iPad shows a code. A phone or tablet on the same network that scans it gets the
 controls in its browser, without an app: the live view with tap to focus, dials for shutter, aperture, ISO and
 compensation, the other camera settings in lists, the shutter with a timer, movies, and the last photos with stars, pick
-and reject. The camera stays on its cable and photos are filed on the Mac as always. The page is off until you turn it
+and reject. The camera stays connected to the Mac and photos are filed on the Mac as always. The page is off until you turn it
 on, has another random code each time, and cannot delete a photo. It uses plain HTTP, so use it on a network you trust.
 
 ## Appearance
