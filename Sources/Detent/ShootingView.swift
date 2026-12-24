@@ -519,6 +519,7 @@ private struct CameraDetails: View {
                     Text(model.status).foregroundStyle(.secondary)
                 }
             }
+            CameraList(model: model)
             Section("Copies") {
                 ForEach(space.rooms, id: \.name) { room in
                     LabeledContent("Room on \(room.name)") {

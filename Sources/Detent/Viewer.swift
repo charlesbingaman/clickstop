@@ -31,6 +31,11 @@ struct Viewer: View {
 
     private var choices: ScreenChoices { settings.choices }
 
+    /// What the column beside a photo takes. Drawing needs the whole width.
+    private var columnRoom: CGFloat {
+        desk.current != nil && !desk.isDrawing && CullColumn.isShown(choices.cull, hasCloseUps: false) ? CullColumn.width + 2 * Theme.gap : 0
+    }
+
     var body: some View {
         ZStack {
             // Photos sit on a neutral gray, so that nothing colored touches them.
@@ -77,7 +82,9 @@ struct Viewer: View {
         }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
-                if !model.isConnected, model.lastFrame != nil, desk.current == nil {
+                if model.isFinishing {
+                    strip("Saving the Last Photos", "Detent quits as soon as they are on the Mac.", "square.and.arrow.down", Theme.ink)
+                } else if !model.isConnected, !model.isSwitchingCamera, model.lastFrame != nil, desk.current == nil {
                     strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
                 } else if model.collecting > 0 {
                     strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
@@ -95,6 +102,7 @@ struct Viewer: View {
             .padding(16)
             // Below the photo's name, also where it takes two rows.
             .padding(.top, desk.current == nil ? 0 : 106)
+            .padding(.trailing, columnRoom)
         }
     }
 
@@ -168,7 +176,7 @@ struct Viewer: View {
         }
         .font(Theme.text(13))
         .padding(16)
-        .frame(width: 440)
+        .frame(maxWidth: 440)
         .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .contain)
     }
@@ -180,7 +188,6 @@ struct Viewer: View {
                 PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, cornerRoom: 52,
                            note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
                     .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
-                // The tools for drawing need the whole width.
                 if !desk.isDrawing { CullColumn(desk: desk, settings: settings, hasCloseUps: false).padding(Theme.gap) }
             }
         } else if model.hasFrame {
@@ -210,6 +217,8 @@ struct Viewer: View {
             Image(decorative: last, scale: 1).resizable().scaledToFit()
                 .scaleEffect(x: choices.isMirrored ? -1 : 1)
                 .saturation(0).opacity(0.35)
+        } else if model.isSwitchingCamera {
+            ContentUnavailableView("Changing Cameras", systemImage: "arrow.triangle.2.circlepath.camera", description: Text(model.status))
         } else if model.isConnected {
             ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {

@@ -161,17 +161,28 @@ private actor TurnGate {
     }
 }
 
-/// Finds a camera on USB that the app can speak to, and opens it.
+/// Tells connected cameras apart, also two of the same model.
+typealias CameraID = String
+
+/// Finds the cameras on USB that the app can speak to, and opens them.
 final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
-    var onStatus: ((String) -> Void)?
-    var onConnect: ((String, CameraDriver) -> Void)?
-    var onDisconnect: (() -> Void)?
-    var onOpenFailed: ((any Error) -> Void)?
+    var onStatus: ((CameraID, String) -> Void)?
+    /// The identity of a camera is also its name on screen.
+    var onConnect: ((CameraID, CameraDriver) -> Void)?
+    var onDisconnect: ((CameraID) -> Void)?
+    var onOpenFailed: ((CameraID, any Error) -> Void)?
+
+    private final class Link {
+        let id: CameraID
+        let camera: ICCameraDevice
+        var transport: USBTransport?
+        var opening = 0
+
+        init(id: CameraID, camera: ICCameraDevice) { (self.id, self.camera) = (id, camera) }
+    }
 
     private let browser = ICDeviceBrowser()
-    private var camera: ICCameraDevice?
-    private var transport: USBTransport?
-    private var opening = 0
+    private var links: [Link] = []
 
     func start() {
         browser.delegate = self
@@ -180,42 +191,54 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
         browser.start()
     }
 
-    /// Starts over with the camera that is plugged in, as unplugging it would.
-    /// - Returns: false when no camera is there.
-    func reopen(after delay: TimeInterval) -> Bool {
-        guard let camera else { return false }
-        transport?.close()
-        transport = nil
-        camera.requestCloseSession()
+    /// Starts over with a camera that is plugged in, as unplugging it would.
+    /// - Returns: false when it is not there.
+    func reopen(_ id: CameraID?, after delay: TimeInterval) -> Bool {
+        guard let link = links.first(where: { $0.id == id }) else { return false }
+        link.transport?.close()
+        link.transport = nil
+        link.camera.requestCloseSession()
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, self.camera === camera, self.transport == nil else { return }
-            self.open(camera)
+            guard let self, self.links.contains(where: { $0 === link }), link.transport == nil else { return }
+            self.open(link)
         }
         return true
     }
 
-    /// Looks for a camera from the start, also one that was given up.
+    /// Looks for cameras from the start, also one that was given up.
     func lookAgain() {
-        if reopen(after: 1) { return }
+        let waiting = links.filter { $0.transport == nil }
+        if !waiting.isEmpty { return waiting.forEach { _ = reopen($0.id, after: 1) } }
+        // With another camera at work, the search must not be interrupted.
+        guard links.isEmpty else { return }
         browser.stop()
         browser.start()
     }
 
-    private func open(_ camera: ICCameraDevice) {
-        opening += 1
-        let attempt = opening
-        camera.requestOpenSession()
+    private func open(_ link: Link) {
+        link.opening += 1
+        let attempt = link.opening
+        link.camera.requestOpenSession()
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
-            guard let self, self.opening == attempt, self.camera === camera, self.transport == nil else { return }
-            self.onOpenFailed?(CameraError.noReply)
+            guard let self, link.opening == attempt, self.links.contains(where: { $0 === link }), link.transport == nil else { return }
+            self.onOpenFailed?(link.id, CameraError.noReply)
         }
     }
 
-    func closeCamera() {
-        transport?.close()
-        transport = nil
-        camera?.requestCloseSession()
-        camera = nil
+    /// Gives up a connection. `lookAgain` or the cable starts a new one.
+    func release(_ id: CameraID?) {
+        for link in links where link.id == id { end(link) }
+    }
+
+    func closeAll() {
+        links.forEach(end)
+        links = []
+    }
+
+    private func end(_ link: Link) {
+        link.transport?.close()
+        link.transport = nil
+        link.camera.requestCloseSession()
     }
 
     private func onMain(_ work: @escaping () -> Void) {
@@ -224,12 +247,20 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
 
     func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
         onMain { [self] in
-            guard camera == nil, let found = device as? ICCameraDevice,
-                  CameraBrand.all.contains(where: { $0.vendorID == Int(found.usbVendorID) }) else { return }
-            camera = found
+            guard let found = device as? ICCameraDevice, !links.contains(where: { $0.camera === found }),
+                  let brand = CameraBrand.all.first(where: { $0.vendorID == Int(found.usbVendorID) }) else { return }
+            let name = found.name ?? "\(brand.name) camera"
+            // Two bodies of one model give the same name.
+            var id = name, number = 2
+            while links.contains(where: { $0.id == id }) {
+                id = "\(name) (\(number))"
+                number += 1
+            }
+            let link = Link(id: id, camera: found)
+            links.append(link)
             found.delegate = self
-            onStatus?("Opening \(found.name ?? "camera")…")
-            open(found)
+            onStatus?(id, "Opening \(id)…")
+            open(link)
         }
     }
 
@@ -239,26 +270,25 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
 
     func didRemove(_ device: ICDevice) {
         onMain { [self] in
-            guard device === camera else { return }
-            transport?.close()
-            transport = nil
-            camera = nil
-            onDisconnect?()
+            guard let index = links.firstIndex(where: { $0.camera === device }) else { return }
+            let link = links.remove(at: index)
+            link.transport?.close()
+            onDisconnect?(link.id)
         }
     }
 
     func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
         onMain { [self] in
-            guard let camera, device === camera, transport == nil,
-                  let brand = CameraBrand.all.first(where: { $0.vendorID == Int(camera.usbVendorID) }) else { return }
-            opening += 1
+            guard let link = links.first(where: { $0.camera === device }), link.transport == nil,
+                  let brand = CameraBrand.all.first(where: { $0.vendorID == Int(link.camera.usbVendorID) }) else { return }
+            link.opening += 1
             if let error {
-                onOpenFailed?(error)
+                onOpenFailed?(link.id, error)
                 return
             }
-            let transport = USBTransport(device: camera)
-            self.transport = transport
-            onConnect?(camera.name ?? "\(brand.name) camera", CameraDriver(brand: brand, transport: transport))
+            let transport = USBTransport(device: link.camera)
+            link.transport = transport
+            onConnect?(link.id, CameraDriver(brand: brand, transport: transport))
         }
     }
 

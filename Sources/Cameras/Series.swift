@@ -158,6 +158,8 @@ public struct SeriesProgress: Sendable, Equatable {
     }
 
     public var phase = Phase.shooting
+    /// Photos that the camera was told to take. The last one may not have worked.
+    public var started = 0
     public var taken = 0
     public var total: Int?
     /// Photos that were taken although the camera could not focus.
@@ -226,6 +228,8 @@ public struct SeriesRunner: Sendable {
     }
 
     private func take(_ progress: inout SeriesProgress, autofocus: Bool) async throws {
+        progress.started += 1
+        await report(progress)
         do {
             try await fire(autofocus: autofocus)
         } catch CameraError.notFocused {
@@ -297,6 +301,8 @@ public struct SeriesRunner: Sendable {
         let mode = await camera.status.values[.mode]
         try await camera.setAndWait(.mode, to: SettingValue("Bulb"))
         try await restoring {
+            progress.started += 1
+            await report(progress)
             try await camera.startBulb()
             let end = ContinuousClock.now + .seconds(plan.bulbSeconds)
             progress.phase = .exposing(until: Date(timeIntervalSinceNow: plan.bulbSeconds))
