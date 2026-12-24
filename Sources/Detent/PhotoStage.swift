@@ -164,7 +164,8 @@ private struct PhotoCaption: View {
 
     var body: some View {
         let hint = hint
-        if info != .none || hint != nil {
+        // A place that is looked at up close may lie right below it.
+        if info != .none || hint != nil, desk.outlined.isEmpty || zoom.level == nil {
             // In a small window the exposure goes below the name. The name and the remark matter most.
             ViewThatFits(in: .horizontal) {
                 line(hint, hasExposure: info == .exposure)
