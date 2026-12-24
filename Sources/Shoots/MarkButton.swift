@@ -66,8 +66,11 @@ public struct MarkButton: Equatable, Sendable {
     }
 
     public func press(on marks: PhotoMarks) -> (marks: PhotoMarks, then: [MarkAction]) {
-        Self.run(actions, on: marks, takesAway: actions.contains(where: \.gives) && isOn(marks))
+        Self.run(actions, on: marks, takesAway: takesAway(from: marks))
     }
+
+    /// Giving what a photo has already takes it away.
+    public func takesAway(from marks: PhotoMarks) -> Bool { actions.contains(where: \.gives) && isOn(marks) }
 
     /// The user's name for the button, or one that says what it does to this photo.
     public func title(for marks: PhotoMarks = PhotoMarks()) -> String {

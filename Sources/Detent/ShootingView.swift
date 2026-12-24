@@ -220,7 +220,7 @@ struct ShootingView: View {
     }
 
     private var photos: some View {
-        PhotoStrip(model: model, desk: desk, settings: settings, marks: model.marks, shoots: shoots, isVertical: layout.controlsBelow, size: size(.photos))
+        PhotoStrip(model: model, desk: desk, settings: settings, shoots: shoots, isVertical: layout.controlsBelow, size: size(.photos))
             .frame(width: layout.controlsBelow ? size(.photos) : nil,
                    height: layout.controlsBelow ? nil : size(.photos))
     }

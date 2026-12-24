@@ -41,10 +41,11 @@ struct MarkEditor: View {
         } detail: {
             VStack(spacing: Theme.gap) {
                 ZoneEditor(set: set, zone: $zone, picture: picture)
-                Picker("Layout", selection: set.layout) {
-                    ForEach(ZoneLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                // In a small window all names side by side would push the columns out of it.
+                ViewThatFits(in: .horizontal) {
+                    layouts.pickerStyle(.segmented)
+                    layouts.pickerStyle(.menu)
                 }
-                .pickerStyle(.segmented).labelsHidden().controlSize(.large).fixedSize()
                 Text("Click a zone to change it, or drag it onto another to swap them. Drag the handle to resize.")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -67,6 +68,13 @@ struct MarkEditor: View {
             if case .failure(let error) = $0 { problem = error.localizedDescription }
         }
         .alert("The Marking Buttons Could Not Be Opened", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {} message: { Text(problem ?? "") }
+    }
+
+    private var layouts: some View {
+        Picker("Layout", selection: set.layout) {
+            ForEach(ZoneLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }
+        .labelsHidden().controlSize(.large).fixedSize()
     }
 
     /// The photo that is on show anyway, or else the newest one.

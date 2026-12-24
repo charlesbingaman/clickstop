@@ -305,6 +305,7 @@ private struct FilterBar: View {
             row(hasSize: true, hasWords: true)
             row(hasSize: false, hasWords: true)
             row(hasSize: false, hasWords: false)
+            row(hasSize: false, hasWords: false, hasTitle: false)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -312,7 +313,7 @@ private struct FilterBar: View {
         .lineLimit(1)
     }
 
-    private func row(hasSize: Bool, hasWords: Bool) -> some View {
+    private func row(hasSize: Bool, hasWords: Bool, hasTitle: Bool = true) -> some View {
         HStack(spacing: 14) {
             HStack(spacing: 4) {
                 flag(.pick, "flag.fill")
@@ -355,8 +356,13 @@ private struct FilterBar: View {
                 Button("Clear Filters") { library.filter = PhotoFilter() }.disabled(!library.isFiltered)
                 Button("Save Search…") { library.isNamingSearch = true }.disabled(!library.isFiltered)
             } label: {
-                Label("More Filters", systemImage: "line.3.horizontal.decrease").labelStyle(.titleAndIcon)
+                if hasTitle {
+                    Label("More Filters", systemImage: "line.3.horizontal.decrease").labelStyle(.titleAndIcon)
+                } else {
+                    Label("More Filters", systemImage: "line.3.horizontal.decrease").labelStyle(.iconOnly)
+                }
             }
+            .help("Filter by file type, set, camera or lens")
             .fixedSize()
             if hasWords, library.isFiltered {
                 Button("Clear") { library.filter = PhotoFilter() }.help("Show every photo again")

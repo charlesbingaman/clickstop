@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Shoots
 
@@ -7,6 +8,8 @@ final class MarkBook: ObservableObject {
     private var store: MarkStore
     /// The window's own, so that Undo and Redo in the Edit menu name the last mark.
     weak var undo: UndoManager?
+    /// The photos whose marks are new, for views that show only one of them.
+    let changed = PassthroughSubject<[URL], Never>()
     /// Told about each change, for passing marks on to Lightroom.
     var onChange: ([URL]) -> Void = { _ in }
     /// Told which photos an undo or redo touched, so that they can be shown again.
@@ -38,6 +41,7 @@ final class MarkBook: ObservableObject {
             }
         }
         undo?.setActionName(name)
+        changed.send(Array(changes.keys))
         onChange(Array(changes.keys))
         return true
     }
@@ -46,6 +50,7 @@ final class MarkBook: ObservableObject {
     func set(_ marks: PhotoMarks, for photo: URL) {
         objectWillChange.send()
         do { try store.set([photo.path: marks]) } catch { onProblem(error) }
+        changed.send([photo])
         onChange([photo])
     }
 

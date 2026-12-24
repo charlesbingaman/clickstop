@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -46,6 +47,29 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
     private func name(_ desk: PhotoDesk) -> String? { desk.current?.name }
     private func flags(_ desk: PhotoDesk) -> [PhotoMarks.Flag?] { desk.items.map { marks[$0.id].flag } }
 
+    /// A row keeps every photo that was in view once. If all of them drew anew with each step, long shoots would get slow.
+    @Test func tellsOnlyThePhotosThatLookDifferent() {
+        let desk = desk()
+        desk.show(at: 0)
+        var told: [[String]?] = []
+        let watch = desk.touched.merge(with: marks.changed.map(Optional.some)).sink { told.append($0?.map(\.lastPathComponent).sorted()) }
+        defer { watch.cancel() }
+
+        desk.next(1)
+        #expect(told == [["P0", "P1"]])
+        #expect(desk.look(of: desk.items[1].id).isCurrent && !desk.look(of: desk.items[0].id).isCurrent)
+
+        told = []
+        step { marks.set([desk.items[1].id: PhotoMarks(flag: .pick)], name: "Pick") }
+        #expect(told == [["P1"]])
+        #expect(desk.look(of: desk.items[1].id).marks.flag == .pick)
+
+        // The group's best and softest are found again when more is known.
+        told = []
+        desk.know([desk.items[0].id: PhotoCheck(sharpness: 1, sharpest: .infinity)])
+        #expect(told == [nil])
+    }
+
     /// Every mark is a step of its own, as it is when keys are pressed one after the other.
     private func step(_ body: () -> Void) {
         undo.beginUndoGrouping()
@@ -84,9 +108,16 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         // The same again takes it away, and the photo stays.
         desk.next(-1)
         step { desk.run(.stars(4)) }
-        #expect(marks[desk.items[1].id].isEmpty && name(desk) == "P1")
+        #expect(marks[desk.items[1].id].isEmpty && name(desk) == "P1" && desk.said?.text == "4 stars removed")
         undo.undo()
         #expect(marks[desk.items[1].id].stars == 4)
+        // Also if other marks are left, or stars would get lost unseen.
+        marks.set(PhotoMarks(flag: .pick, stars: 3), for: desk.items[4].id)
+        desk.show(at: 4)
+        step { desk.run(.stars(3)) }
+        #expect(marks[desk.items[4].id] == PhotoMarks(flag: .pick) && name(desk) == "P4" && desk.said?.text == "3 stars removed")
+        undo.undo()
+        marks.set(PhotoMarks(), for: desk.items[4].id)
         undo.undo()
         undo.undo()
         #expect(desk.items.allSatisfy { marks[$0.id].isEmpty })

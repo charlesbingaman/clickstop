@@ -9,7 +9,6 @@ struct PhotoStrip: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
-    @ObservedObject var marks: MarkBook
     @ObservedObject var shoots: ShootBook
     let isVertical: Bool
     let size: CGFloat
@@ -21,7 +20,7 @@ struct PhotoStrip: View {
                 MarkSwitches(desk: desk, settings: settings, place: .shooting, isRow: isVertical).frame(width: isVertical ? nil : 104)
             }
             Group {
-                if isVertical { column } else { Filmstrip(desk: desk, marks: marks, settings: settings, place: .shooting, height: size).equatable() }
+                if isVertical { column } else { Filmstrip(desk: desk, settings: settings, place: .shooting, height: size).equatable() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay {
@@ -48,7 +47,7 @@ struct PhotoStrip: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: min(size, 140)), spacing: 10)], spacing: 10) {
                     ForEach(desk.items) { item in
                         VStack(alignment: .leading, spacing: 5) {
-                            StripThumb(desk: desk, marks: marks, item: item).aspectRatio(1.5, contentMode: .fit)
+                            StripThumb(desk: desk, item: item).aspectRatio(1.5, contentMode: .fit)
                             Text(item.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head).frame(height: 18)
                         }
                         .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
@@ -64,14 +63,13 @@ struct PhotoStrip: View {
 struct Filmstrip: View, Equatable {
     /// Not watched as a whole: going to the next photo must not lay out the row again. The photos in view watch it themselves.
     let desk: PhotoDesk
-    let marks: MarkBook
     let settings: ScreenSettings
     let place: MarkLook.Place
     let height: CGFloat
     private let version: Int
 
-    init(desk: PhotoDesk, marks: MarkBook, settings: ScreenSettings, place: MarkLook.Place, height: CGFloat) {
-        (self.desk, self.marks, self.settings, self.place, self.height) = (desk, marks, settings, place, height)
+    init(desk: PhotoDesk, settings: ScreenSettings, place: MarkLook.Place, height: CGFloat) {
+        (self.desk, self.settings, self.place, self.height) = (desk, settings, place, height)
         version = desk.version
     }
 
@@ -100,7 +98,7 @@ struct Filmstrip: View, Equatable {
         let group = desk.groups.group(of: index) ?? index..<index + 1
         let (isFirst, isLast, isGroup) = (index == group.lowerBound, index == group.upperBound - 1, group.count > 1)
         return VStack(alignment: .leading, spacing: 0) {
-            StripThumb(desk: desk, marks: marks, item: item)
+            StripThumb(desk: desk, item: item)
                 .frame(width: thumb * 1.5, height: thumb)
                 .padding(.vertical, 6)
                 .padding(.leading, isFirst ? 6 : 3)
@@ -124,38 +122,50 @@ struct Filmstrip: View, Equatable {
     }
 }
 
-/// One photo in a strip, with its marks.
+/// One photo in a strip, with its marks. It draws anew only when something about this photo changes.
 struct StripThumb: View {
-    @ObservedObject var desk: PhotoDesk
-    @ObservedObject var marks: MarkBook
+    let desk: PhotoDesk
     let item: CullItem
 
+    @ViewState private var look: PhotoDesk.Look
+
+    init(desk: PhotoDesk, item: CullItem) {
+        (self.desk, self.item) = (desk, item)
+        _look = ViewState(initialValue: desk.look(of: item.id))
+    }
+
     var body: some View {
-        let marks = marks[item.id], isCurrent = desk.current?.id == item.id, isCompared = desk.compared.contains { $0.id == item.id }
         ZStack {
             Theme.panel
-            PhotoThumb(item: item, loader: desk.loader).opacity(marks.flag == .reject ? 0.38 : 1)
+            PhotoThumb(item: item, loader: desk.loader).opacity(look.marks.flag == .reject ? 0.38 : 1)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
-        .overlay(alignment: .bottomLeading) { MarkBadge(marks: marks).padding(5) }
+        .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks).padding(5) }
         .overlay(alignment: .topTrailing) {
-            if desk.suggestedBest(of: item.id) == item.id {
+            if look.isBest {
                 Text("Best").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 7).frame(height: 20)
                     .background(.regularMaterial, in: Capsule()).padding(5)
-            } else if !desk.remarks(on: item.id).isEmpty {
+            } else if !look.remarks.isEmpty {
                 Image(systemName: "eye.trianglebadge.exclamationmark").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 6).frame(height: 20)
                     .background(.regularMaterial, in: Capsule()).padding(5)
-                    .help(desk.remarks(on: item.id).map(\.rawValue).joined(separator: ", "))
+                    .help(look.remarks.map(\.rawValue).joined(separator: ", "))
             }
         }
         .overlay {
-            if isCurrent || isCompared {
-                RoundedRectangle(cornerRadius: Theme.control).strokeBorder(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.soft), lineWidth: 3)
+            if look.isCurrent || look.isCompared {
+                RoundedRectangle(cornerRadius: Theme.control).strokeBorder(look.isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.soft), lineWidth: 3)
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(([item.name, marks.spoken] + desk.remarks(on: item.id).map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel(([item.name, look.marks.spoken] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAddTraits(look.isCurrent ? [.isButton, .isSelected] : .isButton)
+        .onAppear(perform: update)
+        .onReceive(desk.touched.merge(with: desk.marks.changed.map(Optional.some)).filter { [id = item.id] in $0?.contains(id) ?? true }) { _ in update() }
+    }
+
+    private func update() {
+        let new = desk.look(of: item.id)
+        if new != look { look = new }
     }
 }
 

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Library
 import Shoots
 
@@ -17,14 +18,16 @@ final class PhotoDesk: ObservableObject {
     /// Goes up when the row or its groups change, and stays when only another photo is shown.
     private(set) var version = 0
     /// The photo on show. A second display can follow it too.
-    @Published private(set) var current: CullItem?
+    @Published private(set) var current: CullItem? {
+        didSet { if oldValue?.id != current?.id { touched.send([oldValue, current].compactMap { $0?.id }) } }
+    }
     /// As sharp as the screen can show the whole photo.
     @Published private(set) var picture: Picture?
     /// Every pixel.
     @Published private(set) var fullPicture: Picture?
     @Published private(set) var groups = PhotoGroups()
     /// Photos side by side. The one on show is always among them.
-    @Published private(set) var compared: [CullItem] = []
+    @Published private(set) var compared: [CullItem] = [] { didSet { touched.send((oldValue + compared).map(\.id)) } }
     /// Which set of marking buttons is over the photo.
     @Published private(set) var markSet: Int?
     @Published private(set) var said: Said?
@@ -32,12 +35,22 @@ final class PhotoDesk: ObservableObject {
     /// How far the work is.
     @Published private(set) var tally = (marked: 0, picked: 0)
 
+    /// The photos that look different in the row now. Nil for all of them.
+    /// A row keeps each photo that was in view once, so those must not all watch the whole desk.
+    let touched = PassthroughSubject<[URL]?, Never>()
+
     /// The longest pause inside a group, in seconds.
     var pause: Double? = 1 { didSet { if pause != oldValue { regroup() } } }
     /// Whether P, X and the digits also go to the next photo.
     var movesOn = false
     /// Whether the Mac looks for closed eyes and missed focus.
-    var looksForProblems = false { didSet { if looksForProblems != oldValue { check() } } }
+    var looksForProblems = false {
+        didSet {
+            guard looksForProblems != oldValue else { return }
+            check()
+            touched.send(nil)
+        }
+    }
     /// Whether faces are wanted for close-ups.
     var looksForFaces = false { didSet { if looksForFaces != oldValue { check() } } }
 
@@ -133,6 +146,7 @@ final class PhotoDesk: ObservableObject {
         let new = PhotoGroups(items.map(\.record), pause: pause)
         if new != groups { groups = new }
         version += 1
+        touched.send(nil)
     }
 
     /// The photos taken in one go with this one, itself among them.
@@ -301,7 +315,7 @@ final class PhotoDesk: ObservableObject {
             run(MarkButton.run(button.hold, on: marks[current.id]), named: button.hold.first?.title ?? "")
         } else {
             let result = button.press(on: marks[current.id])
-            run(result, named: button.title(for: result.marks))
+            run(result, named: button.title(for: result.marks), takesAway: button.takesAway(from: marks[current.id]))
         }
     }
 
@@ -310,14 +324,16 @@ final class PhotoDesk: ObservableObject {
         guard let current else { return }
         // Giving the same again takes it away, as with a marking button.
         var result = MarkButton(action).press(on: marks[current.id])
-        if action.marks, movesOn, !result.marks.isEmpty, !isComparing { result.then = [.next] }
-        run(result, named: action.title)
+        let takesAway = MarkButton(action).takesAway(from: marks[current.id])
+        // The photo stays when a mark is gone, or that would go unseen.
+        if action.marks, movesOn, !takesAway, !result.marks.isEmpty, !isComparing { result.then = [.next] }
+        run(result, named: action.title, takesAway: takesAway)
     }
 
-    private func run(_ result: (marks: PhotoMarks, then: [MarkAction]), named name: String) {
+    private func run(_ result: (marks: PhotoMarks, then: [MarkAction]), named title: String, takesAway: Bool = false) {
         guard let current else { return }
         var changes = [current.id: result.marks]
-        var name = name
+        var name = takesAway ? "Remove \(title)" : title
         if result.then.contains(.keepOnly) {
             let group = group(of: current.id)
             for item in group {
@@ -329,7 +345,9 @@ final class PhotoDesk: ObservableObject {
         }
         let isMarked = changes.contains { marks[$0.key] != $0.value }
         guard marks.set(changes, name: name) else { return }
-        if isMarked { say(result.marks.isEmpty && !result.then.contains(.keepOnly) ? "Marks removed" : name) }
+        if isMarked {
+            say(takesAway ? "\(title) removed" : result.marks.isEmpty && !result.then.contains(.keepOnly) ? "Marks removed" : name)
+        }
         for action in result.then {
             switch action {
             case .next: next(1)
@@ -394,7 +412,25 @@ final class PhotoDesk: ObservableObject {
         return PhotoCheck.best(of: group.map { checks[$0.id] }).map { group[$0].id }
     }
 
-    func know(_ known: [URL: PhotoCheck]) { checks.merge(known) { $1 } }
+    func know(_ known: [URL: PhotoCheck]) {
+        guard !known.isEmpty else { return }
+        checks.merge(known) { $1 }
+        touched.send(nil)
+    }
+
+    /// What a small photo in the row shows besides the picture.
+    struct Look: Equatable {
+        var marks = PhotoMarks()
+        var isCurrent = false
+        var isCompared = false
+        var isBest = false
+        var remarks: [PhotoCheck.Remark] = []
+    }
+
+    func look(of photo: URL) -> Look {
+        Look(marks: marks[photo], isCurrent: current?.id == photo, isCompared: compared.contains { $0.id == photo },
+             isBest: suggestedBest(of: photo) == photo, remarks: remarks(on: photo))
+    }
 
     /// Looks at the photos nearest to the one on show first, a few at a time and only when nothing else is waiting.
     private func check() {
@@ -407,6 +443,7 @@ final class PhotoDesk: ObservableObject {
                     let check = await PhotoChecker.check(item, loader.ready(item.id, .full))
                     guard !Task.isCancelled else { return }
                     checks[item.id] = check ?? PhotoCheck(sharpness: 0, sharpest: .infinity)
+                    touched.send(group(of: item.id).map(\.id))
                     if let check { onCheck(item, check) }
                 }
             })

@@ -23,7 +23,7 @@ struct CullView: View {
                     if !settings.choices.markSets(in: .culling).isEmpty {
                         MarkSwitches(desk: desk, settings: settings, place: .culling, isRow: false).frame(width: 128)
                     }
-                    Filmstrip(desk: desk, marks: model.marks, settings: settings, place: .culling, height: 102).equatable()
+                    Filmstrip(desk: desk, settings: settings, place: .culling, height: 102).equatable()
                 }
                 .frame(height: 102)
             }
