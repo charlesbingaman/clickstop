@@ -299,6 +299,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Focus nearer in large steps | ⇧, |
 | Focus farther in large steps | ⇧. |
 | Histogram, and the color under the pointer | H |
+| Next histogram view: waveform, parade, vectorscope, zones | ⇧H |
 | Blown highlights | E |
 | Blocked shadows | J |
 | False color | F |
@@ -332,6 +333,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | White balance | W |
 | Drive | D in the live view |
 | All camera settings | X in the live view |
+| Choose the dials and buttons | ⇧X |
 | Choose the shooting mode, in the order shown | 1 to 9 |
 | In an open grid of values | ←, →, ↑, ↓ (always) |
 
@@ -382,6 +384,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Find photos | ⌘F |
 | Copy photos to a folder | ⇧⌘E |
 | Show in the Finder | ⇧⌘R |
+| Add a folder to the library | ⌘O |
 | Larger photos | ⌘+ |
 | Smaller photos | ⌘- |
 
@@ -423,6 +426,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Action | Keys |
 |---|---|
 | Inspector | ⌥⌘I |
+| Sidebar | ⌃⌘S |
 | Second display for the client | ⇧⌘D |
 | Night Mode | ⌥⌘N |
 | List of keyboard shortcuts | ? |
