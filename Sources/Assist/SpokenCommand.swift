@@ -45,6 +45,7 @@ public enum SpokenCommand: Equatable, Sendable {
     /// What someone can say, for the list in the app.
     public static let examples: [(title: String, phrases: [String])] = [
         ("Several at once", ["f2.8, ISO 400, 1/100th of a second", "Manual mode, f8 and take a photo", "Next set called blue cups, two stops down"]),
+        ("In your words", ["Too dark, open up a stop and grab one", "Blur the background a bit more", "That\u{2019}s too noisy", "Put these two next to each other"]),
         ("Shooting", ["Take a photo", "Take three photos", "Focus", "Start recording", "Next set", "Next set called blue cups"]),
         ("Light", ["A stop brighter", "A bit darker", "Two stops down", "Open up a third of a stop", "Wide open", "Raise the ISO to 800", "Faster shutter", "Half a second", "ISO auto", "Aperture priority"]),
         ("Color", ["5600 kelvin", "A bit warmer", "White balance daylight"]),
