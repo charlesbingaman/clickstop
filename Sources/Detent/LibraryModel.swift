@@ -465,7 +465,7 @@ final class LibraryModel: ObservableObject {
         Task {
             let shown = await Self.shoots(in: root, and: picked)
             var opened: [ShootFolder] = []
-            for folder in folders.map({ URL(fileURLWithPath: $0.path, isDirectory: true) }) {
+            for folder in folders.map(ShootFolder.written) {
                 let path = folder.resolvingSymlinksInPath().path + "/"
                 if Self.isSame(folder, root) { continue }
                 // One that is here already is only opened, and so is the shoot that a set belongs to.

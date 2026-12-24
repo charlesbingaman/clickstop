@@ -427,14 +427,16 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         let new = moves.place(of: moves.items[0])
         defer { try? FileManager.default.removeItem(at: new) }
         library.move(moves)
-        try await until { library.mover.report != nil && library.count == 4 && library.title == name + " B" }
+        let hasArrived = { library.shoots.contains { $0.title == name + " B" && $0.day == "2026-12-20" } }
+        try await until { library.mover.report != nil && hasArrived() && library.shelves.flatMap(\.items).first?.id.path.contains(name + " B") == true }
+        #expect(library.count == 4 && library.title == name + " B")
         #expect(library.mover.report?.problems == [] && !FileManager.default.fileExists(atPath: old.path) && !library.extraRoots.contains(shown))
         let moved = try #require(library.shelves.flatMap(\.items).first { $0.name == "IMG_2" })
         #expect(marks[moved.id].stars == 4 && marks[second.id].isEmpty)
-        #expect(library.shoots.contains { $0.title == name + " B" && $0.day == "2026-12-20" })
 
         undo.undo()
-        try await until { library.mover.report?.isUndo == true && library.count == 4 && library.title == name }
+        try await until { library.mover.report?.isUndo == true && !hasArrived() && library.shelves.flatMap(\.items).first?.id.path.contains(name + " B") == false }
+        #expect(library.count == 4 && library.title == name)
         #expect(marks[second.id].stars == 4 && FileManager.default.fileExists(atPath: old.path) && !FileManager.default.fileExists(atPath: new.path))
         #expect(library.extraRoots.contains(shown))
     }

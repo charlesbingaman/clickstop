@@ -44,10 +44,15 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
     /// What a folder that someone picked holds. Shoots with a date in their names stand by themselves. Everything else,
     /// whatever it is called and however deep it is, belongs to the folder as it was picked.
     public static func picked(_ folder: URL) -> [ShootFolder] {
-        let whole = ShootFolder(folder: folder)
+        let folder = written(folder), whole = ShootFolder(folder: folder)
         guard whole.day == nil else { return [whole] }
         let shoots = list(in: folder).filter { $0.day != nil }
         return shoots.isEmpty || whole.hasPhotos(outside: shoots) ? shoots + [whole] : shoots
+    }
+
+    /// The address as the Mac writes it for everything inside. A folder that is reached through a link has another one too.
+    public static func written(_ folder: URL) -> URL {
+        URL(fileURLWithPath: (try? folder.resourceValues(forKeys: [.canonicalPathKey]))?.canonicalPath ?? folder.path, isDirectory: true)
     }
 
     private static func isYear(_ folder: URL) -> Bool {
