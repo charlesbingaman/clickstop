@@ -442,7 +442,8 @@ public actor CameraSession: RemoteCamera {
         var offset = 0
         while offset < object.size {
             try await turn()
-            let length = min(Self.chunkSize, object.size - offset)
+            // Live view and the shutter wait for each part, and a network takes longer for it than a cable.
+            let length = min(transport.isWireless ? Self.chunkSize / 2 : Self.chunkSize, object.size - offset)
             let reply = try await run(CanonOperation.getPartialObject,
                                       [object.handle, UInt32(offset), UInt32(length)], busyRetries: 20)
             guard !reply.data.isEmpty, reply.data.count <= length else {

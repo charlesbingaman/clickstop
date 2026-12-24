@@ -96,10 +96,15 @@ final class ConnectionWatch: ObservableObject {
 struct ConnectionHelp: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var help: HelpDesk
+    @ObservedObject var wireless: WirelessCameras
     @StateObject private var watch = ConnectionWatch()
+    @Environment(\.openWindow) private var openWindow
+
+    init(model: ShootingModel, help: HelpDesk) { (self.model, self.help, wireless) = (model, help, model.wireless) }
 
     private var title: String {
-        switch watch.search {
+        if wireless.isConnecting { return "Connecting over Wi-Fi" }
+        return switch watch.search {
         case .unseen: "Connect a Camera"
         case .opening(let camera): "Opening \(camera)"
         case .blocked(let camera, _): "\(camera) Isn\u{2019}t Responding"
@@ -107,7 +112,7 @@ struct ConnectionHelp: View {
     }
 
     private var text: String {
-        if case .blocked = watch.search { "The Mac sees the camera, but Clickstop cannot get through to it." } else { model.status }
+        if case .blocked = watch.search, !wireless.isConnecting { "The Mac sees the camera, but Clickstop cannot get through to it." } else { model.status }
     }
 
     var body: some View {
@@ -121,12 +126,15 @@ struct ConnectionHelp: View {
 
     private var content: some View {
         VStack(spacing: 14) {
-            Image(systemName: "cable.connector").font(.system(size: 40)).foregroundStyle(.secondary)
+            Image(systemName: wireless.isConnecting ? "wifi" : "cable.connector").font(.system(size: 40)).foregroundStyle(.secondary)
             Text(title).font(.title2.bold())
             Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
-            if watch.isLate, !watch.search.steps.isEmpty {
+            if watch.isLate, !watch.search.steps.isEmpty, !wireless.isConnecting {
                 ConnectionSteps(steps: watch.search.steps).padding(.top, 10)
                 if case .blocked = watch.search { Button("Try Again", action: model.lookAgain).controlSize(.large) }
+            }
+            if watch.search == .unseen || wireless.isConnecting {
+                Button("Connect over Wi-Fi…") { openWindow(id: WirelessCameras.window) }.controlSize(.large).padding(.top, 10)
             }
             // Someone who has taken it knows where to find it again: in the Help menu.
             if help.learned.isEmpty, !help.tour.isRunning {

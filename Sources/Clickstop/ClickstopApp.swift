@@ -40,6 +40,12 @@ struct ClickstopApp: App {
         .windowResizability(.contentSize)
         .commandsRemoved()
 
+        Window("Connect over Wi-Fi", id: WirelessCameras.window) {
+            WirelessView(wireless: delegate.model.wireless)
+        }
+        .windowResizability(.contentSize)
+        .commandsRemoved()
+
         Window("Activity Log", id: "activity") {
             ActivityView(log: delegate.model.log) { delegate.model.summary }
         }

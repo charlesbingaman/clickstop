@@ -23,6 +23,7 @@ struct CameraDriver {
     let brand: CameraBrand
     let transport: any PTPTransport
     var isDemo = false
+    var isWireless: Bool { transport.isWireless }
 
     func connect(_ previous: (any RemoteCamera)?) -> any RemoteCamera { brand.connect(transport, previous) }
 

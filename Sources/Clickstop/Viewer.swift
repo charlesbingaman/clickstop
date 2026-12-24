@@ -89,10 +89,12 @@ struct Viewer: View {
                 if model.isFinishing {
                     strip("Saving the Last Photos", "Clickstop quits as soon as they are on the Mac.", "square.and.arrow.down", Theme.ink)
                 } else if !model.isConnected, !model.isSwitchingCamera, model.lastFrame != nil, desk.current == nil {
-                    strip("Camera Disconnected", model.status, "cable.connector.slash", Theme.alert)
+                    strip("Camera Disconnected", model.status, model.isWireless ? "wifi.slash" : "cable.connector.slash", Theme.alert)
+                } else if model.isSilent, model.isConnected {
+                    strip("Weak Wi-Fi", "The camera has not answered for a moment. Bring it and the Mac closer together.", "wifi.exclamationmark", Theme.alert)
                 } else if model.collecting > 0 {
                     strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
-                          "Taken while the cable was out. They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
+                          "Taken while the \(model.isWireless ? "camera was out of reach" : "cable was out"). They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
                 }
                 if model.camera.isRecording { recording }
                 LiveRecording(recorder: model.recorder, stop: model.toggleLiveRecording)
