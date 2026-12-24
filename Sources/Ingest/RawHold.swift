@@ -29,8 +29,8 @@ public struct RawHold<Item> {
     public mutating func jpegIsSafe(_ photo: String) -> Item? {
         if let raw = release(photo) { return raw }
         safe.append(photo)
-        // A camera gives the same names again after 9999 photos.
-        if safe.count > 50 { safe.removeFirst() }
+        // A camera whose numbering starts again repeats its names, so old ones must not count for a new RAW.
+        if safe.count > 5 { safe.removeFirst() }
         return nil
     }
 
