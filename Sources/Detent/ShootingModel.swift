@@ -113,8 +113,12 @@ final class ShootingModel: ObservableObject {
         guard session == nil else { return }
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
         connect("Demo camera", camera)
-        work.append(Task.detached {
+        work.append(Task.detached { [importer] in
             await camera.insertCard(DemoPicture.card())
+            // About as long as a large photo takes over a fast cable, so an import can be watched and stopped.
+            await camera.setReadDelay(.milliseconds(100))
+            // Drawing the card takes longer than connecting, so it may have looked empty at first.
+            await importer.read()
             var phase = 0.0
             while !Task.isCancelled {
                 phase += 0.02

@@ -36,6 +36,8 @@ final class ImportModel: ObservableObject {
     @Published private(set) var phase = Phase.noCamera
     @Published private(set) var progress = Progress()
     @Published private(set) var summary: Summary?
+    /// An import ended behind the shooting screen and left photos on the card.
+    @Published private(set) var needsLook = false
     @Published private(set) var cameraName = "the camera"
     @Published private(set) var movies = 0
     /// Oldest first.
@@ -53,12 +55,22 @@ final class ImportModel: ObservableObject {
         didSet {
             guard isOpen != oldValue else { return }
             if isOpen {
-                if phase != .copying { summary = nil }
-                options = book.draft(sendsToLightroom: lightroom.isInstalled)
+                if phase != .copying, !needsLook { summary = nil }
+                needsLook = false
+                followLastShoot()
                 read()
             }
             onOpen(isOpen)
         }
+    }
+
+    /// The choices of the last shoot. They are used here until one is changed here, so that an
+    /// import that was stopped goes on in the same folder.
+    private var offered: Shoot
+    private func followLastShoot() {
+        let new = book.draft(sendsToLightroom: lightroom.isInstalled)
+        if options == offered, phase != .copying { options = new }
+        offered = new
     }
 
     var onOpen: (Bool) -> Void = { _ in }
@@ -89,7 +101,8 @@ final class ImportModel: ObservableObject {
     init(shoots: ShootBook, lightroom: LightroomLink) {
         book = shoots
         self.lightroom = lightroom
-        options = shoots.draft(sendsToLightroom: lightroom.isInstalled)
+        offered = shoots.draft(sendsToLightroom: lightroom.isInstalled)
+        options = offered
         let saved = UserDefaults.standard.object(forKey: Self.pauseKey) as? Int
         pauseIndex = saved.flatMap { Self.pauses.indices.contains($0) ? $0 : nil } ?? 3
     }
@@ -267,6 +280,8 @@ final class ImportModel: ObservableObject {
                      nameParts: options.nameParts, separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
     }
 
+    var canStart: Bool { phase == .ready && chosenCount > 0 && !isDiskTooFull }
+
     /// True when the disk would be left with less than 1 GB.
     var isDiskTooFull: Bool {
         var folder = options.root
@@ -292,7 +307,7 @@ final class ImportModel: ObservableObject {
     // MARK: Copying
 
     func start() {
-        guard let session, phase == .ready, chosenCount > 0, !isDiskTooFull else { return }
+        guard let session, canStart else { return }
         let jobs = shoots.flatMap { shoot in
             let target = target(of: shoot)
             return files(of: shoot).map { (file: $0, shoot: target) }
@@ -318,6 +333,8 @@ final class ImportModel: ObservableObject {
         var result = Summary()
         var stems: Set<UInt32> = []
         var touched: [URL: Shoot] = [:]
+        /// Photos that were chosen and are still only on the card.
+        var undone = Set(jobs.map(\.file.id))
         let began = ContinuousClock.now
         for (index, job) in jobs.enumerated() {
             if Task.isCancelled {
@@ -331,6 +348,7 @@ final class ImportModel: ObservableObject {
                 // Finder then shows when a photo was taken, not when it was copied. Not worth failing for.
                 let taken = CameraClock.local(job.file.taken)
                 try? FileManager.default.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: url.path)
+                undone.remove(job.file.id)
                 if stems.insert(shot?.id ?? job.file.id).inserted { result.photos += 1 }
                 touched[job.shoot.folder] = job.shoot
                 if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
@@ -344,6 +362,10 @@ final class ImportModel: ObservableObject {
                         result.problems.append("\(url.lastPathComponent) is copied, but was not sent to Lightroom. \(error.localizedDescription)")
                     }
                 }
+            } catch is CancellationError {
+                // Stopped while waiting for a busy camera. The photo is simply not copied yet.
+                result.left = jobs.count - index
+                break
             } catch {
                 if self.session == nil || [.disconnected, .noReply].contains(error as? CameraError) {
                     result.problems.append("The camera is no longer connected.")
@@ -362,11 +384,14 @@ final class ImportModel: ObservableObject {
             progress.speed = Double(progress.bytes) / ((ContinuousClock.now - began) / .seconds(1))
         }
         summary = result
+        needsLook = !isOpen && (result.left > 0 || !result.problems.isEmpty)
         // After an import that was stopped, the same choice can simply go on.
         if result.left == 0 { chosen = [:] }
         phase = self.session == nil ? .noCamera : .ready
         findCopied()
         regroup()
+        // Without this they would look as if they had been left out on purpose.
+        for shoot in shoots where shoot.shots.contains(where: { $0.files.contains { undone.contains($0.id) } }) { chosen[shoot.id] = true }
         touched.values.forEach(onCopied)
         if self.session != nil, self.session !== session { read() }
     }
