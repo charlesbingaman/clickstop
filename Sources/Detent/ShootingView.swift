@@ -74,7 +74,8 @@ struct ShootingView: View {
         var dials = settings.choices.dials.filter { !(model.camera.isManual && !isFlexible && $0 == .exposureCompensation) }
         // The temperature appears while the white balance uses it.
         if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin) { dials.append(.kelvin) }
-        if isFlexible, !dials.contains(.exposureCompensation) { dials.append(.exposureCompensation) }
+        // It is how the light is changed wherever the camera chooses, so it is there also when it was left out.
+        if ["P", "Tv", "Av", "Fv"].contains(model.value(of: .mode)?.name), !dials.contains(.exposureCompensation) { dials.append(.exposureCompensation) }
         return dials
     }
 
