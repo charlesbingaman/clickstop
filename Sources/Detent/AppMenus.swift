@@ -232,7 +232,7 @@ struct AppMenus: Commands {
         Button(shown.isComparing ? "Stop Comparing" : "Compare", systemImage: "rectangle.split.2x1") { shown.toggleCompare() }.disabled(!isLarge)
         Button("Keep This, Reject Others", systemImage: "checkmark.rectangle.stack") { shown.keepOnly() }.disabled(!isLarge)
         Divider()
-        Button(shown.isDrawing ? "Stop Drawing" : "Draw on Photo", systemImage: "pencil", action: shown.toggleDrawing).disabled(!isLarge)
+        Button(shown.isDrawing ? "Stop Drawing" : "Draw on Photo", systemImage: "pencil.tip.crop.circle", action: shown.toggleDrawing).disabled(!isLarge)
         Toggle("Show Drawings", isOn: $showsDrawings)
         Divider()
         ForEach(settings.choices.markSets(in: library.isOpen ? .culling : .shooting), id: \.index) { index, set in
