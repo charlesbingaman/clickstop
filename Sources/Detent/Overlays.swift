@@ -88,7 +88,7 @@ struct OverlayDrawing: View {
                     path.addLines(points)
                     let dash = overlay.dash
                     // A dark edge keeps a light line visible on a white wall.
-                    context.stroke(path, with: .color(.black.opacity(0.35 * overlay.opacity)),
+                    context.stroke(path, with: .color(.black.opacity(0.5 * overlay.opacity)),
                                    style: StrokeStyle(lineWidth: overlay.width + 1.5, dash: dash))
                     context.stroke(path, with: .color(Color(hex: overlay.color).opacity(overlay.opacity)),
                                    style: StrokeStyle(lineWidth: overlay.width, dash: dash))

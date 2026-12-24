@@ -94,7 +94,7 @@ struct Viewer: View {
             }
             .padding(16)
             // Below the photo's name.
-            .padding(.top, desk.current == nil ? 0 : 44)
+            .padding(.top, desk.current == nil ? 0 : 88)
         }
     }
 
@@ -180,7 +180,8 @@ struct Viewer: View {
                 PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, cornerRoom: 52,
                            note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
                     .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
-                CullColumn(desk: desk, settings: settings, hasCloseUps: false).padding([.vertical, .trailing], Theme.gap)
+                // The tools for drawing need the whole width.
+                if !desk.isDrawing { CullColumn(desk: desk, settings: settings, hasCloseUps: false).padding(Theme.gap) }
             }
         } else if model.hasFrame {
             LiveFrame(live: model.live)

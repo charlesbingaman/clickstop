@@ -358,6 +358,9 @@ struct ShootingView: View {
     /// 1 to 9 in the row above the letters.
     private static let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 
+    /// The live view's assistants.
+    private var tools: [ShootingTool] { [model.zoomTool] + settings.exposureTools + settings.framingTools + [model.depthTool].compactMap { $0 } }
+
     private func press(_ event: NSEvent) -> Bool {
         guard !shoots.isChoosing, !model.isChoosingSet, typing == nil else { return false }
         if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
@@ -434,6 +437,9 @@ struct ShootingView: View {
             if shownTiles.contains(setting) { openTile = openTile == setting ? nil : setting } else { model.showsCameraSettings = true }
         } else if key == "N", shoots.current != nil {
             model.isChoosingSet = true
+        } else if desk.current != nil, key == "L" || tools.contains(where: { $0.key == key }) {
+            // They would change the live view behind the photo, where no one sees it.
+            return false
         } else if key == "L" {
             if settings.isEditingLines { settings.stopEditingLines() } else { showsTools = false; settings.editLines() }
         } else if key == "K" {
@@ -444,7 +450,7 @@ struct ShootingView: View {
             if !event.isARepeat { model.showsCameraSettings.toggle() }
         } else if key == "T" {
             showsTools.toggle()
-        } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools + [model.depthTool].compactMap { $0 }).first(where: { $0.key == key }) {
+        } else if let tool = tools.first(where: { $0.key == key }) {
             if !event.isARepeat { tool.toggle() }
         } else {
             return false

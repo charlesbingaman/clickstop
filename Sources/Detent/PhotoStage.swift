@@ -34,13 +34,18 @@ struct PhotoStage: View {
                 if desk.picture == nil { ProgressView() }
             }
         }
-        .overlay(alignment: .top) {
+        .overlay {
             // Side by side, each photo has its own words.
             if let item = desk.current, !desk.isComparing {
-                PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
-                    .padding(.top, 16)
-                    // As much on both sides, so that it stays in the middle.
-                    .padding(.horizontal, cornerRoom > 0 ? 194 : 16)
+                GeometryReader { space in
+                    // Between the buttons in the corners if there is room for it in the middle, and else below the left one.
+                    let hasCorners = cornerRoom > 0, isBelow = hasCorners && space.size.width < 900
+                    PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
+                        .padding(.top, isBelow ? 16 + cornerRoom : 16)
+                        .padding(.leading, hasCorners && !isBelow ? 194 : 16)
+                        .padding(.trailing, hasCorners ? (isBelow ? 76 : 194) : 16)
+                        .frame(maxWidth: .infinity, alignment: isBelow ? .leading : .center)
+                }
             }
         }
         .overlay(alignment: .topTrailing) {

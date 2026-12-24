@@ -160,7 +160,7 @@ struct PhotoGuides: Equatable {
         for overlay in overlays where overlay.isOn {
             let path = CGMutablePath(), dash = overlay.dash.map { NSNumber(value: Double($0)) }
             for points in overlay.strokes(in: size) { path.addLines(between: points) }
-            layers.append(line(path, CGColor(gray: 0, alpha: 0.35 * overlay.opacity), overlay.width + 1.5, dash))
+            layers.append(line(path, CGColor(gray: 0, alpha: 0.5 * overlay.opacity), overlay.width + 1.5, dash))
             layers.append(line(path, NSColor(Color(hex: overlay.color).opacity(overlay.opacity)).cgColor, overlay.width, dash))
         }
         return layers
