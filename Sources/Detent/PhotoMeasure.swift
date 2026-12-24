@@ -106,10 +106,21 @@ final class PhotoMeter: ObservableObject {
     /// With the photo it belongs to, because it must never lie on another one.
     @Published private(set) var paint: (photo: URL, picture: Picture)?
 
+    private var photo: URL?
+    private var changed = ContinuousClock.now - .seconds(1)
+    private var isHurried = false
+
     func follow(_ wish: Wish) async {
+        if wish.photo != photo {
+            isHurried = ContinuousClock.now - changed < .milliseconds(300)
+            (photo, changed) = (wish.photo, .now)
+        }
         if wish.photo == nil || wish.scope == nil, feed.reading != nil { feed.reading = nil }
         if paint != nil, wish.paint == nil || paint?.photo != wish.photo { paint = nil }
         guard let picture = wish.picture, let photo = wish.photo, wish.scope != nil || wish.paint != nil else { return }
+        // While an arrow key is held down, all cores are for opening the next photos. The one it stops at is measured.
+        if isHurried { try? await Task.sleep(until: changed + .milliseconds(100), clock: .continuous) }
+        guard !Task.isCancelled else { return }
         let found = await Self.bench.measure(picture, wish)
         guard !Task.isCancelled else { return }
         if wish.scope != nil { feed.reading = found.reading }
