@@ -113,9 +113,10 @@ struct ImportView: View {
     private var overview: String {
         guard importer.allCount > 0 else { return importer.sourceName }
         if isCopying { return "\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied" }
-        let all = importer.allCount, left = importer.uncopiedCount, chosen = importer.chosenCount
+        let all = importer.allCount, left = importer.uncopiedCount, chosen = importer.chosenCount, gone = importer.goneCount
         // Everything that is only on the card, also what was left out: this is what people read before they erase it.
-        let news = left > 0 ? "\(left.formatted()) of \(all.formatted()) not copied yet" : "All \(all.formatted()) copied"
+        let news = (left > 0 ? "\(left.formatted()) of \(all.formatted()) not copied yet" : "All \(all.formatted()) copied")
+            + (gone > 0 ? ", \(gone.formatted()) since moved or deleted" : "")
         // A long name must not push the numbers out of the window.
         let name = importer.sourceName, short = name.count > 26 ? "\(name.prefix(14))…\(name.suffix(10))" : name
         return "\(short): \(news)\(chosen > 0 ? ", \(chosen.formatted()) to import" : "")"
@@ -361,9 +362,11 @@ struct ImportView: View {
         let kept = shoot.shots.filter { !importer.choices.excluded.contains($0.id) }
         let all = contents(shoot.shots)
         let photos = kept.count == shoot.shots.count ? all : "\(kept.count.formatted()) of \(all)"
+        let missing = shoot.shots.count(where: importer.isGone)
+        let gone = missing == 0 ? "" : ", \(missing == shoot.shots.count ? "" : missing.formatted() + " ")since moved or deleted"
         switch importer.advice[shoot.id] {
-        case .copied: return "\(all), all copied before"
-        case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied before"
+        case .copied: return "\(all), all copied before" + gone
+        case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied before" + gone
         case .leftBehind: return "\(photos), not copied yet"
         default: return "\(photos), \(size(kept.reduce(0) { $0 + $1.size }))"
         }
@@ -831,7 +834,7 @@ private struct ShotPicture: View, Equatable {
         .simultaneousGesture(TapGesture().onEnded(select))
         .simultaneousGesture(TapGesture(count: 2).onEnded(view))
         .overlay(alignment: .bottomTrailing) {
-            if !isOnMac || isOut {
+            if importer.canChoose(shot, in: shoot) || isOut {
                 Button(action: toggle) {
                     Image(systemName: isIn ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16))
