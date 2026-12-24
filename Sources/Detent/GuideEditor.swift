@@ -148,59 +148,43 @@ struct GuideBar: View {
     @ObservedObject var settings: ScreenSettings
 
     var body: some View {
-        HStack(spacing: 6) {
-            Menu {
+        HStack(spacing: 12) {
+            Menu("Add Line", systemImage: "plus") {
                 Button("Vertical") { settings.addLine(.vertical(at: 0.5)) }
                 Button("Horizontal") { settings.addLine(.horizontal(at: 0.5)) }
                 Button("Diagonal") { settings.addLine(.init(from: CGPoint(x: 0.3, y: 0.7), to: CGPoint(x: 0.7, y: 0.3))) }
                 if !settings.choices.lines.isEmpty {
                     Divider()
-                    Button("Remove all lines", role: .destructive) { settings.choices.lines.removeAll() }
+                    Button("Remove All Lines", role: .destructive) { settings.choices.lines.removeAll() }
                 }
-            } label: { label("Add line", "plus") }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .fixedSize()
+            }
+            .menuStyle(.button)
+            .fixedSize()
             if let line = settings.selected {
-                button("Copy", "plus.square.on.square", settings.duplicateLine)
-                button("Remove", "trash", settings.removeLine)
-                HStack(spacing: 0) {
+                Button("Duplicate", systemImage: "plus.square.on.square", action: settings.duplicateLine)
+                Button("Remove", systemImage: "trash", action: settings.removeLine)
+                HStack(spacing: 4) {
                     turnButton("minus", by: -0.1)
                     Text(String(format: "%.1f°", line.angle(in: settings.pictureSize)))
-                        .monospacedDigit().frame(width: 62)
+                        .monospacedDigit().frame(width: 54)
                         .help("Scroll over the picture to turn the line.")
                     turnButton("plus", by: 0.1)
                 }
-                .background(Theme.key, in: RoundedRectangle(cornerRadius: Theme.control))
             }
-            Button(action: settings.stopEditingLines) {
-                Text("Done").fontWeight(.semibold).foregroundStyle(Theme.ground).padding(.horizontal, 18).frame(height: 44)
-                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: Theme.control))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            Button("Done", action: settings.stopEditingLines).buttonStyle(.borderedProminent)
         }
-        .font(Theme.text(15))
-        .foregroundStyle(Theme.ink)
-        .padding(8)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
-        .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
-    }
-
-    private func label(_ name: String, _ symbol: String) -> some View {
-        Label(name, systemImage: symbol).padding(.horizontal, 12).frame(height: 44).contentShape(Rectangle())
-    }
-
-    private func button(_ name: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { label(name, symbol) }.buttonStyle(.plain)
+        .buttonStyle(.borderless)
+        .controlSize(.large)
+        .labelStyle(.titleAndIcon)
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+        .floatingGlass(in: Capsule())
     }
 
     private func turnButton(_ symbol: String, by degrees: Double) -> some View {
         Button { settings.turnLine(by: degrees) } label: {
-            Image(systemName: symbol).frame(width: 40, height: 44).contentShape(Rectangle())
+            Image(systemName: symbol).frame(width: 36, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .buttonRepeatBehavior(.enabled)
         .accessibilityLabel(degrees > 0 ? "Turn left a little" : "Turn right a little")
     }

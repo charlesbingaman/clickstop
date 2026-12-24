@@ -24,74 +24,67 @@ struct ImportView: View {
     private var isCopying: Bool { importer.phase == .copying }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                heading.padding(.horizontal, 32).padding(.top, 56).padding(.bottom, 20)
-                card
+        card
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .inspector(isPresented: .constant(true)) { plan.inspectorColumnWidth(min: 320, ideal: 360, max: 460) }
+            .navigationTitle("Import")
+            .navigationSubtitle(overview)
+            .toolbar { toolbar }
+            .onAppear(perform: listen)
+            .onChange(of: importer.shoots.map(\.id)) { _, ids in
+                if active.map({ !ids.contains($0) }) ?? true { active = importer.shoots.last(where: importer.isChosen)?.id ?? ids.last }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            VStack(spacing: 0) {
-                plan.padding(.top, 36)
-                action.controlSize(.large).padding(20)
-            }
-            .frame(width: 380)
-            .background(Theme.panel)
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button("Close", systemImage: "xmark") { importer.isOpen = false }
+                .help(isCopying ? "Go back to shooting while the import goes on (Esc)" : "Go back to shooting (Esc)")
         }
-        .font(Theme.text(15))
-        .onAppear(perform: listen)
-        .onChange(of: importer.shoots.map(\.id)) { _, ids in
-            if active.map({ !ids.contains($0) }) ?? true { active = importer.shoots.last(where: importer.isChosen)?.id ?? ids.last }
+        ToolbarItem(placement: .primaryAction) {
+            if isCopying {
+                Button("Stop", action: importer.stop).help("Stop after the photo that is being copied")
+            } else {
+                Button(importLabel, action: importer.start)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.accent)
+                    // While a name is typed, Return goes to the next name.
+                    .keyboardShortcut(naming == nil ? .defaultAction : KeyboardShortcut(.return))
+                    .disabled(!canStart)
+            }
         }
     }
 
     // MARK: The card
 
-    private var heading: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Import from \(importer.cameraName)").font(Theme.display(36)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(overview).foregroundStyle(Theme.soft).monospacedDigit()
-        }
-    }
-
     private var overview: String {
-        guard !importer.shoots.isEmpty else { return "Photos stay on the card and are copied to this Mac." }
+        guard !importer.shoots.isEmpty else { return importer.cameraName }
         let all = importer.shoots.reduce(0) { $0 + $1.shots.count }
         let new = importer.suggestedCount
-        var text = new == 0 ? "Nothing new" : "\(count(new, "new photo"))"
-        text += ", \(all.formatted()) on the card."
-        if importer.movies > 0 { text += " \(count(importer.movies, "movie")) cannot be imported yet." }
-        return text
+        return "\(importer.cameraName): \(new == 0 ? "nothing new" : "\(new.formatted()) new"), \(all.formatted()) on the card"
     }
 
     @ViewBuilder private var card: some View {
         switch importer.phase {
         case .noCamera where importer.shoots.isEmpty:
-            message("Connect the camera by USB and turn it on.", detail: "Its photos appear here by themselves.")
+            ContentUnavailableView("No Camera", systemImage: "camera", description: Text("Connect the camera by USB and turn it on. Its photos appear here by themselves."))
         case .reading:
-            VStack(spacing: 14) { ProgressView(); Text("Reading the card").foregroundStyle(Theme.soft) }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView("Reading the card")
         case .failed(let reason):
-            VStack(spacing: 20) {
-                message("The card could not be read.", detail: reason).frame(maxHeight: 90)
-                Button("Try Again", action: importer.read).controlSize(.large)
+            ContentUnavailableView {
+                Label("The Card Could Not Be Read", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(reason)
+            } actions: {
+                Button("Try Again", action: importer.read)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
             if importer.shoots.isEmpty {
-                message("There are no photos on the card.", detail: "Photos you take now go to your current shoot.")
+                ContentUnavailableView("No Photos on the Card", systemImage: "photo.on.rectangle", description: Text("Photos you take now go to your current shoot."))
             } else {
                 days
             }
         }
-    }
-
-    private func message(_ title: String, detail: String) -> some View {
-        VStack(spacing: 8) {
-            Text(title).font(Theme.text(20, .medium))
-            Text(detail).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var days: some View {
@@ -102,8 +95,7 @@ struct ImportView: View {
                 LazyVStack(alignment: .leading, spacing: 36) {
                     ForEach(groups.keys.sorted(by: >), id: \.self) { day in section(day, groups[day]!) }
                 }
-                .padding(.horizontal, 32)
-                .padding(.bottom, 32)
+                .padding(24)
             }
             .onChange(of: active) { _, id in
                 if let id { withAnimation(.easeOut(duration: 0.15)) { reader.scrollTo(id) } }
@@ -114,7 +106,7 @@ struct ImportView: View {
     private func section(_ day: String, _ shoots: [CardShoot]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
-                Text(ClockText.day(shoots[0].start)).font(Theme.display(24))
+                Text(ClockText.day(shoots[0].start)).font(Theme.display(24)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 let parts = importer.partCount(of: day)
                 if parts > 1 {
@@ -139,7 +131,7 @@ struct ImportView: View {
 
     private func rest(before shoot: CardShoot, after previous: CardShoot) -> some View {
         HStack(spacing: 12) {
-            Text("\(ClockText.length(shoot.start.timeIntervalSince(previous.end))) without photos").foregroundStyle(Theme.soft)
+            Text("\(ClockText.length(shoot.start.timeIntervalSince(previous.end))) without photos").foregroundStyle(.secondary)
             Button("Join Shoots") { importer.join(shoot) }
                 .disabled(isCopying)
                 .accessibilityHint("Joins this shoot with the one before the break")
@@ -171,8 +163,8 @@ struct ImportView: View {
                     .help("Add these photos to a shoot from this day that is already on the Mac")
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(ClockText.range(shoot.start, shoot.end)).font(Theme.text(15, .semibold))
-                    Text(note(on: shoot)).foregroundStyle(Theme.soft)
+                    Text(ClockText.range(shoot.start, shoot.end)).fontWeight(.semibold)
+                    Text(note(on: shoot)).foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 .monospacedDigit()
@@ -218,11 +210,13 @@ struct ImportView: View {
 
     private var plan: some View {
         Form {
+            status
             Section("Shoots") {
                 PauseControl(importer: importer)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pauseFrame = $0 }
+                    .disabled(isCopying)
             }
-            Section("Folders on This Mac") {
+            Section {
                 LabeledContent {
                     Button("Change…", action: importer.chooseRoot)
                 } label: {
@@ -236,74 +230,64 @@ struct ImportView: View {
                     }
                 }
                 if importer.chosenShoots.isEmpty { Text("Select a shoot to see its folder.").foregroundStyle(.secondary) }
+            } header: {
+                Text("Folders on This Mac")
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    if importer.chosenCount > 0 { Text("\(size(importer.chosenBytes)) to copy. The photos stay on the card.") }
+                    if importer.movies > 0 { Text("\(count(importer.movies, "movie")) on the card cannot be imported yet.") }
+                    if importer.isDiskTooFull, importer.chosenCount > 0 {
+                        Label("There is not enough room on this disk. Choose another folder or fewer shoots.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(Theme.alert)
+                    }
+                }
             }
+            .disabled(isCopying)
             Section {
                 Toggle("Send to Lightroom Classic", isOn: $importer.options.sendsToLightroom).disabled(!lightroom.isInstalled)
                 Toggle("Keep RAW and JPEG in separate folders", isOn: $importer.options.separatesRaw)
             }
+            .disabled(isCopying)
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .disabled(isCopying)
     }
 
-    @ViewBuilder private var action: some View {
+    /// How far the import is, and then what it did.
+    @ViewBuilder private var status: some View {
         if isCopying {
-            VStack(alignment: .leading, spacing: 12) {
-                ProgressView(value: Double(importer.progress.bytes), total: Double(max(importer.progress.allBytes, 1))).tint(Theme.accent)
-                HStack {
+            Section("Importing") {
+                ProgressView(value: Double(importer.progress.bytes), total: Double(max(importer.progress.allBytes, 1))) {
                     Text("\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files")
-                        .font(Theme.text(17, .semibold))
-                    Spacer()
-                    if let left = importer.progress.secondsLeft { Text(ClockText.wait(left)).foregroundStyle(Theme.soft) }
+                } currentValueLabel: {
+                    Text(importer.progress.secondsLeft.map(ClockText.wait) ?? " ")
                 }
                 .monospacedDigit()
-                HStack {
-                    Spacer()
-                    Button("Stop", action: importer.stop)
-                    Button("Keep Shooting") { importer.isOpen = false }.keyboardShortcut(.defaultAction)
-                }
             }
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                if let summary = importer.summary { result(summary) }
-                if importer.isDiskTooFull, importer.chosenCount > 0 {
-                    Text("There is not enough room on this disk. Choose another folder or fewer shoots.").foregroundStyle(Theme.alert)
-                }
-                HStack {
-                    Spacer()
-                    Button("Close") { importer.isOpen = false }
-                    Button(importLabel, action: importer.start)
-                        .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
-                        // While a name is typed, Return goes to the next name.
-                        .keyboardShortcut(naming == nil ? .defaultAction : KeyboardShortcut(.return))
-                        .disabled(!canStart)
-                }
-            }
+        } else if let summary = importer.summary {
+            Section("Last Import") { result(summary) }
         }
     }
 
     private var importLabel: String {
         let photos = importer.chosenCount
-        return photos == 0 ? "Import" : "Import \(count(photos, "Photo")), \(size(importer.chosenBytes))"
+        return photos == 0 ? "Import" : "Import \(count(photos, "Photo"))"
     }
 
     private var canStart: Bool { importer.phase == .ready && importer.chosenCount > 0 && !importer.isDiskTooFull }
 
     @ViewBuilder private func result(_ summary: ImportModel.Summary) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(summary.left > 0 ? "Stopped after \(count(summary.photos, "photo"))" : "\(count(summary.photos, "photo")) imported")
-                .font(Theme.text(17, .semibold))
+                .fontWeight(.semibold)
             if summary.left > 0 {
-                Text("\(count(summary.left, "file")) not copied yet. They are still on the card.").foregroundStyle(Theme.soft)
+                Text("\(count(summary.left, "file")) not copied yet. They are still on the card.").foregroundStyle(.secondary)
             }
-            ForEach(Array(summary.problems.prefix(3).enumerated()), id: \.offset) { Text($1).foregroundStyle(Theme.alert) }
-            if summary.problems.count > 3 { Text("And \(summary.problems.count - 3) more problems.").foregroundStyle(Theme.alert) }
-            if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 8)
+        ForEach(Array(summary.problems.prefix(3).enumerated()), id: \.offset) { _, problem in
+            Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+        }
+        if summary.problems.count > 3 { Text("And \(summary.problems.count - 3) more problems.").foregroundStyle(Theme.alert) }
+        if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
     }
 
     // MARK: Keys and scrolling
@@ -368,7 +352,7 @@ private struct DayLine: View {
             GeometryReader { space in
                 Canvas { context, size in
                     let width = size.width / (hours * 6)
-                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(Theme.key))
+                    context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(Theme.raised))
                     let counts = shoots.map { shoot in
                         Dictionary(grouping: shoot.shots) { Int($0.taken.timeIntervalSince(midnight) / 600) }.mapValues(\.count)
                     }
@@ -393,8 +377,8 @@ private struct DayLine: View {
             GeometryReader { space in
                 ForEach([0, 6, 12, 18], id: \.self) { hour in
                     Text(ClockText.time(midnight.addingTimeInterval(Double(hour) * 3600)))
-                        .font(Theme.text(12))
-                        .foregroundStyle(Theme.faint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                         .offset(x: space.size.width * Double(hour) / hours)
                 }
             }
@@ -453,7 +437,7 @@ private struct ShotPicture: View {
                     Image(systemName: isOut ? "xmark" : "checkmark")
                         .font(.system(size: 10, weight: .bold))
                         .frame(width: 18, height: 18)
-                        .background(Theme.glass, in: RoundedRectangle(cornerRadius: Theme.notch))
+                        .background(.regularMaterial, in: Circle())
                         .padding(3)
                 }
             }
@@ -471,53 +455,36 @@ private struct ShotPicture: View {
     }
 }
 
-/// Opens the import from the shooting screen, and shows how far it is when it runs behind it.
+/// Opens the import from the toolbar. The badge counts new photos, or those still to copy.
 struct ImportButton: View {
     @ObservedObject var importer: ImportModel
 
     var body: some View {
         let isCopying = importer.phase == .copying
-        let waiting = importer.suggestedCount
-        Button { importer.isOpen = true } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "square.and.arrow.down").font(.system(size: 17))
-                if isCopying {
-                    Text("\(importer.progress.files) of \(importer.progress.allFiles)").monospacedDigit()
-                } else if waiting > 0 {
-                    Text("\(waiting) new").monospacedDigit()
-                }
-            }
-            .lineLimit(1)
-            .fixedSize()
-            .foregroundStyle(waiting > 0 || isCopying ? Theme.ink : Theme.soft)
-            .padding(.horizontal, 12)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.control))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Import photos from the camera (Shift-Command-I)")
-        .accessibilityLabel("Import from the camera")
+        let waiting = isCopying ? importer.progress.allFiles - importer.progress.files : importer.suggestedCount
+        let button = Button("Import from Camera", systemImage: "square.and.arrow.down") { importer.isOpen = true }
+            .help(isCopying ? "Importing, \(count(waiting, "file")) left"
+                : waiting > 0 ? "Import \(count(waiting, "new photo")) from the camera (⇧⌘I)" : "Import photos from the camera (⇧⌘I)")
+        if #available(macOS 26, *) { button.badge(waiting) } else { button }
     }
 }
 
-/// Offers the import on the New shoot screen, where the app opens.
+/// Offers the import in the New Shoot sheet, where the app opens.
 struct ImportRow: View {
     @ObservedObject var importer: ImportModel
+    let close: () -> Void
 
     var body: some View {
         let waiting = importer.suggestedCount
         if waiting > 0 {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(count(waiting, "new photo")) on the card").font(Theme.text(17, .medium)).monospacedDigit()
-                    Text("Sort them into shoots by day and time.").foregroundStyle(Theme.soft)
+            Section {
+                LabeledContent {
+                    Button("Import…") { close(); importer.isOpen = true }
+                } label: {
+                    Text("\(count(waiting, "new photo")) on the card").monospacedDigit()
+                    Text("Sort them into shoots by day and time.")
                 }
-                Spacer()
-                Button("Import") { importer.isOpen = true }.buttonStyle(SmallButton())
             }
-            .padding(16)
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         }
     }
 }

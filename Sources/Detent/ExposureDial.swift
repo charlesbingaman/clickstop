@@ -7,8 +7,8 @@ extension CanonProperty {
         case .shutterSpeed: return "Shutter"
         case .aperture: return "Aperture"
         case .iso: return "ISO"
-        case .whiteBalance: return "White balance"
-        case .exposureMode: return "Shooting mode"
+        case .whiteBalance: return "White Balance"
+        case .exposureMode: return "Shooting Mode"
         default: return "Compensation"
         }
     }
@@ -47,7 +47,7 @@ struct ExposureDial: View {
         let position = Double(index ?? 0) - shift / stride
         GeometryReader { area in
             let shape = DialShape(height: area.size.height)
-            DialRing(position: position, marks: marks, pitch: pitch, shape: shape, isLive: !choices.isEmpty, isActive: isActive)
+            DialRing(position: position, marks: marks, value: text(model.value(of: property)), pitch: pitch, shape: shape, isLive: !choices.isEmpty, isActive: isActive)
                 .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
             VStack(spacing: 0) {
                 Text(text(model.value(of: property)))
@@ -147,6 +147,8 @@ private struct DialRing: View, Animatable {
 
     var position: Double
     let marks: [Mark]
+    /// Drawn in large below the marks, which must stay clear of it.
+    let value: String
     let pitch: CGFloat
     let shape: DialShape
     let isLive: Bool
@@ -172,9 +174,13 @@ private struct DialRing: View, Animatable {
             if shape.hasMetal {
                 // Bright metal beside a photo would draw the eye, so only the dial in use is lit.
                 var metal = context
-                metal.opacity = isActive ? 0.9 : 0.5
+                metal.opacity = isActive ? 0.55 : 0.28
                 grip(metal, size, radius: radius + 12, turn: position * step, reach: reach) { line($0, from: $1, to: $2) }
             }
+
+            let large = context.resolve(Text(value).font(Theme.display(shape.valueSize))).measure(in: size)
+            let taken = CGRect(x: middle.x - large.width / 2, y: size.height - 6 - DialShape.label - large.height * 0.86,
+                               width: large.width, height: large.height).insetBy(dx: -8, dy: 0)
 
             for (index, mark) in marks.enumerated() {
                 let angle = (Double(index) - position) * step
@@ -185,12 +191,16 @@ private struct DialRing: View, Animatable {
                                with: .color((mark.isLong ? Theme.ink : Theme.line).opacity(fade)), lineWidth: mark.isLong ? 3 : 1.75)
                 // The chosen value is already there in large.
                 guard shape.hasNumbers, !mark.label.isEmpty, abs(Double(index) - position) > 0.6 else { continue }
+                let label = context.resolve(Text(mark.label).font(Theme.display(16)).foregroundColor(Theme.soft))
+                let center = place(radius - 28, angle), space = label.measure(in: size)
+                let box = CGRect(x: center.x - space.width / 2, y: center.y - space.height / 2, width: space.width, height: space.height)
+                // Half a word at the edge, or one against the large value, is worse than none.
+                guard box.minX >= 6, box.maxX <= size.width - 6, !box.intersects(taken) else { continue }
                 var turned = context
-                let center = place(radius - 28, angle)
                 turned.translateBy(x: center.x, y: center.y)
                 turned.rotate(by: .radians(angle))
                 turned.opacity = fade
-                turned.draw(Text(mark.label).font(Theme.display(16)).foregroundColor(Theme.soft), at: .zero)
+                turned.draw(label, at: .zero)
             }
 
             let dot = CGRect(x: middle.x - 5, y: 4, width: 10, height: 10)
@@ -208,12 +218,11 @@ private struct DialRing: View, Animatable {
                     startAngle: .radians(-.pi / 2 - reach), endAngle: .radians(-.pi / 2 + reach), clockwise: false)
         let light = Gradient(stops: [.init(color: Color(white: 0.38), location: 0), .init(color: Color(white: 0.96), location: 0.3),
                                      .init(color: Color(white: 0.72), location: 0.55), .init(color: Color(white: 0.3), location: 1)])
-        context.stroke(band, with: .linearGradient(light, startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)), lineWidth: 9)
+        context.stroke(band, with: .linearGradient(light, startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)), lineWidth: 7)
         let ridge = 7 / radius
         var angle = -reach - turn.truncatingRemainder(dividingBy: ridge)
         while angle < reach {
-            context.stroke(line(angle, radius + 4.5, radius - 4.5), with: .color(.black.opacity(0.62)), lineWidth: 2.4)
-            context.stroke(line(angle + ridge * 0.36, radius + 3.5, radius - 3.5), with: .color(.white.opacity(0.45)), lineWidth: 1)
+            context.stroke(line(angle, radius + 3.5, radius - 3.5), with: .color(.black.opacity(0.62)), lineWidth: 2.4)
             angle += ridge
         }
     }

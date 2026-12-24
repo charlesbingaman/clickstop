@@ -282,7 +282,7 @@ final class ImportModel: ObservableObject {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.directoryURL = options.root
-        panel.prompt = "Keep shoots here"
+        panel.prompt = "Choose"
         if panel.runModal() == .OK, let folder = panel.url {
             options.root = folder
             findExisting()

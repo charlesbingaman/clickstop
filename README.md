@@ -34,7 +34,7 @@ If `~/Pictures/OpenTether` exists from an earlier version, photos keep going the
 
 ## Import from the card
 
-Press Shift-Cmd-I, or use the import button. Detent reads the camera's card over USB and
+Press Shift-Cmd-I, or use the toolbar button. Detent reads the camera's card over USB and
 groups the photos by day and by breaks in time, so a morning and an afternoon become two
 shoots. New photos are ticked. Name each shoot, or make one of the whole day, then import.
 It only reads the card and never deletes from it. Copied photos are remembered in
@@ -47,7 +47,7 @@ name, Return goes to the next name and Cmd-Return imports.
 
 ## Lightroom Classic
 
-Choose "Set up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
+Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
 off, turn it on in File > Plug-in Manager. Each photo is then added to the open catalog
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
 Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
@@ -69,24 +69,28 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 | Z, G, F, E, H, M, P, O, V | Zoom, grid, false color, highlights, tones, mono, peaking, last photo, mirror |
 | N | Change the set |
 | Cmd-N | Start a new shoot |
-| Shift-Cmd-I | Import photos from the card |
-| T | Show all tools |
-| Esc | Close the tools, or go back to live view |
+| T | Show all assistants |
+| Esc | Close the assistants, or go back to live view |
+| Cmd-Shift-I | Import photos from the card |
+| Cmd-Shift-N | Start a new set |
+| Cmd-Shift-R | Show the photos in the Finder |
 | Cmd-Shift-C | Copy the timing report |
 | Cmd-, | Settings: layout, panel sizes and shutter count |
 
-Settings also change when you scroll over them or drag them. Drag the bars between
+Every command is in the menu bar too, and Help > Keyboard Shortcuts lists the keys. Settings also change when you scroll over them or drag them. Drag the bars between
 panels to resize them, and double-click a bar to reset it.
 
 ## Code
 
 - `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
 - `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
-- `Sources/Ingest`: grouping the card's photos into shoots, and what was copied. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
+- `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
-- `Sources/Detent`: the Mac app.
+- `Sources/Detent`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
+  menus, sheets and forms, with Liquid Glass (`floatingGlass`, `floatingButton` in `Theme.swift`)
+  only on controls that float over the picture.
 
 Run the tests with `swift test`.
 
