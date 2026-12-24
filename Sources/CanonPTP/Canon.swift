@@ -11,6 +11,7 @@ public enum CanonOperation {
     public static let transferComplete: UInt16 = 0x9117
     public static let hostCapacity: UInt16 = 0x911A
     public static let keepDeviceOn: UInt16 = 0x911D
+    public static let requestProperty: UInt16 = 0x9127
     public static let releaseOn: UInt16 = 0x9128
     public static let releaseOff: UInt16 = 0x9129
     public static let getLiveView: UInt16 = 0x9153

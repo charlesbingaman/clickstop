@@ -28,7 +28,10 @@ public actor SimulatedCamera: PTPTransport {
     private var held: Set<UInt32> = []
     private var shots: UInt32 = 0
 
-    public init(photo: Data, frame: Data) {
+    private let offersShutterCount: Bool
+
+    public init(photo: Data, frame: Data, offersShutterCount: Bool = true) {
+        self.offersShutterCount = offersShutterCount
         self.photo = photo
         self.frame = frame
     }
@@ -49,6 +52,7 @@ public actor SimulatedCamera: PTPTransport {
             remoteMode = parameters[0]
         case CanonOperation.setEventMode where parameters[0] == 1:
             for (property, value) in values { announce(property, value) }
+            if offersShutterCount { announceShutterCount() }
             announceChoices(.shutterSpeed, [0x68, 0x6B, 0x6D, 0x70, 0x73, 0x75, 0x78, 0x7B, 0x7D, 0x80])
             announceChoices(.aperture, [0x20, 0x23, 0x25, 0x28, 0x2B, 0x2D, 0x30, 0x33, 0x35, 0x38])
             announceChoices(.iso, [0, 0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58, 0x5B, 0x5D, 0x60])
@@ -66,6 +70,8 @@ public actor SimulatedCamera: PTPTransport {
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
             values[property] = word(8)
             announce(property, word(8))
+        case CanonOperation.requestProperty:
+            announceShutterCount()
         case CanonOperation.releaseOn where parameters[0] == 2:
             shoot()
         case CanonOperation.getLiveView:
@@ -101,6 +107,12 @@ public actor SimulatedCamera: PTPTransport {
         var body = Data()
         body.append(le: property.rawValue)
         body.append(le: value)
+        record(0xC189, body)
+    }
+
+    private func announceShutterCount() {
+        var body = Data()
+        for word: UInt32 in [0xD167, 16, 1, 12_000, 48_000] { body.append(le: word) }
         record(0xC189, body)
     }
 

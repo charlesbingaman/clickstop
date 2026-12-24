@@ -3,4 +3,10 @@ layouts and exposure value codes used here were learned by reading
 [libgphoto2](https://github.com/gphoto/libgphoto2) (LGPL-2.1-or-later). No
 libgphoto2 code is included or linked. Thank you to its contributors.
 
+How Canon bodies report their shutter count was learned from the documentation of
+[canon-shutter-wpd](https://github.com/mkov-dev/canon-shutter-wpd) (MIT) and
+[Open Shutter Count](https://github.com/DigitalN/Open-Shutter-Count) (GPL-3.0-or-later),
+and where the EOS R5 stores it in photos from [ExifTool](https://exiftool.org).
+No code from these projects is included.
+
 This project is not affiliated with or endorsed by Canon.

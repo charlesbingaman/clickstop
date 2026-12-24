@@ -184,4 +184,79 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(PhotoStore.safeName("../../x.jpg") == "_._.._x.jpg")
         #expect(PhotoStore.safeName("IMG_0001.CR3") == "IMG_0001.CR3")
     }
+
+    @Test func shutterCountOverUSB() async throws {
+        let offered = try await openSession(makeCamera())
+        #expect(await offered.state.shutterCount == .upTo(mechanical: 12_000, total: 48_000))
+
+        let camera = SimulatedCamera(photo: Data(), frame: Data(), offersShutterCount: false)
+        let asked = try await openSession(camera)
+        #expect(await asked.state.shutterCount == nil)
+        try await asked.requestShutterCount()
+        #expect(await asked.state.shutterCount == .upTo(mechanical: 12_000, total: 48_000))
+        #expect(await camera.calls.contains(.init(operation: 0x9127, parameters: [0xD167])))
+    }
+
+    @Test func shutterCountInPhotos() {
+        for file in [Self.jpeg, Self.cr3] {
+            #expect(ShutterCount.total(inPhoto: file("Canon EOS R5", 113_356)) == 113_356)
+            #expect(ShutterCount.total(inPhoto: file("Canon EOS R5 C", 113_356)) == nil)
+            #expect(ShutterCount.total(inPhoto: file("Canon EOS R5", 0)) == nil)
+            let whole = file("Canon EOS R5", 5)
+            for length in stride(from: 0, to: whole.count - 1, by: 7) {
+                #expect(ShutterCount.total(inPhoto: whole.prefix(length)) == nil)
+            }
+        }
+    }
+
+    /// One directory whose values follow it. `base` is where the block starts in its TIFF.
+    private static func directory(_ entries: [(tag: UInt16, type: UInt16, value: Data)], base: Int) -> Data {
+        var head = Data(), tail = Data()
+        head.append(le: UInt16(entries.count))
+        for entry in entries {
+            head.append(le: entry.tag)
+            head.append(le: entry.type)
+            if entry.type == 4 {
+                head.append(le: UInt32(1))
+                head.append(entry.value)
+            } else {
+                head.append(le: UInt32(entry.value.count))
+                head.append(le: UInt32(base + 2 + entries.count * 12 + 4 + tail.count))
+                tail.append(entry.value)
+            }
+        }
+        head.append(le: UInt32(0))
+        return head + tail
+    }
+
+    private static func cameraInfo(_ count: UInt32) -> Data {
+        var info = Data(count: 0x0AF1)
+        info.append(le: count)
+        return info + Data(count: 100)
+    }
+
+    private static let tiffHeader = Data([0x49, 0x49, 42, 0, 8, 0, 0, 0])
+
+    private static func jpeg(_ model: String, _ count: UInt32) -> Data {
+        func pointer(_ value: Int) -> Data { var d = Data(); d.append(le: UInt32(value)); return d }
+        let name = Data(model.utf8) + Data([0])
+        let exifAt = 8 + directory([(0x0110, 2, name), (0x8769, 4, pointer(0))], base: 8).count
+        let notesAt = exifAt + 2 + 12 + 4
+        let notes = directory([(0x000D, 7, cameraInfo(count))], base: notesAt)
+        let main = directory([(0x0110, 2, name), (0x8769, 4, pointer(exifAt))], base: 8)
+        let exif = directory([(0x927C, 7, notes)], base: exifAt)
+        let body = Data("Exif\0\0".utf8) + tiffHeader + main + exif
+        let length = body.count + 2
+        return Data([0xFF, 0xD8, 0xFF, 0xE1, UInt8(length >> 8), UInt8(length & 255)]) + body + Data([0xFF, 0xDA])
+    }
+
+    private static func cr3(_ model: String, _ count: UInt32) -> Data {
+        func box(_ name: String, _ body: Data) -> Data {
+            let size = UInt32(body.count + 8)
+            return Data([24, 16, 8, 0].map { UInt8(size >> $0 & 255) }) + Data(name.utf8) + body
+        }
+        let main = tiffHeader + directory([(0x0110, 2, Data(model.utf8) + Data([0]))], base: 8)
+        let notes = tiffHeader + directory([(0x000D, 7, cameraInfo(count))], base: 8)
+        return box("ftyp", Data("crx ".utf8)) + box("moov", box("uuid", Data(count: 16) + box("CMT1", main) + box("CMT3", notes)))
+    }
 }

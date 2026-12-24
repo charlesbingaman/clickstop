@@ -16,6 +16,10 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var link: (name: String, isFast: Bool)?
 
+    /// Every photo the camera has ever taken, as written in the newest copied one.
+    @Published private(set) var photoTotal: UInt32?
+    @Published private(set) var isReadingShutterCount = false
+
     let store = PhotoStore(root: FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("OpenTether", isDirectory: true))
 
@@ -148,6 +152,7 @@ final class ShootingModel: ObservableObject {
             timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
             try await session.confirmStored(object)
             let preview = await Task.detached { (try? Data(contentsOf: url, options: .mappedIfSafe)) }.value
+            if let total = preview.flatMap(ShutterCount.total(inPhoto:)) { photoTotal = total }
             lastPhoto = (url, preview == nil ? nil : await Self.decode(preview!, maxPixels: 600))
         } catch {
             let place = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
@@ -188,6 +193,25 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// Only EOS R bodies can be asked safely. Others give the count when they connect, or not at all.
+    var canRequestShutterCount: Bool {
+        isConnected && !isReadingShutterCount && (cameraName?.contains("EOS R") ?? false)
+    }
+
+    func readShutterCount() {
+        guard let session, canRequestShutterCount else { return }
+        isReadingShutterCount = true
+        Task {
+            do {
+                try await session.requestShutterCount()
+                state = await session.state
+            } catch {
+                problem = "The camera did not give its shutter count. \(error.localizedDescription)"
+            }
+            isReadingShutterCount = false
+        }
+    }
+
     /// Moves a setting along the list of values the camera offers.
     func step(_ property: CanonProperty, by offset: Int) {
         guard let choices = state.choices[property], let value = state.values[property],
@@ -201,6 +225,7 @@ final class ShootingModel: ObservableObject {
         let shown = CanonProperty.exposureControls.map { property in
             state.values[property].map { ExposureLabel.text(for: $0, of: property) } ?? "none"
         }
+        lines.append("Shutter count: \(state.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
         lines.append("Settings: \(shown.joined(separator: ", "))")
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
     }
@@ -229,6 +254,8 @@ final class ShootingModel: ObservableObject {
         cameraName = nil
         link = nil
         frame = nil
+        photoTotal = nil
+        isReadingShutterCount = false
         state = CameraState()
         isShooting = false
         status = message

@@ -19,6 +19,10 @@ struct OpenTetherApp: App {
                     .keyboardShortcut("c", modifiers: [.command, .shift])
             }
         }
+
+        Settings {
+            SettingsView(model: delegate.model).preferredColorScheme(.dark)
+        }
     }
 }
 

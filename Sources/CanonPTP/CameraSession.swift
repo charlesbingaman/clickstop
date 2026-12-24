@@ -4,6 +4,8 @@ public struct CameraState: Sendable, Equatable {
     public var values: [CanonProperty: UInt32] = [:]
     public var choices: [CanonProperty: [UInt32]] = [:]
 
+    public var shutterCount: ShutterCount?
+
     public init() {}
 }
 
@@ -103,6 +105,7 @@ public actor CameraSession {
     private func apply(_ event: CanonEvent) {
         switch event {
         case .propertyChanged(let id, let data):
+            if let count = ShutterCount(property: id, value: data) { state.shutterCount = count }
             guard let property = CanonProperty(rawValue: id) else { return }
             let reader = ByteReader(data)
             let value = property.valueSize == 4 ? reader.u32(0) : reader.u16(0).map(UInt32.init)
@@ -143,6 +146,17 @@ public actor CameraSession {
             try await set(.captureDestination, to: card)
         }
         try await pollEvents()
+    }
+
+    /// Asks a mirrorless EOS R body for its shutter count, if it did not offer it when
+    /// connecting. Do not use this on other bodies, and never ask for the exact counter:
+    /// a camera that lacks it can hang until it is switched off and on.
+    public func requestShutterCount() async throws {
+        try await run(CanonOperation.requestProperty, [ShutterCount.roundedProperty], busyRetries: 5)
+        for _ in 0..<10 where state.shutterCount == nil {
+            try await pollEvents()
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     // MARK: Live view
