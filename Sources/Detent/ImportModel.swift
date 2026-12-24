@@ -1,6 +1,6 @@
 import AppKit
 import AVFoundation
-import CanonPTP
+import Cameras
 import CoreImage
 import ImageIO
 import Ingest
@@ -119,6 +119,8 @@ final class ImportModel: ObservableObject {
 
     let lightroom: LightroomLink
     private let book: ShootBook
+    /// Called with every photo on a camera's card each time it was read.
+    var onListed: ([CardFile]) -> Void = { _ in }
     private var log = CopyLog(file: ImportModel.logFile)
     private let demoLogFile = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
     /// Everything on the card, and the part of it that is offered.
@@ -198,7 +200,7 @@ final class ImportModel: ObservableObject {
         if isNew, phase != .copying, !book.isChoosing { isOpen = true }
     }
 
-    func connect(_ session: CameraSession, camera: String, isDemo: Bool) {
+    func connect(_ session: any RemoteCamera, camera: String, isDemo: Bool) {
         add(ImportSource(id: "camera:" + camera, name: camera, kind: .camera, photos: session, isDemo: isDemo))
     }
 
@@ -221,7 +223,10 @@ final class ImportModel: ObservableObject {
         sources.append(new)
         // A camera that wakes up must not push aside the card that is being looked at.
         let isBusy = phase == .copying || (isOpen && new.kind == .camera && source != nil && source?.id != new.id)
-        if !isBusy { choose(new.id) }
+        if !isBusy { choose(new.id) } else if new.kind == .camera {
+            // Photos taken while the cable was out are still looked for.
+            Task { if let card = try? await Self.contents(of: new.photos) { onListed(card.photos) } }
+        }
     }
 
     private func remove(_ id: String) {
@@ -277,6 +282,7 @@ final class ImportModel: ObservableObject {
                 files = contents.files
                 movies = contents.movies.count
                 phase = .ready
+                if source.kind == .camera { onListed(contents.photos) }
                 restoreChoices()
                 list()
                 if interrupted == source.id {
@@ -465,6 +471,8 @@ final class ImportModel: ObservableObject {
         regroup()
     }
 
+    func isKnown(_ file: CardFile) -> Bool { log.status(of: file) != .new }
+
     func wasCopied(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) } }
 
     func suggestedName(of shoot: CardShoot) -> String { suggestedNames[shoot.id] ?? "Photos" }
@@ -607,7 +615,7 @@ final class ImportModel: ObservableObject {
         var touched: [URL: Shoot] = [:]
         /// Photos that were chosen and are still only on the card.
         var undone = Set(jobs.map(\.file.id))
-        var next = 0, isEnding = false
+        var next = 0, isEnding = false, isCutOff = false
         let began = ContinuousClock.now
         // Awake until the last photo is safe, also with the screen locked.
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Importing photos")
@@ -648,8 +656,8 @@ final class ImportModel: ObservableObject {
                 } else if let error = outcome.error {
                     result.left += 1
                     // Given up on purpose, or together with the camera.
-                    let isGone = self.source == nil || [.disconnected, .noReply].contains(error as? CameraError)
-                    if isGone { isEnding = true } else if !(error is CancellationError) {
+                    let isGone = self.source == nil || CameraError.isLinkLost(error)
+                    if isGone { (isEnding, isCutOff) = (true, true) } else if !(error is CancellationError) {
                         result.problems.append("\(job.file.name) was not copied and is still on the card. \(error.localizedDescription)")
                         // A full disk will not take the next photo either.
                         if (error as? CocoaError)?.code == .fileWriteOutOfSpace { isEnding = true }
@@ -663,7 +671,7 @@ final class ImportModel: ObservableObject {
         result.left += jobs.count - next
         result.seconds = (ContinuousClock.now - began) / .seconds(1)
         let isGone = self.source == nil
-        if isGone, result.left > 0 {
+        if isGone || isCutOff, result.left > 0 {
             result.problems.insert("\(source.name) was disconnected. The import goes on by itself when it is back.", at: 0)
             interrupted = source.id
         }

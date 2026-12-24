@@ -1,4 +1,4 @@
-import CanonPTP
+import Cameras
 import Foundation
 
 /// The camera's clock. See `CardFile.taken` for why it runs on GMT here.

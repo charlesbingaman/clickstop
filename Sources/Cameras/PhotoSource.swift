@@ -105,22 +105,6 @@ extension PhotoSource {
     }
 }
 
-extension CameraSession: PhotoSource {
-    /// The cable carries one thing at a time.
-    public nonisolated var width: Int { 1 }
-    public nonisolated var chunkSize: Int { Self.chunkSize }
-    public nonisolated var isFast: Bool { false }
-
-    public func contents() async throws -> CardContents { try await cardContents() }
-
-    public func bytes(of file: CardFile, from offset: Int, count: Int) async throws -> Data {
-        guard let start = UInt32(exactly: offset) else { throw CameraError.shortTransfer(expected: file.size, received: offset) }
-        let data = try await run(CanonOperation.getPartialObject, [file.id, start, UInt32(min(count, Self.chunkSize))], busyRetries: 20).data
-        guard data.count <= count else { throw CameraError.malformedReply }
-        return data
-    }
-}
-
 /// A memory card in a reader, or any folder with photos from a camera.
 public struct CardFolder: PhotoSource {
     public let root: URL

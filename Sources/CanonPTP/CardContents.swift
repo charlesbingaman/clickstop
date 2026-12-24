@@ -1,68 +1,21 @@
+import Cameras
 import Foundation
-
-/// One photo or movie file on the memory card.
-public struct CardFile: Sendable, Equatable, Identifiable {
-    public let object: CameraObject
-    /// When it was taken, by the camera's own clock. The camera does not say which time zone
-    /// that is, so it is kept as if it were GMT and must be shown as GMT too.
-    public let taken: Date
-    /// Where the file is, if the Mac can open it by itself.
-    public let url: URL?
-
-    public init(object: CameraObject, taken: Date, url: URL? = nil) {
-        self.object = object
-        self.taken = taken
-        self.url = url
-    }
-
-    public enum Kind: Sendable { case photo, movie }
-
-    /// Nil for a file that is neither, such as the camera's own notes.
-    public static func kind(of name: String) -> Kind? {
-        switch (name as NSString).pathExtension.uppercased() {
-        case "JPG", "JPEG", "CR3", "CR2", "CRW", "HIF", "HEIC": return .photo
-        case "MP4", "MOV", "CRM", "MXF": return .movie
-        default: return nil
-        }
-    }
-
-    public var isMovie: Bool { Self.kind(of: name) == .movie }
-
-    public var id: UInt32 { object.handle }
-    public var name: String { object.fileName }
-    public var size: Int { object.size }
-}
-
-public struct CardContents: Sendable, Equatable {
-    /// Oldest first.
-    public private(set) var photos: [CardFile] = []
-    /// Oldest first.
-    public private(set) var movies: [CardFile] = []
-
-    /// Photos and movies together, oldest first.
-    public var files: [CardFile] { (photos + movies).sorted(by: Self.isEarlier) }
-
-    public init() {}
-
-    mutating func add(_ file: CardFile) {
-        switch CardFile.kind(of: file.name) {
-        case .photo: photos.append(file)
-        case .movie: movies.append(file)
-        case nil: break
-        }
-    }
-
-    mutating func sort() {
-        photos.sort(by: Self.isEarlier)
-        movies.sort(by: Self.isEarlier)
-    }
-
-    private static func isEarlier(_ one: CardFile, _ other: CardFile) -> Bool { (one.taken, one.name) < (other.taken, other.name) }
-}
 
 /// Reading what is already on the memory card. Nothing here can change or delete a file.
 extension CameraSession {
-    public func cardContents() async throws -> CardContents {
+    /// The cable carries one thing at a time.
+    public nonisolated var width: Int { 1 }
+    public nonisolated var chunkSize: Int { Self.chunkSize }
+    public nonisolated var isFast: Bool { false }
+
+    public func bytes(of file: CardFile, from offset: Int, count: Int) async throws -> Data {
+        guard let start = UInt32(exactly: offset) else { throw CameraError.shortTransfer(expected: file.size, received: offset) }
+        let data = try await run(CanonOperation.getPartialObject, [file.id, start, UInt32(min(count, Self.chunkSize))], busyRetries: 20).data
+        guard data.count <= count else { throw CameraError.malformedReply }
+        return data
+    }
+
+    public func contents() async throws -> CardContents {
         var contents = CardContents()
         // With both slots recording, every file exists twice. Once is enough.
         var seen: Set<String> = []
@@ -202,60 +155,9 @@ struct CardEntry: Equatable {
               let nameLength = reader.bytes(52, 1)?.first else { return nil }
         let created = 53 + Int(nameLength) * 2
         let modified = created + 1 + Int(reader.bytes(created, 1)?.first ?? 0) * 2
-        let times = [created, modified].compactMap(reader.ptpString).compactMap(Self.time)
+        let times = [created, modified].compactMap(reader.ptpString).compactMap(PhotoHeader.time)
         // A folder can come without a time, a photo cannot.
         guard let taken = times.first ?? (format == CameraObject.folderFormat ? .distantPast : nil) else { return nil }
         self.init(handle: handle, format: format, size: Int(size), name: name, taken: taken)
-    }
-
-    /// Reads "20261224T081500", with or without what follows.
-    static func time(_ text: String) -> Date? {
-        let digits = text.prefix(15).filter { $0.isASCII && $0.isNumber }.compactMap(\.wholeNumberValue)
-        guard digits.count == 14 else { return nil }
-        func number(_ range: Range<Int>) -> Int { digits[range].reduce(0) { $0 * 10 + $1 } }
-        guard (1...12).contains(number(4..<6)), (1...31).contains(number(6..<8)) else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        return calendar.date(from: DateComponents(year: number(0..<4), month: number(4..<6), day: number(6..<8),
-                                                  hour: number(8..<10), minute: number(10..<12), second: number(12..<14)))
-    }
-}
-
-enum PhotoHeader {
-    /// Marks the part of a CR3 that holds the picture for looking at it.
-    static let previewID = Data([0xEA, 0xF4, 0x2B, 0x5E, 0x1C, 0x98, 0x4B, 0x88, 0xB9, 0xFB, 0xB7, 0xDC, 0x40, 0x6E, 0x4D, 0x16])
-
-    /// When a photo was taken, by the camera's clock. See `CardFile.taken`.
-    /// - Parameter start: the first part of a JPEG, CR3 or CR2.
-    static func taken(in start: Data) -> Date? {
-        let text: String?
-        if let block = ShutterCount.child(["moov", "uuid"], of: start).flatMap({ ShutterCount.child(["CMT2"], of: $0.dropFirst(16)) }) {
-            let tiff = TIFF(block)
-            text = tiff.firstDirectory.flatMap { tiff.string(0x9003, in: $0) }
-        } else {
-            let tiff = TIFF(ShutterCount.exifBlock(inJPEG: start) ?? start)
-            text = tiff.firstDirectory.flatMap { tiff.offset(0x8769, in: $0) }.flatMap { tiff.string(0x9003, in: $0) }
-        }
-        // "2026:12:24 08:15:00"
-        guard let digits = text?.filter(\.isNumber), digits.count >= 14 else { return nil }
-        return CardEntry.time("\(digits.prefix(8))T\(digits.dropFirst(8).prefix(6))")
-    }
-
-    /// Where the large JPEG inside a CR2 is.
-    static func cr2Preview(in start: Data) -> Range<Int>? {
-        let tiff = TIFF(start)
-        guard let main = tiff.firstDirectory, let offset = tiff.offset(0x0111, in: main), let length = tiff.offset(0x0117, in: main),
-              length > 0 else { return nil }
-        return offset..<(offset + length)
-    }
-
-    /// - Parameter start: the first part of a JPEG, CR3 or CR2.
-    static func orientation(in start: Data) -> UInt32? {
-        let block = ShutterCount.exifBlock(inJPEG: start)
-            ?? ShutterCount.child(["moov", "uuid"], of: start).flatMap { ShutterCount.child(["CMT1"], of: $0.dropFirst(16)) }
-            ?? start
-        let tiff = TIFF(block)
-        let value = tiff.firstDirectory.flatMap { tiff.u32(0x0112, in: $0) }.map { $0 & 0xFFFF }
-        return value.flatMap { (1...8).contains($0) ? $0 : nil }
     }
 }

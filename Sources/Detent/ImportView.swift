@@ -1,5 +1,5 @@
 import AppKit
-import CanonPTP
+import Cameras
 import Ingest
 import Shoots
 import SwiftUI

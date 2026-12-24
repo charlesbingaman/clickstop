@@ -6,7 +6,7 @@ import Testing
 
 /// "2026-12-24 08:15" by the camera's clock.
 private func at(_ text: String) -> Date {
-    CardEntry.time(text.filter(\.isNumber).prefix(8) + "T" + text.filter(\.isNumber).dropFirst(8) + "00")!
+    PhotoHeader.time(text.filter(\.isNumber).prefix(8) + "T" + text.filter(\.isNumber).dropFirst(8) + "00")!
 }
 
 private func file(_ name: String, _ time: String, handle: UInt32, size: Int = 100) -> CardFile {
@@ -134,20 +134,20 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
 
     @Test func bothListingsAgree() async throws {
         let (camera, session) = try await session(files)
-        let fast = try await session.cardContents()
+        let fast = try await session.contents()
         #expect(fast.photos.map(\.name) == ["IMG_0001.CR3", "IMG_0002.JPG"] && fast.movies.map(\.name) == ["MVI_0003.MP4"])
         // The times are the camera's own, although the fast listing is in another zone.
         #expect(fast.photos.map(\.taken) == [at("2026-12-24 08:15"), at("2026-12-24 23:30")])
         #expect(fast.photos[0].size == 1_500_000)
         await camera.fail(CardOperation.getFolder, with: [0x2005])
-        #expect(try await session.cardContents() == fast)
+        #expect(try await session.contents() == fast)
         #expect(try await session.thumbnail(of: fast.photos[1]) == Data([9]))
     }
 
     @Test func readingTheCardOnlyReads() async throws {
         let (camera, session) = try await session(files)
         let before = await camera.calls.count
-        let photo = try await session.cardContents().photos[0]
+        let photo = try await session.contents().photos[0]
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let copy = try await PhotoStore.save(photo.object, from: session, in: folder, as: "Morning_0001.CR3")
@@ -159,7 +159,7 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
     }
 
     @Test func anEmptyCardIsNotAnError() async throws {
-        #expect(try await session([]).1.cardContents() == CardContents())
+        #expect(try await session([]).1.contents() == CardContents())
     }
 
     @Test func aDamagedListingIsNeverTakenForAShortOne() throws {
@@ -282,8 +282,27 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
     }
 
     @Test func times() {
-        #expect(CardEntry.time("20261224T081500.0") == at("2026-12-24 08:15"))
-        #expect(CardEntry.time("") == nil && CardEntry.time("20260024T081500") == nil)
+        #expect(PhotoHeader.time("20261224T081500.0") == at("2026-12-24 08:15"))
+        #expect(PhotoHeader.time("") == nil && PhotoHeader.time("20260024T081500") == nil)
         #expect(CameraClock.day(of: at("2026-01-02 23:59")) == "2026-01-02")
+    }
+}
+
+@Suite struct MissedPhotosTests {
+    private func file(_ name: String, _ seconds: Double) -> CardFile {
+        CardFile(object: CameraObject(handle: 1, format: 0x3801, size: 5, name: name, isHeldForHost: false),
+                 taken: Date(timeIntervalSince1970: seconds))
+    }
+
+    @Test func startsAfterTheLastPhotoThatArrived() {
+        let card = [file("D.JPG", 40), file("OLD.JPG", 5), file("A.JPG", 10), file("C.JPG", 30), file("B.JPG", 20)]
+        // The camera's clock is far off, but A came over the cable.
+        let lostAt = Date(timeIntervalSince1970: 1_000_000)
+        #expect(MissedPhotos.find(on: card, shot: ["A.JPG"], lostAt: lostAt) { $0.name == "C.JPG" }.map(\.name) == ["B.JPG", "D.JPG"])
+    }
+
+    @Test func goesByTheClockWithoutOne() {
+        let card = [file("OLD.JPG", 100), file("NEW.JPG", 1000)]
+        #expect(MissedPhotos.find(on: card, shot: [], lostAt: Date(timeIntervalSince1970: 1010)) { _ in false }.map(\.name) == ["NEW.JPG"])
     }
 }

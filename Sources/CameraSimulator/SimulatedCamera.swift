@@ -21,14 +21,40 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var values: [CanonProperty: UInt32] = [
         .shutterSpeed: 0x70, .aperture: 0x30, .iso: 0x48, .exposureCompensation: 0, .exposureMode: 3, .whiteBalance: 0,
         .availableShots: 999, .captureDestination: 2, .liveViewOutput: 0, .liveViewMode: 1,
+        .drive: 0, .metering: 3, .pictureStyle: 0x81, .kelvin: 5200, .focusMode: 0, .focusArea: 1, .battery: 2, .quality: 0x8003,
+    ]
+    /// Where the lens is focused, in small steps from the nearest point. Large steps are ten small ones.
+    public private(set) var lens = 100
+    /// As fractions of the picture.
+    public private(set) var focusPoint = CGPoint(x: 0.5, y: 0.5)
+    public private(set) var zoomFactor = 1
+    public private(set) var zoomCorner = CGPoint.zero
+    private var focusState: UInt32 = 0
+    private var bulbBegan: ContinuousClock.Instant?
+    /// How long the last bulb photo was open.
+    public private(set) var lastBulb: Duration?
+    /// Whether the picture can be made sharp. Off, focusing fails as in the dark.
+    public var canFocus = true
+    private static let sensor = CGSize(width: 8192, height: 5464)
+    private static let operations: [UInt16] = [
+        PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
+        CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
+        CanonOperation.endFocus,
     ]
     public private(set) var photo: Data
     public private(set) var remoteMode: UInt32 = 0
 
+    /// How the camera was set for each photo.
+    public private(set) var exposures: [(values: [CanonProperty: UInt32], lens: Int, time: ContinuousClock.Instant)] = []
+    public var isBulbOpen: Bool { bulbBegan != nil }
+
     private var failures: [UInt16: [UInt16]] = [:]
+    private var isUnplugged = false
+    private var names: [UInt32: String] = [:]
     private var queue = Data()
     private var frame: Data
     private var held: Set<UInt32> = []
+    private var burst: Task<Void, Never>?
     private var shots: UInt32 = 0
 
     private let offersShutterCount: Bool
@@ -64,15 +90,38 @@ public actor SimulatedCamera: PTPTransport {
 
     public func insertCard(_ files: [StoredFile]) { card = files }
 
+    /// Takes a photo with the camera's own button while the cable is out.
+    public func shootUnplugged(name: String, taken: Date) {
+        card.append(StoredFile(name: name, taken: taken, data: photo))
+    }
+
     /// How long each part of a file takes, as it would over a real cable.
     public func setReadDelay(_ delay: Duration) { readDelay = delay }
 
     public func setFrame(_ frame: Data) { self.frame = frame }
 
+    /// As if someone turned a dial on the camera.
+    public func change(_ property: CanonProperty, to value: UInt32) {
+        values[property] = value
+        announce(property, value)
+    }
+
+    public func setCanFocus(_ canFocus: Bool) { self.canFocus = canFocus }
+
     /// Makes the next calls to an operation answer with these response codes.
     public func fail(_ operation: UInt16, with codes: [UInt16]) { failures[operation] = codes }
 
+    /// Makes every call fail, as when the cable is out. Photos stay on the card.
+    public func setUnplugged(_ isUnplugged: Bool) {
+        self.isUnplugged = isUnplugged
+        if isUnplugged { burst?.cancel() }
+    }
+
+    /// Gives a photo's handle to another photo.
+    public func rename(_ handle: UInt32, to name: String) { names[handle] = name }
+
     public func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply {
+        if isUnplugged { throw CameraError.disconnected }
         calls.append(Call(operation: operation, parameters: parameters))
         if let code = failures[operation]?.first {
             failures[operation]?.removeFirst()
@@ -89,6 +138,13 @@ public actor SimulatedCamera: PTPTransport {
             announceChoices(.exposureCompensation, [0xF8, 0xFB, 0xFD, 0, 3, 5, 8])
             announceChoices(.exposureMode, [0, 1, 2, 3, 4, 0x37])
             announceChoices(.whiteBalance, [0, 1, 8, 2, 3, 4, 5, 9])
+            announceChoices(.kelvin, (25...100).map { $0 * 100 })
+            announceChoices(.drive, [0, 0x12, 4, 5, 0x10, 0x11])
+            announceChoices(.metering, [3, 4, 1, 5])
+            announceChoices(.pictureStyle, [0x87, 0x81, 0x82, 0x83, 0x88, 0x84, 0x85, 0x86])
+            announceChoices(.focusMode, [0, 1])
+            announceChoices(.focusArea, [10, 1, 5, 6, 4, 2])
+            announceQualities()
         case CanonOperation.getEvents:
             var data = queue
             data.append(le: UInt32(8))
@@ -96,24 +152,41 @@ public actor SimulatedCamera: PTPTransport {
             queue.removeAll()
             return PTPReply(code: PTPResponse.ok, data: data)
         case CanonOperation.setProperty:
-            guard let payload, payload.count == 12 else { return PTPReply(code: 0x2002) }
+            guard let payload, payload.count >= 12 else { return PTPReply(code: 0x2002) }
             let fields = [UInt8](payload)
             func word(_ at: Int) -> UInt32 { (0..<4).reduce(0) { $0 | UInt32(fields[at + $1]) << (8 * UInt32($1)) } }
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
-            values[property] = word(8)
-            announce(property, word(8))
+            if property == .quality {
+                guard payload.count == 12 + 16 * Int(word(8)) else { return PTPReply(code: 0x2002) }
+                values[property] = Self.quality((0..<Int(word(8))).map { file in (1..<4).map { word(12 + file * 16 + $0 * 4) } })
+            } else {
+                values[property] = word(8)
+            }
+            announce(property, values[property]!)
             if property == .exposureMode { followMode() }
         case CanonOperation.requestProperty:
             announceShutterCount()
         case CanonOperation.releaseOn where parameters[0] == 2:
             shoot()
+            // In a continuous drive mode it goes on until the button comes up.
+            guard [0x12, 4, 5].contains(values[.drive]) else { break }
+            burst?.cancel()
+            burst = Task {
+                while (try? await Task.sleep(for: .milliseconds(100))) != nil { shoot() }
+            }
+        case CanonOperation.releaseOff:
+            burst?.cancel()
         case CanonOperation.getLiveView:
             guard values[.liveViewOutput] == 2 else { return PTPReply(code: PTPResponse.canonNotReady) }
             try await Task.sleep(for: .milliseconds(30))
             var data = Data()
-            data.append(le: UInt32(16)) // a segment that is not the picture
-            data.append(le: UInt32(5))
-            data.append(le: UInt64(0))
+            for word in [16, 5, UInt32(zoomCorner.x), UInt32(zoomCorner.y)] { data.append(le: word) }
+            // One focus frame, as large as a tenth of the picture.
+            let size = CGSize(width: Self.sensor.width / 12, height: Self.sensor.height / 8)
+            let corner = [min(max(focusPoint.x * Self.sensor.width - size.width / 2, 0), Self.sensor.width - size.width),
+                          min(max(focusPoint.y * Self.sensor.height - size.height / 2, 0), Self.sensor.height - size.height)]
+            for word in [36, 8, 1, focusState == 0 ? 0x10 : focusState, 0, UInt32(corner[0]), UInt32(corner[1]),
+                         UInt32(size.width), UInt32(size.height)] { data.append(le: word) }
             data.append(le: UInt32(frame.count + 8))
             data.append(le: UInt32(1))
             data.append(frame)
@@ -126,7 +199,9 @@ public actor SimulatedCamera: PTPTransport {
         case CardOperation.getObjectHandles:
             return PTPReply(code: PTPResponse.ok, data: list([Self.dcim, Self.photoFolder] + card.indices.map(Self.handle)))
         case CardOperation.getObjectInfo:
-            guard let info = info(of: parameters[0]) else { return PTPReply(code: 0x2009) }
+            // A photo from this session is known by the name in its event.
+            let shot = names[parameters[0]].map { StoredFile(name: $0, taken: .now, data: photo) }
+            guard let info = shot.map({ describe($0) }) ?? info(of: parameters[0]) else { return PTPReply(code: 0x2009) }
             return PTPReply(code: PTPResponse.ok, data: info)
         case CardOperation.getThumb:
             guard let file = stored(parameters[0]) else { return PTPReply(code: 0x2009) }
@@ -137,6 +212,33 @@ public actor SimulatedCamera: PTPTransport {
             let start = min(Int(parameters[1]), photo.count)
             let end = min(start + Int(parameters[2]), photo.count)
             return PTPReply(code: PTPResponse.ok, data: photo.subdata(in: start..<end))
+        case PTPOperation.getDeviceInfo:
+            return PTPReply(code: PTPResponse.ok, data: Self.deviceInfo)
+        case CanonOperation.focusPoint:
+            focusPoint = CGPoint(x: Double(parameters[1]) / Self.sensor.width, y: Double(parameters[2]) / Self.sensor.height)
+            focusState = 0
+        case CanonOperation.focus:
+            try await Task.sleep(for: .milliseconds(120))
+            if canFocus {
+                focusState = 1
+                lens = 100
+            }
+        case CanonOperation.moveFocus:
+            guard let step = [1: 1, 2: 4, 3: 10][Int(parameters[0] & 0xF)] else { return PTPReply(code: 0x2002) }
+            lens += parameters[0] & 0x8000 == 0 ? -step : step
+            focusState = 0
+        case CanonOperation.zoom:
+            zoomFactor = Int(parameters[0])
+        case CanonOperation.zoomPosition:
+            zoomCorner = CGPoint(x: Double(parameters[0]), y: Double(parameters[1]))
+        case CanonOperation.startBulb:
+            guard values[.exposureMode] == 4, bulbBegan == nil else { return PTPReply(code: 0x2002) }
+            bulbBegan = .now
+        case CanonOperation.endBulb:
+            guard let bulbBegan else { return PTPReply(code: 0x2002) }
+            lastBulb = .now - bulbBegan
+            self.bulbBegan = nil
+            shoot()
         case CanonOperation.transferComplete:
             guard held.remove(parameters[0]) != nil else { return PTPReply(code: 0x2009) }
         default:
@@ -190,6 +292,10 @@ public actor SimulatedCamera: PTPTransport {
     private func info(of handle: UInt32) -> Data? {
         let file = stored(handle)
         guard file != nil || handle == Self.dcim || handle == Self.photoFolder else { return nil }
+        return describe(file)
+    }
+
+    private func describe(_ file: StoredFile?) -> Data {
         var data = Data()
         data.append(le: UInt32(0x0001_0001))
         data.append(le: file?.format ?? 0x3001)
@@ -221,7 +327,7 @@ public actor SimulatedCamera: PTPTransport {
     private func announce(_ property: CanonProperty, _ value: UInt32) {
         var body = Data()
         body.append(le: property.rawValue)
-        body.append(le: value)
+        if property == .quality { body.append(Self.qualityData(value)) } else { body.append(le: value) }
         record(0xC189, body)
     }
 
@@ -244,10 +350,56 @@ public actor SimulatedCamera: PTPTransport {
         record(0xC18A, body)
     }
 
+    private func announceQualities() {
+        let raw: UInt32 = 0xC004, compact: UInt32 = 0xC003, fine: UInt32 = 0x8003
+        let choices = [raw, compact, raw | fine << 16, compact | fine << 16, fine, 0x8013, 0x8023]
+        var body = Data()
+        for word in [CanonProperty.quality.rawValue, 3, UInt32(choices.count)] { body.append(le: word) }
+        for choice in choices { body.append(Self.qualityData(choice)) }
+        record(0xC18A, body)
+    }
+
+    private static func qualityData(_ code: UInt32) -> Data {
+        let files = [code & 0xFFFF, code >> 16].filter { $0 != 0 }
+        var data = Data()
+        data.append(le: UInt32(files.count))
+        for file in files {
+            for word in [16, file & 0x4000 != 0 ? 6 : 1, file >> 4 & 0x3F, file & 0xF] { data.append(le: UInt32(word)) }
+        }
+        return data
+    }
+
+    /// - Parameter files: kind, size and compression of each.
+    private static func quality(_ files: [[UInt32]]) -> UInt32 {
+        files.enumerated().reduce(0) { code, item in
+            code | (0x8000 | (item.element[0] == 6 ? 0x4000 : 0) | item.element[1] << 4 | item.element[2]) << (16 * UInt32(item.offset))
+        }
+    }
+
+    private static let deviceInfo: Data = {
+        func text(_ text: String) -> Data {
+            var data = Data([UInt8(text.utf16.count + 1)])
+            for unit in Array(text.utf16) + [0] { data.append(le: unit) }
+            return data
+        }
+        var data = Data(count: 8)
+        data.append(0)
+        data.append(Data(count: 2))
+        data.append(le: UInt32(operations.count))
+        operations.forEach { data.append(le: $0) }
+        for _ in 0..<4 { data.append(le: UInt32(0)) }
+        return data + text("Canon.Inc") + text("Canon EOS R5")
+    }()
+
     private func shoot() {
+        exposures.append((values, lens, .now))
         shots += 1
-        let name = Data(String(format: "DEMO%04d.JPG", shots).utf8) + Data([0])
+        values[.availableShots] = (values[.availableShots] ?? 1) - 1
+        announce(.availableShots, values[.availableShots]!)
+        let fileName = String(format: "DEMO%04d.JPG", shots)
+        let name = Data(fileName.utf8) + Data([0])
         let handle = 0x9000_0000 + shots
+        names[handle] = fileName
         var body = Data()
         if values[.captureDestination] == 4 {
             for word in [handle, 0x3801, 0, UInt32(photo.count), 0] { body.append(le: word) }

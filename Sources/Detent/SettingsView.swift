@@ -1,4 +1,4 @@
-import CanonPTP
+import Cameras
 import LiveTools
 import SwiftUI
 
@@ -23,7 +23,7 @@ struct SettingsView: View {
             tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
             tab("Camera", "camera") {
                 Section("Shutter Count") {
-                    switch model.state.shutterCount {
+                    switch model.camera.shutterCount {
                     case .exact(let count):
                         LabeledContent("Shutter count", value: count.formatted())
                     case .upTo(let mechanical, let total):

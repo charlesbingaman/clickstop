@@ -3,9 +3,9 @@ import Foundation
 /// Copies photos to the computer. A photo appears under its final name only once it is
 /// complete and has been read back, and an existing file is never replaced.
 public enum PhotoStore {
-    public static func save(_ object: CameraObject, from session: CameraSession, in folder: URL,
+    public static func save(_ object: CameraObject, from camera: any RemoteCamera, in folder: URL,
                             as fileName: String) async throws -> URL {
-        try await save(in: folder, as: fileName) { try await session.download(object, receive: $0) }
+        try await save(in: folder, as: fileName) { try await camera.download(object, receive: $0) }
     }
 
     /// - Parameter progress: is told how many more bytes have arrived.
@@ -86,7 +86,7 @@ public enum PhotoStore {
         }
     }
 
-    static func safeName(_ name: String) -> String {
+    package static func safeName(_ name: String) -> String {
         let cleaned = String(name.map { "/:\\\0".contains($0) ? "_" : $0 })
         return cleaned.hasPrefix(".") ? "_" + cleaned.dropFirst() : cleaned
     }
@@ -100,13 +100,15 @@ public enum CopyError: Error, LocalizedError {
 
 /// Tells whether two streams of bytes are the same. It finds faults, not forgery, so it can be
 /// far quicker than the reading itself.
-struct Checksum: Equatable {
+package struct Checksum: Equatable {
     private var state: UInt64 = 0xCBF2_9CE4_8422_2325
     private var count = 0
     /// Bytes that do not fill a word yet, because parts can end anywhere.
     private var rest: [UInt8] = []
 
-    mutating func add(_ data: Data) {
+    package init() {}
+
+    package mutating func add(_ data: Data) {
         count += data.count
         data.withUnsafeBytes { bytes in
             var offset = 0
@@ -135,7 +137,7 @@ struct Checksum: Equatable {
     }
 
     /// Reads a file from the disk itself, not from what the Mac still has in memory.
-    static func of(_ file: URL) throws -> Checksum {
+    package static func of(_ file: URL) throws -> Checksum {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         #if canImport(Darwin)

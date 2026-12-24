@@ -68,14 +68,19 @@ final class ShootBook: ObservableObject {
         numbers.nextName(in: shoot, camera: camera ?? "Camera")
     }
 
-    func place(for fileName: String, camera: String?) -> Place {
+    func place(for fileName: String, camera: String?, group: String? = nil) -> Place {
         guard let current else {
-            let folder = root.appendingPathComponent(Shoot.folderDate(Shoot.day(of: Date())), isDirectory: true)
-            return Place(folder: folder, fileName: fileName, shoot: nil)
+            let day = dayFolder
+            return Place(folder: group.map { day.appendingPathComponent($0, isDirectory: true) } ?? day, fileName: fileName, shoot: nil)
         }
         save()
-        return numbers.place(for: fileName, in: current, camera: camera ?? "Camera")
+        return numbers.place(for: fileName, in: current, camera: camera ?? "Camera", group: group)
     }
+
+    /// Where photos go without a shoot.
+    private var dayFolder: URL { root.appendingPathComponent(Shoot.folderDate(Shoot.day(of: Date())), isDirectory: true) }
+    /// Where the next photo goes.
+    var folder: URL { current?.setFolder ?? dayFolder }
 
     /// For photos that are already on the card. They share the count with new ones, so numbers never clash.
     func place(importing fileName: String, in shoot: Shoot, camera: String?) -> Place {
@@ -90,7 +95,7 @@ final class ShootBook: ObservableObject {
         var names = items
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
             .map(\.lastPathComponent)
-            .filter { !["RAW", "JPEG"].contains($0) }
+            .filter { !["RAW", "JPEG"].contains($0) && !SeriesFolders.isSeries($0) }
         if !current.setTitle.isEmpty, !names.contains(current.setTitle) { names.append(current.setTitle) }
         return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }

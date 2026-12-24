@@ -1,0 +1,168 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+import Foundation
+
+/// What a camera can do beyond its settings. The screens offer only what is listed.
+public enum CameraAbility: Sendable, Hashable, CaseIterable {
+    /// Magnifies the live view.
+    case zoom
+    /// Focuses at a place in the picture.
+    case focusPoint
+    /// Moves the lens in small steps.
+    case focusSteps
+    /// Keeps the shutter open for as long as the computer says.
+    case bulb
+    /// Gives its shutter count when asked.
+    case shutterCount
+}
+
+/// Everything known about a connected camera.
+public struct CameraStatus: Sendable, Equatable {
+    public var values: [CameraSetting: SettingValue] = [:]
+    /// What can be chosen now. A setting that the camera controls itself has none.
+    public var choices: [CameraSetting: [SettingValue]] = [:]
+    public var abilities: Set<CameraAbility> = []
+    public var photosLeft: Int?
+    /// In percent, as roughly as the camera gives it.
+    public var battery: Int?
+    public var shutterCount: ShutterCount?
+
+    public init() {}
+
+    public var isManual: Bool { values[.mode]?.name == "M" }
+    public var isContinuous: Bool { values[.drive]?.name.localizedCaseInsensitiveContains("continuous") == true }
+}
+
+/// What the camera says about its own wear.
+public enum ShutterCount: Sendable, Equatable {
+    case exact(UInt32)
+    /// Two numbers, each rounded up to the next thousand: how often the mechanical shutter
+    /// moved, and every photo including electronic ones.
+    case upTo(mechanical: UInt32, total: UInt32)
+}
+
+/// A photo that exists on the camera and has not been copied yet.
+public struct CameraObject: Sendable, Equatable {
+    public var handle: UInt32
+    public var format: UInt16
+    public var size: Int
+    public var name: String?
+    /// True when the photo is only in the camera's memory, waiting for the computer.
+    public var isHeldForHost: Bool
+
+    public init(handle: UInt32, format: UInt16, size: Int, name: String?, isHeldForHost: Bool) {
+        self.handle = handle
+        self.format = format
+        self.size = size
+        self.name = name
+        self.isHeldForHost = isHeldForHost
+    }
+
+    package static let folderFormat: UInt16 = 0x3001
+
+    public var fileName: String {
+        if let name, !name.isEmpty { return name }
+        let ext = [0x3801: "JPG", 0xB103: "CR2", 0xB108: "CR3", 0xB10B: "HIF"][Int(format)] ?? "BIN"
+        return "IMG_" + String(handle, radix: 16, uppercase: true) + "." + ext
+    }
+}
+
+/// Where the camera is focusing, as fractions of the whole picture from its top left.
+public struct FocusFrame: Sendable, Equatable {
+    public enum State: Sendable { case idle, chosen, subject, focused, tracking }
+
+    public let area: CGRect
+    public let state: State
+
+    public init(area: CGRect, state: State) {
+        self.area = area
+        self.state = state
+    }
+}
+
+public struct LiveFrame: Sendable, Equatable {
+    public let jpeg: Data
+    public let focus: [FocusFrame]
+
+    public init(jpeg: Data, focus: [FocusFrame] = []) {
+        self.jpeg = jpeg
+        self.focus = focus
+    }
+}
+
+public enum FocusResult: Sendable { case focused, notFocused, unknown }
+
+/// How far the lens moves at once. The real distance depends on the lens.
+public enum FocusStep: String, Codable, CaseIterable, Sendable {
+    case small = "Small", medium = "Medium", large = "Large"
+}
+
+public enum FocusDirection: String, Codable, Sendable {
+    case near, far
+
+    public var opposite: FocusDirection { self == .near ? .far : .near }
+}
+
+/// A camera under remote control. Each maker's camera answers to this in its own way, and
+/// the screens and the shooting series know nothing else.
+public protocol RemoteCamera: AnyObject, PhotoSource {
+    func open() async throws
+    /// Puts back what was changed and gives control back to the camera.
+    func close() async
+    func keepAwake() async throws
+
+    /// Reads everything the camera has to report.
+    func pollEvents() async throws
+    var status: CameraStatus { get async }
+    var isShuttingDown: Bool { get async }
+    /// The photos that have appeared since the last call.
+    func takePendingObjects() async -> [CameraObject]
+
+    func set(_ setting: CameraSetting, to value: SettingValue) async throws
+
+    func startLiveView() async throws
+    func stopLiveView() async
+    /// Nil when the camera has no new picture yet.
+    func liveFrame() async throws -> LiveFrame?
+    /// - Parameter center: as fractions of the picture. Nil stays where it is.
+    func zoom(_ factor: Int, center: CGPoint?) async throws
+
+    func takePhoto(autofocus: Bool) async throws
+    /// Presses the shutter and keeps it down, for a burst. `letGo` must follow.
+    func holdShutter(autofocus: Bool) async throws
+    func letGo() async
+    /// Opens the shutter until `endBulb`.
+    func startBulb() async throws
+    func endBulb() async throws
+
+    /// Moves the focus point there and focuses.
+    func focus(at place: CGPoint) async throws -> FocusResult
+    func moveFocus(_ step: FocusStep, _ direction: FocusDirection) async throws
+
+    func requestShutterCount() async throws
+    func shotsTaken(inPhoto data: Data) -> UInt32?
+
+    func download(_ object: CameraObject, receive: @Sendable (Data) throws -> Void) async throws
+    /// Whether a photo seen over an earlier connection is still the same one.
+    func stillHas(_ object: CameraObject) async throws -> Bool
+    /// Tells the camera that a photo held in its memory is safely stored.
+    func confirmStored(_ object: CameraObject) async throws
+
+    /// How connecting and the last photo went, for the timing report.
+    var notes: [String] { get async }
+}
+
+extension RemoteCamera {
+    /// Changes a setting and waits until the camera has taken it, for up to a second.
+    public func setAndWait(_ setting: CameraSetting, to value: SettingValue) async throws {
+        if await status.values[setting] == value { return }
+        try await set(setting, to: value)
+        for _ in 0..<40 {
+            try await pollEvents()
+            if await status.values[setting] == value { return }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        throw CameraError.notTaken(setting, value)
+    }
+}

@@ -30,6 +30,7 @@ extension ScreenSettings {
          tool("Last Photo", "O", "square.on.square", \.showsLastPhoto),
          tool("Mirror", "V", "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
          tool("Grid", "G", "grid", \.showsGuides),
+         tool("Focus Areas", "Y", "viewfinder.rectangular", \.showsFocus),
          tool("Autofocus", "U", "viewfinder", \.usesAutofocus)]
     }
 }
@@ -54,8 +55,8 @@ struct ToolRail: View {
                     Image(systemName: tool.symbol)
                         .font(.system(size: 17, weight: .medium))
                         .frame(width: 44, height: 44)
-                        .foregroundStyle(tool.isOn ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-                        .background(tool.isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear), in: Circle())
+                        .foregroundStyle(tool.isOn ? Theme.ground : Theme.ink)
+                        .background(tool.isOn ? Theme.ink : .clear, in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
