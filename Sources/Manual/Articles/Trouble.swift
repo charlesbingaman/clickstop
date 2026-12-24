@@ -37,7 +37,7 @@ extension Handbook {
             ## A photo is missing
             Press {importPhotos}. Whatever is on the card and not on the Mac is chosen there already.
             """),
-        Article("trouble-lightroom", "Lightroom does not get the photos", "photo.badge.exclamationmark", "Settings > Lightroom says what it is waiting for.", words: "plugin plug-in not working collection waiting classic", """
+        Article("trouble-lightroom", "Lightroom gets no photos", "photo.badge.exclamationmark", "Settings > Lightroom says what it is waiting for.", words: "plugin plug-in not working collection waiting classic", """
             @ power | Just set up? | Quit Lightroom Classic and open it again once.
             @ switch.2 | Turned off? | In Lightroom Classic, choose **File > Plug-in Manager**, select Clickstop and click **Enable**.
             @ questionmark.circle | No answer? | In Lightroom Classic, choose **Library > Plug-in Extras > Clickstop Status**. That starts it.

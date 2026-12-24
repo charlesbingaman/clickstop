@@ -71,7 +71,7 @@ public struct TourStep: Identifiable, Hashable, Sendable {
     public let article: String
 
     init(_ id: String, _ title: String, _ text: String, _ goal: Goal? = nil, at spot: TourSpot? = nil, in place: KeyPlace? = .live, needs: TourState.Fact? = nil, more article: String) {
-        (self.id, self.title, self.text, self.goal, self.spot, self.place, self.needs, self.article) = (id, title, Line(text), goal, spot, place, needs, article)
+        (self.id, self.title, self.text, self.goal, self.spot, self.place, self.needs, self.article) = (id, curled(title), Line(text), goal, spot, place, needs, article)
     }
 }
 
@@ -84,7 +84,7 @@ public struct TourChapter: Identifiable, Hashable, Sendable {
     public let steps: [TourStep]
 
     init(_ id: String, _ title: String, _ symbol: String, _ summary: String, _ steps: [String]) {
-        (self.id, self.title, self.symbol, self.summary) = (id, title, symbol, summary)
+        (self.id, self.title, self.symbol, self.summary) = (id, title, symbol, curled(summary))
         self.steps = steps.compactMap { Tour.step($0) }
     }
 
