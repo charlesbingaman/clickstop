@@ -444,7 +444,7 @@ final class ShootingModel: ObservableObject {
                 if waiting.isFromLostConnection, try await !session.stillHas(object) {
                     return giveUp(waiting, because: "The camera did not recognize it after reconnecting.")
                 }
-                let url = try await PhotoStore.save(object, from: session, in: place.folder, as: place.fileName)
+                let url = try await PhotoStore.save(object, from: session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0) }
                 describe(url, in: place.shoot)
                 toCopy.removeAll { $0.id == waiting.id }
                 let seconds = (ContinuousClock.now - began) / .seconds(1)
@@ -596,6 +596,15 @@ final class ShootingModel: ObservableObject {
     func dismissProblem() { problem = nil }
 
     // MARK: Actions
+
+    /// What the next photo will be called, as far as the camera has told.
+    var nextName: String { nextName(in: shoots.current) }
+
+    func nextName(in shoot: Shoot?) -> String {
+        func amount(_ setting: CameraSetting) -> Double? { value(of: setting)?.amount }
+        let now = PhotoDetails(taken: CameraClock.now, camera: cameraName, iso: amount(.iso).map { Int($0) }, shutter: amount(.shutterSpeed), aperture: amount(.aperture))
+        return shoots.nextName(in: shoot, camera: cameraName, newest: importer.newestOnCamera, details: now)
+    }
 
     func startShoot(_ shoot: Shoot) {
         let isNew = shoot.folder != shoots.current?.folder

@@ -8,6 +8,9 @@ final class ShootBook: ObservableObject {
         var shoots: [Shoot] = []
         var lastUsed = Date.distantPast
         var root: URL?
+        var naming: Naming?
+        var nextCount: Int?
+        var nextCounts: [String: Int]?
     }
 
     private static let key = "shoots"
@@ -21,6 +24,7 @@ final class ShootBook: ObservableObject {
 
     /// The folder that was chosen for new shoots. Going on with an older shoot does not change it.
     @Published private var chosenRoot: URL?
+    /// Not published: an import names thousands of photos, and each would draw the screen again.
     private var names = PhotoNames()
     private var saved: Saved
 
@@ -30,6 +34,7 @@ final class ShootBook: ObservableObject {
         // What was tried out with another folder does not belong to this one.
         recent = Storage.isTryout ? saved.shoots.filter { $0.root.path == Storage.photos.path } : saved.shoots
         chosenRoot = Storage.isTryout ? nil : saved.root
+        names = PhotoNames(naming: saved.naming ?? .standard, next: saved.nextCount, nextInShoot: saved.nextCounts ?? [:])
         // After a restart in the middle of a shoot, carry on. On another day, ask first.
         if let last = recent.first, Date().timeIntervalSince(saved.lastUsed) < 12 * 3600 {
             current = last
@@ -44,6 +49,25 @@ final class ShootBook: ObservableObject {
     /// Changes where new shoots are kept. The current one goes on in its own folder.
     func keepShoots(in folder: URL) {
         chosenRoot = folder
+        save()
+    }
+
+    /// How folders and files are named, for new photos and for imported ones.
+    var naming: Naming {
+        get { names.naming }
+        set {
+            guard newValue != names.naming else { return }
+            objectWillChange.send()
+            names.naming = newValue
+            save()
+        }
+    }
+
+    /// The number the counter gives next in the current shoot.
+    var nextCount: Int { names.upcoming(in: mainFolder) }
+    func restartCounter() {
+        objectWillChange.send()
+        names.restartCounter()
         save()
     }
 
@@ -82,10 +106,11 @@ final class ShootBook: ObservableObject {
     }
 
     func place(for fileName: String, camera: String?, group: String? = nil) -> Place {
+        objectWillChange.send()
+        defer { save() }
         guard let current else {
             return names.place(for: fileName, day: Shoot.day(of: Date()), in: dayFolder, source: camera ?? "Camera", group: group)
         }
-        save()
         return names.place(for: fileName, in: current, source: camera ?? "Camera", group: group)
     }
 
@@ -102,7 +127,16 @@ final class ShootBook: ObservableObject {
     /// For photos that are already on the card. They share their names with new ones, so these never clash.
     /// - Parameter photo: tells the photos on the card apart, because file names come back after 9999 photos.
     func place(importing fileName: String, in shoot: Shoot, source: String, photo: String) -> Place {
-        names.place(for: fileName, in: shoot, source: source, photo: photo)
+        defer { if naming.file.contains(.counter) { save() } }
+        return names.place(for: fileName, in: shoot, source: source, photo: photo)
+    }
+
+    /// The name of a photo that has arrived, for a pattern that says something only the photo can tell.
+    func name(of place: Place, _ details: PhotoDetails) -> String { names.name(of: place, details) }
+
+    /// What the next photo will be called.
+    func nextName(in shoot: Shoot?, camera: String?, newest: String?, details: PhotoDetails) -> String {
+        names.preview(in: shoot, day: Shoot.day(of: Date()), folder: dayFolder, source: camera ?? "Camera", newest: newest, details: details)
     }
 
     /// The sets that already have a folder in the current shoot.
@@ -119,7 +153,9 @@ final class ShootBook: ObservableObject {
     }
 
     private func save() {
-        saved = Saved(shoots: recent, lastUsed: Date(), root: chosenRoot)
+        // The counts of shoots that are long over are not worth keeping, but one can be gone on with from the list.
+        let counts = names.nextInShoot.filter { count in recent.contains { $0.folder.path == count.key } || count.key == mainFolder.path }
+        saved = Saved(shoots: recent, lastUsed: current == nil ? saved.lastUsed : Date(), root: chosenRoot, naming: naming == .standard ? nil : naming, nextCount: names.next, nextCounts: counts)
         if let data = try? JSONEncoder().encode(saved) { Storage.defaults.set(data, forKey: Self.key) }
     }
 }

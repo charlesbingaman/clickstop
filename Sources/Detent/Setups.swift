@@ -17,6 +17,8 @@ struct Setup: Codable, Equatable, Identifiable {
     struct Files: Codable, Equatable {
         /// Only for versions of the app from when names could be put together. They cannot read a setup without it.
         var nameParts: [String]? = Shoot.oldNameParts
+        /// Nil in setups from before names could be put together.
+        var naming: Naming?
         var separatesRaw: Bool
         var sendsToLightroom: Bool
         var notes: PhotoNotes?
@@ -47,7 +49,7 @@ struct Setup: Codable, Equatable, Identifiable {
         series = model.series.plan
         if model.isConnected { camera = CameraRecall.values(of: model.camera) }
         if let shoot = model.shoots.current {
-            files = Files(separatesRaw: shoot.separatesRaw, sendsToLightroom: shoot.sendsToLightroom, notes: shoot.notes, preset: shoot.preset)
+            files = Files(naming: model.shoots.naming, separatesRaw: shoot.separatesRaw, sendsToLightroom: shoot.sendsToLightroom, notes: shoot.notes, preset: shoot.preset)
         }
     }
 
@@ -93,6 +95,7 @@ extension ScreenSettings {
         }
         if setup.parts.contains(.series), !model.series.isRunning { model.series.plan = setup.series }
         if setup.parts.contains(.files), let files = setup.files {
+            if let naming = files.naming { model.shoots.naming = naming }
             model.shoots.change {
                 $0.separatesRaw = files.separatesRaw
                 $0.sendsToLightroom = files.sendsToLightroom

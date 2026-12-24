@@ -26,6 +26,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("For new shoots. The ones you have stay where they are, and in the library.").formFooter()
                 }
+                Section("Names of Folders and Photos") { NameFormatRows(shoots: model.shoots) }
                 Section("Safety") { SecondCopyStatus(copies: model.copies, importer: model.importer) }
             }
             MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")

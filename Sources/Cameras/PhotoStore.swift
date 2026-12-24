@@ -3,15 +3,28 @@ import Foundation
 /// Copies photos to the computer. A photo appears under its final name only once it is
 /// complete and has been read back, and an existing file is never replaced.
 public enum PhotoStore {
+    /// Gives a file its name once it is complete and can be read. It is passed the file under a name for the time being.
+    public typealias Namer = @Sendable (URL) async -> String
+
     public static func save(_ object: CameraObject, from camera: any RemoteCamera, in folder: URL,
                             as fileName: String) async throws -> URL {
-        try await save(in: folder, as: fileName) { try await camera.download(object, receive: $0) }
+        try await save(object, from: camera, in: folder) { _ in fileName }
+    }
+
+    public static func save(_ object: CameraObject, from camera: any RemoteCamera, in folder: URL,
+                            namer: @escaping Namer) async throws -> URL {
+        try await save(in: folder, namer: namer) { try await camera.download(object, receive: $0) }
     }
 
     /// - Parameter progress: is told how many more bytes have arrived.
     public static func save(_ file: CardFile, from source: any PhotoSource, in folder: URL, as fileName: String,
                             progress: @escaping @Sendable (Int) -> Void = { _ in }) async throws -> URL {
-        try await save(in: folder, as: fileName) { receive in
+        try await save(file, from: source, in: folder, progress: progress) { _ in fileName }
+    }
+
+    public static func save(_ file: CardFile, from source: any PhotoSource, in folder: URL,
+                            progress: @escaping @Sendable (Int) -> Void = { _ in }, namer: @escaping Namer) async throws -> URL {
+        try await save(in: folder, namer: namer) { receive in
             try await source.read(file) { part in
                 try receive(part)
                 progress(part.count)
@@ -33,7 +46,7 @@ public enum PhotoStore {
         return copy
     }
 
-    private static func save(in folder: URL, as fileName: String,
+    private static func save(in folder: URL, namer: Namer,
                              read: (@escaping @Sendable (Data) throws -> Void) async throws -> Void) async throws -> URL {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -51,7 +64,7 @@ public enum PhotoStore {
         }
 
         // Moving fails if the name is taken, so two downloads cannot claim the same one.
-        let name = safeName(fileName) as NSString
+        let name = safeName(await namer(partial)) as NSString
         for attempt in 1...9999 {
             var candidate = name.deletingPathExtension + (attempt == 1 ? "" : "-\(attempt)")
             if !name.pathExtension.isEmpty { candidate += "." + name.pathExtension }

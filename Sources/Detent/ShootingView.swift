@@ -74,7 +74,7 @@ struct ShootingView: View {
                 panels
                     .padding(Theme.gap)
                     .navigationTitle(shoots.current?.title ?? "No Shoot")
-                    .navigationSubtitle(shoots.current?.setTitle ?? "")
+                    .navigationSubtitle([shoots.current?.setTitle ?? "", "Next: \(model.nextName)"].filter { !$0.isEmpty }.joined(separator: "  "))
                     .toolbar(id: "shooting") { toolbar }
             }
         }

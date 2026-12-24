@@ -95,6 +95,28 @@ import Testing
         #expect(files().count == 5)
     }
 
+    @Test func namesPutTogether() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let before = Storage.defaults.data(forKey: "shoots")
+        let shoots = ShootBook()
+        shoots.naming.file = NamePattern("{time} {counter}")
+        shoots.naming.folder = NamePattern("{hours} {shoot} {camera}")
+        // Nothing waits before this, so no other test starts with these names.
+        Storage.defaults.set(before, forKey: "shoots")
+        let importer = ImportModel(shoots: shoots, lightroom: LightroomLink())
+        importer.options = Shoot(name: "", root: root)
+        importer.secondRoot = nil
+        let session = CameraSession(transport: await camera(Self.photos(2, from: 8, kinds: ["CR3", "JPG"])))
+        try await session.open()
+        importer.connect(session, camera: "Canon EOS R5", isDemo: true)
+        try await until { importer.phase == .ready }
+        importer.start()
+        try await until { importer.phase == .ready }
+        let folder = "2026.12.23 08 Morning EOS R5/"
+        #expect(files() == ["08.00.00 0001.CR3", "08.00.00 0001.JPG", "08.01.00 0002.CR3", "08.01.00 0002.JPG"].map { folder + $0 })
+        Storage.defaults.set(before, forKey: "shoots")
+    }
+
     /// Someone who deletes the copies must not read that the photos are on the Mac.
     @Test func copiesThatAreGoneCanBeMadeAgain() async throws {
         defer { try? FileManager.default.removeItem(at: root) }

@@ -146,6 +146,10 @@ final class ImportModel: ObservableObject {
     private let book: ShootBook
     /// Called with every photo on a camera's card each time it was read.
     var onListed: ([CardFile]) -> Void = { _ in }
+    /// The file name of the last photo on the camera's card, which tells the number of the next one.
+    @Published private(set) var newestOnCamera: String?
+    /// The camera the photos were taken with, for a folder that is named after it.
+    private var cardCamera: String?
     private var log = CopyLog(file: ImportModel.logFile)
     private let demoLogFile = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
     /// Everything on the card, and the part of it that is offered.
@@ -278,7 +282,10 @@ final class ImportModel: ObservableObject {
         let isBusy = phase == .copying || (isOpen && new.kind == .camera && source != nil && source?.id != new.id)
         if !isBusy { choose(new.id) } else if new.kind == .camera {
             // Photos taken while the cable was out are still looked for.
-            Task { if let card = try? await Self.contents(of: new.photos) { onListed(card.photos) } }
+            Task { if let card = try? await Self.contents(of: new.photos) {
+                newestOnCamera = card.photos.last?.name
+                onListed(card.photos)
+            } }
         }
     }
 
@@ -335,12 +342,17 @@ final class ImportModel: ObservableObject {
         reading = Task {
             do {
                 let contents = try await Self.contents(of: source.photos)
+                let camera = source.kind == .camera ? source.name : await Self.camera(of: contents.photos.last)
                 guard !Task.isCancelled, phase != .copying else { return }
+                cardCamera = camera
                 keep()
                 files = contents.files
                 movies = contents.movies.count
                 phase = .ready
-                if source.kind == .camera { onListed(contents.photos) }
+                if source.kind == .camera {
+                    newestOnCamera = contents.photos.last?.name
+                    onListed(contents.photos)
+                }
                 let isNew = restoreChoices()
                 list()
                 // The same card can have been culled before another one was in the reader.
@@ -710,6 +722,8 @@ final class ImportModel: ObservableObject {
                            separatesRaw: options.separatesRaw, sendsToLightroom: options.sendsToLightroom)
         target.notes = options.notes
         target.preset = options.sendsToLightroom ? options.preset : nil
+        // The name of a folder that is there already is taken as it is.
+        if !existingNames(on: shoot.day).contains(target.title) { target.nameFolder(by: book.naming, began: shoot.start, camera: cardCamera) }
         return target
     }
 
@@ -846,6 +860,7 @@ final class ImportModel: ObservableObject {
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Importing photos")
         defer { ProcessInfo.processInfo.endActivity(activity) }
         let turns = Turns(source.photos.width)
+        let book = book
         let count: @Sendable (Int) -> Void = { [weak self] bytes in Task { @MainActor in self?.arrived(bytes, since: began) } }
 
         await withTaskGroup(of: Outcome.self) { group in
@@ -857,7 +872,9 @@ final class ImportModel: ObservableObject {
                 let place = old ?? destination(of: job.file, in: partners[job.file.id], for: job.shoot, isAgain: again.contains(job.file.id))
                 promised[source.id, default: [:]][job.file.id] = place
                 group.addTask {
-                    await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, shoot: job.shoot, turns: turns, count: count)
+                    await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, shoot: job.shoot, turns: turns, count: count) { copy in
+                        await book.fileName(for: place, at: copy, taken: job.file.taken, camera: source.kind == .camera ? source.name : nil)
+                    }
                 }
             }
             // One more than can be read at once: while a photo is written out and checked, the next is on its way.
@@ -961,7 +978,7 @@ final class ImportModel: ObservableObject {
     }
 
     nonisolated private static func copy(_ file: CardFile, number: Int, from source: any PhotoSource, to place: Place, second: URL?, shoot: Shoot,
-                                         turns: Turns, count: @escaping @Sendable (Int) -> Void) async -> Outcome {
+                                         turns: Turns, count: @escaping @Sendable (Int) -> Void, namer: @escaping PhotoStore.Namer) async -> Outcome {
         var outcome = Outcome(index: number)
         do {
             if file.isMovie, !source.isFast {
@@ -970,7 +987,7 @@ final class ImportModel: ObservableObject {
                 await turns.give()
                 guard isWhole == true else { throw ImportProblem.movieTooLarge }
             }
-            let url = try await PhotoStore.save(file, from: Queued(source: source, turns: turns), in: place.folder, as: place.fileName, progress: count)
+            let url = try await PhotoStore.save(file, from: Queued(source: source, turns: turns), in: place.folder, progress: count, namer: namer)
             // Finder then shows when a photo was taken, not when it was copied. Not worth failing for.
             let taken = CameraClock.local(file.taken)
             try? FileManager.default.setAttributes([.creationDate: taken, .modificationDate: taken], ofItemAtPath: url.path)
@@ -1013,6 +1030,12 @@ final class ImportModel: ObservableObject {
                 problem = "The card could not be ejected. \(error.localizedDescription)"
             }
         }
+    }
+
+    /// Whose card this is, as its newest photo says.
+    nonisolated private static func camera(of photo: CardFile?) async -> String? {
+        guard let file = photo?.url else { return nil }
+        return await ShootBook.details(of: file).camera
     }
 
     private func destination(of file: CardFile, in shot: CardShot?, for shoot: Shoot, isAgain: Bool) -> Place {
