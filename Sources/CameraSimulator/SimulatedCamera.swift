@@ -26,6 +26,8 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var remoteMode: UInt32 = 0
 
     private var failures: [UInt16: [UInt16]] = [:]
+    private var isUnplugged = false
+    private var names: [UInt32: String] = [:]
     private var queue = Data()
     private var frame: Data
     private var held: Set<UInt32> = []
@@ -44,7 +46,14 @@ public actor SimulatedCamera: PTPTransport {
     /// Makes the next calls to an operation answer with these response codes.
     public func fail(_ operation: UInt16, with codes: [UInt16]) { failures[operation] = codes }
 
+    /// Makes every call fail, as when the cable is out. Photos stay on the card.
+    public func setUnplugged(_ isUnplugged: Bool) { self.isUnplugged = isUnplugged }
+
+    /// Gives a photo's handle to another photo.
+    public func rename(_ handle: UInt32, to name: String) { names[handle] = name }
+
     public func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply {
+        if isUnplugged { throw CameraError.disconnected }
         calls.append(Call(operation: operation, parameters: parameters))
         if let code = failures[operation]?.first {
             failures[operation]?.removeFirst()
@@ -94,6 +103,14 @@ public actor SimulatedCamera: PTPTransport {
             let start = min(Int(parameters[1]), photo.count)
             let end = min(start + Int(parameters[2]), photo.count)
             return PTPReply(code: PTPResponse.ok, data: photo.subdata(in: start..<end))
+        case PTPOperation.getObjectInfo:
+            guard let name = names[parameters[0]] else { return PTPReply(code: 0x2009) }
+            var data = Data(count: 8)
+            data.append(le: UInt32(photo.count))
+            data.append(Data(count: 40))
+            data.append(UInt8(name.utf16.count + 1))
+            for unit in Array(name.utf16) + [0] { data.append(le: unit) }
+            return PTPReply(code: PTPResponse.ok, data: data)
         case CanonOperation.transferComplete:
             guard held.remove(parameters[0]) != nil else { return PTPReply(code: 0x2009) }
         default:
@@ -136,8 +153,10 @@ public actor SimulatedCamera: PTPTransport {
 
     private func shoot() {
         shots += 1
-        let name = Data(String(format: "DEMO%04d.JPG", shots).utf8) + Data([0])
+        let fileName = String(format: "DEMO%04d.JPG", shots)
+        let name = Data(fileName.utf8) + Data([0])
         let handle = 0x9000_0000 + shots
+        names[handle] = fileName
         var body = Data()
         if values[.captureDestination] == 4 {
             for word in [handle, 0x3801, 0, UInt32(photo.count), 0] { body.append(le: word) }

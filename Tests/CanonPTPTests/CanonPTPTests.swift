@@ -189,6 +189,38 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(left.isEmpty)
     }
 
+    @Test func photosSurviveALostConnection() async throws {
+        let camera = makeCamera()
+        let first = try await openSession(camera)
+        try await first.startLiveView()
+        for _ in 0..<2 { try await first.takePhoto() }
+        try await first.pollEvents()
+        let photos = await first.takePendingObjects()
+        #expect(photos.count == 2)
+
+        await camera.setUnplugged(true)
+        await #expect(throws: CameraError.disconnected) { try await first.download(photos[0]) { _ in } }
+        await camera.setUnplugged(false)
+
+        let second = CameraSession(transport: camera, originals: await first.originals)
+        try await second.open()
+        #expect(try await second.stillHas(photos[0]))
+        // The camera now uses this handle for another photo.
+        await camera.rename(photos[1].handle, to: "OTHER.JPG")
+        #expect(try await !second.stillHas(photos[1]))
+        #expect(try await !second.stillHas(CameraObject(handle: 1, format: 0, size: 1, name: "A", isHeldForHost: false)))
+        // Settings changed before the fault are still put back at the end.
+        await second.close()
+        #expect(await camera.values[.liveViewOutput] == 0)
+    }
+
+    @Test func tellsALostLinkFromARefusal() {
+        #expect(CameraError.isLinkLost(CameraError.noReply))
+        #expect(CameraError.isLinkLost(CameraError.linkFailed("USB")))
+        #expect(!CameraError.isLinkLost(CameraError.refused(operation: 0x9153, response: 0x2002)))
+        #expect(!CameraError.isLinkLost(CocoaError(.fileWriteOutOfSpace)))
+    }
+
     @Test func closingRestoresTheCamera() async throws {
         let camera = makeCamera()
         let session = try await openSession(camera)
