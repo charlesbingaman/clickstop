@@ -29,8 +29,6 @@ and [five ways to measure light](#library-and-culling). Clickstop speaks the cam
 **Any phone or tablet is a remote.** Scan a code and it opens in the browser, with nothing to install. [Every message is encrypted](#control-from-a-phone-or-tablet), and one code lets in one device.
 The client gets [a page of their own](#showing-photos-to-a-client), with hearts and notes, or a second display.
 
-<img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/cull.webp" alt="Culling a burst with the arrow keys">
-
 **The next 45 megapixel photo is there in 5 ms.** [Culling](#library-and-culling) keeps up with your fingers: arrows to move, K to keep one of a burst, stars, flags and colors by key or touch. Then
 the photos are in dated folders and in [Lightroom Classic](#lightroom-classic), and every copy has been read back and compared.
 
