@@ -46,7 +46,7 @@ final class USBTransport: PTPTransport, @unchecked Sendable {
             }
             DispatchQueue.main.async { [device] in
                 device.requestSendPTPCommand(command, outData: payload) { first, second, error in
-                    if let error { return once.finish(.failure(error)) }
+                    if let error { return once.finish(.failure(CameraError.linkFailed(error.localizedDescription))) }
                     // Apple's header and documentation disagree on the order of these
                     // two, so recognise the response by its exact layout.
                     if let response = PTPContainer.response(second) {
@@ -130,17 +130,43 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
     var onStatus: ((String) -> Void)?
     var onConnect: ((String, USBTransport) -> Void)?
     var onDisconnect: (() -> Void)?
+    var onOpenFailed: ((any Error) -> Void)?
 
     private static let canonVendorID = 0x04A9
     private let browser = ICDeviceBrowser()
     private var camera: ICCameraDevice?
     private var transport: USBTransport?
+    private var opening = 0
 
     func start() {
         browser.delegate = self
         browser.browsedDeviceTypeMask = ICDeviceTypeMask(
             rawValue: ICDeviceTypeMask.camera.rawValue | ICDeviceLocationTypeMask.local.rawValue)!
         browser.start()
+    }
+
+    /// Starts over with the camera that is plugged in, as unplugging it would.
+    /// - Returns: false when no camera is there.
+    func reopen(after delay: TimeInterval) -> Bool {
+        guard let camera else { return false }
+        transport?.close()
+        transport = nil
+        camera.requestCloseSession()
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.camera === camera, self.transport == nil else { return }
+            self.open(camera)
+        }
+        return true
+    }
+
+    private func open(_ camera: ICCameraDevice) {
+        opening += 1
+        let attempt = opening
+        camera.requestOpenSession()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self, self.opening == attempt, self.camera === camera, self.transport == nil else { return }
+            self.onOpenFailed?(CameraError.noReply)
+        }
     }
 
     func closeCamera() {
@@ -161,7 +187,7 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
             camera = found
             found.delegate = self
             onStatus?("Opening \(found.name ?? "camera")…")
-            found.requestOpenSession()
+            open(found)
         }
     }
 
@@ -181,10 +207,10 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
 
     func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
         onMain { [self] in
-            guard let camera, device === camera else { return }
+            guard let camera, device === camera, transport == nil else { return }
+            opening += 1
             if let error {
-                self.camera = nil
-                onStatus?("Could not open the camera: \(error.localizedDescription)")
+                onOpenFailed?(error)
                 return
             }
             let transport = USBTransport(device: camera)

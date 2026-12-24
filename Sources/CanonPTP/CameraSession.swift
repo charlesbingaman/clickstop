@@ -28,8 +28,14 @@ public actor CameraSession {
     private let transport: any PTPTransport
     public private(set) var state = CameraState()
     private var pendingObjects: [CameraObject] = []
-    private var originalOutput: UInt32?
-    private var originalDestination: UInt32?
+    /// What the camera was set to before this app changed it.
+    public struct Originals: Sendable, Equatable {
+        var output: UInt32?
+        var destination: UInt32?
+
+        public init() {}
+    }
+    public private(set) var originals: Originals
     private var isOpen = false
     private var isZoomed = false
     public private(set) var isShuttingDown = false
@@ -38,8 +44,11 @@ public actor CameraSession {
     /// How long each part of `open()` took, for the timing report.
     public private(set) var openSteps: [(name: String, duration: Duration)] = []
 
-    public init(transport: any PTPTransport) {
+    /// - Parameter originals: from the lost session, when this one follows it. The camera
+    ///   may still have the settings that were changed then.
+    public init(transport: any PTPTransport, originals: Originals = Originals()) {
         self.transport = transport
+        self.originals = originals
     }
 
     // MARK: Connection
@@ -71,8 +80,8 @@ public actor CameraSession {
         guard isOpen else { return }
         isOpen = false
         await stopLiveView()
-        if let originalDestination {
-            try? await set(.captureDestination, to: originalDestination)
+        if let destination = originals.destination {
+            try? await set(.captureDestination, to: destination)
         }
         try? await pollEvents()
         for (operation, mode) in [(CanonOperation.setRemoteMode, UInt32(0)),
@@ -137,7 +146,7 @@ public actor CameraSession {
 
     public func setDestination(_ destination: CaptureDestination) async throws {
         guard let current = state.values[.captureDestination] else { return }
-        if originalDestination == nil { originalDestination = current }
+        if originals.destination == nil { originals.destination = current }
         let hostMemory: UInt32 = 4
         switch destination {
         case .computer:
@@ -145,7 +154,7 @@ public actor CameraSession {
             // The camera only shoots to the computer if it believes there is room.
             try await run(CanonOperation.hostCapacity, [0x0FFF_FFFF, 0x1000, 1], busyRetries: 20)
         case .card:
-            let card = originalDestination == hostMemory ? 2 : (originalDestination ?? 2)
+            let card = originals.destination == hostMemory ? 2 : (originals.destination ?? 2)
             try await set(.captureDestination, to: card)
         }
         try await pollEvents()
@@ -170,7 +179,7 @@ public actor CameraSession {
         }
         let output = state.values[.liveViewOutput] ?? 0
         if output & ~1 == 0 {
-            originalOutput = output
+            originals.output = output
             try await set(.liveViewOutput, to: 2)
         }
     }
@@ -183,8 +192,8 @@ public actor CameraSession {
 
     public func stopLiveView() async {
         if isZoomed { try? await setZoom(1) }
-        guard let output = originalOutput else { return }
-        originalOutput = nil
+        guard let output = originals.output else { return }
+        originals.output = nil
         try? await set(.liveViewOutput, to: output)
     }
 
@@ -258,6 +267,19 @@ public actor CameraSession {
             try receive(reply.data)
             offset += reply.data.count
         }
+    }
+
+    /// Whether the camera still knows this photo by the same handle. After a new connection a
+    /// handle could mean another photo, so the name and size must match before it is copied.
+    public func stillHas(_ object: CameraObject) async throws -> Bool {
+        let info: ByteReader
+        do {
+            info = ByteReader(try await run(PTPOperation.getObjectInfo, [object.handle], busyRetries: 20).data)
+        } catch CameraError.refused {
+            return false
+        }
+        // The size field has 32 bits and is full for anything larger.
+        return info.u32(8) == UInt32(clamping: object.size) && info.ptpString(52) == object.name
     }
 
     /// Tells the camera that a photo held in its memory is safely stored.
