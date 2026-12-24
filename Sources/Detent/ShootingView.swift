@@ -30,6 +30,8 @@ struct ShootingView: View {
     private var viewerFrame: CGRect { viewerPlace.frame }
     @ViewState private var markKeys = MarkKeys()
     @Environment(\.undoManager) private var undoManager
+    /// A sheet that opens together with its window never gets the cursor, so the first one waits a moment.
+    @ViewState private var hasWindow = false
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -87,7 +89,12 @@ struct ShootingView: View {
             OverlayInspector(model: model, settings: settings).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         .modifier(SetupNaming(model: model, settings: settings))
-        .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
+        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
+        .task {
+            while input.window?.isVisible != true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+            try? await Task.sleep(for: .milliseconds(300))
+            hasWindow = true
+        }
         .onAppear {
             useUndo(undoManager)
             desk.follow(settings.choices.cull)
