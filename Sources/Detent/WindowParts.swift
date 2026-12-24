@@ -84,32 +84,12 @@ struct SidebarEdge: View {
     @Binding var width: Double
     let shown: Double
 
-    @ViewState private var start: Double?
-    @ViewState private var isHovered = false
-
     var body: some View {
         Rectangle()
             .fill(Color(nsColor: .separatorColor))
             .frame(width: 1)
-            // Wider than it looks, so it can be caught.
-            .contentShape(Rectangle().inset(by: -5))
-            .onHover { inside in
-                guard inside != isHovered else { return }
-                isHovered = inside
-                if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
-            }
-            // Hidden with the keyboard while the pointer is on it.
-            .onDisappear { if isHovered { NSCursor.pop() } }
-            .onTapGesture(count: 2) { width = Self.usual }
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { move in
-                        let from = start ?? shown
-                        start = from
-                        set(from + move.translation.width)
-                    }
-                    .onEnded { _ in start = nil }
-            )
+            // Wider than the line, so it can be caught.
+            .overlay { EdgeHandle(width: shown, set: set) { width = Self.usual }.frame(width: 11) }
             .zIndex(1)
             .help("Drag to resize. Double-click to reset.")
             .accessibilityElement()
@@ -119,6 +99,37 @@ struct SidebarEdge: View {
     }
 
     private func set(_ new: Double) { width = min(max(new.rounded(), Self.widths.lowerBound), Self.widths.upperBound) }
+}
+
+/// AppKit's own mouse events, because a SwiftUI drag does not start on a line this thin beside a list.
+private struct EdgeHandle: NSViewRepresentable {
+    let width: Double
+    let set: (Double) -> Void
+    let reset: () -> Void
+
+    func makeNSView(context: Context) -> Handle { Handle() }
+    func updateNSView(_ view: Handle, context: Context) { (view.width, view.set, view.reset) = (width, set, reset) }
+
+    final class Handle: NSView {
+        var width = 0.0
+        var set: (Double) -> Void = { _ in }
+        var reset: () -> Void = {}
+        private var start: (x: CGFloat, width: Double)?
+
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
+
+        override func mouseDown(with event: NSEvent) {
+            start = event.clickCount == 2 ? nil : (event.locationInWindow.x, width)
+            if event.clickCount == 2 { reset() }
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            if let start { set(start.width + event.locationInWindow.x - start.x) }
+        }
+
+        override func mouseUp(with event: NSEvent) { start = nil }
+    }
 }
 
 extension View {
