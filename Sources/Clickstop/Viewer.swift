@@ -323,7 +323,7 @@ struct Readouts: View {
         let arrangement = isStacked ? AnyLayout(VStackLayout(alignment: corner == .bottomRight ? .trailing : .leading, spacing: 12))
             : AnyLayout(HStackLayout(alignment: corner == .topLeft ? .top : .bottom, spacing: 12))
         arrangement {
-            if choices.showsExposure { 
+            if choices.showsExposure {
                 // In a low window beside an upright picture there is no room for all of it above the histogram.
                 LiveInfo(model: model, width: LiveScopePanel.width(beside: margin), hasRows: !isStacked || !choices.showsHistogram || room.height > 700)
             }
