@@ -106,8 +106,9 @@ These" leaves out everything without stars. Close-ups and suggestions need a car
 
 ## Library and culling
 
-Cmd-2 opens the library: every shoot in the photo folder, newest first, plus any folder or drive
-you add. It reads photos where they are and never moves, renames or deletes one. Search by name,
+Cmd-2 opens the library: every photo in the photo folder, newest first, by day and by shoot inside
+each day, plus any folder or drive you add. A shoot that goes past midnight stays under the day it is
+named after. It reads photos where they are and never moves, renames or deletes one. Search by name,
 camera, lens or exposure (`iso>800 is:pick`, `lens:50 -camera:r6`), filter by flag, stars, color, set,
 camera or lens, and save a search in the sidebar.
 

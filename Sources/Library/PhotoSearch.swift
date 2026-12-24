@@ -267,15 +267,7 @@ public struct SearchText: Sendable {
             return [Detail.name, .shoot, .set].contains { detail in color.contains { has(detail, $0) } && has(detail, typed) }
         case .looking, .people, .closedEyes: return false
         case .date(let date):
-            return Self.day(of: photo).hasPrefix(date) || shoot?.day?.hasPrefix(date) == true
+            return photo.day.hasPrefix(date) || shoot?.day?.hasPrefix(date) == true
         }
-    }
-
-    private static func day(of photo: PhotoRecord) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        // The camera's clock is read as UTC; a file's date is the Mac's own time.
-        if photo.facts?.taken != nil { calendar.timeZone = TimeZone(identifier: "UTC")! }
-        let parts = calendar.dateComponents([.year, .month, .day], from: photo.date)
-        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 }
