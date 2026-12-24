@@ -259,7 +259,7 @@ struct ShootingView: View {
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
                 }
-                if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row) }
+                if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)) }
                 ShutterButton(model: model, series: series).frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
@@ -272,11 +272,14 @@ struct ShootingView: View {
         ControlRow(width: width, dials: dials.count, tiles: settings.choices.tiles.count)
     }
 
-    /// The buttons there is room for.
-    private var shownTiles: ArraySlice<CameraSetting> {
+    /// How many buttons there is room for.
+    private func shownCount(_ size: CGSize) -> Int {
         let tiles = settings.choices.tiles
-        return layout.controlsBelow ? tiles.prefix(controlRow(width: controlsPlace.frame.width).shown) : tiles[...]
+        return layout.controlsBelow ? controlRow(width: size.width).shown
+            : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.contains(.quality)).shown
     }
+
+    private var shownTiles: ArraySlice<CameraSetting> { settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
 
     // MARK: Keys and scrolling
 

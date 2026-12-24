@@ -49,6 +49,12 @@ import Testing
         #expect(ControlRow(width: 1488, dials: 5, tiles: 9).shown == 9)
     }
 
+    @Test func aLowColumnKeepsItsDials() {
+        #expect(ControlColumn(height: 860, dials: 3, tiles: 6, hasWide: true).shown == 6)
+        #expect(ControlColumn(height: 640, dials: 3, tiles: 6, hasWide: true).shown == 6)
+        #expect(ControlColumn(height: 640, dials: 5, tiles: 9, hasWide: true).shown == 2)
+    }
+
     @Test(arguments: [1076.0, 1100, 1280, 1488, 1728], 0...5)
     func neverSqueezesADial(width: Double, dials: Int) {
         for tiles in 1...9 {

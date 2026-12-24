@@ -162,6 +162,9 @@ final class ImportModel: ObservableObject {
     private var volumes: [NSObjectProtocol] = []
     /// Files that were copied before.
     private var copied: Set<UInt32> = []
+    /// Those of them that are no longer where they were put. They may have been moved, or deleted on purpose, so they
+    /// are not suggested, but nothing may say that they are on the Mac.
+    private var gone: Set<UInt32> = []
     /// Files whose copies were checked during the import that is under way.
     private var safe: Set<UInt32> = []
     private var suggestedNames: [UInt32: String] = [:]
@@ -491,7 +494,12 @@ final class ImportModel: ObservableObject {
     }
 
     private func findCopied() {
-        copied = Set((shots + hidden).flatMap(\.files).filter { log.status(of: $0) != .new }.map(\.id))
+        (copied, gone) = ([], [])
+        for file in (shots + hidden).flatMap(\.files) {
+            let status = log.status(of: file)
+            if status != .new { copied.insert(file.id) }
+            if status == .copiedAndGone { gone.insert(file.id) }
+        }
     }
 
     private func findExisting() {
@@ -653,18 +661,23 @@ final class ImportModel: ObservableObject {
 
     func wasCopied(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) } }
     /// Also true for a photo that arrived a moment ago, while the others are still on their way.
-    func isOnMac(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) || safe.contains($0.id) } }
+    func isOnMac(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) && !gone.contains($0.id) || safe.contains($0.id) } }
+    func isGone(_ shot: CardShot) -> Bool { shot.files.contains { gone.contains($0.id) && !safe.contains($0.id) } }
+    /// Whether a photo can be ticked. In a shoot with new photos, the ones that were copied before stay out.
+    func canChoose(_ shot: CardShot, in shoot: CardShoot) -> Bool { !isOnMac(shot) && (!wasCopied(shot) || advice[shoot.id] == .copied) }
 
     func suggestedName(of shoot: CardShoot) -> String { suggestedNames[shoot.id] ?? "Photos" }
 
     func existingNames(on day: String) -> [String] { existing[day] ?? [] }
 
     /// The files an import would copy. Files that were copied before are left out, except when
-    /// the whole shoot was copied before and is chosen again on purpose.
+    /// the whole shoot was copied before and is chosen again on purpose. If some copies are gone, only those are made again.
     private func files(of shoot: CardShoot) -> [CardFile] {
         guard isChosen(shoot) else { return [] }
         let again = advice[shoot.id] == .copied
-        return shoot.shots.filter { !choices.excluded.contains($0.id) }.flatMap(\.files).filter { again || !copied.contains($0.id) }
+        let hasGone = again && shoot.shots.contains(where: isGone)
+        return shoot.shots.filter { !choices.excluded.contains($0.id) }.flatMap(\.files)
+            .filter { hasGone ? gone.contains($0.id) : again || !copied.contains($0.id) }
     }
 
     func count(in shoot: CardShoot) -> Int {
@@ -687,6 +700,7 @@ final class ImportModel: ObservableObject {
 
     /// Everything on the card, and the part of it that is only there. Movies count also while they are turned off.
     var allCount: Int { shots.count + hidden.count }
+    var goneCount: Int { (shots + hidden).reduce(0) { $0 + (isGone($1) ? 1 : 0) } }
     var uncopiedCount: Int { (shots + hidden).reduce(0) { $0 + (wasCopied($1) ? 0 : 1) } }
 
     /// The shoot, with its folder, that photos of a group go to.
@@ -812,7 +826,8 @@ final class ImportModel: ObservableObject {
 
     private func copy(_ jobs: [Job], from source: ImportSource) async {
         let partners = Dictionary(shots.flatMap { shot in shot.files.map { ($0.id, shot) } }, uniquingKeysWith: { first, _ in first })
-        let again = Set(jobs.map(\.file.id)).intersection(copied)
+        // A second copy gets a name of its own. One that replaces a lost copy goes back to its partner.
+        let again = Set(jobs.map(\.file.id)).intersection(copied).subtracting(gone)
         let second = secondRoot.flatMap { isThere($0) && hasRoom(on: $0) ? $0 : nil }
         var result = Summary()
         result.isOnTwoDrives = !isSecondOnSameDrive
