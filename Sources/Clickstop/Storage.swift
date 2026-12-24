@@ -24,7 +24,8 @@ enum Storage {
     /// May be deleted at any time.
     static let caches = isTryout || isTest ? demo : ownPlace(.cachesDirectory)
     static let defaults: UserDefaults = {
-        let name = isTest ? "app.opentether.tests" : isPractice ? "app.opentether.practice" : "app.opentether.tryout"
+        // In the test's own folder, because two test runs at the same time would find each other's cameras.
+        let name = isTest ? demo.appendingPathComponent("settings").path : isPractice ? "app.opentether.practice" : "app.opentether.tryout"
         guard isTryout || isTest, let own = UserDefaults(suiteName: name) else { return .standard }
         if isTest || isPractice { own.removePersistentDomain(forName: name) }
         // Practice is of no use with other keys and another layout than one's own.
