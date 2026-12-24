@@ -8,6 +8,7 @@ extension CanonProperty {
         case .aperture: return "Aperture"
         case .iso: return "ISO"
         case .whiteBalance: return "White balance"
+        case .exposureMode: return "Shooting mode"
         default: return "Compensation"
         }
     }
@@ -41,6 +42,28 @@ struct ExposureDial: View {
     private var index: Int? { model.value(of: property).flatMap { choices.firstIndex(of: $0) } }
 
     var body: some View {
+        // Five dials above each other in a small window need the tighter one.
+        ViewThatFits(in: .vertical) {
+            content(isTight: false)
+            content(isTight: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(isActive ? Theme.raised : Theme.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .simultaneousGesture(drag)
+        .onHover { if $0 { activate() } }
+        .opacity(choices.isEmpty ? 0.55 : 1)
+        .help(choices.isEmpty ? "The camera sets this itself in this shooting mode." : "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(property.title)
+        .accessibilityValue(text(model.value(of: property)))
+        .accessibilityAdjustableAction { direction in
+            model.step(property, by: direction == .increment ? 1 : -1)
+        }
+    }
+
+    private func content(isTight: Bool) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text(property.title).font(.system(size: 14)).foregroundStyle(Theme.soft)
@@ -59,25 +82,12 @@ struct ExposureDial: View {
                 }
                 .offset(x: shift)
             }
-            .frame(height: 52)
+            .frame(height: isTight ? 44 : 52)
             Spacer(minLength: 0)
-            Scale().frame(height: 16).padding(.horizontal, 12)
+            Scale().frame(height: isTight ? 10 : 16).padding(.horizontal, 12)
         }
-        .padding(.top, 14)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(isActive ? Theme.raised : Theme.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .contentShape(RoundedRectangle(cornerRadius: 18))
-        .simultaneousGesture(drag)
-        .onHover { if $0 { activate() } }
-        .opacity(choices.isEmpty ? 0.45 : 1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(property.title)
-        .accessibilityValue(text(model.value(of: property)))
-        .accessibilityAdjustableAction { direction in
-            model.step(property, by: direction == .increment ? 1 : -1)
-        }
+        .padding(.top, isTight ? 6 : 14)
+        .padding(.bottom, isTight ? 4 : 8)
     }
 
     private func value(at offset: Int) -> some View {
@@ -95,7 +105,7 @@ struct ExposureDial: View {
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, 3)
                 .foregroundStyle(offset == 0 ? Theme.ink : abs(offset) == 1 ? Theme.soft : Theme.faint)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -131,7 +141,7 @@ private struct Scale: View {
         Canvas { context, size in
             for tick in -5...5 where tick != 0 {
                 let x = size.width / 2 + CGFloat(tick) * size.width / 11
-                let top: CGFloat = tick % 2 == 0 ? 6 : 10
+                let top = size.height * (tick % 2 == 0 ? 0.375 : 0.625)
                 context.fill(Path(CGRect(x: x, y: top, width: 1.5, height: size.height - top)), with: .color(Theme.line))
             }
             context.fill(Path(CGRect(x: size.width / 2 - 1.5, y: 0, width: 3, height: size.height)), with: .color(Theme.ink))

@@ -24,6 +24,7 @@ Photos stay on the memory card and are copied to `~/Pictures/OpenTether/<date>/`
 |---|---|
 | Space | Take a photo |
 | S, A, I, C, W | Choose shutter speed, aperture, ISO, exposure compensation or white balance |
+| 1 to 8 | Choose the shooting mode, in the order shown |
 | Arrow keys | Change the chosen setting |
 | Z, G, F, E, H, M, P, O, V | Zoom, grid, false color, highlights, tones, mono, peaking, last photo, mirror |
 | T | Show all tools |

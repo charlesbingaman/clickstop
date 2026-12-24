@@ -46,6 +46,7 @@ struct ShootingView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            ModePicker(model: model)
             Spacer()
             if let link = model.link, !link.isFast {
                 Label("Slow cable: \(link.name)", systemImage: "cable.connector")
@@ -196,7 +197,9 @@ struct ShootingView: View {
             break
         }
         guard let key = event.charactersIgnoringModifiers?.uppercased() else { return false }
-        if let property = dials.first(where: { $0.key == key }) {
+        if let number = Int(key), model.shootingModes.indices.contains(number - 1) {
+            model.set(.exposureMode, to: model.shootingModes[number - 1])
+        } else if let property = dials.first(where: { $0.key == key }) {
             active = property
         } else if key == "T" {
             showsTools.toggle()
@@ -207,4 +210,40 @@ struct ShootingView: View {
         }
         return true
     }
+}
+
+/// The shooting modes the computer may choose. On a camera with a real mode dial
+/// the dial decides, so the mode is only shown.
+private struct ModePicker: View {
+    @ObservedObject var model: ShootingModel
+
+    var body: some View {
+        let modes = model.shootingModes
+        let current = model.value(of: .exposureMode)
+        if modes.isEmpty {
+            if let current {
+                Text("Mode \(label(current))").help("Turn the dial on the camera to change the shooting mode.")
+            }
+        } else {
+            HStack(spacing: 4) {
+                ForEach(Array(modes.enumerated()), id: \.element) { index, mode in
+                    Button { model.set(.exposureMode, to: mode) } label: {
+                        Text(label(mode))
+                            .font(.system(size: 15, weight: mode == current ? .semibold : .regular))
+                            .foregroundStyle(mode == current ? Theme.ink : Theme.soft)
+                            .frame(minWidth: 46, minHeight: 44)
+                            .background(mode == current ? Theme.key : .clear, in: RoundedRectangle(cornerRadius: 9))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Shooting mode \(label(mode)). Press \(index + 1).")
+                    .accessibilityAddTraits(mode == current ? .isSelected : [])
+                }
+            }
+            .padding(3)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    private func label(_ mode: UInt32) -> String { ExposureLabel.text(for: mode, of: .exposureMode) }
 }
