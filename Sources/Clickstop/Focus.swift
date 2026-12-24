@@ -283,7 +283,7 @@ struct FocusBar: View {
                 stepButton("Farther", "plus", 1)
             }
             if focus.canAim {
-                Button("Autofocus", systemImage: "viewfinder", action: focus.focusAgain).fixedSize().help("Focus where you last tapped, or in the middle")
+                Button("Autofocus", systemImage: ToolSymbol.autofocus, action: focus.focusAgain).fixedSize().help("Focus where you last tapped, or in the middle")
             }
             stackButton.fixedSize()
             Menu("More", systemImage: "ellipsis.circle") {
