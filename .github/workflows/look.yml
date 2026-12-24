@@ -17,7 +17,7 @@ jobs:
       - name: The app itself
         run: |
           mkdir shots
-          defaults write app.opentether.tryout wirelessCameras -data 
+          defaults write app.opentether.tryout wirelessCameras -data 5b7b226964223a22303132333435363738393031222c226e616d65223a2243616e6f6e20454f53205235222c22686f7374223a223132372e302e302e31227d5d
           open -n dist/Clickstop.app --args --demo --demo-wifi --demo-faults
           shot() { screencapture -x -t jpg "shots/app-$1.jpg"; }
           sleep 5; shot 1-asking
