@@ -18,6 +18,10 @@ public protocol PTPTransport: Sendable {
     func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply
 }
 
+public enum PTPOperation {
+    public static let getObjectInfo: UInt16 = 0x1008
+}
+
 public enum PTPResponse {
     public static let ok: UInt16 = 0x2001
     public static let deviceBusy: UInt16 = 0x2019
@@ -30,6 +34,8 @@ public enum CameraError: Error, Equatable, LocalizedError {
     case malformedReply
     case noReply
     case disconnected
+    /// The computer's camera support reported a fault, in its own words.
+    case linkFailed(String)
     /// The camera would not fire while it was asked to focus first.
     case notFocused
     case shortTransfer(expected: Int, received: Int)
@@ -43,10 +49,20 @@ public enum CameraError: Error, Equatable, LocalizedError {
         case .malformedReply: return "The camera sent a reply that could not be read."
         case .noReply: return "The camera stopped answering."
         case .disconnected: return "The camera is disconnected."
+        case .linkFailed(let reason): return reason
         case .notFocused:
             return "The camera would not fire. It probably could not focus, as in dim light or with the lens cap on."
         case .shortTransfer(let expected, let received):
             return "The photo is incomplete: \(received) of \(expected) bytes arrived."
+        }
+    }
+
+    /// Whether the link itself failed. After a refusal or an unreadable reply the camera still
+    /// answers, so the next command can work. After these faults, only a new connection helps.
+    public static func isLinkLost(_ error: any Error) -> Bool {
+        switch error as? CameraError {
+        case .noReply, .disconnected, .linkFailed: true
+        case .refused, .malformedReply, .notFocused, .shortTransfer, nil: false
         }
     }
 
