@@ -9,6 +9,7 @@ struct AppMenus: Commands {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     @ObservedObject private var shoots: ShootBook
+    @ObservedObject private var importer: ImportModel
 
     @Environment(\.openWindow) private var openWindow
 
@@ -16,6 +17,7 @@ struct AppMenus: Commands {
         self.model = model
         self.settings = settings
         shoots = model.shoots
+        importer = model.importer
     }
 
     var body: some Commands {
@@ -25,6 +27,11 @@ struct AppMenus: Commands {
             Button("New Set…", systemImage: "plus.rectangle.on.folder") { model.isChoosingSet = true }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(shoots.current == nil)
+            Divider()
+            Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(importer.isOpen || shoots.isChoosing)
+            Button("Stop Importing", action: importer.stop).disabled(importer.phase != .copying)
         }
         CommandGroup(after: .newItem) {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
@@ -167,6 +174,15 @@ struct ShortcutList: View {
                 row("Zoom in to check focus", "Z")
                 ForEach(settings.exposureTools + settings.framingTools) { row($0.name, $0.key) }
                 row("Your own lines", "L")
+            }
+            Section("Importing") {
+                row("Choose a shoot", "Up", "Down")
+                row("Select it for import", "Space")
+                row("Name it", "N")
+                row("Change the break between shoots", "Left", "Right")
+                row("Join or separate the day", "D")
+                row("Import", "Return")
+                row("Back to shooting", "Esc")
             }
         }
         .formStyle(.grouped)

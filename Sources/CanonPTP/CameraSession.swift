@@ -291,7 +291,7 @@ public actor CameraSession {
     // MARK: Transactions
 
     @discardableResult
-    private func run(_ operation: UInt16, _ parameters: [UInt32] = [], payload: Data? = nil,
+    func run(_ operation: UInt16, _ parameters: [UInt32] = [], payload: Data? = nil,
                      busyRetries: Int = 0) async throws -> PTPReply {
         var retries = busyRetries
         while true {

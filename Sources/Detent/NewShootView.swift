@@ -44,6 +44,7 @@ struct NewShootView: View {
 
     private var form: some View {
         Form {
+            ImportRow(importer: model.importer) { shoots.isChoosing = false }
             Section {
                 TextField("Shoot name", text: $draft.name, prompt: Text("Untitled shoot")).focused($isNaming)
                 TextField("First set", text: $draft.set, prompt: Text("Optional: a look, a product, a scene"))

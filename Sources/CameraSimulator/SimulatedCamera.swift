@@ -34,11 +34,40 @@ public actor SimulatedCamera: PTPTransport {
     private var shots: UInt32 = 0
 
     private let offersShutterCount: Bool
+    private var card: [StoredFile] = []
 
     public init(photo: Data, frame: Data, offersShutterCount: Bool = true) {
         self.offersShutterCount = offersShutterCount
         self.photo = photo
         self.frame = frame
+    }
+
+    /// A file on the simulated memory card.
+    public struct StoredFile: Sendable {
+        let name: String
+        /// The camera's clock, as if it were GMT.
+        let taken: Date
+        let data: Data
+        let thumbnail: Data
+
+        public init(name: String, taken: Date, data: Data, thumbnail: Data = Data()) {
+            (self.name, self.taken, self.data, self.thumbnail) = (name, taken, data, thumbnail)
+        }
+
+        var format: UInt16 {
+            switch (name as NSString).pathExtension {
+            case "JPG": return 0x3801
+            case "CR3": return 0xB108
+            default: return 0xB982
+            }
+        }
+    }
+
+    public func insertCard(_ files: [StoredFile]) { card = files }
+
+    /// Takes a photo with the camera's own button while the cable is out.
+    public func shootUnplugged(name: String, taken: Date) {
+        card.append(StoredFile(name: name, taken: taken, data: photo))
     }
 
     public func setFrame(_ frame: Data) { self.frame = frame }
@@ -99,18 +128,26 @@ public actor SimulatedCamera: PTPTransport {
             data.append(le: UInt32(1))
             data.append(frame)
             return PTPReply(code: PTPResponse.ok, data: data)
+        case CardOperation.getStorageIDs:
+            // The second slot is empty.
+            return PTPReply(code: PTPResponse.ok, data: list([0x0001_0001, 0x0002_0000]))
+        case CardOperation.getFolder:
+            return PTPReply(code: PTPResponse.ok, data: folder(parameters[1]))
+        case CardOperation.getObjectHandles:
+            return PTPReply(code: PTPResponse.ok, data: list([Self.dcim, Self.photoFolder] + card.indices.map(Self.handle)))
+        case CardOperation.getObjectInfo:
+            // A photo from this session is known by the name in its event.
+            let shot = names[parameters[0]].map { StoredFile(name: $0, taken: .now, data: photo) }
+            guard let info = shot.map({ describe($0) }) ?? info(of: parameters[0]) else { return PTPReply(code: 0x2009) }
+            return PTPReply(code: PTPResponse.ok, data: info)
+        case CardOperation.getThumb:
+            guard let file = stored(parameters[0]) else { return PTPReply(code: 0x2009) }
+            return PTPReply(code: PTPResponse.ok, data: file.thumbnail)
         case CanonOperation.getPartialObject:
+            let photo = stored(parameters[0])?.data ?? photo
             let start = min(Int(parameters[1]), photo.count)
             let end = min(start + Int(parameters[2]), photo.count)
             return PTPReply(code: PTPResponse.ok, data: photo.subdata(in: start..<end))
-        case PTPOperation.getObjectInfo:
-            guard let name = names[parameters[0]] else { return PTPReply(code: 0x2009) }
-            var data = Data(count: 8)
-            data.append(le: UInt32(photo.count))
-            data.append(Data(count: 40))
-            data.append(UInt8(name.utf16.count + 1))
-            for unit in Array(name.utf16) + [0] { data.append(le: unit) }
-            return PTPReply(code: PTPResponse.ok, data: data)
         case CanonOperation.transferComplete:
             guard held.remove(parameters[0]) != nil else { return PTPReply(code: 0x2009) }
         default:
@@ -118,6 +155,77 @@ public actor SimulatedCamera: PTPTransport {
         }
         return PTPReply(code: PTPResponse.ok)
     }
+
+    // MARK: The memory card
+
+    private static let dcim: UInt32 = 0x8000_0000
+    private static let photoFolder: UInt32 = 0x8010_0000
+    /// Canon's folder listing counts time in another zone than the camera shows.
+    private static let listingShift: TimeInterval = -3600
+
+    private static func handle(_ index: Int) -> UInt32 { 0x8010_0001 + UInt32(index) }
+
+    private func stored(_ handle: UInt32) -> StoredFile? {
+        guard handle > Self.photoFolder, handle < 0x9000_0000 else { return nil }
+        let index = Int(handle - Self.photoFolder) - 1
+        return card.indices.contains(index) ? card[index] : nil
+    }
+
+    private func list(_ words: [UInt32]) -> Data {
+        var data = Data()
+        for word in [UInt32(words.count)] + words { data.append(le: word) }
+        return data
+    }
+
+    private func folder(_ handle: UInt32) -> Data {
+        var entries: [(UInt32, UInt16, Int, String, Date)] = []
+        switch handle {
+        case .max: entries = [(Self.dcim, 0x3001, 0, "DCIM", .init(timeIntervalSince1970: 0)),
+                              (0x8800_0000, 0x3001, 0, "MISC", .init(timeIntervalSince1970: 0))]
+        case Self.dcim: entries = [(Self.photoFolder, 0x3001, 0, "100EOSR5", .init(timeIntervalSince1970: 0))]
+        case Self.photoFolder:
+            entries = card.enumerated().map { (Self.handle($0), $1.format, $1.data.count, $1.name, $1.taken + Self.listingShift) }
+        default: break
+        }
+        var data = Data()
+        data.append(le: UInt32(entries.count))
+        for (handle, format, size, name, time) in entries {
+            for word in [56, handle, 0x0001_0001, UInt32(format), 0, 0, UInt32(size), 0, 0] { data.append(le: UInt32(word)) }
+            data.append(Data(name.utf8.prefix(15)))
+            data.append(Data(count: 16 - min(name.utf8.count, 15)))
+            data.append(le: UInt32(max(0, time.timeIntervalSince1970)))
+        }
+        return data
+    }
+
+    private func info(of handle: UInt32) -> Data? {
+        let file = stored(handle)
+        guard file != nil || handle == Self.dcim || handle == Self.photoFolder else { return nil }
+        return describe(file)
+    }
+
+    private func describe(_ file: StoredFile?) -> Data {
+        var data = Data()
+        data.append(le: UInt32(0x0001_0001))
+        data.append(le: file?.format ?? 0x3001)
+        data.append(le: UInt16(0))
+        data.append(le: UInt32(file?.data.count ?? 0))
+        data.append(Data(count: 52 - data.count))
+        for text in [file?.name ?? "DCIM", file.map { Self.clock.string(from: $0.taken) } ?? "", ""] {
+            let units = text.isEmpty ? [] : Array(text.utf16) + [0]
+            data.append(UInt8(units.count))
+            units.forEach { data.append(le: $0) }
+        }
+        return data
+    }
+
+    private static let clock: DateFormatter = {
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.timeZone = TimeZone(secondsFromGMT: 0)
+        clock.dateFormat = "yyyyMMdd'T'HHmmss"
+        return clock
+    }()
 
     private func record(_ code: UInt32, _ body: Data) {
         queue.append(le: UInt32(body.count + 8))

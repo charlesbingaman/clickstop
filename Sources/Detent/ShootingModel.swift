@@ -2,6 +2,7 @@ import AppKit
 import CameraSimulator
 import CanonPTP
 import ImageIO
+import Ingest
 import LiveTools
 import Shoots
 import SwiftUI
@@ -65,6 +66,8 @@ final class ShootingModel: ObservableObject {
     let shoots = ShootBook()
     let lightroom = LightroomLink()
     let marks = MarkBook()
+    /// Copies photos that are already on the card.
+    private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
     /// Which of the two sets of marking buttons is over the photo.
     @Published private(set) var markSet: Int?
     /// The photo being looked at and its neighbors, ready to show.
@@ -84,6 +87,12 @@ final class ShootingModel: ObservableObject {
     /// How often the connection was started again since it last worked for a while.
     private var reconnects = 0
     private var lost: (camera: String, originals: CameraSession.Originals)?
+    /// Set until the photos that were taken without the cable are found.
+    private var lostAt: Date?
+    private var isLiveViewResting = false
+    private var liveViewSwitch: Task<Void, Never>?
+    /// The photos that were copied while shooting, by the camera's own names.
+    private var shotNames: Set<String> = []
     private var openSteps = ""
     private var lastShot = ""
     private var sending: Set<CanonProperty> = []
@@ -98,6 +107,11 @@ final class ShootingModel: ObservableObject {
         hasStarted = true
         lightroom.start()
         if let shoot = shoots.current { loadPhotos(of: shoot) }
+        importer.onOpen = { [weak self] isOpen in self?.restLiveView(isOpen) }
+        importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
+        importer.onCopied = { [weak self] shoot in
+            if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
+        }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, transport in
             MainActor.assumeIsolated { self?.connect(name, transport) }
@@ -115,6 +129,7 @@ final class ShootingModel: ObservableObject {
         demo = camera
         connect("Demo camera", camera)
         Task.detached {
+            await camera.insertCard(DemoPicture.card())
             var phase = 0.0
             while true {
                 phase += 0.02
@@ -125,10 +140,14 @@ final class ShootingModel: ObservableObject {
         // To check by eye that the app comes back from a loose cable.
         guard ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
         Task.detached {
+            var round = 0
             while true {
                 try? await Task.sleep(for: .seconds(12))
                 await camera.setUnplugged(true)
-                try? await Task.sleep(for: .seconds(4))
+                try? await Task.sleep(for: .seconds(2))
+                round += 1
+                await camera.shootUnplugged(name: String(format: "ALONE%03d.JPG", round), taken: CameraClock.now)
+                try? await Task.sleep(for: .seconds(2))
                 await camera.setUnplugged(false)
             }
         }
@@ -154,13 +173,14 @@ final class ShootingModel: ObservableObject {
                 link = transport is USBTransport ? USBLink.canonCamera() : nil
                 status = "Connected"
                 do {
-                    try await session.startLiveView()
+                    if !isLiveViewResting { try await session.startLiveView() }
                 } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
                     problem = "Live view did not start. \(error.localizedDescription)"
                 }
                 work.append(Task { await self.watchLiveView(session, since: began) })
                 work.append(Task { await self.watchEvents(session) })
                 copyWaiting(from: session)
+                importer.connect(session, camera: name, isDemo: !(transport is USBTransport))
             } catch {
                 await recover(session, from: error)
             }
@@ -174,6 +194,11 @@ final class ShootingModel: ObservableObject {
         var faults = 0
         while !Task.isCancelled {
             do {
+                if isLiveViewResting {
+                    previous = nil
+                    try await Task.sleep(for: .milliseconds(100))
+                    continue
+                }
                 guard let jpeg = try await session.liveViewFrame() else {
                     try await Task.sleep(for: .milliseconds(5))
                     continue
@@ -198,6 +223,22 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// The cable carries either live view or photos, so importing goes faster without it.
+    private func restLiveView(_ rests: Bool) {
+        isLiveViewResting = rests
+        guard let session, isConnected else { return }
+        if rests { isZoomed = false }
+        let previous = liveViewSwitch
+        liveViewSwitch = Task {
+            await previous?.value
+            do {
+                if rests { await session.stopLiveView() } else { try await session.startLiveView() }
+            } catch {
+                problem = "Live view did not start again. \(error.localizedDescription)"
+            }
+        }
+    }
+
     private func watchEvents(_ session: CameraSession) async {
         var lastKeepAwake = ContinuousClock.now
         var faults = 0
@@ -207,7 +248,7 @@ final class ShootingModel: ObservableObject {
                 let latest = await session.state
                 if latest != state { state = latest }
                 enqueue(await session.takePendingObjects(), from: session)
-                if await session.isShuttingDown { return reset("The camera turned itself off.") }
+                if await session.isShuttingDown { return await forget(session, "The camera turned itself off.") }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
                     try await session.keepAwake()
@@ -230,6 +271,24 @@ final class ShootingModel: ObservableObject {
         let places = objects.map { ($0, shoots.place(for: $0.fileName, camera: cameraName)) }
         for (object, place) in places.sorted(by: { $0.0.size < $1.0.size }) {
             toCopy.append(WaitingPhoto(object: object, place: place, camera: cameraName))
+        }
+        copyWaiting(from: session)
+    }
+
+    /// Photos taken with the camera's own button while the cable was out follow in the order they were taken.
+    private func collectMissed(from card: [CardFile]) {
+        guard let since = lostAt, let session, lost?.camera == cameraName else { return }
+        lostAt = nil
+        let waiting = Set(toCopy.map(\.object.fileName))
+        let missed = MissedPhotos.find(on: card, shot: shotNames, lostAt: since) { waiting.contains($0.name) || importer.isKnown($0) }
+        guard !missed.isEmpty else { return }
+        // After a long break they may belong to another shoot, and that is for the photographer to say.
+        guard CameraClock.now.timeIntervalSince(since) < 1800, missed.count <= 200 else {
+            problem = "\(missed.count) photos were taken without the cable. Choose Import from Camera to sort them."
+            return
+        }
+        for file in missed {
+            toCopy.append(WaitingPhoto(object: file.object, place: shoots.place(for: file.name, camera: cameraName), camera: cameraName))
         }
         copyWaiting(from: session)
     }
@@ -267,6 +326,8 @@ final class ShootingModel: ObservableObject {
                 timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
                 // The photo is safe by now, whatever the camera answers.
                 try? await session.confirmStored(object)
+                shotNames.insert(object.fileName)
+                importer.remember(object, copy: url)
                 send(url, to: place.shoot)
                 await show(url, in: place)
                 return true
@@ -578,6 +639,7 @@ final class ShootingModel: ObservableObject {
     /// Returns the camera to normal before the app quits.
     func shutDown() async {
         let session = self.session
+        await importer.finish()
         cancelWork()
         await session?.close()
         finder.closeCamera()
@@ -630,7 +692,9 @@ final class ShootingModel: ObservableObject {
         let camera = cameraName
         for index in toCopy.indices { toCopy[index].isFromLostConnection = true }
         reset(message + waitingNote)
-        if let camera { lost = (camera, await session.originals) }
+        guard let camera else { return }
+        lostAt = lostAt ?? CameraClock.now
+        lost = (camera, await session.originals)
     }
 
     private var waitingNote: String {
@@ -643,6 +707,7 @@ final class ShootingModel: ObservableObject {
 
     private func reset(_ message: String) {
         cancelWork()
+        importer.disconnect()
         cameraName = nil
         link = nil
         frame = nil
@@ -715,6 +780,27 @@ final class ShootingModel: ObservableObject {
 
 /// A moving test picture for running without a camera.
 enum DemoPicture {
+    /// Two days of photos: an evening, then a morning and an afternoon with a long break between them.
+    static func card() -> [SimulatedCamera.StoredFile] {
+        let day = 86_400.0, today = (CameraClock.now.timeIntervalSince1970 / day).rounded(.down) * day - day
+        let flurries: [(start: Double, minutes: Double, count: Int)] = [(-6 * 3600, 70, 14), (8 * 3600, 120, 32), (14.5 * 3600, 120, 26)]
+        var number = 0
+        var files: [SimulatedCamera.StoredFile] = []
+        for flurry in flurries {
+            for index in 0..<flurry.count {
+                number += 1
+                // Uneven steps, as in real life.
+                let part = (Double(index) + 0.4 * sin(Double(index) * 2.4)) / Double(flurry.count - 1)
+                let picture = jpeg(width: 900, phase: Double(number) * 0.35)
+                files.append(.init(name: String(format: "IMG_%04d.JPG", number),
+                                   taken: Date(timeIntervalSince1970: (today + flurry.start + max(0, part) * flurry.minutes * 60).rounded()),
+                                   data: picture, thumbnail: jpeg(width: 240, phase: Double(number) * 0.35)))
+            }
+        }
+        files.append(.init(name: "MVI_0099.MP4", taken: Date(timeIntervalSince1970: today + 9 * 3600), data: Data(count: 1000)))
+        return files
+    }
+
     static func jpeg(width: Int, phase: Double) -> Data {
         let height = width * 2 / 3
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
