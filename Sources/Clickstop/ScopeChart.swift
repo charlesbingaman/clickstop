@@ -205,21 +205,28 @@ struct ScopeDrawing {
         return Array(zip(scopes.points, reading.patches)).map { ($0.0, $0.1) }
     }
 
-    /// Rings close to each other have their letters on different sides.
-    private func mark(_ spots: [(point: MeterPoint, place: CGPoint)], _ context: GraphicsContext) {
-        for (index, spot) in spots.enumerated() {
-            let near = spots[..<index].filter { hypot($0.place.x - spot.place.x, $0.place.y - spot.place.y) < 16 }
-            mark(spot.point, at: spot.place, side: near.count, context)
+    /// The rings of the points, and their letters where each can be read. The letters keep off what else is written there.
+    private func mark(_ spots: [(point: MeterPoint, place: CGPoint)], in room: CGRect, avoiding others: [CGRect] = [], _ context: GraphicsContext) {
+        let letters = PointLetters.places(of: spots.map(\.place), in: room, avoiding: others)
+        for (spot, letter) in zip(spots, letters) where PointLetters.isFar(letter, from: spot.place) {
+            var line = Path()
+            line.move(to: spot.place)
+            line.addLine(to: letter)
+            context.stroke(line, with: .color(.white.opacity(0.7)), lineWidth: 1)
         }
-    }
-
-    private func mark(_ point: MeterPoint, at place: CGPoint, side: Int = 0, _ context: GraphicsContext) {
-        let isLeft = side == 1 || side == 3, isLow = side == 1 || side == 2
-        let ring = Path(ellipseIn: CGRect(x: place.x - 4, y: place.y - 4, width: 8, height: 8))
-        context.stroke(ring, with: .color(.black.opacity(0.7)), lineWidth: 3.5)
-        context.stroke(ring, with: .color(.white), lineWidth: 1.5)
-        for (shift, color) in [(CGFloat(0.8), Color.black.opacity(0.8)), (0, .white)] {
-            write(point.letter, color, 10, .bold, at: CGPoint(x: place.x + (isLeft ? -7 : 7) + shift, y: place.y + (isLow ? 6 : -6) + shift), isLeft ? .trailing : .leading, context)
+        for spot in spots {
+            let ring = Path(ellipseIn: CGRect(x: spot.place.x - 4, y: spot.place.y - 4, width: 8, height: 8))
+            context.stroke(ring, with: .color(.black.opacity(0.7)), lineWidth: 3.5)
+            context.stroke(ring, with: .color(.white), lineWidth: 1.5)
+        }
+        // With a dark edge all round, because in the histogram of a bright picture they stand on a light gray.
+        for (spot, letter) in zip(spots, letters) {
+            let text = Text(spot.point.letter).font(.system(size: 10, weight: .bold))
+            let edge = context.resolve(text.foregroundStyle(.black.opacity(0.6))), face = context.resolve(text.foregroundStyle(.white))
+            for (x, y) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)] {
+                context.draw(edge, at: CGPoint(x: letter.x + x, y: letter.y + y))
+            }
+            context.draw(face, at: letter)
         }
     }
 
@@ -274,13 +281,13 @@ struct ScopeDrawing {
             }
         }
         // Points of about the same brightness stand above each other.
-        var taken: [CGPoint] = []
+        var spots: [(point: MeterPoint, place: CGPoint)] = []
         for (point, patch) in points {
             var place = CGPoint(x: min(max(plot.minX + plot.width * patch.level / 255, 6), plot.maxX - 18), y: plot.maxY - 6)
-            while taken.contains(where: { abs($0.x - place.x) < 20 && abs($0.y - place.y) < 14 }) { place.y -= 15 }
-            taken.append(place)
-            mark(point, at: place, context)
+            while spots.contains(where: { abs($0.place.x - place.x) < 20 && abs($0.place.y - place.y) < 14 }) { place.y -= 15 }
+            spots.append((point, place))
         }
+        mark(spots, in: plot, context)
     }
 
     // MARK: Waveform and parade
@@ -327,7 +334,7 @@ struct ScopeDrawing {
             mark(inside.map { point, patch in
                 let across = (point.x - area.minX) / area.width, level = isParade ? [patch.red, patch.green, patch.blue][index] : patch.level
                 return (point, CGPoint(x: part.minX + part.width * (isMirrored ? 1 - across : across), y: height(level)))
-            }, context)
+            }, in: part, avoiding: isParade ? [CGRect(x: part.minX + 2, y: plot.minY + 1, width: 9, height: 12)] : [], context)
         }
     }
 
@@ -358,6 +365,7 @@ struct ScopeDrawing {
             line.addLine(to: edge(VectorMarks.skinAngle))
             context.stroke(line, with: .color(Self.skin), lineWidth: 1)
         }
+        var names: [CGRect] = []
         for target in VectorMarks.targets(zoom: scopes.zoom) {
             let color = Color(.sRGB, red: 0.35 + 0.65 * target.color.red, green: 0.35 + 0.65 * target.color.green, blue: 0.35 + 0.65 * target.color.blue)
             let far = hypot(target.place.x, target.place.y), direction = atan2(target.place.y, target.place.x) * 180 / .pi
@@ -365,12 +373,14 @@ struct ScopeDrawing {
                 let spot = place(target.place)
                 context.stroke(Path(CGRect(x: spot.x - 4, y: spot.y - 4, width: 8, height: 8)), with: .color(color), lineWidth: 1)
             }
-            write(target.name, color, 10, .bold, at: edge(direction, 1 - 9 / Double(max(radius, 10))), .center, context)
+            let name = edge(direction, 1 - 9 / Double(max(radius, 10)))
+            write(target.name, color, 10, .bold, at: name, .center, context)
+            names.append(CGRect(x: name.x - 5, y: name.y - 6, width: 10, height: 12))
         }
         mark(points.map { point, patch in
             let spot = VectorMarks.place(patch, zoom: scopes.zoom), far = max(hypot(spot.x, spot.y), 1)
             return (point, place(CGPoint(x: spot.x / far, y: spot.y / far)))
-        }, context)
+        }, in: plot, avoiding: names, context)
     }
 
     // MARK: Zones
