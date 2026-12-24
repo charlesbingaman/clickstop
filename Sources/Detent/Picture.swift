@@ -107,7 +107,7 @@ extension PhotoDecoder {
         guard let photo = PhotoFile(file), photo.isUnderstood, let part = photo.picture(filling: isPreview ? 1000 : .max),
               let data = PhotoFile.data(of: part, in: file) else { return picture(of: file, maxPixels: isPreview ? 1620 : nil).flatMap(Picture.init) }
         // Without a small picture inside, a JPEG is shrunk while it is opened, which takes less memory.
-        if isPreview, part.longSide > 3000 { return picture(of: file, maxPixels: 1620).flatMap(Picture.init) }
+        if isPreview, (part.longSide ?? 0) > 3000 { return picture(of: file, maxPixels: 1620).flatMap(Picture.init) }
         if let picture = JPEGHardware.shared.open(data, colors: colors(of: data, photo, file))?.turned(photo.facts.orientation) { return picture }
         return picture(of: file, maxPixels: isPreview ? 1620 : nil).flatMap(Picture.init)
     }

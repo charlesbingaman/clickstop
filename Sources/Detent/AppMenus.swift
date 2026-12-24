@@ -13,6 +13,10 @@ struct AppMenus: Commands {
     @ObservedObject private var marks: MarkBook
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
+    @ObservedObject private var desk: PhotoDesk
+    @ObservedObject private var library: LibraryModel
+    @ObservedObject private var culled: PhotoDesk
+    @ObservedObject private var choice: LibraryChoice
 
     @Environment(\.openWindow) private var openWindow
 
@@ -24,6 +28,10 @@ struct AppMenus: Commands {
         marks = model.marks
         series = model.series
         focus = model.focus
+        desk = model.desk
+        library = model.library
+        culled = model.library.desk
+        choice = model.library.choice
     }
 
     var body: some Commands {
@@ -60,6 +68,9 @@ struct AppMenus: Commands {
     // MARK: View
 
     @ViewBuilder private var view: some View {
+        Button("Shoot", systemImage: "camera") { library.isOpen = false }.keyboardShortcut("1").disabled(importer.isOpen)
+        Button("Library", systemImage: "photo.on.rectangle.angled") { library.isOpen = true }.keyboardShortcut("2").disabled(importer.isOpen)
+        Divider()
         Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
         }
@@ -113,36 +124,51 @@ struct AppMenus: Commands {
 
     // MARK: Photo
 
+    /// The photos on screen, in the library or beside the live view.
+    private var shown: PhotoDesk { library.isOpen ? library.desk : desk }
+
     @ViewBuilder private var photo: some View {
-        let marks = model.reviewed.map { self.marks[$0] } ?? PhotoMarks()
-        Button("Open Newest Photo", systemImage: "photo") { model.photos.first.map(model.review) }.disabled(model.photos.isEmpty)
-        Button("Next Photo", systemImage: "arrow.right") { model.reviewNext(1) }.disabled(model.reviewed == nil)
-        Button("Previous Photo", systemImage: "arrow.left") { model.reviewNext(-1) }.disabled(model.reviewed == nil)
-        Button("Back to Live View", systemImage: "camera.viewfinder", action: model.closeReview).disabled(model.reviewed == nil)
+        let isLarge = shown.current != nil, isGrid = library.isOpen && !library.isCulling
+        let marks = (shown.current?.id ?? (isGrid ? library.activeItem?.id : nil)).map { self.marks[$0] } ?? PhotoMarks()
+        if library.isOpen {
+            Button("Cull", systemImage: "rectangle.inset.filled") { library.cull() }.disabled(!isGrid || library.count == 0)
+        } else {
+            Button("Open Newest Photo", systemImage: "photo") { desk.show(at: 0) }.disabled(desk.items.isEmpty)
+        }
+        Button("Next Photo", systemImage: "arrow.right") { shown.next(1) }.disabled(!isLarge)
+        Button("Previous Photo", systemImage: "arrow.left") { shown.next(-1) }.disabled(!isLarge)
+        Button("Next Group") { shown.nextGroup(1) }.disabled(!isLarge)
+        Button("Previous Group") { shown.nextGroup(-1) }.disabled(!isLarge)
+        Button("Next Unrated Photo") { shown.nextUnrated() }.disabled(!isLarge)
+        if library.isOpen {
+            Button("Back to Library", systemImage: "square.grid.2x2", action: library.stopCulling).disabled(isGrid)
+        } else {
+            Button("Back to Live View", systemImage: "camera.viewfinder", action: desk.close).disabled(!isLarge)
+        }
         Divider()
-        ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
-            Toggle(isOn: Binding(get: { model.markSet == index }, set: { _ in model.toggleMarking(index) })) {
+        Button("Zoom", systemImage: "plus.magnifyingglass") { shown.toggleZoom() }.disabled(!isLarge)
+        Button(shown.isComparing ? "Stop Comparing" : "Compare", systemImage: "rectangle.split.2x1") { shown.toggleCompare() }.disabled(!isLarge)
+        Button("Keep This, Reject Others", systemImage: "checkmark.rectangle.stack") { shown.keepOnly() }.disabled(!isLarge)
+        Divider()
+        ForEach(settings.choices.markSets(in: library.isOpen ? .culling : .shooting), id: \.index) { index, set in
+            Toggle(isOn: Binding(get: { shown.markSet == index }, set: { _ in shown.toggleMarking(index) })) {
                 Label("Mark with \(set.name)", systemImage: set.symbol)
             }
-            .disabled(model.photos.isEmpty)
+            .disabled(shown.items.isEmpty)
         }
+        Button("Edit Marking Buttons…", systemImage: "slider.horizontal.below.rectangle") { settings.editedMarkSet = shown.markSet ?? 0 }
+            .disabled(settings.editedMarkSet != nil || importer.isOpen)
         Divider()
-        Group {
-            Picker("Flag", selection: Binding(get: { marks.flag }, set: { flag in model.mark { $0.flag = flag } })) {
-                Text("Pick").tag(PhotoMarks.Flag?.some(.pick))
-                Text("Reject").tag(PhotoMarks.Flag?.some(.reject))
-                Text("None").tag(PhotoMarks.Flag?.none)
-            }
-            Picker("Rating", selection: Binding(get: { marks.stars }, set: { stars in model.mark { $0.stars = stars } })) {
-                Text("None").tag(0)
-                ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0)).tag($0) }
-            }
-            Picker("Color Label", selection: Binding(get: { marks.color }, set: { color in model.mark { $0.color = color } })) {
-                ForEach(PhotoMarks.Color.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(PhotoMarks.Color?.some($0)) }
-                Text("None").tag(PhotoMarks.Color?.none)
-            }
+        MarkPickers(marks: marks) { name, change in
+            if isGrid { library.mark(name, change) } else { shown.mark(name, change) }
         }
-        .disabled(model.reviewed == nil)
+        .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
+        Divider()
+        Button("Send to Lightroom Classic", systemImage: "photo.stack") {
+            if isGrid { library.run(.lightroom) } else { shown.run(.lightroom) }
+        }
+        .disabled(!isLarge && (!isGrid || library.selection.isEmpty))
+        Menu("Culling Options") { CullOptions(settings: settings) }
     }
 }
 
@@ -186,11 +212,29 @@ struct ShortcutList: View {
             }
             Section("Looking at Photos") {
                 row("Next or previous photo", "Arrow keys")
+                row("Zoom in, and back", "Z")
                 ForEach(settings.choices.markSets, id: \.key) { set in
                     row("Mark with \(set.name)", set.key)
-                    row("Its four buttons", set.buttons.map(\.key))
+                    row("Its zones", set.buttons.map(\.key))
                 }
                 row("Back to live view", "Esc")
+            }
+            Section("Library and Culling") {
+                row("Shooting, or the library", "⌘1", "⌘2")
+                row("Open the photo large", "Return")
+                row("Next or previous photo", "Left", "Right")
+                row("Next or previous group", "Up", "Down")
+                row("Next unrated photo", "N")
+                row("Pick, reject, or clear all marks", "P", "X", "U")
+                row("Stars, or none", "1", "to", "5", "0")
+                row("Color label", "6", "to", "9")
+                row("Keep this one, reject the rest of its group", "K")
+                row("Zoom in, and back", "Space")
+                row("Compare side by side", "C")
+                row("Next photo of those side by side", "Tab")
+                row("Close-ups of faces", "F")
+                row("Undo", "⌘Z")
+                row("Back to all photos", "Esc")
             }
             Section("Live View") {
                 row("All assistants", "T")

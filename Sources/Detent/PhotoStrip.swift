@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Library
 import SwiftUI
 
@@ -8,6 +9,7 @@ struct PhotoStrip: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
     @ObservedObject var marks: MarkBook
+    @ObservedObject var shoots: ShootBook
     let isVertical: Bool
     let size: CGFloat
 
@@ -18,18 +20,25 @@ struct PhotoStrip: View {
                 MarkSwitches(desk: desk, settings: settings, place: .shooting, isRow: isVertical).frame(width: isVertical ? nil : 104)
             }
             Group {
-                if isVertical { column } else { Filmstrip(desk: desk, marks: marks, settings: settings, place: .shooting, height: size) }
+                if isVertical { column } else { Filmstrip(desk: desk, marks: marks, settings: settings, place: .shooting, height: size).equatable() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay {
                 if desk.items.isEmpty {
-                    Text("Your photos appear here")
-                        .font(Theme.text(13))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    VStack(spacing: 4) {
+                        Text(emptyTitle).font(.headline)
+                        Text("Press the shutter, or Space.").foregroundStyle(.secondary)
+                    }
+                    .font(Theme.text(13))
+                    .multilineTextAlignment(.center)
                 }
             }
         }
+    }
+
+    private var emptyTitle: String {
+        guard let shoot = shoots.current else { return "No Photos Today" }
+        return "No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)"
     }
 
     private var column: some View {
@@ -45,20 +54,27 @@ struct PhotoStrip: View {
                     }
                 }
             }
-            .onChange(of: desk.current?.id) { _, id in
-                if let id { withAnimation(.easeOut(duration: 0.15)) { scroller.scrollTo(id) } }
-            }
+            .onChange(of: desk.current?.id) { _, id in if let id { scroller.scrollTo(id) } }
         }
     }
 }
 
 /// Photos in a row, with those of one moment on a common ground.
-struct Filmstrip: View {
-    @ObservedObject var desk: PhotoDesk
-    @ObservedObject var marks: MarkBook
-    @ObservedObject var settings: ScreenSettings
+struct Filmstrip: View, Equatable {
+    /// Not watched as a whole: going to the next photo must not lay out the row again. The photos in view watch it themselves.
+    let desk: PhotoDesk
+    let marks: MarkBook
+    let settings: ScreenSettings
     let place: MarkLook.Place
     let height: CGFloat
+    private let version: Int
+
+    init(desk: PhotoDesk, marks: MarkBook, settings: ScreenSettings, place: MarkLook.Place, height: CGFloat) {
+        (self.desk, self.marks, self.settings, self.place, self.height) = (desk, marks, settings, place, height)
+        version = desk.version
+    }
+
+    nonisolated static func == (a: Filmstrip, b: Filmstrip) -> Bool { a.desk === b.desk && a.version == b.version && a.height == b.height }
 
     private static let label: CGFloat = 18
 
@@ -73,12 +89,8 @@ struct Filmstrip: View {
                     }
                 }
             }
-            .onChange(of: desk.current?.id) { old, id in
-                guard let id else { return }
-                // A key that is held down must not wait for an animation.
-                let isNear = old.flatMap(desk.place(of:)).flatMap { from in desk.currentPlace.map { abs($0 - from) < 12 } } ?? false
-                if isNear { withAnimation(.easeOut(duration: 0.12)) { scroller.scrollTo(id, anchor: .center) } } else { scroller.scrollTo(id, anchor: .center) }
-            }
+            // Without an animation, which a key that is held down would have to wait for.
+            .onReceive(desk.$current.map(\.?.id).removeDuplicates()) { id in if let id { scroller.scrollTo(id, anchor: .center) } }
             .onAppear { if let id = desk.current?.id { scroller.scrollTo(id, anchor: .center) } }
         }
     }
@@ -146,7 +158,7 @@ struct StripThumb: View {
     }
 }
 
-/// Clicks and the menu of a photo in a strip.
+/// Clicks, dragging and the menu of a photo in a strip.
 private struct StripTouch: ViewModifier {
     let desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
@@ -155,24 +167,24 @@ private struct StripTouch: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if NSEvent.modifierFlags.contains(.command) { desk.toggleCompared(item.id) } else { desk.show(item.id) }
+            .overlay {
+                PhotoHandle(files: { item.record.files }, picture: { desk.loader.thumbnail(item.id) }) { keys, _ in
+                    if keys.contains(.command) { desk.toggleCompared(item.id) } else { desk.show(item.id) }
+                } menu: {
+                    Button("Open", systemImage: "photo") { desk.show(item.id) }
+                    Button("Compare", systemImage: "rectangle.split.2x1") { desk.toggleCompared(item.id) }
+                    Divider()
+                    ForEach(settings.choices.markSets(in: place), id: \.index) { index, set in
+                        Button("Mark with \(set.name)", systemImage: set.symbol) {
+                            desk.show(item.id)
+                            if desk.markSet != index { desk.toggleMarking(index) }
+                        }
+                    }
+                    Divider()
+                    Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting(item.record.files) }
+                }
             }
             .accessibilityAction { desk.show(item.id) }
-            .contextMenu {
-                Button("Open", systemImage: "photo") { desk.show(item.id) }
-                Button("Compare", systemImage: "rectangle.split.2x1") { desk.toggleCompared(item.id) }
-                Divider()
-                ForEach(settings.choices.markSets(in: place), id: \.index) { index, set in
-                    Button("Mark with \(set.name)", systemImage: set.symbol) {
-                        desk.show(item.id)
-                        if desk.markSet != index { desk.toggleMarking(index) }
-                    }
-                }
-                Divider()
-                Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting(item.record.files) }
-            }
     }
 }
 
@@ -185,7 +197,7 @@ struct PhotoThumb: View {
 
     var body: some View {
         ZStack {
-            if let picture = picture ?? loader.ready(item.id, .thumbnail) {
+            if let picture = picture ?? loader.thumbnail(item.id) {
                 Image(decorative: picture, scale: 1).resizable().scaledToFit()
             } else {
                 Color.clear
@@ -193,12 +205,12 @@ struct PhotoThumb: View {
         }
         .task(id: item.record.size) {
             guard picture == nil else { return }
-            if loader.ready(item.id, .thumbnail) == nil {
+            if loader.thumbnail(item.id) == nil {
                 // Photos that only fly past while scrolling are not opened.
                 try? await Task.sleep(for: .milliseconds(40))
                 guard !Task.isCancelled else { return }
             }
-            picture = await loader.load(item, .thumbnail)
+            picture = await loader.loadThumbnail(item)
         }
     }
 }

@@ -6,12 +6,14 @@ struct Viewer: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
 
+    @ObservedObject private var desk: PhotoDesk
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var neutral: NeutralPicker
 
     init(model: ShootingModel, settings: ScreenSettings) {
         self.model = model
         self.settings = settings
+        desk = model.desk
         focus = model.focus
         neutral = model.neutral
     }
@@ -21,46 +23,29 @@ struct Viewer: View {
     var body: some View {
         ZStack {
             // Photos sit on a neutral gray, so that nothing colored touches them.
-            if model.hasFrame || model.reviewed != nil { Theme.photoGround } else { Theme.panel }
+            if model.hasFrame || desk.current != nil { Theme.photoGround } else { Theme.panel }
             picture
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
         .overlay(alignment: .bottomLeading) {
-            if !settings.isEditingLines, !focus.isOpen, model.reviewed == nil { Readouts(live: model.live, choices: choices).padding(16) }
+            if !settings.isEditingLines, !focus.isOpen, desk.current == nil { Readouts(live: model.live, choices: choices).padding(16) }
         }
         .overlay(alignment: .bottom) {
             if settings.isEditingLines, !model.isZoomed {
                 GuideBar(settings: settings).padding(16)
-            } else if focus.isOpen, model.hasFrame, model.reviewed == nil {
+            } else if focus.isOpen, model.hasFrame, desk.current == nil {
                 FocusBar(model: model, focus: focus).padding(16)
             }
         }
         .overlay(alignment: .topTrailing) {
-            if model.isConnected, !settings.isEditingLines, model.reviewed == nil {
+            if model.isConnected, !settings.isEditingLines, desk.current == nil {
                 ToolRail(model: model, settings: settings).padding(16)
-            }
-        }
-        .overlay {
-            if let photo = model.reviewed, let set = model.markSet {
-                MarkOverlay(model: model, marks: model.marks, photo: photo, set: settings.choices.markSets[set])
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let photo = model.reviewed, let place = model.photos.firstIndex(where: { $0.id == photo.id }) {
-                Text("\(photo.name), \(place + 1) of \(model.photos.count)")
-                    .font(Theme.text(13)).monospacedDigit().lineLimit(1).truncationMode(.middle)
-                    .padding(.horizontal, 14).frame(height: 32)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(16)
-                    // Leaves the corners to the marking buttons.
-                    .padding(.horizontal, model.markSet == nil ? 0 : 190)
-                    .allowsHitTesting(false)
             }
         }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
-                if model.reviewed != nil {
+                if desk.current != nil {
                     Button(action: model.closeReview) {
                         Label("Back to Live View", systemImage: "camera.viewfinder")
                             .font(Theme.text(13, .medium))
@@ -112,12 +97,9 @@ struct Viewer: View {
     }
 
     @ViewBuilder private var picture: some View {
-        if model.reviewed != nil {
-            if let image = model.reviewImage {
-                Image(decorative: image, scale: 1).resizable().scaledToFit()
-            } else {
-                ProgressView()
-            }
+        if desk.current != nil {
+            // Room for the button that leads back.
+            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, topRoom: 54)
         } else if model.hasFrame {
             LiveFrame(live: model.live)
                 .overlay { LiveTouch(model: model, focus: model.focus, neutral: model.neutral, showsFrames: choices.showsFocus) }

@@ -409,7 +409,7 @@ final class ShootingModel: ObservableObject {
         if !marks[id].isEmpty { sendMarks(of: [id]) }
         if let data = await Self.read(url), let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
         // The RAW of a pair comes second and shows the same picture.
-        guard known == nil, let large = await desk.loader.load(CullItem(record), .preview) else { return }
+        guard known == nil, let large = await Self.picture(of: url) else { return }
         lastPhotoImage = large
     }
 
@@ -424,7 +424,12 @@ final class ShootingModel: ObservableObject {
         library.onOpen = { [weak self] in self?.restLiveViewIfHidden() }
         library.sendToLightroom = { [weak self] in self?.sendToLightroom($0) }
         marks.onProblem = { [weak self] in self?.problem = "The mark is not saved. \($0.localizedDescription)" }
-        marks.onChange = { [weak self] in self?.sendMarks(of: $0) }
+        marks.onChange = { [weak self] photos in
+            self?.sendMarks(of: photos)
+            self?.desk.count()
+            self?.library.desk.count()
+            self?.library.marksChanged()
+        }
         marks.onUndo = { [weak self] photos, name in
             guard let self else { return }
             (library.isOpen ? library.desk : desk).returnTo(photos, undid: name)
@@ -833,6 +838,8 @@ final class ShootingModel: ObservableObject {
         if record.facts == nil || PhotoKinds.isRaw(file) { record.facts = PhotoFile(file)?.facts ?? record.facts }
         return record
     }
+
+    nonisolated private static func picture(of file: URL) async -> CGImage? { PhotoDecoder.picture(of: file, maxPixels: 1620) }
 
     /// Unpacks a live view picture and draws the assistants into it.
     nonisolated private static func draw(_ jpeg: Data, with tools: ImageTools, probe: CGPoint?) async -> (CGImage, Histogram, Patch?)? {

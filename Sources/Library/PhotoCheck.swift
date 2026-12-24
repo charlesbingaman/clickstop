@@ -53,6 +53,13 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
         return remarks
     }
 
+    /// "Sharp, eyes open"
+    public func words(for face: Face) -> String {
+        if face.hasClosedEyes { return "Eyes closed" }
+        if sharpest < Self.soft || sharpest > Self.clearlySharp && face.sharpness < sharpest * 0.25 { return "Soft" }
+        return face.eyes == nil ? "Sharp" : "Sharp, eyes open"
+    }
+
     static let clearlySharp = 12.0
     static let soft = 3.0
 

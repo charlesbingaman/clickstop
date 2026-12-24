@@ -14,11 +14,14 @@ final class PhotoDesk: ObservableObject {
     }
 
     @Published private(set) var items: [CullItem] = []
+    /// Goes up when the row or its groups change, and stays when only another photo is shown.
+    private(set) var version = 0
     /// The photo on show. A second display can follow it too.
     @Published private(set) var current: CullItem?
-    @Published private(set) var picture: CGImage?
-    /// Every pixel, once it is needed.
-    @Published private(set) var fullPicture: CGImage?
+    /// As sharp as the screen can show the whole photo.
+    @Published private(set) var picture: Picture?
+    /// Every pixel.
+    @Published private(set) var fullPicture: Picture?
     @Published private(set) var groups = PhotoGroups()
     /// Photos side by side. The one on show is always among them.
     @Published private(set) var compared: [CullItem] = []
@@ -26,15 +29,17 @@ final class PhotoDesk: ObservableObject {
     @Published private(set) var markSet: Int?
     @Published private(set) var said: Said?
     @Published private(set) var checks: [URL: PhotoCheck] = [:]
+    /// How far the work is.
+    @Published private(set) var tally = (marked: 0, picked: 0)
 
     /// The longest pause inside a group, in seconds.
     var pause: Double? = 1 { didSet { if pause != oldValue { regroup() } } }
     /// Whether P, X and the digits also go to the next photo.
     var movesOn = false
-    /// Whether every pixel is wanted even while the whole photo shows, for close-ups.
-    var wantsDetail = false { didSet { if wantsDetail, !oldValue, let current { Task { await openFull(current) } } } }
     /// Whether the Mac looks for closed eyes and missed focus.
     var looksForProblems = false { didSet { if looksForProblems != oldValue { check() } } }
+    /// Whether faces are wanted for close-ups.
+    var looksForFaces = false { didSet { if looksForFaces != oldValue { check() } } }
 
     let marks: MarkBook
     let loader: PhotoLoader
@@ -51,6 +56,7 @@ final class PhotoDesk: ObservableObject {
     private var opening: Task<Void, Never>?
     private var checking: [Task<Void, Never>] = []
     private var hush: Task<Void, Never>?
+    private var counting: Task<Void, Never>?
 
     init(marks: MarkBook, loader: PhotoLoader) {
         self.marks = marks
@@ -90,7 +96,7 @@ final class PhotoDesk: ObservableObject {
         }
         items.insert(item, at: min(place, items.count))
         index()
-        if looksForProblems { check() }
+        if looksForProblems || looksForFaces { check() }
     }
 
     /// New notes about photos that are already in the row.
@@ -108,11 +114,25 @@ final class PhotoDesk: ObservableObject {
     private func index() {
         places = Dictionary(items.enumerated().map { ($1.id, $0) }) { first, _ in first }
         regroup()
+        count()
+    }
+
+    /// Call when marks have changed. Counting thousands of photos can wait until the keys rest.
+    func count() {
+        counting?.cancel()
+        counting = Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            let all = items.map { marks[$0.id] }
+            let new = (marked: all.count { $0.flag != nil || $0.stars > 0 }, picked: all.count { $0.flag == .pick })
+            if new != tally { tally = new }
+        }
     }
 
     private func regroup() {
         let new = PhotoGroups(items.map(\.record), pause: pause)
         if new != groups { groups = new }
+        version += 1
     }
 
     /// The photos taken in one go with this one, itself among them.
@@ -132,7 +152,7 @@ final class PhotoDesk: ObservableObject {
         let item = items[place]
         if let old = currentPlace, old != place { direction = place > old ? 1 : -1 }
         current = item
-        picture = loader.best(item.id)
+        picture = loader.best(item.id) ?? loader.thumbnail(item.id).flatMap(Picture.init)
         fullPicture = loader.ready(item.id, .full)
         if !compared.isEmpty, !compared.contains(where: { $0.id == item.id }) { compare(around: place) }
         opening?.cancel()
@@ -141,59 +161,32 @@ final class PhotoDesk: ObservableObject {
     }
 
     private func open(_ item: CullItem) async {
-        if loader.ready(item.id, .screen) == nil, loader.ready(item.id, .preview) == nil {
+        if loader.best(item.id) == nil {
             let preview = await loader.load(item, .preview)
             guard current?.id == item.id else { return }
             if let preview, loader.ready(item.id, .screen) == nil { picture = preview }
         }
+        // The photo at every pixel comes with it, so zooming in never waits.
         let sharp = await loader.load(item, .screen)
         guard current?.id == item.id, !Task.isCancelled else { return }
         if let sharp { picture = sharp } else if picture == nil { onProblem("\(item.name) could not be opened. It may have been moved.") }
-        if zoom.isZoomed { return await openFull(item) }
-        guard wantsDetail else { return }
-        // Not while going past.
-        try? await Task.sleep(for: .milliseconds(120))
-        if !Task.isCancelled, current?.id == item.id { await openFull(item) }
-    }
-
-    private func openFull(_ item: CullItem) async {
         let full = await loader.load(item, .full)
-        if current?.id == item.id, let full { fullPicture = full }
+        if current?.id == item.id { fullPicture = full }
     }
 
-    /// The next photos in the direction of travel come first, then the last one, then those further on.
+    /// The next photos in the direction of travel come first, then the last ones, then where the group keys would go.
     private func prepare() {
         guard let place = currentPlace else { return }
         func item(_ offset: Int) -> CullItem? { items.indices.contains(place + offset * direction) ? items[place + offset * direction] : nil }
-        var wishes: [(item: CullItem, size: PhotoLoader.Size)] = []
+        var wishes: [(item: CullItem, size: PhotoLoader.Size)] = compared.map { ($0, .screen) }
         func wish(_ offsets: [Int], _ size: PhotoLoader.Size) { wishes += offsets.compactMap(item).map { ($0, size) } }
-        wishes += compared.map { ($0, .screen) }
-        if zoom.isZoomed {
-            wishes += compared.map { ($0, .full) }
-            wish([1], .screen)
-            wish([0, 1, 2, -1], .full)
-        }
-        wish([1, 2, -1], .screen)
-        wish([3, 4, 5, 6, 7, 8, -2], .preview)
-        if let next = groups.jump(from: place, direction) { wishes.append((items[next], .preview)) }
-        // The first zoom should not have to wait either.
-        wish([0], .full)
-        wish([3, 4, -2], .screen)
-        wish([1], .full)
+        wish([1, 2, -1, 3], .screen)
+        for target in [groups.jump(from: place, direction), groups.jump(from: place, -direction)].compactMap({ $0 }) { wishes.append((items[target], .screen)) }
+        wish([4, 5, -2, 6, 7, 8, -3], .screen)
         loader.prepare(wishes)
     }
 
-    /// Call after the zoom has changed.
-    func openDetails() {
-        guard zoom.isZoomed else { return }
-        for item in compared.isEmpty ? [current].compactMap({ $0 }) : compared { Task { await openFull(item) } }
-        prepare()
-    }
-
-    func toggleZoom(at spot: CGPoint? = nil) {
-        zoom.toggle(at: spot ?? focusSpot)
-        openDetails()
-    }
+    func toggleZoom(at spot: CGPoint? = nil) { zoom.toggle(at: spot ?? focusSpot) }
 
     /// Where looking closely starts: the first face, or where the camera focused.
     var focusSpot: CGPoint? {
@@ -234,7 +227,7 @@ final class PhotoDesk: ObservableObject {
         said = nil
         zoom.zoom(to: nil)
         loader.prepare([])
-        loader.forget { $0 == .full || $0 == .screen }
+        loader.forget()
     }
 
     // MARK: Comparing
@@ -293,6 +286,8 @@ final class PhotoDesk: ObservableObject {
         if current == nil { show(at: 0) }
     }
 
+    func stopMarking() { markSet = nil }
+
     func press(_ button: MarkButton, isHeld: Bool = false) {
         guard let current else { return }
         if isHeld, !button.hold.isEmpty {
@@ -346,6 +341,12 @@ final class PhotoDesk: ObservableObject {
         }
     }
 
+    /// Picks this photo, rejects the rest of its group, and goes to the next group.
+    func keepOnly() {
+        guard let current else { return }
+        run((marks[current.id], [.keepOnly, .nextGroup]), named: "")
+    }
+
     /// Gives the photo exactly these marks, from a menu.
     func mark(_ name: String, _ change: (inout PhotoMarks) -> Void) {
         guard let current else { return }
@@ -392,11 +393,11 @@ final class PhotoDesk: ObservableObject {
     private func check() {
         checking.forEach { $0.cancel() }
         checking = []
-        guard looksForProblems else { return }
+        guard looksForProblems || looksForFaces else { return }
         for worker in 0..<2 {
             checking.append(Task(priority: .background) {
                 while !Task.isCancelled, let item = nextToCheck(worker) {
-                    let check = await PhotoChecker.check(item)
+                    let check = await PhotoChecker.check(item, loader.ready(item.id, .full))
                     guard !Task.isCancelled else { return }
                     checks[item.id] = check ?? PhotoCheck(sharpness: 0, sharpest: .infinity)
                     if let check { onCheck(item, check) }

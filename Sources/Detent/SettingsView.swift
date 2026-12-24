@@ -19,7 +19,7 @@ struct SettingsView: View {
                     LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
             }
-            MarkEditor(model: model, settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
+            MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
             tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
             tab("Camera", "camera") {
                 Section("Shutter Count") {

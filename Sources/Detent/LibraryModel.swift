@@ -2,6 +2,14 @@ import AppKit
 import Library
 import Shoots
 
+/// Which photos of the grid are selected. Apart from the library, so that selecting one draws only the photos in view again.
+@MainActor
+final class LibraryChoice: ObservableObject {
+    @Published fileprivate(set) var photos: Set<URL> = []
+    /// The photo that the arrow keys go on from.
+    @Published fileprivate(set) var active: URL?
+}
+
 /// Every shoot on the Mac: finds them, reads what the camera wrote, and picks out what is asked for.
 /// It only ever reads photos and folders.
 @MainActor
@@ -57,13 +65,22 @@ final class LibraryModel: ObservableObject {
     @Published var filter = PhotoFilter() { didSet { if filter != oldValue { arrange(after: filter.text != oldValue.text ? 0.12 : 0) } } }
     @Published var order: Order { didSet { if order != oldValue { keep(order.rawValue, "libraryOrder"); arrange() } } }
     @Published private(set) var shelves: [Shelf] = []
+    /// Goes up when other photos show.
+    private(set) var version = 0
+    private var parts: [Part] = []
     @Published private(set) var counts = Counts()
     /// Photos whose notes are still to be read, out of all.
     @Published private(set) var reading: (done: Int, all: Int)?
     @Published private(set) var hasLooked = false
-    @Published private(set) var selection: Set<URL> = []
-    /// The photo that the arrow keys go on from.
-    @Published private(set) var active: URL?
+    let choice = LibraryChoice()
+    private(set) var selection: Set<URL> {
+        get { choice.photos }
+        set { if newValue != choice.photos { choice.photos = newValue } }
+    }
+    private(set) var active: URL? {
+        get { choice.active }
+        set { if newValue != choice.active { choice.active = newValue } }
+    }
     @Published private(set) var isCulling = false
     @Published private(set) var saved: [Saved]
     /// Folders the user has added beside the photo folder.
@@ -301,15 +318,18 @@ final class LibraryModel: ObservableObject {
         var filters: [PhotoFilter]
         var order: Order
         var pause: Double?
+        var before: [Part]
+    }
+
+    private struct Part: Equatable, Sendable {
+        var id: String, title: String, detail: String
+        var records: [PhotoRecord]
+        var groups: PhotoGroups
     }
 
     private struct Answer: Sendable {
-        struct Part: Sendable {
-            var id: String, title: String, detail: String
-            var records: [PhotoRecord]
-            var groups: PhotoGroups
-        }
-        var parts: [Part] = []
+        /// Nil if nothing else shows than before.
+        var parts: [Part]? = []
         var counts = Counts()
         var sets: [String] = []
         var cameras: [String] = [], lenses: [String] = []
@@ -321,7 +341,7 @@ final class LibraryModel: ObservableObject {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
             var question = Question(shoots: shoots, records: records, marks: marks.all, checks: checks, lastImport: lastImport,
-                                    filters: [filter], order: order, pause: pauses)
+                                    filters: [filter], order: order, pause: pauses, before: parts)
             var own = PhotoFilter()
             switch source {
             case .all: break
@@ -340,15 +360,19 @@ final class LibraryModel: ObservableObject {
     }
 
     private func show(_ answer: Answer) {
-        var start = 0
-        var shelves: [Shelf] = []
-        for part in answer.parts {
-            shelves.append(Shelf(id: part.id, title: part.title, detail: part.detail, items: part.records.map { CullItem($0) }, groups: part.groups, start: start))
-            start += part.records.count
+        if let parts = answer.parts {
+            var start = 0
+            var shelves: [Shelf] = []
+            for part in parts {
+                shelves.append(Shelf(id: part.id, title: part.title, detail: part.detail, items: part.records.map { CullItem($0) }, groups: part.groups, start: start))
+                start += part.records.count
+            }
+            self.parts = parts
+            version += 1
+            items = shelves.flatMap(\.items)
+            places = Dictionary(items.enumerated().map { ($1.id, $0) }) { first, _ in first }
+            self.shelves = shelves
         }
-        self.shelves = shelves
-        items = shelves.flatMap(\.items)
-        places = Dictionary(items.enumerated().map { ($1.id, $0) }) { first, _ in first }
         if counts != answer.counts { counts = answer.counts }
         if sets != answer.sets { sets = answer.sets }
         if cameras != answer.cameras { cameras = answer.cameras }
@@ -360,6 +384,7 @@ final class LibraryModel: ObservableObject {
 
     nonisolated private static func answer(_ question: Question) async -> Answer {
         var answer = Answer()
+        var found: [Part] = []
         var cameras: Set<String> = [], lenses: Set<String> = []
         let filters = question.filters.filter { !$0.isEmpty }
         for shoot in question.shoots {
@@ -402,11 +427,12 @@ final class LibraryModel: ObservableObject {
             }
             for (set, records) in parts {
                 let isTimed = question.order == .oldest || question.order == .newest
-                answer.parts.append(.init(id: shoot.folder.path + "/" + set, title: question.folder == nil || set.isEmpty ? shoot.title : set,
+                found.append(Part(id: shoot.folder.path + "/" + set, title: question.folder == nil || set.isEmpty ? shoot.title : set,
                                           detail: shoot.day.map(Shoot.folderDate) ?? "", records: records,
                                           groups: PhotoGroups(records, pause: isTimed ? question.pause : nil)))
             }
         }
+        answer.parts = found == question.before ? nil : found
         answer.cameras = cameras.sorted()
         answer.lenses = lenses.sorted()
         return answer

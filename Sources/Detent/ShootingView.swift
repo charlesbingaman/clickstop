@@ -11,6 +11,8 @@ struct ShootingView: View {
     @ObservedObject private var shoots: ShootBook
     @ObservedObject private var lightroom: LightroomLink
     @ObservedObject private var importer: ImportModel
+    @ObservedObject private var library: LibraryModel
+    @ObservedObject private var desk: PhotoDesk
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
 
@@ -21,6 +23,8 @@ struct ShootingView: View {
     @ViewState private var showsCamera = false
     @ViewState private var showsImage = false
     @ViewState private var viewerFrame = CGRect.zero
+    @ViewState private var markKeys = MarkKeys()
+    @Environment(\.undoManager) private var undoManager
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
@@ -29,6 +33,8 @@ struct ShootingView: View {
         shoots = model.shoots
         lightroom = model.lightroom
         importer = model.importer
+        library = model.library
+        desk = model.desk
         series = model.series
         focus = model.focus
     }
@@ -49,6 +55,10 @@ struct ShootingView: View {
         ZStack {
             if importer.isOpen {
                 ImportView(importer: importer, input: input).onDisappear(perform: listen)
+            } else if settings.editedMarkSet != nil {
+                MarkEditor(model: model, settings: settings, input: input).onDisappear(perform: listen)
+            } else if library.isOpen {
+                LibraryView(model: model, library: library, settings: settings, choice: library.choice, input: input).onDisappear(perform: listen)
             } else {
                 panels
                     .padding(Theme.gap)
@@ -62,7 +72,13 @@ struct ShootingView: View {
         .foregroundStyle(Theme.ink)
         .background(WindowFinder { input.window = $0 })
         .sheet(isPresented: $shoots.isChoosing) { NewShootView(model: model) }
-        .onAppear(perform: listen)
+        .onAppear {
+            model.marks.undo = undoManager
+            desk.follow(settings.choices.cull)
+            listen()
+        }
+        .onChange(of: undoManager) { _, manager in model.marks.undo = manager }
+        .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onDisappear(perform: input.stop)
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
@@ -78,6 +94,7 @@ struct ShootingView: View {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom)
                 }
         }
+        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
         ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
         // Keeps the last two at the window's right edge.
@@ -167,7 +184,7 @@ struct ShootingView: View {
     }
 
     private var photos: some View {
-        PhotoStrip(model: model, settings: settings, marks: model.marks, isVertical: layout.controlsBelow, size: size(.photos))
+        PhotoStrip(model: model, desk: desk, settings: settings, marks: model.marks, shoots: shoots, isVertical: layout.controlsBelow, size: size(.photos))
             .frame(width: layout.controlsBelow ? size(.photos) : nil,
                    height: layout.controlsBelow ? nil : size(.photos))
     }
@@ -190,6 +207,8 @@ struct ShootingView: View {
     // MARK: Keys and scrolling
 
     private func listen() {
+        // Another screen may already be listening when this one is told that it is back.
+        guard !importer.isOpen, !library.isOpen, settings.editedMarkSet == nil else { return }
         model.tools = settings.choices.tools
         model.usesAutofocus = settings.choices.usesAutofocus
         input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) }
@@ -209,6 +228,7 @@ struct ShootingView: View {
         }
         input.onKey = press
         input.onKeyUp = { event in
+            if markKeys.release(event, desk) { return true }
             guard event.keyCode == 49, model.isHolding else { return false }
             model.shutterLetGo()
             return true
@@ -225,7 +245,7 @@ struct ShootingView: View {
     }
 
     private func movesLens(at place: CGPoint) -> Bool {
-        focus.isOpen && !settings.isEditingLines && model.reviewed == nil && !shoots.isChoosing && viewerFrame.contains(place)
+        focus.isOpen && !settings.isEditingLines && desk.current == nil && !shoots.isChoosing && viewerFrame.contains(place)
     }
 
     /// Keys that work on the chosen line while lines are being edited.
@@ -251,19 +271,20 @@ struct ShootingView: View {
         if settings.isEditingLines, !model.isZoomed, pressForLines(event) { return true }
         // Counted from the key's place, because some keyboards need Shift for a digit.
         let number = Self.numberKeys.firstIndex(of: event.keyCode)
-        if let set = model.markSet {
-            let typed = number.map { "\($0 + 1)" } ?? event.charactersIgnoringModifiers?.uppercased()
-            if let button = settings.choices.markSets[set].buttons.first(where: { $0.key == typed }) {
-                if !event.isARepeat { model.press(button) }
+        if desk.current != nil {
+            if markKeys.pressZone(event, desk, settings.choices) { return true }
+            // A digit without a button must not change the shooting mode here.
+            if desk.markSet != nil, number != nil { return true }
+            // Zooms the photo and not the live view behind it.
+            if MarkKeys.name(event) == "Z" {
+                if !event.isARepeat { desk.toggleZoom() }
                 return true
             }
-            // A digit without a button must not change the shooting mode here.
-            if number != nil { return true }
         }
         switch event.keyCode {
-        case 123...126 where model.reviewed != nil:
+        case 123...126 where desk.current != nil:
             // Right and down go on along the filmstrip.
-            model.reviewNext([124, 125].contains(event.keyCode) ? 1 : -1)
+            desk.next([124, 125].contains(event.keyCode) ? 1 : -1)
             return true
         case 49: // space
             guard !event.isARepeat else { return true }
@@ -283,8 +304,8 @@ struct ShootingView: View {
             if series.isRunning { series.stop(); return true }
             if model.neutral.isPicking { model.neutral.isPicking = false; return true }
             if series.isOpen || showsImage { series.isOpen = false; showsImage = false; return true }
-            if focus.isOpen, model.reviewed == nil { focus.isOpen = false; return true }
-            guard showsTools || model.reviewed != nil else { return false }
+            if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }
+            guard showsTools || desk.current != nil else { return false }
             if showsTools { showsTools = false } else { model.closeReview() }
             return true
         default:
@@ -294,8 +315,8 @@ struct ShootingView: View {
         if let number {
             guard model.shootingModes.indices.contains(number) else { return false }
             model.set(.mode, to: model.shootingModes[number])
-        } else if let set = settings.choices.markSets.firstIndex(where: { $0.key == key }) {
-            if !event.isARepeat, !settings.isEditingLines { model.toggleMarking(set) }
+        } else if !settings.isEditingLines, markKeys.pressSwitch(event, desk, settings.choices, .shooting) {
+            return true
         } else if let setting = dials.first(where: { $0.key == key }) {
             active = setting
         } else if key == "N", shoots.current != nil {

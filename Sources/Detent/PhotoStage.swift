@@ -1,0 +1,327 @@
+import AppKit
+import Library
+import Shoots
+import SwiftUI
+
+/// The photo being judged, as large as it gets, or several side by side. The marking buttons lie on top.
+struct PhotoStage: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var marks: MarkBook
+    @ObservedObject var settings: ScreenSettings
+    let place: MarkLook.Place
+    /// What else floats at the top in the middle.
+    var topRoom: CGFloat = 0
+
+    private var cull: CullChoices { settings.choices.cull }
+    private var set: MarkSet? { desk.markSet.flatMap { settings.choices.markSets.indices.contains($0) ? settings.choices.markSets[$0] : nil } }
+
+    var body: some View {
+        ZStack {
+            Theme.photoGround
+            if desk.isComparing {
+                CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints)
+            } else if let item = desk.current {
+                PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
+                            focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], onSwipe: { desk.next($0) })
+                    .accessibilityLabel([item.name, marks[item.id].spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+                if desk.picture == nil { ProgressView() }
+            }
+        }
+        .overlay {
+            if let set { MarkZones(desk: desk, marks: marks, set: set, middleInset: (topRoom + 44, 0)) }
+        }
+        .overlay(alignment: .top) {
+            VStack(spacing: 8) {
+                if cull.info != .none, let item = desk.current { PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info) }
+                if let item = desk.current { Suggestion(desk: desk, item: item) }
+            }
+            .padding(.top, 16 + topRoom)
+            .padding(.horizontal, 16)
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 10) {
+                if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
+                if place == .culling, set == nil, cull.showsBar { CullBar(desk: desk, zoom: desk.zoom, marks: marks) }
+            }
+            .padding(.bottom, set.map { $0.zones.contains { $0.side == .middle && !$0.isTop } } == true ? 84 : 16)
+            .animation(.easeOut(duration: 0.15), value: desk.said)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
+    }
+}
+
+extension PhotoRecord {
+    /// Known before the picture is open, so that the zoom does not jump when it comes.
+    var pictureSize: CGSize? {
+        guard let width = facts?.width, let height = facts?.height else { return nil }
+        return CGSize(width: width, height: height)
+    }
+}
+
+/// "Winter_0012, 3 of 120, 1/200 s, f/2.8, ISO 400". It is read, not pressed.
+private struct PhotoCaption: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var zoom: ZoomState
+    let item: CullItem
+    @ObservedObject var marks: MarkBook
+    let info: CullChoices.Info
+
+    var body: some View {
+        HStack(spacing: 10) {
+            MarkBadge(marks: marks[item.id], hasGround: false)
+            Text(item.name).truncationMode(.middle).fontWeight(.medium)
+            if let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(.secondary) }
+            if info == .exposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(.secondary) }
+            if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(.secondary) }
+        }
+        .font(Theme.text(13)).monospacedDigit().lineLimit(1)
+        .padding(.horizontal, 14).frame(height: 32)
+        .background(.regularMaterial, in: Capsule())
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What the Mac noticed. Only ever words, never a mark.
+private struct Suggestion: View {
+    @ObservedObject var desk: PhotoDesk
+    let item: CullItem
+
+    var body: some View {
+        let remarks = desk.remarks(on: item.id), isBest = desk.suggestedBest(of: item.id) == item.id
+        if isBest || !remarks.isEmpty {
+            HStack(spacing: 8) {
+                Image(systemName: isBest ? "sparkles" : "eye.trianglebadge.exclamationmark")
+                Text(([isBest ? "Suggested best of \(desk.group(of: item.id).count)" : nil] + remarks.map(\.rawValue)).compactMap { $0 }.joined(separator: ", "))
+            }
+            .font(Theme.text(12, .medium)).lineLimit(1)
+            .padding(.horizontal, 12).frame(height: 28)
+            .background(.regularMaterial, in: Capsule())
+            .help("A suggestion made on this Mac. Nothing is marked for you.")
+        }
+    }
+}
+
+/// "Pick, Undo" for a moment after each mark.
+private struct SaidLabel: View {
+    let said: PhotoDesk.Said
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(said.text).lineLimit(1)
+            if said.canUndo { Button("Undo", action: undo).buttonStyle(.plain).foregroundStyle(.tint).fontWeight(.semibold).help("Undo (⌘Z)") }
+        }
+        .font(Theme.text(13))
+        .padding(.horizontal, 16).frame(height: 36)
+        .floatingGlass(in: Capsule())
+    }
+}
+
+// MARK: Side by side
+
+/// Two to four photos with one zoom, so that the same spot is seen in each.
+private struct CompareView: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var zoom: ZoomState
+    @ObservedObject var marks: MarkBook
+    let showsFocus: Bool
+
+    var body: some View {
+        let all = desk.compared, columns = all.count == 3 ? 3 : min(all.count, 2)
+        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+            ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
+                GridRow {
+                    ForEach(all[start..<min(start + columns, all.count)]) { item in
+                        ComparedPhoto(desk: desk, marks: marks, item: item, showsFocus: showsFocus)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ComparedPhoto: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var marks: MarkBook
+    let item: CullItem
+    let showsFocus: Bool
+
+    @ViewState private var picture: Picture?
+    @ViewState private var full: Picture?
+
+    var body: some View {
+        let isCurrent = desk.current?.id == item.id
+        PhotoCanvas(picture: picture ?? desk.loader.best(item.id), full: full ?? desk.loader.ready(item.id, .full), size: item.record.pictureSize,
+                    zoom: desk.zoom, focusAreas: showsFocus ? item.record.facts?.focusAreas ?? [] : [],
+                    // The first click chooses the photo, the next one zooms.
+                    onClick: isCurrent ? nil : { desk.show(item.id) })
+            .opacity(marks[item.id].flag == .reject ? 0.38 : 1)
+            .overlay(alignment: .bottom) {
+                HStack(spacing: 8) {
+                    MarkBadge(marks: marks[item.id], hasGround: false)
+                    Text(([item.name] + desk.remarks(on: item.id).map(\.rawValue)).joined(separator: ", ")).lineLimit(1)
+                }
+                .font(Theme.text(12))
+                .padding(.horizontal, 12).frame(height: 28)
+                .background(.regularMaterial, in: Capsule())
+                .padding(10)
+                .allowsHitTesting(false)
+            }
+            .overlay { if isCurrent { Rectangle().strokeBorder(.tint, lineWidth: 3).allowsHitTesting(false) } }
+            .accessibilityLabel(item.name)
+            .accessibilityAddTraits(isCurrent ? [.isImage, .isSelected] : .isImage)
+            .task(id: item.id) {
+                (picture, full) = (nil, nil)
+                picture = await desk.loader.load(item, .screen)
+                full = await desk.loader.load(item, .full)
+            }
+    }
+}
+
+// MARK: Marking bar
+
+/// The marks everyone needs, within reach of a finger. The marking buttons take its place when they are on.
+private struct CullBar: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var zoom: ZoomState
+    @ObservedObject var marks: MarkBook
+
+    var body: some View {
+        if let current = desk.current {
+            let marks = marks[current.id]
+            HStack(spacing: 2) {
+                button("Reject", "xmark", "X", isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
+                button("Pick", "flag.fill", "P", isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
+                separator
+                ForEach(1...5, id: \.self) { star in
+                    button(MarkAction.stars(star).title, marks.stars >= star ? "star.fill" : "star", "\(star)", width: 34) { desk.run(.stars(star)) }
+                }
+                separator
+                Menu {
+                    ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
+                        Toggle(color.rawValue.capitalized, isOn: Binding(get: { marks.color == color }, set: { _ in desk.run(.color(color)) }))
+                    }
+                } label: {
+                    Circle().fill(marks.color?.shade ?? .clear).overlay(Circle().strokeBorder(.primary.opacity(0.6), lineWidth: 1.5))
+                        .frame(width: 18, height: 18).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .help("Color label (6 to 9)")
+                .accessibilityLabel("Color label")
+                separator
+                if desk.group(of: current.id).count > 1 {
+                    button("Keep this, reject others", "checkmark.rectangle.stack", "K") { desk.keepOnly() }
+                }
+                button(desk.isComparing ? "Stop comparing" : "Compare", "rectangle.split.2x1", "C", isOn: desk.isComparing) { desk.toggleCompare() }
+                button(zoom.isZoomed ? "Show the whole photo" : "Zoom to 100%", zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", "Z") { desk.toggleZoom() }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 56)
+            .floatingGlass(in: Capsule(), isInteractive: true)
+        }
+    }
+
+    private var separator: some View { Divider().frame(height: 24).padding(.horizontal, 6) }
+
+    private func button(_ name: String, _ symbol: String, _ key: String, width: CGFloat = 44, isOn: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+                .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+                .frame(width: width, height: 44)
+                .background { if isOn { Circle().fill(.white.opacity(0.85)).frame(width: 36, height: 36) } }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("\(name) (\(key))")
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+// MARK: Close-ups
+
+/// Every face of the photo, or else what the camera focused on, large enough to judge without zooming.
+struct CloseUps: View {
+    @ObservedObject var desk: PhotoDesk
+
+    var body: some View {
+        ScrollView {
+            if let item = desk.current {
+                let check = desk.checks[item.id], faces = check?.faces ?? []
+                VStack(alignment: .leading, spacing: 16) {
+                    if faces.count > 2 {
+                        LazyVGrid(columns: [GridItem(.fixed(154), spacing: 12), GridItem(.fixed(154))], alignment: .leading, spacing: 12) {
+                            ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 154) }
+                        }
+                    } else {
+                        ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 320) }
+                    }
+                    if faces.count < 2 { focusPoint(item, check) }
+                }
+                .frame(width: 320, alignment: .leading)
+            }
+        }
+        .scrollIndicators(.never)
+        .frame(width: 320)
+        .accessibilityLabel("Close-ups")
+    }
+
+    @ViewBuilder private func face(_ face: PhotoCheck.Face, _ check: PhotoCheck?, side: CGFloat) -> some View {
+        if let picture = desk.fullPicture ?? desk.picture {
+            // A little more than the face, so that hair and chin are in it.
+            let pixels = max(face.area.width * picture.size.width, face.area.height * picture.size.height) * 1.35
+            closeUp(picture, at: CGPoint(x: face.area.centerX, y: face.area.centerY), pixels, side, check?.words(for: face) ?? "")
+        }
+    }
+
+    @ViewBuilder private func focusPoint(_ item: CullItem, _ check: PhotoCheck?) -> some View {
+        if let picture = desk.fullPicture ?? desk.picture {
+            let point = item.record.facts?.focusPoint
+            // Two pixels for each point show every pixel on a Retina screen.
+            let pixels = 640 * picture.size.width / (item.record.pictureSize?.width ?? picture.size.width)
+            closeUp(picture, at: point.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.5), pixels, 320, point == nil ? "Middle, at 100%" : "Focus point, at 100%")
+        }
+    }
+
+    private func closeUp(_ picture: Picture, at spot: CGPoint, _ pixels: CGFloat, _ side: CGFloat, _ words: String) -> some View {
+        let width = min(pixels / picture.size.width, 1), height = min(pixels / picture.size.height, 1)
+        let area = CGRect(x: min(max(spot.x - width / 2, 0), 1 - width), y: min(max(spot.y - height / 2, 0), 1 - height), width: width, height: height)
+        return Button { desk.zoom.zoom(to: 1, at: spot) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                PictureCrop(picture: picture, area: area).frame(width: side, height: side).clipShape(RoundedRectangle(cornerRadius: 10))
+                HStack(spacing: 5) {
+                    if words == "Eyes closed" || words == "Soft" { Image(systemName: "exclamationmark.triangle") }
+                    Text(words)
+                }
+                .font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Look at this spot at 100%")
+        .accessibilityLabel(words)
+    }
+}
+
+/// Part of a photo that is in memory already. Nothing is copied.
+private struct PictureCrop: NSViewRepresentable {
+    let picture: Picture
+    let area: CGRect
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        view.layer?.contentsGravity = .resizeAspect
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        guard let layer = view.layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.contents = picture.surface
+        layer.contentsRect = area
+        CATransaction.commit()
+    }
+}

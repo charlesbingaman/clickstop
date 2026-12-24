@@ -47,9 +47,9 @@ final class ZoomState: ObservableObject {
 /// One photo, drawn by the graphics card. Changing the picture, zooming and moving around never redraw it.
 struct PhotoCanvas: NSViewRepresentable {
     /// Shows the whole photo.
-    let picture: CGImage?
+    let picture: Picture?
     /// Every pixel. Until it is there, the smaller picture is enlarged.
-    let full: CGImage?
+    let full: Picture?
     /// The full size, known before the picture is.
     let size: CGSize?
     let zoom: ZoomState
@@ -78,8 +78,8 @@ final class PhotoCanvasView: NSView {
     private let zoom: ZoomState
     private let photo = CALayer()
     private let focus = CAShapeLayer()
-    private var picture: CGImage?
-    private var full: CGImage?
+    private var picture: Picture?
+    private var full: Picture?
     private var size = CGSize.zero
     private var areas: [PhotoFacts.Area] = []
     private var monitor: Any?
@@ -110,9 +110,9 @@ final class PhotoCanvasView: NSView {
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    fileprivate func show(_ picture: CGImage?, _ full: CGImage?, _ size: CGSize?, _ areas: [PhotoFacts.Area]) {
-        let new = size ?? full.map { CGSize(width: $0.width, height: $0.height) } ?? picture.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
-        guard picture !== self.picture || full !== self.full || new != self.size || areas != self.areas else { return }
+    fileprivate func show(_ picture: Picture?, _ full: Picture?, _ size: CGSize?, _ areas: [PhotoFacts.Area]) {
+        let new = size ?? full?.size ?? picture?.size ?? .zero
+        guard picture != self.picture || full != self.full || new != self.size || areas != self.areas else { return }
         (self.picture, self.full, self.size, self.areas) = (picture, full, new, areas)
         arrange()
     }
@@ -150,7 +150,8 @@ final class PhotoCanvasView: NSView {
         defer { CATransaction.commit() }
         // The full picture is only for looking closely: shrinking it on the graphics card would make fine patterns shimmer.
         let shown = zoom.level == nil ? picture ?? full : full ?? picture
-        if photo.contents as AnyObject? !== shown { photo.contents = shown }
+        let surface = shown?.surface
+        if photo.contents as AnyObject? !== surface { photo.contents = surface }
         let scale = window?.backingScaleFactor ?? 2
         // On whole pixels, so that 100 percent is not softened.
         let place = self.place

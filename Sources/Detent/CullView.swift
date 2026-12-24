@@ -1,0 +1,151 @@
+import AppKit
+import Library
+import Shoots
+import SwiftUI
+
+/// Judging photos one after another: the photo large, its neighbors below, and its faces beside it.
+struct CullView: View {
+    @ObservedObject var model: ShootingModel
+    @ObservedObject var library: LibraryModel
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var settings: ScreenSettings
+    let input: InputMonitor
+
+    @ViewState private var keys = CullKeys()
+
+    private var cull: CullChoices { settings.choices.cull }
+
+    var body: some View {
+        HStack(spacing: Theme.gap) {
+            VStack(spacing: Theme.gap) {
+                PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .culling)
+                HStack(spacing: 10) {
+                    if !settings.choices.markSets(in: .culling).isEmpty {
+                        MarkSwitches(desk: desk, settings: settings, place: .culling, isRow: false).frame(width: 128)
+                    }
+                    Filmstrip(desk: desk, marks: model.marks, settings: settings, place: .culling, height: 102).equatable()
+                }
+                .frame(height: 102)
+            }
+            if cull.showsCloseUps { CloseUps(desk: desk) }
+        }
+        .padding(Theme.gap)
+        .navigationTitle(desk.current.flatMap { library.shoot(of: $0.id)?.title } ?? "Cull")
+        .navigationSubtitle("\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked")
+        .toolbar { toolbar }
+        .onAppear {
+            follow()
+            listen()
+        }
+        .onDisappear { desk.looksForFaces = false }
+        .onChange(of: settings.choices.cull) { follow() }
+    }
+
+    private func follow() {
+        library.follow(cull)
+        desk.looksForFaces = cull.showsCloseUps
+        if let screen = NSScreen.main { desk.loader.screenPixels = Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor) }
+    }
+
+    private func listen() {
+        input.wantsScroll = { _ in false }
+        input.onKey = { keys.press($0, library, settings) }
+        input.onKeyUp = { keys.release($0, desk) }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Toggle("Close-Ups", systemImage: "person.crop.square", isOn: $settings.choices.cull.showsCloseUps)
+                .help("Faces and the focus point, large (F)")
+            Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
+                .help("Moving on, groups and suggestions")
+            Button(desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks", action: send)
+                .buttonStyle(.borderedProminent)
+                .disabled(desk.tally.picked == 0 || !model.lightroom.isInstalled)
+                .help("Add the picked photos to Lightroom Classic, where they are, with their marks")
+        }
+    }
+
+    private func send() {
+        let picks = library.picks.map(\.record)
+        library.sendToLightroom(picks)
+        desk.say(picks.count == 1 ? "1 photo sent to Lightroom" : "\(picks.count) photos sent to Lightroom", canUndo: false)
+    }
+}
+
+/// The same choices in the toolbar, the menu bar and Settings.
+struct CullOptions: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        Toggle("Go to the Next Photo After Marking", isOn: $settings.choices.cull.movesOn)
+        Picker("Group Photos Taken Within", selection: $settings.choices.cull.pause) {
+            ForEach(PhotoGroups.pauses, id: \.self) { Text(CullChoices.title(ofPause: $0)).tag($0) }
+        }
+        Toggle("Suggest Closed Eyes and Missed Focus", isOn: $settings.choices.cull.showsSuggestions)
+        Divider()
+        Toggle("Show Focus Points", isOn: $settings.choices.cull.showsFocusPoints)
+        Toggle("Show Marking Bar", isOn: $settings.choices.cull.showsBar)
+        Picker("Write Over the Photo", selection: $settings.choices.cull.info) {
+            ForEach(CullChoices.Info.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }
+    }
+}
+
+/// The keys for judging photos, one hand on the arrows and the other on the marks.
+@MainActor
+final class CullKeys {
+    private let zones = MarkKeys()
+
+    func press(_ event: NSEvent, _ library: LibraryModel, _ settings: ScreenSettings) -> Bool {
+        let desk = library.desk
+        if zones.pressZone(event, desk, settings.choices) { return true }
+        switch event.keyCode {
+        case 123: desk.next(-1) // left
+        case 124: desk.next(1) // right
+        case 126: desk.nextGroup(-1) // up
+        case 125: desk.nextGroup(1) // down
+        case 48: // tab
+            guard desk.isComparing else { return false }
+            desk.nextCompared(event.modifierFlags.contains(.shift) ? -1 : 1)
+        case 49: if !event.isARepeat { desk.toggleZoom() } // space
+        case 53: // escape
+            if let set = desk.markSet { desk.toggleMarking(set) } else if desk.isComparing { desk.toggleCompare() } else if desk.zoom.isZoomed { desk.toggleZoom() } else { library.stopCulling() }
+        case 51, 117: return false
+        default:
+            if zones.pressSwitch(event, desk, settings.choices, .culling) { return true }
+            // Zones have the digits while they are up.
+            if desk.markSet == nil || MarkKeys.digit(event) == nil, let action = Self.action(event) {
+                if !event.isARepeat { desk.run(action) }
+                return true
+            }
+            switch MarkKeys.name(event) {
+            case "Z": if !event.isARepeat { desk.toggleZoom() }
+            case "C": if !event.isARepeat { desk.toggleCompare() }
+            case "K": if !event.isARepeat { desk.keepOnly() }
+            case "N": desk.nextUnrated()
+            case "G": library.stopCulling()
+            case "F": if !event.isARepeat { settings.choices.cull.showsCloseUps.toggle() }
+            default: return desk.markSet != nil && MarkKeys.digit(event) != nil
+            }
+        }
+        return true
+    }
+
+    func release(_ event: NSEvent, _ desk: PhotoDesk) -> Bool { zones.release(event, desk) }
+
+    /// The keys Lightroom uses too, so that nothing has to be learned again.
+    static func action(_ event: NSEvent) -> MarkAction? {
+        if event.keyCode == 29 { return .stars(0) } // 0
+        if let digit = MarkKeys.digit(event) { return digit <= 5 ? .stars(digit) : .color(PhotoMarks.Color.allCases[digit - 6]) }
+        switch event.charactersIgnoringModifiers?.uppercased() {
+        case "P": return .flag(.pick)
+        case "X": return .flag(.reject)
+        case "U": return .clear
+        default: return nil
+        }
+    }
+}
