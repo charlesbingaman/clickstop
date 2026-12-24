@@ -217,6 +217,9 @@ final class PhotoDesk: ObservableObject {
         show(at: place + offset)
     }
 
+    /// The first or the last photo.
+    func showEnd(isLast: Bool) { show(at: isLast ? items.count - 1 : 0) }
+
     func nextGroup(_ offset: Int) {
         guard let place = currentPlace, let target = groups.jump(from: place, offset) else { return }
         show(at: target)

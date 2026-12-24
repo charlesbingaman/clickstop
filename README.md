@@ -65,11 +65,12 @@ Close-ups and suggestions need a card reader, because the cable is too slow for 
 
 Cmd-2 opens the library: every shoot in the photo folder, newest first, plus any folder or drive
 you add. It reads photos where they are and never moves, renames or deletes one. Search by name,
-camera, lens or exposure (`iso>800 is:pick`), filter by flag, stars, color, set, camera or lens,
-and save a search in the sidebar.
+camera, lens or exposure (`iso>800 is:pick`, `lens:50 -camera:r6`), filter by flag, stars, color, set,
+camera or lens, and save a search in the sidebar.
 
 Return starts culling. The next photos are opened before you reach them, so the arrow keys show each
-one at full size at once. Photos taken in one go are grouped: Up and Down jump from group to group,
+one at full size at once. Home and End go to the first and the last.
+Photos taken in one go are grouped: Up and Down jump from group to group,
 K keeps the photo on screen and rejects the rest of its group, and C puts them side by side with one
 shared zoom. The zoom stays on the same spot from photo to photo. Every mark can be undone, and
 rejecting only marks.

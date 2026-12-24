@@ -141,6 +141,8 @@ final class ShootingModel: ObservableObject {
         self.marks = marks
         desk = PhotoDesk(marks: marks, loader: loader)
         library = LibraryModel(shoots: shoots, marks: marks, loader: loader)
+        // What is noticed beside the live view need not be looked for again in the library.
+        desk.onCheck = { [weak library] item, check in library?.learned(check, of: item) }
     }
 
     func start() {
@@ -152,11 +154,11 @@ final class ShootingModel: ObservableObject {
         copies.start(importer, shoots)
         lightroom.start()
         connectPhotos()
-        if let shoot = shoots.current { loadPhotos(of: shoot) }
+        loadPhotos()
         importer.onOpen = { [weak self] _ in self?.restLiveViewIfHidden() }
         importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onCopied = { [weak self] shoot in
-            if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
+            if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos() }
         }
         importer.onSaved = { [weak self] file, shoot in self?.library.saved(file, into: shoot) }
         importer.onMarked = { [weak self] new, before, file in
@@ -525,14 +527,16 @@ final class ShootingModel: ObservableObject {
         (desk.items.first { $0.id == photo }?.record ?? library.record(photo))?.files ?? []
     }
 
-    /// Shows the photos a shoot already has, so that marking can go on another time.
-    private func loadPhotos(of shoot: Shoot) {
+    /// Shows the photos the shoot already has, or those of today without one, so that marking can go on another time.
+    private func loadPhotos() {
+        let folder = shoots.mainFolder
         Task {
-            let found = await library.photos(in: shoot.folder)
-            guard shoots.current?.folder == shoot.folder else { return }
+            let found = await library.photos(in: folder)
+            guard shoots.mainFolder == folder else { return }
             // Photos that arrived in the meantime are newer.
             let known = Set(found.map(\.id))
-            desk.fill(desk.items.filter { !known.contains($0.id) && $0.id.path.hasPrefix(shoot.folder.path + "/") } + found.reversed().map { CullItem($0) })
+            desk.know(library.checks)
+            desk.fill(desk.items.filter { !known.contains($0.id) && $0.id.path.hasPrefix(folder.path + "/") } + found.reversed().map { CullItem($0) })
         }
     }
 
@@ -551,13 +555,14 @@ final class ShootingModel: ObservableObject {
     // MARK: Actions
 
     func startShoot(_ shoot: Shoot) {
-        if shoot.folder != shoots.current?.folder {
+        let isNew = shoot.folder != shoots.current?.folder
+        if isNew {
             desk.close()
             desk.fill([])
             lastPhotoImage = nil
-            loadPhotos(of: shoot)
         }
         shoots.start(shoot)
+        if isNew { loadPhotos() }
     }
 
     /// What Space does: takes a photo, starts the series, or stops it.
