@@ -9,10 +9,10 @@ import IOKit
 struct CameraBrand {
     let name: String
     let vendorID: Int
-    /// - Parameter previous: the lost connection to the same camera, if there was one.
-    let connect: (any PTPTransport, _ previous: (any RemoteCamera)?) -> any RemoteCamera
     /// The models that were tried with this app, by the names they give themselves. The README has the same list.
     let tried: Set<String>
+    /// - Parameter previous: the lost connection to the same camera, if there was one.
+    let connect: (any PTPTransport, _ previous: (any RemoteCamera)?) -> any RemoteCamera
 
     static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9, tried: ["Canon EOS R5"]) { CameraSession(transport: $0, following: $1 as? CameraSession) }
     static let all = [canon]
