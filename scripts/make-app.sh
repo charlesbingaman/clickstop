@@ -6,7 +6,13 @@ swift build -c release --product Detent
 app=${1:-dist/Detent.app}
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 rsync -a --delete Resources/ "$app/Contents/Resources/"
-cp "$(swift build -c release --show-bin-path)/Detent" "$app/Contents/MacOS/Detent"
+# macOS picks the design of windows and controls by the SDK an app says it was built with. The Command
+# Line Tools write the oldest supported version there instead, which gives the app the look of macOS 14.
+sdk=$(xcrun --sdk macosx --show-sdk-version)
+xcrun vtool -set-build-version macos 14.0 "$sdk" -replace -output "$app/Contents/MacOS/Detent" \
+    "$(swift build -c release --show-bin-path)/Detent" 2> >(grep -v "code signature" >&2)
+chmod +x "$app/Contents/MacOS/Detent"
+xcrun vtool -show-build "$app/Contents/MacOS/Detent" | grep -q "sdk $sdk" || { echo "Detent is not marked as built with SDK $sdk" >&2; exit 1; }
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

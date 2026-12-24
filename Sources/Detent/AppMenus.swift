@@ -34,9 +34,10 @@ struct AppMenus: Commands {
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(shoots.current == nil)
             Divider()
-            Button("Import from Camera…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
+            Button("Import Photos…", systemImage: "square.and.arrow.down") { importer.isOpen = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(importer.isOpen || shoots.isChoosing)
+            Button("Import from Folder…", action: importer.chooseFolder).disabled(importer.phase == .copying || shoots.isChoosing)
             Button("Start Importing", action: importer.start)
                 .keyboardShortcut(.return)
                 .disabled(!importer.isOpen || !importer.canStart)
@@ -205,6 +206,9 @@ struct ShortcutList: View {
                 row("Choose a shoot", "Up", "Down")
                 row("Select it for import", "Space")
                 row("Name it", "N")
+                row("Look at its photos, and back", "V")
+                row("Next or previous photo", "Left", "Right")
+                row("Leave the photo out, or take it in", "Space")
                 row("Change the break between shoots", "Left", "Right")
                 row("Join or separate the day", "D")
                 row("Import", "Return")

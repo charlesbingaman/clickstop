@@ -39,11 +39,17 @@ groups the photos by day and by breaks in time, so a morning and an afternoon be
 shoots. New photos are ticked. Name each shoot, or make one of the whole day, then import.
 It only reads the card and never deletes from it. Copied photos are remembered in
 `~/Library/Application Support/Detent/Copied photos.txt`, so they are not offered twice.
-Movies are not imported yet.
+
+A memory card in a reader works too, and is much faster than the camera's cable. So does any
+folder (File > Import from Folder). Every copy is read back from the disk and compared before
+it gets its name. A second copy can go to another drive. If the camera or card is taken out in
+the middle, the import goes on by itself when it is back. The camera cannot send a movie of
+over 4 GB whole, so that needs a reader.
 
 In that screen: Up and Down choose a shoot, Space ticks it, N names it, Left and Right
-change the break, D joins or splits the day, Return imports and Esc closes. While you type a
-name, Return goes to the next name and Cmd-Return imports. Cmd-Period stops an import.
+change the break, D joins or splits the day, V shows the photos large, Return imports and
+Esc closes. While you type a name, Return goes to the next name and Cmd-Return imports.
+Cmd-Period stops an import.
 
 ## Lightroom Classic
 
