@@ -367,12 +367,17 @@ struct CullColumn: View {
     var hasCloseUps = true
 
     static let width: CGFloat = 320
+
+    static func isShown(_ cull: CullChoices, hasCloseUps: Bool = true) -> Bool {
+        (hasCloseUps && cull.showsCloseUps) || cull.showsTones || cull.showsDetails
+    }
+
     private static let fade: CGFloat = 28
     private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.panelCorner) }
 
     var body: some View {
         let cull = settings.choices.cull, showsCloseUps = hasCloseUps && cull.showsCloseUps
-        if showsCloseUps || cull.showsTones || cull.showsDetails {
+        if Self.isShown(cull, hasCloseUps: hasCloseUps) {
             VStack(spacing: Theme.gap) {
                 if let item = desk.current {
                     if cull.showsTones { TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item).background(Theme.panel, in: Self.shape) }

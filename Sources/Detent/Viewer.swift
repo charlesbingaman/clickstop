@@ -31,6 +31,11 @@ struct Viewer: View {
 
     private var choices: ScreenChoices { settings.choices }
 
+    /// What the column beside a photo takes. Drawing needs the whole width.
+    private var columnRoom: CGFloat {
+        desk.current != nil && !desk.isDrawing && CullColumn.isShown(choices.cull, hasCloseUps: false) ? CullColumn.width + 2 * Theme.gap : 0
+    }
+
     var body: some View {
         ZStack {
             // Photos sit on a neutral gray, so that nothing colored touches them.
@@ -97,6 +102,7 @@ struct Viewer: View {
             .padding(16)
             // Below the photo's name, also where it takes two rows.
             .padding(.top, desk.current == nil ? 0 : 106)
+            .padding(.trailing, columnRoom)
         }
     }
 
@@ -170,7 +176,7 @@ struct Viewer: View {
         }
         .font(Theme.text(13))
         .padding(16)
-        .frame(width: 440)
+        .frame(maxWidth: 440)
         .floatingGlass(in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .contain)
     }
@@ -182,7 +188,6 @@ struct Viewer: View {
                 PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, cornerRoom: 52,
                            note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
                     .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
-                // The tools for drawing need the whole width.
                 if !desk.isDrawing { CullColumn(desk: desk, settings: settings, hasCloseUps: false).padding(Theme.gap) }
             }
         } else if model.hasFrame {
