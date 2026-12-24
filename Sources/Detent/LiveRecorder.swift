@@ -57,10 +57,10 @@ private actor LiveWriter {
     func add(_ jpeg: Data, at seconds: TimeInterval) {
         guard fault == nil, let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
-        if writer == nil {
-            do { try begin(width: image.width & ~1, height: image.height & ~1) } catch { fault = error }
-        }
         let time = CMTime(seconds: seconds, preferredTimescale: 600)
+        if writer == nil {
+            do { try begin(width: image.width & ~1, height: image.height & ~1, at: time) } catch { fault = error }
+        }
         guard let input, let adaptor, input.isReadyForMoreMediaData, time > lastTime, let pool = adaptor.pixelBufferPool else { return }
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
@@ -75,7 +75,8 @@ private actor LiveWriter {
         if adaptor.append(buffer, withPresentationTime: time) { lastTime = time } else { fault = writer?.error }
     }
 
-    private func begin(width: Int, height: Int) throws {
+    /// The movie starts with its first picture: from zero, it would start with an empty moment.
+    private func begin(width: Int, height: Int, at time: CMTime) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let writer = try AVAssetWriter(outputURL: partial, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -89,7 +90,7 @@ private actor LiveWriter {
         ])
         writer.add(input)
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
-        writer.startSession(atSourceTime: .zero)
+        writer.startSession(atSourceTime: time)
         (self.writer, self.input, self.adaptor) = (writer, input, adaptor)
     }
 

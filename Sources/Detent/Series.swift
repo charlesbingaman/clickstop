@@ -31,7 +31,7 @@ final class SeriesControl: ObservableObject {
     var summary: String {
         let round = switch plan.shot {
         case .single: plan.rounds == 1 ? "1 photo" : ""
-        case .bracket: "\(plan.bracketCount) × \(plan.bracketStops.formatted()) EV"
+        case .bracket: "\(plan.bracketCount) × \(Self.stops(plan.bracketStops))"
         case .stack: "Stack of \(plan.stackCount)"
         case .bulb: "Bulb \(Self.time(plan.bulbSeconds))"
         }
@@ -68,6 +68,8 @@ final class SeriesControl: ObservableObject {
         task?.cancel()
     }
 
+    static func stops(_ stops: Double) -> String { "\(stops.formatted(.number.precision(.fractionLength(0...1)))) EV" }
+
     static func time(_ seconds: Double) -> String {
         guard seconds >= 60 else { return "\(seconds.formatted(.number.precision(.fractionLength(0...1)))) s" }
         let whole = Int(seconds.rounded())
@@ -83,6 +85,19 @@ struct SeriesPanel: View {
     @ObservedObject var series: SeriesControl
 
     var body: some View {
+        // Fits the smallest window: the rows scroll, while the warnings and Start stay in view.
+        AtMost(height: 640) {
+            VStack(spacing: 0) {
+                rows
+                footer
+            }
+        }
+        .frame(width: 400)
+        .monospacedDigit()
+        .disabled(series.isRunning && series.isStopping)
+    }
+
+    private var rows: some View {
         Form {
             Section {
                 Picker("Each time", selection: $series.plan.shot) {
@@ -106,33 +121,33 @@ struct SeriesPanel: View {
                 if let photos = series.plan.photos { LabeledContent("Photos", value: photos.formatted()) }
                 if let time = series.plan.duration(on: model.camera), time > 1 { LabeledContent("Takes about", value: SeriesControl.time(time)) }
                 if let left = model.camera.photosLeft { LabeledContent("Room on the card", value: "\(left.formatted()) photos") }
-                if model.isConnected, let problem = series.plan.problem(on: model.camera) {
-                    Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
-                }
-                if model.isConnected, let warning = series.plan.warning(on: model.camera) {
-                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
-                }
-                if model.isConnected {
-                    ForEach(model.seriesDoubts, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) }
-                }
-                HStack {
-                    Button("Reset to One Photo") { series.plan = SeriesPlan() }.disabled(series.plan.isJustOnePhoto)
-                    Spacer()
-                    if series.isRunning {
-                        Button("Stop", role: .destructive, action: series.stop)
-                    } else {
-                        Button("Start") { series.isOpen = false; model.pressShutter() }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(!model.isConnected || series.plan.problem(on: model.camera) != nil)
-                    }
-                }
             }
-            .monospacedDigit()
         }
         .formStyle(.grouped)
-        .frame(width: 400)
-        .fixedSize(horizontal: false, vertical: true)
-        .disabled(series.isRunning && series.isStopping)
+        .scrollIndicatorsFlash(onAppear: true)
+    }
+
+    private var footer: some View {
+        let problem = model.isConnected ? series.plan.problem(on: model.camera) : nil
+        let warnings = model.isConnected ? [problem, series.plan.warning(on: model.camera)].compactMap { $0 } + model.seriesDoubts : []
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(warnings, id: \.self) {
+                Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("Reset to One Photo") { series.plan = SeriesPlan() }.disabled(series.plan.isJustOnePhoto)
+                Spacer()
+                if series.isRunning {
+                    Button("Stop", role: .destructive, action: series.stop)
+                } else {
+                    Button("Start") { series.isOpen = false; model.pressShutter() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!model.isConnected || problem != nil)
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
     }
 
     @ViewBuilder private var details: some View {
@@ -148,7 +163,7 @@ struct SeriesPanel: View {
             .help("Automatic takes the shutter speed on M, and exposure compensation where the camera sets the exposure")
             Picker("Difference", selection: $series.plan.bracketStops) {
                 ForEach([1.0 / 3, 2.0 / 3, 1, 1.5, 2, 3], id: \.self) { stops in
-                    Text("\(stops.formatted(.number.precision(.fractionLength(0...1)))) EV").tag(stops)
+                    Text(SeriesControl.stops(stops)).tag(stops)
                 }
             }
             ownFolder("Each bracket in its own folder")
@@ -193,6 +208,20 @@ struct SeriesPanel: View {
     }
 
     private func numbers(_ usual: Int..., including own: Int) -> [Int] { own < 2 || usual.contains(own) ? usual : (usual + [own]).sorted() }
+}
+
+/// As high as its content, up to a limit from which the content has to do with less.
+private struct AtMost: Layout {
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let whole = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: whole.width, height: min(whole.height, height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
 }
 
 /// When a series starts by the clock, and when it ends.
