@@ -31,6 +31,8 @@ struct LibraryView: View {
     static let sizes = 120.0...340.0
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
+    @AppStorage("showsLibrarySidebar", store: Storage.defaults) private var showsSidebar = true
+    @AppStorage("librarySidebarWidth", store: Storage.defaults) private var sidebarWidth = 240.0
     @AppStorage("gridSize", store: Storage.defaults) private var size = 190.0
     @ViewState private var columns = 1
     @ViewState private var newName = ""
@@ -40,25 +42,32 @@ struct LibraryView: View {
         if library.isCulling {
             CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
         } else {
-            NavigationSplitView {
-                LibrarySidebar(library: library).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
-            } detail: {
+            // Not a NavigationSplitView: its sidebar reaches up beside the toolbar and pushes the buttons along.
+            // They stay where they are while shooting, however wide the sidebar is.
+            HSplitView {
+                if showsSidebar {
+                    LibrarySidebar(library: library)
+                        .frame(minWidth: 200, idealWidth: sidebarWidth, maxWidth: 340, maxHeight: .infinity)
+                        .onGeometryChange(for: Double.self) { $0.size.width.rounded() } action: { if $0 >= 200 { sidebarWidth = $0 } }
+                }
                 VStack(spacing: 0) {
                     FilterBar(library: library, size: $size)
                     Divider()
                     if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
                     photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
                 }
+                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
                 .background(Theme.ground)
-                .navigationTitle(library.title)
-                .navigationSubtitle(subtitle)
-                .toolbar { toolbar }
-                .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
-                // The arrow keys go to the photos that were found.
-                .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
-                .inspector(isPresented: $showsInfo) {
-                    PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
-                }
+            }
+            .navigationTitle(library.title)
+            .navigationSubtitle(subtitle)
+            .toolbar { toolbar }
+            .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
+            // The arrow keys go to the photos that were found.
+            .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
+            .inspector(isPresented: $showsInfo) {
+                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
             .onAppear {
                 library.follow(settings.choices.cull)
@@ -147,7 +156,11 @@ struct LibraryView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Both where they are while shooting too.
+        // The first is where the shoot's button is while shooting, so the next two are at the same place in both.
+        ToolbarItem(placement: .navigation) {
+            Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left") { showsSidebar.toggle() }
+                .help("\(showsSidebar ? "Hide" : "Show") the list of shoots (⌃⌘S)")
+        }
         ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
         ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
         ToolbarItemGroup(placement: .primaryAction) {

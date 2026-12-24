@@ -195,8 +195,10 @@ struct ShootingView: View {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
-        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }
-        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
+        .customizationBehavior(.disabled)
+        // At the same place in the library, so nothing can go before them.
+        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
+        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) {
             Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
