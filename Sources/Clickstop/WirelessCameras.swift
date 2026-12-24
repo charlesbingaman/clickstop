@@ -18,6 +18,8 @@ final class WirelessCameras: ObservableObject {
         /// Someone has to press OK on the camera.
         case asking
         case connected
+        /// The last photos are copied before the connection ends.
+        case ending
         /// It is known and does not answer. It connects by itself when it is back.
         case away
         /// It was set up for Canon's phone app.
@@ -210,6 +212,7 @@ final class WirelessCameras: ObservableObject {
                 links[id] = nil
                 change(id) { $0.stage = .failed(error.localizedDescription, canPass: Self.canPass(error)) }
                 onStatus?(camera.name, error.localizedDescription)
+                search()
             }
         }
     }
@@ -225,7 +228,12 @@ final class WirelessCameras: ObservableObject {
     }
 
     private func welcome(_ transport: WirelessTransport, _ id: String, _ link: Link) {
-        guard links[id] === link, let camera = self[id], !Task.isCancelled else { return transport.close() }
+        guard links[id] === link, var camera = self[id], !Task.isCancelled else { return transport.close() }
+        if !isKnown(id), id == camera.address.host, !transport.model.isEmpty {
+            // Only now it has said what it is.
+            camera.name = name(for: NetworkCamera(address: camera.address, model: transport.model, serial: nil))
+            change(id) { $0.name = camera.name }
+        }
         link.transport = transport
         link.task = nil
         if let index = known.firstIndex(where: { $0.id == id }) {
@@ -322,7 +330,7 @@ final class WirelessCameras: ObservableObject {
     func disconnect(_ id: String) {
         guard let camera = self[id] else { return }
         resting.insert(id)
-        guard let link = links[id] else { return }
+        guard let link = links[id], camera.stage != .ending else { return }
         link.task?.cancel()
         if link.transport == nil {
             links[id] = nil
@@ -331,6 +339,7 @@ final class WirelessCameras: ObservableObject {
             if wasConnected { onDisconnect?(camera.name) } else { onStatus?(camera.name, "Looking for the camera…") }
             return
         }
+        change(id) { $0.stage = .ending }
         Task {
             await end?(camera.name)
             guard links[id] === link else { return }
@@ -363,6 +372,8 @@ final class WirelessCameras: ObservableObject {
 
     func isConnected(_ name: CameraID) -> Bool { cameras.contains { $0.name == name && links[$0.id] != nil } }
     func isKnown(_ id: String) -> Bool { known.contains { $0.id == id } }
+    /// Whether it connects only when it is asked to.
+    func isResting(_ id: String) -> Bool { resting.contains(id) }
 
     /// Whether a camera is on its way in, so that nobody has to be told how to begin.
     var isConnecting: Bool { cameras.contains { $0.stage == .calling || $0.stage == .asking } }

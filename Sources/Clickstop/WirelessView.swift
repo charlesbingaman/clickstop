@@ -20,14 +20,16 @@ struct WirelessView: View {
                           text: "The camera then appears here. It asks once whether to let this Mac in."),
     ]
 
+    private var isConnected: Bool { wireless.cameras.contains { $0.stage == .connected || $0.stage == .ending } }
+
     private var title: String {
         if wireless.cameras.contains(where: { $0.stage == .asking }) { return "Choose OK on the Camera" }
-        return wireless.cameras.contains { $0.stage == .connected } ? "Connected over Wi-Fi" : "Connect over Wi-Fi"
+        return isConnected ? "Connected over Wi-Fi" : "Connect over Wi-Fi"
     }
 
     private var text: String {
         if wireless.cameras.contains(where: { $0.stage == .asking }) { return "It asks once whether to connect to Clickstop. After that, it knows this Mac." }
-        return wireless.cameras.contains { $0.stage == .connected }
+        return isConnected
             ? "Everything works as on the cable, only slower. Every photo also stays on the memory card."
             : "For when a cable is in the way. The cable is faster and never out of reach."
     }
@@ -39,7 +41,7 @@ struct WirelessView: View {
             Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
             if wireless.isDenied { denied }
             cameras.padding(.top, 6)
-            if !wireless.cameras.contains(where: { $0.stage == .connected }) {
+            if !isConnected {
                 ConnectionSteps(steps: Self.steps).padding(.top, 10)
                 byAddress.padding(.top, 10)
             }
@@ -114,13 +116,14 @@ private struct WirelessRow: View {
         case .calling: "Connecting…"
         case .asking: "Waiting for OK on the camera"
         case .connected: "Connected"
-        case .away: "Not in reach. It connects by itself when it waits for this Mac."
+        case .ending: "Copying the last photos, then it disconnects"
+        case .away: wireless.isResting(camera.id) ? "Not in reach" : "Not in reach. It connects by itself when it waits for this Mac."
         case .waitsForPhone: "Set up for a phone. Choose “Remote control (EOS Utility)” on it."
         case .failed(let reason, _): reason
         }
     }
 
-    private var isWorking: Bool { camera.stage == .calling || camera.stage == .asking }
+    private var isWorking: Bool { [.calling, .asking, .ending].contains(camera.stage) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -138,7 +141,7 @@ private struct WirelessRow: View {
             case .calling, .asking: Button("Cancel") { wireless.disconnect(camera.id) }
             case .connected: Button("Disconnect") { wireless.disconnect(camera.id) }
             case .away: Button("Forget") { wireless.forget(camera.id) }.help("Clickstop no longer looks for this camera")
-            case .waitsForPhone: EmptyView()
+            case .waitsForPhone, .ending: EmptyView()
             }
         }
         .padding(12)
