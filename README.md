@@ -98,6 +98,8 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Setups** (Option-1 to 9) bring back camera settings, overlays, layout and file names at once.
 - **Photo info**: copyright, caption and keywords go into a sidecar file beside each RAW and into Lightroom.
 - **Barcodes**: hold a barcode or QR code into the live view to start a set with its name.
+- **A second copy** of every photo can go to another drive a moment after the first is safe. If the drive is away,
+  photos wait and follow. The camera button in the toolbar says whether your photos are in 2 places.
 - **A loose cable** loses nothing. Detent reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 

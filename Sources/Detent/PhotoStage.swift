@@ -11,6 +11,8 @@ struct PhotoStage: View {
     let place: MarkLook.Place
     /// What else floats at the top in the middle.
     var topRoom: CGFloat = 0
+    /// Said after the photo's name.
+    var note: String?
 
     private var cull: CullChoices { settings.choices.cull }
     private var set: MarkSet? { desk.markSet.flatMap { settings.choices.markSets.indices.contains($0) ? settings.choices.markSets[$0] : nil } }
@@ -34,7 +36,7 @@ struct PhotoStage: View {
             VStack(spacing: 8) {
                 // Side by side, each photo has its own words.
                 if let item = desk.current, !desk.isComparing {
-                    if cull.info != .none { PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info) }
+                    if cull.info != .none { PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note) }
                     Suggestion(desk: desk, item: item)
                 }
             }
@@ -68,6 +70,7 @@ private struct PhotoCaption: View {
     let item: CullItem
     @ObservedObject var marks: MarkBook
     let info: CullChoices.Info
+    let note: String?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -75,6 +78,7 @@ private struct PhotoCaption: View {
             Text(item.name).truncationMode(.middle).fontWeight(.medium)
             if let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(.secondary) }
             if info == .exposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(.secondary) }
+            if let note { Text(note).foregroundStyle(.secondary) }
             if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(.secondary) }
         }
         .font(Theme.text(13)).monospacedDigit().lineLimit(1)

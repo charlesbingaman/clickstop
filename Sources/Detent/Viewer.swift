@@ -12,6 +12,7 @@ struct Viewer: View {
     @ObservedObject private var neutral: NeutralPicker
     @ObservedObject private var client: ClientReview
     @ObservedObject private var codes: CodeReader
+    @ObservedObject private var copies: SecondCopies
     @ObservedObject private var shoots: ShootBook
 
     @ViewState private var isDropping = false
@@ -24,6 +25,7 @@ struct Viewer: View {
         neutral = model.neutral
         client = model.client
         codes = model.codes
+        copies = model.copies
         shoots = model.shoots
     }
 
@@ -164,7 +166,8 @@ struct Viewer: View {
     @ViewBuilder private var picture: some View {
         if desk.current != nil {
             // Room for the button that leads back.
-            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, topRoom: 54)
+            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, topRoom: 54,
+                       note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
                 .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
         } else if model.hasFrame {
             LiveFrame(live: model.live)
