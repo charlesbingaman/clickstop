@@ -304,6 +304,31 @@ import Testing
         #expect(given.count == 4)
     }
 
+    @Test func aRejectDuringAnImportCountsAfterAStop() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let camera = await camera(Self.photos(20, from: 8))
+        let (importer, _) = try await importer(camera)
+        var given: [String: PhotoMarks] = [:]
+        importer.onMarked = { marks, _, copy in given[copy.lastPathComponent] = marks }
+        await camera.setReadDelay(.milliseconds(10))
+        let shots = importer.shoots[0].shots, cull = importer.cull
+        cull.open(shots, at: shots[0], from: try #require(importer.source).photos)
+        cull.marks.set([cull.address(of: shots[18]): PhotoMarks(flag: .reject)], name: "Reject")
+        #expect(importer.chosenCount == 19)
+        importer.start()
+        try await until { importer.progress.files >= 4 }
+        // One that is copied, one that is still on the card, and one that is wanted after all.
+        cull.marks.set([cull.address(of: shots[0]): PhotoMarks(stars: 5), cull.address(of: shots[19]): PhotoMarks(flag: .reject),
+                        cull.address(of: shots[18]): PhotoMarks()], name: "Mark")
+        #expect(given == ["Morning_0001.JPG": PhotoMarks(stars: 5)])
+        importer.stop()
+        try await until { importer.phase == .ready }
+        #expect(importer.leftOut == [shots[19]])
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(files().count == 19 && importer.leftOut == [shots[19]] && importer.chosenCount == 0)
+    }
+
     @Test func keepsOnlyThePicks() async throws {
         let (importer, _) = try await importer(camera(Self.photos(3, from: 8) + Self.photos(2, from: 14.5, first: 4)))
         let shots = importer.shoots.flatMap(\.shots), cull = importer.cull

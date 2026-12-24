@@ -40,7 +40,7 @@ struct ImportView: View {
                 ImportPlan(importer: importer, lightroom: importer.lightroom, pauseFrame: $pauseFrame)
                     .inspectorColumnWidth(min: 320, ideal: 360, max: 460)
             }
-            .navigationTitle(cull.isOpen ? "Cull Before Importing" : "Import")
+            .navigationTitle(!cull.isOpen ? "Import" : isCopying || importer.uncopiedCount == 0 ? "Cull Photos" : "Cull Before Importing")
             .navigationSubtitle(cull.isOpen ? cullOverview : overview)
             .toolbar { toolbar }
             .onAppear(perform: listen)
@@ -49,7 +49,12 @@ struct ImportView: View {
                 cull.marks.undo = undo
             }
             .onChange(of: importer.source?.id) { cull.close() }
-            .onDisappear(perform: cull.close)
+            .onDisappear {
+                cull.close()
+                // On another screen, Undo would change marks and choices that are out of sight.
+                importer.undo?.removeAllActions(withTarget: cull.marks)
+                importer.undo?.removeAllActions(withTarget: importer)
+            }
             .onChange(of: importer.shoots.map(\.id)) { _, ids in
                 if selectedShots.isEmpty { selected = [] }
                 if active.map({ !ids.contains($0) }) ?? true { active = importer.shoots.last(where: importer.isChosen)?.id ?? ids.last }
@@ -142,7 +147,8 @@ struct ImportView: View {
             } else {
                 ZStack {
                     // Stays there under the large photos, so that the way back leads to the same place.
-                    days.opacity(cull.isOpen ? 0 : 1).disabled(cull.isOpen).accessibilityHidden(cull.isOpen)
+                    Resting(isHidden: cull.isOpen) { days }.equatable()
+                        .opacity(cull.isOpen ? 0 : 1).disabled(cull.isOpen).accessibilityHidden(cull.isOpen)
                     if cull.isOpen { CardCullView(importer: importer, cull: cull, desk: cull.desk, settings: settings) }
                 }
             }
@@ -317,6 +323,10 @@ struct ImportView: View {
                 .onChange(of: shown) { _, shown in
                     if active == shoot.id, let photo = shown.photo { strip.scrollTo(photo) }
                 }
+                // The side panel takes room from the strip when it comes back, for instance after culling.
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                    if active == shoot.id, let photo = shown.photo, photo == head { strip.scrollTo(photo) }
+                }
             }
             .frame(height: 60)
             .padding(.leading, 52)
@@ -452,6 +462,16 @@ struct ImportView: View {
 }
 
 // MARK: Parts
+
+/// Holds still while something covers it. A mark on a full card would otherwise draw every shoot again, unseen.
+private struct Resting<Content: View>: View, Equatable {
+    let isHidden: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+
+    nonisolated static func == (old: Self, new: Self) -> Bool { old.isHidden && new.isHidden }
+}
 
 /// The side panel: what the import will do, how far it is, and what it did. It is a view of its own
 /// so that selecting a photo does not draw it again.

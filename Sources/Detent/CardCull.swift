@@ -1,5 +1,6 @@
 import AppKit
 import Cameras
+import Combine
 import Ingest
 import Library
 import Shoots
@@ -25,6 +26,7 @@ final class CardCull: ObservableObject {
     private var addresses: [Photo: URL] = [:]
     private var used: Set<URL> = []
     private var learning: Task<Void, Never>?
+    private var counting: AnyCancellable?
 
     /// Tells photos apart, also those of two cards. Cameras use the same names again.
     private struct Photo: Hashable {
@@ -35,7 +37,9 @@ final class CardCull: ObservableObject {
         desk = PhotoDesk(marks: marks, loader: PhotoLoader())
         desk.isOnCard = true
         marks.onChange = { [weak self] photos in self?.changed(photos) }
-        marks.onUndo = { [weak self] photos, name in self?.desk.returnTo(photos, undid: name) }
+        marks.onUndo = { [weak self] photos, text in self?.desk.returnTo(photos, saying: text) }
+        // The desk counts a moment after a mark. The window's title and "Keep Only Picks" wait for that.
+        counting = desk.$tally.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     /// Where the marks of a photo are kept. Photos next to each other share a folder, as the groups expect.

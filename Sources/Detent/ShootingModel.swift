@@ -484,9 +484,9 @@ final class ShootingModel: ObservableObject {
             self?.library.desk.count()
             self?.library.marksChanged()
         }
-        marks.onUndo = { [weak self] photos, name in
+        marks.onUndo = { [weak self] photos, text in
             guard let self else { return }
-            (library.isOpen ? library.desk : desk).returnTo(photos, undid: name)
+            (library.isOpen ? library.desk : desk).returnTo(photos, saying: text)
         }
     }
 

@@ -127,6 +127,8 @@ final class ImportModel: ObservableObject {
     /// Told the marks that a photo got on the card, once its copy is safe, and which it was given before.
     var onMarked: (_ marks: PhotoMarks, _ before: PhotoMarks?, _ copy: URL) -> Void = { _, _, _ in }
     let cull = CardCull()
+    /// Photos that were rejected, or taken back in, while an import was running.
+    private var late: (rejected: Set<UInt32>, wanted: Set<UInt32>) = ([], [])
     /// The copies made since the app started, by the address of the photo on the card. Later marks go to them too.
     private var copies: [URL: (marks: PhotoMarks, files: [(url: URL, isInLightroom: Bool)])] = [:]
     /// Opens what was imported for culling.
@@ -184,8 +186,12 @@ final class ImportModel: ObservableObject {
         ejects = Storage.defaults.bool(forKey: Self.ejectKey)
         secondRoot = Storage.defaults.string(forKey: Self.secondKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
         cull.onReject = { [weak self] rejected, wanted in
-            // An import that is under way copies what was chosen when it began.
-            guard let self, phase != .copying else { return }
+            guard let self else { return }
+            // An import that is under way copies what was chosen when it began. What it leaves behind goes by the marks again.
+            guard phase != .copying else {
+                late = (late.rejected.union(rejected).subtracting(wanted), late.wanted.union(wanted).subtracting(rejected))
+                return
+            }
             choices.excluded = choices.excluded.union(rejected).subtracting(wanted)
         }
         cull.onMark = { [weak self] photos in
@@ -764,6 +770,8 @@ final class ImportModel: ObservableObject {
         // After an import that was stopped, the same choice can simply go on.
         if result.left == 0 { choices.chosen = [:] }
         phase = isGone ? .noSource : .ready
+        choices.excluded = choices.excluded.union(late.rejected).subtracting(late.wanted)
+        late = ([], [])
         findCopied()
         regroup()
         // Without this they would look as if they had been left out on purpose.
