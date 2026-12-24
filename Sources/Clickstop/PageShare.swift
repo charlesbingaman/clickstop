@@ -242,7 +242,7 @@ struct PageShareRows: View {
             }
             if let invitation = page.guests.invitation, let link = page.link {
                 PageInvitationRow(invitation: invitation, link: link, address: page.shortAddress, invite: page.invite,
-                                  cancel: page.isOneTime && !page.guests.isIn.isEmpty ? page.cancelInvitation : nil)
+                                  cancel: page.isOneTime && !page.guests.isIn.isEmpty ? { page.cancelInvitation() } : nil)
             } else {
                 Button("Connect Another Device", action: page.invite)
             }
