@@ -70,8 +70,12 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
                                                                   options: .skipsHiddenFiles)) ?? []
         return items.filter {
             guard (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { return false }
+            #if os(macOS)
             // A package, such as the library of Apple's Photos, looks like a file to everyone else.
             return (try? $0.resourceValues(forKeys: [.isPackageKey]))?.isPackage != true
+            #else
+            return true
+            #endif
         }
     }
 

@@ -30,8 +30,6 @@ import Testing
         }
     }
 
-    #if os(macOS)
-    /// Only where the app runs: going past a folder without looking into it works differently on Linux.
     @Test func opensAnyFolder() throws {
         try withFolder { root in
             func picked(_ folder: String) -> [String] { ShootFolder.picked(root.appendingPathComponent(folder)).map(\.title) }
@@ -53,7 +51,6 @@ import Testing
             #expect(picked("Empty") == ["Empty"] && !ShootFolder(folder: root.appendingPathComponent("Empty")).hasPhotos())
         }
     }
-    #endif
 
     @Test func standsByDayAndThenByShoot() {
         func shoot(_ name: String) -> ShootFolder { ShootFolder(folder: URL(fileURLWithPath: "/p/\(name)")) }
