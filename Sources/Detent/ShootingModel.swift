@@ -1379,7 +1379,9 @@ final class ShootingModel: ObservableObject {
     // MARK: Ending
 
     private var hasPhotosOnTheWay: Bool {
-        isShooting || series.isRunning || isCopying || (session != nil && !rawHold.isEmpty) || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
+        // Right after connecting, the photos that waited are not being copied yet.
+        let isWaiting = isConnected && (toCopy + rawHold.items).contains { $0.camera == cameraName }
+        return isShooting || series.isRunning || isCopying || isWaiting || coming.areExpected() || others.contains(where: \.hasPhotosOnTheWay)
     }
 
     /// Ends a series and a held shutter, and saves every photo that was taken before the app quits. After a minute the
@@ -1392,6 +1394,9 @@ final class ShootingModel: ObservableObject {
         let end = ContinuousClock.now + .seconds(60)
         while hasPhotosOnTheWay, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
     }
+
+    /// The app does not quit after all.
+    func stay() { (isQuitting, isFinishing) = (false, false) }
 
     /// Returns the camera to normal before the app quits.
     func shutDown() async {
@@ -1456,7 +1461,8 @@ final class ShootingModel: ObservableObject {
     private func disconnected(_ id: CameraID) {
         if let side = others.first(where: { $0.id == id }) {
             others.removeAll { $0 === side }
-            problem = "\(side.name) was unplugged."
+            let left = side.photosWaiting
+            problem = "\(side.name) was unplugged." + (left == 0 ? "" : left == 1 ? " 1 of its photos is only on its card." : " \(left) of its photos are only on its card.")
             Task { await side.pause(isLost: true) }
             return
         }
@@ -1483,8 +1489,9 @@ final class ShootingModel: ObservableObject {
         lost = (camera, session)
     }
 
-    /// Photos that can only be copied when the camera is back.
-    var photosOnlyInCamera: Int { session == nil ? Set((toCopy + rawHold.items).map(\.pair)).count : 0 }
+    /// Photos that can only be copied when their camera is back. While Detent tries to connect, it is still away, and
+    /// another camera may have taken its place.
+    var photosOnlyInCamera: Int { Set((toCopy + rawHold.items).filter { !isConnected || $0.camera != cameraName }.map(\.pair)).count }
 
     private var waitingNote: String {
         switch toCopy.count {

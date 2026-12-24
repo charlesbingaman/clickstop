@@ -70,6 +70,9 @@ final class SideCamera: ObservableObject, Identifiable {
         }
     }
 
+    /// A RAW and its JPEG are one photo.
+    var photosWaiting: Int { Set(waiting.map { Self.photo($0.object) }).count }
+
     var hasPhotosOnTheWay: Bool { isShooting || !waiting.isEmpty || coming.areExpected() }
 
     private func watch() async {
