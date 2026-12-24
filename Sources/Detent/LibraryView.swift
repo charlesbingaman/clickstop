@@ -252,6 +252,7 @@ struct LibraryView: View {
 // MARK: Sidebar
 
 private struct LibrarySidebar: View {
+    @Environment(\.keys) private var keys
     @ObservedObject var library: LibraryModel
 
     var body: some View {
@@ -284,7 +285,7 @@ private struct LibrarySidebar: View {
             Button("Add Folder…", systemImage: "plus", action: library.addFolder)
                 .buttonStyle(.borderless)
                 .padding(12)
-                .help("Look through, cull and rate any folder of photos (⌘O). You can also drag one here.")
+                .help(keys.tip("Look through, cull and rate any folder of photos", .addFolder) + ". You can also drag one here.")
         }
         .dropDestination(for: URL.self) { files, _ in
             let folders = files.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
