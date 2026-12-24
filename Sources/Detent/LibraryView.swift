@@ -150,14 +150,29 @@ struct LibraryView: View {
         // Both where they are while shooting too.
         ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
         ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $library.order) {
-                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        ToolbarItem(placement: .primaryAction) {
+            // As wide as the chosen order. A picker would be as wide as the longest one, with a gap before its arrows.
+            Menu {
+                Picker("Sort", selection: $library.order) {
+                    ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(library.order.rawValue)
+                    Image(systemName: "chevron.up.chevron.down").font(Theme.text(8.5, .semibold))
+                }
+                .toolbarWords()
             }
-            .pickerStyle(.menu)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Sort").accessibilityValue(library.order.rawValue)
             .help("Order of the photos in each shoot")
+        }
+        // Or it would share its glass with the next button.
+        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+        ToolbarItemGroup(placement: .primaryAction) {
             Button(showsInfo ? "Hide Photo Info" : "Show Photo Info", systemImage: "info.circle") { showsInfo.toggle() }.help("What the camera wrote (I)")
-            Button(chosen > 1 ? "Cull \(chosen)" : "Cull") { library.cull() }
+            Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.count == 0)
                 .help("Judge these photos one by one (Return)")
