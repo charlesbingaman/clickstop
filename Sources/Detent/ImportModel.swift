@@ -88,7 +88,7 @@ final class ImportModel: ObservableObject {
     @Published var options: Shoot
     @Published var includesMovies: Bool { didSet { UserDefaults.standard.set(includesMovies, forKey: Self.moviesKey); list() } }
     /// A folder on another drive that gets a copy of everything.
-    @Published private(set) var secondRoot: URL? { didSet { UserDefaults.standard.set(secondRoot?.path, forKey: Self.secondKey) } }
+    @Published var secondRoot: URL? { didSet { UserDefaults.standard.set(secondRoot?.path, forKey: Self.secondKey) } }
     @Published var ejects: Bool { didSet { UserDefaults.standard.set(ejects, forKey: Self.ejectKey) } }
     @Published private(set) var problem: String?
     @Published var isOpen = false {
@@ -120,6 +120,7 @@ final class ImportModel: ObservableObject {
     let lightroom: LightroomLink
     private let book: ShootBook
     private var log = CopyLog(file: ImportModel.logFile)
+    private let demoLogFile = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
     /// Everything on the card, and the part of it that is offered.
     private var files: [CardFile] = []
     private var shots: [CardShot] = []
@@ -207,8 +208,8 @@ final class ImportModel: ObservableObject {
         openFolder(folder)
     }
 
-    func openFolder(_ folder: URL) {
-        add(ImportSource(id: "folder:" + folder.path, name: folder.lastPathComponent, kind: .folder, photos: CardFolder(root: folder)))
+    func openFolder(_ folder: URL, isDemo: Bool = false) {
+        add(ImportSource(id: "folder:" + folder.path, name: folder.lastPathComponent, kind: .folder, photos: CardFolder(root: folder), isDemo: isDemo))
         isOpen = true
     }
 
@@ -235,8 +236,7 @@ final class ImportModel: ObservableObject {
         (files, shots, thumbnails, previews, choices) = ([], [], [:], [:], Choices())
         undo?.removeAllActions(withTarget: self)
         phase = .noSource
-        log = CopyLog(file: source?.isDemo == true
-            ? FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt") : Self.logFile)
+        log = CopyLog(file: source?.isDemo == true ? demoLogFile : Self.logFile)
         list()
         read()
     }

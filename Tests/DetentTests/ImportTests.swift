@@ -173,11 +173,81 @@ import Testing
         #expect(importer.chosenCount == 10)
     }
 
+    @Test func goesOnByItselfWhenTheCameraIsBack() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let camera = await camera(Self.photos(12, from: 8))
+        let (importer, _) = try await importer(camera)
+        importer.choices.names[importer.shoots[0].id] = "Market"
+        importer.toggle(importer.shoots[0].shots[11])
+        await camera.setReadDelay(.milliseconds(10))
+        importer.start()
+        try await until { importer.progress.files >= 3 }
+        importer.disconnect()
+        try await until { importer.phase == .noSource }
+        #expect(importer.summary?.left ?? 0 > 0 && importer.summary?.problems.count == 1)
+
+        let session = CameraSession(transport: camera)
+        try await session.open()
+        importer.connect(session, camera: "Canon EOS R5", isDemo: true)
+        try await until { importer.summary?.left == 0 && importer.phase == .ready }
+        #expect(files() == (1...11).map { "2026.12.23 Market/" + String(format: "Market_%04d.JPG", $0) })
+    }
+
+    @Test func copiesACardFolderToTwoPlaces() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let card = root.appendingPathComponent("card"), folder = card.appendingPathComponent("DCIM/100EOSR5")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for number in 1...5 {
+            try Data(repeating: UInt8(number), count: 5000 + number).write(to: folder.appendingPathComponent("IMG_000\(number).JPG"))
+        }
+        let importer = ImportModel(shoots: ShootBook(), lightroom: LightroomLink())
+        importer.options = Shoot(name: "", root: root.appendingPathComponent("one"))
+        importer.openFolder(card, isDemo: true)
+        importer.options.root = root.appendingPathComponent("one")
+        let second = root.appendingPathComponent("two")
+        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+        importer.secondRoot = second
+        defer { importer.secondRoot = nil }
+        try await until { importer.phase == .ready }
+        #expect(importer.chosenCount == 5 && importer.isSecondOnSameDrive)
+        importer.start()
+        try await until { importer.phase == .ready }
+        #expect(importer.summary?.photos == 5 && importer.summary?.secondCopies == 5 && importer.summary?.problems == [])
+        let all = files()
+        let names = all.filter { $0.hasPrefix("one/") }.map { String($0.dropFirst(4)) }
+        #expect(names.count == 5 && all.filter { $0.hasPrefix("two/") }.map { String($0.dropFirst(4)) } == names)
+        for name in names {
+            let copy = try Data(contentsOf: root.appendingPathComponent("one/" + name))
+            #expect(try Data(contentsOf: second.appendingPathComponent(name)) == copy)
+            #expect(copy.count == 5000 + Int(copy[0]))
+        }
+        #expect(all.filter { $0.hasPrefix("card/") }.count == 5)
+    }
+
+    @Test func leavesOutARunAndTakesItBack() async throws {
+        let (importer, _) = try await importer(camera(Self.photos(10, from: 8)))
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        importer.undo = undo
+        let shoot = importer.shoots[0]
+        undo.beginUndoGrouping()
+        importer.toggle(shoot.shots[2])
+        undo.endUndoGrouping()
+        undo.beginUndoGrouping()
+        importer.toggle(shoot.shots[6], throughIn: shoot)
+        undo.endUndoGrouping()
+        #expect(importer.chosenCount == 5)
+        undo.undo()
+        #expect(importer.chosenCount == 9)
+        undo.redo()
+        #expect(importer.chosenCount == 5)
+    }
+
     @Test func theDemoCardIsOffered() async throws {
         let model = ShootingModel()
         model.startDemo()
         try await until { model.importer.suggestedCount > 0 }
-        #expect(model.importer.shoots.map(\.shots.count) == [14, 32, 26] && model.importer.movies == 1)
+        #expect(model.importer.shoots.map(\.shots.count) == [14, 33, 26] && model.importer.movies == 1)
         #expect(model.importer.shoots.map(model.importer.isChosen) == [false, true, true])
         await model.shutDown()
     }

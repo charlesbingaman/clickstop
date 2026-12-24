@@ -115,7 +115,7 @@ final class ShootingModel: ObservableObject {
         }
         // A folder that stands in for a memory card, for trying the import without one.
         if let index = arguments.firstIndex(of: "--card"), arguments.indices.contains(index + 1) {
-            importer.openFolder(URL(fileURLWithPath: arguments[index + 1], isDirectory: true))
+            importer.openFolder(URL(fileURLWithPath: arguments[index + 1], isDirectory: true), isDemo: true)
         }
     }
 
