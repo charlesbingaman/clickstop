@@ -233,8 +233,8 @@ struct DialChooser: View {
             ForEach(settings.choices.dials, id: \.self) { dial in
                 LabeledContent(dial.title) {
                     HStack(spacing: 8) {
-                        Button("Move \(dial.title) Up", systemImage: "chevron.up") { move(dial, -1) }.disabled(settings.choices.dials.first == dial)
-                        Button("Move \(dial.title) Down", systemImage: "chevron.down") { move(dial, 1) }.disabled(settings.choices.dials.last == dial)
+                        Button("Move \(dial.title) Up", systemImage: "chevron.up") { move(dial, -1) }.dimmed(settings.choices.dials.first == dial)
+                        Button("Move \(dial.title) Down", systemImage: "chevron.down") { move(dial, 1) }.dimmed(settings.choices.dials.last == dial)
                         Toggle(dial.title, isOn: shows(dial)).labelsHidden().toggleStyle(.switch).controlSize(.mini)
                             .disabled(settings.choices.dials.count == 1)
                     }

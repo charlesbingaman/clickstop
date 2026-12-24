@@ -9,8 +9,8 @@ struct PhotoStage: View {
     @ObservedObject var marks: MarkBook
     @ObservedObject var settings: ScreenSettings
     let place: MarkLook.Place
-    /// What else floats at the top in the middle.
-    var topRoom: CGFloat = 0
+    /// How much height something else takes in the top left corner.
+    var cornerRoom: CGFloat = 0
     /// Said after the photo's name.
     var note: String?
 
@@ -21,7 +21,7 @@ struct PhotoStage: View {
         ZStack {
             Theme.photoGround
             if desk.isComparing {
-                CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints, topRoom: topRoom)
+                CompareView(desk: desk, zoom: desk.zoom, marks: marks, showsFocus: cull.showsFocusPoints, topRoom: cornerRoom)
             } else if let item = desk.current {
                 PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
                             focusAreas: cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], onSwipe: { desk.next($0) })
@@ -30,18 +30,17 @@ struct PhotoStage: View {
             }
         }
         .overlay {
-            if let set { MarkZones(desk: desk, marks: marks, set: set, middleInset: (topRoom + 44, 0)) }
+            // Labels stand in one row, below what is in the corner and below the photo's name.
+            if let set { MarkZones(desk: desk, marks: marks, set: set, topInset: (cornerRoom, max(cornerRoom, 44))) }
         }
         .overlay(alignment: .top) {
-            VStack(spacing: 8) {
-                // Side by side, each photo has its own words.
-                if let item = desk.current, !desk.isComparing {
-                    if cull.info != .none { PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note) }
-                    Suggestion(desk: desk, item: item)
-                }
+            // Side by side, each photo has its own words.
+            if let item = desk.current, !desk.isComparing {
+                PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note)
+                    .padding(.top, 16)
+                    // As much on both sides, so that it stays in the middle.
+                    .padding(.horizontal, cornerRoom > 0 ? 194 : 16)
             }
-            .padding(.top, 16 + topRoom)
-            .padding(.horizontal, 16)
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 10) {
@@ -63,7 +62,18 @@ extension PhotoRecord {
     }
 }
 
-/// "Winter_0012, 3 of 120, 1/200 s, f/2.8, ISO 400". It is read, not pressed.
+extension PhotoCheck.Remark {
+    /// The eye is only for eyes.
+    var symbol: String {
+        switch self {
+        case .closedEyes: return "eye.trianglebadge.exclamationmark"
+        case .focusElsewhere, .softer, .soft: return "viewfinder.trianglebadge.exclamationmark"
+        case .burnt: return "sun.max.trianglebadge.exclamationmark"
+        }
+    }
+}
+
+/// "Winter_0012, 3 of 120, 1/200 s, f/2.8, ISO 400", and what the Mac noticed. It is read, not pressed.
 private struct PhotoCaption: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var zoom: ZoomState
@@ -73,39 +83,46 @@ private struct PhotoCaption: View {
     let note: String?
 
     var body: some View {
+        let hint = hint
+        if info != .none || hint != nil {
+            // In a small window the name and the remark matter most.
+            ViewThatFits(in: .horizontal) {
+                line(hint, hasExposure: info == .exposure)
+                line(hint, hasExposure: false)
+                line(hint, hasExposure: false, hasPlace: false)
+            }
+        }
+    }
+
+    /// Only ever words, never a mark.
+    private var hint: (symbol: String, words: String)? {
+        let remarks = desk.remarks(on: item.id), words = remarks.map(\.rawValue)
+        if desk.suggestedBest(of: item.id) == item.id {
+            return ("sparkles", (["Suggested best of \(desk.group(of: item.id).count)"] + words).joined(separator: ", "))
+        }
+        return remarks.first.map { ($0.symbol, words.joined(separator: ", ")) }
+    }
+
+    private func line(_ hint: (symbol: String, words: String)?, hasExposure: Bool, hasPlace: Bool = true) -> some View {
         HStack(spacing: 10) {
-            MarkBadge(marks: marks[item.id], hasGround: false)
-            Text(item.name).truncationMode(.middle).fontWeight(.medium)
-            if let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(.secondary) }
-            if info == .exposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(.secondary) }
-            if let note { Text(note).foregroundStyle(.secondary) }
-            if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(.secondary) }
+            if info != .none {
+                MarkBadge(marks: marks[item.id], hasGround: false)
+                Text(item.name).truncationMode(.middle).fontWeight(.medium)
+                if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(.secondary) }
+                if hasExposure, let words = item.record.facts?.exposure, !words.isEmpty { Text(words.joined(separator: ", ")).foregroundStyle(.secondary) }
+                if hasPlace, let note { Text(note).foregroundStyle(.secondary) }
+                if let percent = zoom.percent { Text("\(percent)%").foregroundStyle(.secondary) }
+                if hint != nil { Divider().frame(height: 14) }
+            }
+            if let hint {
+                HStack(spacing: 6) { Image(systemName: hint.symbol); Text(hint.words) }.fontWeight(.medium)
+            }
         }
         .font(Theme.text(13)).monospacedDigit().lineLimit(1)
         .padding(.horizontal, 14).frame(height: 32)
         .background(.regularMaterial, in: Capsule())
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// What the Mac noticed. Only ever words, never a mark.
-private struct Suggestion: View {
-    @ObservedObject var desk: PhotoDesk
-    let item: CullItem
-
-    var body: some View {
-        let remarks = desk.remarks(on: item.id), isBest = desk.suggestedBest(of: item.id) == item.id
-        if isBest || !remarks.isEmpty {
-            HStack(spacing: 8) {
-                Image(systemName: isBest ? "sparkles" : "eye.trianglebadge.exclamationmark")
-                Text(([isBest ? "Suggested best of \(desk.group(of: item.id).count)" : nil] + remarks.map(\.rawValue)).compactMap { $0 }.joined(separator: ", "))
-            }
-            .font(Theme.text(12, .medium)).lineLimit(1)
-            .padding(.horizontal, 12).frame(height: 28)
-            .background(.regularMaterial, in: Capsule())
-            .help("A suggestion made on this Mac. Nothing is marked for you.")
-        }
     }
 }
 

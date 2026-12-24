@@ -6,9 +6,10 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
         public var area: PhotoFacts.Area
         /// How far the eyes are open: about 0.3 is open, below 0.15 is shut. Nil if the eyes could not be found.
         public var eyes: Double?
-        public var sharpness: Double
+        /// Nil if there is too little detail to judge.
+        public var sharpness: Double?
 
-        public init(area: PhotoFacts.Area, eyes: Double?, sharpness: Double) {
+        public init(area: PhotoFacts.Area, eyes: Double?, sharpness: Double?) {
             (self.area, self.eyes, self.sharpness) = (area, eyes, sharpness)
         }
 
@@ -20,13 +21,14 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
     /// Main people first.
     public var faces: [Face]
     /// How crisp the subject is: the faces, or else where the camera focused, or else the crispest part.
-    public var sharpness: Double
-    /// How crisp the crispest part of the photo is.
-    public var sharpest: Double
+    /// Nil if there is too little detail to judge, as on a white dress.
+    public var sharpness: Double?
+    /// How crisp the crispest part of the photo is. Nil if the whole photo shows too little.
+    public var sharpest: Double?
     /// The part of the subject with no detail left in the light areas, from 0 to 1.
     public var burnt: Double
 
-    public init(faces: [Face] = [], sharpness: Double, sharpest: Double, burnt: Double = 0) {
+    public init(faces: [Face] = [], sharpness: Double?, sharpest: Double?, burnt: Double = 0) {
         (self.faces, self.sharpness, self.sharpest, self.burnt) = (faces, sharpness, sharpest, burnt)
     }
 
@@ -42,12 +44,18 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
     public func remarks(comparedTo best: Double? = nil) -> [Remark] {
         var remarks: [Remark] = []
         if faces.contains(where: \.hasClosedEyes) { remarks.append(.closedEyes) }
-        if let best, best > Self.clearlySharp, sharpness < best * 0.55 {
+        let isBestSharp = best.map { $0 > Self.clearlySharp } ?? false
+        if let sharpest {
+            if let best, let sharpness, isBestSharp, sharpness < best * 0.55 {
+                remarks.append(.softer)
+            } else if let sharpness, sharpest > Self.clearlySharp, sharpness < sharpest * 0.25 {
+                remarks.append(.focusElsewhere)
+            } else if sharpest < Self.soft {
+                remarks.append(.soft)
+            }
+        } else if isBestSharp {
+            // The others show the same thing with detail, so here it is lost in the blur.
             remarks.append(.softer)
-        } else if sharpest > Self.clearlySharp, sharpness < sharpest * 0.25 {
-            remarks.append(.focusElsewhere)
-        } else if sharpest < Self.soft {
-            remarks.append(.soft)
         }
         if burnt > 0.12 { remarks.append(.burnt) }
         return remarks
@@ -56,7 +64,8 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
     /// "Sharp, eyes open"
     public func words(for face: Face) -> String {
         if face.hasClosedEyes { return "Eyes closed" }
-        if sharpest < Self.soft || sharpest > Self.clearlySharp && face.sharpness < sharpest * 0.25 { return "Soft" }
+        guard let sharpest, let sharpness = face.sharpness else { return face.eyes == nil ? "Face" : "Eyes open" }
+        if sharpest < Self.soft || sharpest > Self.clearlySharp && sharpness < sharpest * 0.25 { return "Soft" }
         return face.eyes == nil ? "Sharp" : "Sharp, eyes open"
     }
 
@@ -66,11 +75,11 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
     /// The place of the best photo of a group, or nil if none stands out as better to look at first.
     public static func best(of group: [PhotoCheck?]) -> Int? {
         let ready = group.enumerated().compactMap { index, check in check.map { (index, $0) } }
-        guard ready.count == group.count, ready.count > 1 else { return nil }
+        guard ready.count == group.count, ready.count > 1, ready.contains(where: { $0.1.sharpness != nil }) else { return nil }
         // Open eyes come before focus: a sharp blink is still a blink.
         func score(_ check: PhotoCheck) -> Double {
             let shut = check.faces.isEmpty ? 0 : Double(check.faces.filter(\.hasClosedEyes).count) / Double(check.faces.count)
-            return check.sharpness * (1 - 0.8 * shut) * (1 - min(check.burnt, 0.5))
+            return (check.sharpness ?? 0) * (1 - 0.8 * shut) * (1 - min(check.burnt, 0.5))
         }
         return ready.max { score($0.1) < score($1.1) }?.0
     }

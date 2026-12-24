@@ -137,7 +137,7 @@ struct MarkEditor: View {
                 Button("Go Back to How It Was") { change("Go Back") { $0 = before } }.disabled(sets == before)
                 Button("Reset to the First Two") { change("Reset Marking Buttons") { $0 = MarkSet.standard }; settings.editedMarkSet = 0 }
             }
-            Toggle("Inspector", systemImage: "sidebar.right", isOn: $showsInspector).help("What the chosen zone does")
+            Button(showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { showsInspector.toggle() }.help("What the chosen zone does")
             Button("Done", action: close).buttonStyle(.borderedProminent).help("Back to the photos (Esc)")
         }
     }
@@ -149,7 +149,9 @@ struct MarkEditor: View {
             Section("Marking Buttons") {
                 ForEach(Array(sets.enumerated()), id: \.offset) { index, each in
                     HStack {
-                        Label(each.name, systemImage: each.symbol).opacity(each.look.places.isEmpty ? 0.5 : 1)
+                        // The list would leave the name bold when another button is chosen.
+                        Label { Text(each.name).fontWeight(index == self.index ? .semibold : .regular) } icon: { Image(systemName: each.symbol) }
+                            .opacity(each.look.places.isEmpty ? 0.5 : 1)
                         Spacer()
                         KeyCap(key: each.key)
                         Button(each.look.places.isEmpty ? "Show \(each.name)" : "Hide \(each.name)", systemImage: each.look.places.isEmpty ? "eye.slash" : "eye") {
@@ -376,7 +378,9 @@ private struct ActionList: View {
                     ActionSymbol(action: action).frame(width: 22)
                     Text(action.title)
                     Spacer()
-                    Button("Move Up", systemImage: "chevron.up") { actions.swapAt(index, index - 1) }.disabled(index == 0)
+                    if actions.count > 1 {
+                        Button("Move Up", systemImage: "chevron.up") { actions.swapAt(index, index - 1) }.dimmed(index == 0).help("Do this earlier")
+                    }
                     Button("Remove", systemImage: "minus.circle") { actions.remove(at: index) }
                 }
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
@@ -531,8 +535,12 @@ struct MarkingSettings: View {
                             NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }?.makeKeyAndOrderFront(nil)
                         }
                     } label: {
-                        Label(set.name, systemImage: set.symbol)
-                        Text(set.buttons.map { $0.title() }.joined(separator: ", ")).lineLimit(1)
+                        Label {
+                            Text(set.name)
+                            Text(set.buttons.map { $0.title() }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        } icon: {
+                            Image(systemName: set.symbol)
+                        }
                     }
                 }
             }

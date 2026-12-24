@@ -23,7 +23,7 @@ enum PhotoChecker {
         let faces = faces(in: small, gray)
         let sharpest = gray.sharpness()
         let subject = faces.first?.area ?? item.record.facts.flatMap(focusArea)
-        let sharpness = faces.first?.sharpness ?? subject.map { gray.sharpness(in: $0) } ?? sharpest
+        let sharpness = faces.first.map(\.sharpness) ?? subject.map { gray.sharpness(in: $0) } ?? sharpest
         return PhotoCheck(faces: faces, sharpness: sharpness, sharpest: sharpest, burnt: subject.map { gray.burnt(in: $0) } ?? 0)
     }
 

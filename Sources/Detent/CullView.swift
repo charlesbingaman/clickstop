@@ -59,8 +59,11 @@ struct CullView: View {
             Button("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Toggle("Close-Ups", systemImage: "person.crop.square", isOn: $settings.choices.cull.showsCloseUps)
-                .help("Faces and the focus point, large (F)")
+            // A filled icon and not a blue button, which would compete with the main one.
+            Button(cull.showsCloseUps ? "Hide Close-Ups" : "Show Close-Ups", systemImage: cull.showsCloseUps ? "person.crop.square.fill" : "person.crop.square") {
+                settings.choices.cull.showsCloseUps.toggle()
+            }
+            .help("Faces and the focus point, large (F)")
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
@@ -93,6 +96,7 @@ struct CullOptions: View {
             ForEach(PhotoGroups.pauses, id: \.self) { Text(CullChoices.title(ofPause: $0)).tag($0) }
         }
         Toggle(words("Suggest Closed Eyes and Missed Focus"), isOn: $settings.choices.cull.showsSuggestions)
+            .help("Found on this Mac. Nothing is ever marked for you.")
         if isMenu { Divider() }
         Toggle(words("Show Focus Points"), isOn: $settings.choices.cull.showsFocusPoints)
         Toggle(words("Show Marking Bar"), isOn: $settings.choices.cull.showsBar)

@@ -138,14 +138,32 @@ import Testing
     }
 
     @Test func measuresSharpness() {
-        let steps = [0, 1, 3, 6].map { picture(blur: $0).sharpness() }
-        #expect(steps == steps.sorted(by: >) && steps[0] > 1.5 * steps[2])
+        let steps = [0, 1, 3, 6].compactMap { picture(blur: $0).sharpness() }
+        #expect(steps.count == 4 && steps == steps.sorted(by: >) && steps[0] > 1.5 * steps[2])
         let flat = GrayPicture(width: 64, height: 64, levels: (0..<4096).map { UInt8(120 + $0 % 3) })
-        #expect(flat.sharpness() == 0)
-        #expect(picture(blur: 0).sharpness(in: .init(x: 0.4, y: 0.4, width: 0.2, height: 0.2)) > 0)
-        #expect(picture(blur: 0).sharpness(in: .init(x: 1.4, y: 0.4, width: 0.2, height: 0.2)) == 0)
+        #expect(flat.sharpness() == nil)
+        #expect((picture(blur: 0).sharpness(in: .init(x: 0.4, y: 0.4, width: 0.2, height: 0.2)) ?? 0) > 0)
+        #expect(picture(blur: 0).sharpness(in: .init(x: 1.4, y: 0.4, width: 0.2, height: 0.2)) == nil)
         let white = GrayPicture(width: 10, height: 10, levels: (0..<100).map { $0 < 30 ? 255 : 100 })
         #expect(white.burnt() == 0.3 && white.burnt(in: .init(x: 0, y: 0, width: 1, height: 0.3)) == 1)
+    }
+
+    /// A disc before a plain wall, its edge as wide as given.
+    private func disc(edge: Double, radius: Double = 200) -> GrayPicture {
+        let (width, height) = (1200, 800)
+        let levels = (0..<width * height).map { i -> UInt8 in
+            let away = hypot(Double(i % width) - 600, Double(i / width) - 400) - radius
+            return UInt8(60 + 120 * min(max(0.5 - away / edge, 0), 1))
+        }
+        return GrayPicture(width: width, height: height, levels: levels)
+    }
+
+    @Test func plainPicturesAreNotCalledSoft() throws {
+        func remarks(_ picture: GrayPicture) -> [PhotoCheck.Remark] { PhotoCheck(sharpness: picture.sharpness(), sharpest: picture.sharpness()).remarks() }
+        #expect(remarks(disc(edge: 1)).isEmpty)
+        #expect(remarks(disc(edge: 40)) == [.soft])
+        // A few specks say nothing about the rest.
+        #expect(disc(edge: 1, radius: 12).sharpness() == nil && remarks(disc(edge: 40, radius: 12)).isEmpty)
     }
 
     @Test func remarksOnlyOnClearCases() {
@@ -158,6 +176,11 @@ import Testing
         #expect(PhotoCheck(sharpness: 4, sharpest: 20).remarks() == [.focusElsewhere])
         #expect(PhotoCheck(sharpness: 1, sharpest: 2).remarks() == [.soft])
         #expect(PhotoCheck(sharpness: 20, sharpest: 20, burnt: 0.3).remarks() == [.burnt])
+        // Too little detail to judge: nothing is said, unless the others of the group show it sharp.
+        #expect(PhotoCheck(sharpness: nil, sharpest: nil).remarks().isEmpty && PhotoCheck(sharpness: nil, sharpest: nil).remarks(comparedTo: 8).isEmpty)
+        #expect(PhotoCheck(sharpness: nil, sharpest: nil).remarks(comparedTo: 20) == [.softer])
+        #expect(PhotoCheck(sharpness: nil, sharpest: 20).remarks(comparedTo: 20).isEmpty)
+        #expect(PhotoCheck.best(of: [PhotoCheck(sharpness: nil, sharpest: nil), PhotoCheck(sharpness: nil, sharpest: nil)]) == nil)
         let blink = PhotoCheck(faces: [face(0.05)], sharpness: 22, sharpest: 25), good = PhotoCheck(faces: [face(0.3)], sharpness: 18, sharpest: 25)
         #expect(PhotoCheck.best(of: [blink, good]) == 1 && PhotoCheck.best(of: [good, nil]) == nil && PhotoCheck.best(of: [good]) == nil)
     }
