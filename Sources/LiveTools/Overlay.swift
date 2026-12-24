@@ -177,8 +177,8 @@ public struct Overlay: Codable, Equatable, Identifiable, Sendable {
                 (from, to) = (CGPoint(x: 0, y: 1), CGPoint(x: -1, y: 0))
                 rest = CGRect(x: area.minX, y: area.minY, width: area.width, height: area.height - side)
             }
-            for step in (points.isEmpty ? 0 : 1)...16 {
-                let angle = Double(step) / 16 * .pi / 2
+            for step in (points.isEmpty ? 0 : 1)...48 {
+                let angle = Double(step) / 48 * .pi / 2
                 points.append(CGPoint(x: (center.x + side * (cos(angle) * from.x + sin(angle) * to.x)) / phi,
                                       y: center.y + side * (cos(angle) * from.y + sin(angle) * to.y)))
             }
