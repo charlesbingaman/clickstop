@@ -510,6 +510,7 @@ final class ShootingModel: ObservableObject {
         // Otherwise it would be fetched as a missed photo after the cable was out.
         shotNames.insert(raw.object.fileName)
         importer.staysOnCard(raw.object)
+        log.add(.event, "\(raw.object.fileName) stays on the memory card, because its JPEG is saved")
     }
 
     private func copyHeld(_ raws: [WaitingPhoto]) {
