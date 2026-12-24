@@ -86,12 +86,11 @@ struct SeriesPanel: View {
 
     var body: some View {
         // Fits the smallest window: the rows scroll, while the warnings and Start stay in view.
-        AtMost(height: 640) {
-            VStack(spacing: 0) {
-                rows
-                footer
-            }
+        VStack(spacing: 0) {
+            rows
+            footer
         }
+        .atMost(height: 640)
         .frame(width: 400)
         .monospacedDigit()
         .disabled(series.isRunning && series.isStopping)
@@ -222,6 +221,11 @@ private struct AtMost: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
+}
+
+extension View {
+    /// For panels that scroll where the smallest window is lower than their rows.
+    func atMost(height: CGFloat) -> some View { AtMost(height: height) { self } }
 }
 
 /// When a series starts by the clock, and when it ends.

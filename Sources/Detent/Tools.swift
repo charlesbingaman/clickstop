@@ -107,8 +107,9 @@ struct ToolTray: View {
             Section { NightRows(night: settings.night) }
         }
         .formStyle(.grouped)
+        .scrollIndicatorsFlash(onAppear: true)
+        .atMost(height: 640)
         .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Nothing is chosen while overlays are off.
