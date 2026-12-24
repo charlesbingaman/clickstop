@@ -35,6 +35,15 @@ import Testing
         #expect(hearing.trouble(at: 103.5) == .nothing)
     }
 
+    @Test func givesAHeadsetMoreTime() {
+        var hearing = Hearing(at: 0, patience: 8)
+        #expect(hearing.trouble(at: 7) == nil && hearing.trouble(at: 9) == .nothing)
+        for step in 0..<70 { hearing.heard(Loudness(middle: 0, peak: 0), for: 0.1, at: Double(step) / 10) }
+        #expect(hearing.trouble(at: 7) == nil)
+        for step in 70..<90 { hearing.heard(Loudness(middle: 0, peak: 0), for: 0.1, at: Double(step) / 10) }
+        #expect(hearing.trouble(at: 9) == .silence)
+    }
+
     @Test func noticesOneThatStops() {
         var hearing = Hearing(at: 0)
         hearing.heard(sound(-60), for: 0.1, at: 50)

@@ -142,7 +142,12 @@ struct VoiceSection: View {
     // MARK: Does it hear me?
 
     @ViewBuilder private var check: some View {
-        LabeledContent("Level") { SoundBars(meter: voice.meter, count: 24) }
+        LabeledContent {
+            SoundBars(meter: voice.meter, count: 24)
+        } label: {
+            Text("Level")
+            if voice.microphone?.isBluetooth == true { Text("Headphones play in call quality while their microphone is on.") }
+        }
         LabeledContent("Heard") {
             Text(heard).foregroundStyle(voice.trouble == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.alert))
                 .lineLimit(2, reservesSpace: true).truncationMode(.head).multilineTextAlignment(.trailing)

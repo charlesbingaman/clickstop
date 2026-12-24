@@ -62,6 +62,7 @@ public struct Hearing: Sendable {
     }
 
     private let start: Double
+    private let patience: Double
     private var last: Double?
     private var lastAlive: Double?
     /// The room without anyone speaking, in decibels.
@@ -69,7 +70,8 @@ public struct Hearing: Sendable {
     /// For how long someone seems to have spoken since the last words.
     private var talk = 0.0
 
-    public init(at time: Double) { start = time }
+    /// - Parameter patience: how long the first sound may take. A wireless headset needs a while to turn its microphone on.
+    public init(at time: Double, patience: Double = 3) { (start, self.patience) = (time, patience) }
 
     /// The loudest so far, for the log.
     public private(set) var loudest = -120.0
@@ -89,9 +91,9 @@ public struct Hearing: Sendable {
     public mutating func understood() { talk = 0 }
 
     public func trouble(at time: Double) -> Trouble? {
-        if time - (last ?? start) > 3 { return .nothing }
+        if time - max(last ?? start, start + patience - 3) > 3 { return .nothing }
         // Some microphones send zeros while nobody speaks, but not from the start.
-        if let lastAlive { if time - lastAlive > 30 { return .silence } } else if last != nil, time - start > 3 { return .silence }
+        if let lastAlive { if time - lastAlive > 30 { return .silence } } else if last != nil, time - start > patience { return .silence }
         return talk > 4 ? .noWords : nil
     }
 }

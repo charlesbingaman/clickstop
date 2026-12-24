@@ -7,6 +7,8 @@ struct Microphone: Codable, Hashable, Identifiable {
     /// What macOS calls it, the same after it was unplugged.
     var id: String
     var name: String
+    /// AirPods and the like. They need a moment to turn the microphone on, and play sound in call quality until it is off again.
+    var isBluetooth: Bool?
 }
 
 /// The microphones there are now, and the one the Mac uses by itself.
@@ -39,11 +41,12 @@ final class Microphones: ObservableObject {
     private nonisolated static func find() -> (all: [Microphone], usual: Microphone?) {
         if let demo = DemoVoice.shared { return ([demo.microphone], demo.microphone) }
         let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-            .map { Microphone(id: $0.uniqueID, name: $0.localizedName) }
+            .map { Microphone(id: $0.uniqueID, name: $0.localizedName, isBluetooth: bluetooth.contains(UInt32(bitPattern: $0.transportType))) }
         let id = usualID() ?? AVCaptureDevice.default(for: .audio)?.uniqueID
         return (found, found.first { $0.id == id } ?? found.first)
     }
 
+    private nonisolated static let bluetooth = [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE]
     private nonisolated static let usualAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
     /// What is chosen in System Settings, under Sound.

@@ -185,7 +185,7 @@ final class VoiceControl: ObservableObject {
         }
         self.source = source
         (microphone, trouble, kind, connected) = (best, nil, "", Self.now)
-        ears = Hearing(at: connected)
+        ears = Hearing(at: connected, patience: best.isBluetooth == true ? 8 : 3)
         source.start()
     }
 
