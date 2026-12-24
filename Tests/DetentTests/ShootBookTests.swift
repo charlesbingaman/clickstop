@@ -59,6 +59,16 @@ import Testing
     }
 }
 
+@Suite struct NightModeTests {
+    @Test func staysReadable() {
+        var look = NightMode.Look()
+        (look.brightness, look.redness) = (0, 1)
+        #expect(look.levels == (NightMode.Look.darkest, 0, 0))
+        (look.brightness, look.redness) = (1, 0)
+        #expect(look.levels == (1, 1, 1))
+    }
+}
+
 /// What the app says when no camera is connected.
 @MainActor @Suite struct ConnectionTests {
     @Test func tellsApartWhyThereIsNoCamera() {

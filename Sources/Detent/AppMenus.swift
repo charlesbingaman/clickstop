@@ -18,6 +18,7 @@ struct AppMenus: Commands {
     @ObservedObject private var culled: PhotoDesk
     @ObservedObject private var choice: LibraryChoice
     @ObservedObject private var client: ClientReview
+    @ObservedObject private var night: NightMode
 
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
@@ -37,6 +38,7 @@ struct AppMenus: Commands {
         culled = model.library.desk
         choice = model.library.choice
         client = model.client
+        night = settings.night
     }
 
     var body: some Commands {
@@ -136,6 +138,7 @@ struct AppMenus: Commands {
         }
         .keyboardShortcut("d", modifiers: [.command, .shift])
         Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }
+        Toggle("Night Mode", systemImage: "moon", isOn: $night.isOn).keyboardShortcut("n", modifiers: [.command, .option])
         if importer.isOpen {
             Button(importer.showsInspector ? "Hide Import Inspector" : "Show Import Inspector", systemImage: "sidebar.right") {
                 importer.showsInspector.toggle()

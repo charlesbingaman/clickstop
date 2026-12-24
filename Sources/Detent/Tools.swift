@@ -99,6 +99,7 @@ struct ToolTray: View {
                         .help("Colors, grids, crops, pictures and limits (Command-Option-I)")
                 }
             }
+            Section { NightRows(night: settings.night) }
         }
         .formStyle(.grouped)
         .frame(width: 460)

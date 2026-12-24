@@ -130,7 +130,10 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **File format, white balance, drive, metering and focus** open as grids from the buttons below the dials.
   Everything else the camera lets the computer change is in Camera Settings (X).
 - **Focus** (K): tap to focus, move the lens in fine steps, and magnify by itself while it moves.
-- **Series** (Q): brackets, focus stacks between two points set on the live view, intervals, a timer and Bulb.
+- **Series** (Q): brackets of up to 19 photos by shutter speed, aperture or ISO, focus stacks between two points set on
+  the live view, intervals, a timer and Bulb. A series can start and end by the clock, also on chosen days of the week.
+- **Night Mode** (Option-Cmd-N) darkens and reddens the display, for work in the dark. The Mac's own colors come back
+  when Detent quits.
 - **Overlays** (Option-Cmd-I): grids, spirals, safe areas, frames, your own lines at any angle, crops of any
   shape, and a layout or an earlier photo over the live view. Colors, thickness and opacity are yours, and sets
   of overlays can be saved.

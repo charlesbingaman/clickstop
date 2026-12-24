@@ -26,6 +26,7 @@ struct ShootingView: View {
     @ViewState private var showsTools = false
     @ViewState private var showsCamera = false
     /// The setting whose values are open in a grid.
+    @ViewState private var showsNight = false
     @ViewState private var openTile: CameraSetting?
     /// Asked for its place when something happens there, because a reported one can be out of date.
     @ViewState private var viewerPlace = PlaceFinder.Place()
@@ -175,6 +176,13 @@ struct ShootingView: View {
         }
         ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
+        // Few need it, so it waits in View > Customize Toolbar.
+        ToolbarItem(id: "night", placement: .primaryAction) {
+            Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
+                .help("Darken and redden the display (Command-Option-N)")
+                .popover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
+        }
+        .defaultCustomization(.hidden)
     }
 
     private var sends: Bool { shoots.current?.sendsToLightroom == true }

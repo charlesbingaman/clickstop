@@ -36,7 +36,7 @@ final class SeriesControl: ObservableObject {
         case .bulb: "Bulb \(Self.time(plan.bulbSeconds))"
         }
         let rounds = plan.rounds == 0 ? "until stopped" : plan.rounds == 1 ? "" : plan.shot == .single ? "\(plan.rounds) photos" : "\(plan.rounds) times"
-        let delay = plan.delay > 0 && plan.rounds == 1 ? "in \(Self.time(plan.delay))" : ""
+        let delay = plan.schedule.map { "at \(SeriesSchedule.name(of: $0.start))" } ?? (plan.delay > 0 && plan.rounds == 1 ? "in \(Self.time(plan.delay))" : "")
         return [round, rounds, delay].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
@@ -99,14 +99,18 @@ struct SeriesPanel: View {
                     Text("Until stopped").tag(0)
                 }
                 if series.plan.rounds != 1 { seconds("Every", $series.plan.interval, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600) }
-                seconds("Start after", $series.plan.delay, 0, 2, 5, 10, 20, 30, 60)
+                if series.plan.schedule == nil { seconds("Start after", $series.plan.delay, 0, 2, 5, 10, 20, 30, 60) }
             }
+            Section("Schedule") { ScheduleRows(schedule: $series.plan.schedule) }
             Section {
                 if let photos = series.plan.photos { LabeledContent("Photos", value: photos.formatted()) }
                 if let time = series.plan.duration(on: model.camera), time > 1 { LabeledContent("Takes about", value: SeriesControl.time(time)) }
                 if let left = model.camera.photosLeft { LabeledContent("Room on the card", value: "\(left.formatted()) photos") }
                 if model.isConnected, let problem = series.plan.problem(on: model.camera) {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+                }
+                if model.isConnected, let warning = series.plan.warning(on: model.camera) {
+                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
                 }
                 if model.isConnected {
                     ForEach(model.seriesDoubts, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) }
@@ -136,7 +140,12 @@ struct SeriesPanel: View {
         case .single:
             SettingPicker(model: model, setting: .drive)
         case .bracket:
-            Picker("Photos", selection: $series.plan.bracketCount) { ForEach([3, 5, 7, 9], id: \.self) { Text("\($0)").tag($0) } }
+            Picker("Photos", selection: $series.plan.bracketCount) { ForEach(Array(stride(from: 3, through: 19, by: 2)), id: \.self) { Text("\($0)").tag($0) } }
+            Picker("Changes", selection: $series.plan.bracketSetting) {
+                Text("Automatic").tag(CameraSetting?.none)
+                ForEach([CameraSetting.shutterSpeed, .aperture, .iso], id: \.self) { Text($0.rowTitle).tag(CameraSetting?.some($0)) }
+            }
+            .help("Automatic takes the shutter speed on M, and exposure compensation where the camera sets the exposure")
             Picker("Difference", selection: $series.plan.bracketStops) {
                 ForEach([1.0 / 3, 2.0 / 3, 1, 1.5, 2, 3], id: \.self) { stops in
                     Text("\(stops.formatted(.number.precision(.fractionLength(0...1)))) EV").tag(stops)
@@ -184,6 +193,52 @@ struct SeriesPanel: View {
     }
 
     private func numbers(_ usual: Int..., including own: Int) -> [Int] { own < 2 || usual.contains(own) ? usual : (usual + [own]).sorted() }
+}
+
+/// When a series starts by the clock, and when it ends.
+private struct ScheduleRows: View {
+    @Binding var schedule: SeriesSchedule?
+
+    var body: some View {
+        Toggle("Start at a time", isOn: Binding(get: { schedule != nil }, set: { schedule = $0 ? SeriesSchedule() : nil }))
+        if let now = schedule {
+            DatePicker("Starts", selection: time(\.start, now), displayedComponents: .hourAndMinute)
+            Toggle("End at a time", isOn: Binding(get: { now.end != nil }, set: { schedule?.end = $0 ? (now.start + 60) % 1440 : nil }))
+            if let end = now.end {
+                DatePicker(end <= now.start ? "Ends the next day" : "Ends", selection: Binding(
+                    get: { Self.date(end) }, set: { schedule?.end = Self.minutes($0) }), displayedComponents: .hourAndMinute)
+            }
+            LabeledContent("Repeats") {
+                HStack(spacing: 4) {
+                    ForEach(SeriesSchedule.week(), id: \.self) { day in
+                        Toggle(Calendar.current.veryShortStandaloneWeekdaySymbols[day - 1], isOn: Binding(get: { now.days.contains(day) }, set: { isOn in
+                            if isOn { schedule?.days.insert(day) } else { schedule?.days.remove(day) }
+                        }))
+                        .toggleStyle(.button)
+                        .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                    }
+                }
+            }
+            if let next = now.next(at: Date()) {
+                Text("\(now.days.isEmpty ? "Runs once. " : "")The next start is \(next.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute())). "
+                    + "Press the shutter to arm it, and leave the Mac open and on power.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func time(_ path: WritableKeyPath<SeriesSchedule, Int>, _ now: SeriesSchedule) -> Binding<Date> {
+        Binding(get: { Self.date(now[keyPath: path]) }, set: { schedule?[keyPath: path] = Self.minutes($0) })
+    }
+
+    private static func date(_ minutes: Int) -> Date {
+        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
+    }
+
+    private static func minutes(_ date: Date) -> Int {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
 }
 
 /// The shutter. It takes a photo, starts what the series panel says, and stops it again. In a
