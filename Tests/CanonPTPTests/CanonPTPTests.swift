@@ -283,6 +283,24 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await session.takePendingObjects().isEmpty)
     }
 
+    @Test func aPhotoStaysTheSameWhileTheNextOneIsTaken() async throws {
+        let first = Data(repeating: 1, count: 5000), second = Data(repeating: 2, count: 7000)
+        let camera = SimulatedCamera(photo: first, frame: Data([2]))
+        let session = CameraSession(transport: camera)
+        try await session.open()
+        try await session.takePhoto(autofocus: false)
+        await camera.setPhoto(second)
+        try await session.takePhoto(autofocus: false)
+        try await session.pollEvents()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var copies: [Data] = []
+        for object in await session.takePendingObjects() {
+            copies.append(try Data(contentsOf: await PhotoStore.save(object, from: session, in: folder, as: object.fileName)))
+        }
+        #expect(copies == [first, second])
+    }
+
     @Test func incompleteDownloadLeavesNothingBehind() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

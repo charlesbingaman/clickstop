@@ -46,14 +46,11 @@ struct PhotoStrip: View {
     private var column: some View {
         ScrollViewReader { scroller in
             ScrollView(showsIndicators: false) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: min(size, 140)), spacing: 10)], spacing: 10) {
-                    ForEach(desk.items) { item in
-                        VStack(alignment: .leading, spacing: 5) {
-                            StripThumb(desk: desk, item: item, isShaped: true)
-                            StripCaption(desk: desk, settings: settings, item: item, name: item.name, isNewest: item.id == desk.items.first?.id)
-                                .font(Theme.text(12)).frame(height: 18)
-                        }
-                        .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
+                let columns = max(Int((size + 10) / (min(size, 140) + 10)), 1)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: columns), spacing: 0) {
+                    ForEach(Array(desk.items.enumerated()), id: \.element.id) { index, item in
+                        cell(index, item, isAlone: columns == 1)
+                            .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
                     }
                 }
                 .markingZones(desk, settings, above: nil)
@@ -61,6 +58,31 @@ struct PhotoStrip: View {
             .onChange(of: desk.current?.id) { _, id in if let id { scroller.scrollTo(id) } }
             .onAppear { if let id = desk.current?.id { scroller.scrollTo(id, anchor: .center) } }
         }
+    }
+
+    /// Photos of one moment lie on a common ground, as they do in the row, also where it goes on in the next line.
+    private func cell(_ index: Int, _ item: CullItem, isAlone: Bool) -> some View {
+        let group = desk.groups.group(of: index) ?? index..<index + 1
+        let (isFirst, isLast, isGroup) = (index == group.lowerBound, index == group.upperBound - 1, group.count > 1)
+        let (start, end): (CGFloat, CGFloat) = (isFirst ? 10 : 0, isLast ? 10 : 0)
+        return VStack(alignment: .leading, spacing: 4) {
+            StripThumb(desk: desk, item: item, isShaped: true)
+            if isFirst {
+                StripCaption(desk: desk, settings: settings, item: item,
+                             name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0)
+                    .font(Theme.text(12)).frame(height: 18)
+            }
+        }
+        .padding(4)
+        .background {
+            if isGroup {
+                UnevenRoundedRectangle(topLeadingRadius: start, bottomLeadingRadius: isAlone ? end : start,
+                                       bottomTrailingRadius: end, topTrailingRadius: isAlone ? start : end)
+                    .fill(Theme.raised)
+                    .padding(.trailing, isLast && !isAlone ? 3 : 0)
+            }
+        }
+        .padding(.bottom, isLast || !isAlone ? 6 : 0)
     }
 }
 

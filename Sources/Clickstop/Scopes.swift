@@ -122,8 +122,11 @@ struct LiveScopePanel: View {
     @ObservedObject var settings: ScreenSettings
     /// How large the live view's panel is.
     let room: CGSize
+    /// The room beside an upright picture.
+    let margin: CGFloat?
 
     static let space = "viewer"
+    static let least: CGFloat = 190, standard: CGFloat = 284
     @GestureState private var travel = CGSize.zero
 
     var body: some View {
@@ -154,17 +157,20 @@ struct LiveScopePanel: View {
                   isMirrored: settings.choices.isMirrored, isWhole: !model.isZoomed) { settings.choices.showsScopeDetails = false }
     }
 
+    /// As wide as fits beside an upright picture with a little air, but never too narrow to read.
+    static func width(beside margin: CGFloat?) -> CGFloat { margin.map { min(max($0 - 28, least), standard) } ?? standard }
+
     private var small: some View {
-        let warnings = settings.warnings(isPhoto: false)
+        let warnings = settings.warnings(isPhoto: false), width = Self.width(beside: margin), isNarrow = width < 250
         return VStack(spacing: 8) {
             ScopeChart(feed: model.live.chart, settings: settings, warnings: warnings, isMirrored: settings.choices.isMirrored, isWhole: !model.isZoomed) {
                 settings.choices.showsScopeDetails = true
             }
             .frame(height: 132)
-            HStack(spacing: 6) {
+            HStack(spacing: isNarrow ? 3 : 6) {
                 ScopeWarningButton(feed: model.live.numbers, warnings: warnings, isHighlights: false, isSmall: true)
                 Spacer(minLength: 0)
-                ScopeMenu(settings: settings, hasName: true)
+                ScopeMenu(settings: settings, hasName: !isNarrow)
                 Spacer(minLength: 0)
                 ScopeWarningButton(feed: model.live.numbers, warnings: warnings, isHighlights: true, isSmall: true)
                 Button { settings.choices.showsScopeDetails = true } label: {
@@ -176,7 +182,7 @@ struct LiveScopePanel: View {
             }
         }
         .padding(10)
-        .frame(width: 284)
+        .frame(width: width)
     }
 
     private var source: String {

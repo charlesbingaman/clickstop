@@ -316,8 +316,6 @@ final class ShootingModel: ObservableObject {
                 let look = await DemoPicture.Look(of: camera, showing: self.camera)
                 let shots = await camera.exposures.count, scenes = DemoPicture.scenes
                 if !scenes.isEmpty, shots != shown {
-                    // The last photo is still being copied.
-                    if shown >= 0 { try? await Task.sleep(for: .seconds(3)) }
                     shown = shots
                     let file = scenes[shots % scenes.count]
                     scene = CIImage(contentsOf: file, options: [.applyOrientationProperty: true])

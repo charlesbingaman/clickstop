@@ -68,6 +68,18 @@ import Testing
         #expect(model.turn == .none && !model.isUpright && !settings.choices.rotatesWithCamera)
     }
 
+    @Test func theHistogramStaysBesideAnUprightPicture() throws {
+        let picture = CGSize(width: 640, height: 960)
+        // The usual window: 220 points are free on each side, with 16 between the histogram and the edge.
+        let usual = try #require(Readouts.margin(of: picture, in: CGSize(width: 1004, height: 846)))
+        #expect(usual == 220 && 16 + LiveScopePanel.width(beside: usual) < usual)
+        // In a large window it is as wide as over a level picture, and in the smallest one it can still be read.
+        #expect(LiveScopePanel.width(beside: Readouts.margin(of: picture, in: CGSize(width: 1800, height: 1000))) == LiveScopePanel.standard)
+        #expect(LiveScopePanel.width(beside: Readouts.margin(of: picture, in: CGSize(width: 608, height: 696))) == LiveScopePanel.least)
+        #expect(Readouts.margin(of: CGSize(width: 960, height: 640), in: CGSize(width: 1004, height: 846)) == nil)
+        #expect(LiveScopePanel.width(beside: nil) == LiveScopePanel.standard)
+    }
+
     @Test func demoPicturesLieAsTheCameraIsHeld() throws {
         // The orange disc moves left and right in the scene, so a camera held vertically sees it move up and down.
         for turn in [LiveTurn.right, .left] {
