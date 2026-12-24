@@ -3,14 +3,17 @@ import Foundation
 /// Gives a camera the settings that were saved from it or from another one.
 public enum CameraRecall {
     /// The mode decides what else can be set, and the white balance whether a temperature can.
+    /// How long the camera stays awake and shows a photo on its own screen is no part of a look, so it is left out.
     static let order: [CameraSetting] = [
-        .mode, .drive, .quality, .metering, .pictureStyle, .focusMode, .focusArea, .whiteBalance, .kelvin,
+        .mode, .drive, .quality, .aspectRatio, .colorSpace, .noiseReduction, .autoLighting, .shutterType, .silentShutter,
+        .metering, .pictureStyle, .focusMode, .focusArea, .continuousFocus, .whiteBalance, .kelvin,
         .iso, .aperture, .shutterSpeed, .exposureCompensation,
     ]
 
     /// What is worth saving: only what the computer may set now.
     public static func values(of status: CameraStatus) -> [CameraSetting: SettingValue] {
         status.values.filter { setting, value in
+            guard order.contains(setting) else { return false }
             // A temperature that is not in use would only confuse later.
             if setting == .kelvin, status.values[.whiteBalance]?.name != "Kelvin" { return false }
             return status.choices[setting]?.contains(value) == true

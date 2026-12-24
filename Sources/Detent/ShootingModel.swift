@@ -64,6 +64,7 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var isHolding = false
     /// Whether the list of sets is open.
     @Published var isChoosingSet = false
+    @Published var showsCameraSettings = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
     @Published private var wanted: [CameraSetting: SettingValue] = [:]
     private(set) var timings = Timings()
@@ -794,6 +795,9 @@ final class ShootingModel: ObservableObject {
     /// What a control should show: the value on its way, or else the camera's own.
     func value(of setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.values[setting] }
 
+    /// What a photo would be taken with, also where the camera chooses.
+    func inUse(_ setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.inUse(setting) }
+
     /// A fast drag asks for many values. Only the newest is sent once the camera has taken the last.
     func set(_ setting: CameraSetting, to value: SettingValue) {
         guard let session, isConnected else { return }
@@ -901,18 +905,61 @@ final class ShootingModel: ObservableObject {
 
     /// Moves a setting along the list of values the camera offers.
     func step(_ setting: CameraSetting, by offset: Int) {
-        guard let choices = camera.choices[setting], let value = value(of: setting),
-              let index = choices.firstIndex(of: value) else { return }
-        let target = min(max(index + offset, 0), choices.count - 1)
-        if target != index { set(setting, to: choices[target]) }
+        let scale = camera.scale(of: setting)
+        guard let index = place(of: setting) else { return }
+        let target = min(max(index + offset, 0), scale.count - 1)
+        // On Auto, the first step locks a value even where the scale ends.
+        if target != index || isAutomatic(setting) { set(setting, to: scale[target]) }
+    }
+
+    /// One step along the RAWs or the JPEG sizes, which the camera has in one list.
+    func stepFormat(raw: Int = 0, jpeg: Int = 0) {
+        guard let offered = camera.choices[.quality], let value = value(of: .quality) else { return }
+        let format = PhotoFormat(value)
+        func next(_ names: [String], _ now: String?, _ step: Int) -> String? {
+            let all = [nil] + names
+            return all[min(max((all.firstIndex(of: now) ?? 0) + step, 0), all.count - 1)]
+        }
+        let new = raw != 0 ? format.with(raw: next(PhotoFormat.raws(in: offered), format.raw, raw), in: offered)
+            : format.with(jpeg: next(PhotoFormat.jpegs(in: offered), format.jpeg, jpeg), in: offered)
+        if let new, new != value { set(.quality, to: new) }
+    }
+
+    /// Where the dial of a setting stands.
+    func place(of setting: CameraSetting) -> Int? {
+        camera.place(of: inUse(setting), on: setting) ?? (camera.canBeAuto(setting) ? camera.place(of: .auto, on: setting) : nil)
+    }
+
+    /// Whether a setting is left to the camera, or is about to be.
+    func isAutomatic(_ setting: CameraSetting) -> Bool { wanted[setting].map(\.isAuto) ?? camera.isAutomatic(setting) }
+
+    /// Hands one setting back to the camera, like the trash button on its body.
+    func reset(_ setting: CameraSetting) {
+        if let value = camera.resetValue(of: setting), value != self.value(of: setting) { set(setting, to: value) }
+    }
+
+    func resetExposure() { (CameraStatus.exposure + [.exposureCompensation]).forEach(reset) }
+
+    /// Keeps the value that the camera has chosen, or lets it choose again.
+    func toggleAuto(_ setting: CameraSetting) {
+        guard isAutomatic(setting) else { return reset(setting) }
+        if let place = place(of: setting) { set(setting, to: camera.scale(of: setting)[place]) }
     }
 
     func copyReport() {
+        Task {
+            if let session { notes = await session.notes }
+            writeReport()
+        }
+    }
+
+    private func writeReport() {
         NSPasteboard.general.clearContents()
         var lines = [cameraName ?? "No camera", "Connection: \(link?.name ?? "unknown")"] + notes
         lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
         lines += CameraSetting.allCases.map { setting in
             "\(setting.title): \(camera.values[setting]?.name ?? "not given"), \(camera.choices[setting]?.count ?? 0) choices"
+                + (camera.metered[setting].map { ", metered \($0.value.name)\($0.isLive ? "" : " (resting)")" } ?? "")
         }
         NSPasteboard.general.setString((lines + [timings.report]).joined(separator: "\n"), forType: .string)
     }

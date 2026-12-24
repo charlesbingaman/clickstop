@@ -91,7 +91,7 @@ extension ScreenSettings {
                     now.overlayIndex = now.overlaySets.count - 1
                 }
             }
-            if setup.parts.contains(.layout) { (now.layout, now.sizes, now.dials) = (saved.layout, saved.sizes, saved.dials) }
+            if setup.parts.contains(.layout) { (now.layout, now.sizes, now.dials, now.tiles) = (saved.layout, saved.sizes, saved.dials, saved.tiles) }
         }
         if setup.parts.contains(.series), !model.series.isRunning { model.series.plan = setup.series }
         if setup.parts.contains(.files), let files = setup.files {
@@ -108,7 +108,7 @@ extension ScreenSettings {
             let missed = await model.recall(setup.camera)
             guard !missed.isEmpty else { return }
             let names = missed.map { "\($0.title.lowercased()) \(setup.camera[$0]?.name ?? "")" }.formatted()
-            model.report("“\(setup.name)” is on. This camera does not have \(names), so check that on the dials.")
+            model.report("“\(setup.name)” is on. This camera does not have \(names), so check that in Camera Settings.")
         }
     }
 
@@ -243,7 +243,6 @@ struct SetupsPane: View {
 /// Which settings have a dial, and in which order.
 struct DialChooser: View {
     @ObservedObject var settings: ScreenSettings
-    static let most = 7
 
     var body: some View {
         Section {
@@ -261,13 +260,27 @@ struct DialChooser: View {
             }
             .onMove { settings.choices.dials.move(fromOffsets: $0, toOffset: $1) }
             ForEach(CameraSetting.forDials.filter { !settings.choices.dials.contains($0) }, id: \.self) { dial in
-                Toggle(dial.title, isOn: shows(dial)).disabled(settings.choices.dials.count >= Self.most)
+                Toggle(dial.title, isOn: shows(dial))
             }
         } header: {
             Text("Dials")
         } footer: {
-            Text("Up to \(Self.most). All other settings are in Image Settings and in the Camera menu.").formFooter()
+            Text("The color temperature appears by itself while the white balance is on Kelvin.").formFooter()
         }
+        Section {
+            ForEach(CameraSetting.forTiles, id: \.self) { tile in Toggle(tile.title, isOn: showsTile(tile)) }
+        } header: {
+            Text("Buttons Below the Dials")
+        } footer: {
+            Text("All settings are in Camera Settings and in the Camera menu.").formFooter()
+        }
+    }
+
+    private func showsTile(_ tile: CameraSetting) -> Binding<Bool> {
+        Binding(get: { settings.choices.tiles.contains(tile) }, set: { isOn in
+            let shown = settings.choices.tiles.filter { $0 != tile } + (isOn ? [tile] : [])
+            settings.choices.tiles = CameraSetting.forTiles.filter(shown.contains)
+        })
     }
 
     private func shows(_ dial: CameraSetting) -> Binding<Bool> {

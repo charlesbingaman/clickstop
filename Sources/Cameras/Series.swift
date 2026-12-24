@@ -58,7 +58,7 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
 
     /// A photo takes about half a second besides its exposure, and a focus step a fifth.
     func roundDuration(on status: CameraStatus) -> Double {
-        let exposure = status.values[.shutterSpeed]?.amount ?? 0
+        let exposure = status.inUse(.shutterSpeed)?.amount ?? 0
         switch shot {
         case .single: return exposure + 0.5
         case .bulb: return bulbSeconds + 0.5
@@ -181,7 +181,7 @@ public struct SeriesRunner: Sendable {
         progress.taken += 1
         await report(progress)
         // The camera takes no orders while the shutter is open.
-        if let seconds = await camera.status.values[.shutterSpeed]?.amount, seconds > 0.1 { try await Task.sleep(for: .seconds(seconds)) }
+        if let seconds = await camera.status.inUse(.shutterSpeed)?.amount, seconds > 0.1 { try await Task.sleep(for: .seconds(seconds)) }
     }
 
     /// The camera is busy while it writes to the card, so a refusal is worth another try.
