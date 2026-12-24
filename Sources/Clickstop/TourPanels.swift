@@ -20,6 +20,8 @@ final class TourPanels {
     private weak var window: NSWindow?
     /// Someone has dragged the card, and it stays there.
     private var isPlacedByHand = false
+    /// A sheet or a popover needed the place, and the card goes back when that is gone.
+    private var isAside = false
     /// Where the card is, from the window's lower left.
     private var place = CGPoint.zero
 
@@ -28,7 +30,7 @@ final class TourPanels {
             panel.parent?.removeChildWindow(panel)
             panel.orderOut(nil)
         }
-        (card, host, veil, ring.frame, isPlacedByHand) = (nil, nil, nil, nil, false)
+        (card, host, veil, ring.frame, isPlacedByHand, isAside) = (nil, nil, nil, nil, false, false)
     }
 
     /// - Parameters:
@@ -56,7 +58,8 @@ final class TourPanels {
         } else {
             let others = obstacles(in: window), now = CGRect(origin: place, size: size)
             // It does not wander while someone reads, unless something else needs the place.
-            if isNew || isFirst || others.contains(where: now.intersects) {
+            if isNew || isFirst || others.contains(where: now.intersects) || (isAside && others.isEmpty) {
+                isAside = !others.isEmpty
                 place = Self.place(for: size, spot: spot, picture: picture, isPhotoOpen: isPhotoOpen, room: window.contentLayoutRect, others: others)
             } else {
                 place = CGPoint(x: place.x, y: card.frame.maxY - window.frame.minY - size.height)
@@ -88,19 +91,36 @@ final class TourPanels {
         func held(_ point: CGPoint) -> CGPoint {
             CGPoint(x: min(max(point.x, inside.minX), max(inside.maxX - size.width, inside.minX)), y: min(max(point.y, inside.minY), max(inside.maxY - size.height, inside.minY)))
         }
+        /// Beside the buttons too, which stand in the upper half of the picture at its right edge.
+        func aside(_ point: CGPoint) -> CGPoint {
+            guard let picture, point.x < picture.maxX, point.y + size.height > picture.midY else { return point }
+            return CGPoint(x: min(point.x, max(picture.maxX - margin - 60 - size.width, inside.minX)), y: point.y)
+        }
         var places: [CGPoint] = []
         // A control in the toolbar opens something right below it, and around the whole picture there is no room.
         let isSmall = spot.map { $0.maxY <= room.maxY + 1 && $0.width < room.width * 0.4 } ?? false
         if isSmall, let spot {
-            places.append(held(CGPoint(x: spot.minX - margin - size.width, y: spot.midY - size.height / 2)))
+            places.append(aside(held(CGPoint(x: spot.minX - margin - size.width, y: spot.midY - size.height / 2))))
             places.append(held(CGPoint(x: spot.maxX + margin, y: spot.midY - size.height / 2)))
         }
+        // Photos and shoots in a list begin at the top, and the lists beside them have their buttons in the corners.
+        if picture == nil { places.append(held(CGPoint(x: room.midX - size.width / 2, y: inside.minY))) }
         let area = (picture ?? room).insetBy(dx: margin, dy: margin)
-        // The way back to the live view is at the upper left of a photo.
+        // The way back to the live view is at the upper left of a photo, or its name if there are several.
         let top = area.maxY - size.height - (isPhotoOpen ? 60 : 0)
         places += [CGPoint(x: area.minX, y: top), CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX - size.width - 60, y: top), CGPoint(x: area.maxX - size.width, y: area.minY)].map(held)
+        // A sheet may leave no room in the picture, but some beside or below it.
+        if !others.isEmpty { places += [CGPoint(x: inside.minX, y: inside.minY), CGPoint(x: inside.maxX, y: inside.minY), CGPoint(x: inside.minX, y: inside.maxY), CGPoint(x: inside.maxX, y: inside.maxY)].map(held) }
         let hidden = others + (isSmall ? [spot].compactMap { $0 } : [])
-        return places.first { place in !hidden.contains { $0.insetBy(dx: -6, dy: -6).intersects(CGRect(origin: place, size: size)) } } ?? places[0]
+        /// How much of all that lies under the card.
+        func loss(_ place: CGPoint) -> CGFloat {
+            hidden.reduce(0) { sum, rect in
+                let shared = rect.insetBy(dx: -6, dy: -6).intersection(CGRect(origin: place, size: size))
+                return shared.isNull ? sum : sum + shared.width * shared.height
+            }
+        }
+        // The first that is free, or else the one that hides the least.
+        return places.min { loss($0) < loss($1) } ?? places[0]
     }
 
     // MARK: Making them
@@ -128,6 +148,16 @@ final class TourPanels {
         let ground = NSVisualEffectView()
         (ground.material, ground.blendingMode, ground.state) = (.popover, .behindWindow, .active)
         ground.maskImage = Self.mask(TourCard.corner)
+        // Over a dark picture the material alone is too gray to read from. The color is looked up anew when the Mac turns light or dark.
+        let tint = NSBox(frame: ground.bounds)
+        let color = NSColor(name: nil) { look in
+            var color = NSColor.windowBackgroundColor
+            look.performAsCurrentDrawingAppearance { color = NSColor.windowBackgroundColor.withAlphaComponent(0.75) }
+            return color
+        }
+        (tint.boxType, tint.borderWidth, tint.cornerRadius, tint.fillColor) = (.custom, 0, TourCard.corner, color)
+        tint.autoresizingMask = [.width, .height]
+        ground.addSubview(tint)
         let view = CardView(rootView: TourCard(tour: tour, settings: settings) { [weak self] in self?.isPlacedByHand = true })
         view.translatesAutoresizingMaskIntoConstraints = false
         ground.addSubview(view)

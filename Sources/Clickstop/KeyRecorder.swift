@@ -91,6 +91,9 @@ final class KeyRecorder: ObservableObject {
         if let clash { self.clash = clash } else { give(shortcut, to: target) }
     }
 
+    /// After any change, Undo too: the question was about keys that may belong to something else now.
+    func forgetClash() { clash = nil }
+
     /// Takes the keys away from what has them.
     func take(_ clash: Clash) {
         self.clash = nil

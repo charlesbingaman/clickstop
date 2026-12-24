@@ -1,5 +1,6 @@
 import AppKit
 import Cameras
+import Combine
 import LiveTools
 import Shortcuts
 import SwiftUI
@@ -29,6 +30,8 @@ struct ShootingView: View {
     /// The setting whose values are open in a grid.
     @ViewState private var showsNight = false
     @ViewState private var openTile: CameraSetting?
+    /// Going from flaw to flaw, which has its buttons in the column beside the photo.
+    @ViewState private var isTouring = false
     /// Asked for its place when something happens there, because a reported one can be out of date.
     @ViewState private var viewerPlace = PlaceFinder.Place()
     @ViewState private var controlsPlace = PlaceFinder.Place()
@@ -75,7 +78,7 @@ struct ShootingView: View {
     private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
-    private var showsPhotoColumn: Bool { desk.current != nil && PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false) }
+    private var showsPhotoColumn: Bool { desk.current != nil && (isTouring || PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false)) }
 
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
@@ -90,8 +93,8 @@ struct ShootingView: View {
             } else {
                 panels
                     .padding(Theme.gap)
-                    .navigationTitle(shoots.current?.title ?? "No Shoot")
-                    .navigationSubtitle(Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: titleRoom))
+                    .modifier(ShootTitle(voice: model.voice, title: shoots.current?.title ?? "No Shoot",
+                                         subtitle: Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: titleRoom), room: titleRoom))
                     .toolbar(id: "shooting") { toolbar }
             }
         }
@@ -210,7 +213,7 @@ struct ShootingView: View {
         }
         .customizationBehavior(.disabled)
         // At the same places in the library, so nothing can go before them.
-        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
+        PlaceItem(library: library)
         ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) {
@@ -273,13 +276,10 @@ struct ShootingView: View {
     }
 
     private var viewer: some View {
-        VStack(spacing: 0) {
-            Viewer(model: model, settings: settings)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(PlaceFinder(place: viewerPlace))
-                .tourSpot(.picture)
-            OnSetLine(onSet: model.onSet, voice: model.voice)
-        }
+        Viewer(model: model, settings: settings)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(PlaceFinder(place: viewerPlace))
+            .tourSpot(.picture)
     }
 
     private var photos: some View {
@@ -296,7 +296,7 @@ struct ShootingView: View {
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
                 if showsPhotoColumn {
-                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
+                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, onSet: model.onSet, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
                 } else {
                     ForEach(dials, id: \.self) { setting in
                         ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
@@ -314,6 +314,7 @@ struct ShootingView: View {
             .frame(width: area.size.width, height: area.size.height)
         }
         .background(PlaceFinder(place: controlsPlace))
+        .onReceive(model.onSet.$stop.map { $0 != nil }.removeDuplicates()) { isTouring = $0 }
         .onChange(of: showsPhotoColumn) { _, shows in
             // What was open on a dial or a button would take the keys without being seen.
             if shows { (typing, openTile, settings.isChoosingControls) = (nil, nil, false) }
@@ -523,6 +524,21 @@ private struct ModePicker: View {
     @ObservedObject var model: ShootingModel
     @Environment(\.keys) private var keys
 
+    /// Another camera can have other modes.
+    private static var kept: (names: [String], segments: Segments)?
+
+    private static func segments(for names: [String]) -> Segments {
+        if let kept, kept.names == names { return kept.segments }
+        let segments = Segments("Shooting Mode", names, room: 16)
+        kept = (names, segments)
+        return segments
+    }
+
+    private func chosen(of modes: [SettingValue]) -> Binding<Int> {
+        Binding(get: { modes.firstIndex { $0 == model.value(of: .mode) } ?? -1 },
+                set: { if modes.indices.contains($0) { model.set(.mode, to: modes[$0]) } })
+    }
+
     /// "Shooting mode. Press 1 to 8."
     private var tip: String {
         let all = KeyCommand.modes.prefix(model.shootingModes.count).compactMap { keys.shortcut(for: $0)?.title }
@@ -539,14 +555,7 @@ private struct ModePicker: View {
                     .help("Turn the dial on the camera to change the shooting mode.")
             }
         } else {
-            Picker("Shooting Mode", selection: model.choice(of: .mode)) {
-                ForEach(modes, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
-            }
-            .pickerStyle(.segmented)
-            .controlSize(.large)
-            // The toolbar's capsule is only as wide as its content, and rounder than the chosen mode.
-            .padding(.horizontal, 4)
-            .help(tip)
+            KeptPicker(segments: Self.segments(for: modes.map(\.name)), chosen: chosen(of: modes), tip: tip)
         }
     }
 }

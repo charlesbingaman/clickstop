@@ -6,18 +6,34 @@ import Shoots
 import Shortcuts
 import SwiftUI
 
-/// The two places of the app.
-struct PlacePicker: View {
+/// The two places of the app, which are at the same spot in both.
+struct PlaceItem: CustomizableToolbarContent {
+    let library: LibraryModel
+
+    var body: some CustomizableToolbarContent {
+        if #available(macOS 26, *) {
+            // The picker brings its own glass. The toolbar's would be one piece with that of the buttons beside it.
+            item.sharedBackgroundVisibility(.hidden)
+        } else {
+            item
+        }
+    }
+
+    private var item: some CustomizableToolbarContent {
+        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
+    }
+}
+
+private struct PlacePicker: View {
     @ObservedObject var library: LibraryModel
     @Environment(\.keys) private var keys
 
+    private static let segments = Segments("Place", ["Shoot", "Library"], room: 20)
+
     var body: some View {
-        Picker("Place", selection: $library.isOpen) {
-            Text("Shoot").tag(false)
-            Text("Library").tag(true)
-        }
-        .pickerStyle(.segmented)
-        .help(keys.tip("Shoot", .shoot) + " or " + keys.tip("look through photos", .library))
+        let chosen = Binding<Int>(get: { library.isOpen ? 1 : 0 }, set: { library.isOpen = $0 == 1 })
+        KeptPicker(segments: Self.segments, chosen: chosen, tip: keys.tip("Shoot", .shoot) + " or " + keys.tip("look through photos", .library))
+            .ownGlass()
     }
 }
 
@@ -68,6 +84,8 @@ struct LibraryView: View {
             .inspector(isPresented: $showsInfo) {
                 PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
             }
+            // Outside of the search field's part of the window, which would take the Return key.
+            .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
             .onAppear {
                 library.follow(settings.choices.cull)
                 listen()
@@ -169,7 +187,7 @@ struct LibraryView: View {
         // The same places as while shooting, where the shoot's button is the second.
         MarkItem()
         ToolbarItem(placement: .navigation) { SidebarButton(.library) }
-        ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
+        PlaceItem(library: library)
         ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
         ToolbarItem(placement: .primaryAction) {
             // As wide as the chosen order. A picker would be as wide as the longest one, with a gap before its arrows.
@@ -274,7 +292,19 @@ private struct LibrarySidebar: View {
                 }
             }
             if !folders.isEmpty {
-                Section("Folders") { ForEach(folders) { row($0, library.extraRoots.contains($0.folder) ? library.source(of: $0.folder) : .shoot($0.folder)) } }
+                Section("Folders") {
+                    ForEach(folders) { folder in
+                        if library.extraRoots.contains(folder.folder), case .folder(let place) = library.source(of: folder.folder) {
+                            DisclosureGroup {
+                                ForEach(library.shoots(in: place).filter { $0.folder != place }) { row($0, .shoot($0.folder)) }
+                            } label: {
+                                row(folder, .folder(place))
+                            }
+                        } else {
+                            row(folder, .shoot(folder.folder))
+                        }
+                    }
+                }
             }
             ForEach(years, id: \.year) { year, shoots in
                 Section(year) { ForEach(shoots) { row($0, .shoot($0.folder)) } }
@@ -292,7 +322,6 @@ private struct LibrarySidebar: View {
             library.add(folders)
             return !folders.isEmpty
         }
-        .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
     }
 
     /// A shoot, or a folder that was added with everything in it.
@@ -301,7 +330,7 @@ private struct LibrarySidebar: View {
         return Label {
             VStack(alignment: .leading, spacing: 1) {
                 name(shoot.title, source).lineLimit(1)
-                if let day = shoot.day { Text(LibraryModel.title(ofDay: day, hasYear: library.extraRoots.contains(shoot.folder))).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
+                if let day = shoot.day { Text(LibraryModel.title(ofDay: day, hasYear: library.extraRoots.contains(shoot.folder) || library.isAdded(shoot))).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
             }
         } icon: {
             Image(systemName: "folder")
@@ -339,8 +368,9 @@ private struct LibrarySidebar: View {
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
+    /// Those in a folder that was added are listed with it, or they would seem to be in the folder for shoots.
     private var years: [(year: String, shoots: [ShootFolder])] {
-        Dictionary(grouping: library.shoots.filter { $0.day != nil && !library.extraRoots.contains($0.folder) }, by: \.year)
+        Dictionary(grouping: library.shoots.filter { $0.day != nil && !library.isAdded($0) }, by: \.year)
             .sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
     }
 }

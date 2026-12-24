@@ -45,7 +45,8 @@ public struct Drill: Sendable {
             return .half
         }
         miss()
-        return .wrong(command.places.lazy.compactMap { keys.command(for: strokes, in: $0) }.first)
+        // In a fixed order: a key may do one thing in the live view and another with a photo open.
+        return .wrong(KeyPlace.allCases.lazy.filter(command.places.contains).compactMap { keys.command(for: strokes, in: $0) }.first)
     }
 
     /// Shows the keys. It counts as missed.

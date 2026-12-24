@@ -20,7 +20,7 @@ struct CullView: View {
     var body: some View {
         HStack(spacing: Theme.gap) {
             VStack(spacing: Theme.gap) {
-                PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .culling)
+                PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .culling).tourSpot(.picture)
                 HStack(spacing: 10) {
                     if !settings.choices.markSets(in: .culling).isEmpty {
                         MarkSwitches(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling)

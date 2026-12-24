@@ -115,8 +115,6 @@ private struct ControlChooser: View {
         }
         .padding(16)
         .frame(width: 384)
-        // The live view behind it can be white, and the system's own background is then too light for white text.
-        .background(Theme.panel.opacity(0.85))
     }
 }
 
