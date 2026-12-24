@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// A line laid over the picture to match a wall, a table or a horizon. Its two handles are
 /// kept as fractions of the picture, and the line runs on through them to the edges.

@@ -159,7 +159,7 @@ struct ShootingView: View {
 
     private var shutter: some View {
         VStack(spacing: 8) {
-            Button(action: model.takePhoto) {
+            Button { model.takePhoto() } label: {
                 Circle()
                     .fill(Theme.accent.opacity(model.isShooting ? 0.5 : 1))
                     .padding(6)

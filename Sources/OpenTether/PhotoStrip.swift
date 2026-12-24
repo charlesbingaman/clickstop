@@ -42,7 +42,7 @@ struct PhotoStrip: View {
                             RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.ink, lineWidth: 3)
                         }
                     }
-                    Text(photo.name).font(.system(size: 13)).foregroundStyle(Theme.soft).lineLimit(1)
+                    Text(photo.name).font(.system(size: 13)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
                         .frame(height: 18)
                 }
                 .contentShape(Rectangle())

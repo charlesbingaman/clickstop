@@ -1,9 +1,9 @@
 #!/bin/bash
-# Builds dist/OpenTether.app. Needs Xcode or Apple's free Command Line Tools.
+# Builds dist/OpenTether.app, or the app at the path given. Needs Xcode or Apple's free Command Line Tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release --product OpenTether
-app=dist/OpenTether.app
+app=${1:-dist/OpenTether.app}
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/OpenTether" "$app/Contents/MacOS/OpenTether"
 cat > "$app/Contents/Info.plist" <<'PLIST'
