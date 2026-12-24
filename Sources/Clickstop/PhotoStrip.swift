@@ -49,7 +49,7 @@ struct PhotoStrip: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: min(size, 140)), spacing: 10)], spacing: 10) {
                     ForEach(desk.items) { item in
                         VStack(alignment: .leading, spacing: 5) {
-                            StripThumb(desk: desk, item: item).aspectRatio(1.5, contentMode: .fit)
+                            StripThumb(desk: desk, item: item, isShaped: true)
                             HStack(spacing: 6) {
                                 Text(item.name).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
                                 if item.id == desk.items.first?.id { NewestKey(desk: desk, settings: settings) }
@@ -62,6 +62,7 @@ struct PhotoStrip: View {
                 .markingZones(desk, settings, above: nil)
             }
             .onChange(of: desk.current?.id) { _, id in if let id { scroller.scrollTo(id) } }
+            .onAppear { if let id = desk.current?.id { scroller.scrollTo(id, anchor: .center) } }
         }
     }
 }
@@ -153,11 +154,13 @@ private struct NewestKey: View {
 struct StripThumb: View {
     let desk: PhotoDesk
     let item: CullItem
+    /// Whether it is as high as the photo needs, and not as high as it is told.
+    let isShaped: Bool
 
     @ViewState private var look: PhotoDesk.Look
 
-    init(desk: PhotoDesk, item: CullItem) {
-        (self.desk, self.item) = (desk, item)
+    init(desk: PhotoDesk, item: CullItem, isShaped: Bool = false) {
+        (self.desk, self.item, self.isShaped) = (desk, item, isShaped)
         _look = ViewState(initialValue: desk.look(of: item.id))
     }
 
@@ -166,6 +169,7 @@ struct StripThumb: View {
             Theme.panel
             PhotoThumb(item: item, loader: desk.loader, turn: look.turn).opacity(look.marks.flag == .reject ? 0.38 : 1)
         }
+        .modifier(Shaped(shape: isShaped ? item.record.shape(turned: look.turn) : nil))
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
         .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks, isDrawnOn: look.isDrawnOn).padding(5) }
         .overlay(alignment: .topTrailing) {
@@ -194,6 +198,15 @@ struct StripThumb: View {
     private func update() {
         let new = desk.look(of: item.id)
         if new != look { look = new }
+    }
+}
+
+private struct Shaped: ViewModifier {
+    let shape: CGSize?
+
+    func body(content: Content) -> some View {
+        // Without a shape, this modifier would not leave the size alone.
+        if let shape { content.aspectRatio(shape, contentMode: .fit) } else { content }
     }
 }
 

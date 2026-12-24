@@ -27,8 +27,9 @@ extension Handbook {
 
             In **Settings > Shortcuts**, on the page for the mouse and trackpad, you choose whether scrolling changes a dial at all, in which direction, and how far you have to move for one step.
             """),
-        Article("layout", "Arrange the screen", "rectangle.split.2x1", "Large picture, or large controls: four layouts and your own sizes.", words: "panels size position left right window toolbar dials buttons customize", """
-            @ rectangle.split.2x1 | Layout | Four arrangements in **Settings > Layout**: controls right or left with photos below, or photos left or right with controls below.
+        Article("layout", "Arrange the screen", "rectangle.split.2x1", "Large picture, or large controls: six layouts and your own sizes.", words: "panels size position left right window toolbar dials buttons customize", """
+            @ rectangle.split.2x1 | Layout | Six arrangements in **Settings > Layout**: controls right or left with photos below, photos left or right with controls below, or one at each side.
+            @ rectangle.portrait | Vertical pictures | While the camera is held vertically, the photos move to the side opposite the controls. See [Vertical shooting](vertical).
             @ arrow.left.and.right | Sizes | Drag the bars between the panels. **Reset** brings back the usual sizes.
             @ dial.medium | Dials | {customizeControls}, or the button beside the shutter button, chooses which there are, and in which order. Fewer dials are larger.
             @ square.grid.2x2 | Buttons | In the same place: which camera settings have a button below the dials.

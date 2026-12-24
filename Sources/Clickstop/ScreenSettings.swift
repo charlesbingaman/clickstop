@@ -24,7 +24,12 @@ struct ScreenChoices: Codable, Equatable {
     var showsExposure = false
     var histogramCorner = Corner.bottomLeft
     var isMirrored = false
+    /// Whether the live view turns with the camera.
+    var rotatesWithCamera = true
+    /// How it was turned by hand, for when the camera has no say.
     var turn = LiveTurn.none
+    /// Whether an upright picture gets the whole height of the window, with the photos on the side opposite the controls.
+    var movesPhotosAside = true
     var usesAutofocus = true
     var showsFocus = true
     var markSets = MarkSet.standard
@@ -82,6 +87,7 @@ struct ScreenChoices: Codable, Equatable {
         }
         layout = read(.layout, layout)
         sizes = read(.sizes, sizes)
+        sizes.update(for: layout)
         tools = read(.tools, tools)
         showsHistogram = read(.showsHistogram, showsHistogram)
         showsGuides = read(.showsGuides, showsGuides)
@@ -95,7 +101,9 @@ struct ScreenChoices: Codable, Equatable {
         histogramCorner = read(.histogramCorner, histogramCorner)
         showsLastPhoto = read(.showsLastPhoto, showsLastPhoto)
         isMirrored = read(.isMirrored, isMirrored)
+        rotatesWithCamera = read(.rotatesWithCamera, rotatesWithCamera)
         turn = read(.turn, turn)
+        movesPhotosAside = read(.movesPhotosAside, movesPhotosAside)
         usesAutofocus = read(.usesAutofocus, usesAutofocus)
         showsFocus = read(.showsFocus, showsFocus)
         // An older version also had dials for words, which are buttons now.

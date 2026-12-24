@@ -53,7 +53,7 @@ extension Handbook {
             @ bookmark | Setups | Everything as you had it, with one key.
 
             Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to
-            go back. Four arrangements of the panels are in [Settings > Layout](layout).
+            go back. Six arrangements of the panels are in [Settings > Layout](layout).
             """),
         Article("learn", "Learn at your own pace", "graduationcap", "A tour that you can start again at any time, and practice for your fingers.",
                 words: "tutorial walkthrough onboarding refresher training teach", """

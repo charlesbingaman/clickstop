@@ -219,7 +219,9 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Setups** (Option-1 to 9) bring back camera settings, grid lines, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.
-- **Rotated live view** (R then L, R then R): for a camera that is upright or hangs over a table.
+- **Vertical shooting**: hold the camera vertically and the live view is upright by itself. The filmstrip moves to the
+  side opposite the controls, so the picture has the whole height of the window. R then L and R then R rotate by
+  hand, for a camera over a table, and R then A stops the live view from turning with the camera.
 - **Photo info**: photographer, copyright, caption and keywords go into a sidecar file beside each RAW and into
   Lightroom. Type your name once: it stays for every shoot and import until you change it, and the copyright line
   is made from it and the year, as in "© 2026 A Name". A line you type yourself stays as you typed it.
@@ -337,6 +339,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Depth of field preview | / |
 | Rotate left | R then L, ⌘L |
 | Rotate right | R then R, ⌘R |
+| Rotate the live view with the camera | R then A |
 | Move one of your lines, or rotate it with Shift | ←, →, ↑, ↓ (always) |
 | Remove one of your lines | Delete (always) |
 

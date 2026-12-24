@@ -251,7 +251,7 @@ final class TourGuide: ObservableObject {
         now[has: .grid] = choices.showsGuides
         now[.gridDesign] = "\(choices.overlayIndex) " + choices.overlaySet.shown.map(\.rawValue).sorted().joined(separator: " ")
         now[.zoom] = model.isZoomed ? "\(model.zoomFactor)" : ""
-        now[.rotation] = "\(choices.turn.rawValue)"
+        now[.rotation] = "\(model.turn.rawValue)"
         now[has: .pictureOverlay] = choices.showsLastPhoto
         now[.pictureFade] = "\(choices.picture.opacity)"
         now[has: .editingLines] = settings.isEditingLines

@@ -44,11 +44,16 @@ public actor SimulatedCamera: PTPTransport {
     public private(set) var lastBulb: Duration?
     /// Whether the picture can be made sharp. Off, focusing fails as in the dark.
     public var canFocus = true
+    /// How it is held: roll and pitch in degrees. Nil if it does not say.
+    public private(set) var level: (roll: Double, pitch: Double)? = (0, 0)
+    /// Whether it says so only after it was asked.
+    private var levelWaits = false
     private static let sensor = CGSize(width: 8192, height: 5464)
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
         CanonOperation.endFocus, CanonOperation.movieModeOn, CanonOperation.movieModeOff, CanonOperation.reportDisplay,
+        CanonOperation.reportLevel,
     ]
     public private(set) var photo: Data
     public private(set) var remoteMode: UInt32 = 0
@@ -122,6 +127,11 @@ public actor SimulatedCamera: PTPTransport {
         if property == .exposureMode { followMode() }
         meter()
     }
+
+    /// As if someone held the camera another way.
+    public func hold(roll: Double, pitch: Double = 0) { level = (roll, pitch) }
+
+    public func setLevelWaits(_ waits: Bool) { levelWaits = waits }
 
     public func setUsesBothCards(_ uses: Bool) { usesBothCards = uses }
 
@@ -204,6 +214,8 @@ public actor SimulatedCamera: PTPTransport {
             reportsDisplay = parameters[0] == 0x000E
             metered = []
             meter()
+        case CanonOperation.reportLevel:
+            levelWaits = parameters[0] == 0
         case CanonOperation.requestProperty:
             announceShutterCount()
         case CanonOperation.releaseOn where values[.captureDestination] == 4 && held.count >= Self.memoryRoom:
@@ -229,6 +241,10 @@ public actor SimulatedCamera: PTPTransport {
                           min(max(focusPoint.y * Self.sensor.height - size.height / 2, 0), Self.sensor.height - size.height)]
             for word in [36, 8, 1, focusState == 0 ? 0x10 : focusState, 0, UInt32(corner[0]), UInt32(corner[1]),
                          UInt32(size.width), UInt32(size.height)] { data.append(le: word) }
+            if let level, !levelWaits {
+                func hundredths(_ degrees: Double) -> UInt32 { UInt32((degrees + (degrees < 0 ? 360 : 0)) * 100) }
+                for word in [24, 0x10, 2, 0, hundredths(level.roll), hundredths(level.pitch)] { data.append(le: word) }
+            }
             data.append(le: UInt32(frame.count + 8))
             data.append(le: UInt32(1))
             data.append(frame)

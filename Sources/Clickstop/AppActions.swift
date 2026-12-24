@@ -70,7 +70,8 @@ struct AppActions {
         case .rotateLeft, .rotateRight:
             let degrees = command == .rotateLeft ? -90 : 90
             if isGrid { return when(!importer.isOpen && !library.selection.isEmpty) { library.turn(by: degrees) } }
-            return when(!importer.isOpen) { isLarge ? shown.turn(by: degrees) : settings.turnLiveView(by: degrees) }
+            return when(!importer.isOpen) { isLarge ? shown.turn(by: degrees) : settings.turnLiveView(by: degrees, on: model) }
+        case .autoRotate: return { settings.toggleAutoRotation(of: model) }
         case .histogram: return assist(\.showsHistogram)
         case .nextScope: return when(!isGrid) { settings.nextScope(isPhoto: isLarge) }
         case .highlights: return assist(\.tools.highlights)
@@ -198,7 +199,20 @@ struct AppActions {
 }
 
 extension ScreenSettings {
-    func turnLiveView(by degrees: Int) { choices.turn = choices.turn.turned(by: degrees) }
+    func turnLiveView(by degrees: Int, on model: ShootingModel) {
+        if let new = model.turnLiveView(by: degrees) { choices.turn = new }
+    }
+
+    /// Off, the live view stays as it is now. If it was only turned by hand against the camera, it goes back to the camera.
+    func toggleAutoRotation(of model: ShootingModel) { rotate(model, to: model.followsCamera ? model.turn : nil) }
+
+    /// - Parameter turn: how the live view stays from now on. Nil if it is to turn with the camera.
+    func rotate(_ model: ShootingModel, to turn: LiveTurn?) {
+        if let turn { choices.turn = turn }
+        choices.rotatesWithCamera = turn == nil
+        model.rotate(by: choices)
+        if turn == nil { model.followCamera() }
+    }
 }
 
 // MARK: Commands and what they stand for

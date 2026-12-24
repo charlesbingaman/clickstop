@@ -4,6 +4,24 @@ import LiveTools
 import Shortcuts
 import SwiftUI
 
+/// Puts the panels around the live view: that comes first, then the photos, the controls, and the bar beside each of them. The
+/// live view stays the same view in every layout, so it goes on without a break when the camera is turned.
+private struct PanelStack: Layout {
+    let layout: PanelLayout
+    let sizes: PanelSizes
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 1100, height: 700))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = PanelFrames(layout, sizes, in: bounds, gap: Theme.gap)
+        for (view, frame) in zip(subviews, [frames.picture, frames.photos, frames.controls, frames.photosEdge, frames.controlsEdge]) {
+            view.place(at: frame.origin, proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
 /// The shooting screen: live view in the middle, photos and camera controls around it.
 struct ShootingView: View {
     @ObservedObject var model: ShootingModel
@@ -70,7 +88,10 @@ struct ShootingView: View {
         return (set.isEmpty ? "" : set + "  ") + label + (next.count > left ? "…" + next.suffix(left - 1) : next)
     }
 
-    private var layout: PanelLayout { settings.choices.layout }
+    /// As the panels are now.
+    private var layout: PanelLayout {
+        model.isUpright && settings.choices.movesPhotosAside ? settings.choices.layout.upright : settings.choices.layout
+    }
 
     private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
 
@@ -133,7 +154,9 @@ struct ShootingView: View {
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
         // The keys and the scroll wheel then go to what is changed most on Fv.
         .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
-        .onChange(of: settings.choices.turn) { _, turn in model.turn = turn }
+        .onChange(of: settings.choices.turn) { model.rotate(by: settings.choices) }
+        .onChange(of: settings.choices.rotatesWithCamera) { model.rotate(by: settings.choices) }
+        .onChange(of: desk.current == nil) { model.arrange() }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
         .dressed(settings.looks, in: library.isOpen || importer.isOpen ? .library : .shooting)
         // Last, so that the toolbar and what it opens know them too.
@@ -237,39 +260,19 @@ struct ShootingView: View {
 
     // MARK: Panels
 
-    @ViewBuilder private var panels: some View {
-        switch layout {
-        case .photosLeft:
-            VStack(spacing: 0) {
-                HStack(spacing: 0) { photos; edge(.photos, .trailing); viewer }
-                edge(.controls, .top)
-                controls
-            }
-        case .photosRight:
-            VStack(spacing: 0) {
-                HStack(spacing: 0) { viewer; edge(.photos, .leading); photos }
-                edge(.controls, .top)
-                controls
-            }
-        case .controlsLeft:
-            HStack(spacing: 0) {
-                controls
-                edge(.controls, .trailing)
-                VStack(spacing: 0) { viewer; edge(.photos, .top); photos }
-            }
-        case .controlsRight:
-            HStack(spacing: 0) {
-                VStack(spacing: 0) { viewer; edge(.photos, .top); photos }
-                edge(.controls, .leading)
-                controls
-            }
+    private var panels: some View {
+        PanelStack(layout: layout, sizes: settings.choices.sizes) {
+            viewer
+            fading(photos, with: layout.photos == .bottom)
+            fading(controls, with: layout.controls == .bottom)
+            PanelEdge(settings: settings, panel: .photos, layout: layout)
+            PanelEdge(settings: settings, panel: .controls, layout: layout)
         }
     }
 
-    private func size(_ panel: PanelSizes.Panel) -> CGFloat { settings.choices.sizes.size(panel, in: layout) }
-
-    private func edge(_ panel: PanelSizes.Panel, _ edge: Edge) -> some View {
-        PanelEdge(settings: settings, panel: panel, edge: edge)
+    /// A panel that goes from below the picture to its side fades from one place to the other. The picture has its new place at once.
+    private func fading(_ panel: some View, with isBelow: Bool) -> some View {
+        panel.id(isBelow).transition(.opacity).animation(.easeOut(duration: 0.2), value: isBelow)
     }
 
     private var viewer: some View {
@@ -283,14 +286,13 @@ struct ShootingView: View {
     }
 
     private var photos: some View {
-        PhotoStrip(model: model, desk: desk, settings: settings, shoots: shoots, isVertical: layout.controlsBelow, size: size(.photos))
+        PhotoStrip(model: model, desk: desk, settings: settings, shoots: shoots, isVertical: layout.photos != .bottom,
+                   size: settings.choices.sizes.size(.photos, in: layout))
             .tourSpot(.strip)
-            .frame(width: layout.controlsBelow ? size(.photos) : nil,
-                   height: layout.controlsBelow ? nil : size(.photos))
     }
 
     private var controls: some View {
-        let isRow = layout.controlsBelow
+        let isRow = layout.controls == .bottom
         let arrangement = isRow ? AnyLayout(HStackLayout(spacing: Theme.gap)) : AnyLayout(VStackLayout(spacing: Theme.gap))
         return GeometryReader { area in
             let row = isRow ? controlRow(width: area.size.width) : nil
@@ -307,7 +309,7 @@ struct ShootingView: View {
                     }
                     if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize).tourSpot(.tiles) }
                 }
-                ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), canCustomize: !showsPhotoColumn)
+                ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), side: layout.controls, canCustomize: !showsPhotoColumn)
                     .tourSpot(.shutter)
                     .frame(width: row?.shutter, height: isRow ? nil : 164)
             }
@@ -318,7 +320,6 @@ struct ShootingView: View {
             // What was open on a dial or a button would take the keys without being seen.
             if shows { (typing, openTile, settings.isChoosingControls) = (nil, nil, false) }
         }
-        .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
     }
 
     private func customize() { settings.isChoosingControls = true }
@@ -330,7 +331,7 @@ struct ShootingView: View {
     /// How many buttons there is room for.
     private func shownCount(_ size: CGSize) -> Int {
         let tiles = settings.choices.tiles
-        return layout.controlsBelow ? controlRow(width: size.width).shown
+        return layout.controls == .bottom ? controlRow(width: size.width).shown
             : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.hasWideTile).shown
     }
 
@@ -347,7 +348,7 @@ struct ShootingView: View {
         // Another screen may already be listening when this one is told that it is back.
         guard !importer.isOpen, !library.isOpen, settings.editedMarkSet == nil else { return }
         model.tools = settings.choices.tools
-        model.turn = settings.choices.turn
+        model.rotate(by: settings.choices)
         model.usesAutofocus = settings.choices.usesAutofocus
         input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) || fadesPicture(at: $0) }
         input.onScroll = { steps, place in

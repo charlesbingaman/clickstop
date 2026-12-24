@@ -5,7 +5,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [The shooting screen](#screen), [Learn at your own pace](#learn)
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
-- **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [The photo you just took](#look)
+- **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
 - **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Night Mode](#night)
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
@@ -78,7 +78,7 @@ What is where, and what each part is for.
 - **Client**: A second display, and a page for the client's phone.
 - **Setups**: Everything as you had it, with one key.
 
-Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to go back. Four arrangements of the panels are in [Settings > Layout](#layout).
+Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to go back. Six arrangements of the panels are in [Settings > Layout](#layout).
 
 <a id="learn"></a>
 ### Learn at your own pace
@@ -148,7 +148,7 @@ An overhead camera, a dish that will not wait, and light that has to stay warm w
 
 #### Before the dish arrives
 
-1. **Camera above the table?** `R then L` and `R then R` rotate the live view until it is the way you stand. The photos are not changed.
+1. **Camera above the table?** `R then L` and `R then R` rotate the live view until it is the way you stand, and it [stays like that](#vertical). The photos are not changed.
 2. Set light and exposure with a stand-in plate, and take the white balance [from something gray](#color).
 3. Lay the **layout or the last photo** over the live view with `O`. Scroll over the picture to fade it, and move plates until they fit.
 4. Drinks, steam or a pour? Set **Drive** to continuous and hold `Space` for a burst.
@@ -704,7 +704,7 @@ Look closely, or look the right way round.
 
 - **Live view**: `Z` magnifies 5 times, and again 10 times. Or pinch where you want to look. Drag to move.
 - **Photos**: Click a photo to see it at 100% at that place, or press `Z`. The zoom stays on the same spot from photo to photo.
-- **Rotate**: `R then L` or `R then R` rotates the live view, for a camera that is upright or hangs over a table. With a photo open they rotate that photo.
+- **Rotate**: Hold the camera vertically and the live view is upright by itself. `R then L` or `R then R` rotates it by hand. With a photo open they rotate that photo. More in [Vertical shooting](#vertical).
 - **Mirror**: `V` mirrors the live view, for someone who sees themselves in it.
 
 Rotating and mirroring are only for your eyes. Files are never changed, so copies and the client's page show the photo as it was taken.
@@ -715,6 +715,35 @@ Rotating and mirroring are only for your eyes. Files are never changed, so copie
 | Rotate left | R then L, ⌘L |
 | Rotate right | R then R, ⌘R |
 | Mirror | V |
+
+<a id="vertical"></a>
+### Vertical shooting
+
+Turn the camera, and the live view and the window turn with it.
+
+Hold the camera vertically and the live view is upright a moment later. The filmstrip moves to the side opposite the controls, so the picture has the whole height of the window. Turn the camera back and everything is as before.
+
+Focus areas, grid lines, crop, histogram and the client's display turn with it. A click still focuses where you click.
+
+#### When the camera is not enough
+
+- **By hand**: `R then L` and `R then R` rotate the live view. That wins until you hold the camera another way.
+- **Over a table**: Looking straight down there is no up, so the picture stays as it was. Rotate it by hand once, and it is the same the next time.
+- **Always the same**: `R then A` stops the live view from turning with the camera, and starts it again. **Rotated** in the assistants, `T`, has the same choice.
+
+A camera that does not say how it is held turns the live view with the first vertical photo that arrives.
+
+#### The window
+
+In **Settings > Layout** you choose whether the photos move aside for a vertical picture. The two layouts with a panel at each side are there too, if you like them all the time.
+
+An open photo never moves the filmstrip. The window follows the camera again once you are back in the live view.
+
+| Action | Keys |
+|---|---|
+| Rotate left | R then L, ⌘L |
+| Rotate right | R then R, ⌘R |
+| Rotate the live view with the camera | R then A |
 
 <a id="look"></a>
 ### The photo you just took
@@ -1350,9 +1379,10 @@ In **Settings > Shortcuts**, on the page for the mouse and trackpad, you choose 
 <a id="layout"></a>
 ### Arrange the screen
 
-Large picture, or large controls: four layouts and your own sizes.
+Large picture, or large controls: six layouts and your own sizes.
 
-- **Layout**: Four arrangements in **Settings > Layout**: controls right or left with photos below, or photos left or right with controls below.
+- **Layout**: Six arrangements in **Settings > Layout**: controls right or left with photos below, photos left or right with controls below, or one at each side.
+- **Vertical pictures**: While the camera is held vertically, the photos move to the side opposite the controls. See [Vertical shooting](#vertical).
 - **Sizes**: Drag the bars between the panels. **Reset** brings back the usual sizes.
 - **Dials**: `⇧X`, or the button beside the shutter button, chooses which there are, and in which order. Fewer dials are larger.
 - **Buttons**: In the same place: which camera settings have a button below the dials.

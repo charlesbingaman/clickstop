@@ -88,7 +88,7 @@ extension ScreenSettings {
                 now.showsLastPhoto = saved.showsLastPhoto
                 now.picture = saved.picture
                 now.isMirrored = saved.isMirrored
-                now.turn = saved.turn
+                (now.rotatesWithCamera, now.turn) = (saved.rotatesWithCamera, saved.turn)
                 now.showsFocus = saved.showsFocus
                 // The set may have been changed or deleted since.
                 if let index = now.overlaySets.firstIndex(where: { $0.id == saved.overlaySet.id }) {
@@ -99,7 +99,10 @@ extension ScreenSettings {
                     now.overlayIndex = now.overlaySets.count - 1
                 }
             }
-            if setup.parts.contains(.layout) { (now.layout, now.sizes, now.dials, now.tiles) = (saved.layout, saved.sizes, saved.dials, saved.tiles) }
+            if setup.parts.contains(.layout) {
+                (now.layout, now.sizes, now.dials, now.tiles) = (saved.layout, saved.sizes, saved.dials, saved.tiles)
+                now.movesPhotosAside = saved.movesPhotosAside
+            }
         }
         if setup.parts.contains(.series), !model.series.isRunning { model.series.plan = setup.series }
         if setup.parts.contains(.files), let files = setup.files {

@@ -68,12 +68,32 @@ extension Handbook {
         Article("zoom", "Zoom, rotate and mirror", "plus.magnifyingglass", "Look closely, or look the right way round.", step: "zoom", words: "magnify enlarge 100% turn upside down flip overhead vertical portrait orientation", """
             @ plus.magnifyingglass | Live view | {zoom@live} magnifies 5 times, and again 10 times. Or pinch where you want to look. Drag to move.
             @ photo | Photos | Click a photo to see it at 100% at that place, or press {zoom@photo}. The zoom stays on the same spot from photo to photo.
-            @ rotate.left | Rotate | {rotateLeft} or {rotateRight} rotates the live view, for a camera that is upright or hangs over a table. With a photo open they rotate that photo.
+            @ rotate.left | Rotate | Hold the camera vertically and the live view is upright by itself. {rotateLeft} or {rotateRight} rotates it by hand. With a photo open they rotate that photo. More in [Vertical shooting](vertical).
             @ arrow.left.and.right.righttriangle.left.righttriangle.right | Mirror | {mirror} mirrors the live view, for someone who sees themselves in it.
 
             Rotating and mirroring are only for your eyes. Files are never changed, so copies and the client's page show the photo as it was taken.
 
             ! zoom rotateLeft rotateRight mirror
+            """),
+        Article("vertical", "Vertical shooting", "rectangle.portrait", "Turn the camera, and the live view and the window turn with it.",
+                words: "portrait orientation upright autorotate rotate tall grip level overhead 9:16 filmstrip side", """
+            Hold the camera vertically and the live view is upright a moment later. The filmstrip moves to the side opposite the controls, so the picture has the whole height of the window. Turn the camera back and everything is as before.
+
+            Focus areas, grid lines, crop, histogram and the client's display turn with it. A click still focuses where you click.
+
+            ## When the camera is not enough
+            @ rotate.right | By hand | {rotateLeft} and {rotateRight} rotate the live view. That wins until you hold the camera another way.
+            @ arrow.down.to.line | Over a table | Looking straight down there is no up, so the picture stays as it was. Rotate it by hand once, and it is the same the next time.
+            @ lock.rotation | Always the same | {autoRotate} stops the live view from turning with the camera, and starts it again. **Rotated** in the assistants, {assistants}, has the same choice.
+
+            A camera that does not say how it is held turns the live view with the first vertical photo that arrives.
+
+            ## The window
+            In **Settings > Layout** you choose whether the photos move aside for a vertical picture. The two layouts with a panel at each side are there too, if you like them all the time.
+
+            An open photo never moves the filmstrip. The window follows the camera again once you are back in the live view.
+
+            ! rotateLeft rotateRight autoRotate
             """),
         Article("look", "The photo you just took", "photo", "Check it at full size without leaving the set.", step: "look", words: "review playback preview newest last photo info metadata exif compare column", """
             {switchView} opens the newest photo and goes back to the live view. Or click any photo in the filmstrip. {nextPhoto@photo} and {previousPhoto@photo} go through the set.
