@@ -127,6 +127,9 @@ final class ImportModel: ObservableObject {
     private var kept: [String: (choices: Choices, shots: [CardShot])] = [:]
     /// The source whose import was cut off and goes on by itself when it is back.
     private var interrupted: String?
+    /// Names that were given out for photos that then did not arrive, by source and file. Using
+    /// them again keeps the numbers without gaps.
+    private var promised: [String: [UInt32: Place]] = [:]
     private var lastToggled: UInt32?
     private var volumes: [NSObjectProtocol] = []
     /// Files that were copied before.
@@ -255,6 +258,7 @@ final class ImportModel: ObservableObject {
             choices = before.choices
         } else {
             (interrupted, lastToggled, choices) = (nil, nil, Choices())
+            promised[source.id] = nil
             (thumbnails, previews) = ([:], [:])
         }
     }
@@ -616,7 +620,9 @@ final class ImportModel: ObservableObject {
                 guard next < jobs.count, !isEnding, !Task.isCancelled else { return }
                 let (index, job) = (next, jobs[next])
                 next += 1
-                let place = destination(of: job.file, in: partners[job.file.id], for: job.shoot, isAgain: again.contains(job.file.id))
+                let old = promised[source.id]?[job.file.id].flatMap { $0.shoot == job.shoot ? $0 : nil }
+                let place = old ?? destination(of: job.file, in: partners[job.file.id], for: job.shoot, isAgain: again.contains(job.file.id))
+                promised[source.id, default: [:]][job.file.id] = place
                 group.addTask {
                     await Self.copy(job.file, number: index, from: source.photos, to: place, second: second, root: job.shoot.root, turns: turns, count: count)
                 }
@@ -627,6 +633,7 @@ final class ImportModel: ObservableObject {
                 let job = jobs[outcome.index]
                 if let url = outcome.url {
                     undone.remove(job.file.id)
+                    promised[source.id]?[job.file.id] = nil
                     if stems.insert(partners[job.file.id]?.id ?? job.file.id).inserted {
                         if job.file.isMovie { result.movies += 1 } else { result.photos += 1 }
                     }
