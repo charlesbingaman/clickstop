@@ -40,3 +40,21 @@ import Testing
         #expect([CameraSetting.whiteBalance, .iso, .pictureStyle, .noiseReduction].map(\.rowTitle) == ["White balance", "ISO", "Picture style", "High ISO noise reduction"])
     }
 }
+
+/// How the controls share a row below the picture.
+@Suite struct ControlRowTests {
+    @Test func showsAllButtonsWhereThereIsRoom() {
+        #expect(ControlRow(width: 1488, dials: 3, tiles: 6).shown == 6)
+        #expect(ControlRow(width: 1076, dials: 3, tiles: 6).shown == 6)
+        #expect(ControlRow(width: 1488, dials: 5, tiles: 9).shown == 9)
+    }
+
+    @Test(arguments: [1076.0, 1100, 1280, 1488, 1728], 0...5)
+    func neverSqueezesADial(width: Double, dials: Int) {
+        for tiles in 1...9 {
+            let row = ControlRow(width: width, dials: dials, tiles: tiles)
+            #expect(row.shown == tiles || row.shown == row.columns * 2 - 1)
+            #expect(width - row.shutter - row.tiles - Double(dials + 1) * Theme.gap >= Double(dials) * 112)
+        }
+    }
+}

@@ -31,28 +31,80 @@ extension CameraSetting {
     }
 }
 
+/// How dials, buttons and shutter share a row. What has no room to be read is left out, not squeezed.
+struct ControlRow {
+    private static let dial: CGFloat = 112, tile: CGFloat = 136
+
+    let shutter: CGFloat
+    /// Columns of two buttons.
+    let columns: Int
+    /// How many settings have a button. Where that is not all, one place is for "More".
+    let shown: Int
+    var tiles: CGFloat { CGFloat(columns) * (Self.tile + CameraTiles.gap) - CameraTiles.gap }
+
+    init(width: CGFloat, dials: Int, tiles count: Int) {
+        func room(_ shutter: CGFloat) -> Int {
+            let left = width - shutter - CGFloat(dials) * (Self.dial + Theme.gap) - Theme.gap
+            return max(1, Int((left + CameraTiles.gap) / (Self.tile + CameraTiles.gap)))
+        }
+        let wanted = max(1, (count + 1) / 2)
+        shutter = room(176) >= wanted ? 176 : 140
+        columns = min(wanted, room(shutter))
+        shown = columns == wanted ? count : columns * 2 - 1
+    }
+}
+
 /// The settings that are words: one button each, which opens all values at once.
 struct CameraTiles: View {
     @ObservedObject var model: ShootingModel
     let settings: [CameraSetting]
     /// The tile whose values are open.
     @Binding var open: CameraSetting?
-    /// Beside a row of dials, or below a column of them.
-    let isRow: Bool
-    private static let height: CGFloat = 48, gap: CGFloat = 6
+    /// Beside a row of dials. Nil below a column of them.
+    let row: ControlRow?
+    private static let height: CGFloat = 48
+    fileprivate static let gap: CGFloat = 6
 
     var body: some View {
         // The longest name has a row to itself where the panel is narrow.
-        let wide = isRow ? [] : settings.filter { $0 == .quality }
-        let columns = isRow ? (settings.count + 1) / 2 : 2
+        let wide = row != nil ? [] : settings.filter { $0 == .quality }
+        let shown = settings.prefix(row?.shown ?? settings.count)
         VStack(spacing: Self.gap) {
             ForEach(wide, id: \.self, content: tile)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: columns), spacing: Self.gap) {
-                ForEach(settings.filter { !wide.contains($0) }, id: \.self, content: tile)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: row?.columns ?? 2), spacing: Self.gap) {
+                ForEach(shown.filter { !wide.contains($0) }, id: \.self, content: tile)
+                if shown.count < settings.count { more }
             }
         }
-        .frame(minWidth: isRow ? CGFloat(columns) * 92 : nil, maxWidth: isRow ? CGFloat(columns) * 136 : nil)
+        .frame(width: row?.tiles)
         .disabled(!model.isConnected)
+    }
+
+    /// Leads to the settings whose buttons have no room.
+    private var more: some View {
+        Button { model.showsCameraSettings = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "ellipsis").font(.system(size: 15)).foregroundStyle(Theme.soft).frame(width: 20)
+                Text("More").font(Theme.text(13, .medium)).foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: Self.height)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("All Camera Settings (X)")
+        .accessibilityLabel("More Camera Settings")
+    }
+
+    /// The name of a value where there is little room.
+    private func shortName(_ value: SettingValue, of setting: CameraSetting) -> String {
+        switch setting {
+        case .quality: PhotoFormat(value).name
+        case .shutterType: value.name.replacingOccurrences(of: "Elec. ", with: "")
+        default: value.name
+        }
     }
 
     private func tile(_ setting: CameraSetting) -> some View {
@@ -62,7 +114,7 @@ struct CameraTiles: View {
                 Image(systemName: setting.symbol(for: value)).font(.system(size: 15)).foregroundStyle(Theme.soft).frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(setting.shortTitle).font(Theme.text(11)).foregroundStyle(Theme.soft)
-                    Text(value.map { setting == .quality ? PhotoFormat($0).name : $0.name } ?? "–")
+                    Text(value.map { shortName($0, of: setting) } ?? "–")
                         .font(Theme.text(13, .medium)).foregroundStyle(Theme.ink).minimumScaleFactor(0.75)
                 }
                 .lineLimit(1)
@@ -77,7 +129,7 @@ struct CameraTiles: View {
         .help(setting.key.map { "\(setting.title) (\($0))" } ?? setting.title)
         .accessibilityLabel(setting.title)
         .accessibilityValue(value?.name ?? "")
-        .popover(isPresented: Binding(get: { open == setting }, set: { if !$0, open == setting { open = nil } }), arrowEdge: isRow ? .top : .leading) {
+        .popover(isPresented: Binding(get: { open == setting }, set: { if !$0, open == setting { open = nil } }), arrowEdge: row != nil ? .top : .leading) {
             ChoicePopover(model: model, setting: setting) { open = nil }
         }
     }

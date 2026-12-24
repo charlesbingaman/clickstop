@@ -275,7 +275,7 @@ struct DialShape {
         hasMetal = height >= 112
         hasMarks = height >= 90
         let used = (hasMetal ? 56 : hasMarks ? 32 : 4) + (hasNumbers ? 18 : 0) + Self.label + 6
-        valueSize = min(max((height - used) * 0.84, 24), 46)
+        valueSize = min(max((height - used) * 0.84, 18), 46)
     }
 
     /// The top of the marks.

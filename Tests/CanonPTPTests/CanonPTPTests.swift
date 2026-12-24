@@ -418,6 +418,16 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await camera.calls.filter { $0.operation == CanonOperation.transferComplete }.count == (destination == .computer ? 4 : 0))
     }
 
+    @Test func keepsBothFilesOfARawAndJpegPair() async throws {
+        let camera = makeCamera()
+        await camera.setUsesBothCards(true)
+        await camera.change(.quality, to: 0x8003_C004)
+        let session = try await openSession(camera)
+        try await session.takePhoto(autofocus: true)
+        try await session.pollEvents()
+        #expect(await session.takePendingObjects().map(\.fileName) == ["DEMO0001.CR3", "DEMO0001.JPG"])
+    }
+
     @Test func saysAutoUntilTheMeterAnswers() {
         var status = CameraStatus()
         status.values = [.mode: SettingValue("Av"), .shutterSpeed: SettingValue("1/125")]

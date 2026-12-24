@@ -184,7 +184,7 @@ public actor SimulatedCamera: PTPTransport {
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
             if property == .recording {
                 guard isInMovieMode else { return PTPReply(code: 0x2002) }
-                if values[.recording] == 4, word(8) == 0 { store("MP4", format: 0xB982) }
+                if values[.recording] == 4, word(8) == 0 { store([("MP4", 0xB982)]) }
             }
             if property == .quality {
                 guard payload.count == 12 + 16 * Int(word(8)) else { return PTPReply(code: 0x2002) }
@@ -477,15 +477,20 @@ public actor SimulatedCamera: PTPTransport {
         exposures.append((values, lens, .now))
         values[.availableShots] = (values[.availableShots] ?? 1) - 1
         announce(.availableShots, values[.availableShots]!)
-        store("JPG", format: 0x3801)
+        // As the R5 does, a RAW and its JPEG come as two files with one name.
+        let quality = values[.quality]!
+        let files = [quality & 0xFFFF, quality >> 16].filter { $0 != 0 }
+        store(files.map { $0 & 0x4000 != 0 ? ("CR3", 0xB108) : ("JPG", 0x3801) })
     }
 
-    private func store(_ type: String, format: UInt32) {
+    private func store(_ files: [(type: String, format: UInt32)]) {
         shots += 1
-        let fileName = String(format: "DEMO%04d.", shots) + type
-        let name = Data(fileName.utf8) + Data([0])
-        announceFile(0x9000_0000 + shots, on: 0x0002_0001, fileName, format, name)
-        if usesBothCards { announceFile(0xA000_0000 + shots, on: 0x0001_0001, fileName, format, name) }
+        for (index, file) in files.enumerated() {
+            let fileName = String(format: "DEMO%04d.", shots) + file.type
+            let name = Data(fileName.utf8) + Data([0]), handle = shots + UInt32(index) << 24
+            announceFile(0x9000_0000 + handle, on: 0x0002_0001, fileName, file.format, name)
+            if usesBothCards { announceFile(0xA000_0000 + handle, on: 0x0001_0001, fileName, file.format, name) }
+        }
     }
 
     private func announceFile(_ handle: UInt32, on card: UInt32, _ fileName: String, _ format: UInt32, _ name: Data) {

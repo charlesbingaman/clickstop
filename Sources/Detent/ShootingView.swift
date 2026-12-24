@@ -29,6 +29,7 @@ struct ShootingView: View {
     @ViewState private var openTile: CameraSetting?
     /// Asked for its place when something happens there, because a reported one can be out of date.
     @ViewState private var viewerPlace = PlaceFinder.Place()
+    @ViewState private var controlsPlace = PlaceFinder.Place()
     private var viewerFrame: CGRect { viewerPlace.frame }
     @ViewState private var markKeys = MarkKeys()
     @Environment(\.undoManager) private var undoManager
@@ -241,17 +242,32 @@ struct ShootingView: View {
     private var controls: some View {
         let isRow = layout.controlsBelow
         let arrangement = isRow ? AnyLayout(HStackLayout(spacing: Theme.gap)) : AnyLayout(VStackLayout(spacing: Theme.gap))
-        return arrangement {
-            ForEach(dials, id: \.self) { setting in
-                ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
-                    active = setting
+        return GeometryReader { area in
+            let row = isRow ? controlRow(width: area.size.width) : nil
+            arrangement {
+                ForEach(dials, id: \.self) { setting in
+                    ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
+                        active = setting
+                    }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
                 }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
+                if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row) }
+                ShutterButton(model: model, series: series).frame(width: row?.shutter, height: isRow ? nil : 164)
             }
-            if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, isRow: isRow) }
-            ShutterButton(model: model, series: series).frame(width: isRow ? 176 : nil, height: isRow ? nil : 164)
+            .frame(width: area.size.width, height: area.size.height)
         }
+        .background(PlaceFinder(place: controlsPlace))
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
+    }
+
+    private func controlRow(width: CGFloat) -> ControlRow {
+        ControlRow(width: width, dials: dials.count, tiles: settings.choices.tiles.count)
+    }
+
+    /// The buttons there is room for.
+    private var shownTiles: ArraySlice<CameraSetting> {
+        let tiles = settings.choices.tiles
+        return layout.controlsBelow ? tiles.prefix(controlRow(width: controlsPlace.frame.width).shown) : tiles[...]
     }
 
     // MARK: Keys and scrolling
@@ -404,7 +420,7 @@ struct ShootingView: View {
             active = setting
         } else if let setting = CameraSetting.forTiles.first(where: { $0.key == key }) {
             // Without its button, the grid has no place to open from.
-            if settings.choices.tiles.contains(setting) { openTile = openTile == setting ? nil : setting } else { model.showsCameraSettings = true }
+            if shownTiles.contains(setting) { openTile = openTile == setting ? nil : setting } else { model.showsCameraSettings = true }
         } else if key == "N", shoots.current != nil {
             model.isChoosingSet = true
         } else if key == "L" {
