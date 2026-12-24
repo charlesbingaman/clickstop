@@ -122,7 +122,7 @@ struct LibraryView: View {
             } actions: {
                 Button("Add Folder…", action: library.addFolder)
             }
-        } else if case .shoot(let folder) = library.source, !FileManager.default.fileExists(atPath: folder.path) {
+        } else if let folder = library.shownFolder, !FileManager.default.fileExists(atPath: folder.path) {
             ContentUnavailableView {
                 Label("Folder Not Found", systemImage: "questionmark.folder")
             } description: {
@@ -153,7 +153,7 @@ struct LibraryView: View {
         case .rejected: return ("Nothing Rejected", "xmark.circle", settings.keys.advice("on a photo to reject it. Rejected photos stay on the Mac.", .reject, else: "Rejected photos appear here. They stay on the Mac."))
         case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
         case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
-        case .shoot(let folder) where library.extraRoots.contains(folder):
+        case .shoot(let folder) where library.extraRoots.contains(folder), .folder(let folder) where library.extraRoots.contains(folder):
             return ("No Photos in This Folder", "photo.on.rectangle.angled", "Clickstop shows RAW, JPEG, HEIF, TIFF and PNG files, also in folders inside this one.")
         default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
         }
@@ -274,10 +274,10 @@ private struct LibrarySidebar: View {
                 }
             }
             if !folders.isEmpty {
-                Section("Folders") { ForEach(folders) { row($0) } }
+                Section("Folders") { ForEach(folders) { row($0, library.extraRoots.contains($0.folder) ? library.source(of: $0.folder) : .shoot($0.folder)) } }
             }
             ForEach(years, id: \.year) { year, shoots in
-                Section(year) { ForEach(shoots) { row($0) } }
+                Section(year) { ForEach(shoots) { row($0, .shoot($0.folder)) } }
             }
         }
         .listStyle(.sidebar)
@@ -295,18 +295,20 @@ private struct LibrarySidebar: View {
         .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
     }
 
-    private func row(_ shoot: ShootFolder) -> some View {
-        Label {
+    /// A shoot, or a folder that was added with everything in it.
+    private func row(_ shoot: ShootFolder, _ source: LibraryModel.Source) -> some View {
+        let parts = source == .shoot(shoot.folder) ? [shoot] : library.shoots(in: shoot.folder)
+        return Label {
             VStack(alignment: .leading, spacing: 1) {
-                name(shoot.title, .shoot(shoot.folder)).lineLimit(1)
-                if let day = shoot.day { Text(LibraryModel.title(ofDay: day)).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
+                name(shoot.title, source).lineLimit(1)
+                if let day = shoot.day { Text(LibraryModel.title(ofDay: day, hasYear: library.extraRoots.contains(shoot.folder))).font(.caption).fontWeight(.regular).foregroundStyle(.secondary) }
             }
         } icon: {
             Image(systemName: "folder")
         }
-        .badge(library.counts.shoots[shoot.folder] ?? 0)
-        .tag(LibraryModel.Source.shoot(shoot.folder))
-        .contextMenu { menu(shoot) }
+        .badge(parts.reduce(0) { $0 + (library.counts.shoots[$1.folder] ?? 0) })
+        .tag(source)
+        .contextMenu { menu(shoot, parts) }
         .help((shoot.folder.path as NSString).abbreviatingWithTildeInPath)
     }
 
@@ -319,22 +321,22 @@ private struct LibrarySidebar: View {
         Text(name).fontWeight(library.source == source ? .semibold : .regular)
     }
 
-    @ViewBuilder private func menu(_ shoot: ShootFolder) -> some View {
-        Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) }
+    @ViewBuilder private func menu(_ shoot: ShootFolder, _ parts: [ShootFolder]) -> some View {
+        if parts == [shoot] { Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) } }
         Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting([shoot.folder]) }
         if let root = library.extraRoots.first(where: { shoot.folder == $0 || shoot.folder.path.hasPrefix($0.path + "/") }) {
-            if library.isElsewhere(shoot) {
-                Button("Move to Clickstop Folder…", systemImage: "folder.badge.gearshape") { Task { await library.askToMove([shoot]) } }
-                    .disabled(library.mover.fraction != nil)
+            if library.isElsewhere(shoot.folder) {
+                Button("Move to Clickstop Folder…", systemImage: "folder.badge.gearshape") { Task { await library.askToMove(parts) } }.disabled(library.isMoving)
             }
             Divider()
             Button("Stop Showing \u{201C}\(root.lastPathComponent)\u{201D}", systemImage: "minus.circle") { library.removeFolder(root) }
         }
     }
 
-    /// Those that were picked, and those without a date in their name.
+    /// Those that were added, and shoots without a date in their name.
     private var folders: [ShootFolder] {
-        library.shoots.filter { $0.day == nil || library.extraRoots.contains($0.folder) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        (library.extraRoots.map(ShootFolder.init) + library.shoots.filter { $0.day == nil && !library.extraRoots.contains($0.folder) })
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private var years: [(year: String, shoots: [ShootFolder])] {

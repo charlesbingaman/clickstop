@@ -124,11 +124,7 @@ struct AppActions {
         case .smallerPhotos: return when(isGrid) { Self.changeGrid(by: -40) }
         case .copyToFolder: return when(library.isOpen && (library.isCulling || !library.choice.photos.isEmpty), library.copyPhotos)
         case .showInFinder: return model.showFolder
-        case .addFolder:
-            return when(!importer.isOpen && !shoots.isChoosing) {
-                library.isOpen = true
-                library.addFolder()
-            }
+        case .addFolder: return when(!importer.isOpen && !shoots.isChoosing, library.addFolder)
 
         // Importing
         case .importPhotos: return when(!importer.isOpen && !shoots.isChoosing) { importer.isOpen = true }
