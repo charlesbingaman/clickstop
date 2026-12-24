@@ -743,9 +743,11 @@ final class ShootingModel: ObservableObject {
     }
 
     private func describe(_ url: URL, in shoot: Shoot?) {
-        guard let shoot, let notes = shoot.notes else { return }
+        // Without a shoot, a photo still gets the photographer and copyright.
+        let described = shoot ?? shoots.credited(Shoot(name: "", root: shoots.root))
+        guard let notes = described.notes else { return }
         do {
-            if let sidecar = try notes.write(beside: url, in: shoot) { copies.add(sidecar, of: shoot) }
+            if let sidecar = try notes.write(beside: url, in: described) { copies.add(sidecar, of: shoot) }
         } catch {
             problem = "\(url.lastPathComponent) is saved, but its copyright and caption are not. \(error.localizedDescription)"
         }

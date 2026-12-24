@@ -69,7 +69,7 @@ struct AppMenus: Commands {
                 .disabled(!library.isOpen || (!library.isCulling && choice.photos.isEmpty))
             Button("Save Search…") { library.isNamingSearch = true }.disabled(!library.isOpen || library.isCulling || !library.isFiltered)
             Divider()
-            Button("Start Importing", action: importer.start)
+            Button("Start Importing", action: importer.startOrAsk)
                 .keyboardShortcut(.return)
                 .disabled(!importer.isOpen || !importer.canStart)
             Button("Stop Importing", action: importer.stop)
