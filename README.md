@@ -48,13 +48,18 @@ the middle, the import goes on by itself when it is back. The camera cannot send
 over 4 GB whole, so that needs a reader.
 
 In that screen: Up and Down choose a shoot, Space ticks it, N names it, Left and Right
-change the break, D joins or splits the day, V shows the photos large, Return imports and
+change the break, D joins or splits the day, V culls the photos, Return imports and
 Esc closes. While you type a name, Return goes to the next name and Cmd-Return imports.
 Cmd-Period stops an import.
 
 A click selects a photo, Shift and Command select more, and Space or the check in the corner
-leaves them out. A double-click shows one large. The result says how many were left out, so
-that nobody erases a card too early.
+leaves them out. The result says how many were left out, so that nobody erases a card too early.
+
+A double-click or V opens the culling view on the card, with the same keys as in the library.
+Rejected photos are left out of the import, "Keep Only Picks" leaves out all others too, and
+marks go to the copies, also marks given while the photos are being copied. Nothing on the
+card changes. The marks are forgotten when the app quits, except those of copied photos.
+Close-ups and suggestions need a card reader, because the cable is too slow for them.
 
 ## Library and culling
 

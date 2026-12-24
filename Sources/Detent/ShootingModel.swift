@@ -159,6 +159,12 @@ final class ShootingModel: ObservableObject {
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos(of: shoot) }
         }
         importer.onSaved = { [weak self] file, shoot in self?.library.saved(file, into: shoot) }
+        importer.onMarked = { [weak self] new, before, file in
+            guard let marks = self?.marks else { return }
+            let photo = ShootFiles.setFolder(of: file).appendingPathComponent(file.deletingPathExtension().lastPathComponent)
+            // A mark that was given to the copy itself is not written over.
+            if marks[photo] != new, marks[photo].isEmpty || marks[photo] == before { marks.set(new, for: photo) }
+        }
         importer.onCull = { [weak self] in self?.library.cullLastImport() }
         finder.onStatus = { [weak self] text in MainActor.assumeIsolated { self?.status = text } }
         finder.onConnect = { [weak self] name, driver in

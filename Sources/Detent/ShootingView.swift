@@ -61,7 +61,7 @@ struct ShootingView: View {
     var body: some View {
         ZStack {
             if importer.isOpen {
-                ImportView(importer: importer, input: input).onDisappear(perform: listen)
+                ImportView(importer: importer, settings: settings, input: input).onDisappear(perform: listen)
             } else if settings.editedMarkSet != nil {
                 MarkEditor(model: model, settings: settings, input: input).onDisappear(perform: listen)
             } else if library.isOpen {

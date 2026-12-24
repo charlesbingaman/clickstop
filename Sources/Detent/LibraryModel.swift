@@ -234,7 +234,7 @@ final class LibraryModel: ObservableObject {
     }
 
     /// Reads the start of each photo, several at once: about half a millisecond each on an internal drive.
-    nonisolated private static func facts(of records: [PhotoRecord]) async -> [URL: PhotoFacts] {
+    nonisolated static func facts(of records: [PhotoRecord]) async -> [URL: PhotoFacts] {
         let workers = 6
         return await withTaskGroup(of: [(URL, PhotoFacts)].self) { group in
             for worker in 0..<workers {

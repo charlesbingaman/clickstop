@@ -67,7 +67,7 @@ struct AppMenus: Commands {
             Button("Stop Importing", action: importer.stop)
                 .keyboardShortcut(".")
                 .disabled(importer.phase != .copying)
-            Button("Cull Imported Photos", action: importer.cull).disabled(!importer.canCull)
+            Button("Cull Imported Photos", action: importer.cullImported).disabled(!importer.canCull)
         }
         CommandGroup(after: .newItem) {
             Button("Show in Finder", systemImage: "finder", action: model.showFolder)
@@ -108,7 +108,7 @@ struct AppMenus: Commands {
             Button("Smaller Photos", systemImage: "minus.magnifyingglass") { gridSize = max(gridSize - 40, LibraryView.sizes.lowerBound) }.keyboardShortcut("-")
         }
         .disabled(!library.isOpen || library.isCulling)
-        Toggle("Close-Ups", isOn: $settings.choices.cull.showsCloseUps).disabled(!library.isCulling)
+        Toggle("Close-Ups", isOn: $settings.choices.cull.showsCloseUps).disabled(!library.isCulling && !importer.cull.isOpen)
         Divider()
         Picker("Layout", systemImage: "rectangle.split.2x1", selection: $settings.choices.layout.resettingSizes(of: settings)) {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -343,7 +343,7 @@ struct ShortcutList: View {
                 row("Choose a shoot", "Up", "Down")
                 row("Select it for import", "Space")
                 row("Name it", "N")
-                row("Look at its photos, and back", "V")
+                row("Look at its photos and judge them, and back", "V")
                 row("Next or previous photo, after a click on one", "Left", "Right")
                 row("Leave the selected photos out, or take them in", "Space")
                 row("Change the break between shoots", "Left", "Right")
