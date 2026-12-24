@@ -278,7 +278,6 @@ final class ShootingModel: ObservableObject {
         loadPhotos()
         library.lookQuietly()
         importer.onOpen = { [weak self] _ in self?.restLiveViewIfHidden() }
-        importer.onListed = { [weak self] files in self?.collectMissed(from: files) }
         importer.onHere = { [weak self] name, size in self?.isOnMacNow(name, size) }
         importer.onCopied = { [weak self] shoot in
             if shoot.folder == self?.shoots.current?.folder { self?.loadPhotos() }
