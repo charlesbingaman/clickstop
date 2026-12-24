@@ -58,7 +58,8 @@ struct MarkEditor: View {
             list.navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
         } detail: {
             VStack(spacing: Theme.gap) {
-                ZoneEditor(set: set, zone: $zone, picture: picture)
+                // The shape of a photo in the filmstrip.
+                ZoneEditor(set: set, zone: $zone, picture: picture).aspectRatio(1.5, contentMode: .fit).frame(maxHeight: .infinity)
                 HStack(spacing: 20) {
                     sample
                     VStack(alignment: .leading, spacing: 8) {
@@ -97,10 +98,10 @@ struct MarkEditor: View {
 
     /// As large as in a filmstrip of the usual height, where names may not fit.
     private var sample: some View {
-        let photo = CGRect(x: 0, y: 0, width: 147, height: 98)
-        let size = MarkZones.place(on: photo, in: CGSize(width: 320, height: 110), for: set.wrappedValue.zones).size
+        let photo = CGRect(x: 0, y: 0, width: 147, height: 98), set = set.wrappedValue.fitted(to: photo.width)
+        let size = MarkZones.place(on: photo, in: CGSize(width: 320, height: 110), for: set.zones).size
         return VStack(spacing: 4) {
-            ZoneSample(set: set.wrappedValue, item: item, loader: model.desk.loader).frame(width: size.width, height: size.height)
+            ZoneSample(set: set, item: item, loader: model.desk.loader).frame(width: size.width, height: size.height)
             Text("In the filmstrip").font(Theme.text(11)).foregroundStyle(.secondary)
         }
     }
@@ -509,7 +510,7 @@ private struct ZoneEditor: View {
                 }
                 if layout.splitsDown { set.splitY = snapped(drag.location.y / room.height) }
             })
-            .onTapGesture(count: 2) { (set.splitX, set.splitY) = (layout == .sixths ? 1.0 / 3 : 0.5, layout == .strip ? 0.75 : 0.5) }
+            .onTapGesture(count: 2) { (set.splitX, set.splitY) = layout.evenSplit }
             .help("Drag to resize the zones. Double-click to make them even.")
             .accessibilityLabel("Size of the zones")
             .accessibilityValue("\(Int(set.splitX * 100)) percent across, \(Int(set.splitY * 100)) percent down")

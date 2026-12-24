@@ -65,7 +65,7 @@ import Testing
                                  // Another photo that only has the name and the size in common, and one whose JPEG differs.
                                  ("b_1.CR3", raw), ("b_1-2.CR3", other), ("c_1.CR3", raw), ("c_1.JPG", Data([1])), ("c_1-2.CR3", raw), ("c_1-2.JPG", Data([2])),
                                  // Names that only look like it.
-                                 ("d-2.JPG", Data([1])), ("e.JPG", Data([1])), ("e-1.JPG", Data([1])), ("e-x.JPG", Data([1]))] {
+                                 ("d-2.JPG", Data([1])), ("e.JPG", Data([1])), ("e-1.JPG", Data([1])), ("e-x.JPG", Data([1]))] as [(String, Data)] {
                 try write("2026.12.24/" + name, in: root, data)
             }
             let photos = try #require(ShootFolder.list(in: root).first).photos()

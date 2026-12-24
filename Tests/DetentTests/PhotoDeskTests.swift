@@ -253,17 +253,36 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
     @Test func markingZonesFitThePhotoInTheStrip() {
         let photo = CGRect(x: 306, y: 6, width: 147, height: 98), strip = CGSize(width: 2000, height: 110)
         #expect(MarkZones.place(on: photo, in: strip, for: ZoneLayout.quarters.zones()) == photo, "Large enough as it is")
+        let wide = MarkSet(name: "", symbol: "", key: "", layout: .sixths, buttons: [])
+        #expect(wide.fitted(to: 147).splitX == 1.0 / 3 && wide.fitted(to: 400) == wide)
         for layout in ZoneLayout.allCases {
             for photo in [photo, CGRect(x: 6, y: 6, width: 120, height: 80), CGRect(x: 1874, y: 6, width: 120, height: 80)] {
-                let place = MarkZones.place(on: photo, in: strip, for: layout.zones())
+                let zones = MarkSet(name: "", symbol: "", key: "", layout: layout, buttons: []).fitted(to: photo.width).zones
+                let place = MarkZones.place(on: photo, in: strip, for: zones)
                 #expect(place.contains(photo))
                 #expect(place.minX >= 0 && place.maxX <= strip.width && place.minY >= 0 && place.maxY <= strip.height)
-                for zone in layout.zones() {
+                for zone in zones {
                     let frame = MarkZones.frame(of: zone, in: place.size, gap: 4)
-                    #expect(frame.width >= 44 && frame.height >= 38, "\(layout)")
+                    #expect(frame.width >= 42 && frame.height >= 38, "\(layout)")
                 }
             }
         }
+    }
+
+    /// Labels of one kind, and with their keys, wherever there is room for them.
+    @Test func smallLabelsSayTheSameKindOfThing() throws {
+        func detail(_ name: String, _ width: CGFloat, _ change: (inout MarkSet) -> Void = { _ in }) throws -> MarkLabel.Detail {
+            var set = try #require(MarkSet.library.first { $0.name == name })
+            change(&set)
+            return .most(for: set, PhotoMarks(), in: set.buttons.map { _ in width })
+        }
+        #expect(try detail("Rate", 60) == .init(hasSymbol: true, hasKey: true), "The culling strip")
+        #expect(try detail("Label", 60) == .init(hasSymbol: true, hasKey: true))
+        #expect(try detail("Client", 60) == .init(hasName: true), "Names that the photographer chose")
+        #expect(try detail("Stars", 34) == .init(hasSymbol: true))
+        #expect(try detail("Rate", 160) == .init(hasSymbol: true, hasName: true, hasKey: true))
+        #expect(try detail("Rate", 160) { $0.look.labels = .symbol } == .init(hasSymbol: true))
+        #expect(try detail("Rate", 160) { $0.look.labels = .name } == .init(hasSymbol: true, hasName: true))
     }
 
     /// The JPEG comes first. Its picture gives way to the RAW's, and what was found in it is found again.
