@@ -46,7 +46,7 @@ extension Handbook {
 
             Type values as you would say them: 5.6, 1/250, 400 or Daylight. If the camera does not have the value, the shortcut stops and says so.
 
-            > From macOS 27 on, Shortcuts runs these actions only if Clickstop is signed with an Apple developer account. A copy that you built yourself lists them, and then says that it
+            > Current versions of macOS run these actions only if Clickstop is signed with an Apple developer account. A copy that you built yourself lists them, and then says that it
             could not communicate with the app. **Settings > Automation** tells you which one you have. In such a copy, use the action **Run AppleScript** with the scripts below.
 
             ## Run a shortcut by itself

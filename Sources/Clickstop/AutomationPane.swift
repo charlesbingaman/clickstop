@@ -3,12 +3,9 @@ import SwiftUI
 
 /// Who signed this copy of the app.
 enum AppSignature {
-    /// Whether macOS lets Shortcuts run its actions. From macOS 27 on it lists those of any app, but runs only those of an app with a
-    /// developer's team in its signature.
-    static let runsActions: Bool = {
-        if #unavailable(macOS 27) { return true }
-        return team != nil
-    }()
+    /// Whether macOS lets Shortcuts run its actions. It lists those of any app, but macOS 26 and 27 turn away an app without a
+    /// developer's team in its signature ("requiresValidatedBundle" in the log of linkd).
+    static let runsActions = team != nil
 
     private static let team: String? = {
         var code: SecCode?, file: SecStaticCode?, facts: CFDictionary?

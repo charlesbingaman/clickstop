@@ -39,7 +39,8 @@ expect "battery" 'battery level' '[0-9]*'
 expect "room on the card" 'photos remaining' '[0-9]*'
 expect "starts a shoot" "start shoot \"$name\" in set \"Green\"" "*Green*"
 expect "name of the shoot" 'shoot name & "/" & set name' "$name/Green"
-expect "folder" 'POSIX path of (shoot folder as alias)' "*$name/Green*"
+expect "folder" 'set place to shoot folder
+    POSIX path of place' "*$name/Green*"
 expect "sets the aperture and waits" 'set aperture to "8"
     aperture' 'f/8*'
 expect "sets the shutter speed" 'set shutter speed to "1/125"
@@ -63,7 +64,7 @@ expect "finds photos" 'count (photos whose flag is picked)' '1'
 expect "finds photos by stars" 'name of (photos whose stars is 5)' '*'"$name"'*'
 expect "a photo by its id" 'set lastId to id of newest photo
     name of photo id lastId' '*'"$name"'*'
-expect "next set" 'next set' 'Set*'
+expect "next set" 'next set' 'Green 2'
 expect "next set by name" 'next set "Blue"' 'Blue'
 expect "exposures as in the manual" 'repeat with speed in {"1/60", "1/125"}
         set shutter speed to speed
@@ -88,5 +89,7 @@ expect "movie" 'start movie
     set wasRecording to recording
     stop movie
     {wasRecording, recording}' 'true, false'
+# While the movie is being copied, Clickstop would ask whether to quit.
+sleep 10
 expect "quits" 'quit' ''
 [ $faults = 0 ] || { echo "$faults did not work" >&2; exit 1; }

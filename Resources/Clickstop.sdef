@@ -4,7 +4,7 @@
      use these names, so they must not change. -->
 <dictionary title="Clickstop Terminology">
     <suite name="Standard Suite" code="core" description="What every Mac app understands.">
-        <command name="quit" code="aevtquit" description="Quit Clickstop. Photos on their way are copied first.">
+        <command name="quit" code="aevtquit" description="Quit Clickstop. Photos on their way are copied first. While a movie is copied, Clickstop asks.">
             <cocoa class="NSQuitCommand"/>
         </command>
         <command name="count" code="corecnte" description="Count the photos.">
@@ -92,7 +92,7 @@
             <property name="color temperature" code="ClKv" type="text" description="In kelvin, such as &quot;5600&quot;."><cocoa key="scriptKelvin"/></property>
             <property name="shoot name" code="ClSn" type="text" access="r" description="The shoot that new photos go to, or missing value."><cocoa key="scriptShootName"/></property>
             <property name="set name" code="ClTn" type="text" access="r" description="The set that new photos go to."><cocoa key="scriptSetName"/></property>
-            <property name="shoot folder" code="ClSf" type="file" access="r" description="Where the next photo goes."><cocoa key="scriptShootFolder"/></property>
+            <property name="shoot folder" code="ClSf" type="file" access="r" description="Where the next photo goes. The first photo makes the folder."><cocoa key="scriptShootFolder"/></property>
             <property name="setup names" code="ClUn" access="r" description="The setups saved in Clickstop."><cocoa key="scriptSetupNames"/><type type="text" list="yes"/></property>
             <property name="command names" code="ClDn" access="r" description="What &quot;do command&quot; understands."><cocoa key="scriptCommandNames"/><type type="text" list="yes"/></property>
         </class-extension>

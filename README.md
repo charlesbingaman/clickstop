@@ -245,7 +245,7 @@ Shortcuts run beside the app, one after the other, so shooting never waits for t
         set stars of newPhoto to 5
     end tell
 
-From macOS 27 on, Shortcuts runs an app's own actions only if the app is signed with an Apple developer account. A copy from
+macOS 26 and 27 run an app's own actions only if the app is signed with an Apple developer account. A copy from
 `scripts/make-app.sh` has no such signature: its actions are listed, but only Run AppleScript works in a shortcut. AppleScript
 and the shortcuts that Clickstop starts need no signature. With a certificate, build with `CLICKSTOP_SIGNATURE="Apple Development: ..."`.
 
