@@ -12,6 +12,7 @@ var targets: [Target] = [
     .target(name: "ClientPage"),
     .target(name: "Ingest", dependencies: ["Cameras"]),
     .target(name: "Library", dependencies: ["Shoots"]),
+    .target(name: "Assist", dependencies: ["Cameras", "Library", "Shoots"]),
     .target(name: "CameraSimulator", dependencies: ["CanonPTP"]),
     .testTarget(name: "CanonPTPTests", dependencies: ["CanonPTP", "CameraSimulator"]),
     .testTarget(name: "CamerasTests", dependencies: ["Cameras", "CanonPTP", "CameraSimulator"]),
@@ -19,6 +20,7 @@ var targets: [Target] = [
     .testTarget(name: "ClientPageTests", dependencies: ["ClientPage"]),
     .testTarget(name: "ShootsTests", dependencies: ["Shoots"]),
     .testTarget(name: "LibraryTests", dependencies: ["Library", "Shoots"]),
+    .testTarget(name: "AssistTests", dependencies: ["Assist", "Cameras", "Library", "Shoots"]),
     .testTarget(name: "IngestTests", dependencies: ["Ingest", "CanonPTP", "CameraSimulator"]),
 ]
 
@@ -29,7 +31,7 @@ products.append(.executable(name: "Detent", targets: ["Detent"]))
 targets.append(
     .executableTarget(
         name: "Detent",
-        dependencies: ["Cameras", "CanonPTP", "CameraSimulator", "LiveTools", "Shoots", "Ingest", "Library", "ClientPage"],
+        dependencies: ["Cameras", "CanonPTP", "CameraSimulator", "LiveTools", "Shoots", "Ingest", "Library", "ClientPage", "Assist"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )

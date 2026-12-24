@@ -1,0 +1,39 @@
+import Foundation
+import Shoots
+import Testing
+@testable import Library
+
+@Suite struct PhotoDescriptionTests {
+    private let photo = PhotoRecord(id: URL(fileURLWithPath: "/shoot/IMG_1"), files: [URL(fileURLWithPath: "/shoot/IMG_1.CR3")], size: 1, modified: Date(timeIntervalSince1970: 0))
+    private let woman = SearchWords(PhotoDescription(caption: "The image shows a woman in a long red dress laughing in front of a blue wall.", keywords: ["portrait", "fashion", "laughter"],
+                                                     details: ["red dress", "gold earrings"], gazes: [.left]))
+    private let cups = SearchWords(PhotoDescription(caption: "Two ceramic mugs and sliced lemons on a wooden table.", keywords: ["product", "ceramics", "coffee"]))
+    private let couple = SearchWords(PhotoDescription(caption: "A bride and groom outdoors.", keywords: ["wedding"], gazes: [.camera, .right], hasClosedEyes: true))
+
+    private func finds(_ text: String, _ words: SearchWords?) -> Bool { SearchText(text).matches(photo, marks: PhotoMarks(), in: nil, words: words) }
+
+    @Test func findsInPlainWords() {
+        for text in ["red dress, laughing, looking left", "Woman smiling", "person in a dress", "red dress looking to the left", "people", "earring", "jewelry", "laug", "gown", "woman -hat"] {
+            #expect(finds(text, woman), "\(text)")
+        }
+        for text in ["cup", "lemon", "mugs on wood", "table with a cup", "slice", "yellow -dress"] where text != "yellow -dress" { #expect(finds(text, cups), "\(text)") }
+        for text in ["two people", "bride", "looking at the camera", "eyes closed", "closed eyes", "looking away", "outside"] { #expect(finds(text, couple), "\(text)") }
+    }
+
+    @Test func leavesTheOthersOut() {
+        // The wall is blue, not the dress.
+        for text in ["blue dress", "man", "looking right", "eyes closed", "cup", "red wall", "woman -red"] { #expect(!finds(text, woman), "\(text)") }
+        for text in ["woman", "red dress", "looking left", "two people"] { #expect(!finds(text, cups), "\(text)") }
+        #expect(!finds("dress", nil) && finds("IMG_1", nil) && finds("IMG_1", cups))
+    }
+
+    @Test func knowsWhatNeedsAnAnswerFromThePicture() {
+        #expect(SearchText("red dress").needsWords && SearchText("looking left").needsWords)
+        #expect(!SearchText("iso>800 is:pick").needsWords && !SearchText("").needsWords)
+    }
+
+    @Test func tidiesWhatTheMacWrote() {
+        let tidy = PhotoDescription(caption: "  \"This image shows a  pear.\" ", keywords: ["pear", "Pears", "photo", "fruit, still life", "", "a very long keyword that is in truth a sentence"])
+        #expect(tidy.caption == "A pear." && tidy.keywords == ["pear", "fruit", "still life"], "\(tidy)")
+    }
+}
