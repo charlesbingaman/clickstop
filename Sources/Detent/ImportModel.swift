@@ -57,6 +57,8 @@ final class ImportModel: ObservableObject {
         var problems: [String] = []
         /// Photos that were chosen but not reached, because it was stopped or the camera left.
         var left = 0
+        /// Photos that were left out by hand.
+        var leftOut = 0
     }
 
     /// What was chosen for one card. Kept while the cable is out, so that the import can go on.
@@ -93,6 +95,8 @@ final class ImportModel: ObservableObject {
     @Published var secondRoot: URL? { didSet { UserDefaults.standard.set(secondRoot?.path, forKey: Self.secondKey) } }
     @Published var ejects: Bool { didSet { UserDefaults.standard.set(ejects, forKey: Self.ejectKey) } }
     @Published private(set) var problem: String?
+    /// Whether the plan, the progress and the result are beside the photos.
+    @Published var showsInspector = true
     @Published var isOpen = false {
         didSet {
             guard isOpen != oldValue else { return }
@@ -134,7 +138,6 @@ final class ImportModel: ObservableObject {
     /// Names that were given out for photos that then did not arrive, by source and file. Using
     /// them again keeps the numbers without gaps.
     private var promised: [String: [UInt32: Place]] = [:]
-    private var lastToggled: UInt32?
     private var volumes: [NSObjectProtocol] = []
     /// Files that were copied before.
     private var copied: Set<UInt32> = []
@@ -264,7 +267,7 @@ final class ImportModel: ObservableObject {
         if !known.isEmpty, known.allSatisfy({ $0.old.name == $0.new.name && $0.old.size == $0.new.size && $0.old.taken == $0.new.taken }) {
             choices = before.choices
         } else {
-            (interrupted, lastToggled, choices) = (nil, nil, Choices())
+            (interrupted, choices) = (nil, Choices())
             promised[source.id] = nil
             (thumbnails, previews) = ([:], [:])
             undo?.removeAllActions(withTarget: self)
@@ -462,21 +465,19 @@ final class ImportModel: ObservableObject {
         change { $0.chosen[shoot.id] = !isChosen }
     }
 
-    /// Leaves a photo out, or takes it back in.
-    /// - Parameter shoot: extends this from the last photo that was toggled to this one, if given.
-    func toggle(_ shot: CardShot, throughIn shoot: CardShoot? = nil) {
+    /// Leaves photos out, or takes them back in if all of them are out already.
+    func toggle(_ shots: [CardShot]) {
         guard phase != .copying else { return }
-        let isOut = choices.excluded.contains(shot.id)
-        var ids = [shot.id]
-        if let all = shoot?.shots.map(\.id), let last = lastToggled.flatMap({ all.firstIndex(of: $0) }), let this = all.firstIndex(of: shot.id) {
-            ids = Array(all[min(last, this)...max(last, this)])
-            // The whole run becomes what its first photo was made.
-            let leavesOut = choices.excluded.contains(all[last])
-            change { if leavesOut { $0.excluded.formUnion(ids) } else { $0.excluded.subtract(ids) } }
-        } else {
-            change { if isOut { $0.excluded.subtract(ids) } else { $0.excluded.formUnion(ids) } }
-        }
-        lastToggled = shot.id
+        let ids = Set(shots.map(\.id))
+        change { if ids.isSubset(of: $0.excluded) { $0.excluded.subtract(ids) } else { $0.excluded.formUnion(ids) } }
+    }
+
+    func toggle(_ shot: CardShot) { toggle([shot]) }
+
+    /// Photos of the chosen shoots that were left out by hand and have never been copied. Nobody
+    /// should erase a card in the belief that they are on the Mac.
+    var leftOutCount: Int {
+        shoots.filter(isChosen).reduce(0) { $0 + $1.shots.filter { choices.excluded.contains($0.id) && !wasCopied($0) }.count }
     }
 
     /// The window's own, so that Undo in the Edit menu works.
@@ -624,6 +625,7 @@ final class ImportModel: ObservableObject {
         phase = .copying
         progress = Progress(allFiles: jobs.count, allBytes: jobs.reduce(0) { $0 + $1.file.size })
         summary = Summary()
+        showsInspector = true
         // Taken back afterwards, a choice would tick photos again that are copied by then.
         undo?.removeAllActions(withTarget: self)
         copying = Task { await copy(jobs, from: source) }
@@ -643,6 +645,7 @@ final class ImportModel: ObservableObject {
         let second = secondRoot.flatMap { isThere($0) && hasRoom(on: $0) ? $0 : nil }
         var result = Summary()
         result.isOnTwoDrives = !isSecondOnSameDrive
+        result.leftOut = leftOutCount
         if secondRoot != nil, second == nil {
             result.problems.append(isSecondDriveMissing ? "The folder for second copies was not found, so there is only one copy."
                 : "The drive for second copies is full, so there is only one copy.")

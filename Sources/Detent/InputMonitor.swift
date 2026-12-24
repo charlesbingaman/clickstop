@@ -17,6 +17,9 @@ final class InputMonitor {
 
     private var monitor: Any?
     private var travel: CGFloat = 0
+    /// Whether the scroll that is going on began over something it changes.
+    private var isOurs = false
+    private var lastScroll: TimeInterval = 0
 
     func start() {
         guard monitor == nil else { return }
@@ -47,7 +50,13 @@ final class InputMonitor {
         guard source === window else { return false }
         let height = event.window?.contentView?.bounds.height ?? 0
         let place = CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)
-        guard wantsScroll(place) else {
+        // Someone who scrolls through a list must not change a control that comes under the pointer.
+        // A trackpad says when a scroll begins. For a wheel, a short rest does.
+        if event.phase == .began || (event.phase.isEmpty && event.momentumPhase.isEmpty && event.timestamp - lastScroll > 0.3) {
+            isOurs = wantsScroll(place)
+        }
+        lastScroll = event.timestamp
+        guard isOurs, wantsScroll(place) else {
             travel = 0
             return false
         }

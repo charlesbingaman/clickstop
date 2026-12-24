@@ -52,6 +52,10 @@ change the break, D joins or splits the day, V shows the photos large, Return im
 Esc closes. While you type a name, Return goes to the next name and Cmd-Return imports.
 Cmd-Period stops an import.
 
+A click selects a photo, Shift and Command select more, and Space or the check in the corner
+leaves them out. A double-click shows one large. The result says how many were left out, so
+that nobody erases a card too early.
+
 ## Lightroom Classic
 
 Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
@@ -104,7 +108,7 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 | N, Cmd-N, Shift-Cmd-N | Change the set, new shoot, new set |
 | Option-1 to 9 | Bring back a setup |
 | Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
-| Shift-Cmd-D, Option-Cmd-I | Client display, overlay inspector |
+| Shift-Cmd-D, Option-Cmd-I | Client display, inspector |
 | Esc | Close what is open, or go back to live view |
 
 Every command is in the menu bar too, and Help > Keyboard Shortcuts lists the keys. Settings also change when you scroll over them or drag them. Drag the bars between

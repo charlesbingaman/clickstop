@@ -237,13 +237,17 @@ import Testing
         importer.toggle(shoot.shots[2])
         undo.endUndoGrouping()
         undo.beginUndoGrouping()
-        importer.toggle(shoot.shots[6], throughIn: shoot)
+        importer.toggle(Array(shoot.shots[2...6]))
         undo.endUndoGrouping()
         #expect(importer.chosenCount == 5)
         undo.undo()
         #expect(importer.chosenCount == 9)
         undo.redo()
-        #expect(importer.chosenCount == 5)
+        #expect(importer.chosenCount == 5 && importer.leftOutCount == 5)
+        // All of them are out, so the next time takes them back in.
+        importer.undo = nil
+        importer.toggle(Array(shoot.shots[2...6]))
+        #expect(importer.chosenCount == 10 && importer.leftOutCount == 0)
     }
 
     @Test func undoKeepsANameTypedMeanwhileAndEndsWithAnImport() async throws {

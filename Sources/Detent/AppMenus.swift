@@ -84,10 +84,17 @@ struct AppMenus: Commands {
         }
         .keyboardShortcut("d", modifiers: [.command, .shift])
         Button("Share with the Client…", systemImage: "person.2") { client.isOpen = true }
-        Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
-            settings.showsInspector.toggle()
+        if importer.isOpen {
+            Button(importer.showsInspector ? "Hide Import Inspector" : "Show Import Inspector", systemImage: "sidebar.right") {
+                importer.showsInspector.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
+        } else {
+            Button(settings.showsInspector ? "Hide Overlay Inspector" : "Show Overlay Inspector", systemImage: "sidebar.right") {
+                settings.showsInspector.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
         }
-        .keyboardShortcut("i", modifiers: [.command, .option])
         Divider()
     }
 
@@ -240,8 +247,8 @@ struct ShortcutList: View {
                 row("Select it for import", "Space")
                 row("Name it", "N")
                 row("Look at its photos, and back", "V")
-                row("Next or previous photo", "Left", "Right")
-                row("Leave the photo out, or take it in", "Space")
+                row("Next or previous photo, after a click on one", "Left", "Right")
+                row("Leave the selected photos out, or take them in", "Space")
                 row("Change the break between shoots", "Left", "Right")
                 row("Join or separate the day", "D")
                 row("Import", "Return")
