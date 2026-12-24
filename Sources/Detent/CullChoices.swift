@@ -1,5 +1,6 @@
 import Foundation
 import Library
+import LiveTools
 
 /// How photos are looked at and judged, kept between launches.
 struct CullChoices: Codable, Equatable {
@@ -15,6 +16,14 @@ struct CullChoices: Codable, Equatable {
     var showsFocusPoints = false
     var showsBar = true
     var info = Info.exposure
+    /// What helps to judge a photo. All of it is off at first, and costs no time until it is asked for.
+    var showsTones = false
+    var showsHighlights = false
+    var showsShadows = false
+    var limits = ToneLimits()
+    /// The overlay set of the live view, on photos that have been taken.
+    var showsGuides = false
+    var showsDetails = false
 
     init() {}
 
@@ -32,6 +41,12 @@ struct CullChoices: Codable, Equatable {
         showsFocusPoints = read(.showsFocusPoints, showsFocusPoints)
         showsBar = read(.showsBar, showsBar)
         info = read(.info, info)
+        showsTones = read(.showsTones, showsTones)
+        showsHighlights = read(.showsHighlights, showsHighlights)
+        showsShadows = read(.showsShadows, showsShadows)
+        limits = read(.limits, limits)
+        showsGuides = read(.showsGuides, showsGuides)
+        showsDetails = read(.showsDetails, showsDetails)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -43,9 +58,23 @@ struct CullChoices: Codable, Equatable {
         try saved.encode(showsFocusPoints, forKey: .showsFocusPoints)
         try saved.encode(showsBar, forKey: .showsBar)
         try saved.encode(info, forKey: .info)
+        try saved.encode(showsTones, forKey: .showsTones)
+        try saved.encode(showsHighlights, forKey: .showsHighlights)
+        try saved.encode(showsShadows, forKey: .showsShadows)
+        try saved.encode(limits, forKey: .limits)
+        try saved.encode(showsGuides, forKey: .showsGuides)
+        try saved.encode(showsDetails, forKey: .showsDetails)
     }
 
-    private enum CodingKeys: String, CodingKey { case movesOn, pause, showsSuggestions, showsCloseUps, showsFocusPoints, showsBar, info }
+    private enum CodingKeys: String, CodingKey {
+        case movesOn, pause, showsSuggestions, showsCloseUps, showsFocusPoints, showsBar, info
+        case showsTones, showsHighlights, showsShadows, limits, showsGuides, showsDetails
+    }
+
+    /// Nothing to paint while both warnings are off.
+    var paint: PhotoMeter.Paint? {
+        showsHighlights || showsShadows ? PhotoMeter.Paint(limits: limits, highlights: showsHighlights, shadows: showsShadows) : nil
+    }
 
     static func title(ofPause pause: Double?) -> String {
         guard let pause else { return "Off" }

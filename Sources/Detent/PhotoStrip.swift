@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Library
+import LiveTools
 import Shoots
 import SwiftUI
 
@@ -143,7 +144,7 @@ struct StripThumb: View {
     var body: some View {
         ZStack {
             Theme.panel
-            PhotoThumb(item: item, loader: desk.loader).opacity(look.marks.flag == .reject ? 0.38 : 1)
+            PhotoThumb(item: item, loader: desk.loader, turn: look.turn).opacity(look.marks.flag == .reject ? 0.38 : 1)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
         .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks, isDrawnOn: look.isDrawnOn).padding(5) }
@@ -199,6 +200,7 @@ private struct StripTouch: ViewModifier {
                         }
                     }
                     Divider()
+                    OpenWithMenu(records: [item.record])
                     Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting(item.record.files) }
                 }
             }
@@ -210,13 +212,14 @@ private struct StripTouch: ViewModifier {
 struct PhotoThumb: View {
     let item: CullItem
     let loader: PhotoLoader
+    var turn = LiveTurn.none
 
     @ViewState private var picture: CGImage?
 
     var body: some View {
         ZStack {
             if let picture = picture ?? loader.thumbnail(item.id) {
-                Image(decorative: picture, scale: 1).resizable().scaledToFit()
+                Image(decorative: picture, scale: 1, orientation: turn.orientation).resizable().scaledToFit()
             } else {
                 Color.clear
             }
