@@ -775,24 +775,22 @@ private struct PhotoWords: View {
         Section {
             field("Caption", TextField("Caption", text: $caption, prompt: Text(known == nil ? "Not described yet" : "None"), axis: .vertical).lineLimit(2...6))
             field("Keywords", TextField("Keywords", text: $keywords, prompt: Text("Separated by commas"), axis: .vertical).lineLimit(1...6))
-            HStack {
-                Button(isSent ? "Sent" : "Send to Lightroom") {
-                    keep()
-                    isSent = send([record]) > 0
+            // The column can be too narrow for both in a row.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    sendButton
+                    Spacer()
+                    describeButton(known, isAsked: isAsked)
                 }
-                .disabled(isSent || (caption.isEmpty && keywords.isEmpty))
-                Spacer()
-                if isAsked { ProgressView().controlSize(.small).accessibilityLabel("Describing") }
-                Button(known == nil ? "Describe Now" : "Describe Again") {
-                    keep()
-                    if describer[record.id]?.isEdited == true { isReplacing = true } else { describer.again(record, of: shoot) }
+                VStack(alignment: .leading, spacing: 8) {
+                    describeButton(known, isAsked: isAsked)
+                    sendButton
                 }
-                .disabled(isAsked)
-                .confirmationDialog("Replace what you wrote?", isPresented: $isReplacing) {
-                    Button("Replace") { describer.again(record, of: shoot) }
-                } message: {
-                    Text("This Mac describes \(record.name) again. Your caption and keywords stay until the new ones are there.")
-                }
+            }
+            .confirmationDialog("Replace what you wrote?", isPresented: $isReplacing) {
+                Button("Replace") { describer.again(record, of: shoot) }
+            } message: {
+                Text("This Mac describes \(record.name) again. Your caption and keywords stay until the new ones are there.")
             }
             .task(id: [caption, keywords]) {
                 guard [caption, keywords] != kept else { return }
@@ -810,6 +808,27 @@ private struct PhotoWords: View {
         .onReceive(describer.changed.filter { [id = record.id] in $0.contains(id) }) { _ in if [caption, keywords] == kept { read() } }
         .onSubmit(keep)
         .onDisappear(perform: keep)
+    }
+
+    private var sendButton: some View {
+        Button(isSent ? "Sent" : "Send to Lightroom") {
+            keep()
+            isSent = send([record]) > 0
+        }
+        .fixedSize()
+        .disabled(isSent || (caption.isEmpty && keywords.isEmpty))
+    }
+
+    private func describeButton(_ known: PhotoDescription?, isAsked: Bool) -> some View {
+        HStack {
+            if isAsked { ProgressView().controlSize(.small).accessibilityLabel("Describing") }
+            Button(known == nil ? "Describe Now" : "Describe Again") {
+                keep()
+                if describer[record.id]?.isEdited == true { isReplacing = true } else { describer.again(record, of: shoot) }
+            }
+            .fixedSize()
+            .disabled(isAsked)
+        }
     }
 
     /// The name above, as a filled caption and filled keywords look the same.
