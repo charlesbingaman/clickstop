@@ -22,11 +22,11 @@ class ScriptCommand: NSScriptCommand {
         Task { @MainActor in
             do {
                 let result = try await ScriptCaller.mayBeShortcut.withValue(isShortcut) { try await work(Scripted.ready()) }
-                command?.resumeExecution(withResult: result)
+                command?.goOn(with: result)
             } catch {
                 command?.scriptErrorNumber = errAEEventFailed
                 command?.scriptErrorString = error.localizedDescription
-                command?.resumeExecution(withResult: nil)
+                command?.goOn(with: nil)
             }
         }
     }
@@ -46,6 +46,12 @@ class ScriptCommand: NSScriptCommand {
         guard !photos.isEmpty else { throw ScriptProblem("Say which photos, as in \u{201C}newest photo\u{201D}.") }
         return photos.map(\.uniqueID)
     }
+}
+
+private extension NSScriptCommand {
+    /// Cocoa throws an Objective-C exception when it cannot hand a result to the script. Thrown through a Swift task, it would end the
+    /// app a moment later. So Cocoa calls this from the run loop, where AppKit catches it.
+    func goOn(with result: Any?) { perform(#selector(resumeExecution(withResult:)), with: result, afterDelay: 0, inModes: [.common]) }
 }
 
 @objc(ClickstopTakePhotoCommand) final class TakePhotoCommand: ScriptCommand {
@@ -197,7 +203,8 @@ class ScriptCommand: NSScriptCommand {
     }
 
     override var objectSpecifier: NSScriptObjectSpecifier? {
-        guard let app = NSApplication.shared.classDescription as? NSScriptClassDescription else { return nil }
+        // Not the class description of the running app: SwiftUI has a class of its own for that, which has none.
+        guard let app = NSScriptClassDescription(for: NSApplication.self) else { return nil }
         return NSUniqueIDSpecifier(containerClassDescription: app, containerSpecifier: nil, key: "scriptPhotos", uniqueID: photo.id)
     }
 }

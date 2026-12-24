@@ -21,19 +21,25 @@ jobs:
       - run: scripts/make-app.sh
       - name: Let the shell of this machine control Clickstop
         run: |
-          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+          ls -la "$HOME/Library/Application Support/com.apple.TCC" || true
+          sudo find /Library /private/var "$HOME/Library" -name 'TCC.db' 2>/dev/null | tee /tmp/dbs || true
+          while read -r db; do
             sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) SELECT DISTINCT service, client, client_type, auth_value, auth_reason, auth_version, 0, 'app.opentether.AutomationTest', flags FROM access WHERE service = 'kTCCServiceAppleEvents'; SELECT client, indirect_object_identifier, auth_value FROM access WHERE service = 'kTCCServiceAppleEvents'" || true
-          done
+          done < /tmp/dbs
           sudo killall tccd || true
+      - run: |
+          for name in rectangle.inset.badge.record inset.filled.rectangle.badge.record rectangle.badge.record menubar.dock.rectangle.badge.record record.circle; do echo "$name"; done > /tmp/names
+          swift -e 'import AppKit
+          while let name = readLine() { print(name, NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil) }' < /tmp/names
       - run: scripts/try-scripts.sh
       - if: ${{ !cancelled() }}
         name: What macOS knows of the actions
-        run: log show --last 5m --predicate 'process == "linkd" AND (eventMessage CONTAINS "AutomationTest" OR eventMessage CONTAINS "teamId" OR eventMessage CONTAINS "alidat")' --style compact | cut -c1-330 | tail -40
+        run: log show --last 5m --predicate 'process == "linkd" AND (eventMessage CONTAINS "AutomationTest" OR eventMessage CONTAINS "teamId" OR eventMessage CONTAINS "alidat") AND NOT eventMessage CONTAINS "nvalidated"' --style compact | cut -c1-330 | tail -40
       - if: ${{ !cancelled() }}
         name: Why it stopped
         run: |
           pid=$(pgrep -f 'Clickstop Demo --demo' | head -1); [ -z "$pid" ] || { sample "$pid" 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/^$/p' | cut -c1-200 | head -60; }
-          log show --last 5m --predicate 'process == "tccd" AND eventMessage CONTAINS "AutomationTest"' --style compact | cut -c1-500 | tail -15
+          log show --last 5m --predicate 'process == "tccd" AND (eventMessage CONTAINS "AppleEvents" OR eventMessage CONTAINS "rompt")' --style compact | cut -c1-600 | tail -30
           for _ in $(seq 20); do ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | grep -q Clickstop && break; sleep 2; done
           ls -la ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports
           sudo find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name 'Clickstop*.ips' | while read -r file; do sudo python3 - "$file" <<'PY'
