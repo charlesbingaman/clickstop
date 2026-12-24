@@ -162,6 +162,14 @@ private struct Edged: ViewModifier {
     }
 }
 
+extension View {
+    /// Room for words at the round ends of the glass that macOS 26 draws around a toolbar button. It is made
+    /// for symbols and leaves words 6 points. Belongs on the label, so that the whole capsule can be clicked.
+    @ViewBuilder func toolbarWords() -> some View {
+        if #available(macOS 26, *) { padding(.horizontal, 6) } else { self }
+    }
+}
+
 /// Glass shapes that are drawn together, which is faster and lets them flow into each other.
 struct GlassGroup<Content: View>: View {
     var spacing: CGFloat = 8

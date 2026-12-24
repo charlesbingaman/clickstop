@@ -195,8 +195,10 @@ struct ShootingView: View {
                     ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
                 }
         }
-        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }
-        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }
+        .customizationBehavior(.disabled)
+        // At the same place in the library, so nothing can go before them.
+        ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
+        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) {
             Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
@@ -208,9 +210,9 @@ struct ShootingView: View {
 
     private var sends: Bool { shoots.current?.sendsToLightroom == true }
 
-    /// What the photographer should know about, but not be interrupted for.
+    /// What the photographer should know about, but not be interrupted for. A slower cable works, so it is only named in the details.
     private var needsAttention: Bool {
-        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || model.link.map { !$0.isFast } == true || (sends && lightroom.state != .ready && lightroom.waiting > 0)
+        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || (sends && lightroom.state != .ready && lightroom.waiting > 0)
     }
 
     private var cameraTitle: String {
@@ -536,7 +538,7 @@ private struct CameraDetails: View {
                     if let link = model.link {
                         LabeledContent("Cable", value: link.name)
                         if !link.isFast {
-                            Label("A USB 3 cable and port copy photos faster.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+                            Label("A USB 3 cable and port copy photos faster.", systemImage: "info.circle").foregroundStyle(Theme.soft)
                         }
                     }
                     if model.link?.isBehindHub == true {
