@@ -224,6 +224,20 @@ struct MarkTests {
         #expect(set.buttons.map(\.key) == ["1", "2", "3", "4", "5", "6"])
     }
 
+    @Test func namesEachStep() {
+        let old = MarkSet.standard[0]
+        func step(_ body: (inout MarkSet) -> Void) -> String {
+            var new = old
+            body(&new)
+            let (name, goesOn) = new.change(from: old)
+            return name + (goesOn ? "…" : "")
+        }
+        #expect(step { $0.name = "Mine" } == "Rename Button…" && step { $0.splitX = 0.4 } == "Resize Zones…" && step { $0.look.outline = 1 } == "Change Outline…")
+        #expect(step { $0.layout = .sixths } == "Change Layout" && step { $0.look.size = .large } == "Change Look" && step { $0.swap(0, 3) } == "Swap Zones")
+        #expect(step { $0.buttons[1].label = "Yes" } == "Rename Zone…" && step { $0.buttons[1].tint = .red } == "Change Color" && step { $0.buttons[1].key = "7" } == "Change Key")
+        #expect(step { $0.buttons[1].hold = [.clear] } == "Add Action" && step { $0.buttons[0].hold = [] } == "Remove Action" && step { $0.buttons[1].actions = [.zoom] } == "Change Actions")
+    }
+
     /// The form in which the first version saved its sets.
     @Test func readsOlderSets() throws {
         let saved = """
@@ -235,9 +249,9 @@ struct MarkTests {
         let set = try JSONDecoder().decode(MarkSet.self, from: Data(saved.utf8))
         #expect(set.buttons.map(\.actions) == [[.flag(.pick), .stars(5), .color(.green), .next], [.stepStars], [.clear, .next], [.next]])
         #expect(set.buttons[0].label == "Yes" && set.buttons[1].tint == .red && set.layout == .quarters && set.look == MarkLook())
-        let newer = #"{"name":"N","symbol":"star","key":"R","layout":"Spiral","buttons":[{"actions":["flag:pick","fly"],"key":"1"}]}"#
+        let newer = #"{"name":"N","symbol":"star","key":"R","layout":"Spiral","splitX":9,"splitY":-3,"buttons":[{"actions":["flag:pick","fly"],"key":"1","tint":"pink"}]}"#
         let read = try JSONDecoder().decode(MarkSet.self, from: Data(newer.utf8))
-        #expect(read.buttons[0].actions == [.flag(.pick)] && read.layout == .quarters)
+        #expect(read.buttons[0].actions == [.flag(.pick)] && read.buttons[0].tint == nil && read.layout == .quarters && read.splitX == 0.8 && read.splitY == 0.2)
     }
 
     @Test func zonesCoverThePhoto() {
