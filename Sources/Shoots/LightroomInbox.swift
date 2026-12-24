@@ -17,6 +17,7 @@ public struct LightroomInbox: Sendable {
     public func add(photo: URL, to shoot: Shoot, date: Date = Date()) throws {
         guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
         var note = "photo=\(photo.path)\nshoot=\(shoot.folderTitle)\nset=\(shoot.setTitle)\n"
+        if let preset = shoot.preset, !preset.id.contains(where: \.isNewline) { note += "preset=\(preset.id)\n" }
         if let notes = shoot.notes?.filled(for: shoot) {
             for (key, value) in [("creator", notes.creator), ("copyright", notes.copyright), ("caption", notes.caption),
                                  ("keywords", notes.keywordList.joined(separator: ","))] where !value.isEmpty {
@@ -73,6 +74,19 @@ public struct LightroomInbox: Sendable {
               let written = try? FileManager.default.attributesOfItem(atPath: signOfLife.path)[.modificationDate] as? Date
         else { return false }
         return date.timeIntervalSince(written) < 20
+    }
+
+    // MARK: Presets
+
+    /// The develop presets that the plug-in has listed. Empty until Lightroom has run with it once.
+    public var presets: [LightroomPreset] {
+        (try? String(contentsOf: folder.appendingPathComponent("presets.txt"), encoding: .utf8)).map(LightroomPreset.list) ?? []
+    }
+
+    /// Asks the plug-in for a fresh list, as presets can be added at any time.
+    public func askForPresets() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? Data().write(to: folder.appendingPathComponent("presets.wanted"))
     }
 
     private func jobs(in folder: URL) -> [URL] {

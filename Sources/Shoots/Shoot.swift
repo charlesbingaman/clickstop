@@ -18,6 +18,8 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public var sendsToLightroom: Bool
     /// Written into every photo. Nil for a shoot from before there were any.
     public var notes: PhotoNotes?
+    /// The look that Lightroom Classic gives each photo when it is added.
+    public var preset: LightroomPreset?
     /// Nil for a shoot from before the date was written with dots, whose folder stays where it is.
     private var dateStyle: String?
 

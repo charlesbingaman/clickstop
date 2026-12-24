@@ -71,7 +71,7 @@ enum DemoPicture {
         context.fill(CGRect(x: 0, y: 0, width: w, height: h))
         // The camera counts from the top, this canvas from the bottom.
         context.scaleBy(x: look.zoom, y: look.zoom)
-        context.translateBy(x: -look.corner.x * w, y: -(look.zoom > 1 ? 1 - look.corner.y - 1 / look.zoom : 0) * h)
+        if look.zoom > 1 { context.translateBy(x: -look.corner.x * w, y: -(1 - look.corner.y - 1 / look.zoom) * h) }
         func disc(_ middle: CGPoint, _ size: Double, _ fill: CGColor) {
             let soft = max(look.blur * h, 0.5), radius = size / 2
             let clear = fill.copy(alpha: 0)!
