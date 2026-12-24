@@ -291,7 +291,7 @@ final class DemoSource: SoundSource, @unchecked Sendable {
             guard let self else { return }
             let echo = DemoVoice.echo.next(step, rate: rate)
             let piece = (0..<(step * channels)).map { index -> Float in
-                let own = place + index < self.samples.count ? self.samples[place + index] : 0
+                let own = self.place + index < self.samples.count ? self.samples[self.place + index] : 0
                 // Even a quiet room is never quite silent.
                 return own + echo[index / self.channels] + Float.random(in: -0.0006...0.0006)
             }

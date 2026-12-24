@@ -196,7 +196,7 @@ public struct Conversation: Sendable {
             if let last = orders.last { result.unclear = last.commands.isEmpty || last.isWorthDoing ? last.unclear : [Self.text(calls?.last ?? words)] }
             // "Put the camera over there": only who calls it by its name wants something from it.
             let isCalled = result.isNamed && words.first.map { ["hey", "ok", "okay", "so", "now", "and", "then"].contains($0.text) || SpokenCommand.calls(in: [$0], name) != nil || name.contains(" ") } == true
-            if !result.unclear.isEmpty, orders.count == 1, isCalled || !result.isNamed && open != nil { result.question = Self.text(calls?.last ?? words) }
+            if !result.unclear.isEmpty, orders.count == 1, done == result.commands, isCalled || !result.isNamed && open != nil { result.question = Self.text(calls?.last ?? words) }
         }
         if !commands.isEmpty { awakeUntil = max(awakeUntil, min(end + Self.pause, named + Self.longest)) }
         return result

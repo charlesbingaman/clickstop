@@ -14,9 +14,11 @@ import Testing
         try #require(isDone(), sourceLocation: place)
     }
 
-    private func model() async throws -> ShootingModel {
+    private func model(_ camera: SimulatedCamera? = nil) async throws -> ShootingModel {
         let model = ShootingModel()
-        model.startDemo(with: SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0)))
+        model.startDemo(with: camera ?? SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0)))
+        // The app does that when it starts.
+        model.voice.model = model
         try await until { model.hasFrame && !model.camera.choices.isEmpty }
         return model
     }
@@ -47,7 +49,7 @@ import Testing
         #expect(names(model, .mode, .aperture) == ["Av", "f/5.6"])
         #expect(report.problems.count == 1 && report.problems.first?.contains("Shutter") == true, "\(report)")
         #expect(report.done.last == "Photo")
-        let far = await say("f 45", to: model)
+        let far = await say("f 22", to: model)
         #expect(far.done.isEmpty && far.problems.count == 1, "\(far)")
         #expect(names(model, .aperture) == ["f/5.6"])
     }
@@ -56,9 +58,9 @@ import Testing
     @Test func keepsTheOrder() async throws {
         let model = try await model(), before = model.desk.items.count
         _ = await say("manual mode", to: model)
-        let report = await say("f8, take a photo, then f11, take two photos", to: model)
-        #expect(report.done == ["Aperture f/8", "Photo", "Aperture f/11", "2 photos"], "\(report)")
-        #expect(names(model, .aperture) == ["f/11"])
+        let report = await say("f8, take a photo, then f4, take two photos", to: model)
+        #expect(report.done == ["Aperture f/8", "Photo", "Aperture f/4", "2 photos"], "\(report)")
+        #expect(names(model, .aperture) == ["f/4"])
         try await until { model.desk.items.count >= before + 3 }
         #expect(model.desk.items.count == before + 3)
     }
@@ -84,19 +86,22 @@ import Testing
 
     /// The whole way of a sentence, and "stop" while the camera works.
     @Test func stopsAtOnce() async throws {
-        let model = try await model(), voice = model.voice, before = voice.choices
+        let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0))
+        let model = try await model(camera), voice = model.voice, before = voice.choices
         defer { voice.choices = before }
         voice.choices.answer = .none
         voice.choices.needsName = true
         func words(_ text: String, at start: Double) -> [HeardWord] { text.split(separator: " ").enumerated().map { HeardWord(String($1), start + Double($0) * 0.3, start + Double($0) * 0.3 + 0.25) } }
         voice.hear(words("Camera, take twenty photos", at: 0), true)
-        try await until { model.desk.items.count >= 2 }
+        // The photos arrive later than they are taken, so the camera itself is asked.
+        for _ in 0..<2000 where await camera.exposures.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
         voice.hear(words("stop", at: 3), false)
         #expect(voice.answer?.words == "Stopped")
         try await until { !model.isShooting && !model.hasPhotosOnTheWay }
-        let taken = model.desk.items.count
+        let taken = await camera.exposures.count
         try await Task.sleep(for: .seconds(1))
-        #expect(model.desk.items.count == taken && taken < 12, "\(taken) photos")
+        // One may have been on its way when the word was said.
+        #expect(await camera.exposures.count == taken && (2...4).contains(taken), "\(taken) photos")
         #expect(!voice.interrupt())
 
         voice.hear(words("Camera, ISO 400, banana split", at: 10), true)
