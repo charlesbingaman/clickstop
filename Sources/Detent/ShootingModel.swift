@@ -1411,6 +1411,7 @@ final class ShootingModel: ObservableObject {
         client.stopSharing()
         cancelWork()
         voice.stop()
+        await library.mover.stop()
         library.describer.save()
         awake.keep(for: .nothing)
         marks.tidy()

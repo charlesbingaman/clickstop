@@ -63,7 +63,8 @@ struct AppMenus: Commands {
                 library.isOpen = true
                 library.addFolder()
             }
-            .disabled(importer.isOpen)
+            .keyboardShortcut("o")
+            .disabled(importer.isOpen || shoots.isChoosing)
             Button("Copy Photos to Folder…") { library.copyPhotos() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(!library.isOpen || (!library.isCulling && choice.photos.isEmpty))

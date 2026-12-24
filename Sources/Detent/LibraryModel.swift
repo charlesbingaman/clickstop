@@ -1,6 +1,8 @@
 import AppKit
 import Assist
+import Cameras
 import Combine
+import Ingest
 import Library
 import Shoots
 
@@ -20,7 +22,7 @@ final class LibraryChoice: ObservableObject {
 }
 
 /// Every shoot on the Mac: finds them, reads what the camera wrote, and picks out what is asked for.
-/// It only ever reads photos and folders.
+/// It only ever reads photos and folders, except to move a folder when someone asks for that.
 @MainActor
 final class LibraryModel: ObservableObject {
     enum Source: Hashable {
@@ -112,6 +114,9 @@ final class LibraryModel: ObservableObject {
     /// What the photographer has picked before.
     let taste: TasteKeeper
     @Published private(set) var saved: [Saved]
+    /// Folders that wait for a yes to being moved into the folder for shoots.
+    @Published var toMove: FolderMoves?
+    let mover = MoveProgress()
     /// Folders the user has added beside the photo folder.
     @Published private(set) var extraRoots: [URL]
     @Published private(set) var sets: [String] = []
@@ -185,25 +190,36 @@ final class LibraryModel: ObservableObject {
 
     // MARK: Finding photos
 
-    private var roots: [URL] { onlyRoot.map { [$0] } ?? [book.root] + extraRoots.filter { $0 != book.root } }
+    private var root: URL { onlyRoot ?? book.root }
+    private var picked: [URL] { onlyRoot == nil ? extraRoots.filter { !Self.isSame($0, book.root) } : [] }
 
     /// Looks for new shoots and photos. What was found before stays on screen in the meantime.
     func refresh() {
         looking?.cancel()
         looking = Task(priority: .userInitiated) {
-            let found = await Self.shoots(in: roots)
+            var found = await Self.shoots(in: root, and: picked)
             guard !Task.isCancelled else { return }
             if shoots != found { shoots = found }
             records = records.filter { folder, _ in found.contains { $0.folder == folder } }
+            // The one that was asked for does not wait for all others.
+            if case .shoot(let chosen) = source, let place = found.firstIndex(where: { $0.folder == chosen }) { found.insert(found.remove(at: place), at: 0) }
             // Names and marks first, for every shoot. That takes a moment even for many thousand photos.
             for shoot in found {
-                let listed = await Self.list(shoot, cache, records[shoot.folder] ?? [])
+                let isNew = records[shoot.folder] == nil
+                let listed = await Self.list(shoot, shoot.inside(found), cache, records[shoot.folder] ?? [])
                 guard !Task.isCancelled else { return }
                 records[shoot.folder] = listed.records
                 checks.merge(listed.checks) { now, _ in now }
+                if isNew, source == .shoot(shoot.folder) {
+                    desk.know(checks)
+                    hasLooked = true
+                    if feed == nil { isOpening = false }
+                    arrange()
+                }
             }
             desk.know(checks)
             hasLooked = true
+            if feed == nil { isOpening = false }
             arrange()
             // Then what the camera wrote, which means opening each new photo once.
             let all = records.values.reduce(0) { $0 + $1.count { $0.facts == nil } }
@@ -230,8 +246,8 @@ final class LibraryModel: ObservableObject {
 
     /// The last photo of the newest shoot, also before the library was opened for the first time.
     func newest() async -> CullItem? {
-        for shoot in shoots.isEmpty ? await Self.shoots(in: roots) : shoots {
-            if let last = await Self.list(shoot, cache, records[shoot.folder] ?? []).records.last { return CullItem(last) }
+        for shoot in shoots.isEmpty ? await Self.shoots(in: root, and: picked) : shoots {
+            if let last = await Self.list(shoot, shoot.inside(shoots), cache, records[shoot.folder] ?? []).records.last { return CullItem(last) }
         }
         return nil
     }
@@ -239,7 +255,7 @@ final class LibraryModel: ObservableObject {
     /// The photos of one shoot, in the order they were taken.
     func photos(in folder: URL) async -> [PhotoRecord] {
         let shoot = ShootFolder(folder: folder)
-        let listed = await Self.list(shoot, cache, records[folder] ?? [])
+        let listed = await Self.list(shoot, shoot.inside(shoots), cache, records[folder] ?? [])
         records[folder] = listed.records
         checks.merge(listed.checks) { now, _ in now }
         await readFacts(of: shoot)
@@ -265,16 +281,16 @@ final class LibraryModel: ObservableObject {
         Task.detached(priority: .utility) { try? cache.save(Dictionary(entries) { $1 }, of: shoot) }
     }
 
-    nonisolated private static func shoots(in roots: [URL]) async -> [ShootFolder] {
+    nonisolated private static func shoots(in root: URL, and picked: [URL]) async -> [ShootFolder] {
         // One list, however many folders it comes from.
-        var seen: Set<URL> = []
-        return roots.flatMap(ShootFolder.list).filter { seen.insert($0.folder).inserted }
+        var seen: Set<String> = []
+        return (ShootFolder.list(in: root) + picked.flatMap(ShootFolder.picked)).filter { seen.insert($0.folder.resolvingSymlinksInPath().path).inserted }
             .sorted { ($0.day ?? "", $1.name) > ($1.day ?? "", $0.name) }
     }
 
-    nonisolated private static func list(_ shoot: ShootFolder, _ cache: FactsCache, _ known: [PhotoRecord]) async
+    nonisolated private static func list(_ shoot: ShootFolder, _ inner: [ShootFolder], _ cache: FactsCache, _ known: [PhotoRecord]) async
         -> (records: [PhotoRecord], checks: [URL: PhotoCheck]) {
-        var records = shoot.photos()
+        var records = shoot.photos(outside: inner)
         let old = Dictionary(known.map { ($0.id, $0) }) { $1 }
         let entries = records.allSatisfy { old[$0.id]?.facts != nil && old[$0.id]?.size == $0.size } ? [:] : cache.entries(of: shoot)
         var checks: [URL: PhotoCheck] = [:]
@@ -311,7 +327,7 @@ final class LibraryModel: ObservableObject {
 
     /// A photo that has just come from the camera.
     func arrived(_ record: PhotoRecord) {
-        guard let shoot = shoots.first(where: { record.id.path.hasPrefix($0.folder.path + "/") }) else {
+        guard let shoot = shoot(of: record.id) else {
             // The first photo of a new shoot makes its folder.
             if hasLooked { refresh() }
             return
@@ -332,7 +348,7 @@ final class LibraryModel: ObservableObject {
         lastImportTime = Date()
         arrivals.append((file, shoot.folder))
         // An import can go to another place than the shoots of the camera.
-        if onlyRoot == nil, !roots.contains(where: { Self.isSame($0, shoot.root) }) {
+        if onlyRoot == nil, !isShown(shoot.root) {
             extraRoots.append(shoot.root)
             keep(extraRoots.map(\.path), "libraryFolders")
         }
@@ -350,11 +366,13 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    private func isShown(_ folder: URL) -> Bool { ([root] + extraRoots).contains { Self.isSame($0, folder) } }
+
     private static func isSame(_ a: URL, _ b: URL) -> Bool { a.resolvingSymlinksInPath().path == b.resolvingSymlinksInPath().path }
 
     private func take(_ files: [URL], from folder: URL) async {
         func listed() -> URL? { shoots.first { $0.folder.lastPathComponent == folder.lastPathComponent && Self.isSame($0.folder, folder) }?.folder }
-        if listed() == nil { shoots = await Self.shoots(in: roots) }
+        if listed() == nil { shoots = await Self.shoots(in: root, and: picked) }
         // The same folder can be written in two ways, so only the part inside it is compared.
         let home = listed() ?? folder, names = Set(files.map { $0.path.dropFirst(folder.path.count) })
         for photo in await photos(in: home) where photo.files.contains(where: { names.contains($0.path.dropFirst(home.path.count)) }) {
@@ -363,11 +381,13 @@ final class LibraryModel: ObservableObject {
     }
 
     func record(_ photo: URL) -> PhotoRecord? {
-        guard let folder = shoots.first(where: { photo.path.hasPrefix($0.folder.path + "/") }) else { return nil }
-        return records[folder.folder]?.first { $0.id == photo }
+        shoot(of: photo).flatMap { records[$0.folder]?.first { $0.id == photo } }
     }
 
-    func shoot(of photo: URL) -> ShootFolder? { shoots.first { photo.path.hasPrefix($0.folder.path + "/") } }
+    /// The innermost one, as a folder that was added can have shoots inside.
+    func shoot(of photo: URL) -> ShootFolder? {
+        shoots.filter { photo.path.hasPrefix($0.folder.path + "/") }.max { $0.folder.path.count < $1.folder.path.count }
+    }
 
     /// Names what is shown, in the grid and while culling.
     var title: String {
@@ -399,7 +419,7 @@ final class LibraryModel: ObservableObject {
 
     /// Keeps the shoots of a folder in the list after new ones go to another place.
     func stillShow(_ folder: URL) {
-        guard onlyRoot == nil, !roots.contains(where: { Self.isSame($0, folder) }), FileManager.default.fileExists(atPath: folder.path) else { return }
+        guard onlyRoot == nil, !isShown(folder), ShootFolder.picked(folder).contains(where: { $0.day != nil || $0.hasPhotos() }) else { return }
         extraRoots.append(folder)
         keep(extraRoots.map(\.path), "libraryFolders")
         if hasLooked { refresh() }
@@ -411,18 +431,190 @@ final class LibraryModel: ObservableObject {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
         panel.prompt = "Add"
-        panel.message = "Choose a folder that holds shoots, or a single shoot. Nothing in it is moved or changed."
+        panel.message = "Choose a folder of photos to look through, cull and rate in the library."
+        // Never remembered: photos only leave their place if that is asked for each time.
+        let moves = NSButton(checkboxWithTitle: "Move the folder into \(rootName), your Detent folder", target: nil, action: nil)
+        let hint = NSTextField(labelWithString: "Otherwise the photos stay where they are.")
+        hint.textColor = .secondaryLabelColor
+        hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        let options = NSStackView(views: [moves, hint])
+        options.orientation = .vertical
+        options.alignment = .leading
+        options.spacing = 4
+        options.edgeInsets = NSEdgeInsets(top: 14, left: 20, bottom: 14, right: 20)
+        options.frame.size = options.fittingSize
+        if onlyRoot == nil {
+            panel.accessoryView = options
+            panel.isAccessoryViewDisclosed = true
+        }
         guard panel.runModal() == .OK else { return }
-        extraRoots += panel.urls.filter { !extraRoots.contains($0) && $0 != book.root }
+        add(panel.urls, moves: moves.state == .on)
+    }
+
+    /// "~/Pictures/OpenTether"
+    var rootName: String { (root.path as NSString).abbreviatingWithTildeInPath }
+
+    /// Shows folders of photos where they are, and opens the first one.
+    /// - Parameter moves: whether to ask right away under which name each should move into the folder for shoots.
+    func add(_ folders: [URL], moves: Bool = false) {
+        guard onlyRoot == nil, !folders.isEmpty else { return }
+        stopCulling()
+        filter = PhotoFilter()
+        isOpen = true
+        isOpening = true
+        Task {
+            let shown = await Self.shoots(in: root, and: picked)
+            var opened: [ShootFolder] = []
+            for folder in folders.map({ URL(fileURLWithPath: $0.path, isDirectory: true) }) {
+                let path = folder.resolvingSymlinksInPath().path + "/"
+                if Self.isSame(folder, root) { continue }
+                // One that is here already is only opened, and so is the shoot that a set belongs to.
+                if let same = shown.first(where: { Self.isSame($0.folder, folder) || $0.day != nil && path.hasPrefix($0.folder.resolvingSymlinksInPath().path + "/") }) {
+                    opened.append(same)
+                    continue
+                }
+                if !isShown(folder) { extraRoots.append(folder) }
+                opened += await Self.shoots(pickedIn: folder)
+            }
+            keep(extraRoots.map(\.path), "libraryFolders")
+            source = opened.first.map { .shoot($0.folder) } ?? .all
+            refresh()
+            if moves { await askToMove(opened) }
+        }
+    }
+
+    nonisolated private static func shoots(pickedIn folder: URL) async -> [ShootFolder] { ShootFolder.picked(folder) }
+
+    /// Takes a folder off the list. The folder itself stays as it is, and its marks are there when it comes back.
+    func removeFolder(_ folder: URL) {
+        if case .shoot(let shown) = source, shown == folder || shown.path.hasPrefix(folder.path + "/") { source = .all }
+        extraRoots.removeAll { $0 == folder }
         keep(extraRoots.map(\.path), "libraryFolders")
         refresh()
     }
 
-    /// Takes a folder off the list. The folder itself stays as it is.
-    func removeFolder(_ folder: URL) {
-        extraRoots.removeAll { $0 == folder }
-        keep(extraRoots.map(\.path), "libraryFolders")
-        refresh()
+    // MARK: Moving a folder
+
+    /// Whether a folder is outside the one for shoots, so that it could move there.
+    func isElsewhere(_ shoot: ShootFolder) -> Bool { onlyRoot == nil && !(shoot.folder.path + "/").hasPrefix(root.path + "/") }
+
+    /// Asks under which names folders should move into the folder for shoots. Nothing happens before the answer.
+    func askToMove(_ shoots: [ShootFolder]) async {
+        guard onlyRoot == nil, mover.fraction == nil else { return }
+        var moves = FolderMoves(root: root), known = self.shoots
+        if known.isEmpty { known = await Self.shoots(in: root, and: picked) }
+        // What is inside another folder goes first.
+        for shoot in shoots.sorted(by: { $0.folder.path.count > $1.folder.path.count }) where isElsewhere(shoot) {
+            let left = shoot.inside(known).filter { inner in !shoots.contains(inner) }
+            if let reason = FolderMoves.reasonToStay(shoot.folder, root: root, current: book.current?.folder) ?? (left.isEmpty ? nil : "It holds \u{201C}\(left[0].title)\u{201D}, which the library shows by itself. Move that one first.") {
+                moves.staying.append(.init(name: shoot.folder.lastPathComponent, reason: reason))
+                continue
+            }
+            let photos = await photos(in: shoot.folder)
+            moves.add(shoot, day: shoot.day ?? photos.map(\.day).min(), photos: photos.count)
+        }
+        if !moves.items.isEmpty || !moves.staying.isEmpty { toMove = moves }
+    }
+
+    /// Moves folders, one after another. Marks, drawings, captions and all else in them go along.
+    func move(_ moves: FolderMoves) {
+        toMove = nil
+        run(moves.items.map { ($0.folder, moves.place(of: $0)) }, roots: nil)
+    }
+
+    /// - Parameter roots: for taking a move back, the folders that left the list with it.
+    private func run(_ steps: [(old: URL, new: URL)], roots: [URL]?) {
+        let before = extraRoots
+        mover.run { [self] in
+            var done: [(old: URL, new: URL)] = [], report = MoveProgress.Report(isUndo: roots != nil)
+            for (index, step) in steps.enumerated() {
+                // A folder never takes along what was to move by itself and could not.
+                if steps[..<index].contains(where: { step in !done.contains { $0.old == step.old } && step.old.path.hasPrefix(steps[index].old.path + "/") }) { continue }
+                mover.begin(step.old.lastPathComponent, index, of: steps.count)
+                do {
+                    let (place, isAlsoThere) = try await relocate(step.old, to: step.new)
+                    done.append((step.old, place))
+                    report.places.append(place)
+                    if isAlsoThere { report.leftovers.append(step.old.lastPathComponent) }
+                } catch is CancellationError {
+                    report.isStopped = true
+                    break
+                } catch {
+                    report.problems.append("\u{201C}\(step.old.lastPathComponent)\u{201D} is still where it was. \(error.localizedDescription)")
+                }
+            }
+            if !done.isEmpty {
+                if let roots { extraRoots += roots.filter { !isShown($0) } } else {
+                    extraRoots = await Self.stillNeeded(extraRoots, without: done.map(\.old))
+                }
+                keep(extraRoots.map(\.path), "libraryFolders")
+                if case .shoot(let shown) = source, let step = done.first(where: { $0.old == shown }) { source = .shoot(step.new) }
+                refresh()
+                if roots == nil {
+                    let left = before.filter { !extraRoots.contains($0) }
+                    marks.undo?.registerUndo(withTarget: self) { library in
+                        MainActor.assumeIsolated { library.run(done.reversed().map { ($0.new, $0.old) }, roots: left) }
+                    }
+                    marks.undo?.setActionName(done.count == 1 ? "Move Folder" : "Move \(done.count) Folders")
+                }
+            }
+            return report
+        }
+    }
+
+    /// Folders that are gone, or have nothing left to show once their shoots have moved, leave the list.
+    nonisolated private static func stillNeeded(_ roots: [URL], without moved: [URL]) async -> [URL] {
+        roots.filter { root in
+            guard moved.contains(where: { $0 == root || $0.path.hasPrefix(root.path + "/") }) else { return true }
+            return !moved.contains(root) && ShootFolder(folder: root).hasPhotos()
+        }
+    }
+
+    /// - Returns: the folder's new place, and whether the original is still at the old one too.
+    private func relocate(_ old: URL, to new: URL) async throws -> (place: URL, isAlsoThere: Bool) {
+        let move = FolderMove(from: old, to: new)
+        // Before anything else, as marks of the shoot that has this name must not be touched.
+        guard !FolderMove.isTaken(new) else { throw FolderMove.Problem.taken }
+        let copy = move.staysOnDrive ? nil : try await Self.copy(move, mover)
+        // The marks are kept for both places until the folder has arrived, so that they survive whatever happens now.
+        try marks.copy(from: old, to: new)
+        do { try move.place(copy ?? old) } catch {
+            if !FolderMove.isTaken(new) { marks.forget(new) }
+            if let copy { try? FileManager.default.removeItem(at: copy) }
+            throw error
+        }
+        // As the list writes it.
+        let place = ShootFolder.list(in: new.deletingLastPathComponent()).first { Self.isSame($0.folder, new) }?.folder ?? new
+        if place.path != new.path { marks.forget(new) }
+        if place.path != new.path || copy != nil { try marks.copy(from: old, to: place) }
+        stopCulling()
+        take(old, to: place)
+        describer.move(ShootFolder(folder: old), to: ShootFolder(folder: place))
+        let isGone = copy == nil || move.trashOriginal()
+        if isGone { marks.forget(old) }
+        book.forget(old)
+        return (place, !isGone)
+    }
+
+    nonisolated private static func copy(_ move: FolderMove, _ mover: MoveProgress) async throws -> URL {
+        // What a copy left behind that was cut off by a power cut or a forced end.
+        PhotoStore.clearLeftovers(in: move.new.deletingLastPathComponent())
+        return try move.copy { part in Task { @MainActor in mover.reach(part) } }
+    }
+
+    /// What was read from the photos holds at their new place too.
+    private func take(_ old: URL, to new: URL) {
+        let start = old.path + "/"
+        func moved(_ file: URL) -> URL { file.path.hasPrefix(start) ? URL(fileURLWithPath: new.path + "/" + file.path.dropFirst(start.count)) : file }
+        records[new] = records.removeValue(forKey: old)?.map { PhotoRecord(id: moved($0.id), files: $0.files.map(moved), size: $0.size, modified: $0.modified, facts: $0.facts) }
+        for (photo, check) in checks where photo.path.hasPrefix(start) {
+            checks[moved(photo)] = check
+            checks[photo] = nil
+        }
+        checksToKeep.remove(old)
+        lastImport = Set(lastImport.map(moved))
+        keep(lastImport.map(\.path), "lastImport")
+        if records[new] != nil { save(ShootFolder(folder: new)) }
     }
 
     // MARK: Choosing what to show

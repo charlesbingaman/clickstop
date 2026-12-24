@@ -123,6 +123,25 @@ final class MarkBook: ObservableObject {
         onChange([photo])
     }
 
+    // MARK: Folders that move
+
+    /// Marks, drawings and turns also count for the photos at another place, where the folder is about to go.
+    func copy(from old: URL, to new: URL) throws {
+        objectWillChange.send()
+        try store.copy(from: old.path, to: new.path)
+        try sketches.copy(from: old.path, to: new.path)
+        try turns.copy(from: old.path, to: new.path)
+    }
+
+    /// For a place where the photos no longer are. Steps to undo from before would mark them there, so they go too.
+    func forget(_ folder: URL) {
+        objectWillChange.send()
+        try? store.forget(folder.path)
+        try? sketches.forget(folder.path)
+        try? turns.forget(folder.path)
+        undo?.removeAllActions(withTarget: self)
+    }
+
     func tidy() {
         try? store.tidy()
         try? sketches.tidy()

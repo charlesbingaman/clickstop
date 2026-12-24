@@ -107,10 +107,15 @@ These" leaves out everything without stars. Close-ups and suggestions need a car
 ## Library and culling
 
 Cmd-2 opens the library: every photo in the photo folder, newest first, by day and by shoot inside
-each day, plus any folder or drive you add. A shoot that goes past midnight stays under the day it is
-named after. It reads photos where they are and never moves, renames or deletes one. Search by name,
+each day. A shoot that goes past midnight stays under the day it is named after. Search by name,
 camera, lens or exposure (`iso>800 is:pick`, `lens:50 -camera:r6`), filter by flag, stars, color, set,
 camera or lens, and save a search in the sidebar.
+
+"Add Folder to Library" (Cmd-O) opens any folder of photos on the Mac or a drive, whatever it is called, to look
+through, cull and rate. You can also drag it to the sidebar. The photos stay where they are, unless you ask for the
+folder to be moved to your Detent folder. It then gets a name with a date like every shoot, and your marks, drawings
+and captions go along. From another drive each file is copied and checked before the original goes to the Trash.
+Undo brings the folder back. Otherwise the library never moves, renames or deletes a photo.
 
 Return starts culling. The next photos are opened before you reach them, so the arrow keys show each
 one at full size at once. Home and End go to the first and the last.

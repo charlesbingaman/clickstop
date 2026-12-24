@@ -1,7 +1,7 @@
 import Foundation
 import Shoots
 
-/// A shoot as it is found on disk. The library only ever reads folders; it never makes, moves or renames one.
+/// A shoot as it is found on disk, or any other folder of photos. This only ever reads folders.
 public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
     public let folder: URL
     /// Without the date. Empty for a day without a shoot.
@@ -38,16 +38,21 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
 
     /// The shoots in a photo folder, newest first. Folders for a year, from the app's first weeks, are looked into.
     public static func list(in root: URL) -> [ShootFolder] {
-        var found: [ShootFolder] = []
-        for folder in subfolders(of: root) {
-            let title = folder.lastPathComponent
-            if title.count == 4, title.allSatisfy({ $0.isASCII && $0.isNumber }) {
-                found += subfolders(of: folder).map(ShootFolder.init)
-            } else {
-                found.append(ShootFolder(folder: folder))
-            }
-        }
-        return found.sorted(by: isBefore)
+        subfolders(of: root).flatMap { isYear($0) ? subfolders(of: $0) : [$0] }.map(ShootFolder.init).sorted(by: isBefore)
+    }
+
+    /// What a folder that someone picked holds. Shoots with a date in their names stand by themselves. Everything else,
+    /// whatever it is called and however deep it is, belongs to the folder as it was picked.
+    public static func picked(_ folder: URL) -> [ShootFolder] {
+        let whole = ShootFolder(folder: folder)
+        guard whole.day == nil else { return [whole] }
+        let shoots = list(in: folder).filter { $0.day != nil }
+        return shoots.isEmpty || whole.hasPhotos(outside: shoots) ? shoots + [whole] : shoots
+    }
+
+    private static func isYear(_ folder: URL) -> Bool {
+        let title = folder.lastPathComponent
+        return title.count == 4 && title.allSatisfy { $0.isASCII && $0.isNumber }
     }
 
     static func isBefore(_ a: ShootFolder, _ b: ShootFolder) -> Bool {
@@ -56,9 +61,44 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
     }
 
     private static func subfolders(of folder: URL) -> [URL] {
-        let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey],
+        let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey],
                                                                   options: .skipsHiddenFiles)) ?? []
-        return items.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        return items.filter {
+            // A package, such as the library of Apple's Photos, looks like a file to everyone else.
+            let values = try? $0.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            return values?.isDirectory == true && values?.isPackage != true
+        }
+    }
+
+    /// Those of the shoots that are somewhere inside this folder. Their photos are theirs alone.
+    public func inside(_ shoots: [ShootFolder]) -> [ShootFolder] {
+        let start = folder.path + "/"
+        return shoots.filter { $0.folder.path.hasPrefix(start) }
+    }
+
+    /// Whether there is any photo, apart from those in the given shoots.
+    public func hasPhotos(outside shoots: [ShootFolder] = []) -> Bool {
+        var found = false
+        look(outside: shoots, [.isRegularFileKey]) { _, values in
+            found = values.isRegularFile == true
+            return !found
+        }
+        return found
+    }
+
+    /// Goes through the photo files until told to stop.
+    private func look(outside shoots: [ShootFolder], _ keys: Set<URLResourceKey>, _ body: (URL, URLResourceValues) -> Bool) {
+        let closed = Set(shoots.map { $0.folder.resolvingSymlinksInPath().path })
+        let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(keys) + [.isDirectoryKey],
+                                                 options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        while let file = all?.nextObject() as? URL {
+            if !closed.isEmpty, (try? file.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true, closed.contains(file.resolvingSymlinksInPath().path) {
+                all?.skipDescendants()
+                continue
+            }
+            guard PhotoKinds.isPhoto(file), !ShootFiles.isPreview(file), let values = try? file.resourceValues(forKeys: keys) else { continue }
+            guard body(file, values) else { return }
+        }
     }
 
     /// The part of the shoot a photo belongs to: the folders between the shoot and the photo.
@@ -70,12 +110,11 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
 
     /// Every photo in the shoot, in the order they were written. Reads no photo yet.
     /// A photo that was saved a second time as "IMG_0001-2" is listed once. Its files all stay where they are.
-    public func photos() -> [PhotoRecord] {
-        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
-        let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
+    /// - Parameter shoots: shoots inside this folder, whose photos are left out.
+    public func photos(outside shoots: [ShootFolder] = []) -> [PhotoRecord] {
         var groups: [URL: PhotoRecord] = [:]
-        while let file = all?.nextObject() as? URL {
-            guard PhotoKinds.isPhoto(file), !ShootFiles.isPreview(file), let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+        look(outside: shoots, [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]) { file, values in
+            guard values.isRegularFile == true else { return true }
             let id = ShootFiles.setFolder(of: file).appendingPathComponent(file.deletingPathExtension().lastPathComponent)
             let date = values.contentModificationDate ?? .distantPast, size = values.fileSize ?? 0
             if var known = groups[id] {
@@ -86,6 +125,7 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
             } else {
                 groups[id] = PhotoRecord(id: id, files: [file], size: size, modified: date)
             }
+            return true
         }
         return groups.values.filter { !Self.isRepeat($0, of: groups) }.sorted { ($0.modified, $0.id.path) < ($1.modified, $1.id.path) }
     }

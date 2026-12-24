@@ -216,6 +216,25 @@ final class Describer: ObservableObject {
         }
     }
 
+    /// Captions and keywords go along with a folder that has moved.
+    func move(_ old: ShootFolder, to new: ShootFolder) {
+        if opened.insert(old.folder).inserted { open(book.read(old).mapValues { ($0, SearchWords($0)) }) }
+        save()
+        let start = old.folder.path + "/"
+        for (photo, description) in descriptions where photo.path.hasPrefix(start) {
+            let place = URL(fileURLWithPath: new.folder.path + "/" + photo.path.dropFirst(start.count))
+            (descriptions[place], words[place]) = (description, words[photo])
+            (descriptions[photo], words[photo]) = (nil, nil)
+        }
+        queue.removeAll { $0.record.id.path.hasPrefix(start) }
+        queued = queued.filter { !$0.path.hasPrefix(start) }
+        left = queue.count
+        opened.remove(old.folder)
+        opened.insert(new.folder)
+        toSave.insert(new)
+        save()
+    }
+
     /// Call before the app quits.
     func save() {
         saving?.cancel()
@@ -224,8 +243,14 @@ final class Describer: ObservableObject {
     }
 
     private func unsaved() -> @Sendable () -> Void {
-        let book = book, descriptions = descriptions, shoots = toSave
+        let book = book, descriptions = descriptions
+        // The words of a shoot inside another folder are kept once, with that shoot.
+        let shoots = toSave.map { shoot in (shoot, shoot.inside(opened.map(ShootFolder.init)).map { $0.folder.path + "/" }) }
         toSave = []
-        return { for shoot in shoots { try? book.write(descriptions, of: shoot) } }
+        return {
+            for (shoot, inner) in shoots {
+                try? book.write(inner.isEmpty ? descriptions : descriptions.filter { photo in !inner.contains { photo.key.path.hasPrefix($0) } }, of: shoot)
+            }
+        }
     }
 }
