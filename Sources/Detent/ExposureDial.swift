@@ -25,6 +25,12 @@ extension CameraSetting {
         }
     }
 
+    /// For a row of a form, where only the first word has a capital letter.
+    var rowTitle: String {
+        let words = title.split(separator: " ", maxSplits: 1)
+        return words.count == 2 ? "\(words[0]) \(words[1].lowercased())" : title
+    }
+
     /// Chooses the dial, where a letter was left for it.
     var key: String? {
         switch self {
@@ -72,7 +78,8 @@ struct ExposureDial: View {
         let position = Double(index ?? 0) - shift / stride
         GeometryReader { area in
             let shape = DialShape(height: area.size.height)
-            DialRing(position: position, marks: marks, value: text(model.value(of: setting)), pitch: pitch, shape: shape, isLive: !choices.isEmpty, isActive: isActive)
+            DialRing(position: position, marks: marks, value: text(model.value(of: setting)), pitch: pitch, size: area.size, shape: shape,
+                     isLive: !choices.isEmpty, isActive: isActive)
                 .animation(dragStart != nil || reducesMotion ? nil : .timingCurve(0.3, 1.7, 0.5, 1, duration: 0.17), value: position)
             VStack(spacing: 0) {
                 Text(text(model.value(of: setting)))
@@ -212,6 +219,8 @@ private struct DialRing: View, Animatable {
     /// Drawn in large below the marks, which must stay clear of it.
     let value: String
     let pitch: CGFloat
+    /// Given from outside, so that a new size always means a new drawing.
+    let size: CGSize
     let shape: DialShape
     let isLive: Bool
     let isActive: Bool
@@ -222,7 +231,7 @@ private struct DialRing: View, Animatable {
     }
 
     var body: some View {
-        Canvas { context, size in
+        Canvas { context, _ in
             let radius = max(290, size.width * 0.95)
             let middle = CGPoint(x: size.width / 2, y: shape.face + radius)
             func place(_ distance: CGFloat, _ angle: Double) -> CGPoint {

@@ -7,6 +7,7 @@ final class ShootBook: ObservableObject {
     private struct Saved: Codable {
         var shoots: [Shoot] = []
         var lastUsed = Date.distantPast
+        var root: URL?
     }
 
     private static let key = "shoots"
@@ -18,6 +19,8 @@ final class ShootBook: ObservableObject {
     /// Whether the New shoot screen covers the shooting screen.
     @Published var isChoosing = false
 
+    /// The folder that was chosen for new shoots. Going on with an older shoot does not change it.
+    @Published private var chosenRoot: URL?
     private var numbers = PhotoNumbers()
     private var saved: Saved
 
@@ -26,6 +29,7 @@ final class ShootBook: ObservableObject {
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
         // What was tried out with another folder does not belong to this one.
         recent = Storage.isTryout ? saved.shoots.filter { $0.root.path == Storage.photos.path } : saved.shoots
+        chosenRoot = Storage.isTryout ? nil : saved.root
         // After a restart in the middle of a shoot, carry on. On another day, ask first.
         if let last = recent.first, Date().timeIntervalSince(saved.lastUsed) < 12 * 3600 {
             current = last
@@ -35,7 +39,13 @@ final class ShootBook: ObservableObject {
     }
 
     /// Where new shoots are kept.
-    var root: URL { recent.first?.root ?? Storage.photos }
+    var root: URL { chosenRoot ?? recent.first?.root ?? Storage.photos }
+
+    /// Changes where new shoots are kept. The current one goes on in its own folder.
+    func keepShoots(in folder: URL) {
+        chosenRoot = folder
+        save()
+    }
 
     /// A new shoot that keeps the choices of the last one.
     func draft(sendsToLightroom: Bool) -> Shoot {
@@ -49,6 +59,7 @@ final class ShootBook: ObservableObject {
     }
 
     func start(_ shoot: Shoot) {
+        if !recent.contains(where: { $0.folder == shoot.folder }) { chosenRoot = shoot.root }
         recent.removeAll { $0.folder == shoot.folder }
         recent.insert(shoot, at: 0)
         recent = Array(recent.prefix(8))
@@ -109,7 +120,7 @@ final class ShootBook: ObservableObject {
     }
 
     private func save() {
-        saved = Saved(shoots: recent, lastUsed: Date())
+        saved = Saved(shoots: recent, lastUsed: Date(), root: chosenRoot)
         if let data = try? JSONEncoder().encode(saved) { Storage.defaults.set(data, forKey: Self.key) }
     }
 }

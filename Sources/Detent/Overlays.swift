@@ -302,7 +302,7 @@ struct OverlayInspector: View {
 
     private var picture: some View {
         Section {
-            Toggle("Show Picture", isOn: $settings.choices.showsLastPhoto)
+            Toggle("Show picture", isOn: $settings.choices.showsLastPhoto)
             if settings.choices.showsLastPhoto {
                 Picker("Picture", selection: settings.edit(\.picture.source, "Change Picture")) {
                     ForEach(PictureOverlay.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }

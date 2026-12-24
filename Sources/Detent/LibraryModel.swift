@@ -354,6 +354,14 @@ final class LibraryModel: ObservableObject {
 
     // MARK: Folders
 
+    /// Keeps the shoots of a folder in the list after new ones go to another place.
+    func stillShow(_ folder: URL) {
+        guard onlyRoot == nil, !roots.contains(where: { Self.isSame($0, folder) }), FileManager.default.fileExists(atPath: folder.path) else { return }
+        extraRoots.append(folder)
+        keep(extraRoots.map(\.path), "libraryFolders")
+        if hasLooked { refresh() }
+    }
+
     func addFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true

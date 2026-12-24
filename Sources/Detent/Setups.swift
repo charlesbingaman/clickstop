@@ -49,7 +49,15 @@ struct Setup: Codable, Equatable, Identifiable {
 
     /// The camera settings in words, for the list.
     var summary: String {
-        [CameraSetting.mode, .shutterSpeed, .aperture, .iso, .whiteBalance, .kelvin].compactMap { camera[$0]?.name }.joined(separator: ", ")
+        [CameraSetting.mode, .shutterSpeed, .aperture, .iso, .whiteBalance, .kelvin].compactMap { setting in
+            guard let name = camera[setting]?.name else { return nil }
+            switch setting {
+            case .iso: return "ISO \(name)"
+            // The temperature follows.
+            case .whiteBalance: return name == "Kelvin" ? nil : "\(name) white balance"
+            default: return name
+            }
+        }.joined(separator: ", ")
     }
 }
 

@@ -38,6 +38,7 @@ struct NewShootView: View {
             }
         }
         .onAppear { isNaming = true }
+        .allowsQuitting()
     }
 
     // MARK: Choices
@@ -46,8 +47,8 @@ struct NewShootView: View {
         Form {
             ImportRow(importer: model.importer) { shoots.isChoosing = false }
             Section {
-                TextField("Shoot name", text: $draft.name, prompt: Text("Untitled shoot")).focused($isNaming)
-                TextField("First set", text: $draft.set, prompt: Text("Optional: a look, a product, a scene"))
+                HintField(title: "Shoot name", text: $draft.name, hint: "Untitled shoot", focus: $isNaming)
+                HintField(title: "First set", text: $draft.set, hint: "Optional: a look, a product, a scene")
             }
             Section("Files") {
                 LabeledContent("Name files by") {
@@ -71,7 +72,7 @@ struct NewShootView: View {
                     }
                 }
             }
-            Section { PhotoNotesFields(notes: $draft.notes) } header: { Text("Photo Info") } footer: {
+            Section { PhotoNotesFields(notes: $draft.notes, isInForm: true) } header: { Text("Photo Info") } footer: {
                 Text("Written beside RAW files, and into Lightroom for every photo. A JPEG without Lightroom gets none. {shoot}, {set} and {year} are filled in.")
                     .formFooter()
             }
@@ -104,13 +105,7 @@ struct NewShootView: View {
     }
 
     private func chooseRoot() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.directoryURL = draft.root
-        panel.prompt = "Choose"
-        if panel.runModal() == .OK, let folder = panel.url { draft.root = folder }
+        if let folder = ImportModel.pickFolder(from: draft.root, message: "Choose where shoots are kept.") { draft.root = folder }
     }
 
     // MARK: Result
@@ -164,9 +159,44 @@ struct NewShootView: View {
     }
 }
 
+private extension View {
+    /// A sheet keeps the app from quitting. This one opens by itself at the start and holds nothing that could be lost.
+    @ViewBuilder func allowsQuitting() -> some View {
+        if #available(macOS 15.4, *) { presentationPreventsAppTermination(false) } else { self }
+    }
+}
+
+/// A row of a form with a text field. The form itself draws the prompt of an empty field like typed text,
+/// so this one draws its own in gray.
+private struct HintField: View {
+    let title: String
+    @Binding var text: String
+    let hint: String
+    var focus: FocusState<Bool>.Binding?
+
+    var body: some View {
+        LabeledContent(title) {
+            if let focus { field.focused(focus) } else { field }
+        }
+    }
+
+    private var field: some View {
+        TextField(title, text: $text, prompt: Text(verbatim: ""))
+            .labelsHidden()
+            .multilineTextAlignment(.trailing)
+            // A long name would otherwise move to a line of its own.
+            .frame(idealWidth: 280, maxWidth: .infinity)
+            .overlay(alignment: .trailing) {
+                if text.isEmpty { Text(hint).foregroundStyle(.secondary).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true) }
+            }
+            .accessibilityHint(hint)
+    }
+}
+
 /// What is written into every photo of the shoot.
 struct PhotoNotesFields: View {
     @Binding var notes: PhotoNotes?
+    var isInForm = false
 
     var body: some View {
         field("Photographer", \.creator, "Name")
@@ -175,12 +205,13 @@ struct PhotoNotesFields: View {
         field("Keywords", \.keywords, "Optional: fruit, still life")
     }
 
-    private func field(_ title: String, _ path: WritableKeyPath<PhotoNotes, String>, _ prompt: String) -> some View {
-        TextField(title, text: Binding(get: { notes?[keyPath: path] ?? "" }, set: { text in
+    @ViewBuilder private func field(_ title: String, _ path: WritableKeyPath<PhotoNotes, String>, _ hint: String) -> some View {
+        let text = Binding(get: { notes?[keyPath: path] ?? "" }, set: { (text: String) in
             var new = notes ?? PhotoNotes()
             new[keyPath: path] = text
             notes = new.isEmpty ? nil : new
-        }), prompt: Text(prompt))
+        })
+        if isInForm { HintField(title: title, text: text, hint: hint) } else { TextField(title, text: text, prompt: Text(hint)) }
     }
 }
 

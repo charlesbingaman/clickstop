@@ -591,8 +591,18 @@ final class ShootingModel: ObservableObject {
             desk.fill([])
             lastPhotoImage = nil
         }
+        let root = shoots.root
         shoots.start(shoot)
+        library.stillShow(root)
         if isNew { loadPhotos() }
+    }
+
+    /// Changes where new shoots go. The older ones stay where they are.
+    func keepShoots(in folder: URL) {
+        let root = shoots.root
+        shoots.keepShoots(in: folder)
+        library.stillShow(root)
+        lookAtSpace()
     }
 
     /// What Space does: takes a photo, starts the series, or stops it.
@@ -868,7 +878,7 @@ final class ShootingModel: ObservableObject {
 
     var hasLowBattery: Bool { camera.battery.map { $0 <= 25 } ?? false }
 
-    private func lookAtSpace() { space.look(at: [shoots.root] + (importer.secondRoot.map { [$0] } ?? [])) }
+    private func lookAtSpace() { space.look(at: [shoots.current?.root ?? shoots.root] + (importer.secondRoot.map { [$0] } ?? [])) }
 
     private func report(less room: DriveRoom) {
         let photos = room.photos == 1 ? "1 more photo" : "\(room.photos.formatted()) more photos"
@@ -884,7 +894,7 @@ final class ShootingModel: ObservableObject {
         // A plan without an end counts as a long one.
         let needed = plan.isJustOnePhoto ? 0 : (time ?? .infinity) > 3600 ? 50 : (time ?? .infinity) > 300 ? 25 : 10
         if let battery = camera.battery, battery <= needed {
-            doubts.append("The camera's battery is at about \(battery) percent. It may not last.")
+            doubts.append("The camera's battery is at about \(battery)%. It may not last.")
         }
         if let room = space.fullest, let photos = plan.photos, photos > room.photos {
             doubts.append("\(room.name) has room for about \(room.photos.formatted()) photos.")

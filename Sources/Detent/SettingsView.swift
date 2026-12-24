@@ -22,11 +22,9 @@ struct SettingsView: View {
             }
             tab("Files", "folder") {
                 Section {
-                    LabeledContent("Shoots are kept in") {
-                        Text((model.shoots.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                    }
+                    ShootsFolderRow(model: model, shoots: model.shoots)
                 } footer: {
-                    Text("Choose another folder when you start a new shoot.").formFooter()
+                    Text("For new shoots. The ones you have stay where they are, and in the library.").formFooter()
                 }
                 Section("Safety") { SecondCopyStatus(copies: model.copies, importer: model.importer) }
             }
@@ -88,6 +86,23 @@ struct SettingsView: View {
     /// The camera rounds up to the next thousand, so the true number lies in a range.
     private func range(_ upper: UInt32) -> String {
         upper < 1000 ? upper.formatted() : "\((upper - 999).formatted()) to \(upper.formatted())"
+    }
+}
+
+/// Where new shoots go.
+private struct ShootsFolderRow: View {
+    let model: ShootingModel
+    @ObservedObject var shoots: ShootBook
+
+    var body: some View {
+        LabeledContent {
+            Button("Choose…") {
+                if let folder = ImportModel.pickFolder(from: shoots.root, message: "Choose where new shoots are kept.") { model.keepShoots(in: folder) }
+            }
+        } label: {
+            Text("Shoots are kept in")
+            Text((shoots.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+        }
     }
 }
 
