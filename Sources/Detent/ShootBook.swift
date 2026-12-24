@@ -10,12 +10,6 @@ final class ShootBook: ObservableObject {
     }
 
     private static let key = "shoots"
-    private static let defaultRoot: URL = {
-        let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-        // The app's first name. Photos that are already there stay together with new ones.
-        let older = pictures.appendingPathComponent("OpenTether", isDirectory: true)
-        return FileManager.default.fileExists(atPath: older.path) ? older : pictures.appendingPathComponent("Detent", isDirectory: true)
-    }()
 
     /// Nil until a shoot is started. Photos then go to a folder for the day.
     @Published private(set) var current: Shoot?
@@ -28,11 +22,12 @@ final class ShootBook: ObservableObject {
     private var saved: Saved
 
     init() {
-        saved = UserDefaults.standard.data(forKey: Self.key)
+        saved = Storage.defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
-        recent = saved.shoots
+        // What was tried out with another folder does not belong to this one.
+        recent = Storage.isTryout ? saved.shoots.filter { $0.root.path == Storage.photos.path } : saved.shoots
         // After a restart in the middle of a shoot, carry on. On another day, ask first.
-        if let last = saved.shoots.first, Date().timeIntervalSince(saved.lastUsed) < 12 * 3600 {
+        if let last = recent.first, Date().timeIntervalSince(saved.lastUsed) < 12 * 3600 {
             current = last
         } else {
             isChoosing = true
@@ -40,7 +35,7 @@ final class ShootBook: ObservableObject {
     }
 
     /// Where new shoots are kept.
-    var root: URL { recent.first?.root ?? Self.defaultRoot }
+    var root: URL { recent.first?.root ?? Storage.photos }
 
     /// A new shoot that keeps the choices of the last one.
     func draft(sendsToLightroom: Bool) -> Shoot {
@@ -112,6 +107,6 @@ final class ShootBook: ObservableObject {
 
     private func save() {
         saved = Saved(shoots: recent, lastUsed: Date())
-        if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Self.key) }
+        if let data = try? JSONEncoder().encode(saved) { Storage.defaults.set(data, forKey: Self.key) }
     }
 }

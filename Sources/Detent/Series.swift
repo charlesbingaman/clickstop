@@ -7,7 +7,7 @@ final class SeriesControl: ObservableObject {
     private static let key = "series"
 
     @Published var plan: SeriesPlan {
-        didSet { if plan != oldValue, let data = try? JSONEncoder().encode(plan) { UserDefaults.standard.set(data, forKey: Self.key) } }
+        didSet { if plan != oldValue, let data = try? JSONEncoder().encode(plan) { Storage.defaults.set(data, forKey: Self.key) } }
     }
     /// Nil while nothing is being shot.
     @Published private(set) var progress: SeriesProgress?
@@ -18,7 +18,7 @@ final class SeriesControl: ObservableObject {
     private var task: Task<Void, Never>?
 
     init() {
-        plan = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SeriesPlan.self, from: $0) } ?? SeriesPlan()
+        plan = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SeriesPlan.self, from: $0) } ?? SeriesPlan()
     }
 
     var isRunning: Bool { progress != nil }

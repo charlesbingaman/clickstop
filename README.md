@@ -52,6 +52,31 @@ change the break, D joins or splits the day, V shows the photos large, Return im
 Esc closes. While you type a name, Return goes to the next name and Cmd-Return imports.
 Cmd-Period stops an import.
 
+## Library and culling
+
+Cmd-2 opens the library: every shoot in the photo folder, newest first, plus any folder or drive
+you add. It reads photos where they are and never moves, renames or deletes one. Search by name,
+camera, lens or exposure (`iso>800 is:pick`), filter by flag, stars, color, set, camera or lens,
+and save a search in the sidebar.
+
+Return starts culling. The next photos are opened before you reach them, so the arrow keys show each
+one at full size at once. Photos taken in one go are grouped: Up and Down jump from group to group,
+K keeps the photo on screen and rejects the rest of its group, and C puts them side by side with one
+shared zoom. The zoom stays on the same spot from photo to photo. Every mark can be undone, and
+rejecting only marks.
+
+Detent can point out closed eyes, missed focus, blown highlights and the best of a group. This runs
+on the Mac, costs nothing, and never marks a photo by itself. It has been tried on made-up photos only,
+so take it as a hint.
+
+"Copy Photos to Folder" (Shift-Cmd-E) copies chosen photos for a client or another program, with
+their flags, stars and colors in a sidecar file beside each RAW.
+
+**Marking buttons** lie over the photo as large zones for touch or keys, while shooting and while
+culling. Up to six sets, each with two to six zones of any size, can be changed on a real photo: what a
+tap and a long press do (several steps in a row if you like), names, icons, colors, labels and keys.
+Sets can be exported and shared.
+
 ## Lightroom Classic
 
 Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. If the plug-in is
@@ -99,13 +124,26 @@ it on a network you trust. Nothing is uploaded, and the page cannot change or de
 | Z, G, O, V, Y, U | Zoom, overlays, picture overlay, mirror, focus areas, autofocus |
 | F, E, J, H, M, P | False color, highlights, shadows, tones, mono, peaking |
 | L | Place your own lines: drag a line or its handles, scroll to turn it, arrows to nudge, Shift-arrows to turn, Delete to remove |
-| R, B, then 1 to 4 | Mark photos with the first or second set of four buttons. Their keys, names and actions can be changed in Settings |
-| Arrow keys while looking at a photo | Next or previous photo |
+| R, B, then 1 to 4 | Mark photos with the first or second set of zones. Everything about them can be changed under Photo > Edit Marking Buttons |
+| Cmd-1, Cmd-2 | Shoot, or library |
 | N, Cmd-N, Shift-Cmd-N | Change the set, new shoot, new set |
 | Option-1 to 9 | Bring back a setup |
 | Shift-Cmd-I, Shift-Cmd-R | Import photos from the card, show the photos in the Finder |
 | Shift-Cmd-D, Option-Cmd-I | Client display, overlay inspector |
 | Esc | Close what is open, or go back to live view |
+
+While a photo is on screen, in the library or beside the live view:
+
+| Key | Action |
+|---|---|
+| Arrow keys | Next or previous photo; in the library, Up and Down go to the next group |
+| P, X, U | Pick, reject, clear all marks |
+| 1 to 5, 0; 6 to 9 | Stars; color label |
+| K | Keep this photo, reject the rest of its group |
+| Z, or Space in the library | Zoom in on the face or focus point, and back |
+| C, Tab | Compare side by side, go round them |
+| N, F, G (library) | Next unrated photo, close-ups of faces, back to all photos |
+| Cmd-Z | Undo |
 
 Every command is in the menu bar too, and Help > Keyboard Shortcuts lists the keys. Settings also change when you scroll over them or drag them. Drag the bars between
 panels to resize them, and double-click a bar to reset it.
@@ -118,6 +156,7 @@ panels to resize them, and double-click a bar to reset it.
 - `Sources/LiveTools`: false color, peaking and the other live view assistants. Builds on Linux too.
 - `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
 - `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
+- `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
 - `Lightroom`: the Lightroom Classic plug-in and its test.
 - `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
 - `Sources/Detent`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,

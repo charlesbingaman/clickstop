@@ -16,12 +16,12 @@ final class SecondCopies: ObservableObject {
 
     /// Kept between launches, because the drive can stay away for days.
     @Published private(set) var waiting: [File] = [] {
-        didSet { if waiting != oldValue, let data = try? JSONEncoder().encode(waiting) { UserDefaults.standard.set(data, forKey: Self.key) } }
+        didSet { if waiting != oldValue, let data = try? JSONEncoder().encode(waiting) { Storage.defaults.set(data, forKey: Self.key) } }
     }
     private static let key = "secondCopiesWaiting"
     @Published private(set) var fault: String?
-    /// Files that are known to be in both places.
-    @Published private(set) var safe: Set<URL> = []
+    /// Paths of the files that are known to be in both places.
+    @Published private(set) var safe: Set<String> = []
 
     private var importer: ImportModel?
     private var shoots: ShootBook?
@@ -35,7 +35,7 @@ final class SecondCopies: ObservableObject {
     func start(_ importer: ImportModel, _ shoots: ShootBook) {
         self.importer = importer
         self.shoots = shoots
-        let left = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([File].self, from: $0) } ?? []
+        let left = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([File].self, from: $0) } ?? []
         if isOn { waiting = left }
         // Published values arrive before they are set.
         importer.$secondRoot.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -85,7 +85,9 @@ final class SecondCopies: ObservableObject {
 
     /// Finds photos that have only one copy, also from before the drive was chosen or the app was started.
     func look() {
-        guard let second = importer?.secondRoot, !isAway, let shoot = shoots?.current else { return }
+        guard let second = importer?.secondRoot, !isAway else { return }
+        // What waits can be from an earlier shoot.
+        guard let shoot = shoots?.current else { return work() }
         Task {
             let (missing, there) = await Self.compare(shoot, second)
             guard importer?.secondRoot == second else { return }
@@ -95,9 +97,9 @@ final class SecondCopies: ObservableObject {
         }
     }
 
-    nonisolated private static func compare(_ shoot: Shoot, _ second: URL) async -> ([URL], Set<URL>) {
+    nonisolated private static func compare(_ shoot: Shoot, _ second: URL) async -> ([URL], Set<String>) {
         let missing = SecondPlace.missing(from: shoot, in: second)
-        return (missing, Set(ShootFiles.photos(in: shoot).flatMap { $0 }).subtracting(missing))
+        return (missing, Set(ShootFiles.photos(in: shoot).flatMap { $0 }.map(\.path)).subtracting(missing.map(\.path)))
     }
 
     private func work() {
@@ -109,7 +111,7 @@ final class SecondCopies: ObservableObject {
                     guard let folder = SecondPlace.folder(of: file.url, below: file.root, in: second) else { throw CocoaError(.fileNoSuchFile) }
                     _ = try await PhotoStore.duplicate(file.url, in: folder)
                     guard !Task.isCancelled else { return }
-                    safe.insert(file.url)
+                    safe.insert(file.url.path)
                     waiting.removeAll { $0 == file }
                     if failed.isEmpty { fault = nil }
                 } catch {
@@ -125,7 +127,7 @@ final class SecondCopies: ObservableObject {
     }
 
     /// Whether every file of a photo is in two places.
-    func hasBoth(_ photo: Photo) -> Bool { isOn && safe.isSuperset(of: photo.files) }
+    func hasBoth(_ files: [URL]) -> Bool { isOn && files.allSatisfy { safe.contains($0.path) } }
 
     /// Gives up the copy on its way without leaving half a file. It follows after the next start.
     func finish() async {

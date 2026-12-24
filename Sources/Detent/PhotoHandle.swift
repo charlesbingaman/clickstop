@@ -1,0 +1,72 @@
+import AppKit
+import SwiftUI
+
+/// Lies over a photo and takes clicks, drags and the menu. Photos can be dragged to the Finder and to other apps,
+/// always as copies: SwiftUI alone would let the Finder move them out of their shoot.
+struct PhotoHandle<Items: View>: NSViewRepresentable {
+    /// What a drag that starts here takes along.
+    let files: () -> [URL]
+    let picture: () -> CGImage?
+    /// The keys that are held, and how many clicks.
+    let click: (NSEvent.ModifierFlags, Int) -> Void
+    @ViewBuilder let menu: () -> Items
+
+    func makeNSView(context: Context) -> PhotoHandleView { PhotoHandleView() }
+
+    func updateNSView(_ view: PhotoHandleView, context: Context) {
+        view.files = files
+        view.picture = picture
+        view.click = click
+        view.menuMaker = {
+            guard #available(macOS 14.4, *) else { return nil }
+            return NSHostingMenu(rootView: menu())
+        }
+    }
+}
+
+final class PhotoHandleView: NSView, NSDraggingSource {
+    fileprivate(set) var files: () -> [URL] = { [] }
+    fileprivate(set) var picture: () -> CGImage? = { nil }
+    fileprivate(set) var click: (NSEvent.ModifierFlags, Int) -> Void = { _, _ in }
+    fileprivate(set) var menuMaker: () -> NSMenu? = { nil }
+    private var pressed: NSEvent?
+
+    override var isFlipped: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func isAccessibilityElement() -> Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) { return super.mouseDown(with: event) }
+        pressed = event
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard pressed != nil else { return }
+        pressed = nil
+        click(event.modifierFlags, event.clickCount)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let pressed else { return }
+        let travel = hypot(event.locationInWindow.x - pressed.locationInWindow.x, event.locationInWindow.y - pressed.locationInWindow.y)
+        guard travel > 5 else { return }
+        self.pressed = nil
+        let picture = picture().map { NSImage(cgImage: $0, size: NSSize(width: $0.width / 4, height: $0.height / 4)) }
+        let place = convert(event.locationInWindow, from: nil)
+        let items = files().prefix(1000).enumerated().map { index, file -> NSDraggingItem in
+            let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+            let image = index < 4 ? picture ?? NSWorkspace.shared.icon(forFile: file.path) : nil
+            let size = image?.size ?? NSSize(width: 1, height: 1)
+            item.setDraggingFrame(NSRect(x: place.x - size.width / 2, y: place.y - size.height / 2, width: size.width, height: size.height), contents: image)
+            return item
+        }
+        guard !items.isEmpty else { return }
+        beginDraggingSession(with: Array(items), event: pressed, source: self).draggingFormation = .pile
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? { menuMaker() }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+    /// Command would otherwise turn the copy into a move.
+    func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+}

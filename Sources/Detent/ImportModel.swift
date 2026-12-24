@@ -88,10 +88,10 @@ final class ImportModel: ObservableObject {
     @Published var choices = Choices()
     /// Where photos go and how they are named. Its name and day are not used.
     @Published var options: Shoot
-    @Published var includesMovies: Bool { didSet { UserDefaults.standard.set(includesMovies, forKey: Self.moviesKey); list() } }
+    @Published var includesMovies: Bool { didSet { Storage.defaults.set(includesMovies, forKey: Self.moviesKey); list() } }
     /// A folder on another drive that gets a copy of everything.
-    @Published var secondRoot: URL? { didSet { UserDefaults.standard.set(secondRoot?.path, forKey: Self.secondKey) } }
-    @Published var ejects: Bool { didSet { UserDefaults.standard.set(ejects, forKey: Self.ejectKey) } }
+    @Published var secondRoot: URL? { didSet { Storage.defaults.set(secondRoot?.path, forKey: Self.secondKey) } }
+    @Published var ejects: Bool { didSet { Storage.defaults.set(ejects, forKey: Self.ejectKey) } }
     @Published private(set) var problem: String?
     @Published var isOpen = false {
         didSet {
@@ -118,6 +118,18 @@ final class ImportModel: ObservableObject {
 
     var onOpen: (Bool) -> Void = { _ in }
     var onCopied: (Shoot) -> Void = { _ in }
+    /// Called with each photo as soon as its copy is safe.
+    var onSaved: (URL, Shoot) -> Void = { _, _ in }
+    /// Opens what was imported for culling.
+    var onCull: () -> Void = {}
+    /// Whether there is something to judge yet. The rest can go on being copied.
+    var canCull: Bool { phase == .copying ? progress.files > 0 : (summary?.photos ?? 0) > 0 }
+
+    func cull() {
+        guard canCull else { return }
+        isOpen = false
+        onCull()
+    }
 
     let lightroom: LightroomLink
     private let book: ShootBook
@@ -152,19 +164,18 @@ final class ImportModel: ObservableObject {
     private static let moviesKey = "importMovies"
     private static let secondKey = "importSecondRoot"
     private static let ejectKey = "importEjects"
-    private static let logFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Detent/Copied photos.txt")
+    private static let logFile = Storage.folder.appendingPathComponent("Copied photos.txt")
 
     init(shoots: ShootBook, lightroom: LightroomLink) {
         book = shoots
         self.lightroom = lightroom
         offered = shoots.draft(sendsToLightroom: lightroom.isInstalled)
         options = offered
-        let saved = UserDefaults.standard.object(forKey: Self.pauseKey) as? Int
+        let saved = Storage.defaults.object(forKey: Self.pauseKey) as? Int
         pauseIndex = saved.flatMap { Self.pauses.indices.contains($0) ? $0 : nil } ?? 3
-        includesMovies = UserDefaults.standard.object(forKey: Self.moviesKey) as? Bool ?? true
-        ejects = UserDefaults.standard.bool(forKey: Self.ejectKey)
-        secondRoot = UserDefaults.standard.string(forKey: Self.secondKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        includesMovies = Storage.defaults.object(forKey: Self.moviesKey) as? Bool ?? true
+        ejects = Storage.defaults.bool(forKey: Self.ejectKey)
+        secondRoot = Storage.defaults.string(forKey: Self.secondKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
     var sourceName: String { source?.name ?? "No Camera or Card" }
@@ -401,7 +412,7 @@ final class ImportModel: ObservableObject {
         suggestedNames = CardShoot.suggestedNames(for: shoots)
         let lastDay = shoots.last?.day ?? ""
         advice = Dictionary(uniqueKeysWithValues: shoots.map {
-            ($0.id, Advice.on($0, copied: copied, newest: log.newest, lastDay: lastDay))
+            ($0.id, Advice.on($0, copied: copied, newest: log.newest(for: $0), lastDay: lastDay))
         })
         findExisting()
     }
@@ -423,7 +434,7 @@ final class ImportModel: ObservableObject {
         let index = min(max(index, 0), Self.pauses.count - 1)
         guard index != pauseIndex, phase != .copying else { return }
         pauseIndex = index
-        UserDefaults.standard.set(index, forKey: Self.pauseKey)
+        Storage.defaults.set(index, forKey: Self.pauseKey)
         choices.joined = []
         regroup()
     }
@@ -537,6 +548,9 @@ final class ImportModel: ObservableObject {
         shoots.filter { advice[$0.id]?.isSuggested == true }
             .reduce(0) { $0 + $1.shots.filter { !wasCopied($0) && !choices.excluded.contains($0.id) }.count }
     }
+
+    /// Everything that is only on the card, suggested or not.
+    var uncopiedCount: Int { shoots.reduce(0) { $0 + $1.shots.filter { !wasCopied($0) }.count } }
 
     /// The shoot, with its folder, that photos of a group go to.
     func target(of shoot: CardShoot) -> Shoot {
@@ -739,6 +753,7 @@ final class ImportModel: ObservableObject {
         } catch {
             result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
         }
+        if !job.file.isMovie { onSaved(url, job.shoot) }
         // Lightroom does not read the other kinds of movies.
         guard job.shoot.sendsToLightroom, !job.file.isMovie || ["MP4", "MOV"].contains(url.pathExtension.uppercased()) else { return }
         do { try lightroom.send(url, to: job.shoot) } catch {

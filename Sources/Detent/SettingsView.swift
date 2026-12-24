@@ -7,7 +7,7 @@ struct SettingsView: View {
     @ObservedObject var settings: ScreenSettings
 
     /// The last pane comes back the next time.
-    @AppStorage("settingsPane") private var pane = "Layout"
+    @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Layout"
 
     var body: some View {
         TabView(selection: $pane) {
@@ -26,11 +26,11 @@ struct SettingsView: View {
                         Text((model.shoots.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                     }
                 } footer: {
-                    Text("Choose another folder when you start a new shoot.").foregroundStyle(.secondary)
+                    Text("Choose another folder when you start a new shoot.").formFooter()
                 }
                 Section("Safety") { SecondCopyStatus(copies: model.copies, importer: model.importer) }
             }
-            MarkEditor(model: model, settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
+            MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
             SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             tab("Lightroom", "photo.stack") { Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) } }
             tab("Camera", "camera") {

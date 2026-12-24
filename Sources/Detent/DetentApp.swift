@@ -5,6 +5,11 @@ import SwiftUI
 struct DetentApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
+    init() {
+        // Otherwise the folder after --library counts as a document to open, and the app starts without a window.
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
+    }
+
     var body: some Scene {
         Window("Shooting", id: "main") {
             ShootingView(model: delegate.model, settings: delegate.settings, input: delegate.input)
@@ -20,7 +25,7 @@ struct DetentApp: App {
         }
 
         Window("Client Display", id: "client") {
-            ClientDisplay(model: delegate.model, settings: delegate.settings, client: delegate.model.client)
+            ClientDisplay(model: delegate.model, settings: delegate.settings, client: delegate.model.client, desk: delegate.model.desk)
                 .frame(minWidth: 480, minHeight: 320)
                 .preferredColorScheme(.dark)
         }

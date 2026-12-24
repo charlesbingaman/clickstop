@@ -1,3 +1,4 @@
+import AppKit
 import Shoots
 import SwiftUI
 
@@ -14,127 +15,263 @@ extension PhotoMarks.Color {
     }
 }
 
-/// The two buttons beside the photos that switch marking on.
+extension ScreenChoices {
+    /// The marking buttons that belong on this screen, with their places in the list of all.
+    func markSets(in place: MarkLook.Place) -> [(index: Int, set: MarkSet)] {
+        markSets.enumerated().filter { $0.element.look.places.contains(place) }.map { ($0.offset, $0.element) }
+    }
+}
+
+/// The buttons beside the photos that switch marking on.
 struct MarkSwitches: View {
-    @ObservedObject var model: ShootingModel
+    @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
+    let place: MarkLook.Place
     let isRow: Bool
 
     var body: some View {
-        let arrangement = isRow ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
-        GlassGroup(spacing: 4) { arrangement {
-            ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { index, set in
-                let isOn = model.markSet == index
-                Button { model.toggleMarking(index) } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: set.symbol).font(.system(size: 14, weight: .medium))
-                        // In a narrow strip the icon stands alone. The name is in the tip.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 6) { Text(set.name).fixedSize(); KeyCap(key: set.key) }
-                            Text(set.name).fixedSize()
-                            KeyCap(key: set.key)
-                        }
-                        .font(Theme.text(13, .medium))
-                        .lineLimit(1)
+        let sets = settings.choices.markSets(in: place)
+        GlassGroup(spacing: 4) {
+            if isRow {
+                HStack(spacing: 6) { ForEach(sets, id: \.index) { button($0.index, $0.set) } }
+            } else {
+                // More than three would be too low for a finger, so they stand in two columns.
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    let columns = sets.count > 3 ? 2 : 1
+                    ForEach(Array(stride(from: 0, to: sets.count, by: columns)), id: \.self) { start in
+                        GridRow { ForEach(sets[start..<min(start + columns, sets.count)], id: \.index) { button($0.index, $0.set) } }
                     }
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity, minHeight: 44, maxHeight: isRow ? 44 : .infinity)
-                    .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
-                    .contentShape(Rectangle())
-                    .floatingGlass(in: RoundedRectangle(cornerRadius: 14), tint: isOn ? .white.opacity(0.85) : nil, isInteractive: true)
                 }
-                .buttonStyle(.plain)
-                .disabled(model.photos.isEmpty)
-                .help("\(set.name): mark photos. Press \(set.key). Change the button in Settings, under Marking.")
-                .accessibilityLabel(set.name)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
             }
-        } }
+        }
+    }
+
+    private func button(_ index: Int, _ set: MarkSet) -> some View {
+        let isOn = desk.markSet == index
+        return Button { desk.toggleMarking(index) } label: {
+            // In a narrow strip the icon stands alone. The name is in the tip.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { Image(systemName: set.symbol); Text(set.name).fixedSize(); KeyCap(key: set.key) }
+                HStack(spacing: 6) { Image(systemName: set.symbol); Text(set.name).fixedSize() }
+                HStack(spacing: 6) { Image(systemName: set.symbol); KeyCap(key: set.key) }
+                Image(systemName: set.symbol)
+            }
+            .font(Theme.text(13, .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: isRow ? 44 : .infinity)
+            .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+            .contentShape(Rectangle())
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 14), tint: isOn ? .white.opacity(0.85) : nil, isInteractive: true)
+        }
+        .buttonStyle(.plain)
+        .disabled(desk.items.isEmpty)
+        .help("\(set.name): mark photos (\(set.key)). Control-click to change it.")
+        .accessibilityLabel(set.name)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .contextMenu { Button("Edit \(set.name)…", systemImage: "pencil") { settings.editedMarkSet = index } }
     }
 }
 
-/// Four quarters over the photo. Touch anywhere in one, or press its key.
-struct MarkOverlay: View {
-    @ObservedObject var model: ShootingModel
+/// Large buttons over the photo. Touch anywhere in a zone, or press its key.
+struct MarkZones: View {
+    @ObservedObject var desk: PhotoDesk
     @ObservedObject var marks: MarkBook
-    let photo: Photo
     let set: MarkSet
+    /// Room at the top and bottom for what else floats in the middle there.
+    var middleInset: (top: CGFloat, bottom: CGFloat) = (0, 0)
+
+    @ViewState private var hovered: Int?
+    @ViewState private var pressed: Int?
+    @ViewState private var holding: Task<Void, Never>?
+    @ViewState private var hasHeld = false
+    @ViewState private var dragged: CGSize?
 
     var body: some View {
-        GlassGroup { MarkQuarters { index in
-            let button = set.buttons[index]
-            Color.black.opacity(0.001)
-                .overlay(alignment: MarkQuarters<EmptyView>.corners[index]) {
-                    MarkChip(button: button, marks: marks[photo]).padding(16)
+        GeometryReader { room in
+            GlassGroup {
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(set.zones.enumerated()), id: \.offset) { index, zone in
+                        let frame = Self.frame(of: zone, in: room.size)
+                        self.zone(index, zone).frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
+                    }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { model.press(button) }
-                .accessibilityElement()
-                .accessibilityLabel(button.title(for: marks[photo]))
-                .accessibilityAddTraits(button.isOn(marks[photo]) ? [.isButton, .isSelected] : .isButton)
-                .accessibilityAction { model.press(button) }
-        } }
-        // A swipe goes through the photos, so that a finger never has to leave the picture.
-        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-            model.reviewNext(drag.translation.width < 0 ? 1 : -1)
-        })
+            }
+        }
+        .onDisappear { holding?.cancel() }
+    }
+
+    /// Eight points from the edge and from each other.
+    static func frame(of zone: ZoneLayout.Zone, in room: CGSize) -> CGRect {
+        let (width, height) = (max(room.width - 8, 0), max(room.height - 8, 0))
+        return CGRect(x: 4 + zone.x * width, y: 4 + zone.y * height, width: zone.width * width, height: zone.height * height).insetBy(dx: 4, dy: 4)
+    }
+
+    private func zone(_ index: Int, _ zone: ZoneLayout.Zone) -> some View {
+        let button = set.buttons[index], marks = desk.current.map { self.marks[$0.id] } ?? PhotoMarks()
+        let isVisible = set.look.showing != .pointing || hovered == index || pressed == index
+        return ZoneOutline(strength: set.look.outline, isLit: hovered == index || pressed == index)
+            .overlay(alignment: zone.corner) {
+                MarkLabel(button: button, marks: marks, look: set.look)
+                    .padding(12)
+                    .padding(.top, zone.side == .middle && zone.isTop ? middleInset.top : 0)
+                    .padding(.bottom, zone.side == .middle && !zone.isTop ? middleInset.bottom : 0)
+                    .scaleEffect(pressed == index ? 0.96 : 1)
+            }
+            .opacity(isVisible ? 1 : 0)
+            .animation(.easeOut(duration: 0.12), value: isVisible)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { hovered = index } else if hovered == index { hovered = nil }
+            }
+            .gesture(touch(index, button))
+            .accessibilityElement()
+            .accessibilityLabel(button.title(for: marks))
+            .accessibilityHint(button.hold.isEmpty ? "" : "Hold for \(button.hold.map(\.title).joined(separator: ", "))")
+            .accessibilityAddTraits(button.isOn(marks) ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { press(button) }
+            .accessibilityAction(named: "Hold") { press(button, isHeld: true) }
+    }
+
+    /// A tap marks, holding does the second thing, and a drag moves the photo or goes to the next one,
+    /// so that a finger never has to leave the picture.
+    private func touch(_ index: Int, _ button: MarkButton) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { drag in
+                if let last = dragged {
+                    desk.zoom.drag(by: CGSize(width: drag.translation.width - last.width, height: drag.translation.height - last.height))
+                    dragged = drag.translation
+                } else if hypot(drag.translation.width, drag.translation.height) > 8 {
+                    holding?.cancel()
+                    pressed = nil
+                    dragged = drag.translation
+                } else if pressed == nil, !hasHeld {
+                    pressed = index
+                    guard !button.hold.isEmpty else { return }
+                    holding = Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        guard !Task.isCancelled else { return }
+                        hasHeld = true
+                        pressed = nil
+                        press(button, isHeld: true)
+                    }
+                }
+            }
+            .onEnded { drag in
+                holding?.cancel()
+                defer { (pressed, dragged, hasHeld) = (nil, nil, false) }
+                guard dragged != nil else {
+                    if !hasHeld { press(button) }
+                    return
+                }
+                let travel = drag.translation
+                if !desk.zoom.isZoomed, abs(travel.width) > 40, abs(travel.width) > abs(travel.height) { desk.next(travel.width < 0 ? 1 : -1) }
+            }
+    }
+
+    private func press(_ button: MarkButton, isHeld: Bool = false) {
+        desk.press(button, isHeld: isHeld)
+        // Felt on a trackpad, where there is one.
+        if set.look.taps { NSHapticFeedbackManager.defaultPerformer.perform(isHeld ? .levelChange : .generic, performanceTime: .now) }
     }
 }
 
-/// Two rows of two with a hairline between them.
-struct MarkQuarters<Quarter: View>: View {
-    static var corners: [Alignment] { [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing] }
+extension ZoneLayout.Zone {
+    /// At the outer edge, away from faces.
+    var corner: Alignment {
+        switch side {
+        case .left: return isTop ? .topLeading : .bottomLeading
+        case .middle: return isTop ? .top : .bottom
+        case .right: return isTop ? .topTrailing : .bottomTrailing
+        }
+    }
+}
 
-    @ViewBuilder let quarter: (Int) -> Quarter
+/// Only a line, so that the photo can be judged through it.
+struct ZoneOutline: View {
+    let strength: Double
+    var isLit = false
+    var isChosen = false
 
     var body: some View {
-        VStack(spacing: 1) {
-            HStack(spacing: 1) { quarter(0); quarter(1) }
-            HStack(spacing: 1) { quarter(2); quarter(3) }
-        }
-        .background {
-            ZStack {
-                Color.white.opacity(0.5).frame(width: 1)
-                Color.white.opacity(0.5).frame(height: 1)
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        shape.fill(.white.opacity(isLit ? 0.1 : 0.001))
+            .overlay {
+                if isChosen { shape.strokeBorder(.tint, lineWidth: 3) } else {
+                    // The dark edge keeps the line visible on a white picture.
+                    shape.strokeBorder(.white.opacity(strength), lineWidth: 1).shadow(color: .black.opacity(strength), radius: 1)
+                }
             }
-            // Keeps the lines visible on a white picture.
-            .shadow(color: .black.opacity(0.7), radius: 1)
-        }
     }
 }
 
-struct MarkChip: View {
+/// What a zone does, on glass.
+struct MarkLabel: View {
     let button: MarkButton
     let marks: PhotoMarks
+    let look: MarkLook
+
+    private var height: CGFloat { [.compact: 40, .regular: 52, .large: 64][look.size] ?? 52 }
 
     var body: some View {
         let isOn = button.isOn(marks)
-        let tint = button.tint ?? (button.kind == .stepColor ? marks.color : button.color)
         HStack(spacing: 10) {
-            KeyCap(key: button.key)
-            icon
-            Text(button.title(for: marks)).lineLimit(1)
+            MarkSymbol(button: button, marks: marks).font(.system(size: height * 0.34, weight: .semibold))
+            if look.labels != .symbol {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(button.title(for: marks)).font(Theme.text(look.size == .large ? 17 : 15, .semibold))
+                    if look.labels == .full, look.size != .compact {
+                        Text(detail).font(Theme.text(11)).opacity(0.75)
+                    }
+                }
+                .lineLimit(1)
+            }
+            if look.labels == .full, look.size == .compact { Text(button.key).font(Theme.text(11)).opacity(0.75) }
         }
-        .font(Theme.text(15, .medium))
         .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
-        .padding(.horizontal, 16)
-        .frame(minHeight: 48)
-        .floatingGlass(in: Capsule(), tint: isOn ? tint?.shade ?? .white.opacity(0.85) : nil, isInteractive: true)
+        .padding(.horizontal, look.labels == .symbol ? 0 : height * 0.34)
+        .frame(minWidth: height, minHeight: height, maxHeight: height)
+        .floatingGlass(in: Capsule(), tint: isOn ? button.shade(for: marks)?.shade ?? .white.opacity(0.85) : nil, isInteractive: true)
+        .accessibilityHidden(true)
     }
 
-    @ViewBuilder private var icon: some View {
-        switch button.kind {
-        case .marks:
-            if let flag = button.flag { Image(systemName: flag == .pick ? "flag.fill" : "xmark") }
-            if let stars = button.stars { Image(systemName: stars > 0 ? "star.fill" : "star.slash") }
-            if let color = button.color { dot(color) }
-        case .stepFlag: Image(systemName: marks.flag == .reject ? "xmark" : marks.flag == .pick ? "flag.fill" : "flag")
-        case .stepStars: Image(systemName: marks.stars > 0 ? "star.fill" : "star")
-        case .stepColor: if let color = marks.color { dot(color) } else { Image(systemName: "circle.dashed") }
-        case .clear: Image(systemName: "eraser")
-        case .next: Image(systemName: "arrow.right")
-        case .previous: Image(systemName: "arrow.left")
+    /// "Key 3, pick, 5 stars" for a button with a name of its own.
+    private var detail: String {
+        var parts = ["Key \(button.key)"]
+        if !button.label.isEmpty { parts += button.actions.map { $0.title.lowercased() } }
+        return parts.joined(separator: ", ")
+    }
+}
+
+struct MarkSymbol: View {
+    let button: MarkButton
+    var marks = PhotoMarks()
+
+    var body: some View {
+        if let symbol = button.symbol {
+            Image(systemName: symbol)
+        } else {
+            HStack(spacing: 4) {
+                // What it marks matters more than where it goes next.
+                let shown = button.actions.filter { !$0.moves }
+                ForEach(Array((shown.isEmpty ? button.actions : shown).prefix(3).enumerated()), id: \.offset) { ActionSymbol(action: $1, marks: marks) }
+                if button.actions.isEmpty { Image(systemName: "circle.dotted") }
+            }
+        }
+    }
+}
+
+struct ActionSymbol: View {
+    let action: MarkAction
+    var marks = PhotoMarks()
+
+    var body: some View {
+        switch action {
+        case .color(let color?): dot(color)
+        case .stepColor where marks.color != nil: dot(marks.color!)
+        case .stepFlag where marks.flag != nil: Image(systemName: MarkAction.flag(marks.flag).symbol)
+        case .stepStars where marks.stars > 0: Image(systemName: "star.fill")
+        default: Image(systemName: action.symbol)
         }
     }
 
@@ -146,6 +283,8 @@ struct MarkChip: View {
 /// The marks of a photo in a few points of space.
 struct MarkBadge: View {
     let marks: PhotoMarks
+    /// Off below a photo, where nothing has to be kept readable.
+    var hasGround = true
 
     var body: some View {
         if !marks.isEmpty {
@@ -157,12 +296,73 @@ struct MarkBadge: View {
                 if let color = marks.color { Circle().fill(color.shade).frame(width: 10, height: 10) }
             }
             .font(.system(size: 11, weight: .semibold))
-            .padding(.horizontal, 7)
-            .frame(height: 20)
-            .background(.regularMaterial, in: Capsule())
+            .padding(.horizontal, hasGround ? 7 : 0)
+            .frame(height: hasGround ? 20 : 14)
+            .background { if hasGround { Capsule().fill(.regularMaterial) } }
             .accessibilityElement()
-            .accessibilityLabel([marks.flag?.rawValue, marks.stars > 0 ? "\(marks.stars) stars" : nil, marks.color?.rawValue]
-                .compactMap { $0 }.joined(separator: ", "))
+            .accessibilityLabel(marks.spoken)
         }
+    }
+}
+
+extension PhotoMarks {
+    /// "pick, 3 stars, red"
+    var spoken: String {
+        [flag?.rawValue, stars > 0 ? (stars == 1 ? "1 star" : "\(stars) stars") : nil, color?.rawValue].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// The keys of the marking buttons, the same on every screen.
+@MainActor
+final class MarkKeys {
+    /// Waits until its key is let go or has been down for long.
+    private var waiting: MarkButton?
+    private var switched: (key: String, since: ContinuousClock.Instant)?
+
+    /// 1 to 9 in the row above the letters. Counted from the key's place, because some keyboards need Shift for a digit.
+    static func digit(_ event: NSEvent) -> Int? { [18, 19, 20, 21, 23, 22, 26, 28, 25].firstIndex(of: event.keyCode).map { $0 + 1 } }
+    static func name(_ event: NSEvent) -> String? { digit(event).map(String.init) ?? event.charactersIgnoringModifiers?.uppercased() }
+
+    /// A key of a zone, if zones are over the photo.
+    func pressZone(_ event: NSEvent, _ desk: PhotoDesk, _ choices: ScreenChoices) -> Bool {
+        guard let set = desk.markSet, choices.markSets.indices.contains(set), let name = Self.name(event) else { return false }
+        guard let button = choices.markSets[set].buttons.first(where: { $0.key == name }) else { return false }
+        if event.isARepeat {
+            // The Mac's own pause before a key repeats tells holding from pressing.
+            if let held = waiting { waiting = nil; desk.press(held, isHeld: true) }
+        } else if button.hold.isEmpty {
+            desk.press(button)
+        } else {
+            waiting = button
+        }
+        return true
+    }
+
+    /// The key that puts the zones over the photo.
+    func pressSwitch(_ event: NSEvent, _ desk: PhotoDesk, _ choices: ScreenChoices, _ place: MarkLook.Place) -> Bool {
+        guard let name = Self.name(event), let (index, set) = choices.markSets(in: place).first(where: { $0.set.key == name }) else { return false }
+        guard !event.isARepeat else { return true }
+        if set.look.showing == .held {
+            if desk.markSet != index { desk.toggleMarking(index) }
+            switched = (name, .now)
+        } else {
+            desk.toggleMarking(index)
+        }
+        return true
+    }
+
+    func release(_ event: NSEvent, _ desk: PhotoDesk) -> Bool {
+        guard let name = Self.name(event) else { return false }
+        if let button = waiting, button.key == name {
+            waiting = nil
+            desk.press(button)
+            return true
+        }
+        if switched?.key == name {
+            switched = nil
+            if let set = desk.markSet { desk.toggleMarking(set) }
+            return true
+        }
+        return false
     }
 }

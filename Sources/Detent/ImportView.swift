@@ -65,8 +65,9 @@ struct ImportView: View {
     private var overview: String {
         guard !importer.shoots.isEmpty else { return importer.sourceName }
         let all = importer.shoots.reduce(0) { $0 + $1.shots.count }
-        let new = importer.suggestedCount
-        return "\(importer.sourceName): \(new == 0 ? "nothing new" : "\(new.formatted()) new"), \(all.formatted()) in all"
+        let new = importer.suggestedCount, left = importer.uncopiedCount
+        let news = new > 0 ? "\(new.formatted()) new" : left > 0 ? "\(left.formatted()) not copied yet" : "nothing new"
+        return "\(importer.sourceName): \(news), \(all.formatted()) in all"
     }
 
     @ViewBuilder private var card: some View {
@@ -344,6 +345,8 @@ struct ImportView: View {
                     Text(importer.progress.secondsLeft.map(ClockText.wait) ?? " ")
                 }
                 .monospacedDigit()
+                Button("Start Culling", action: importer.cull).disabled(!importer.canCull)
+                    .help("Judge the photos that are here already. The others join them as they arrive (C)")
             }
         } else if let summary = importer.summary {
             Section("Last Import") { result(summary) }
@@ -379,6 +382,7 @@ struct ImportView: View {
             warning(problem)
         }
         if summary.problems.count > 3 { Text("And \(count(summary.problems.count - 3, "more problem")).").foregroundStyle(Theme.alert) }
+        if importer.canCull { Button("Cull These Photos", action: importer.cull).help("Judge them one by one (C)") }
         if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
     }
 
@@ -431,6 +435,7 @@ struct ImportView: View {
         default:
             let key = event.charactersIgnoringModifiers?.uppercased()
             if key == "N", active != nil { naming = active; return true }
+            if key == "C", importer.canCull { importer.cull(); return true }
             if key == "V", let index { viewed = shoots[index].shots.first; return true }
             guard let index, key == "D" else { return false }
             let day = shoots[index].day

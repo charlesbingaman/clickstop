@@ -1,0 +1,685 @@
+import AppKit
+import Combine
+import Library
+import Shoots
+import SwiftUI
+
+/// The two places of the app.
+struct PlacePicker: View {
+    @ObservedObject var library: LibraryModel
+
+    var body: some View {
+        Picker("Place", selection: $library.isOpen) {
+            Text("Shoot").tag(false)
+            Text("Library").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .help("Shoot (⌘1) or look through photos (⌘2)")
+    }
+}
+
+/// Every shoot on the Mac: a list on the left, photos in the middle, and what the camera wrote on the right.
+struct LibraryView: View {
+    @ObservedObject var model: ShootingModel
+    @ObservedObject var library: LibraryModel
+    @ObservedObject var settings: ScreenSettings
+    @ObservedObject var choice: LibraryChoice
+    let input: InputMonitor
+
+    static let sizes = 120.0...340.0
+
+    @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
+    @AppStorage("gridSize", store: Storage.defaults) private var size = 190.0
+    @ViewState private var columns = 1
+    @ViewState private var newName = ""
+
+    var body: some View {
+        if library.isCulling {
+            CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
+        } else {
+            NavigationSplitView {
+                LibrarySidebar(library: library).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
+            } detail: {
+                VStack(spacing: 0) {
+                    FilterBar(library: library, size: $size)
+                    Divider()
+                    photos.overlay(alignment: .bottom) { CopyStatus(copier: library.copier) }
+                }
+                .background(Theme.ground)
+                .navigationTitle(title)
+                .navigationSubtitle(subtitle)
+                .toolbar { toolbar }
+                .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Name, lens, iso>800, is:pick")
+                // The arrow keys go to the photos that were found.
+                .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
+                .inspector(isPresented: $showsInfo) {
+                    PhotoInfo(library: library, choice: choice, marks: model.marks).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+                }
+            }
+            .onAppear {
+                library.follow(settings.choices.cull)
+                listen()
+            }
+            .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
+            .onChange(of: library.isSearching, initial: true) { if library.isSearching { search() } }
+            .alert("Save This Search", isPresented: $library.isNamingSearch) {
+                TextField("Name", text: $newName)
+                Button("Save") {
+                    library.save(library.filter, as: newName.isEmpty ? "Search" : newName)
+                    newName = ""
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("It stays in the sidebar and always shows the photos that fit.")
+            }
+        }
+    }
+
+    // MARK: Photos
+
+    @ViewBuilder private var photos: some View {
+        if library.shelves.isEmpty {
+            empty.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            PhotoGrid(library: library, marks: model.marks, settings: settings, input: input, shelves: library.shelves, version: library.version, size: size, columns: $columns)
+                .equatable()
+        }
+    }
+
+    @ViewBuilder private var empty: some View {
+        if !library.hasLooked {
+            ProgressView("Looking for shoots")
+        } else if library.isOpening {
+            ProgressView("Opening the photos")
+        } else if library.isFiltered {
+            ContentUnavailableView {
+                Label("No Photos Match", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("Other photos may be hidden by the filters or the search.")
+            } actions: {
+                Button("Clear Filters") { library.filter = PhotoFilter() }
+            }
+        } else if library.counts.all == 0 {
+            ContentUnavailableView {
+                Label("No Photos Yet", systemImage: "photo.on.rectangle.angled")
+            } description: {
+                Text("Photos you take or import appear here, by shoot. You can also add a folder of shoots you have already.")
+            } actions: {
+                Button("Add Folder…", action: library.addFolder)
+            }
+        } else {
+            let words = emptyWords
+            ContentUnavailableView {
+                Label(words.title, systemImage: words.symbol)
+            } description: {
+                Text(words.advice)
+            } actions: {
+                if library.source == .lastImport {
+                    Button("Import from Camera…") { model.importer.isOpen = true }
+                } else {
+                    Button("Show All Photos") { library.source = .all }
+                }
+            }
+        }
+    }
+
+    private var emptyWords: (title: String, symbol: String, advice: String) {
+        switch library.source {
+        case .picks: return ("No Picks", "flag", "Press P on a photo to pick it.")
+        case .rejected: return ("Nothing Rejected", "xmark.circle", "Press X on a photo to reject it. Rejected photos stay on the Mac.")
+        case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
+        case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
+        default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
+        }
+    }
+
+    private var title: String {
+        switch library.source {
+        case .all: return "All Photos"
+        case .lastImport: return "Last Import"
+        case .picks: return "Picks"
+        case .unrated: return "Unrated"
+        case .rejected: return "Rejected"
+        case .shoot(let folder): return ShootFolder(folder: folder).title
+        case .saved(let id): return library.saved.first { $0.id == id }?.name ?? "Search"
+        }
+    }
+
+    private var subtitle: String {
+        if let reading = library.reading { return "Reading \(reading.done.formatted()) of \(reading.all.formatted()) new photos" }
+        let chosen = library.selection.count
+        let all = library.count == 1 ? "1 photo" : "\(library.count.formatted()) photos"
+        return chosen > 1 ? "\(chosen.formatted()) of \(all) selected" : all
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        // Both where they are while shooting too.
+        ToolbarItem(placement: .navigation) { PlacePicker(library: library) }
+        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $library.order) {
+                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.menu)
+            .help("Order of the photos in each shoot")
+            Toggle("Photo Info", systemImage: "info.circle", isOn: $showsInfo).help("What the camera wrote (I)")
+            Button(library.selection.count > 1 ? "Cull \(library.selection.count)" : "Cull") { library.cull() }
+                .buttonStyle(.borderedProminent)
+                .disabled(library.count == 0)
+                .help("Judge these photos one by one (Return)")
+        }
+    }
+
+    /// Puts the cursor in the search field. If the library has only just opened, the field comes a moment later.
+    private func search() {
+        Task {
+            defer { library.isSearching = false }
+            for _ in 0..<20 {
+                if let window = input.window, let item = window.toolbar?.items.lazy.compactMap({ $0 as? NSSearchToolbarItem }).first {
+                    item.beginSearchInteraction()
+                    if window.makeFirstResponder(item.searchField) { return }
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    // MARK: Keys
+
+    private func listen() {
+        input.wantsScroll = { _ in false }
+        input.onKeyUp = { _ in false }
+        input.onKey = press
+        input.start()
+    }
+
+    private func press(_ event: NSEvent) -> Bool {
+        // The sidebar has its own arrow keys while it is in use.
+        if event.window?.firstResponder is NSTableView, [123, 124, 125, 126, 49, 36].contains(event.keyCode) { return false }
+        let extends = event.modifierFlags.contains(.shift)
+        switch event.keyCode {
+        case 123: library.move(.left, columns: columns, extends: extends)
+        case 124: library.move(.right, columns: columns, extends: extends)
+        case 126: library.move(.up, columns: columns, extends: extends)
+        case 125: library.move(.down, columns: columns, extends: extends)
+        case 36, 49, 76: if !event.isARepeat { library.cull(from: library.selection.count > 1 ? nil : library.active) } // return, space, enter
+        case 53: // escape
+            guard !library.selection.isEmpty else { return false }
+            library.select([])
+        default:
+            if let action = CullKeys.action(event) {
+                if !event.isARepeat { library.run(action) }
+                return true
+            }
+            guard MarkKeys.name(event) == "I" else { return false }
+            if !event.isARepeat { showsInfo.toggle() }
+        }
+        return true
+    }
+}
+
+// MARK: Sidebar
+
+private struct LibrarySidebar: View {
+    @ObservedObject var library: LibraryModel
+
+    var body: some View {
+        List(selection: Binding(get: { library.source }, set: { if let new = $0 { library.source = new } } as (LibraryModel.Source?) -> Void)) {
+            Section("Photos") {
+                row(.all, "All Photos", "photo.on.rectangle.angled", library.counts.all)
+                row(.lastImport, "Last Import", "square.and.arrow.down", library.counts.lastImport)
+                row(.picks, "Picks", "flag", library.counts.picks)
+                row(.unrated, "Unrated", "circle.dashed", library.counts.unrated)
+                row(.rejected, "Rejected", "xmark.circle", library.counts.rejected)
+            }
+            if !library.saved.isEmpty {
+                Section("Saved Searches") {
+                    ForEach(library.saved) { saved in
+                        Label(saved.name, systemImage: "magnifyingglass").tag(LibraryModel.Source.saved(saved.id))
+                            .contextMenu { Button("Remove Search", systemImage: "minus.circle") { library.removeSaved(saved.id) } }
+                    }
+                }
+            }
+            ForEach(years, id: \.year) { year, shoots in
+                Section(year) {
+                    ForEach(shoots) { shoot in
+                        Label {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(shoot.title).lineLimit(1)
+                                if let day = shoot.day { Text(Self.day(day)).font(.caption).foregroundStyle(.secondary) }
+                            }
+                        } icon: {
+                            Image(systemName: "folder")
+                        }
+                        .badge(library.counts.shoots[shoot.folder] ?? 0)
+                        .tag(LibraryModel.Source.shoot(shoot.folder))
+                        .contextMenu { menu(shoot) }
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, alignment: .leading) {
+            Button("Add Folder…", systemImage: "plus", action: library.addFolder)
+                .buttonStyle(.borderless)
+                .padding(12)
+                .help("Show shoots from another folder or drive too. They stay where they are.")
+        }
+    }
+
+    private func row(_ source: LibraryModel.Source, _ name: String, _ symbol: String, _ count: Int) -> some View {
+        Label(name, systemImage: symbol).badge(count).tag(source)
+    }
+
+    @ViewBuilder private func menu(_ shoot: ShootFolder) -> some View {
+        Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) }
+        Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting([shoot.folder]) }
+        if let root = library.extraRoots.first(where: { shoot.folder == $0 || shoot.folder.path.hasPrefix($0.path + "/") }) {
+            Divider()
+            Button("Stop Showing \u{201C}\(root.lastPathComponent)\u{201D}", systemImage: "minus.circle") { library.removeFolder(root) }
+        }
+    }
+
+    private var years: [(year: String, shoots: [ShootFolder])] {
+        Dictionary(grouping: library.shoots, by: \.year).sorted { ($0.key.first?.isNumber == true ? 1 : 0, $0.key) > ($1.key.first?.isNumber == true ? 1 : 0, $1.key) }
+            .map { ($0.key, $0.value) }
+    }
+
+    /// "24 December" in the Mac's own way of writing.
+    private static func day(_ day: String) -> String {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return day }
+        return date.formatted(.dateTime.day().month(.wide))
+    }
+}
+
+// MARK: Filters
+
+private struct FilterBar: View {
+    @ObservedObject var library: LibraryModel
+    @Binding var size: Double
+
+    var body: some View {
+        // With both side columns open there is less room. The rest is in the menus then.
+        ViewThatFits(in: .horizontal) {
+            row(hasSize: true, hasWords: true)
+            row(hasSize: false, hasWords: true)
+            row(hasSize: false, hasWords: false)
+            row(hasSize: false, hasWords: false, hasTitle: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .lineLimit(1)
+    }
+
+    private func row(hasSize: Bool, hasWords: Bool, hasTitle: Bool = true) -> some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 4) {
+                flag(.pick, "flag.fill")
+                flag(.unflagged, "flag")
+                flag(.reject, "xmark")
+            }
+            HStack(spacing: 0) {
+                ForEach(1...5, id: \.self) { star in
+                    Button { library.filter.minimumStars = library.filter.minimumStars == star ? 0 : star } label: {
+                        Image(systemName: library.filter.minimumStars >= star ? "star.fill" : "star").frame(width: 28, height: 32).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(star == 1 ? "1 star or more" : "\(star) stars or more")
+                    .accessibilityLabel("At least \(MarkAction.stars(star).title)")
+                    .accessibilityAddTraits(library.filter.minimumStars == star ? .isSelected : [])
+                }
+            }
+            HStack(spacing: 2) {
+                ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
+                    let isOn = library.filter.colors.contains(color)
+                    Button { library.filter.colors.formSymmetricDifference([color]) } label: {
+                        Circle().fill(color.shade).frame(width: 14, height: 14)
+                            .overlay { if isOn { Circle().strokeBorder(.primary, lineWidth: 2).padding(-3) } }
+                            .frame(width: 28, height: 32).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(color.rawValue.capitalized)
+                    .accessibilityLabel(color.rawValue.capitalized)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+            Menu {
+                Picker("File Type", selection: $library.filter.kind) { ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                if !library.sets.isEmpty { choice("Set", library.sets, $library.filter.set) }
+                if library.cameras.count > 1 || library.filter.camera != nil { choice("Camera", library.cameras, $library.filter.camera) }
+                if library.lenses.count > 1 || library.filter.lens != nil { choice("Lens", library.lenses, $library.filter.lens) }
+                Divider()
+                Toggle("Only Photos with Suggestions", isOn: $library.filter.onlyWithRemarks)
+                Divider()
+                Button("Clear Filters") { library.filter = PhotoFilter() }.disabled(!library.isFiltered)
+                Button("Save Search…") { library.isNamingSearch = true }.disabled(!library.isFiltered)
+            } label: {
+                if hasTitle {
+                    Label("More Filters", systemImage: "line.3.horizontal.decrease").labelStyle(.titleAndIcon)
+                } else {
+                    Label("More Filters", systemImage: "line.3.horizontal.decrease").labelStyle(.iconOnly)
+                }
+            }
+            .help("Filter by file type, set, camera or lens")
+            .fixedSize()
+            if hasWords, library.isFiltered {
+                Button("Clear") { library.filter = PhotoFilter() }.help("Show every photo again")
+                Button("Save Search…") { library.isNamingSearch = true }
+            }
+            if hasSize {
+                Spacer(minLength: 0)
+                slider
+            }
+        }
+    }
+
+    private var slider: some View {
+        Slider(value: $size, in: LibraryView.sizes) { Text("Size") } minimumValueLabel: {
+            Image(systemName: "photo").imageScale(.small)
+        } maximumValueLabel: {
+            Image(systemName: "photo").imageScale(.large)
+        }
+        .labelsHidden()
+        .frame(width: 150)
+        .help("Size of the photos (⌘+ and ⌘−)")
+    }
+
+    private func flag(_ flag: PhotoFilter.Flag, _ symbol: String) -> some View {
+        Toggle(isOn: Binding(get: { library.filter.flags.contains(flag) }, set: { _ in library.filter.flags.formSymmetricDifference([flag]) })) {
+            Label(flag.rawValue, systemImage: symbol).labelStyle(.iconOnly).frame(width: 20, height: 22)
+        }
+        .toggleStyle(.button)
+        .help(flag.rawValue)
+    }
+
+    private func choice(_ title: String, _ names: [String], _ value: Binding<String?>) -> some View {
+        Picker(title, selection: value) {
+            Text("Any").tag(String?.none)
+            ForEach(names, id: \.self) { Text($0).tag(String?.some($0)) }
+        }
+        .pickerStyle(.menu)
+    }
+}
+
+// MARK: Grid
+
+private struct PhotoGrid: View, Equatable {
+    /// Not watched, because it changes with every step of an import.
+    let library: LibraryModel
+    let marks: MarkBook
+    let settings: ScreenSettings
+    let input: InputMonitor
+    let shelves: [LibraryModel.Shelf]
+    let version: Int
+    let size: Double
+    /// Only told, for the arrow keys. A change of it alone would not draw the grid anew.
+    @Binding var columns: Int
+
+    nonisolated static func == (a: PhotoGrid, b: PhotoGrid) -> Bool { a.version == b.version && a.size == b.size }
+
+    @FocusState private var hasFocus: Bool
+
+    var body: some View {
+        let count = max(1, Int((width - 24 + 8) / (size + 8)))
+        ScrollViewReader { scroller in
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: count), spacing: 8, pinnedViews: .sectionHeaders) {
+                    ForEach(shelves) { shelf in
+                        Section {
+                            ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
+                                let group = shelf.groups.group(of: index) ?? index..<index + 1
+                                GridCell(library: library, choice: library.choice, marks: marks, settings: settings, item: item,
+                                         groupCount: index == group.lowerBound ? group.count : 1) { hasFocus = true }
+                            }
+                        } header: {
+                            header(shelf)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 16)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                hasFocus = true
+                library.select([])
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onChange(of: count, initial: true) {
+                columns = count
+                // The photo at hand stays in sight, however the others move.
+                if let id = library.active { scroller.scrollTo(id, anchor: .center) }
+            }
+            .onReceive(library.choice.$active) { id in if let id { scroller.scrollTo(id) } }
+        }
+        // Lets Select All and Copy in the Edit menu find the photos.
+        .focusable()
+        .focusEffectDisabled()
+        .focused($hasFocus)
+        // It comes up only once the shoots are listed. Someone may be typing in the search field by then.
+        .onAppear { if !library.isSearching, !(input.window?.firstResponder is NSText) { hasFocus = true } }
+        .onCommand(#selector(NSResponder.selectAll(_:)), perform: library.selectAll)
+        .onCopyCommand { library.selectedItems.flatMap(\.record.files).map { NSItemProvider(object: $0 as NSURL) } }
+    }
+
+    @ViewState private var width: CGFloat = 800
+
+    private func header(_ shelf: LibraryModel.Shelf) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(shelf.title).font(.headline)
+            Text(shelf.detail).foregroundStyle(.secondary)
+            Spacer()
+            Text(shelf.items.count == 1 ? "1 photo" : "\(shelf.items.count.formatted()) photos").foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .lineLimit(1)
+        .padding(.horizontal, 7)
+        .frame(height: 36)
+        .background(Theme.ground)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct GridCell: View {
+    let library: LibraryModel
+    @ObservedObject var choice: LibraryChoice
+    @ObservedObject var marks: MarkBook
+    let settings: ScreenSettings
+    let item: CullItem
+    let groupCount: Int
+    /// A click also takes the focus from the list of shoots, or Select All would go there.
+    let takeFocus: () -> Void
+
+    var body: some View {
+        let marks = marks[item.id], isSelected = choice.photos.contains(item.id)
+        VStack(spacing: 5) {
+            // A box of the same shape for every photo keeps the rows and the names in line.
+            Color.clear
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .overlay {
+                    PhotoThumb(item: item, loader: library.loader)
+                        .overlay(alignment: .topTrailing) {
+                            if groupCount > 1 {
+                                Label("\(groupCount)", systemImage: "square.stack.3d.down.right").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                                    .padding(.horizontal, 7).frame(height: 20)
+                                    .background(.regularMaterial, in: Capsule())
+                                    .padding(4)
+                                    .help("\(groupCount) photos taken in one go")
+                            }
+                        }
+                        .opacity(marks.flag == .reject ? 0.38 : 1)
+                }
+            HStack(spacing: 6) {
+                Text(item.name).lineLimit(1).truncationMode(.middle)
+                    .padding(.horizontal, 4)
+                    .background { if isSelected { RoundedRectangle(cornerRadius: 4).fill(.selection) } }
+                    .padding(.horizontal, -4)
+                Spacer(minLength: 0)
+                MarkBadge(marks: marks, hasGround: false)
+            }
+            .font(Theme.text(11))
+            .frame(height: 16)
+        }
+        .padding(7)
+        // As in the Finder: gray around the picture, because a color there changes how the photo looks.
+        .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.18)) } }
+        .overlay {
+            PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id) }) { keys, count in
+                takeFocus()
+                if count == 2 { library.cull(from: item.id) } else { library.click(item.id, keys) }
+            } menu: {
+                PhotoItems(library: library, marks: self.marks, settings: settings, item: item)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel([item.name, marks.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAddTraits(isSelected ? [.isImage, .isSelected] : .isImage)
+        .accessibilityAction { library.click(item.id, []) }
+        .accessibilityAction(named: "Open") { library.cull(from: item.id) }
+        .id(item.id)
+    }
+
+    /// Dragging one of several selected photos takes them all along.
+    private var files: [CullItem] { library.selection.contains(item.id) ? library.selectedItems : [item] }
+}
+
+/// The menu of a photo in the grid. It works on the whole selection if the photo is part of it, as in the Finder.
+private struct PhotoItems: View {
+    let library: LibraryModel
+    let marks: MarkBook
+    let settings: ScreenSettings
+    let item: CullItem
+
+    var body: some View {
+        let marks = marks[item.id]
+        Button("Open", systemImage: "photo") { library.cull(from: item.id) }
+        Divider()
+        Button("Pick", systemImage: "flag.fill") { run(.flag(.pick)) }
+        Button("Reject", systemImage: "xmark") { run(.flag(.reject)) }
+        Menu("Rating") {
+            ForEach(0...5, id: \.self) { stars in
+                Toggle(stars == 0 ? "None" : String(repeating: "★", count: stars), isOn: Binding(get: { marks.stars == stars }, set: { _ in run(.stars(stars)) }))
+            }
+        }
+        Menu("Color Label") {
+            ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
+                Toggle(color.rawValue.capitalized, isOn: Binding(get: { marks.color == color }, set: { _ in run(.color(color)) }))
+            }
+        }
+        Button("Clear Marks", systemImage: "eraser") { run(.clear) }
+        Divider()
+        Button("Send to Lightroom Classic", systemImage: "photo.stack") { run(.lightroom) }
+        Button("Copy to Folder…", systemImage: "folder.badge.plus") {
+            choose()
+            library.copyPhotos()
+        }
+        Button("Show in Finder", systemImage: "finder") { run(.finder) }
+    }
+
+    private func run(_ action: MarkAction) {
+        choose()
+        library.run(action)
+    }
+
+    private func choose() { if !library.selection.contains(item.id) { library.click(item.id, []) } }
+}
+
+// MARK: Inspector
+
+private struct PhotoInfo: View {
+    @ObservedObject var library: LibraryModel
+    @ObservedObject var choice: LibraryChoice
+    @ObservedObject var marks: MarkBook
+
+    var body: some View {
+        let chosen = library.selectedItems
+        if chosen.count > 1 {
+            Form {
+                Section("\(chosen.count.formatted()) Photos") {
+                    LabeledContent("Size", value: chosen.reduce(0) { $0 + $1.record.size }.formatted(.byteCount(style: .file)))
+                    LabeledContent("Picked", value: chosen.count { marks[$0.id].flag == .pick }.formatted())
+                    LabeledContent("Rejected", value: chosen.count { marks[$0.id].flag == .reject }.formatted())
+                }
+                MarkPickers(marks: common(chosen), change: library.mark)
+            }
+            .formStyle(.grouped)
+        } else if let item = chosen.first {
+            single(item)
+        } else {
+            ContentUnavailableView("No Photo Selected", systemImage: "info.circle")
+        }
+    }
+
+    /// What all of them have in common.
+    private func common(_ items: [CullItem]) -> PhotoMarks {
+        var all = marks[items[0].id]
+        for item in items.dropFirst() {
+            let marks = marks[item.id]
+            if marks.flag != all.flag { all.flag = nil }
+            if marks.stars != all.stars { all.stars = 0 }
+            if marks.color != all.color { all.color = nil }
+        }
+        return all
+    }
+
+    private func single(_ item: CullItem) -> some View {
+        let record = item.record, facts = record.facts
+        return Form {
+            Section {
+                PhotoThumb(item: item, loader: library.loader).id(item.id).frame(maxWidth: .infinity).frame(height: 160)
+                LabeledContent("Name", value: record.name)
+                if let day = record.facts?.taken {
+                    // The camera's clock is read as UTC.
+                    LabeledContent("Taken", value: day.formatted(Self.time))
+                }
+                LabeledContent("Files", value: "\(record.kind), \(record.size.formatted(.byteCount(style: .file)))")
+                if let size = record.pictureSize { LabeledContent("Dimensions", value: "\(Int(size.width)) × \(Int(size.height))") }
+            }
+            if let facts, facts.camera != nil || !facts.exposure.isEmpty {
+                Section("Camera") {
+                    if let camera = facts.camera { LabeledContent("Camera", value: camera) }
+                    if let lens = facts.lens { LabeledContent("Lens", value: lens) }
+                    if !facts.exposure.isEmpty { LabeledContent("Exposure", value: facts.exposure.joined(separator: ", ")) }
+                }
+            }
+            MarkPickers(marks: marks[item.id], change: library.mark)
+            Section("Where") {
+                Text(record.files.map(\.lastPathComponent).joined(separator: "\n")).textSelection(.enabled)
+                Button("Show in Finder") { library.run(.finder) }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private static let time: Date.FormatStyle = {
+        var style = Date.FormatStyle(date: .abbreviated, time: .standard)
+        style.timeZone = TimeZone(identifier: "UTC")!
+        return style
+    }()
+}
+
+/// Flag, rating and color as menus, for the inspector and the menu bar.
+struct MarkPickers: View {
+    let marks: PhotoMarks
+    let change: (String, (inout PhotoMarks) -> Void) -> Void
+
+    var body: some View {
+        Section("Marks") {
+            Picker("Flag", selection: Binding(get: { marks.flag }, set: { flag in change(MarkAction.flag(flag).title) { $0.flag = flag } })) {
+                Text("None").tag(PhotoMarks.Flag?.none)
+                Text("Pick").tag(PhotoMarks.Flag?.some(.pick))
+                Text("Reject").tag(PhotoMarks.Flag?.some(.reject))
+            }
+            Picker("Rating", selection: Binding(get: { marks.stars }, set: { stars in change(MarkAction.stars(stars).title) { $0.stars = stars } })) {
+                Text("None").tag(0)
+                ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0)).tag($0) }
+            }
+            Picker("Color Label", selection: Binding(get: { marks.color }, set: { color in change(MarkAction.color(color).title) { $0.color = color } })) {
+                Text("None").tag(PhotoMarks.Color?.none)
+                ForEach(PhotoMarks.Color.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(PhotoMarks.Color?.some($0)) }
+            }
+        }
+    }
+}

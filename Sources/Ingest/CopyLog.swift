@@ -23,6 +23,7 @@ public struct CopyLog: Sendable {
     private var entries: [String: [Entry]] = [:]
     /// When the newest photo that was imported from a card was taken.
     public private(set) var newest: Date?
+    private var newestByCamera: [String: Date] = [:]
 
     public init(file: URL) {
         self.file = file
@@ -57,6 +58,17 @@ public struct CopyLog: Sendable {
         matches(photo).last { FileManager.default.fileExists(atPath: $0.path) }.map { URL(fileURLWithPath: $0.path) }
     }
 
+    /// The same for the cameras a shoot was taken with. Another body, or a second photographer, may have taken older photos
+    /// that are still new here. Nil if none of their photos was ever imported from a card.
+    public func newest(for shoot: CardShoot) -> Date? {
+        let cameras = Set(shoot.shots.filter { !$0.isMovie }.map { Self.camera($0.name) })
+        // Movies may have another name than the photos of the same camera.
+        return cameras.isEmpty ? newest : cameras.compactMap { newestByCamera[$0] }.min()
+    }
+
+    /// Canon begins each name with four characters that belong to the camera. The first is a line for Adobe RGB photos.
+    private static func camera(_ name: String) -> String { String(name.dropFirst().prefix(3)) }
+
     private func matches(_ photo: CardFile) -> [Entry] {
         (entries[Self.key(photo.name, photo.size)] ?? []).filter { entry in
             // A card reader and the camera can give times that differ by the two seconds a card counts in.
@@ -66,7 +78,10 @@ public struct CopyLog: Sendable {
 
     private mutating func remember(_ entry: Entry) {
         entries[Self.key(entry.name, entry.size), default: []].append(entry)
-        if let taken = entry.taken { newest = max(newest ?? taken, taken) }
+        if let taken = entry.taken {
+            newest = max(newest ?? taken, taken)
+            newestByCamera[Self.camera(entry.name), default: taken] = max(newestByCamera[Self.camera(entry.name)] ?? taken, taken)
+        }
     }
 
     private static func key(_ name: String, _ size: Int) -> String { "\(name)|\(size)" }
@@ -74,9 +89,9 @@ public struct CopyLog: Sendable {
 
 /// Why a shoot is suggested, or not.
 public enum Advice: Equatable, Sendable {
-    /// Taken after the newest photo that was imported before.
+    /// Taken after the newest photo that was imported from this camera before.
     case newSinceLastImport
-    /// Nothing was ever imported, so the last day on the card is the best guess.
+    /// Nothing was ever imported from this camera, so the last day on the card is the best guess.
     case latestDay
     /// Some photos are copied. The rest is new if it was taken later, as after an import that was
     /// stopped. Otherwise it was probably left out on purpose.
@@ -94,6 +109,7 @@ public enum Advice: Equatable, Sendable {
 
     /// - Parameters:
     ///   - copied: the files that were copied before.
+    ///   - newest: when the newest photo was taken that this camera's cards gave before.
     ///   - lastDay: the newest day on the card.
     public static func on(_ shoot: CardShoot, copied: Set<UInt32>, newest: Date?, lastDay: String) -> Advice {
         let rest = shoot.shots.filter { !$0.files.allSatisfy { copied.contains($0.id) } }

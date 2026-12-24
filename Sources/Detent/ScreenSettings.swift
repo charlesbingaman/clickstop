@@ -23,6 +23,7 @@ struct ScreenChoices: Codable, Equatable {
     var usesAutofocus = true
     var showsFocus = true
     var markSets = MarkSet.standard
+    var cull = CullChoices()
     var dials = CameraSetting.standardDials
 
     enum Corner: String, Codable, CaseIterable { case topLeft = "Top Left", bottomLeft = "Bottom Left", bottomRight = "Bottom Right" }
@@ -90,7 +91,8 @@ struct ScreenChoices: Codable, Equatable {
         showsFocus = read(.showsFocus, showsFocus)
         dials = read(.dials, dials)
         let sets = read(.markSets, markSets)
-        if sets.count == 2, sets.allSatisfy({ $0.buttons.count == 4 }) { markSets = sets }
+        if !sets.isEmpty { markSets = Array(sets.prefix(MarkSet.most)) }
+        cull = read(.cull, cull)
     }
 }
 
@@ -98,7 +100,7 @@ struct ScreenChoices: Codable, Equatable {
 @MainActor
 final class ScreenSettings: ObservableObject {
     private static let key = "screen"
-    private let defaults = UserDefaults.standard
+    private let defaults = Storage.defaults
 
     @Published var choices: ScreenChoices {
         didSet {
@@ -117,6 +119,8 @@ final class ScreenSettings: ObservableObject {
     private static let setupsKey = "setups"
     @Published var isNamingSetup = false
     @Published var isEditingLines = false
+    /// The marking button that is being set up on a photo.
+    @Published var editedMarkSet: Int?
     @Published var selectedLine: UUID?
     /// The picture that lies over the live view.
     let picture = OverlayPicture()

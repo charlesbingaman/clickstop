@@ -32,17 +32,16 @@ final class ClientReview: ObservableObject {
     private weak var window: NSWindow?
     private var closing: NSObjectProtocol?
     private var mainClosing: NSObjectProtocol?
-    @AppStorage("clientLoveMark") var loveMark = LoveMark.purple
-    @AppStorage("clientSource") var source = Source.photo
-    @AppStorage("clientShowsNames") var showsNames = true
-    @AppStorage("clientShowsCrop") var showsCrop = true
-    @AppStorage("clientShowsOverlays") var showsOverlays = false
+    @AppStorage("clientLoveMark", store: Storage.defaults) var loveMark = LoveMark.purple
+    @AppStorage("clientSource", store: Storage.defaults) var source = Source.photo
+    @AppStorage("clientShowsNames", store: Storage.defaults) var showsNames = true
+    @AppStorage("clientShowsCrop", store: Storage.defaults) var showsCrop = true
+    @AppStorage("clientShowsOverlays", store: Storage.defaults) var showsOverlays = false
 
     weak var model: ShootingModel?
     private var listener: NWListener?
     private var pictures = NSCache<NSString, NSData>()
-    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Detent/client.json")
+    private static let file = Storage.folder.appendingPathComponent("client.json")
 
     init() {
         pictures.totalCostLimit = 200_000_000
@@ -51,9 +50,9 @@ final class ClientReview: ObservableObject {
         }
     }
 
-    subscript(photo: Photo) -> Feedback { feedback[photo.id.path] ?? Feedback() }
+    subscript(photo: CullItem) -> Feedback { feedback[photo.id.path] ?? Feedback() }
 
-    func change(_ photo: Photo, _ body: (inout Feedback) -> Void) {
+    func change(_ photo: CullItem, _ body: (inout Feedback) -> Void) {
         var new = self[photo]
         body(&new)
         feedback[photo.id.path] = new == Feedback() ? nil : new
@@ -164,27 +163,25 @@ final class ClientReview: ObservableObject {
     // MARK: Answers for the page
 
     /// Short, and says nothing about folders on the Mac.
-    private static func id(of photo: Photo) -> String {
+    private static func id(of photo: CullItem) -> String {
         String(photo.id.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }, radix: 36)
     }
 
-    private func photo(_ id: String) -> Photo? { model?.photos.first { Self.id(of: $0) == id } }
+    private func photo(_ id: String) -> CullItem? { model?.desk.items.first { Self.id(of: $0) == id } }
 
     fileprivate func state() -> ClientState {
         guard let model else { return ClientState(title: "", photos: [], hasLiveView: false, shown: nil) }
-        let photos = model.photos.prefix(500).map { photo in
+        let photos = model.desk.items.prefix(500).map { photo in
             ClientPhoto(id: Self.id(of: photo), name: photo.name, isLoved: self[photo].isLoved, notes: self[photo].notes)
         }
         return ClientState(title: model.shoots.current?.title ?? "Photos", photos: photos, hasLiveView: model.hasFrame,
-                           shown: model.reviewed.map(Self.id))
+                           shown: model.desk.current.map(Self.id))
     }
 
     fileprivate func picture(of id: String, size: Int) async -> Data? {
         let key = "\(id)-\(size)" as NSString
         if let ready = pictures.object(forKey: key) { return ready as Data }
-        // The JPEG of a pair opens faster than the RAW.
-        guard let photo = photo(id), let file = photo.files.first(where: { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) }) ?? photo.files.first,
-              let data = await Self.shrink(file, to: size) else { return nil }
+        guard let photo = photo(id), let data = await Self.shrink(photo.record.quickest, to: size) else { return nil }
         pictures.setObject(data as NSData, forKey: key, cost: data.count)
         return data
     }
@@ -196,14 +193,15 @@ final class ClientReview: ObservableObject {
         guard self[photo].isLoved != isLoved else { return true }
         change(photo) { $0.isLoved = isLoved }
         let mark = loveMark
-        model.mark(photo) { marks in
-            switch mark {
-            case .nothing: break
-            case .pick: marks.flag = isLoved ? .pick : marks.flag == .pick ? nil : marks.flag
-            case .fiveStars: marks.stars = isLoved ? 5 : marks.stars == 5 ? 0 : marks.stars
-            case .purple: marks.color = isLoved ? .purple : marks.color == .purple ? nil : marks.color
-            }
+        var marks = model.marks[photo.id]
+        switch mark {
+        case .nothing: break
+        case .pick: marks.flag = isLoved ? .pick : marks.flag == .pick ? nil : marks.flag
+        case .fiveStars: marks.stars = isLoved ? 5 : marks.stars == 5 ? 0 : marks.stars
+        case .purple: marks.color = isLoved ? .purple : marks.color == .purple ? nil : marks.color
         }
+        // Not a step of the photographer's own, so Command-Z must not take it back by surprise.
+        if marks != model.marks[photo.id] { model.marks.set(marks, for: photo.id) }
         return true
     }
 
@@ -287,6 +285,9 @@ struct ClientDisplay: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     @ObservedObject var client: ClientReview
+    @ObservedObject var desk: PhotoDesk
+    /// Its own, so that the photographer can look closely without the client seeing it.
+    @StateObject private var zoom = ZoomState()
 
     var body: some View {
         ZStack {
@@ -300,7 +301,12 @@ struct ClientDisplay: View {
                             if client.showsCrop { CropDrawing(crop: settings.choices.overlaySet.crop) }
                         }
                     }
-            } else if let image = model.reviewImage ?? model.lastPhotoImage {
+            } else if let photo = desk.current {
+                PhotoCanvas(picture: desk.picture, full: nil, size: photo.record.pictureSize, zoom: zoom)
+                    .aspectRatio(photo.record.pictureSize ?? CGSize(width: 3, height: 2), contentMode: .fit)
+                    .overlay { if client.showsCrop { CropDrawing(crop: settings.choices.overlaySet.crop) } }
+                    .allowsHitTesting(false)
+            } else if let image = model.lastPhotoImage {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
                     .overlay { if client.showsCrop { CropDrawing(crop: settings.choices.overlaySet.crop) } }
             } else {
@@ -308,7 +314,7 @@ struct ClientDisplay: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if client.showsNames, client.source == .photo, let name = (model.reviewed ?? model.photos.first)?.name {
+            if client.showsNames, client.source == .photo, let name = (desk.current ?? desk.items.first)?.name {
                 Text(name).font(Theme.text(15)).padding(.horizontal, 16).frame(height: 36)
                     .background(.regularMaterial, in: Capsule()).padding(20)
             }
@@ -353,6 +359,20 @@ struct ClientPins: View {
                     .accessibilityLabel("Client's note \(index + 1): \(note.text)")
                     .position(x: note.x * space.size.width, y: note.y * space.size.height)
             }
+        }
+    }
+}
+
+/// The client's pins over the photo beside the live view, while all of it shows.
+struct ClientRemarks: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var zoom: ZoomState
+    @ObservedObject var client: ClientReview
+
+    var body: some View {
+        if let photo = desk.current, !zoom.isZoomed, !desk.isComparing, desk.markSet == nil, !client[photo].notes.isEmpty {
+            ClientPins(notes: client[photo].notes)
+                .aspectRatio(photo.record.pictureSize ?? CGSize(width: 3, height: 2), contentMode: .fit)
         }
     }
 }
@@ -402,11 +422,11 @@ struct ClientPanel: View {
                 Text("Everyone on this network who has the link sees the photos of this shoot and can add hearts and notes. The photos stay on this Mac.")
                     .formFooter()
             }
-            let said = model.photos.filter { client[$0] != ClientReview.Feedback() }
+            let said = model.desk.items.filter { client[$0] != ClientReview.Feedback() }
             if !said.isEmpty {
                 Section("From the Client") {
                     ForEach(said.prefix(20)) { photo in
-                        Button { model.review(photo) } label: {
+                        Button { model.desk.show(photo.id) } label: {
                             LabeledContent {
                                 if client[photo].isLoved { Image(systemName: "heart.fill").accessibilityLabel("Loved") }
                             } label: {
