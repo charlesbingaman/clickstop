@@ -48,6 +48,8 @@ import Testing
         var hearing = Hearing(at: 0)
         hearing.heard(sound(-60), for: 0.1, at: 50)
         #expect(hearing.trouble(at: 52) == nil && hearing.trouble(at: 54) == .nothing)
+        #expect(!hearing.isBroken(at: 51) && hearing.isBroken(at: 51.5))
+        #expect(!Hearing(at: 0).isBroken(at: 60), "It never began")
     }
 
     @Test func noticesOneThatIsMuted() {
