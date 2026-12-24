@@ -47,11 +47,9 @@ struct MarkSwitches: View {
 
     var body: some View {
         let sets = settings.choices.markSets(in: place), columns = columns(sets.count)
-        GlassGroup(spacing: 4) {
-            Grid(horizontalSpacing: Self.gap, verticalSpacing: Self.gap) {
-                ForEach(Array(stride(from: 0, to: sets.count, by: columns)), id: \.self) { start in
-                    GridRow { ForEach(sets[start..<min(start + columns, sets.count)], id: \.index) { button($0.index, $0.set, hasName: columns < 3) } }
-                }
+        Grid(horizontalSpacing: Self.gap, verticalSpacing: Self.gap) {
+            ForEach(Array(stride(from: 0, to: sets.count, by: columns)), id: \.self) { start in
+                GridRow { ForEach(sets[start..<min(start + columns, sets.count)], id: \.index) { button($0.index, $0.set, hasName: columns < 3) } }
             }
         }
         // With names as long as there are few.
@@ -81,11 +79,9 @@ struct MarkSwitches: View {
             .lineLimit(1)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 44, maxHeight: height == nil ? Self.side : .infinity)
-            .foregroundStyle(isOn ? AnyShapeStyle(Theme.ground) : AnyShapeStyle(.primary))
             .contentShape(Rectangle())
-            .floatingGlass(in: RoundedRectangle(cornerRadius: 14), fill: isOn ? AnyShapeStyle(Theme.ink.opacity(0.85)) : nil, isInteractive: true)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelButton(isOn: isOn))
         .disabled(desk.items.isEmpty)
         .help("\(set.name): mark photos (\(set.key)). Control-click to change it.")
         .accessibilityLabel(set.name)
