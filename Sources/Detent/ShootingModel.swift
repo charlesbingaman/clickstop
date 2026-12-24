@@ -144,6 +144,8 @@ final class ShootingModel: ObservableObject {
     /// The other cameras that are connected.
     @Published private(set) var others: [SideCamera] = []
     @Published private(set) var isSwitchingCamera = false
+    /// Whether the app quits as soon as the last photos are saved.
+    @Published private(set) var isFinishing = false
     /// Whether one press of the shutter is for all cameras.
     @Published var firesAll = false
     private var sideFaults: [CameraID: Int] = [:]
@@ -1236,6 +1238,15 @@ final class ShootingModel: ObservableObject {
     }
 
     // MARK: Ending
+
+    private var hasPhotosOnTheWay: Bool { isCopying || others.contains { !$0.waiting.isEmpty } }
+
+    /// Photos that the cameras have announced are saved before the app quits. After a minute they stay on the card.
+    func saveLastPhotos() async {
+        isFinishing = hasPhotosOnTheWay
+        let end = ContinuousClock.now + .seconds(60)
+        while hasPhotosOnTheWay, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
+    }
 
     /// Returns the camera to normal before the app quits.
     func shutDown() async {

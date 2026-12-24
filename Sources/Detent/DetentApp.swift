@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         settings.night.isOn = false
         Task {
+            await model.saveLastPhotos()
             // Give the camera a moment to be released, but never hang on quit.
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { await self.model.shutDown() }
