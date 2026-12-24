@@ -40,5 +40,6 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 cp -R Lightroom/Clickstop.lrplugin "$app/Contents/Resources/"
-codesign --force --sign - "$app"
+# Without a certificate from Apple, macOS 27 lists the actions for Shortcuts but does not run them.
+codesign --force --sign "${CLICKSTOP_SIGNATURE:--}" "$app"
 echo "Built $app"

@@ -1,4 +1,22 @@
+import Security
 import SwiftUI
+
+/// Who signed this copy of the app.
+enum AppSignature {
+    /// Whether macOS lets Shortcuts run its actions. From macOS 27 on it lists those of any app, but runs only those of an app with a
+    /// developer's team in its signature.
+    static let runsActions: Bool = {
+        if #unavailable(macOS 27) { return true }
+        return team != nil
+    }()
+
+    private static let team: String? = {
+        var code: SecCode?, file: SecStaticCode?, facts: CFDictionary?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code, SecCodeCopyStaticCode(code, [], &file) == errSecSuccess, let file,
+              SecCodeCopySigningInformation(file, SecCSFlags(rawValue: kSecCSSigningInformation), &facts) == errSecSuccess else { return nil }
+        return (facts as? [CFString: Any])?[kSecCodeInfoTeamIdentifier] as? String
+    }()
+}
 
 /// Settings > Automation: what other apps can do with Clickstop, and which shortcuts it runs by itself.
 struct AutomationPane: View {
@@ -28,7 +46,17 @@ struct AutomationPane: View {
                     Button("Open Shortcuts") { open("com.apple.shortcuts") }
                 } label: {
                     Text("Apple Shortcuts")
-                    Text("The actions are listed under Clickstop: take a photo, set the camera, start a set, find and mark photos.")
+                    Text(AppSignature.runsActions ? "The actions are listed under Clickstop: take a photo, set the camera, start a set, find and mark photos."
+                         : "macOS lists the actions of this copy, but does not run them, because it is not signed with an Apple developer account. Use the action Run AppleScript with a script like this one, which takes a photo and passes it on.")
+                }
+                if !AppSignature.runsActions {
+                    LabeledContent("Script for Run AppleScript") {
+                        Button("Copy") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(Self.script, forType: .string)
+                        }
+                        .accessibilityLabel("Copy the script")
+                    }
                 }
                 LabeledContent {
                     Button("Open Dictionary") { open("com.apple.ScriptEditor2", with: Bundle.main.bundleURL) }
@@ -49,6 +77,15 @@ struct AutomationPane: View {
         .task { await events.look() }
     }
 
+    static let script = """
+        on run {input, parameters}
+            tell application "Clickstop"
+                set newPhoto to take photo
+                return file of newPhoto
+            end tell
+        end run
+        """
+
     private func open(_ app: String, with file: URL? = nil) {
         guard let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return }
         let choices = NSWorkspace.OpenConfiguration()
@@ -67,10 +104,10 @@ private struct EventRow: View {
 
     var body: some View {
         LabeledContent {
-            HStack(spacing: 6) {
-                Button(events.chosen[event]?.name ?? "Choose\u{2026}") { isChoosing = true }
-                    .lineLimit(1)
-                    .frame(maxWidth: 260, alignment: .trailing)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                let name = events.chosen[event]?.name
+                Button(name.map { $0.count > 36 ? $0.prefix(35) + "\u{2026}" : $0 } ?? "Choose\u{2026}") { isChoosing = true }
+                    .help(name ?? "Choose one of your shortcuts")
                     .matchedPopover(isPresented: $isChoosing, arrowEdge: .bottom) {
                         AppleShortcutList(all: events.all, chosen: events.chosen[event]) {
                             events.choose($0, for: event)

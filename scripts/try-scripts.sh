@@ -21,9 +21,10 @@ expect() {
     local answer; answer=$(tell "$2") || true
     # shellcheck disable=SC2053
     if [[ $answer == $3 ]]; then echo "✓ $1: ${answer:-done}"; else echo "✘ $1: \"$answer\" instead of \"$3\""; faults=$((faults + 1)); fi
-    [ -z "$3" ] || [ "$(process)" = "$began" ] || { echo "✘ The app stopped here" >&2; exit 1; }
+    [ -z "$3" ] || [ "$(process)" = "$began" ] || { echo "✘ The app stopped here" >&2; tail -40 "$said" >&2; exit 1; }
 }
-open -n -g "$app"
+said=$(mktemp)
+open -n -g --stdout "$said" --stderr "$said" "$app"
 for _ in $(seq 60); do [ -n "$(process)" ] && break; sleep 0.5; done
 began=$(process)
 [ -n "$began" ] || { echo "The app did not start" >&2; exit 1; }
