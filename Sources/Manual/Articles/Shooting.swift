@@ -156,7 +156,9 @@ extension Handbook {
             @ camera.badge.ellipsis | All at once | Turn on **Take photos with all cameras** in the camera panel of the toolbar. One press fires them all, a moment apart.
             @ textformat | Tell them apart | Add the camera to the [file names](names).
 
-            Series, bursts and movies use the camera on screen.
+            Series, bursts and the Record Movie command use the camera on screen. Movies you start on another camera itself are copied too.
+
+            If a cable comes out, that camera's waiting photos are copied as soon as it is back.
 
             ! nextCamera allCameras
             """),

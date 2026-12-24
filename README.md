@@ -215,7 +215,8 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Zoom** (Z) magnifies 5 and then 10 times. Depth of field preview (/) closes the lens to the aperture of the photo.
 - **Several cameras**: a second camera on USB is connected beside the first, and photos of all of them go into the
   shoot. The camera button in the toolbar and Option-Cmd-C change the one on screen. One press can fire them all,
-  a moment apart. Series, bursts and movies use the camera on screen.
+  a moment apart. Series and bursts use the camera on screen. Movies are copied from every camera, and photos of
+  a camera whose cable came out are copied when it is back.
 - **Setups** (Option-1 to 9) bring back camera settings, grid lines, layout and how files are kept at once.
 - **Ready for long series**: the Mac stays awake while a series, a movie or a copy runs (keep the lid open), and
   the app warns when the camera's battery or a drive is running low.
