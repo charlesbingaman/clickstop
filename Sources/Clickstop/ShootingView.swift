@@ -562,7 +562,7 @@ private struct ModePicker: View {
 }
 
 /// What the camera button in the toolbar opens.
-private struct CameraDetails: View {
+struct CameraDetails: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var lightroom: LightroomLink
     @ObservedObject var copies: SecondCopies
