@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Library
+import Shoots
 import SwiftUI
 
 /// The photos of the shoot, newest first, beside the buttons for marking them.
