@@ -273,10 +273,11 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Blown highlights | E |
 | Blocked shadows | J |
 | False color | F |
-| Black and white | M |
+| Mono, in black and white | M |
 | Focus peaking | P |
 | Focus areas | Y |
-| Overlays | G while shooting, ⇧G with a photo open |
+| Grid lines | G while shooting, ⇧G while culling |
+| Next grid design | ⇧G while shooting |
 | Picture over the live view | O |
 | Mirror | V |
 | Your own lines | L |
@@ -309,7 +310,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 | Action | Keys |
 |---|---|
-| Open the photo large | Return, Space |
+| Cull, or open the photo large | Return, Space |
 | Next photo | →, ↓ beside the live view |
 | Previous photo | ←, ↑ beside the live view |
 | Next group | ↓ while culling |
@@ -322,7 +323,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Draw on the photo | D |
 | Show or hide drawings | ⇧D |
 | Close-ups of faces | F |
-| What the camera wrote | I |
+| Photo info, as the camera wrote it | I |
 | Back to all photos | G |
 | Make a client preview | ⌥⌘P |
 | Choose a photo in the library, or several with Shift | ←, →, ↑, ↓, Home, End (always) |
@@ -363,9 +364,9 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Import, also while typing a name | ⌘Return |
 | Stop importing | ⌘. |
 | Name the shoot | N |
-| Look at its photos and judge them, and back | V |
+| Cull the photos of a shoot, and back | V |
 | Join or separate the day | D |
-| Judge the imported photos, also while more are copied | C |
+| Cull the imported photos, also while more are copied | C |
 | Choose a shoot | ↑, ↓ (always) |
 | Select a shoot, or leave out the selected photos | Space (always) |
 | Next or previous photo, or change the break between shoots | ←, → (always) |
@@ -375,7 +376,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 | Action | Keys |
 |---|---|
-| What is watched, and the microphone | ⇧⌘O |
+| On Set: what is watched, and the microphone | ⇧⌘O |
 | Photo and reference, back and forth | \ |
 | Look for dust and hair now | ⌥⌘L |
 | Voice control | ⇧⌘V |
