@@ -47,6 +47,8 @@ public struct PageReply: Equatable, Sendable {
     public var body = Data()
     /// Pictures of a photo never change, so the browser may keep them.
     public var isKept = false
+    /// Counts the pictures of the live view.
+    public var number: Int?
 
     public static func html(_ text: String) -> PageReply { PageReply(type: "text/html; charset=utf-8", body: Data(text.utf8)) }
     public static func jpeg(_ data: Data, isKept: Bool) -> PageReply { PageReply(type: "image/jpeg", body: data, isKept: isKept) }
@@ -57,10 +59,13 @@ public struct PageReply: Equatable, Sendable {
     public static let missing = PageReply(status: 404, body: Data("Not found".utf8))
     public static let bad = PageReply(status: 400, body: Data("Bad request".utf8))
     public static let done = PageReply(status: 204)
+    /// Understood, but not possible now.
+    public static let refused = PageReply(status: 409)
 
     public var data: Data {
-        let words = [200: "OK", 204: "No Content", 400: "Bad Request", 404: "Not Found", 500: "Internal Server Error"]
+        let words = [200: "OK", 204: "No Content", 400: "Bad Request", 404: "Not Found", 409: "Conflict", 500: "Internal Server Error"]
         var head = "HTTP/1.1 \(status) \(words[status] ?? "")\r\nContent-Length: \(body.count)\r\nConnection: close\r\n"
+        if let number { head += "X-Picture: \(number)\r\n" }
         if !body.isEmpty { head += "Content-Type: \(type)\r\n" }
         head += "Cache-Control: \(isKept ? "private, max-age=86400" : "no-store")\r\n"
         // Nothing from elsewhere can run in the page, and no other page can frame it or learn its address.

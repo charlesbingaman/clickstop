@@ -6,7 +6,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
-- **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Night Mode](#night)
+- **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Control from iPhone or iPad](#phone), [Night Mode](#night)
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
 - **Handing Photos On**: [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies)
@@ -891,6 +891,29 @@ The page is open only while sharing is on, and only for someone with the link, w
 |---|---|
 | Second display for the client | ⇧⌘D |
 | Share with the client | none at first |
+
+<a id="phone"></a>
+### Control from iPhone or iPad
+
+Stand beside the subject and shoot from your phone.
+
+**Camera > Control from iPhone or iPad** opens a small window. Turn the switch on and point the phone’s camera at the code: the controls open in its browser. No app is needed, only the same network as this Mac. The camera stays on its cable.
+
+- **Live view**: Tap the picture to focus there. The frame turns green when it is sharp.
+- **Dials**: Choose shutter, aperture, ISO or compensation, then drag the dial. **Auto** gives a value back to the camera.
+- **Shutter**: One photo, or the series that is set up on the Mac. **Timer** waits 2, 5 or 10 seconds, so that you can step into the picture.
+- **More**: White balance, file format, drive and the other settings, a movie, or a photo without focusing.
+- **Photos**: Tap the small picture to see the last photos large, give stars, pick or reject. The marks are the same as on the Mac.
+
+Photos are copied to this Mac and filed as always. The Mac stays awake while the switch is on and a camera is connected.
+
+#### Who can use it
+
+Everyone with the link can take photos and change settings until you turn the switch off. The link is new each time and has nothing to do with the client’s page. It is not encrypted, so use a network you trust. From the phone nobody can delete a photo or change a file.
+
+| Action | Keys |
+|---|---|
+| Control from iPhone or iPad | none at first |
 
 <a id="night"></a>
 ### Night Mode
