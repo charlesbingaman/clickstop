@@ -227,7 +227,7 @@ private struct TrayForm: ViewModifier {
     }
 }
 
-/// Which set of grid lines is shown. None is chosen while they are off, and choosing one shows it.
+/// Which set of grid lines is shown, or that they are off. Choosing one shows it.
 struct GridSetPicker: View {
     @ObservedObject var settings: ScreenSettings
     let isPhoto: Bool
@@ -236,11 +236,11 @@ struct GridSetPicker: View {
     var body: some View {
         let path: WritableKeyPath<ScreenChoices, Bool> = isPhoto ? \.cull.showsGuides : \.showsGuides
         let chosen = Binding<Int?>(get: { settings.choices[keyPath: path] ? settings.choices.overlayIndex : nil }, set: { new in
-            guard let new else { return }
-            settings.choices.overlayIndex = new
-            settings.choices[keyPath: path] = true
+            if let new { settings.choices.overlayIndex = new }
+            settings.choices[keyPath: path] = new != nil
         })
         Picker(title, selection: chosen) {
+            Text("Off").tag(Int?.none)
             ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(Int?.some(index)) }
         }
     }
