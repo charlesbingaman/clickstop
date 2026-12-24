@@ -8,6 +8,7 @@ public enum ExposureLabel {
         case .aperture: return aperture[value].map { "f/" + $0 } ?? (value == 0 ? "Auto" : unknown(value))
         case .iso: return iso[value] ?? unknown(value)
         case .exposureCompensation: return compensation(value)
+        case .whiteBalance: return whiteBalance[value] ?? "Custom \(value)"
         case .exposureMode: return mode[value] ?? "Mode \(value)"
         default: return String(value)
         }
@@ -23,6 +24,10 @@ public enum ExposureLabel {
         return (eighths < 0 ? "-" : "+") + String(abs(eighths) / 8) + fraction
     }
 
+    static let whiteBalance: [UInt32: String] = [
+        0: "Auto", 1: "Daylight", 2: "Cloudy", 3: "Tungsten", 4: "Fluorescent", 5: "Flash", 6: "Custom",
+        8: "Shade", 9: "Kelvin", 23: "Auto white",
+    ]
     static let mode: [UInt32: String] = [
         0: "P", 1: "Tv", 2: "Av", 3: "M", 4: "Bulb", 7: "C1", 0x10: "C2", 0x11: "C3", 0x14: "Movie", 0x16: "A+", 0x37: "Fv",
     ]

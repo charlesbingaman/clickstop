@@ -180,6 +180,15 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await camera.calls.last == .init(operation: CanonOperation.setEventMode, parameters: [0]))
     }
 
+    @Test func closingEndsZoom() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.setZoom(5)
+        await session.close()
+        let zooms = await camera.calls.filter { $0.operation == CanonOperation.zoom }.map(\.parameters)
+        #expect(zooms == [[5], [1]])
+    }
+
     @Test func fileNamesStayInsideTheFolder() {
         #expect(PhotoStore.safeName("../../x.jpg") == "_._.._x.jpg")
         #expect(PhotoStore.safeName("IMG_0001.CR3") == "IMG_0001.CR3")

@@ -2,7 +2,17 @@ import AppKit
 import CameraSimulator
 import CanonPTP
 import ImageIO
+import LiveTools
 import SwiftUI
+
+/// One press of the shutter: a RAW and its JPEG are the same photo.
+struct Photo: Identifiable {
+    let name: String
+    let folder: URL
+    var files: [URL]
+    var preview: CGImage?
+    var id: URL { folder.appendingPathComponent(name) }
+}
 
 @MainActor
 final class ShootingModel: ObservableObject {
@@ -10,7 +20,16 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var cameraName: String?
     @Published private(set) var frame: CGImage?
     @Published private(set) var state = CameraState()
-    @Published private(set) var lastPhoto: (url: URL, preview: CGImage?)?
+    @Published private(set) var histogram = Histogram()
+    /// Newest first.
+    @Published private(set) var photos: [Photo] = []
+    /// The newest photo, large enough to lay over the live view.
+    @Published private(set) var lastPhotoImage: CGImage?
+    @Published private(set) var reviewed: Photo?
+    @Published private(set) var reviewImage: CGImage?
+    @Published private(set) var isZoomed = false
+    /// Settings on their way to the camera, shown at once so that a dial never lags.
+    @Published private var wanted: [CanonProperty: UInt32] = [:]
     @Published private(set) var timings = Timings()
     @Published private(set) var isShooting = false
     @Published private(set) var problem: String?
@@ -30,6 +49,9 @@ final class ShootingModel: ObservableObject {
     private var hasStarted = false
     private var lastCopy: Task<Void, Never>?
     private var openSteps = ""
+    private var sending: Set<CanonProperty> = []
+    /// The assistants that are drawn into the live view.
+    var tools = ImageTools()
 
     var isConnected: Bool { cameraName != nil }
 
@@ -96,8 +118,8 @@ final class ShootingModel: ObservableObject {
                     try await Task.sleep(for: .milliseconds(5))
                     continue
                 }
-                guard let image = await Self.decode(jpeg, maxPixels: nil) else { continue }
-                frame = image
+                guard let shown = await Self.draw(jpeg, with: tools) else { continue }
+                (frame, histogram) = shown
                 if let previous { timings.add(.frameGap, since: previous) } else { timings.add(.firstFrame, since: began) }
                 previous = .now
             }
@@ -151,14 +173,63 @@ final class ShootingModel: ObservableObject {
             if let shutter { timings.add(.photoSaved, since: shutter) }
             timings.add(.downloadRate, Double(object.size) / 1_000_000 / seconds)
             try await session.confirmStored(object)
-            let preview = await Task.detached { (try? Data(contentsOf: url, options: .mappedIfSafe)) }.value
-            if let total = preview.flatMap(ShutterCount.total(inPhoto:)) { photoTotal = total }
-            lastPhoto = (url, preview == nil ? nil : await Self.decode(preview!, maxPixels: 600))
+            await show(url)
         } catch {
             let place = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
             problem = "\(object.fileName) was not copied. \(place) \(error.localizedDescription)"
         }
     }
+
+    private func show(_ url: URL) async {
+        let photo = Photo(name: url.deletingPathExtension().lastPathComponent, folder: url.deletingLastPathComponent(),
+                          files: [url])
+        if let index = photos.firstIndex(where: { $0.id == photo.id }) {
+            photos[index].files.append(url)
+        } else {
+            photos.insert(photo, at: 0)
+        }
+        guard let data = await Self.read(url) else { return }
+        if let total = ShutterCount.total(inPhoto: data) { photoTotal = total }
+        // The RAW of a pair comes second and shows the same picture.
+        guard let index = photos.firstIndex(where: { $0.id == photo.id }), photos[index].preview == nil,
+              let large = await Self.decode(data, maxPixels: 1600) else { return }
+        lastPhotoImage = large
+        let small = await Self.shrink(large, to: 420)
+        if let index = photos.firstIndex(where: { $0.id == photo.id }) { photos[index].preview = small }
+    }
+
+    // MARK: Looking at photos
+
+    func review(_ photo: Photo) {
+        reviewed = photo
+        reviewImage = photo.preview
+        Task {
+            // The JPEG of a pair opens faster than the RAW.
+            let file = photo.files.first { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) } ?? photo.files[0]
+            guard let data = await Self.read(file) else {
+                if reviewed?.id == photo.id { problem = "\(photo.name) could not be opened. It may have been moved." }
+                return
+            }
+            let image = await Self.decode(data, maxPixels: 3000)
+            if reviewed?.id == photo.id, let image { reviewImage = image }
+        }
+    }
+
+    func closeReview() {
+        reviewed = nil
+        reviewImage = nil
+    }
+
+    func showFolder() {
+        if let newest = photos.first {
+            NSWorkspace.shared.activateFileViewerSelecting(newest.files)
+        } else {
+            try? FileManager.default.createDirectory(at: store.root, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(store.root)
+        }
+    }
+
+    func dismissProblem() { problem = nil }
 
     // MARK: Actions
 
@@ -166,6 +237,7 @@ final class ShootingModel: ObservableObject {
         guard let session, isConnected, !isShooting else { return }
         isShooting = true
         problem = nil
+        closeReview()
         let began = ContinuousClock.now
         shutterTimes = [began]
         Task {
@@ -180,15 +252,47 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    /// What a control should show: the value on its way, or else the camera's own.
+    func value(of property: CanonProperty) -> UInt32? { wanted[property] ?? state.values[property] }
+
+    /// A fast drag asks for many values. Only the newest is sent once the camera has taken the last.
     func set(_ property: CanonProperty, to value: UInt32) {
-        guard let session else { return }
-        let began = ContinuousClock.now
+        guard let session, isConnected else { return }
+        wanted[property] = value
+        guard sending.insert(property).inserted else { return }
+        work.append(Task {
+            defer {
+                sending.remove(property)
+                wanted[property] = nil
+            }
+            do {
+                while let next = wanted[property] {
+                    let began = ContinuousClock.now
+                    try await session.set(property, to: next)
+                    timings.add(.setting, since: began)
+                    // The camera confirms with an event. Without one, its own value counts.
+                    while wanted[property] == next, state.values[property] != next,
+                          ContinuousClock.now - began < .milliseconds(500) {
+                        try await Task.sleep(for: .milliseconds(10))
+                    }
+                    if wanted[property] == next { break }
+                }
+            } catch is CancellationError {
+            } catch {
+                problem = "\(property.title) was not changed. \(error.localizedDescription)"
+            }
+        })
+    }
+
+    func toggleZoom() {
+        guard let session, isConnected else { return }
+        let zoom = !isZoomed
         Task {
             do {
-                try await session.set(property, to: value)
-                timings.add(.setting, since: began)
+                try await session.setZoom(zoom ? 5 : 1)
+                isZoomed = zoom
             } catch {
-                problem = error.localizedDescription
+                problem = "This camera did not zoom its live view. \(error.localizedDescription)"
             }
         }
     }
@@ -214,9 +318,10 @@ final class ShootingModel: ObservableObject {
 
     /// Moves a setting along the list of values the camera offers.
     func step(_ property: CanonProperty, by offset: Int) {
-        guard let choices = state.choices[property], let value = state.values[property],
-              let index = choices.firstIndex(of: value), choices.indices.contains(index + offset) else { return }
-        set(property, to: choices[index + offset])
+        guard let choices = state.choices[property], let value = value(of: property),
+              let index = choices.firstIndex(of: value) else { return }
+        let target = min(max(index + offset, 0), choices.count - 1)
+        if target != index { set(property, to: choices[target]) }
     }
 
     func copyReport() {
@@ -256,6 +361,7 @@ final class ShootingModel: ObservableObject {
         frame = nil
         photoTotal = nil
         isReadingShutterCount = false
+        isZoomed = false
         state = CameraState()
         isShooting = false
         status = message
@@ -268,11 +374,41 @@ final class ShootingModel: ObservableObject {
         session = nil
     }
 
-    nonisolated private static func decode(_ data: Data, maxPixels: Int?) async -> CGImage? {
+    nonisolated private static func read(_ url: URL) async -> Data? {
+        try? Data(contentsOf: url, options: .mappedIfSafe)
+    }
+
+    /// Unpacks a live view picture and draws the assistants into it.
+    nonisolated private static func draw(_ jpeg: Data, with tools: ImageTools) async -> (CGImage, Histogram)? {
+        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let context = canvas(width: image.width, height: image.height, space: image.colorSpace) else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let memory = context.data else { return nil }
+        let count = image.width * image.height * 4
+        let pixels = UnsafeMutableBufferPointer(start: memory.bindMemory(to: UInt8.self, capacity: count), count: count)
+        let histogram = LiveImage.apply(tools, to: pixels, width: image.width, height: image.height)
+        return context.makeImage().map { ($0, histogram) }
+    }
+
+    nonisolated private static func shrink(_ image: CGImage, to size: Int) async -> CGImage? {
+        let scale = min(1, Double(size) / Double(max(image.width, image.height)))
+        let width = max(1, Int(Double(image.width) * scale)), height = max(1, Int(Double(image.height) * scale))
+        guard let context = canvas(width: width, height: height, space: image.colorSpace) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
+    }
+
+    /// Red, green, blue and an unused byte. Falls back to sRGB for a grayscale or unknown picture.
+    nonisolated private static func canvas(width: Int, height: Int, space: CGColorSpace?) -> CGContext? {
+        let color = space.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                         space: color, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    }
+
+    nonisolated private static func decode(_ data: Data, maxPixels: Int) async -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        guard let maxPixels else {
-            return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
-        }
         func thumbnail(_ creation: CFString) -> CGImage? {
             CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 creation: true,

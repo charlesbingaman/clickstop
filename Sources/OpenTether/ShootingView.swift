@@ -1,0 +1,210 @@
+import AppKit
+import CanonPTP
+import LiveTools
+import SwiftUI
+
+/// The shooting screen: live view in the middle, photos and camera controls around it.
+struct ShootingView: View {
+    @ObservedObject var model: ShootingModel
+    @ObservedObject var settings: ScreenSettings
+    let input: InputMonitor
+
+    @ViewState private var active = CanonProperty.shutterSpeed
+    /// Where each dial is, so that scrolling changes the one under the pointer.
+    @ViewState private var dialFrames: [CanonProperty: CGRect] = [:]
+    @ViewState private var showsTools = false
+
+    private var layout: PanelLayout { settings.choices.layout }
+
+    /// In manual exposure the camera ignores compensation, so its place goes to white balance alone.
+    private var dials: [CanonProperty] {
+        let isManual = model.state.values[.exposureMode] == 3
+        return CanonProperty.exposureControls.filter { !(isManual && $0 == .exposureCompensation) }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            panels
+                .padding(.horizontal, Theme.gap)
+                .padding(.bottom, Theme.gap)
+        }
+        .background(Theme.ground)
+        .foregroundStyle(Theme.ink)
+        .ignoresSafeArea()
+        .onAppear(perform: listen)
+        .onDisappear(perform: input.stop)
+        .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
+    }
+
+    private var header: some View {
+        HStack(spacing: 22) {
+            Button(action: model.showFolder) {
+                Text("Show photos")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            if let link = model.link, !link.isFast {
+                Label("Slow cable: \(link.name)", systemImage: "cable.connector")
+                    .foregroundStyle(.orange)
+                    .help("A USB 3 cable and port copy photos faster.")
+            }
+            Text(model.cameraName ?? "No camera")
+            if let left = model.state.values[.availableShots] { Text("\(left) shots left").monospacedDigit() }
+            SettingsLink {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 18))
+                    .frame(width: 44, height: 44)
+                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+        }
+        .font(.system(size: 15))
+        .foregroundStyle(Theme.soft)
+        // Leaves room for the window's own buttons.
+        .padding(.leading, 92)
+        .padding(.trailing, Theme.gap)
+        .frame(height: 60)
+    }
+
+    // MARK: Panels
+
+    @ViewBuilder private var panels: some View {
+        switch layout {
+        case .photosLeft:
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { photos; edge(.photos, .trailing); viewer }
+                edge(.controls, .top)
+                controls
+            }
+        case .photosRight:
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { viewer; edge(.photos, .leading); photos }
+                edge(.controls, .top)
+                controls
+            }
+        case .controlsLeft:
+            HStack(spacing: 0) {
+                controls
+                edge(.controls, .trailing)
+                VStack(spacing: 0) { viewer; edge(.photos, .top); photos }
+            }
+        case .controlsRight:
+            HStack(spacing: 0) {
+                VStack(spacing: 0) { viewer; edge(.photos, .top); photos }
+                edge(.controls, .leading)
+                controls
+            }
+        }
+    }
+
+    private func size(_ panel: PanelSizes.Panel) -> CGFloat { settings.choices.sizes.size(panel, in: layout) }
+
+    private func edge(_ panel: PanelSizes.Panel, _ edge: Edge) -> some View {
+        PanelEdge(settings: settings, panel: panel, edge: edge)
+    }
+
+    private var viewer: some View {
+        Viewer(model: model, settings: settings, showsTools: $showsTools)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var photos: some View {
+        PhotoStrip(model: model, isVertical: layout.controlsBelow, size: size(.photos))
+            .frame(width: layout.controlsBelow ? size(.photos) : nil,
+                   height: layout.controlsBelow ? nil : size(.photos))
+    }
+
+    private var controls: some View {
+        let isRow = layout.controlsBelow
+        let arrangement = isRow ? AnyLayout(HStackLayout(spacing: Theme.gap)) : AnyLayout(VStackLayout(spacing: Theme.gap))
+        let textSize = min(max(isRow ? size(.controls) / 5.3 : size(.controls) / 9.8, 26), 36)
+        return arrangement {
+            ForEach(dials, id: \.self) { property in
+                ExposureDial(model: model, property: property, isActive: active == property, textSize: textSize) {
+                    active = property
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[property] = $0 }
+            }
+            shutter.frame(width: isRow ? 176 : nil, height: isRow ? nil : 164)
+        }
+        .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
+    }
+
+    private var shutter: some View {
+        VStack(spacing: 8) {
+            Button(action: model.takePhoto) {
+                Circle()
+                    .fill(Theme.accent.opacity(model.isShooting ? 0.5 : 1))
+                    .padding(6)
+                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 5).padding(-5))
+                    .padding(5)
+                    .frame(width: 116, height: 116)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.isConnected || model.isShooting)
+            .accessibilityLabel("Take photo")
+            HStack(spacing: 8) {
+                Text(model.isShooting ? "Shooting" : "Take photo").font(.system(size: 14)).foregroundStyle(Theme.soft)
+                KeyCap(key: "Space")
+            }
+            .fixedSize()
+        }
+        .opacity(model.isConnected ? 1 : 0.45)
+    }
+
+    // MARK: Keys and scrolling
+
+    private func listen() {
+        model.tools = settings.choices.tools
+        input.wantsScroll = { dial(at: $0) != nil }
+        input.onScroll = { steps, place in
+            guard let property = dial(at: place) else { return false }
+            active = property
+            model.step(property, by: steps)
+            return true
+        }
+        input.onKey = press
+        input.start()
+    }
+
+    private func dial(at place: CGPoint) -> CanonProperty? {
+        dials.first { dialFrames[$0]?.contains(place) == true }
+    }
+
+    private func press(_ event: NSEvent) -> Bool {
+        switch event.keyCode {
+        case 49: // space
+            if !event.isARepeat { model.takePhoto() }
+            return true
+        case 124, 126: // right, up
+            model.step(active, by: 1)
+            return true
+        case 123, 125: // left, down
+            model.step(active, by: -1)
+            return true
+        case 53: // escape
+            guard showsTools || model.reviewed != nil else { return false }
+            if showsTools { showsTools = false } else { model.closeReview() }
+            return true
+        default:
+            break
+        }
+        guard let key = event.charactersIgnoringModifiers?.uppercased() else { return false }
+        if let property = dials.first(where: { $0.key == key }) {
+            active = property
+        } else if key == "T" {
+            showsTools.toggle()
+        } else if let tool = ([model.zoomTool] + settings.exposureTools + settings.framingTools).first(where: { $0.key == key }) {
+            if !event.isARepeat { tool.toggle() }
+        } else {
+            return false
+        }
+        return true
+    }
+}
