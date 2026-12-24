@@ -367,7 +367,10 @@ final class ImportModel: ObservableObject {
             do {
                 let contents = try await Self.contents(of: source.photos)
                 let camera = source.kind == .camera ? source.name : await Self.camera(of: contents.photos.last)
+                let unknown = contents.files.filter { !$0.isMovie && log.status(of: $0) == .new }
+                let found = await Self.find(unknown, in: placesToLook)
                 guard !Task.isCancelled, phase != .copying else { return }
+                elsewhere = found
                 cardCamera = camera
                 keep()
                 files = contents.files
@@ -550,10 +553,14 @@ final class ImportModel: ObservableObject {
         shoots = CardShoot.shoots(from: shots, pause: pause, joined: choices.joined, split: choices.split)
         parts = Dictionary(grouping: CardShoot.shoots(from: shots, pause: pause, split: choices.split), by: \.day).mapValues { $0.map(\.id) }
         suggestedNames = CardShoot.suggestedNames(for: shoots)
-        let lastDay = shoots.last?.day ?? ""
+        let lastDay = shoots.last?.day ?? "", before = advice
         advice = Dictionary(uniqueKeysWithValues: shoots.map {
             ($0.id, Advice.on($0, copied: copied, newest: log.newest(for: $0), lastDay: lastDay))
         })
+        // A shoot that was selected for its new photos must not be copied a second time once those are on the Mac.
+        for shoot in shoots where advice[shoot.id] == .copied && choices.chosen[shoot.id] == true {
+            if let old = before[shoot.id], old != .copied { choices.chosen[shoot.id] = nil }
+        }
         findExisting()
     }
 
@@ -565,9 +572,43 @@ final class ImportModel: ObservableObject {
         (copied, gone) = ([], [])
         for file in (shots + hidden).flatMap(\.files) {
             let status = log.status(of: file)
-            if status != .new { copied.insert(file.id) }
+            if status != .new || elsewhere[Self.key(file)] != nil { copied.insert(file.id) }
             if status == .copiedAndGone { gone.insert(file.id) }
         }
+    }
+
+    /// Photos of the card that came to the Mac another way, as with Finder or EOS Utility, and where they are.
+    private var elsewhere: [String: URL] = [:]
+    nonisolated private static func key(_ file: CardFile) -> String { "\(file.name)|\(file.size)" }
+
+    /// The photo folder, and those that were added to the library.
+    private var placesToLook: [URL] {
+        let added = (Storage.defaults.stringArray(forKey: "libraryFolders") ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        return Array(Set([options.root, book.root] + added))
+    }
+
+    nonisolated private static func find(_ photos: [CardFile], in folders: [URL]) async -> [String: URL] { search(photos, in: folders) }
+
+    /// A file is the same photo if its kind, its exact size and the second it was taken agree. Its name may have changed.
+    /// A slow drive is not waited for longer than a few seconds.
+    nonisolated private static func search(_ photos: [CardFile], in folders: [URL]) -> [String: URL] {
+        guard !photos.isEmpty else { return [:] }
+        let bySize = Dictionary(grouping: photos, by: \.size)
+        let end = ContinuousClock.now + .seconds(4)
+        var found: [String: URL] = [:]
+        for folder in folders {
+            let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey], options: .skipsHiddenFiles)
+            while let file = all?.nextObject() as? URL {
+                if Task.isCancelled || ContinuousClock.now > end { return found }
+                guard PhotoKinds.isPhoto(file), let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, let same = bySize[size] else { continue }
+                let kind = file.pathExtension.lowercased()
+                let photos = same.filter { ($0.name as NSString).pathExtension.lowercased() == kind }
+                // Without its time, a photo counts as new: a second copy does less harm than a missing one.
+                guard !photos.isEmpty, let taken = PhotoFile(file)?.facts.taken else { continue }
+                for photo in photos where abs(photo.taken.timeIntervalSince(taken)) <= 3 { found[key(photo)] = file }
+            }
+        }
+        return found
     }
 
     private func findHomes() {
@@ -781,7 +822,7 @@ final class ImportModel: ObservableObject {
         if new.joined != old.joined || new.split != old.split { regroup() }
     }
 
-    func isKnown(_ file: CardFile) -> Bool { log.status(of: file) != .new }
+    func isKnown(_ file: CardFile) -> Bool { log.status(of: file) != .new || elsewhere[Self.key(file)] != nil }
 
     func wasCopied(_ shot: CardShot) -> Bool { shot.files.allSatisfy { copied.contains($0.id) } }
     /// Also true for a photo that arrived a moment ago, while the others are still on their way.
@@ -914,6 +955,51 @@ final class ImportModel: ObservableObject {
         var notesError: (any Error)?
         /// Given on the camera.
         var stars: Int?
+    }
+
+    // MARK: Photos that are on the Mac already
+
+    /// Whether the question is open.
+    @Published var asksAboutDuplicates = false
+    /// What it is about. It stays the same while the question closes.
+    private(set) var question = Question()
+    struct Question {
+        var twice: [CardShot] = []
+        var folders: [String] = []
+        var new = 0
+    }
+
+    /// The photos an import would copy although they are on the Mac.
+    func duplicates(in shoot: CardShoot) -> [CardShot] {
+        guard advice[shoot.id] == .copied else { return [] }
+        let ids = Set(files(of: shoot).map(\.id)).intersection(copied).subtracting(gone)
+        return ids.isEmpty ? [] : shoot.shots.filter { $0.files.contains { ids.contains($0.id) } }
+    }
+    var duplicates: [CardShot] { shoots.flatMap(duplicates) }
+
+    /// The names of the folders they are in.
+    var duplicateFolders: [String] {
+        var names: [String] = []
+        for file in duplicates.compactMap(\.files.first) {
+            guard let copy = log.copy(of: file) ?? elsewhere[Self.key(file)] else { continue }
+            let name = shoot(of: copy)?.folderTitle ?? ShootFiles.setFolder(of: copy).lastPathComponent
+            if !names.contains(name) { names.append(name) }
+        }
+        return names
+    }
+
+    /// Starts the import, but asks first if photos would be on the Mac twice.
+    func startOrAsk() {
+        let twice = duplicates
+        guard canStart, !twice.isEmpty else { return start() }
+        question = Question(twice: twice, folders: duplicateFolders, new: chosenCount - twice.count)
+        asksAboutDuplicates = true
+    }
+
+    /// Imports what is new, and leaves alone what is on the Mac.
+    func startWithoutDuplicates() {
+        for shoot in shoots where !duplicates(in: shoot).isEmpty { choices.chosen[shoot.id] = nil }
+        start()
     }
 
     func start() {

@@ -48,7 +48,11 @@ struct ImportView: View {
                 importer.undo = undo
                 cull.marks.undo = undo
             }
-            .onChange(of: importer.source?.id) { cull.close() }
+            .onChange(of: importer.source?.id) {
+                cull.close()
+                importer.asksAboutDuplicates = false
+            }
+            .modifier(DuplicateQuestion(importer: importer))
             .onDisappear {
                 cull.close()
                 // On another screen, Undo would change marks and choices that are out of sight.
@@ -368,6 +372,7 @@ struct ImportView: View {
         let missing = shoot.shots.count(where: importer.isGone)
         let gone = missing == 0 ? "" : ", \(missing == shoot.shots.count ? "since" : missing.formatted()) moved or deleted"
         switch importer.advice[shoot.id] {
+        case .copied where !importer.duplicates(in: shoot).isEmpty: return "\(photos), already on this Mac"
         case .copied: return missing > 0 ? "\(all) copied" + gone : "\(all), all copied before"
         case .partlyCopied(let done, _) where importer.rawsOnCard(of: shoot) > 0:
             let raws = importer.rawsOnCard(of: shoot)
@@ -689,13 +694,53 @@ private struct ImportPlan: View {
     }
 }
 
+/// Asked before photos that are on the Mac already are copied once more.
+private struct DuplicateQuestion: ViewModifier {
+    @ObservedObject var importer: ImportModel
+    @ViewState private var escape: Any?
+
+    func body(content: Content) -> some View {
+        let new = importer.question.new, twice = importer.question.twice.count
+        content.alert("\(contents(importer.question.twice)) already on this Mac", isPresented: $importer.asksAboutDuplicates) {
+            if new > 0 {
+                Button("Import Only New Photos", action: importer.startWithoutDuplicates).keyboardShortcut(.defaultAction)
+                Button("Import All Again", action: importer.start)
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("Import Again", action: importer.start)
+                // Return must not make copies nobody wanted.
+                Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+            }
+        } message: {
+            Text((new > 0 ? "\(new == 1 ? "1 other is" : "\(new.formatted()) others are") new. " : "") + place
+                + (twice == 1 ? "Importing it again makes a second copy. The one you have stays as it is."
+                    : "Importing them again makes a second copy of each. The ones you have stay as they are."))
+        }
+        // A button that Return presses does not get the Escape key as well.
+        .onChange(of: importer.asksAboutDuplicates) { _, isOpen in
+            if let escape { NSEvent.removeMonitor(escape) }
+            escape = !isOpen ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                guard event.keyCode == 53 || event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "." else { return event }
+                importer.asksAboutDuplicates = false
+                return nil
+            }
+        }
+    }
+
+    private var place: String {
+        let folders = importer.question.folders
+        let start = importer.question.twice.count == 1 ? "The copy is in" : "The copies are in"
+        return folders.isEmpty ? "" : "\(start) “\(folders[0])”" + (folders.count == 1 ? ". " : " and \(count(folders.count - 1, "more folder")). ")
+    }
+}
+
 /// Starts the import, and says how much it will copy.
 private struct StartButton: View {
     @ObservedObject var importer: ImportModel
     let isNaming: Bool
 
     var body: some View {
-        Button(label, action: importer.start)
+        Button(label, action: importer.startOrAsk)
             .buttonStyle(.borderedProminent)
             // While a name is typed, Return goes to the next name, and the menu's ⌘↩ still imports.
             .keyboardShortcut(isNaming ? nil : .defaultAction)
@@ -705,7 +750,10 @@ private struct StartButton: View {
     private var label: String {
         let all = importer.chosenCount, movies = importer.chosenMovies
         if all == 0 { return "Import" }
-        return movies == 0 ? "Import \(count(all, "Photo"))" : movies == all ? "Import \(count(all, "Movie"))" : "Import \(all.formatted()) Items"
+        let what = movies == 0 ? count(all, "Photo") : movies == all ? count(all, "Movie") : "\(all.formatted()) Items"
+        let twice = importer.duplicates.count
+        // The dots say that a question comes first.
+        return "Import \(what)" + (twice == 0 ? "" : twice == all ? " Again…" : "…")
     }
 }
 
