@@ -79,9 +79,19 @@ struct PhotoStrip: View {
         .background {
             if isGroup {
                 Self.ground(index, in: group, columns).fill(Theme.raised)
+                    .padding(.bottom, Self.isBridge(index, in: group, columns) ? -Self.space : 0)
             }
         }
-        .padding(.bottom, isLast ? 6 : 0)
+        .padding(.bottom, isLast ? Self.space : 0)
+    }
+
+    /// Between two groups.
+    private static let space: CGFloat = 6
+
+    /// Whether the ground has to reach further down: the photos below belong to it, but the line is higher because another group
+    /// ends in it.
+    static func isBridge(_ index: Int, in group: Range<Int>, _ columns: Int) -> Bool {
+        group.contains(index + columns) && group.lowerBound > index - index % columns
     }
 
     /// Round only where the group ends on both sides of a corner.

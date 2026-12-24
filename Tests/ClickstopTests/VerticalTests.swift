@@ -90,6 +90,9 @@ import Testing
         // Two in the first line and one below: no corner where the lines meet.
         #expect((0..<3).map { corners($0, 2) } == [[10, 0, 0, 0], [0, 10, 10, 0], [0, 0, 10, 10]])
         #expect((0..<3).map { corners($0, 3) } == [[10, 0, 0, 10], [0, 0, 0, 0], [0, 10, 10, 0]])
+        // One that starts beside the end of another group has to reach over the space below that one.
+        #expect((1..<5).map { PhotoStrip.isBridge($0, in: 1..<5, 2) } == [true, false, false, false])
+        #expect((0..<4).allSatisfy { !PhotoStrip.isBridge($0, in: 0..<4, 2) && !PhotoStrip.isBridge($0 + 1, in: 1..<5, 1) })
     }
 
     @Test func demoPicturesLieAsTheCameraIsHeld() throws {
