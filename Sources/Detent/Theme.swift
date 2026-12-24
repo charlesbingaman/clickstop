@@ -20,8 +20,11 @@ enum Theme {
     static let accent = color(0x1A50FF, highContrast: 0x2F62FF)
     static let onAccent = Color.white
     static let alert = Color.orange
-    /// Neutral, because a tinted surround changes how a photo's color is judged.
-    static let photoGround = color(0x777777)
+    /// Behind the toolbar. The color that macOS itself puts there in full screen, so a window looks the same.
+    static let bar = color(0x1C1C1C)
+    /// Around the live view and photos, like the toolbar. Neutral, because a tinted surround changes how a photo's
+    /// color is judged. A choice of others follows in Settings.
+    static let photoGround = bar
 
     static let gap: CGFloat = 12
     static let notch: CGFloat = 3
@@ -82,6 +85,14 @@ extension View {
         } else {
             background(.regularMaterial, in: shape)
         }
+    }
+}
+
+extension View {
+    /// Room for words at the round ends of the glass that macOS 26 draws around a toolbar button. It is made
+    /// for symbols and leaves words 6 points. Belongs on the label, so that the whole capsule can be clicked.
+    @ViewBuilder func toolbarWords() -> some View {
+        if #available(macOS 26, *) { padding(.horizontal, 6) } else { self }
     }
 }
 

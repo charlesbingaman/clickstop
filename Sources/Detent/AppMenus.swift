@@ -26,6 +26,8 @@ struct AppMenus: Commands {
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var showsInfo = false
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
     @AppStorage("gridSize", store: Storage.defaults) private var gridSize = 190.0
+    @AppStorage(SidebarPlace.library.shows, store: Storage.defaults) private var showsShoots = true
+    @AppStorage(SidebarPlace.marks.shows, store: Storage.defaults) private var showsMarkSets = true
     @Environment(\.openWindow) private var openWindow
 
     init(model: ShootingModel, settings: ScreenSettings) {
@@ -89,7 +91,16 @@ struct AppMenus: Commands {
             .keyboardShortcut("f")
             .disabled(hasSheet || (library.isOpen && library.isCulling))
         }
-        SidebarCommands()
+        CommandGroup(replacing: .sidebar) {
+            // The main window shows the first of these that is open: the import, the marking editor or the library.
+            let isInEditor = !importer.isOpen && settings.editedMarkSet != nil
+            let isInLibrary = !importer.isOpen && !isInEditor && library.isOpen && !library.isCulling
+            Button((isInEditor ? showsMarkSets : showsShoots) || !(isInEditor || isInLibrary) ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left") {
+                if isInEditor { showsMarkSets.toggle() } else { showsShoots.toggle() }
+            }
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            .disabled(!isInEditor && !isInLibrary)
+        }
         ToolbarCommands()
         CommandGroup(before: .toolbar) { view }
         CommandMenu("Camera") { camera }
