@@ -36,6 +36,18 @@ import Testing
         }
     }
 
+    @Test func namesTheWhiteBalanceOfAnR5() throws {
+        // The R5 writes -1 where other cameras write the white balance, and the number only in its shot notes.
+        for (number, name) in [(0, "Auto"), (1, "Daylight"), (9, "4700 K")] {
+            var shot = [Int](repeating: 0, count: 34), developing = [Int](repeating: 0, count: 14)
+            (shot[7], developing[8], developing[9]) = (number, 0xFFFF, 4700)
+            let block = try #require(TIFFBlock(SampleFiles.tiff([0x0004: .short(shot), 0x00A0: .short(developing)])))
+            var details = PhotoDetails()
+            details.readCanon(block, block.table(at: block.firstTable).tags)
+            #expect(details.whiteBalance == name)
+        }
+    }
+
     @Test func readsACR2() {
         let data = SampleFiles.cr2()
         let photo = PhotoFile(data)
