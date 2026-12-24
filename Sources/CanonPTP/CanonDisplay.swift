@@ -30,8 +30,14 @@ enum CanonDisplay {
             guard let entry = reader.bytes(offset, size).map({ [UInt8]($0) }) else { break }
             offset += size
             switch bit {
-            case 1: readings[.shutterSpeed] = Reading(code: UInt32(entry[version >= 0x14 ? 7 : 5]), isLit: entry[0] != 0)
-            case 2: readings[.aperture] = Reading(code: UInt32(entry[version >= 0x12 ? 7 : 4]), isLit: entry[0] != 0)
+            case 1:
+                let isLong = version >= 0x14
+                readings[.shutterSpeed] = Reading(code: UInt32(entry[isLong ? 7 : 5]), isLit: entry[0] != 0,
+                                                  ends: [UInt32(entry[isLong ? 3 : 2]), UInt32(entry[isLong ? 5 : 3])])
+            case 2:
+                let isLong = version >= 0x12
+                readings[.aperture] = Reading(code: UInt32(entry[isLong ? 7 : 4]), isLit: entry[0] != 0,
+                                              ends: [UInt32(entry[isLong ? 3 : 2]), UInt32(entry[isLong ? 5 : 3])])
             case 3: readings[.iso] = Reading(code: UInt32(entry[3]), isLit: entry[0] != 0)
             default: break
             }
@@ -43,5 +49,8 @@ enum CanonDisplay {
         let code: UInt32
         /// The first byte. It is assumed to be 0 while the meter rests, which no camera has confirmed yet.
         let isLit: Bool
+        /// How far this can go on this lens and body, highest first. An EOS R5 says A0 and 10 for the shutter speed, which are
+        /// 1/8000 and 30 seconds, and 50 and 20 for a lens from f/2.8 to f/22. No description of the protocol names them.
+        var ends: [UInt32] = []
     }
 }

@@ -47,6 +47,11 @@ public actor CameraSession: RemoteCamera {
     private var isZoomed = false
     private var isDepthShown = false
     private var isInMovieMode = false
+    /// Whether the shutter button is held, and whether it is held halfway only to wake the meter.
+    private var isPressed = false, isFocusing = false
+    private var measuring: Task<Void, Never>?
+    /// When the meter was woken and what the camera said, for the report.
+    private(set) var measures: [String] = []
     /// While a long exposure runs, how its shutter is held open.
     private(set) var bulb: Bulb?
     enum Bulb { case byCommand, byButton }
@@ -312,6 +317,9 @@ public actor CameraSession: RemoteCamera {
 
     public func focus(at place: CGPoint) async throws -> FocusResult {
         guard let sensor else { throw CameraError.notSupported }
+        isFocusing = true
+        defer { isFocusing = false }
+        await measuring?.value
         func pixel(_ part: Double, _ size: Double) -> UInt32 { UInt32(min(max(part, 0), 1) * (size - 1)) }
         let x = pixel(place.x, sensor.width), y = pixel(place.y, sensor.height)
         if info.operations.contains(CanonOperation.focusPoint) {
@@ -349,6 +357,34 @@ public actor CameraSession: RemoteCamera {
         try await run(CanonOperation.moveFocus, [direction == .near ? amount : 0x8000 | amount], busyRetries: 40)
     }
 
+    // MARK: The meter
+
+    /// The half press without focusing, as with a finger. The camera says what it has chosen only while its meter is awake,
+    /// which lasts some seconds. It takes no photo, and gives way to everything else that uses the button.
+    public func measureLight() async {
+        guard isOpen, measuring == nil, !isPressed, !isFocusing, bulb == nil, !isInMovieMode else { return }
+        // Not cancelled with the caller, so that the button always comes up again.
+        let press = Task {
+            var answer = "taken"
+            do {
+                try await run(CanonOperation.releaseOn, [1, 1], busyRetries: 4)
+                try? await Task.sleep(for: .milliseconds(30))
+            } catch CameraError.refused(_, let response) {
+                answer = "refused with 0x" + String(response, radix: 16, uppercase: true)
+            } catch {
+                answer = "failed"
+            }
+            for _ in 0..<5 {
+                guard let reply = try? await transport.send(CanonOperation.releaseOff, [1], payload: nil), reply.code == PTPResponse.deviceBusy else { break }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            measures = measures.suffix(7) + [String(format: "%.2f s ", (ContinuousClock.now - start) / .seconds(1)) + answer]
+        }
+        measuring = press
+        await press.value
+        measuring = nil
+    }
+
     // MARK: Shooting
 
     /// Focuses if asked, then takes one photo. The button is always let go again.
@@ -359,6 +395,8 @@ public actor CameraSession: RemoteCamera {
 
     /// The half press answers only once focusing has ended, so nothing waits in between.
     public func holdShutter(autofocus: Bool) async throws {
+        isPressed = true
+        await measuring?.value
         lastShot = autofocus ? "with autofocus" : "without autofocus"
         do {
             // Right after a setting, a photo or live view starting, the camera can need a moment.
@@ -461,6 +499,7 @@ public actor CameraSession: RemoteCamera {
                 }
             }
         }.value
+        isPressed = false
     }
 
     // MARK: Downloads

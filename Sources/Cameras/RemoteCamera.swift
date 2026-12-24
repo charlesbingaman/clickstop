@@ -43,10 +43,13 @@ public struct CameraStatus: Sendable, Equatable {
         public let value: SettingValue
         /// False when the meter rests, so that the value can be an old one.
         public let isLive: Bool
+        /// Everything the camera can choose from, from the most light to the least. Empty if it does not say.
+        public let scale: [SettingValue]
 
-        public init(value: SettingValue, isLive: Bool) {
+        public init(value: SettingValue, isLive: Bool, scale: [SettingValue] = []) {
             self.value = value
             self.isLive = isLive
+            self.scale = scale
         }
     }
 
@@ -163,6 +166,8 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     func takePendingObjects() async -> [CameraObject]
 
     func set(_ setting: CameraSetting, to value: SettingValue) async throws
+    /// Wakes the meter, so that the camera says what it would choose now. Never takes a photo or moves the focus.
+    func measureLight() async
 
     func startLiveView() async throws
     func stopLiveView() async
@@ -204,6 +209,8 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
 }
 
 extension RemoteCamera {
+    public func measureLight() async {}
+
     public func download(_ object: CameraObject, receive: @Sendable (Data) throws -> Void) async throws {
         try await download(object, turn: {}, receive: receive)
     }

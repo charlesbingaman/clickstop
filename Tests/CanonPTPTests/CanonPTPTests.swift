@@ -108,12 +108,12 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
     /// The entries are examples from libgphoto2's notes on real cameras.
     @Test func displayReports() {
         let newer = CanonDisplay.read(bytes("1f 00 00 00 0e 00 00 00 01 01 a0 0c 00 6b 00 01 03 00 58 00 2d 00 30 00 01 01 00 6b 68 28 00"), version: 0x13)
-        #expect(newer[.shutterSpeed] == .init(code: 0x6B, isLit: true))
-        #expect(newer[.aperture] == .init(code: 0x30, isLit: true))
+        #expect(newer[.shutterSpeed] == .init(code: 0x6B, isLit: true, ends: [0xA0, 0x0C]))
+        #expect(newer[.aperture] == .init(code: 0x30, isLit: true, ends: [0x58, 0x2D]))
         #expect(newer[.iso] == .init(code: 0x6B, isLit: true))
         // A 5DS R leaves out what did not change.
         let older = CanonDisplay.read(bytes("0d 00 00 00 04 00 00 00 01 01 5b 30 30"), version: 0x0B)
-        #expect(older == [.aperture: .init(code: 0x30, isLit: true)])
+        #expect(older == [.aperture: .init(code: 0x30, isLit: true, ends: [0x5B, 0x30])])
         #expect(CanonDisplay.read(bytes("1f 00 00 00 0e 00 00 00 01 01 a0"), version: 0x13).isEmpty)
         #expect(CanonDisplay.read(bytes("1f 00"), version: 0x13).isEmpty)
         #expect(CanonDisplay.read(bytes("0d 00 00 00 04 00 00 00 01 01 5b 30 30"), version: 3).isEmpty)
@@ -486,6 +486,77 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let readings = CanonDisplay.read(body, version: 0x13)
         #expect(readings[.shutterSpeed]?.code == 4 && readings[.aperture]?.code == 0xFF && readings[.iso]?.code == 0)
         for (property, reading) in readings { #expect(CanonValue.metered(reading.code, of: property) == nil) }
+    }
+
+    /// The numbers of an EOS R5 with a lens from f/2.8 to f/22.
+    @Test func knowsHowFarTheCameraCanGo() throws {
+        let body = Data([0x23, 0, 0, 0, 0x0E, 0, 0, 0, 1, 1, 0xA0, 0x10, 0, 0x88, 0, 0, 1, 0, 0x50, 0, 0x20, 0, 0x20, 0,
+                         1, 3, 0, 0, 0x60, 0x20, 0])
+        let readings = CanonDisplay.read(body, version: 0x13)
+        let apertures = CanonValue.scale(between: try #require(readings[.aperture]).ends, of: .aperture).map(\.name)
+        #expect(apertures.first == "f/2.8" && apertures.last == "f/22" && apertures.count == 19 && Set(apertures).count == 19)
+        let speeds = CanonValue.scale(between: try #require(readings[.shutterSpeed]).ends, of: .shutterSpeed).map(\.name)
+        #expect(speeds.first == "30\"" && speeds.last == "1/8000" && !speeds.contains("Bulb"))
+        #expect(readings[.shutterSpeed]?.isLit == true && readings[.aperture]?.isLit == false)
+        #expect(CanonValue.scale(between: [0, 0], of: .aperture).isEmpty && CanonValue.scale(between: [0x50, 0xFF], of: .aperture).isEmpty)
+    }
+
+    @Test func theApertureFloatsOnTv() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.setAndWait(.mode, to: SettingValue("Tv"))
+        try await session.pollEvents()
+        var status = await session.status
+        #expect(status.isAutomatic(.aperture) && !status.canTurn(.aperture) && !status.canBeAuto(.aperture))
+        let before = try #require(status.place(of: status.inUse(.aperture), on: .aperture))
+        #expect(status.scale(of: .aperture).count > 10 && status.end(of: .aperture) == nil && status.lightLimit == nil)
+        try await session.setAndWait(.exposureCompensation, to: SettingValue("+1.0", amount: 1))
+        try await session.pollEvents()
+        status = await session.status
+        #expect(status.place(of: status.inUse(.aperture), on: .aperture) == before - 3, "One stop more light is three marks")
+        // Far too fast for this light.
+        try await session.setAndWait(.shutterSpeed, to: SettingValue("1/500", amount: 1 / 500))
+        try await session.pollEvents()
+        status = await session.status
+        #expect(status.inUse(.aperture)?.name == "f/2.8" && status.end(of: .aperture) == .most && status.lightLimit == .most)
+        status.values[.iso] = .auto
+        #expect(status.lightLimit == nil, "The ISO can still make up for it")
+    }
+
+    @Test func wakesTheMeterWithoutTakingAPhoto() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.setAndWait(.mode, to: SettingValue("Tv"))
+        try await session.pollEvents()
+        let old = await session.status.inUse(.aperture)
+        await camera.restMeter()
+        try await session.setAndWait(.exposureCompensation, to: SettingValue("-1.0", amount: -1))
+        try await session.pollEvents()
+        #expect(await session.status.inUse(.aperture) == old)
+        #expect(await session.status.isUnmeasured)
+        // A photo at the same moment waits its turn, and the button is up in the end.
+        async let measuring: Void = session.measureLight()
+        async let photo: Void = session.takePhoto(autofocus: true)
+        _ = try await (measuring, photo)
+        await session.measureLight()
+        try await session.pollEvents()
+        #expect(await session.status.inUse(.aperture) != old)
+        #expect(await !session.status.isUnmeasured)
+        #expect(await session.takePendingObjects().count == 1)
+        #expect(await camera.calls.last { $0.operation == CanonOperation.releaseOn || $0.operation == CanonOperation.releaseOff }?.operation == CanonOperation.releaseOff)
+        #expect(await session.notes.contains { $0.hasPrefix("Meter: ") && $0.contains("taken") })
+    }
+
+    @Test func aBusyCameraIsNotMeasured() async throws {
+        let camera = makeCamera()
+        let session = try await openSession(camera)
+        try await session.holdShutter(autofocus: false)
+        let count = await camera.calls.count
+        await session.measureLight()
+        #expect(await camera.calls.count == count)
+        await session.letGo()
+        await session.measureLight()
+        #expect(await camera.calls.suffix(2).map(\.parameters) == [[1, 1], [1]])
     }
 
     @Test func reportsHowTheDisplaysChanged() async throws {

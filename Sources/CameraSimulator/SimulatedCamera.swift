@@ -39,6 +39,8 @@ public actor SimulatedCamera: PTPTransport {
     private var usesBothCards = false
     /// Shutter speed, aperture and ISO by the meter, in the camera's codes.
     private var metered: [UInt32] = []
+    /// While it rests, the display report keeps the old values.
+    private var isMeterAwake = true
     private var bulbBegan: ContinuousClock.Instant?
     /// How long the last bulb photo was open.
     public private(set) var lastBulb: Duration?
@@ -136,6 +138,12 @@ public actor SimulatedCamera: PTPTransport {
     /// As if someone held the camera another way.
     public func hold(roll: Double, pitch: Double = 0) { level = (roll, pitch) }
 
+    /// As some seconds after the last half press.
+    public func restMeter() {
+        isMeterAwake = false
+        if !metered.isEmpty { reportMeter() }
+    }
+
     public func setLevelWaits(_ waits: Bool) { levelWaits = waits }
 
     public func setUsesBothCards(_ uses: Bool) { usesBothCards = uses }
@@ -225,6 +233,11 @@ public actor SimulatedCamera: PTPTransport {
             announceShutterCount()
         case CanonOperation.releaseOn where values[.captureDestination] == 4 && held.count >= Self.memoryRoom:
             return PTPReply(code: PTPResponse.deviceBusy)
+        case CanonOperation.releaseOn where parameters[0] == 1:
+            guard !isMeterAwake else { break }
+            isMeterAwake = true
+            metered = []
+            meter()
         case CanonOperation.releaseOn where parameters[0] == 2 && values[.exposureMode] == 4:
             bulbBegan = bulbBegan ?? .now
         case CanonOperation.releaseOn where parameters[0] == 2:
@@ -428,7 +441,7 @@ public actor SimulatedCamera: PTPTransport {
     /// Chooses what the mode leaves to the camera. The scene is four stops brighter at the right edge than at
     /// the left, and 1/125, f/5.6 and ISO 100 suit its middle.
     private func meter() {
-        guard reportsDisplay else { return }
+        guard reportsDisplay, isMeterAwake else { return }
         let mode = values[.exposureMode], light = Int((focusPoint.x - 0.5) * 4 * 8)
         var shutter = Int(values[.shutterSpeed] ?? 0x70), aperture = Int(values[.aperture] ?? 0x30), iso = Int(values[.iso] ?? 0x48)
         let wanted = 0x70 + 0x30 - 0x48 + light - Int(Int8(truncatingIfNeeded: values[.exposureCompensation] ?? 0))
@@ -449,13 +462,18 @@ public actor SimulatedCamera: PTPTransport {
         let now = [UInt32(min(max(shutter, 0x10), 0xA0)), UInt32(min(max(aperture, 0x20), 0x50)), UInt32(min(max(iso, 0x48), 0x90))]
         guard now != metered else { return }
         metered = now
+        reportMeter()
+    }
+
+    private func reportMeter() {
+        let now = metered, light: UInt8 = isMeterAwake ? 1 : 0
         var body = Data()
         body.append(le: UInt32(8 + 7 + 9 + 7))
         body.append(le: UInt16(0x000E))
         body.append(le: UInt16(0))
-        body.append(Data([1, 1, 0xA0, 0x10, 0, UInt8(now[0]), 0]))
-        body.append(Data([1, 1, 0, 0x50, 0, 0x20, 0, UInt8(now[1]), 0]))
-        body.append(Data([1, 1, 0, UInt8(now[2]), UInt8(now[2]), 0x28, 0]))
+        body.append(Data([light, 1, 0xA0, 0x10, 0, UInt8(now[0]), 0]))
+        body.append(Data([light, 1, 0, 0x50, 0, 0x20, 0, UInt8(now[1]), 0]))
+        body.append(Data([light, 1, 0, UInt8(now[2]), UInt8(now[2]), 0x28, 0]))
         record(0xC1A5, body)
     }
 

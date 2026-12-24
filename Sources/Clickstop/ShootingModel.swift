@@ -186,7 +186,11 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var finishing: Int?
     /// Files that could not be copied and are only on a memory card, until they are imported or the note is closed.
     @Published private(set) var notCopied: [NotCopied] = []
-    struct NotCopied: Equatable { let name: String, size: Int }
+    struct NotCopied {
+        let name: String, size: Int
+        /// What another try needs. A movie has none.
+        fileprivate var photo: WaitingPhoto?
+    }
     /// From then on the app takes no more photos.
     private var isQuitting = false
     private var coming = ComingPhotos()
@@ -500,7 +504,7 @@ final class ShootingModel: ObservableObject {
                 // It waits for the camera to come back.
                 if CameraError.isLinkLost(error) { throw error }
                 if error is UnknownPhoto || attempt == 3 {
-                    tellNotCopied(object, of: side.name, because: error.localizedDescription)
+                    tellNotCopied(WaitingPhoto(object: object, place: place, camera: side.name), of: side.name, because: error.localizedDescription)
                     throw error
                 }
                 try? await Task.sleep(for: .milliseconds(300))
@@ -707,7 +711,11 @@ final class ShootingModel: ObservableObject {
                 try await session.pollEvents()
                 let latest = await session.status
                 // The live view can have noticed a lost connection meanwhile. The photos count in any case.
-                if self.session === session, latest != camera { camera = latest }
+                if self.session === session, latest != camera {
+                    let before = camera
+                    camera = latest
+                    if ([.mode, .exposureCompensation] + CameraStatus.exposure).contains(where: { latest.values[$0] != before.values[$0] }) { measureLight() }
+                }
                 enqueue(await session.takePendingObjects(), from: session, of: name)
                 if await session.isShuttingDown { return await forget(session, "The camera turned itself off.") }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
@@ -903,15 +911,16 @@ final class ShootingModel: ObservableObject {
     private func giveUp(_ waiting: WaitingPhoto, because reason: String) -> Bool {
         toCopy.removeAll { $0.id == waiting.id }
         if !RawHold<WaitingPhoto>.isRaw(waiting.object.fileName), let raw = rawHold.release(waiting.pair) { copyHeld([raw]) }
-        tellNotCopied(waiting.object, of: nil, because: reason)
+        tellNotCopied(waiting, of: nil, because: reason)
         return true
     }
 
     /// The message goes with the next photo. What is only on the card must not be forgotten with it: cards are formatted.
-    private func tellNotCopied(_ object: CameraObject, of camera: String?, because reason: String) {
+    private func tellNotCopied(_ photo: WaitingPhoto, of camera: String?, because reason: String) {
+        let object = photo.object
         let card = object.isHeldForHost ? "It was only in the camera's memory." : "It is still on the memory card."
         problem = "\(object.fileName)\(camera.map { " of \($0)" } ?? "") was not copied. \(card) \(reason)"
-        if !object.isHeldForHost { notCopied.append(NotCopied(name: object.fileName, size: object.size)) }
+        if !object.isHeldForHost { notCopied.append(NotCopied(name: object.fileName, size: object.size, photo: photo)) }
     }
 
     /// An import brought a file over.
@@ -922,6 +931,28 @@ final class ShootingModel: ObservableObject {
     }
 
     func dismissNotCopied() { notCopied = [] }
+
+    /// Whether a camera is connected that still has one of them.
+    var canCopyAgain: Bool {
+        notCopied.contains { file in
+            guard let photo = file.photo else { return false }
+            return isConnected && photo.camera == cameraName || others.contains { $0.isReady && $0.name == photo.camera }
+        }
+    }
+
+    /// Straight from the camera and into the shoot they were taken for. What fails again comes back here.
+    func copyAgain() {
+        problem = nil
+        let photos = notCopied.compactMap(\.photo)
+        notCopied.removeAll { $0.photo != nil }
+        toCopy += photos.map { photo in
+            var photo = photo
+            photo.isFromLostConnection = true
+            return photo
+        }
+        for side in others where side.isReady { bringBack(to: side) }
+        if let session, isConnected { copyWaiting(from: session) }
+    }
 
     private func describe(_ url: URL, in shoot: Shoot?) {
         // Without a shoot, a photo still gets the photographer and copyright.
@@ -946,6 +977,9 @@ final class ShootingModel: ObservableObject {
     /// When the last photo came. Heavy work waits a while after it.
     private var lastArrival = ContinuousClock.now - .seconds(60)
 
+    /// What the last photo was taken with, for the report. It shows whether the dials were right.
+    private var lastExposure = "none"
+
     private func show(_ url: URL, in place: Place, from camera: String?, isWhole: Bool) async {
         lastArrival = .now
         // A RAW and its JPEG can be in different folders, but belong to one set.
@@ -956,6 +990,8 @@ final class ShootingModel: ObservableObject {
         library.arrived(record)
         onPhoto?(record, isWhole)
         if known == nil, camera == cameraName, let facts = record.facts {
+            shotISO = facts.iso
+            lastExposure = "\(facts.shutter.map { "\($0)" } ?? "?") s, f/\(facts.aperture.map { "\($0)" } ?? "?"), ISO \(facts.iso.map(String.init) ?? "?")"
             rotation.photo(orientation: facts.orientation)
             photoTurns = photoTurns.suffix(7) + ["\(facts.orientation) at \(turn.rawValue)"]
             turnNow()
@@ -1487,6 +1523,32 @@ final class ShootingModel: ObservableObject {
 
     func resetExposure() { (CameraStatus.exposure + [.exposureCompensation]).forEach(reset) }
 
+    private var measuring: Task<Void, Never>?
+    private var measured = ContinuousClock.now - .seconds(60)
+
+    /// Has the camera say what it chooses now: a moment after the last change, or when someone looks at such a dial.
+    func measureLight() {
+        guard camera.abilities.contains(.meter), CameraStatus.exposure.contains(where: camera.isAutomatic) else { return }
+        measuring?.cancel()
+        measuring = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            // A photo measures by itself, and nothing may come between it and the button.
+            guard !Task.isCancelled, let session, isConnected, !isShooting, !series.isRunning, !camera.isRecording, !isSwitchingMovie, !focus.isMoving else { return }
+            measured = .now
+            await session.measureLight()
+        }
+    }
+
+    /// The pointer or a finger is on a dial that the camera turns.
+    func lookedAt(_ setting: CameraSetting) {
+        guard isAutomatic(setting), camera.isUnmeasured || ContinuousClock.now - measured > .seconds(3) else { return }
+        measureLight()
+    }
+
+    /// The ISO of the last photo, for a camera that does not say which one it would choose.
+    var lastISO: Int? { isAutomatic(.iso) && camera.metered[.iso] == nil ? shotISO : nil }
+    @Published private var shotISO: Int?
+
     /// Keeps the value that the camera has chosen now.
     func lock(_ setting: CameraSetting) {
         guard isAutomatic(setting) else { return }
@@ -1531,6 +1593,7 @@ final class ShootingModel: ObservableObject {
         lines.append("Rotation: \(turn.rawValue), \(followsCamera ? "with the camera" : "by hand"), camera \(rotation.held.map { "held for \($0.rawValue)" } ?? "said nothing")"
             + "\(rotation.isSteep ? ", steep" : "")\(rotation.isReversed ? ", reversed" : ""), photos \(photoTurns.isEmpty ? "none" : photoTurns.joined(separator: ", "))")
         lines.append("Shutter count: \(camera.shutterCount.map { "\($0)" } ?? "not given"), photo file: \(photoTotal.map(String.init) ?? "not given")")
+        lines.append("Last photo: \(lastExposure)")
         lines += CameraSetting.allCases.map { setting in
             "\(setting.title): \(camera.values[setting]?.name ?? "not given"), \(camera.choices[setting]?.count ?? 0) choices"
                 + (camera.metered[setting].map { ", metered \($0.value.name)\($0.isLive ? "" : " (resting)")" } ?? "")
@@ -1725,6 +1788,7 @@ final class ShootingModel: ObservableObject {
         link = nil
         frame = nil
         photoTotal = nil
+        shotISO = nil
         isReadingShutterCount = false
         isZoomed = false
         showsDepth = false
