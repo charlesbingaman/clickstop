@@ -93,12 +93,16 @@ struct ShootingView: View {
     }
 }
 
+/// In the macOS 27 SDK `@State` is a macro whose plugin ships only with Xcode. Naming
+/// the type picks the property wrapper, so Apple's Command Line Tools are enough.
+private typealias ViewState<Value> = SwiftUI.State<Value>
+
 /// Large step buttons for touch, and a letter key for the keyboard: the key alone
 /// moves up the camera's list, and Shift with the key moves down.
 private struct ExposureControl: View {
     @ObservedObject var model: ShootingModel
     let property: CanonProperty
-    @State private var isChoosing = false
+    @ViewState private var isChoosing = false
 
     private var name: (title: String, key: KeyEquivalent) {
         switch property {
