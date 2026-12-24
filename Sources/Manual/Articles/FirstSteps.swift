@@ -26,8 +26,8 @@ extension Handbook {
             @ xmark.app | Quit other camera apps | Only one app at a time can control the camera: EOS Utility, Lightroom's tethering, Capture One and Photos each hold on to it.
 
             ## Which cameras
-            The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have not been tried yet, and other Canon EOS cameras that work with
-            EOS Utility may. You can use a camera that was not tried. Clickstop says so once when it connects.
+            The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with
+            EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
 
             ## A fast cable
             Click the camera's name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is
