@@ -32,6 +32,8 @@ The client gets [a page of their own](#showing-photos-to-a-client), with hearts 
 **The next 45 megapixel photo is there in 5 ms.** [Culling](#library-and-culling) keeps up with your fingers: arrows to move, K to keep one of a burst, stars, flags and colors by key or touch. Then
 the photos are in dated folders and in [Lightroom Classic](#lightroom-classic), and every copy has been read back and compared.
 
+<img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/cull.webp" alt="Culling with the arrow keys, K, P and 5">
+
 **A second pair of eyes.** [On set](#on-set), Clickstop compares each photo with the approved one, looks for dust and hair, follows everyone in a group shot and takes spoken commands. It suggests, and never marks, moves or deletes.
 
 ## It stays in the room
