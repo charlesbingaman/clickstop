@@ -68,16 +68,7 @@ struct ShootingView: View {
 
     private var layout: PanelLayout { settings.choices.layout }
 
-    /// In manual exposure the camera ignores compensation, so it makes room for the other dials. On Fv it is the main
-    /// control and stays, also while all three values are locked for a moment.
-    private var dials: [CameraSetting] {
-        var dials = settings.choices.dials.filter { !(model.camera.isManual && !isFlexible && $0 == .exposureCompensation) }
-        // The temperature appears while the white balance uses it.
-        if model.value(of: .whiteBalance)?.name == "Kelvin", !dials.contains(.kelvin) { dials.append(.kelvin) }
-        // It is how the light is changed wherever the camera chooses, so it is there also when it was left out.
-        if ["P", "Tv", "Av", "Fv"].contains(model.value(of: .mode)?.name), !dials.contains(.exposureCompensation) { dials.append(.exposureCompensation) }
-        return dials
-    }
+    private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
 
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
@@ -290,19 +281,22 @@ struct ShootingView: View {
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
                 ForEach(dials, id: \.self) { setting in
-                    ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing) {
+                    ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
                         active = setting
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
                 }
-                if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size)) }
-                ShutterButton(model: model, series: series).frame(width: row?.shutter, height: isRow ? nil : 164)
+                if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize) }
+                ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), canCustomize: true)
+                    .frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
         }
         .background(PlaceFinder(place: controlsPlace))
         .frame(width: isRow ? nil : size(.controls), height: isRow ? size(.controls) : nil)
     }
+
+    private func customize() { settings.isChoosingControls = true }
 
     private func controlRow(width: CGFloat) -> ControlRow {
         ControlRow(width: width, dials: dials.count, tiles: settings.choices.tiles.count)
@@ -312,7 +306,7 @@ struct ShootingView: View {
     private func shownCount(_ size: CGSize) -> Int {
         let tiles = settings.choices.tiles
         return layout.controlsBelow ? controlRow(width: size.width).shown
-            : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.contains(.quality)).shown
+            : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.hasWideTile).shown
     }
 
     private var shownTiles: ArraySlice<CameraSetting> { settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
@@ -427,7 +421,7 @@ struct ShootingView: View {
             if event.modifierFlags.contains(.option) { model.resetExposure() } else { model.reset(active) }
             return true
         case 36, 76: // return, enter
-            guard dials.contains(active), model.camera.choices[active]?.isEmpty == false else { return false }
+            guard dials.contains(active), model.camera.canTurn(active) else { return false }
             typing = active
             return true
         case 43, 47: // comma, period
@@ -453,8 +447,8 @@ struct ShootingView: View {
             if series.isRunning { series.stop(); return true }
             if openTile != nil { openTile = nil; return true }
             if model.neutral.isPicking { model.neutral.isPicking = false; return true }
-            if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen {
-                (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen) = (false, false, false, false)
+            if series.isOpen || model.showsCameraSettings || client.isOpen || model.onSet.isOpen || settings.isChoosingControls {
+                (series.isOpen, model.showsCameraSettings, client.isOpen, model.onSet.isOpen, settings.isChoosingControls) = (false, false, false, false, false)
                 return true
             }
             if focus.isOpen, desk.current == nil { focus.isOpen = false; return true }

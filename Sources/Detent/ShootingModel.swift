@@ -1261,7 +1261,7 @@ final class ShootingModel: ObservableObject {
     /// Moves a setting along the list of values the camera offers.
     func step(_ setting: CameraSetting, by offset: Int) {
         let scale = camera.scale(of: setting)
-        guard let index = place(of: setting) else { return }
+        guard camera.canTurn(setting), let index = place(of: setting) else { return }
         let target = min(max(index + offset, 0), scale.count - 1)
         // On Auto, the first step locks a value even where the scale ends.
         if target != index || isAutomatic(setting) { set(setting, to: scale[target]) }

@@ -3,7 +3,8 @@ import SwiftUI
 
 extension CameraSetting {
     /// What can have a button beside the dials. These are words and change rarely, so they are chosen from a grid.
-    static let forTiles: [CameraSetting] = [.quality, .whiteBalance, .drive, .metering, .focusMode, .focusArea, .pictureStyle, .aspectRatio, .shutterType]
+    static let forTiles: [CameraSetting] = [.quality, .whiteBalance, .drive, .metering, .focusMode, .focusArea, .pictureStyle, .aspectRatio, .shutterType,
+                                            .silentShutter, .continuousFocus, .colorSpace, .noiseReduction, .autoLighting]
     static let standardTiles: [CameraSetting] = [.quality, .whiteBalance, .drive, .metering, .focusMode, .focusArea]
 
     func symbol(for value: SettingValue?) -> String {
@@ -26,15 +27,26 @@ extension CameraSetting {
                     "Face and Tracking": "face.dashed"][name] ?? "viewfinder"
         case .pictureStyle: return "camera.filters"
         case .aspectRatio: return "aspectratio"
+        case .colorSpace: return "paintpalette"
+        case .noiseReduction: return "aqi.medium"
+        case .autoLighting: return "circle.lefthalf.filled"
+        case .silentShutter: return "speaker.slash"
+        case .continuousFocus: return "repeat"
         default: return "camera.shutter.button"
         }
     }
+}
+
+extension [CameraSetting] {
+    /// The file format has the longest name. In a narrow panel it takes a whole line where it comes first.
+    var hasWideTile: Bool { first == .quality }
 }
 
 /// How dials, buttons and shutter share a row. What has no room to be read is left out, not squeezed.
 struct ControlRow {
     private static let dial: CGFloat = 112, tile: CGFloat = 136
 
+    /// With the button beside the shutter.
     let shutter: CGFloat
     /// Columns of two buttons.
     let columns: Int
@@ -48,7 +60,7 @@ struct ControlRow {
             return max(1, Int((left + CameraTiles.gap) / (Self.tile + CameraTiles.gap)))
         }
         let wanted = max(1, (count + 1) / 2)
-        shutter = room(176) >= wanted ? 176 : 140
+        shutter = [ShutterPanel.width, ShutterPanel.tight].first { room($0) >= wanted } ?? ShutterPanel.tight
         columns = min(wanted, room(shutter))
         shown = columns == wanted ? count : columns * 2 - 1
     }
@@ -78,12 +90,14 @@ struct CameraTiles: View {
     let row: ControlRow?
     /// How many have a button. "More" leads to the others.
     let count: Int
+    /// Opens the choice of what is beside the live view.
+    let customize: () -> Void
     fileprivate static let height: CGFloat = 48
     fileprivate static let gap: CGFloat = 6
 
     var body: some View {
         // The longest name has a row to itself where the panel is narrow.
-        let wide = row != nil ? [] : settings.filter { $0 == .quality }
+        let wide = row == nil && settings.hasWideTile ? [CameraSetting.quality] : []
         let shown = settings.prefix(count)
         VStack(spacing: Self.gap) {
             ForEach(wide, id: \.self, content: tile)
@@ -111,14 +125,17 @@ struct CameraTiles: View {
         }
         .buttonStyle(.plain)
         .help("All Camera Settings (X)")
+        .contextMenu { customizeItem }
         .accessibilityLabel("More Camera Settings")
     }
+
+    private var customizeItem: some View { Button("Customize Dials and Buttons…", action: customize) }
 
     /// The name of a value where there is little room.
     private func shortName(_ value: SettingValue, of setting: CameraSetting) -> String {
         switch setting {
         // As on the camera's own screen: L, M and S1.
-        case .quality where row != nil:
+        case .quality where row != nil || !settings.hasWideTile:
             PhotoFormat(value).name.replacingOccurrences(of: "Large", with: "L").replacingOccurrences(of: "Medium ", with: "M ").replacingOccurrences(of: "Small ", with: "S")
         case .quality: PhotoFormat(value).name
         case .shutterType: value.name.replacingOccurrences(of: "Elec. ", with: "")
@@ -145,6 +162,7 @@ struct CameraTiles: View {
         }
         .buttonStyle(.plain)
         .help(setting.key.map { "\(setting.title) (\($0))" } ?? setting.title)
+        .contextMenu { customizeItem }
         .accessibilityLabel(setting.title)
         .accessibilityValue(value?.name ?? "")
         .popover(isPresented: Binding(get: { open == setting }, set: { if !$0, open == setting { open = nil } }), arrowEdge: row != nil ? .top : .leading) {

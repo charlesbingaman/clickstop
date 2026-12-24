@@ -134,6 +134,8 @@ struct AppMenus: Commands {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
+        Button("Customize Dials and Buttons…", systemImage: "switch.2") { settings.isChoosingControls = true }
+            .disabled(hasSheet || library.isOpen || settings.editedMarkSet != nil || desk.current != nil)
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.key != "U" }) { ToolItem(tool: $0) }
         Button(turnsPhoto ? "Turn Photo Left" : "Turn Live View Left", systemImage: "rotate.left") { turn(by: -90) }.keyboardShortcut("l").disabled(!canTurn)
