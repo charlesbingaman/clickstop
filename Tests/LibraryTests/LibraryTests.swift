@@ -30,6 +30,26 @@ import Testing
         }
     }
 
+    @Test func standsByDayAndThenByShoot() {
+        func shoot(_ name: String) -> ShootFolder { ShootFolder(folder: URL(fileURLWithPath: "/p/\(name)")) }
+        func photo(_ name: String, _ time: String) -> PhotoRecord {
+            var facts = PhotoFacts()
+            facts.taken = ISO8601DateFormatter().date(from: time + ":00Z")
+            return PhotoRecord(id: URL(fileURLWithPath: "/p/" + name), files: [], size: 1, modified: Date(timeIntervalSince1970: 0), facts: facts)
+        }
+        // In the order the shoots are listed: newest day first, and by name. The last one is a folder without a date.
+        let parts = [("2026.12.24 Apples", [photo("a1", "2026-12-24T09:00"), photo("a2", "2026-12-24T09:10")]),
+                     ("2026.12.24 Pears", [photo("p1", "2026-12-24T15:00"), photo("p2", "2026-12-25T00:10")]), ("2026.12.24 Plums", []),
+                     ("2026.12.20 Cups", [photo("c1", "2026-12-20T12:00")]),
+                     ("Phone", [photo("f1", "2026-12-20T08:00"), photo("f2", "2026-12-24T12:00"), photo("f3", "2026-12-24T12:05")])]
+            .flatMap { DayPart.parts($0.1, of: shoot($0.0)) }
+        func list(_ order: DayPart.Order) -> [String] { DayPart.sorted(parts, order).map { "\($0.day.suffix(2)) \($0.shoot.name) \($0.photos.count)" } }
+        // Past midnight the shoot goes on under its own day.
+        #expect(list(.newest) == ["24 Pears 2", "24 Phone 2", "24 Apples 2", "20 Cups 1", "20 Phone 1"])
+        #expect(list(.oldest) == ["20 Phone 1", "20 Cups 1", "24 Apples 2", "24 Phone 2", "24 Pears 2"])
+        #expect(list(.asListed) == ["24 Apples 2", "24 Pears 2", "24 Phone 2", "20 Cups 1", "20 Phone 1"])
+    }
+
     @Test func pairsRawAndJPEG() throws {
         try withFolder { root in
             for path in ["RAW/a_0001.CR3", "JPEG/a_0001.JPG", "Pears/a_0002.CR3", "Pears/a_0002.JPG", "Pears/RAW/a_0003.CR2", "Pears/notes.txt"] {

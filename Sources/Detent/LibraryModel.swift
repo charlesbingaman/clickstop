@@ -29,7 +29,7 @@ final class LibraryModel: ObservableObject {
     }
 
     enum Order: String, CaseIterable, Codable, Sendable {
-        case oldest = "Oldest First", newest = "Newest First", name = "Name", stars = "Most Stars First", taste = "Suggested First"
+        case newest = "Newest First", oldest = "Oldest First", name = "Name", stars = "Most Stars First", taste = "Suggested First"
     }
 
     /// A search that is kept in the sidebar.
@@ -39,15 +39,24 @@ final class LibraryModel: ObservableObject {
         var filter: PhotoFilter
     }
 
-    /// Photos under one heading.
+    /// The photos of one shoot on one day, or of one set if a single shoot shows.
     struct Shelf: Identifiable {
         let id: String
+        /// As 2026-12-24. Empty if a single shoot shows.
+        let day: String
         let title: String
         let detail: String
         let items: [CullItem]
         let groups: PhotoGroups
         /// The place of its first photo among all that show.
         let start: Int
+    }
+
+    /// A heading over all shoots of a day.
+    struct Day: Identifiable {
+        let id: String
+        var shelves: [Shelf]
+        var count: Int { shelves.reduce(0) { $0 + $1.items.count } }
     }
 
     struct Counts: Equatable {
@@ -73,7 +82,7 @@ final class LibraryModel: ObservableObject {
         }
     }
     @Published var filter = PhotoFilter() { didSet { if filter != oldValue { arrange(after: filter.text != oldValue.text ? 0.12 : 0) } } }
-    @Published var order: Order { didSet { if order != oldValue { keep(order.rawValue, "libraryOrder"); arrange() } } }
+    @Published var order: Order { didSet { if order != oldValue { keep(order.rawValue, "photoOrder"); arrange() } } }
     @Published private(set) var shelves: [Shelf] = []
     /// Goes up when other photos show.
     private(set) var version = 0
@@ -149,7 +158,8 @@ final class LibraryModel: ObservableObject {
         let defaults = Storage.defaults, caches = only == nil ? Storage.caches : FileManager.default.temporaryDirectory
         onlyRoot = only
         cache = FactsCache(place: caches.appendingPathComponent("Library", isDirectory: true))
-        order = defaults.string(forKey: "libraryOrder").flatMap(Order.init) ?? .oldest
+        // Not "libraryOrder", which older versions kept: since the library goes by day, everyone starts with the newest.
+        order = defaults.string(forKey: "photoOrder").flatMap(Order.init) ?? .newest
         saved = defaults.data(forKey: "savedSearches").flatMap { try? JSONDecoder().decode([Saved].self, from: $0) } ?? []
         extraRoots = (defaults.stringArray(forKey: "libraryFolders") ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) }
         lastImport = Set((defaults.stringArray(forKey: "lastImport") ?? []).map { URL(fileURLWithPath: $0) })
@@ -435,7 +445,7 @@ final class LibraryModel: ObservableObject {
     }
 
     private struct Part: Equatable, Sendable {
-        var id: String, title: String, detail: String
+        var id: String, day: String, title: String, detail: String
         var records: [PhotoRecord]
         var groups: PhotoGroups
     }
@@ -477,7 +487,7 @@ final class LibraryModel: ObservableObject {
             var start = 0
             var shelves: [Shelf] = []
             for part in parts {
-                shelves.append(Shelf(id: part.id, title: part.title, detail: part.detail, items: part.records.map { CullItem($0) }, groups: part.groups, start: start))
+                shelves.append(Shelf(id: part.id, day: part.day, title: part.title, detail: part.detail, items: part.records.map { CullItem($0) }, groups: part.groups, start: start))
                 start += part.records.count
             }
             self.parts = parts
@@ -497,7 +507,13 @@ final class LibraryModel: ObservableObject {
 
     nonisolated private static func answer(_ question: Question) async -> Answer {
         var answer = Answer()
-        var found: [Part] = []
+        var found: [Part] = [], days: [DayPart] = []
+        let isTimed = question.order == .oldest || question.order == .newest
+        func add(_ records: [PhotoRecord], of shoot: ShootFolder, day: String, set: String) {
+            found.append(Part(id: "\(shoot.folder.path)/\(set) \(day)", day: day, title: set.isEmpty ? shoot.title : set,
+                              detail: Self.detail(day: shoot.day ?? day, records), records: records,
+                              groups: PhotoGroups(records, pause: isTimed ? question.pause : nil)))
+        }
         var cameras: Set<String> = [], lenses: Set<String> = []
         // What was typed is read once and not for every photo.
         let filters = question.filters.filter { !$0.isEmpty }.map { (filter: $0, text: SearchText($0.text)) }
@@ -538,24 +554,48 @@ final class LibraryModel: ObservableObject {
                 let scores = Dictionary(zip(known.map(\.id), question.taste.scores(of: traits))) { $1 }
                 fitting.sort { (scores[$1.id] ?? -.infinity, $0.date, $0.id.path) < (scores[$0.id] ?? -.infinity, $1.date, $1.id.path) }
             }
-            // One shoot is shown by its sets, everything else by shoot.
-            let parts: [(String, [PhotoRecord])]
+            // One shoot is shown by its sets, everything else by day and then by shoot.
             if question.folder != nil {
-                parts = Dictionary(grouping: fitting) { shoot.set(of: $0.id) }.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+                let sets: [String: [PhotoRecord]] = Dictionary(grouping: fitting) { shoot.set(of: $0.id) }
+                for set in sets.keys.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
+                    add(sets[set] ?? [], of: shoot, day: "", set: set)
+                }
             } else {
-                parts = [("", fitting)]
+                days += DayPart.parts(fitting, of: shoot)
             }
-            for (set, records) in parts {
-                let isTimed = question.order == .oldest || question.order == .newest
-                found.append(Part(id: shoot.folder.path + "/" + set, title: question.folder == nil || set.isEmpty ? shoot.title : set,
-                                          detail: shoot.day.map(Shoot.folderDate) ?? "", records: records,
-                                          groups: PhotoGroups(records, pause: isTimed ? question.pause : nil)))
-            }
+        }
+        for part in DayPart.sorted(days, question.order == .oldest ? .oldest : question.order == .newest ? .newest : .asListed) {
+            add(part.photos, of: part.shoot, day: part.day, set: "")
         }
         answer.parts = found == question.before ? nil : found
         answer.cameras = cameras.sorted()
         answer.lenses = lenses.sorted()
         return answer
+    }
+
+    /// "December 24, 16:41 to 17:30"
+    nonisolated private static func detail(day: String, _ photos: [PhotoRecord]) -> String {
+        guard !day.isEmpty else { return "" }
+        // The camera's clock is read as UTC. A file's own date says when it was copied, not when it was taken.
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = TimeZone(identifier: "UTC")!
+        let taken = photos.compactMap(\.facts?.taken)
+        guard let first = taken.min()?.formatted(style), let last = taken.max()?.formatted(style) else { return title(ofDay: day) }
+        return "\(title(ofDay: day)), \(first == last ? first : "\(first) to \(last)")"
+    }
+
+    /// "December 24" or "Thursday, December 24, 2026", in the Mac's own way of writing.
+    nonisolated static func title(ofDay day: String, isLong: Bool = false) -> String {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return day }
+        return date.formatted(isLong ? .dateTime.weekday(.wide).day().month(.wide).year() : .dateTime.day().month(.wide))
+    }
+
+    /// What shows, under one heading for each day.
+    var days: [Day] {
+        shelves.reduce(into: []) { days, shelf in
+            if days.last?.id == shelf.day { days[days.count - 1].shelves.append(shelf) } else { days.append(Day(id: shelf.day, shelves: [shelf])) }
+        }
     }
 
     /// The longest pause inside a group.
