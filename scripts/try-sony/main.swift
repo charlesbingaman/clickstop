@@ -1,6 +1,7 @@
 // Tries the app's own Sony connection on a real camera, without the app. Every setting that it changes is put back.
 // It takes a few photos, which go to the folder given, and never lists, writes or erases a card.
 //   scripts/try-sony/build.sh && .build/try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie]
+// "reach" tries what the camera does not list: zooming a power zoom lens, changing the shooting mode and placing the focus point.
 // Three more only find out what a camera answers to: "wait" waits three seconds after connecting, "picture" asks for the
 // live view's picture and "about" for its description, each just once and as the first question.
 import Foundation
@@ -8,7 +9,7 @@ import ImageCaptureCore
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = CommandLine.arguments
-guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie] [wait] [picture] [about]"); exit(2) }
+guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie] [reach] [wait] [picture] [about]"); exit(2) }
 let folder = URL(fileURLWithPath: arguments[1], isDirectory: true)
 let steps = arguments.count > 2 ? Set(arguments.dropFirst(2)) : ["look", "settings", "photos"]
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -231,6 +232,32 @@ func run() async throws {
             try await session.pollEvents()
         }
         say("Live view: \(frames) pictures in 5 s, \(sizes / max(frames, 1)) bytes each")
+    }
+    if steps.contains("reach") {
+        func raw(_ code: UInt16) async -> Int64 { await session.entries[code]?.value ?? -1 }
+        func answer(_ name: String, _ operation: UInt16, _ code: UInt16, _ payload: [UInt8]) async {
+            do { say("  \(name): \(String(try await link.send(operation, [UInt32(code)], payload: Data(payload)).code, radix: 16))") } catch { say("  \(name): \(error)") }
+        }
+        func settle(_ milliseconds: UInt64) async throws { try await Task.sleep(nanoseconds: milliseconds * 1_000_000); try await session.read() }
+        say("Zoom, focal length \(await raw(0xD214))")
+        for (name, way) in [("closer", UInt8(1)), ("wider", UInt8(0xFF))] {
+            await answer(name, SonyOperation.control, 0xD2DD, [way])
+            try await settle(700)
+            await answer("stop", SonyOperation.control, 0xD2DD, [0])
+            try await settle(500)
+            say("  focal length \(await raw(0xD214))")
+        }
+        let mode = await raw(0x500E)
+        say("Shooting mode, now \(String(mode, radix: 16)), state \(await session.entries[0x500E].map { "\($0.state)" } ?? "none")")
+        for next in [Int64(2), 3, 4, 1, 0x8000, mode] {
+            await answer("to \(String(next, radix: 16))", SonyOperation.setProperty, 0x500E, [UInt8(next & 0xFF), UInt8(next >> 8 & 0xFF)])
+            try await settle(800)
+            say("  it says \(String(await raw(0x500E), radix: 16))")
+        }
+        say("Focus point")
+        await answer("flexible spot", SonyOperation.setProperty, 0xD22C, [1, 1])
+        await answer("place, right and low", SonyOperation.control, 0xD2DC, [0x68, 0x01, 0xE0, 0x01])
+        try await settle(500)
     }
     if steps.contains("settings") {
         say("Dials")
