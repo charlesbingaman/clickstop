@@ -3,6 +3,10 @@ layouts and exposure value codes used here were learned by reading
 [libgphoto2](https://github.com/gphoto/libgphoto2) (LGPL-2.1-or-later). No
 libgphoto2 code is included or linked. Thank you to its contributors.
 
+Sony's USB protocol for cameras set to PC Remote is not published either. Its operation codes, property codes and values were
+learned from libgphoto2 in the same way, and then checked on real cameras. [docs/cameras/sony.md](docs/cameras/sony.md)
+says which facts were confirmed. No libgphoto2 code and none of Sony's software is included or linked.
+
 How Canon bodies report their shutter count was learned from the documentation of
 [canon-shutter-wpd](https://github.com/mkov-dev/canon-shutter-wpd) and
 [Open Shutter Count](https://github.com/DigitalN/Open-Shutter-Count) (GPL-3.0-or-later),
@@ -22,4 +26,4 @@ unchanged and in the public domain, for the keys that browsers do not offer to p
 and the Mac greet each other follows the [Noise Protocol Framework](https://noiseprotocol.org) by Trevor Perrin, which is
 in the public domain, and is tested against the values published by the cacophony project.
 
-This project is not affiliated with or endorsed by Canon.
+This project is not affiliated with or endorsed by Canon or Sony.

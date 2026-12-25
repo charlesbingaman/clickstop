@@ -32,6 +32,9 @@ final class ShootBook: ObservableObject {
     /// The photographer and copyright that every shoot and import begins with.
     @Published private(set) var credit: PhotoNotes?
 
+    /// Tests that run at the same time share what is kept, so one with a folder of its own keeps nothing.
+    var keepsNothing = false
+
     init() {
         saved = Storage.defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
@@ -198,6 +201,7 @@ final class ShootBook: ObservableObject {
     }
 
     private func save() {
+        guard !keepsNothing else { return }
         // The counts of shoots that are long over are not worth keeping, but one can be gone on with from the list.
         let counts = names.nextInShoot.filter { count in recent.contains { $0.folder.path == count.key } || count.key == mainFolder.path }
         saved = Saved(shoots: recent, lastUsed: current == nil ? saved.lastUsed : Date(), root: chosenRoot, naming: naming == .standard ? nil : naming, nextCount: names.next, nextCounts: counts,

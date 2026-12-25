@@ -169,21 +169,24 @@ struct Viewer: View {
 
     /// Something went wrong that needs no answer, so it does not stop the work as an alert would.
     private var onlyOnCard: some View {
-        let names = model.notCopied.map(\.name)
+        let names = model.notCopied.map(\.name), isHere = model.notCopied.contains(where: \.isOnlyHere)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "sdcard.fill").foregroundStyle(Theme.alert)
+                Image(systemName: isHere ? "exclamationmark.triangle.fill" : "sdcard.fill").foregroundStyle(Theme.alert)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(names.count == 1 ? "1 File Is Only on the Memory Card" : "\(names.count) Files Are Only on the Memory Card").fontWeight(.semibold)
-                    Text(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "") + ". Copy \(names.count == 1 ? "it" : "them") before you format the card.")
+                    Text((names.count == 1 ? "1 File Is " : "\(names.count) Files Are ") + (isHere ? "Not Saved Yet" : "Only on the Memory Card")).fontWeight(.semibold)
+                    Text(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "") + ". "
+                        + (isHere ? "The camera did not keep a copy. Save before you quit." : "Copy \(names.count == 1 ? "it" : "them") before you format the card."))
                         .foregroundStyle(Theme.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Close", systemImage: "xmark", action: model.dismissNotCopied)
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                if !isHere {
+                    Button("Close", systemImage: "xmark", action: model.dismissNotCopied)
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
             }
             HStack {
-                Button("Import…") { model.importer.isOpen = true }
+                if !isHere { Button("Import…") { model.importer.isOpen = true } }
                 if model.canCopyAgain { copyAgain }
             }
             .controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
@@ -197,7 +200,7 @@ struct Viewer: View {
 
     private var copyAgain: some View {
         Button("Try Again", action: model.copyAgain).buttonStyle(.borderedProminent)
-            .help("Copy straight from the camera, into the shoot they were taken for")
+            .help("Copy again, into the shoot they were taken for")
     }
 
     private func notice(_ problem: String) -> some View {
@@ -373,7 +376,7 @@ private struct LiveInfo: View {
         let balance = name(.whiteBalance).map { $0 == "Kelvin" ? name(.kelvin) ?? $0 : $0 }
         let all: [(String, String?)] = [
             ("Files", name(.quality)), ("White balance", balance), ("Focus", name(.focusMode)), ("Drive", name(.drive)),
-            ("Battery", model.camera.battery.map { "About \($0)%" }), ("Card", model.camera.photosLeft.map { "\($0.formatted()) left" }),
+            ("Battery", model.camera.battery.map { "About \($0)%" }), ("Card", model.camera.photosLeft.map { "\($0.formatted()) left" } ?? (model.camera.keepsPhotosOnCard ? nil : "Not used")),
             ("Next photo", model.nextName),
         ]
         return all.compactMap { name, value in value.map { (name, $0) } }

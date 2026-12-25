@@ -112,7 +112,7 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
             do { _ = try bracket(on: status) } catch { return error.localizedDescription }
         case .stack:
             if !status.abilities.contains(.focusSteps) { return "This camera cannot move the lens from the computer." }
-            if status.values[.focusMode]?.name == "Manual" { return "Switch the lens to AF, so that the camera can move it." }
+            if status.values[.focusMode]?.name == "Manual", !status.movesLensOnManual { return "Switch the lens to AF, so that the camera can move it." }
         case .bulb:
             if !status.abilities.contains(.bulb) { return "This camera cannot hold the shutter open from the computer." }
         }

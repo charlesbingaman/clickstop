@@ -56,6 +56,24 @@ import Testing
         #expect(photo.pictures.map { data[$0.offset + 2] } == [1, 3])
     }
 
+    @Test func readsAnARW() {
+        let data = SampleFiles.arw()
+        let photo = PhotoFile(data, isDetailed: true)
+        #expect(photo.isUnderstood && photo.facts.camera == "ILCE-5100" && photo.facts.lens == "E PZ 16-50mm F3.5-5.6 OSS")
+        #expect(photo.facts.exposure == ["1/250 s", "f/2.8", "ISO 400", "85 mm"])
+        #expect(photo.facts.taken?.timeIntervalSince1970 == 1_798_107_330.25)
+        #expect(photo.pictures.map(\.longSide) == [160, 1616])
+        #expect(photo.pictures.map { data[$0.offset + 6] } == [1, 2])
+        #expect(photo.details?.colorSpace == "Adobe RGB" && photo.details?.program == "Manual (M)")
+        // Large enough to look at, and too small to check the focus.
+        #expect(photo.picture(showing: 1620)?.longSide == 1616 && photo.picture(showing: nil) == nil)
+        let new = PhotoFile(SampleFiles.arw(orientation: 8, full: SampleFiles.sized(6000, 4000, count: 9000, fill: 3), camera: "ILX-LR1"))
+        #expect(new.pictures.map(\.longSide) == [160, 1616, 6000] && new.picture(showing: nil)?.longSide == 6000)
+        #expect(new.facts.width == 4000 && new.facts.height == 6000)
+        // Other makers use this layout in their own way.
+        #expect(!PhotoFile(SampleFiles.arw(camera: "NIKON D850")).isUnderstood)
+    }
+
     @Test func readsAJPEG() {
         let data = SampleFiles.exifJPEG()
         let photo = PhotoFile(data)
@@ -78,7 +96,7 @@ import Testing
     }
 
     @Test func survivesDamagedFiles() {
-        for data in [SampleFiles.cr3(), SampleFiles.cr2(), SampleFiles.exifJPEG()] {
+        for data in [SampleFiles.cr3(), SampleFiles.cr2(), SampleFiles.arw(full: SampleFiles.sized(6000, 4000, count: 9000, fill: 3)), SampleFiles.exifJPEG()] {
             for length in stride(from: 0, to: data.count, by: 37) { _ = PhotoFile(data.prefix(length), isDetailed: true) }
             var random = SystemRandomNumberGenerator()
             for _ in 0..<400 {

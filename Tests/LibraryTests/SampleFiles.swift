@@ -108,6 +108,29 @@ enum SampleFiles {
         return make(make(0).count) + full
     }
 
+    /// A JPEG that says how large it is.
+    static func sized(_ width: Int, _ height: Int, count: Int, fill: UInt8) -> Data {
+        join([Data([0xFF, 0xD8, 0xFF, 0xDB]), big(67, 2), Data(repeating: fill, count: 65), Data([0xFF, 0xC0]), big(17, 2), Data([8]), big(height, 2), big(width, 2),
+              Data(repeating: fill, count: count)])
+    }
+
+    /// As an ILCE-5100 writes it, or with a picture at full size as newer bodies do.
+    static func arw(orientation: Int = 1, preview: Data = sized(1616, 1080, count: 3000, fill: 2), full: Data? = nil, camera: String = "ILCE-5100") -> Data {
+        var tags = photo(orientation: orientation)
+        (tags.exif[0xA002], tags.exif[0xA003], tags.exif[0xA434]) = (.long([6000]), .long([4000]), .text("E PZ 16-50mm F3.5-5.6 OSS"))
+        func make(_ offset: Int) -> Data {
+            let main = tags.main.merging([0x0110: .text(camera), 0x0103: .short([6]), 0x0201: .long([offset]), 0x0202: .long([preview.count]), 0x8769: .table(tags.exif)]) { $1 }
+            var data = tiff(main, thumbnail: jpeg(300, fill: 1))
+            guard let full else { return data }
+            // The third table hangs on the one of the thumbnail.
+            let second = data[(10 + main.count * 12)..<(14 + main.count * 12)].reversed().reduce(0) { $0 << 8 | Int($1) }
+            data.replaceSubrange((second + 26)..<(second + 30), with: little(data.count, 4))
+            for value in [(2, 2), (0x0201, 2), (4, 2), (1, 4), (offset + preview.count, 4), (0x0202, 2), (4, 2), (1, 4), (full.count, 4), (0, 4)] { data += little(value.0, value.1) }
+            return data
+        }
+        return make(make(0).count) + preview + (full ?? Data())
+    }
+
     static func exifJPEG(orientation: Int = 1) -> Data {
         var tags = photo(orientation: orientation)
         tags.exif[0x927C] = .notes(tags.canon)

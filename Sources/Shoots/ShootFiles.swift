@@ -2,7 +2,9 @@ import Foundation
 
 /// The photos of a shoot that are already on disk.
 public enum ShootFiles {
-    static let extensions = ["cr3", "cr2", "jpg", "jpeg", "hif"]
+    /// The RAW files of the cameras that Clickstop controls.
+    static let raw = ["cr3", "cr2", "crw", "arw"]
+    static let extensions = raw + ["jpg", "jpeg", "hif"]
 
     /// Rough copies for the client are kept in this folder of the shoot, under the photo's name with this ending.
     public static let previewFolder = "Client Previews"

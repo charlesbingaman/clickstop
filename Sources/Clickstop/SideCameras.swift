@@ -32,7 +32,7 @@ final class SideCamera: ObservableObject, Identifiable {
     var onMovie: ((SideCamera, CameraObject) -> Void)?
     var copiesOnlyJPEG: (() -> Bool)?
     /// A RAW stays on the card, because its JPEG is on the Mac.
-    var onStay: ((CameraObject) -> Void)?
+    var onStay: ((CameraObject, SideCamera) -> Void)?
     /// The last photos whose JPEG is on the Mac.
     private var saved: [String] = []
     /// Goes with the camera when it comes on screen.
@@ -167,7 +167,7 @@ final class SideCamera: ObservableObject, Identifiable {
         let raws = waiting.map(\.object).filter { Self.isRaw($0) && !$0.isHeldForHost }
         for raw in raws where saved.contains(Self.photo(raw)) {
             waiting.removeAll { $0.object.fileName == raw.fileName }
-            onStay?(raw)
+            onStay?(raw, self)
         }
         return waiting.first { file in
             guard Self.isRaw(file.object), !file.object.isHeldForHost else { return true }

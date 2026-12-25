@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads what a camera wrote into the start of a JPEG, CR3 or CR2.
+/// Reads what a camera wrote into the start of a JPEG, CR3, CR2 or ARW.
 package enum PhotoHeader {
     /// Marks the part of a CR3 that holds the picture for looking at it.
     package static let previewID = Data([0xEA, 0xF4, 0x2B, 0x5E, 0x1C, 0x98, 0x4B, 0x88, 0xB9, 0xFB, 0xB7, 0xDC, 0x40, 0x6E, 0x4D, 0x16])
@@ -15,7 +15,7 @@ package enum PhotoHeader {
     }
 
     /// When a photo was taken, by the camera's clock. See `CardFile.taken`.
-    /// - Parameter start: the first part of a JPEG, CR3 or CR2.
+    /// - Parameter start: the first part of a JPEG, CR3, CR2 or ARW.
     package static func taken(in start: Data) -> Date? {
         let text: String?
         if let block = child(["moov", "uuid"], of: start).flatMap({ child(["CMT2"], of: $0.dropFirst(16)) }) {
@@ -39,15 +39,17 @@ package enum PhotoHeader {
         return Data(jpeg)
     }
 
-    /// Where the large JPEG inside a CR2 is.
-    package static func cr2Preview(in start: Data) -> Range<Int>? {
+    /// Where the JPEG for looking at a CR2 or ARW is. Canon keeps it as the main picture, and Sony where others have the thumbnail.
+    package static func preview(inTIFF start: Data) -> Range<Int>? {
         let tiff = TIFF(start)
-        guard let main = tiff.firstDirectory, let offset = tiff.offset(0x0111, in: main), let length = tiff.offset(0x0117, in: main),
-              length > 0 else { return nil }
-        return offset..<(offset + length)
+        guard let main = tiff.firstDirectory else { return nil }
+        for (place, size) in [(0x0111, 0x0117), (0x0201, 0x0202)] as [(UInt16, UInt16)] {
+            if let offset = tiff.offset(place, in: main), let length = tiff.offset(size, in: main), length > 0 { return offset..<(offset + length) }
+        }
+        return nil
     }
 
-    /// - Parameter start: the first part of a JPEG, CR3 or CR2.
+    /// - Parameter start: the first part of a JPEG, CR3, CR2 or ARW.
     package static func orientation(in start: Data) -> UInt32? {
         let block = exifBlock(inJPEG: start)
             ?? child(["moov", "uuid"], of: start).flatMap { child(["CMT1"], of: $0.dropFirst(16)) }
@@ -104,10 +106,10 @@ package enum PhotoHeader {
     }
 }
 
-/// Just enough TIFF, the layout of Canon's photo information.
+/// Just enough TIFF, the layout of the photo information.
 package struct TIFF {
     private let reader: ByteReader
-    /// Canon writes the low byte first. Many programs that save photos write the high one first.
+    /// Cameras write the low byte first. Many programs that save photos write the high one first.
     private let isBigEndian: Bool
 
     package init(_ data: Data) {

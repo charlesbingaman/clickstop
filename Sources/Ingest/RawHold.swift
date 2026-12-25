@@ -12,7 +12,7 @@ public struct RawHold<Item> {
     public var isEmpty: Bool { held.isEmpty }
     public var items: [Item] { held.map(\.item) }
 
-    public static func isRaw(_ fileName: String) -> Bool { ["CR3", "CR2", "CRW"].contains((fileName as NSString).pathExtension.uppercased()) }
+    public static func isRaw(_ fileName: String) -> Bool { ["CR3", "CR2", "CRW", "ARW"].contains((fileName as NSString).pathExtension.uppercased()) }
 
     /// - Parameter photo: tells the photos apart, the same for the RAW and its JPEG.
     /// - Returns: true if the RAW can stay on the card already. Otherwise it waits for its JPEG.
