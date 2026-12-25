@@ -69,6 +69,10 @@ public struct Hearing: Sendable {
     private var floor: Double?
     /// For how long someone seems to have spoken since the last words.
     private var talk = 0.0
+    /// The voice of the last seconds, in decibels.
+    private var voice = -120.0
+    /// How long it has been quiet since someone spoke. Nil as long as no voice stood out from the room, as with loud music.
+    public private(set) var pause: Double?
 
     /// - Parameter patience: how long the first sound may take. A wireless headset needs a while to turn its microphone on.
     public init(at time: Double, patience: Double = 3) { (start, self.patience) = (time, patience) }
@@ -78,13 +82,19 @@ public struct Hearing: Sendable {
 
     public mutating func heard(_ sound: Loudness, for length: Double, at time: Double) {
         last = time
-        guard !sound.isSilence else { return }
+        guard !sound.isSilence else {
+            pause = pause.map { $0 + length }
+            return
+        }
         lastAlive = time
         let now = sound.decibels
         loudest = max(loudest, now)
         // It falls at once and rises slowly, so that a sentence does not lift it but a fan that is turned on does.
         let floor = min(floor.map { $0 + 1.5 * length } ?? now, now)
         self.floor = floor
+        voice = max(voice - 3 * length, now)
+        // The end of a word is softer than its beginning, and still belongs to it.
+        pause = now > max(floor + 12, voice - 25, -52) ? 0 : pause.map { $0 + length }
         talk = now > max(floor + 14, -48) ? talk + length : max(talk - length / 10, 0)
     }
 

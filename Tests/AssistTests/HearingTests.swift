@@ -35,6 +35,22 @@ import Testing
         #expect(hearing.trouble(at: 103.5) == .nothing)
     }
 
+    @Test func noticesThePauseAfterAVoice() {
+        for (room, voice) in [(-62.0, -30.0), (-45.0, -22.0)] {
+            var hearing = Hearing(at: 0)
+            for _ in 0..<20 { hearing.heard(sound(room), for: 0.1, at: 0) }
+            #expect(hearing.pause == nil)
+            for one in speech(room: room, voice: voice, seconds: 6).dropFirst(20) { hearing.heard(one, for: 0.1, at: 0) }
+            #expect((hearing.pause ?? 9) < 0.15, "Between words")
+            for _ in 0..<8 { hearing.heard(sound(room), for: 0.1, at: 0) }
+            #expect((hearing.pause ?? 0) > 0.75, "\(room)")
+        }
+        // Music without a break, and nobody who is louder.
+        var hearing = Hearing(at: 0)
+        for step in 0..<100 { hearing.heard(sound(step % 3 == 0 ? -34 : -30), for: 0.1, at: 0) }
+        #expect(hearing.pause == nil)
+    }
+
     @Test func givesAHeadsetMoreTime() {
         var hearing = Hearing(at: 0, patience: 8)
         #expect(hearing.trouble(at: 7) == nil && hearing.trouble(at: 9) == .nothing)

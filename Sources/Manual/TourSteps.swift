@@ -92,7 +92,7 @@ extension Tour {
         TourStep("watch", "Watch the set", "Press {onSet} and turn on **Watch the set**. From your first pick on, it says when the camera, the light or a prop has moved.", .on(.watchesSet), at: .onSet, more: "set-watch"),
         TourStep("dust", "Dust and hair", "In the same panel, turn on **Look for dust and hair in new photos**. Or press {findFlaws} for one photo.", .on(.looksForDust), at: .onSet, more: "dust"),
         TourStep("follow", "Everyone in the group", "Press {onSet} and turn on **Follow everyone in group shots**. It says who has no good photo yet.", .on(.followsGroup), at: .onSet, more: "group-shots"),
-        TourStep("voice", "Hands full?", "{voice} turns on voice control. Then say \"Camera, shoot\" or \"Camera, mark that one\". It needs macOS 26 and the microphone.", at: .onSet, more: "voice"),
+        TourStep("voice", "Hands full?", "{voice} turns on voice control. Then say \"Camera, take a photo\", or several things at once: \"Camera, f8, ISO 200, a bit warmer\". It needs macOS 26 and the microphone.", at: .onSet, more: "voice"),
 
         // Handing on
         TourStep("lightroom", "Lightroom Classic", "The camera button shows how Lightroom is doing. Set it up there once. Then **Send photos as I shoot** in New Shoot adds each photo by itself.", at: .camera, more: "lightroom"),

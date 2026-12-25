@@ -13,6 +13,9 @@ final class InputMonitor {
     /// Does what a command says that is not about the screen itself. False if it cannot be done now.
     var run: (KeyCommand) -> Bool = { _ in false }
 
+    /// The Escape key first ends what speaks or works by itself. False if nothing does.
+    var interrupts: () -> Bool = { false }
+
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
     var onKeyUp: (NSEvent) -> Bool = { _ in false }
@@ -53,6 +56,7 @@ final class InputMonitor {
     }
 
     private func handle(_ event: NSEvent) -> Bool {
+        if event.type == .keyDown, event.keyCode == 53, event.isPlain, interrupts() { return true }
         // Never held back by a sheet or a text field, or something held down would stay down.
         if event.type == .keyUp { return onKeyUp(event) }
         if event.type == .keyDown, event.modifierFlags.contains(.command) { Self.refreshMenus() }

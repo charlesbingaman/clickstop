@@ -203,16 +203,63 @@ final class MicrophoneSource: SoundSource, @unchecked Sendable {
     }
 }
 
-/// `--demo --demo-voice <sound file>` speaks into a simulated microphone, over and over, as nobody talks to a Mac that tests itself.
+/// `--demo --demo-voice <sound file>` speaks into a simulated microphone, as nobody talks to a Mac that tests itself.
+/// The sound is played once, and then the room is quiet. What the app answers comes back into it, as from a loudspeaker.
 struct DemoVoice {
     let file: URL
     var microphone: Microphone { Microphone(id: "demo", name: "Demo Microphone") }
 
-    static let shared: DemoVoice? = {
+    /// The tests put their own sound here.
+    nonisolated(unsafe) static var shared: DemoVoice? = {
         let arguments = ProcessInfo.processInfo.arguments
         guard Storage.isTryout, let index = arguments.firstIndex(of: "--demo-voice"), arguments.indices.contains(index + 1) else { return nil }
         return DemoVoice(file: URL(fileURLWithPath: arguments[index + 1]))
     }()
+    static let echo = DemoEcho()
+}
+
+/// The way of the app's own voice through the room of a try-out.
+final class DemoEcho: @unchecked Sendable {
+    /// What the Mac's voice hands over, bit by bit.
+    final class Pieces: @unchecked Sendable {
+        private let lock = NSLock()
+        private var samples: [Float] = [], rate = 22_050.0, isOver = false
+
+        var isWhole: Bool { lock.withLock { isOver } }
+        var all: (samples: [Float], rate: Double) { lock.withLock { (samples, rate) } }
+
+        func finish() { lock.withLock { isOver = true } }
+
+        func add(_ buffer: AVAudioPCMBuffer) {
+            let count = Int(buffer.frameLength), step = buffer.stride
+            let new: [Float] = if let data = buffer.floatChannelData?[0] { (0..<count).map { data[$0 * step] } } else if let data = buffer.int16ChannelData?[0] { (0..<count).map { Float(data[$0 * step]) / 32_768 } } else { [] }
+            lock.withLock { (samples, rate) = (samples + new, buffer.format.sampleRate) }
+        }
+    }
+
+    private let lock = NSLock()
+    private var samples: [Float] = [], rate = 1.0, place = 0.0
+
+    /// - Returns: How long it takes, in seconds.
+    func play(_ pieces: Pieces) -> Double {
+        let (new, itsRate) = pieces.all
+        // Sound takes a moment from the app to the loudspeaker.
+        lock.withLock { (samples, rate, place) = (new, itsRate, -0.15 * itsRate) }
+        return Double(new.count) / itsRate + 0.15
+    }
+
+    func clear() { lock.withLock { samples = [] } }
+
+    /// The next part, for a microphone with another rate.
+    func next(_ count: Int, rate wanted: Double) -> [Float] {
+        lock.withLock {
+            (0..<count).map { _ in
+                defer { place += rate / wanted }
+                let index = Int(place)
+                return place >= 0 && samples.indices.contains(index) ? samples[index] * 0.6 : 0
+            }
+        }
+    }
 }
 
 /// Plays a sound file as if it came from a microphone, in pieces of a fiftieth of a second.
@@ -239,13 +286,17 @@ final class DemoSource: SoundSource, @unchecked Sendable {
     }
 
     func start() {
-        let timer = DispatchSource.makeTimerSource(queue: queue), step = Int(rate / 50) * channels
+        let timer = DispatchSource.makeTimerSource(queue: queue), step = Int(rate / 50)
         timer.schedule(deadline: .now(), repeating: .milliseconds(20), leeway: .milliseconds(2))
         timer.setEventHandler { [weak self] in
-            guard let self, samples.count > step else { return }
-            if place + step > samples.count { place = 0 }
-            let piece = Array(samples[place..<(place + step)])
-            place += step
+            guard let self else { return }
+            let echo = DemoVoice.echo.next(step, rate: rate)
+            let piece = (0..<(step * channels)).map { index -> Float in
+                let own = self.place + index < self.samples.count ? self.samples[self.place + index] : 0
+                // Even a quiet room is never quite silent.
+                return own + echo[index / self.channels] + Float.random(in: -0.0006...0.0006)
+            }
+            place += step * channels
             guard let (sound, loudness, length) = converter.convert(piece, channels: channels, rate: rate) else { return }
             hear(SoundMoment(sound: sound, loudness: loudness, length: length, kind: converter.kind))
         }

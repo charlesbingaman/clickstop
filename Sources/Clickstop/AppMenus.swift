@@ -304,6 +304,7 @@ private struct OnSetItems: View {
             Divider()
             item(.voice, "Voice Control", isOn: voice.isOn)
             MicrophonePicker(voice: voice, microphones: voice.microphones)
+            AnswerPicker(voice: voice, title: "Voice Control Answers With")
         }
     }
 
