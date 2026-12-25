@@ -63,6 +63,23 @@ import Testing
         await model.shutDown()
     }
 
+    @Test func zoomsALensForAsLongAsTheKeyIsHeld() async throws {
+        let (model, camera, folder) = try await connected(.lr1)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(model.lensTools.count == 2)
+        // A key that repeats must not stop the motor in between.
+        for _ in 0..<4 {
+            model.zoomLens(.closer)
+            try await Task.sleep(for: .milliseconds(60))
+        }
+        for _ in 0..<500 {
+            if await camera.zoomRuns.last == 0 { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(await camera.zoomRuns == [1, 0])
+        await model.shutDown()
+    }
+
     @Test func aPhotoThatIsHereIsSavedWithoutTheCamera() async throws {
         let (model, camera, folder) = try await connected()
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -123,7 +123,10 @@ extension Handbook {
             @ dot.viewfinder | Focus points | {focusAreas@live} shows where the camera focuses, as in its own viewfinder.
             @ camera.aperture | Depth of field | {depth} closes the lens to the aperture of the photo, so that you see how much is sharp.
 
-            ! focusControls focusNearer focusFarther focusMuchNearer focusMuchFarther peaking depth zoom
+            ## Zoom the lens
+            With a power zoom lens on a camera that lets the computer use its motor, two buttons beside the live view zoom closer and wider. Hold them, or hold {lensCloser} and {lensWider}. No Canon body offers this yet, and nor does the Sony A5100. It is meant for newer Sony cameras, and has only been tried with a simulated one.
+
+            ! focusControls focusNearer focusFarther focusMuchNearer focusMuchFarther lensCloser lensWider peaking depth zoom
             """),
         Article("series", "Brackets, stacks and intervals", "square.stack", "One press, many photos, and the camera as it was before when they are done.", step: "stack",
                 words: "bracketing hdr focus stacking intervalometer timelapse time lapse bulb timer long exposure schedule", """

@@ -79,6 +79,15 @@ extension ShootingModel {
     }
 }
 
+extension ShootingModel {
+    /// None without a power zoom lens on a camera that can be told to use it.
+    var lensTools: [ShootingTool] {
+        guard canZoomLens else { return [] }
+        return [ShootingTool(name: "Zoom Lens Closer", command: .lensCloser, symbol: "arrow.up.left.and.arrow.down.right", isOn: false) { [weak self] in self?.zoomLens(.closer) },
+                ShootingTool(name: "Zoom Lens Wider", command: .lensWider, symbol: "arrow.down.right.and.arrow.up.left", isOn: false) { [weak self] in self?.zoomLens(.wider) }]
+    }
+}
+
 /// Every design as a small picture. One click changes it.
 struct GridPanel: View {
     @ObservedObject var settings: ScreenSettings

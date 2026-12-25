@@ -88,6 +88,8 @@ public enum SonyControl: UInt16, Sendable, CaseIterable {
     case recordMovie = 0xD2C8
     /// Moves the lens by -7 to 7, away from the camera with positive numbers.
     case moveFocus = 0xD2D1
+    /// Zooms a power zoom lens, 1 closer and -1 wider, until it is told 0.
+    case zoomLens = 0xD2DD
     /// The place in the picture to focus on, counted in 640 by 480 parts.
     case focusPoint = 0xD2DC
     /// Dials for the older protocol. Each takes how many steps to turn.

@@ -51,7 +51,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Taking photos
     case takePhoto, takeWithoutFocus, series, focusBeforeShot, recordMovie, recordLiveView, nextCamera, allCameras
     // Live view
-    case switchView, newestPhoto, liveView, assistants, zoom, focusControls, focusNearer, focusFarther, focusMuchNearer, focusMuchFarther
+    case switchView, newestPhoto, liveView, assistants, zoom, focusControls, focusNearer, focusFarther, focusMuchNearer, focusMuchFarther, lensCloser, lensWider
     case histogram, nextScope, highlights, shadows, falseColor, mono, peaking, focusAreas, overlays, nextGrid, pictureOverlay, mirror, ownLines, depth
     case rotateLeft, rotateRight, autoRotate
     // Camera settings
@@ -112,7 +112,7 @@ extension KeyCommand {
     public var repeats: Bool {
         switch self {
         case .nextPhoto, .previousPhoto, .nextGroup, .previousGroup, .nextUnrated, .valueUp, .valueDown, .largerPhotos, .smallerPhotos,
-             .focusNearer, .focusFarther, .focusMuchNearer, .focusMuchFarther: true
+             .focusNearer, .focusFarther, .focusMuchNearer, .focusMuchFarther, .lensCloser, .lensWider: true
         default: false
         }
     }
@@ -167,6 +167,8 @@ extension KeyCommand {
         row(.focusFarther, "Focus farther", .live, at: [.live], ["."], menu: true),
         row(.focusMuchNearer, "Focus nearer in large steps", .live, at: [.live], ["⇧,"]),
         row(.focusMuchFarther, "Focus farther in large steps", .live, at: [.live], ["⇧."]),
+        row(.lensCloser, "Zoom the lens closer", .live, at: [.live], ["]"], menu: true),
+        row(.lensWider, "Zoom the lens wider", .live, at: [.live], ["["], menu: true),
         row(.overlays, "Grid lines", .live, .photos, at: KeyPlace.large.union([.live]), only: [("G", KeyPlace.shooting), ("⇧G", KeyPlace.judging)]),
         row(.nextGrid, "Next grid design", .live, .photos, at: KeyPlace.large.union([.live]), only: [("⇧G", KeyPlace.shooting)], menu: true),
         row(.pictureOverlay, "Picture over the live view", .live, at: [.live], ["O"], menu: true),

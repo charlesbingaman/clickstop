@@ -1584,6 +1584,37 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    var canZoomLens: Bool { isConnected && camera.abilities.contains(.powerZoom) }
+
+    private var lensMovement = LensZoom.stop
+    private var lensWork: Task<Void, Never>?
+    private var lensRest: Task<Void, Never>?
+
+    /// Runs the zoom motor for a moment. A key or button that is held down asks again before it rests, so it goes on evenly.
+    func zoomLens(_ movement: LensZoom) {
+        guard let session, canZoomLens else { return }
+        awake.used()
+        lensRest?.cancel()
+        lensRest = Task {
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            moveLens(.stop, session)
+        }
+        if lensMovement != movement { moveLens(movement, session) }
+    }
+
+    /// One after the other, so that a stop never overtakes its start.
+    private func moveLens(_ movement: LensZoom, _ session: any RemoteCamera) {
+        lensMovement = movement
+        let before = lensWork
+        lensWork = Task {
+            await before?.value
+            do { try await session.zoomLens(movement) } catch {
+                lensMovement = .stop
+                if !CameraError.isLinkLost(error) { problem = "The lens did not zoom. \(error.localizedDescription)" }
+            }
+        }
+    }
+
     /// - Parameters:
     ///   - factor: nil shows the whole picture.
     ///   - place: what to magnify, as fractions of the whole picture. Nil is the middle.
