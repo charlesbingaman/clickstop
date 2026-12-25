@@ -26,8 +26,10 @@ extension Handbook {
             @ xmark.app | Quit other camera apps | Only one app at a time can control the camera: EOS Utility, Lightroom's tethering, Capture One, Imaging Edge and Photos each hold on to it.
 
             ## Which cameras
-            The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have not been tried yet, and other Canon EOS cameras that work with
-            EOS Utility may. [Sony cameras](sony) with PC Remote are new. You can use a camera that was not tried. Clickstop says so once when it connects.
+            The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with
+            EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
+
+            [Sony cameras](sony) are next. An A5100 connects and shows its settings, and the rest has only been tried with a simulated camera.
 
             ## A fast cable
             Click the camera's name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is
@@ -36,6 +38,8 @@ extension Handbook {
             Is a cable in the way? [Connect over Wi-Fi](wireless) instead.
             """),
         Article("sony", "Shoot with a Sony", "camera.badge.ellipsis", "One setting on the camera, and what is different from a Canon.", words: "alpha a5100 a6000 a7r ii ilx-lr1 ilce pc remote mass storage mtp arw usb connection", """
+            > Sony support is new. An A5100 connects and shows its settings. Its live view, changing its settings and taking photos have only been tried with a simulated camera.
+
             ## Set it to PC Remote
             1. On the camera, press **MENU** and open the Setup menu, the one with the toolbox.
             2. Choose **USB Connection**, then **PC Remote**. On newer cameras it stands under **USB** or **Network**.
@@ -54,6 +58,7 @@ extension Handbook {
             @ dial.medium | Dials | An older camera turns its values one step after the other, so a long way takes a moment.
             @ scope | Without focusing | A Sony focuses with every half press. For a photo without focusing, Clickstop sets it to manual focus for a moment and back again.
             @ viewfinder | Place to focus | Only newer cameras can be told where to focus. On the others, set the focus area on the camera.
+            @ video.slash | No live view | An A5100 set to movies refuses to start it. Choose a photo mode on the camera, such as Auto or M.
             @ photo.on.rectangle | RAW files | They end in ARW, and are filed, shown, rated and handed on like Canon's.
             """),
         Article("wireless", "Connect over Wi-Fi", "wifi", "Shoot without a cable, when it would be in the way.", words: "wireless wlan network pair pairing eos utility cable free ip address smartphone", """

@@ -48,7 +48,9 @@ Clickstop connects by itself as soon as it finds a camera, and again after the c
 
 #### Which cameras
 
-The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have not been tried yet, and other Canon EOS cameras that work with EOS Utility may. [Sony cameras](#sony) with PC Remote are new. You can use a camera that was not tried. Clickstop says so once when it connects.
+The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
+
+[Sony cameras](#sony) are next. An A5100 connects and shows its settings, and the rest has only been tried with a simulated camera.
 
 #### A fast cable
 
@@ -60,6 +62,8 @@ Is a cable in the way? [Connect over Wi-Fi](#wireless) instead.
 ### Shoot with a Sony
 
 One setting on the camera, and what is different from a Canon.
+
+> Sony support is new. An A5100 connects and shows its settings. Its live view, changing its settings and taking photos have only been tried with a simulated camera.
 
 #### Set it to PC Remote
 
@@ -82,6 +86,7 @@ In its other settings, **Auto**, **Mass Storage** and **MTP**, the camera is a d
 - **Dials**: An older camera turns its values one step after the other, so a long way takes a moment.
 - **Without focusing**: A Sony focuses with every half press. For a photo without focusing, Clickstop sets it to manual focus for a moment and back again.
 - **Place to focus**: Only newer cameras can be told where to focus. On the others, set the focus area on the camera.
+- **No live view**: An A5100 set to movies refuses to start it. Choose a photo mode on the camera, such as Auto or M.
 - **RAW files**: They end in ARW, and are filed, shown, rated and handed on like Canon’s.
 
 <a id="wireless"></a>
