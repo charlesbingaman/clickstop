@@ -87,7 +87,8 @@ import Testing
     /// The whole way of a sentence, and "stop" while the camera works.
     @Test func stopsAtOnce() async throws {
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0))
-        await camera.setShutterDelay(.milliseconds(150))
+        // Slow enough that a busy Mac cannot finish all twenty before the word is said.
+        await camera.setShutterDelay(.seconds(1))
         let model = try await model(camera), voice = model.voice, before = voice.choices
         defer { voice.choices = before }
         voice.choices.answer = .none
@@ -98,11 +99,12 @@ import Testing
         for _ in 0..<2000 where await camera.exposures.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
         voice.hear(words("stop", at: 3), false)
         #expect(voice.answer?.words == "Stopped")
+        let atTheWord = await camera.exposures.count
         try await until { !model.isShooting && !model.hasPhotosOnTheWay }
         let taken = await camera.exposures.count
-        try await Task.sleep(for: .seconds(1))
+        try await Task.sleep(for: .milliseconds(1500))
         // One may have been on its way when the word was said.
-        #expect(await camera.exposures.count == taken && (2...4).contains(taken), "\(taken) photos")
+        #expect(await camera.exposures.count == taken && taken < 20 && (atTheWord...atTheWord + 1).contains(taken), "\(taken) photos, \(atTheWord) at the word")
         #expect(!voice.interrupt())
 
         voice.hear(words("Camera, ISO 400, banana split", at: 10), true)
