@@ -48,6 +48,8 @@ public actor SonySession: RemoteCamera {
     private var focusModeBefore: Int64?
     private var focusReturn: Task<Void, Never>?
     private var destinationBefore: Int64?
+    private var isLensZooming = false
+    private var lensStop: Task<Void, Never>?
     private var liveViewNeedsIntroduction = true
     private var liveViewRefusals = 0
     /// Whether a picture came since the camera last refused one.
@@ -143,6 +145,8 @@ public actor SonySession: RemoteCamera {
         guard isOpen else { return await transport.end() }
         if isBulbOpen { try? await endBulb() } else if isPressed { await letGo() }
         if status.isRecording { try? await stopMovie() }
+        if isLensZooming { try? await zoomLens(.stop) }
+        lensStop?.cancel()
         focusReturn?.cancel()
         await returnFocusMode()
         if let destinationBefore { try? await write(.destination, destinationBefore) }
@@ -492,6 +496,22 @@ public actor SonySession: RemoteCamera {
     // MARK: Not from the computer
 
     public func zoom(_ factor: Int, center: CGPoint?) async throws { throw CameraError.notSupported }
+    public func zoomLens(_ movement: LensZoom) async throws {
+        guard abilities.has(.zoomLens) else { throw CameraError.notSupported }
+        lensStop?.cancel()
+        let amount: Int8 = switch movement { case .closer: 1; case .wider: -1; case .stop: 0 }
+        if movement != .stop {
+            isLensZooming = true
+            // Whoever started it may be gone. No lens takes longer from one end to the other.
+            lensStop = Task {
+                guard (try? await Task.sleep(for: .seconds(15))) != nil else { return }
+                try? await zoomLens(.stop)
+            }
+        }
+        try await run(SonyOperation.control, [UInt32(SonyControl.zoomLens.rawValue)], payload: Data([UInt8(bitPattern: amount)]), busyRetries: 40)
+        if movement == .stop { isLensZooming = false }
+    }
+
     public func previewDepth(_ isOn: Bool) async throws { throw CameraError.notSupported }
     public func requestShutterCount() async throws { throw CameraError.notSupported }
     /// Sony hides its counter in a part of the photo that nobody else can read.

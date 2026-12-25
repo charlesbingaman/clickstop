@@ -21,6 +21,8 @@ public enum CameraAbility: Sendable, Hashable, CaseIterable {
     case meter
     /// Closes the lens to the chosen aperture during live view.
     case depthPreview
+    /// Zooms a lens that has a motor for it.
+    case powerZoom
 }
 
 /// Everything known about a connected camera.
@@ -181,6 +183,8 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     func zoom(_ factor: Int, center: CGPoint?) async throws
     /// Closes the lens to the chosen aperture, or opens it again.
     func previewDepth(_ isOn: Bool) async throws
+    /// Starts to zoom the lens, or changes its direction. It goes on until it is told to stop, or the lens ends.
+    func zoomLens(_ movement: LensZoom) async throws
 
     func takePhoto(autofocus: Bool) async throws
     /// Presses the shutter and keeps it down, for a burst. `letGo` must follow.
@@ -216,7 +220,11 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     var notes: [String] { get async }
 }
 
+public enum LensZoom: Sendable { case closer, wider, stop }
+
 extension RemoteCamera {
+    public func zoomLens(_ movement: LensZoom) async throws { throw CameraError.notSupported }
+
     public func measureLight() async {}
     public func isHere(_ object: CameraObject) async -> Bool { false }
     public var showsCard: Bool { true }

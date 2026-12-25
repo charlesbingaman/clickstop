@@ -54,6 +54,7 @@ extension SonySession {
         if abilities.has(.oneShot) { status.abilities.insert(.bulb) }
         if abilities.has(.recordMovie) { status.abilities.insert(.movie) }
         if abilities.has(.moveFocus) { status.abilities.insert(.focusSteps) }
+        if abilities.has(.zoomLens) { status.abilities.insert(.powerZoom) }
         if abilities.has(.focusPoint) { status.abilities.insert(.focusPoint) }
         translated = status
         return status

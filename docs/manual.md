@@ -586,6 +586,10 @@ Click the place in the live view. The frame is white while the camera focuses, g
 - **Focus points**: `Y` shows where the camera focuses, as in its own viewfinder.
 - **Depth of field**: `/` closes the lens to the aperture of the photo, so that you see how much is sharp.
 
+#### Zoom the lens
+
+With a power zoom lens on a camera that lets the computer use its motor, two buttons beside the live view zoom closer and wider. Hold them, or hold `]` and `[`. No Canon body offers this yet, and nor does the Sony A5100. It is meant for newer Sony cameras, and has only been tried with a simulated one.
+
 | Action | Keys |
 |---|---|
 | Focus controls | K |
@@ -593,6 +597,8 @@ Click the place in the live view. The frame is white while the camera focuses, g
 | Focus farther | . |
 | Focus nearer in large steps | ⇧, |
 | Focus farther in large steps | ⇧. |
+| Zoom the lens closer | ] |
+| Zoom the lens wider | [ |
 | Focus peaking | P |
 | Depth of field preview | / |
 | Zoom in, and back | Z, Space |

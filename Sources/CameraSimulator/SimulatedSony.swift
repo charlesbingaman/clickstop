@@ -39,6 +39,8 @@ public actor SimulatedSony: PTPTransport {
     public private(set) var isBulbOpen = false
     public private(set) var focusPlace: CGPoint?
     public private(set) var lens = 0
+    /// Which way the zoom motor runs, and all the ways it has run.
+    public private(set) var zoomRuns: [Int] = []
     private var frameAt = ContinuousClock.now
 
     /// Whether the picture can be made sharp.
@@ -70,7 +72,7 @@ public actor SimulatedSony: PTPTransport {
 
     public init(_ body: Body = .a5100, photo: Data, frame: Data) {
         (self.body, self.photo, self.frame) = (body, photo, frame)
-        controls = body == .a5100 ? [0xD2C1, 0xD2C2, 0xD2C3, 0xD2C8, 0xD2C5, 0xD2C7] : [0xD2C1, 0xD2C2, 0xD2C3, 0xD2C8, 0xD2C7, 0xD2CA, 0xD2D1, 0xD2DC]
+        controls = body == .a5100 ? [0xD2C1, 0xD2C2, 0xD2C3, 0xD2C8, 0xD2C5, 0xD2C7] : [0xD2C1, 0xD2C2, 0xD2C3, 0xD2C8, 0xD2C7, 0xD2CA, 0xD2D1, 0xD2DC, 0xD2DD]
         if body == .a5100, let real = SonyReport(Self.realA5100) {
             (order, entries) = (real.order, real.entries)
             // It was in Movie mode, with an empty battery. In M, more of it can be changed.
@@ -255,6 +257,7 @@ public actor SimulatedSony: PTPTransport {
         case 0xD2D1:
             guard entries[0x500A]?.value == 1 else { return 0x2002 }
             lens += Int(Self.number(payload, type: 3))
+        case 0xD2DD: zoomRuns.append(Int(Self.number(payload, type: 1)))
         case 0xD2DC:
             let place = Self.number(payload, type: 6)
             focusPlace = CGPoint(x: Double(place >> 16) / 639, y: Double(place & 0xFFFF) / 479)

@@ -54,6 +54,7 @@ struct PictureBar<Panel: View>: View {
 
     private func button(_ tool: ShootingTool) -> some View {
         BarButton(name: tool.name, symbol: tool.symbol, command: tool.command, place: place, isOn: tool.isOn, action: tool.toggle).dimmed(!tool.isAvailable)
+            .buttonRepeatBehavior(tool.command.repeats ? .enabled : .automatic)
     }
 }
 
@@ -63,7 +64,7 @@ struct LiveBar: View {
     @ObservedObject var settings: ScreenSettings
 
     var body: some View {
-        PictureBar(settings: settings, place: .live, zoom: model.zoomTool, extras: [settings.falseColorTool, settings.monoTool]) {
+        PictureBar(settings: settings, place: .live, zoom: model.zoomTool, extras: model.lensTools + [settings.falseColorTool, settings.monoTool]) {
             ToolTray(model: model, settings: settings) { settings.showsAssistants = false }
         }
     }

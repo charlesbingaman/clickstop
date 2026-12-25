@@ -2,6 +2,7 @@
 // It takes a few photos, which go to the folder given, and never lists, writes or erases a card.
 //   scripts/try-sony/build.sh && .build/try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie]
 // "reach" tries what the camera does not list: zooming a power zoom lens and changing the shooting mode. "pace" measures its dials.
+// "newer" is for bodies from 2020 on: zoom, shooting modes, focus points and lens steps in the way of the app, with pictures to compare.
 // Three more only find out what a camera answers to: "wait" waits three seconds after connecting, "picture" asks for the
 // live view's picture and "about" for its description, each just once and as the first question.
 import Foundation
@@ -9,7 +10,7 @@ import ImageCaptureCore
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = CommandLine.arguments
-guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie] [reach] [pace] [wait] [picture] [about]"); exit(2) }
+guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie] [reach] [pace] [newer] [wait] [picture] [about]"); exit(2) }
 let folder = URL(fileURLWithPath: arguments[1], isDirectory: true)
 let steps = arguments.count > 2 ? Set(arguments.dropFirst(2)) : ["look", "settings", "photos"]
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -267,6 +268,43 @@ func run() async throws {
             await answer("to \(String(next, radix: 16)) as a control", SonyOperation.control, 0x500E, [UInt8(next & 0xFF), UInt8(next >> 8 & 0xFF)])
             try await pause(1200)
             say("  it says \(String(await raw(0x500E), radix: 16))")
+        }
+    }
+    if steps.contains("newer") {
+        func picture(_ name: String) async throws {
+            for _ in 0..<100 {
+                if let frame = try await session.liveFrame() { return try frame.jpeg.write(to: folder.appendingPathComponent(name + ".jpg")) }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            say("  no picture for \(name)")
+        }
+        func pause(_ milliseconds: UInt64) async throws { try await Task.sleep(nanoseconds: milliseconds * 1_000_000); try await session.read() }
+        say("Zoom")
+        try await picture("zoom-0")
+        for (number, movement) in [LensZoom.closer, .wider].enumerated() {
+            do {
+                try await session.zoomLens(movement)
+                try await pause(1000)
+                try await session.zoomLens(.stop)
+                try await pause(400)
+                try await picture("zoom-\(number + 1)")
+                say("  \(movement), focal length \(await session.entries[0xD214]?.value ?? -1)")
+            } catch { say("  \(movement) FAILED: \(error.localizedDescription)") }
+        }
+        say("Shooting modes")
+        let mode = await session.status.values[.mode]?.name
+        for next in await session.status.choices[.mode] ?? [] { await change(.mode, to: next.name, on: session) }
+        if let mode { await change(.mode, to: mode, on: session) }
+        say("Focus points")
+        let area = await session.status.values[.focusArea]?.name
+        for (name, place) in [("left and high", CGPoint(x: 0.25, y: 0.25)), ("right and low", CGPoint(x: 0.75, y: 0.75)), ("middle", CGPoint(x: 0.5, y: 0.5))] {
+            began = Date()
+            do { say("  \(name): \(try await session.focus(at: place)) after \(ms(began)) ms, focus area \(await session.status.values[.focusArea]?.name ?? "not given")") } catch { say("  \(name) FAILED: \(error.localizedDescription)") }
+        }
+        if let area { await change(.focusArea, to: area, on: session) }
+        say("Lens steps")
+        for direction in [FocusDirection.near, .far] {
+            do { try await session.moveFocus(.large, direction); try await pause(600); say("  \(direction): sent") } catch { say("  \(direction) FAILED: \(error.localizedDescription)") }
         }
     }
     if steps.contains("pace") {

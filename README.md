@@ -452,6 +452,8 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Focus farther | . |
 | Focus nearer in large steps | ⇧, |
 | Focus farther in large steps | ⇧. |
+| Zoom the lens closer | ] |
+| Zoom the lens wider | [ |
 | Histogram, and the color under the pointer | H |
 | Next histogram view: waveform, parade, vectorscope, zones | ⇧H |
 | Blown highlights | E |

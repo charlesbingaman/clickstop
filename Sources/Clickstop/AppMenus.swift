@@ -162,6 +162,8 @@ struct AppMenus: Commands {
         item(.focusControls, focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls")
         item(.focusNearer, "Focus Nearer")
         item(.focusFarther, "Focus Farther")
+        item(.lensCloser, "Zoom Lens Closer")
+        item(.lensWider, "Zoom Lens Wider")
         item(.neutral, "White Balance from Live View", "eyedropper")
         Divider()
         OnSetItems(onSet: onSet, voice: voice, keys: settings.keys, actions: actions)

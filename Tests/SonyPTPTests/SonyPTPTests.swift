@@ -232,6 +232,19 @@ private final class Received: @unchecked Sendable {
         #expect(frame != nil)
     }
 
+    @Test func zoomsAPowerZoomLensAndNeverLeavesItRunning() async throws {
+        let (camera, session) = try await connected(.lr1)
+        #expect(await session.status.abilities.contains(.powerZoom))
+        try await session.zoomLens(.closer)
+        try await session.zoomLens(.stop)
+        try await session.zoomLens(.wider)
+        await session.close()
+        #expect(await camera.zoomRuns == [1, 0, -1, 0])
+        let (_, older) = try await connected()
+        #expect(await !older.status.abilities.contains(.powerZoom))
+        await #expect(throws: CameraError.notSupported) { try await older.zoomLens(.closer) }
+    }
+
     /// The A5100 closes the file format for some seconds after a photo, and names its metering in two ways.
     @Test func waitsForWhatTheCameraClosesAfterAPhoto() async throws {
         let (_, session) = try await connected()
@@ -516,7 +529,7 @@ private final class Received: @unchecked Sendable {
         let status = await session.status
         #expect(status.choices[.mode]?.map(\.name) == ["M", "Av", "Tv", "P"])
         #expect(status.values[.quality]?.name == "RAW + Large Fine")
-        #expect(status.abilities == [.meter, .bulb, .movie, .focusSteps, .focusPoint])
+        #expect(status.abilities == [.meter, .bulb, .movie, .focusSteps, .focusPoint, .powerZoom])
         // Photos go to the card too, so that none exists only once.
         #expect(await camera.value(.destination) == 0x11)
         #expect(status.keepsPhotosOnCard && status.photosLeft == 1234)

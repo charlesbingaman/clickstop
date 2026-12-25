@@ -93,6 +93,8 @@ struct AppActions {
         case .focusFarther: return when(model.focus.canMove) { model.focus.move(1) }
         case .focusMuchNearer: return when(model.focus.canMove) { model.focus.move(-1, .large) }
         case .focusMuchFarther: return when(model.focus.canMove) { model.focus.move(1, .large) }
+        case .lensCloser: return when(model.canZoomLens) { model.zoomLens(.closer) }
+        case .lensWider: return when(model.canZoomLens) { model.zoomLens(.wider) }
         case .ownLines: return when(model.hasFrame) { settings.isEditingLines ? settings.stopEditingLines() : settings.editLines() }
         case .depth: return when(model.depthTool != nil, model.toggleDepth)
 
