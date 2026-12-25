@@ -321,7 +321,7 @@ final class VoiceControl: ObservableObject {
             obey(result)
             isWaiting = result.isWaiting
         }
-        guard isWaiting, pause > 1.8 else { return }
+        guard isWaiting, pause > 1.5 else { return }
         isWaiting = false
         speech?.finish()
     }
@@ -444,11 +444,11 @@ final class VoiceControl: ObservableObject {
         speaking?.cancel()
         guard !aloud.done.isEmpty || !aloud.problems.isEmpty else { return }
         speaking = Task {
-            for _ in 0..<60 where !Task.isCancelled && (isBusy || (ears.pause ?? 9) < 1.4) { try? await Task.sleep(for: .milliseconds(100)) }
+            for _ in 0..<60 where !Task.isCancelled && (isBusy || (ears.pause ?? 9) < 2.4) { try? await Task.sleep(for: .milliseconds(100)) }
             guard !Task.isCancelled else { return }
             let (done, problems) = aloud
             aloud = ([], [])
-            guard !isBusy, (ears.pause ?? 9) >= 1.4 else { return }
+            guard !isBusy, (ears.pause ?? 9) >= 2.4 else { return }
             let isLong = done.count > 2 || !problems.isEmpty && !done.isEmpty
             speaker.say((problems.prefix(1) + (!isLong ? done : problems.isEmpty ? ["All done"] : ["The rest is done"])).joined(separator: ". "))
         }

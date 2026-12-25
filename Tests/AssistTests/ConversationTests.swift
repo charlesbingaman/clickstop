@@ -106,7 +106,9 @@ import Testing
         var talk = Conversation(name: "Camera", needsName: true)
         let result = talk.hear(words("Camera ISO 800. 800.", at: 0), isFinal: true)
         #expect(result.commands == [.change(.iso, "800")] && result.unclear.isEmpty)
-        #expect(talk.hear(words("Camera ISO 125, 1/125", at: 10), isFinal: true).commands.count == 2)
+        #expect(talk.hear(words("Camera ISO 800 800.", at: 20), isFinal: true).commands == [.change(.iso, "800")])
+        #expect(talk.hear(words("Camera ISO 800, 800.", at: 30), isFinal: true).commands.count == 2)
+        #expect(talk.hear(words("Camera ISO 125, 1/125", at: 40), isFinal: true).commands.count == 2)
     }
 
     /// Talk that sounds like commands cannot keep it awake.

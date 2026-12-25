@@ -822,9 +822,13 @@ struct SpokenGrammar {
         let plain = forms.reduce(text.lowercased()) { $0.replacingOccurrences(of: $1.0, with: $1.1, options: .regularExpression) }
         var all: [Word] = [], last: Substring = ""
         for piece in plain.split(whereSeparator: \.isWhitespace) {
-            // After a breath in "ISO, eight hundred" the Mac writes "ISO 800. 800."
+            // After a breath in "ISO, eight hundred" the Mac writes "ISO 800. 800." or "ISO 800 800." With a comma, both are meant.
             defer { last = piece }
-            if last.last == ".", piece.dropLast(piece.last == "." ? 1 : 0) == last.dropLast(), last.count > 2, last.dropLast().allSatisfy(\.isNumber) { continue }
+            let before = last.dropLast(last.last == "." ? 1 : 0)
+            if before.count > 1, before.allSatisfy(\.isNumber), piece.dropLast(piece.last == "." ? 1 : 0) == before {
+                if piece.last == ".", !all.isEmpty { all[all.count - 1].endsClause = true }
+                continue
+            }
             let bare = piece.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'()-\u{2026}\u{201C}\u{201D}"))
             let isEnd = piece.last.map { ".,;:!?\u{2026}".contains($0) } ?? false
             guard !bare.isEmpty else {
