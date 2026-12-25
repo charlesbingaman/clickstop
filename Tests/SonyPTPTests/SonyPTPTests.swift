@@ -232,6 +232,7 @@ private final class Received: @unchecked Sendable {
         #expect(frame != nil)
     }
 
+<<<<<<< HEAD
     @Test func zoomsAPowerZoomLensAndNeverLeavesItRunning() async throws {
         let (camera, session) = try await connected(.lr1)
         #expect(await session.status.abilities.contains(.powerZoom))
@@ -245,6 +246,8 @@ private final class Received: @unchecked Sendable {
         await #expect(throws: CameraError.notSupported) { try await older.zoomLens(.closer) }
     }
 
+=======
+>>>>>>> origin/main
     /// The A5100 closes the file format for some seconds after a photo, and names its metering in two ways.
     @Test func waitsForWhatTheCameraClosesAfterAPhoto() async throws {
         let (_, session) = try await connected()
