@@ -52,12 +52,17 @@ twice: never a step of a dial, and never the fetching of a photo.
 `0x1008` and then `0x1009` for the handle 0xFFFFC002. The real A5100 stalled at `0x1008`, twice, while it was in Movie mode with an
 empty battery (confirmed). The likely reason is the mode: Sony's Imaging Edge Webcam shows live view of the A5100 over this very
 connection, and its [instructions](https://support.d-imaging.sony.co.jp/app/webcam/en/instruction) ask to set this camera to Auto
-first and to turn to movies only once there is a picture. Whether M works from the start is to be tried. Sony's Imaging Edge
+first and to turn to movies only once there is a picture. On 2026-12-25 it was refused twice more, with a full battery, and after that the
+camera answered nothing at all until it was plugged in again (confirmed; its mode was not written down). Later the same day it was in M,
+nothing stalled, and a photo arrived (confirmed). So the app does not ask an A5100 for live view while it is in Movie mode, unless
+there was a picture before. Another body is asked there once. Sony's Imaging Edge
 Remote controls the A5100 without live view, and shows it for the A7R II
 ([list](https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/index.php)). 0xD221 was 0 the first time and 2 the
 second; 2 probably means that live view is on (assumed).
 
-ImageCaptureCore on macOS 27 opens the camera and passes these commands on (confirmed).
+ImageCaptureCore on macOS 27 opens the camera and passes these commands on (confirmed). When the camera drops off and comes back,
+macOS can announce it again without ever having taken the first one away (confirmed). The app lets go of an older camera in the
+same USB place.
 
 ## Never sent
 
@@ -70,7 +75,7 @@ waiting, can hang it (reported), so neither is ever done.
 As the real camera listed them, in its own order. Nothing here is guessed except the names.
 
 The whole answer is in the simulated camera (`SimulatedSony.realA5100`). It lists values that the camera's menus do not have, such
-as ISO 25 and 102400.
+as ISO 25 and 102400. The real camera did not change to 25 (confirmed), so the app offers 100 to 25600.
 
 | Code | Setting | Can be |
 |---|---|---|

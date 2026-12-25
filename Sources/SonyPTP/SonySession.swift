@@ -50,6 +50,8 @@ public actor SonySession: RemoteCamera {
     private var destinationBefore: Int64?
     private var liveViewNeedsIntroduction = true
     private var liveViewRefusals = 0
+    /// Whether a picture came since the camera last refused one.
+    private var liveViewRuns = false
     private var liveViewRestsUntil = ContinuousClock.now
 
     /// How often the camera has stalled the cable, and the work of getting it to answer again.
@@ -205,7 +207,10 @@ public actor SonySession: RemoteCamera {
         for (property, order) in [(SonyProperty.shutterSpeed, SonyDial.Order.shutterSpeed), (.aperture, .number), (.iso, .listed), (.exposureCompensation, .number)] {
             guard let entry = entry(property) else { continue }
             var dial = dials[property] ?? SonyDial(order, Self.scale(of: property, entry, model: info.model))
-            if order == .listed, !entry.choices.isEmpty, dial.scale != entry.choices { dial = SonyDial(order, entry.choices) }
+            if order == .listed, !entry.choices.isEmpty {
+                let scale = Self.scale(of: property, entry, model: info.model)
+                if dial.scale != scale { dial = SonyDial(order, scale) }
+            }
             if isOther { dial.forget() }
             dial.saw(entry.value)
             dials[property] = dial
@@ -221,9 +226,13 @@ public actor SonySession: RemoteCamera {
             return [SonyValue.bulb] + SonyValue.shutterSpeeds.filter { !isSmall || $0 <= 1 << 16 | 4000 || $0 >= 2 << 16 }
         case .aperture where entry.choices.isEmpty: return SonyValue.apertures
         case .exposureCompensation: return entry.choices.filter { SonyValue.value($0, of: property) != nil }.sorted()
+        case .iso where model == "ILCE-5100": return entry.choices.filter { isRealISO($0) }
         default: return entry.choices
         }
     }
+
+    /// An A5100 lists 25 to 80 and more than 25600 as well, which neither its menus have nor its dial reaches.
+    private static func isRealISO(_ value: Int64) -> Bool { value & 0xFF_FFFF == 0xFF_FFFF || (100...25600).contains(value & 0xFF_FFFF) }
 
     /// Hands over the photos that have appeared since the last call.
     public func takePendingObjects() -> [CameraObject] {
@@ -366,14 +375,16 @@ public actor SonySession: RemoteCamera {
 
     /// Where the dial has come to rest. It answers late, and a long way can take it more than one report.
     private func rest(of property: SonyProperty, from: Int64, wanted: Int64) async throws -> Int64 {
-        var last = from
-        let end = ContinuousClock.now + .milliseconds(1500)
+        var last = from, since = ContinuousClock.now
+        let end = since + .milliseconds(1500)
         while .now < end {
             try await Task.sleep(for: .milliseconds(25))
             try await read()
             let now = value(property) ?? from
-            if now == wanted || (now != from && now == last) { return now }
-            last = now
+            if now == wanted { return now }
+            if now != last { (last, since) = (now, .now) }
+            // Another step on top of one that is still under way would go too far.
+            if now != from, .now - since > .milliseconds(150) { return now }
         }
         return last
     }
@@ -393,12 +404,14 @@ public actor SonySession: RemoteCamera {
         // A photo goes first, because it takes the cable for longer than a frame.
         if let fetching { try await fetching.value }
         let operation = liveViewNeedsIntroduction ? PTPOperation.getObjectInfo : PTPOperation.getObject
+        // A real A5100 that was asked in Movie mode stopped answering altogether, so it is not asked there. Sony's own webcam
+        // program has its owners start in Auto and turn to movies later. Another body is asked once.
+        let isMovie = value(.mode).map { SonyValue.movieModes.contains($0 & 0xFFFF) } == true
+        if isMovie, !liveViewRuns, liveViewRefusals > 0 || info.model == "ILCE-5100" { throw CameraError.noLiveViewInMovieMode }
         // Until the third refusal it can be passing, as while the camera wakes up.
         func refused() throws -> LiveFrame? {
             guard liveViewRefusals > 2 else { return nil }
-            // Sony's own webcam program asks owners of an A5100 to start in Auto and to turn to movies later.
-            let isMovie = value(.mode).map { SonyValue.movieModes.contains($0 & 0xFFFF) } == true
-            throw isMovie ? CameraError.noLiveViewInMovieMode : CameraError.refused(operation: operation, response: PTPResponse.none)
+            throw CameraError.refused(operation: operation, response: PTPResponse.none)
         }
         guard .now >= liveViewRestsUntil else { return try refused() }
         let reply = try await send(operation, [SonyObject.liveView])
@@ -407,6 +420,7 @@ public actor SonySession: RemoteCamera {
         case PTPResponse.none:
             // Each refusal holds up the commands after it, so it is asked less and less often, and in the other way.
             liveViewRefusals += 1
+            liveViewRuns = false
             liveViewRestsUntil = .now + .milliseconds(min(250 << min(liveViewRefusals, 5), 4000))
             liveViewNeedsIntroduction.toggle()
             liveViewNote = "\(String(operation, radix: 16)) refused without a word, \(liveViewRefusals) times"
@@ -425,7 +439,7 @@ public actor SonySession: RemoteCamera {
             liveViewNote = "unreadable, " + reply.data.prefix(64).map { String(format: "%02x", $0) }.joined(separator: " ")
             return nil
         }
-        liveViewRefusals = 0
+        (liveViewRefusals, liveViewRuns) = (0, true)
         liveViewNote = "\(jpeg.count) bytes after " + reply.data.prefix(32).map { String(format: "%02x", $0) }.joined(separator: " ")
         return LiveFrame(jpeg: jpeg)
     }

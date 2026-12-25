@@ -219,6 +219,8 @@ private final class Received: @unchecked Sendable {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(told as? CameraError == .noLiveViewInMovieMode)
+        // The real one stops answering when it is asked there.
+        #expect(await session.stalls == 0)
         await camera.change(.mode, to: 1)
         try await session.read()
         #expect(try await session.liveFrame() != nil)

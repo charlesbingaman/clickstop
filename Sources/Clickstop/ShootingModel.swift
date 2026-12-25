@@ -58,6 +58,8 @@ final class ShootingModel: ObservableObject {
     /// The picture changes 28 times a second, so only the views that draw it follow it.
     let live = LivePicture()
     @Published private(set) var hasFrame = false
+    /// Why a connected camera shows no live view. It is asked again and again, so this can pass.
+    @Published private(set) var liveViewFault: String?
     private(set) var frame: CGImage? {
         get { live.frame }
         set {
@@ -552,7 +554,6 @@ final class ShootingModel: ObservableObject {
     func found(_ id: CameraID, _ driver: CameraDriver) {
         // While the camera on screen is away, another one takes its place, as after a change of the body.
         guard session != nil, shown?.name != id else { return connect(id, driver) }
-        sideFaults[id] = nil
         add(SideCamera(id: id, name: id, driver: driver, session: driver.connect(lostSessions[id]), isOpen: false))
         log.add(.event, "\(id) is connected beside \(shown?.name ?? "another camera")")
     }
@@ -563,6 +564,7 @@ final class ShootingModel: ObservableObject {
         }
         side.onPhoto = { [weak self] side, photo in try await self?.copy(photo, from: side) }
         side.onReady = { [weak self] side in
+            self?.sideFaults[side.id] = nil
             self?.lostSessions[side.name] = nil
             self?.bringBack(to: side)
         }
@@ -764,6 +766,7 @@ final class ShootingModel: ObservableObject {
                     continue
                 }
                 faults = 0
+                if liveViewFault != nil { liveViewFault = nil }
                 // The camera sends the next one while this one is measured and drawn. Photos on their way to the Mac go first.
                 let asks = !isCopying
                 async let coming = asks ? session.liveFrame() : nil
@@ -790,9 +793,11 @@ final class ShootingModel: ObservableObject {
                 // A camera that shows a menu or records a movie can refuse for a while.
                 faults += 1
                 previous = nil
-                if faults == 10 {
+                // Without a picture there is room to say it at once. A picture that stops for a moment can stay.
+                if faults >= (hasFrame ? 10 : 3) {
+                    if hasFrame { problem = "Live view stopped. It returns by itself once the camera allows it. \(error.localizedDescription)" }
                     frame = nil
-                    problem = "Live view stopped. It returns by itself once the camera allows it. \(error.localizedDescription)"
+                    if liveViewFault != error.localizedDescription { liveViewFault = error.localizedDescription }
                 }
                 try? await Task.sleep(for: .milliseconds(faults < 10 ? 200 : 1000))
             }
@@ -1533,9 +1538,11 @@ final class ShootingModel: ObservableObject {
                     let began = ContinuousClock.now
                     try await session.set(setting, to: next)
                     timings.add(.setting, since: began)
-                    // The camera confirms with an event. Without one, its own value counts.
+                    // The camera confirms with an event. Without one, its own value counts. What is on screen can be older
+                    // than the answer, so there is always time for the news to get here.
+                    let sent = ContinuousClock.now
                     while wanted[setting] == next, camera.values[setting] != next,
-                          ContinuousClock.now - began < .milliseconds(500) {
+                          ContinuousClock.now - sent < .milliseconds(500) {
                         try await Task.sleep(for: .milliseconds(10))
                     }
                     guard wanted[setting] == next else { continue }
@@ -2008,6 +2015,7 @@ final class ShootingModel: ObservableObject {
         link = nil
         isSilent = false
         frame = nil
+        liveViewFault = nil
         photoTotal = nil
         shotISO = nil
         isReadingShutterCount = false

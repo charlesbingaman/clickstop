@@ -262,6 +262,8 @@ struct Viewer: View {
                 .saturation(0).opacity(0.35)
         } else if model.isSwitchingCamera {
             ContentUnavailableView("Changing Cameras", systemImage: "arrow.triangle.2.circlepath.camera", description: Text(model.status))
+        } else if model.isConnected, let fault = model.liveViewFault {
+            ContentUnavailableView("No Live View", systemImage: "video.slash", description: Text(fault))
         } else if model.isConnected {
             ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {
