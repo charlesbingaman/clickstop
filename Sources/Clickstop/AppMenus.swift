@@ -16,6 +16,7 @@ struct AppMenus: Commands {
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var desk: PhotoDesk
     @ObservedObject private var library: LibraryModel
+    @ObservedObject private var place: ShownPlace
     @ObservedObject private var culled: PhotoDesk
     @ObservedObject private var choice: LibraryChoice
     @ObservedObject private var client: ClientReview
@@ -40,6 +41,7 @@ struct AppMenus: Commands {
         focus = model.focus
         desk = model.desk
         library = model.library
+        place = model.library.shown
         culled = model.library.desk
         choice = model.library.choice
         client = model.client

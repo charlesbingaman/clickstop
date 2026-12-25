@@ -199,11 +199,11 @@ import Testing
 
     @Test func theNumberStaysInTheTitleBar() {
         let name = "2026.12.24_Portraits Lena_0001"
-        #expect(ShootingView.subtitle(set: "", next: name, room: 40) == "Next: " + name)
+        #expect(ShootTitle.subtitle(set: "", next: name, room: 40) == "Next: " + name)
         for room in 24...60 {
-            let title = ShootingView.subtitle(set: "Window light", next: name, room: room)
+            let title = ShootTitle.subtitle(set: "Window light", next: name, room: room)
             #expect(title.hasSuffix("_0001") && title.count <= room)
         }
-        #expect(ShootingView.subtitle(set: "Window light", next: name, room: 60) == "Window light  Next: " + name)
+        #expect(ShootTitle.subtitle(set: "Window light", next: name, room: 60) == "Window light  Next: " + name)
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The first place of every toolbar in the main window. It is there in each mode, so what follows it never moves.
@@ -107,6 +108,7 @@ final class SegmentSeat: NSView {
         shown.show(chosen, tip: tip)
         shown.setFrameOrigin(.zero)
         addSubview(shown)
+        shown.takeGlass()
     }
 
     /// The place of the chosen word, or -1.
@@ -126,7 +128,8 @@ extension NSWindow {
     }
 }
 
-/// The picker itself. It keeps its size whatever room it has: a new toolbar starts with none, and the words would follow.
+/// The picker itself: the system's control as it is, with its glass, its slide and its sounds for VoiceOver. It keeps its size
+/// whatever room it has: a new toolbar starts with none, and the words would follow.
 final class Segments: NSView {
     let size: CGSize
     let name: String
@@ -135,26 +138,21 @@ final class Segments: NSView {
     private let control: NSSegmentedControl
     private var chosen = Binding.constant(-1)
     private var spares: [Segments] = []
-    /// A `SwitchGlass`, unless this is a copy.
-    private var glass: AnyObject?
-    /// Then the glass can be ahead of what is chosen.
-    private var isInHand = false
 
-    /// With this much room around each word. Its glass gets higher by `lift` while it moves. Without one it is the system's.
-    init(_ name: String, _ words: [String], room: CGFloat, lift: CGFloat? = nil) {
+    /// With this much room around each word.
+    init(_ name: String, _ words: [String], room: CGFloat) {
         (self.name, self.words, self.room) = (name, words, room)
         control = NSSegmentedControl(labels: words, trackingMode: .selectOne, target: nil, action: nil)
         control.controlSize = .large
         // VoiceOver reads the cell and not the control around it.
         control.cell?.setAccessibilityLabel(name)
-        var widths: [CGFloat] = []
         if #available(macOS 26, *) {
             // As the system's own picker in a toolbar, which is as high as the buttons beside it.
             control.controlSize = .extraLarge
             let font = control.font ?? .systemFont(ofSize: NSFont.systemFontSize)
-            widths = words.map { ($0 as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + room }
+            let widths = Self.widths(for: words.map { ($0 as NSString).size(withAttributes: [.font: font]).width }, room: room)
             for (index, width) in widths.enumerated() { control.setWidth(width, forSegment: index) }
-            size = CGSize(width: widths.reduce(CGFloat(4 + 4 * words.count), +), height: 36)
+            size = Self.size(for: widths)
         } else {
             size = control.fittingSize
         }
@@ -162,32 +160,21 @@ final class Segments: NSView {
         control.target = self
         control.action = #selector(press)
         control.frame = bounds
-        if #available(macOS 26, *), let lift {
-            let glass = SwitchGlass(for: control, rests: Self.rests(of: widths, in: size), lift: lift) { hasWords in
-                let blank = NSSegmentedControl(labels: hasWords ? words : words.map { _ in "" }, trackingMode: .selectOne, target: nil, action: nil)
-                blank.controlSize = .extraLarge
-                for (index, width) in widths.enumerated() { blank.setWidth(width, forSegment: index) }
-                blank.frame = CGRect(origin: .zero, size: size)
-                return blank
-            }
-            glass.layers.forEach(addSubview)
-            self.glass = glass
-        }
         addSubview(control)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    /// Where the system draws the glass for words this wide, as measured on macOS 27: never narrower than high, five points
-    /// apart, and all of it in the middle.
-    static func rests(of widths: [CGFloat], in size: CGSize) -> [CGRect] {
-        let high = size.height - 8, wide = widths.map { max($0, high) }
-        let all = wide.reduce(CGFloat(5 * (wide.count - 1)), +)
-        var x = (size.width - all) / 2
-        return wide.map { width in
-            defer { x += width + 5 }
-            return CGRect(x: x, y: 4, width: width, height: high)
-        }
+    /// How the system draws it on macOS 26 and 27: glass four points inside the bar all round, five points between two words,
+    /// and never narrower than high. It takes that room in any case, so a narrower word would push the ends out of the bar.
+    static let margin: CGFloat = 4, gap: CGFloat = 5, height: CGFloat = 36
+
+    static func widths(for words: [CGFloat], room: CGFloat) -> [CGFloat] {
+        words.map { max($0.rounded(.up) + room, height - 2 * margin) }
+    }
+
+    static func size(for widths: [CGFloat]) -> CGSize {
+        CGSize(width: widths.reduce(2 * margin + gap * CGFloat(max(widths.count - 1, 0)), +), height: height)
     }
 
     /// One that looks the same. Each new toolbar wants one for a moment, so the last is used again.
@@ -197,87 +184,135 @@ final class Segments: NSView {
 
     func show(_ chosen: Binding<Int>, tip: String) {
         self.chosen = chosen
-        if !isInHand { slide(to: chosen.wrappedValue, atOnce: false) }
-        let seen = glass == nil ? control : self
-        if seen.toolTip != tip { seen.toolTip = tip }
+        select(chosen.wrappedValue)
+        if control.toolTip != tip { control.toolTip = tip }
     }
 
-    /// To be called right before a word is chosen by other means than the switch, so that the glass is on its way
-    /// before the app is busy.
-    func slide(to index: Int, atOnce: Bool = true) {
-        guard #available(macOS 26, *), let glass = glass as? SwitchGlass, window != nil, glass.index != index,
-              glass.rests.indices.contains(glass.index), glass.rests.indices.contains(index) else { return select(index) }
-        control.selectedSegment = index
-        glass.slide(to: index, atOnce: atOnce)
-    }
-
-    private func select(_ index: Int) {
-        if control.selectedSegment != index { control.selectedSegment = index }
-        if #available(macOS 26, *), let glass = glass as? SwitchGlass, glass.index != index { glass.rest(at: index) }
-    }
-
-    /// The control did it by itself: with the arrow keys, or for VoiceOver.
-    @objc private func press() { take(control.selectedSegment) }
-
-    private func take(_ index: Int) {
-        slide(to: index)
-        chosen.wrappedValue = index
-        // What was not taken does not look chosen.
-        slide(to: chosen.wrappedValue)
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        guard #available(macOS 26, *), window != nil, let glass = glass as? SwitchGlass else { return }
-        glass.goOn()
-    }
-
-    // MARK: The mouse, where the glass is not the system's
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        let hit = super.hitTest(point)
-        return hit == nil || glass == nil ? hit : self
-    }
-
-    override var mouseDownCanMoveWindow: Bool { false }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { control.acceptsFirstMouse(for: event) }
-
-    /// Waits for the release by itself, as the system's control does. Otherwise a new toolbar, which comes right after
-    /// a switch, could swallow the release of a quick next click.
-    override func mouseDown(with event: NSEvent) {
-        guard #available(macOS 26, *), let glass = glass as? SwitchGlass, let window, control.isEnabled,
-              !event.modifierFlags.contains(.control) else { return super.mouseDown(with: event) }
-        let corner = convert(NSPoint.zero, to: nil), down = event.locationInWindow.x - corner.x
-        guard let word = Self.nearest(to: down, in: glass.rests) else { return }
-        let from = glass.index, off = down - glass.rests[word].midX
-        var pulls = false
-        isInHand = true
-        glass.slide(to: word, isHeld: true)
-        while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp], until: .distantFuture, inMode: .eventTracking, dequeue: true) {
-            let point = NSPoint(x: next.locationInWindow.x - corner.x, y: next.locationInWindow.y - corner.y)
-            // A click is never quite still.
-            if abs(point.x - down) > 3 { pulls = true }
-            if next.type == .leftMouseUp {
-                isInHand = false
-                // Let go beside the switch, nothing is chosen.
-                let isOver = bounds.insetBy(dx: -8, dy: -8).contains(point)
-                return letGo(at: isOver ? Self.nearest(to: pulls ? point.x - off : point.x, in: glass.rests) ?? from : from)
-            }
-            if pulls { glass.follow(point.x - off) }
+    /// Put into a toolbar that is on screen already, the system's control has the glass that slides only at times (macOS 27.4): at
+    /// others it takes the flat kind, which jumps, and keeps it. A word that is set again once it is there always gets it the right
+    /// one. Each toolbar is a new chance to lose it.
+    func takeGlass() {
+        guard let word = words.first else { return }
+        control.setLabel("", forSegment: 0)
+        control.setLabel(word, forSegment: 0)
+        // Handed over at the end of a slide, the glass stays half a point from its place until something asks for it again.
+        Task {
+            control.needsDisplay = true
+            try? await Task.sleep(for: .seconds(0.3))
+            control.needsDisplay = true
         }
-        isInHand = false
-        letGo(at: from)
     }
 
-    private func letGo(at word: Int) {
-        guard #available(macOS 26, *), let glass = glass as? SwitchGlass else { return }
-        control.selectedSegment = word
-        glass.slide(to: word)
-        if word != chosen.wrappedValue { take(word) }
+    private var source: AnyObject?
+    private var link: AnyCancellable?
+
+    /// Chooses each new word by itself. Shown by SwiftUI it would come with a new layout of the whole toolbar, which takes longer
+    /// than a frame, just when the glass starts to slide.
+    func follow(_ source: AnyObject, _ changes: some Publisher<Int, Never>) {
+        guard self.source !== source else { return }
+        self.source = source
+        link = changes.removeDuplicates().dropFirst().sink { [weak self] in self?.select($0) }
     }
 
-    static func nearest(to x: CGFloat, in rests: [CGRect]) -> Int? {
-        rests.indices.min { abs(rests[$0].midX - x) < abs(rests[$1].midX - x) }
+    /// The glass slides there also when a key or the camera chose the word. Set plainly, it would jump.
+    func select(_ index: Int) {
+        guard control.selectedSegment != index else { return }
+        let slides = window != nil && control.selectedSegment >= 0 && index >= 0
+        if #available(macOS 26, *), slides, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            NSAnimationContext.animate(.smooth(duration: 0.3)) { control.selectedSegment = index }
+        } else {
+            control.selectedSegment = index
+        }
+    }
+
+    @objc private func press() {
+        chosen.wrappedValue = control.selectedSegment
+        // What was not taken does not look chosen.
+        select(chosen.wrappedValue)
+    }
+
+    // MARK: Waiting for the glass
+
+    private var slide: Slide?
+
+    /// Runs when the glass has come to rest, or at once where none slides. Of several, only the last one runs.
+    /// - Parameter holdsBar: the rest of the toolbar still belongs to what was left, so clicks on it go nowhere until then.
+    func afterSlide(holdsBar: Bool = false, _ action: @escaping () -> Void) {
+        slide?.stop()
+        slide = nil
+        guard #available(macOS 26, *), let window, window.isVisible, !isHiddenOrHasHiddenAncestor, !visibleRect.isEmpty,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return action() }
+        slide = Slide(of: control, holdsBar: holdsBar) { [weak self] in
+            self?.slide = nil
+            action()
+        }
+    }
+}
+
+/// Watches the glass of a control until it has arrived. The system says for none of its own slides when that is, but the glass is
+/// a layer whose place can be read.
+@MainActor
+private final class Slide: NSObject {
+    private let control: NSControl
+    private let action: () -> Void
+    private var link: CADisplayLink?
+    private var monitor: Any?
+    private var places: [CGRect] = []
+    private var hasMoved = false
+    private var still = 0
+    private let start = CACurrentMediaTime()
+
+    init(of control: NSControl, holdsBar: Bool, _ action: @escaping () -> Void) {
+        (self.control, self.action) = (control, action)
+        super.init()
+        link = control.displayLink(target: self, selector: #selector(look))
+        link?.add(to: .main, forMode: .common)
+        if holdsBar {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+                MainActor.assumeIsolated { self?.isForOldBar(event) ?? false } ? nil : event
+            }
+        }
+        // A window that is covered up gets no frames.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.end()
+        }
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func end() {
+        guard link != nil else { return }
+        stop()
+        action()
+    }
+
+    @objc private func look() {
+        let new = Self.frames(in: control.layer)
+        let moved = new.count == places.count ? zip(new, places).map { max(abs($0.minX - $1.minX), abs($0.maxX - $1.maxX)) }.max() ?? 0 : .infinity
+        if !places.isEmpty, moved >= 0.15 { hasMoved = true }
+        places = new
+        still = moved < 0.15 ? still + 1 : 0
+        // It takes a few frames until it leaves, and the flat kind of switch never does.
+        if still >= 3, hasMoved || CACurrentMediaTime() - start > 0.3 { end() }
+    }
+
+    private static func frames(in layer: CALayer?) -> [CGRect] { (layer?.sublayers ?? []).flatMap { [$0.frame] + frames(in: $0) } }
+
+    private func isForOldBar(_ event: NSEvent) -> Bool {
+        guard let window = control.window, let source = event.window else { return false }
+        // What the old toolbar has opened goes away with it.
+        guard source === window else { return source.parent === window }
+        guard let root = window.contentView?.superview else { return false }
+        var bar: NSView = control
+        while let next = bar.superview, next !== root { bar = next }
+        let place = event.locationInWindow
+        return bar.frame.contains(root.convert(place, from: nil)) && !control.bounds.contains(control.convert(place, from: nil))
     }
 }
 
@@ -286,7 +321,8 @@ extension View {
     @ViewBuilder func ownGlass() -> some View {
         if #available(macOS 26, *) {
             // The toolbar leaves less room beside what has no glass from it.
-            glassEffect(.regular, in: .capsule).padding(.horizontal, 4)
+            // It lights up when pressed, as the toolbar's does.
+            glassEffect(.regular.interactive(), in: .capsule).padding(.horizontal, 4)
         } else {
             self
         }
