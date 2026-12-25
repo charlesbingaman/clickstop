@@ -25,6 +25,8 @@ import Testing
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let model = ShootingModel()
         let camera = SimulatedSony(body, photo: DemoPicture.jpeg(width: 1500, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0))
+        // Otherwise a test that starts meanwhile would file its photos in here too.
+        model.shoots.keepsNothing = true
         model.startShoot(Shoot(name: "Sony", set: "", root: folder))
         model.startDemo(with: camera)
         try await until { model.isConnected && model.hasFrame }
