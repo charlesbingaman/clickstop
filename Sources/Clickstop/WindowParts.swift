@@ -91,6 +91,8 @@ final class SegmentSeat: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // Already there, it goes with the whole bar into the window for full screen, or back.
+        if kept.superview === self, window?.holdsToolbar == true { kept.takeGlass() }
         takePlace()
     }
 
