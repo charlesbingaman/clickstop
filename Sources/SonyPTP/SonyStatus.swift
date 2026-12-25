@@ -62,7 +62,7 @@ extension SonySession {
     /// What the computer may choose now.
     private func offered(_ property: SonyProperty, _ entry: SonyEntry) -> [Int64] {
         switch entry.state {
-        case .off: return []
+        case .off: guard rests(property) else { return [] }
         case .shown:
             // Older bodies call these two "display only" and take them all the same.
             guard speaks == .steps, property == .focusMode || property == .metering else { return [] }
@@ -82,7 +82,9 @@ extension SonySession {
         default:
             if let dial = dials[property] { return dial.values }
             // Values without a name mean nothing to anyone.
-            let named = entry.choices.filter { SonyValue.isNamed($0, of: property) || $0 == entry.value }
+            var named = entry.choices.filter { SonyValue.isNamed($0, of: property) || $0 == entry.value }
+            // Listed by an A5100, which does not take it.
+            if property == .focusMode, speaks == .steps, entry.value != 0x8007 { named.removeAll { $0 == 0x8007 } }
             // Two of the exposure lists come from the highest value down.
             return property == .exposureCompensationDirect || property == .exposureCompensation ? named.sorted() : named
         }
@@ -107,7 +109,7 @@ extension SonySession {
                 for level in levels { for size in sizes { found.append(SonyQuality(format: format, jpegQuality: level, size: size)) } }
             }
         } else {
-            guard let levels = entry(.compression), levels.state == .on else { return [] }
+            guard let levels = entry(.compression), levels.state == .on || rests(.compression) else { return [] }
             // An A5100 lists 0x20 and 0x23 as well, which nobody has explained yet.
             for level in levels.choices.sorted(by: >) where level < 0x20 {
                 // With a RAW, an older body always writes the large JPEG.

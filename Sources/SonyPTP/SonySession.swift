@@ -305,15 +305,41 @@ public actor SonySession: RemoteCamera {
 
     /// Gives a setting its value and waits until the camera says so.
     func write(_ property: SonyProperty, _ value: Int64, atMost: Duration = .seconds(3)) async throws {
-        guard let entry = entry(property) else { throw CameraError.notSupported }
-        if entry.value == value { return }
-        try await run(SonyOperation.setProperty, [UInt32(property.rawValue)], payload: entry.data(value), busyRetries: 40)
+        guard entry(property) != nil else { throw CameraError.notSupported }
+        if isAt(property, value) { return }
+        if rests(property) {
+            let end = ContinuousClock.now + .seconds(6)
+            repeat {
+                try await Task.sleep(for: .milliseconds(30))
+                try await read()
+            } while rests(property) && .now < end
+        }
+        guard let entry = entry(property), !rests(property) else { throw notTaken(property, value) }
+        do {
+            try await run(SonyOperation.setProperty, [UInt32(property.rawValue)], payload: entry.data(value), busyRetries: 40)
+        } catch CameraError.refused {
+            // It can close just now, which only the next report says.
+            try await readAgain()
+            guard rests(property) else { throw notTaken(property, value) }
+            return try await write(property, value, atMost: atMost)
+        }
         let end = ContinuousClock.now + atMost
         repeat {
             try await read()
-            if self.value(property) == value { return }
+            if isAt(property, value) { return }
             try await Task.sleep(for: .milliseconds(30))
         } while .now < end
+    }
+
+    /// An A5100 lists its metering in the newer numbers and then reports the older ones.
+    private func isAt(_ property: SonyProperty, _ code: Int64) -> Bool {
+        guard let now = value(property) else { return false }
+        return now == code || property == .metering && SonyValue.value(now, of: property) == SonyValue.value(code, of: property)
+    }
+
+    /// An A5100 closes these for about three seconds after each photo.
+    func rests(_ property: SonyProperty) -> Bool {
+        speaks == .steps && (property == .compression || property == .aspectRatio) && entry(property)?.state == .off
     }
 
     func press(_ control: SonyControl, _ value: UInt16, busyRetries: Int = 20) async throws {

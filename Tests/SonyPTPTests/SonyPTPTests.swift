@@ -223,7 +223,27 @@ private final class Received: @unchecked Sendable {
         #expect(await session.stalls == 0)
         await camera.change(.mode, to: 1)
         try await session.read()
-        #expect(try await session.liveFrame() != nil)
+        // It has no picture in the first moments.
+        var frame: LiveFrame?
+        for _ in 0..<200 where frame == nil {
+            frame = try await session.liveFrame()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(frame != nil)
+    }
+
+    /// The A5100 closes the file format for some seconds after a photo, and names its metering in two ways.
+    @Test func waitsForWhatTheCameraClosesAfterAPhoto() async throws {
+        let (_, session) = try await connected()
+        try await session.takePhoto(autofocus: false)
+        #expect(await session.status.choices[.quality]?.isEmpty == false)
+        try await session.set(.quality, to: SettingValue("RAW"))
+        #expect(await session.status.values[.quality]?.name == "RAW")
+        let began = ContinuousClock.now
+        try await session.set(.metering, to: SettingValue("Center-Weighted"))
+        #expect(ContinuousClock.now - began < .seconds(2))
+        #expect(await session.status.values[.metering]?.name == "Center-Weighted")
+        #expect(await session.status.choices[.focusMode]?.contains(SettingValue("Manual Reverse")) == false)
     }
 
     @Test func aStallBehindAnEarlierProgramDoesNotStopTheConnection() async throws {
