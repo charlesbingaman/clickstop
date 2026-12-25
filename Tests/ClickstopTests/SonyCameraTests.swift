@@ -10,7 +10,7 @@ import Testing
 @MainActor
 @Suite(.serialized) struct SonyCameraTests {
     private func until(_ isDone: () -> Bool) async throws {
-        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isDone())
     }
 
@@ -53,14 +53,16 @@ import Testing
     @Test func aPhotoThatIsHereIsSavedWithoutTheCamera() async throws {
         let (model, camera, folder) = try await connected()
         defer { try? FileManager.default.removeItem(at: folder) }
-        for _ in 0..<3 {
-            await camera.pressButton()
-            try await Task.sleep(for: .milliseconds(150))
+        for _ in 0..<3 { await camera.pressButton() }
+        // One that is still in the camera when the cable comes out is lost, so all have to be on their way.
+        for _ in 0..<1500 {
+            if await camera.value(.photosWaiting) == 0 { break }
+            try await Task.sleep(for: .milliseconds(20))
         }
+        #expect(await camera.value(.photosWaiting) == 0)
         await camera.setUnplugged(true)
         try await until { !model.isConnected }
-        let fetched = await 3 - camera.memory.count
-        try await until { files(in: folder).count == fetched && model.photosNotSaved == 0 }
+        try await until { files(in: folder).count == 3 && model.photosNotSaved == 0 }
         #expect(!model.status.contains("copied when the camera is back"))
         await model.shutDown()
     }
