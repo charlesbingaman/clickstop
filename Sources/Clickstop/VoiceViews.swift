@@ -48,18 +48,6 @@ extension VoiceControl {
     }
 }
 
-/// The name of the shoot, and below it the set and the next photo, or for a moment what the microphone heard.
-struct ShootTitle: ViewModifier {
-    @ObservedObject var voice: VoiceControl
-    let title: String
-    let subtitle: String
-    let room: Int
-
-    func body(content: Content) -> some View {
-        content.navigationTitle(title).navigationSubtitle(voice.line(room: room) ?? subtitle)
-    }
-}
-
 /// Moves with the sound, so that one sees at once whether the microphone hears anything.
 struct SoundBars: View {
     @ObservedObject var meter: SoundMeter

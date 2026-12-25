@@ -71,7 +71,12 @@ final class ShootingModel: ObservableObject {
     /// Photos that were taken without the cable and are being copied now.
     @Published private(set) var collecting = 0
     /// What the camera has said about itself.
-    @Published private(set) var camera = CameraStatus() { didSet { if camera.battery != oldValue.battery { batteryChanged() } } }
+    private(set) var camera = CameraStatus() {
+        didSet {
+            if camera.battery != oldValue.battery { batteryChanged() }
+            valuesChanged()
+        }
+    }
     /// The newest photo, large enough to lay over the live view.
     @Published private(set) var lastPhotoImage: CGImage?
     @Published private(set) var isZoomed = false
@@ -91,7 +96,20 @@ final class ShootingModel: ObservableObject {
     @Published var previewed: CullItem?
     @Published var showsCameraSettings = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
-    @Published private var wanted: [CameraSetting: SettingValue] = [:]
+    private var wanted: [CameraSetting: SettingValue] = [:] { didSet { valuesChanged() } }
+    /// Told of a new shooting mode before the screen is.
+    var onMode: (SettingValue, ShootingModel) -> Void = { _, _ in }
+    private var mode: SettingValue?
+    /// While the glass slides to another mode, the screen waits: it would draw every dial three times over just then, once when the
+    /// mode is asked for and twice when the camera has it. The camera itself is told at once.
+    var holdsNews = false {
+        didSet {
+            guard !holdsNews, hasNews else { return }
+            hasNews = false
+            objectWillChange.send()
+        }
+    }
+    private var hasNews = false
     private(set) var timings = Timings()
     @Published private(set) var isShooting = false
     @Published private(set) var recordingSince: Date? { didSet { stayAwake() } }
@@ -799,7 +817,7 @@ final class ShootingModel: ObservableObject {
         guard rests != isLiveViewResting else { return }
         isLiveViewResting = rests
         guard let session, isConnected else { return }
-        if rests { isZoomed = false }
+        if rests, isZoomed { isZoomed = false }
         let previous = liveViewSwitch
         liveViewSwitch = Task {
             await previous?.value
@@ -1485,12 +1503,23 @@ final class ShootingModel: ObservableObject {
     /// What a control should show: the value on its way, or else the camera's own.
     func value(of setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.values[setting] }
 
+    private func valuesChanged() {
+        if let new = value(of: .mode), new != mode {
+            let isFirst = mode == nil
+            mode = new
+            if !isFirst { onMode(new, self) }
+        }
+        if holdsNews { hasNews = true } else { objectWillChange.send() }
+    }
+
     /// What a photo would be taken with, also where the camera chooses.
     func inUse(_ setting: CameraSetting) -> SettingValue? { wanted[setting] ?? camera.inUse(setting) }
 
     /// A fast drag asks for many values. Only the newest is sent once the camera has taken the last.
     func set(_ setting: CameraSetting, to value: SettingValue) {
         guard let session, isConnected else { return }
+        // A dial never lags behind the hand.
+        if setting != .mode { holdsNews = false }
         wanted[setting] = value
         awake.used()
         guard sending.insert(setting).inserted else { return }

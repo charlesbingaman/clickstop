@@ -21,6 +21,14 @@ final class LibraryChoice: ObservableObject {
     @Published fileprivate(set) var active: URL?
 }
 
+/// Whether the window shows the library, and whether photos are judged there. Apart from the library itself, because all of its
+/// views would be drawn anew each time it opens and closes.
+@MainActor
+final class ShownPlace: ObservableObject {
+    @Published fileprivate(set) var isOpen = false
+    @Published fileprivate(set) var isCulling = false
+}
+
 /// Every shoot on the Mac: finds them, reads what the camera wrote, and picks out what is asked for.
 /// It only ever reads photos and folders, except to move a folder when someone asks for that.
 @MainActor
@@ -68,11 +76,13 @@ final class LibraryModel: ObservableObject {
         var shoots: [URL: Int] = [:]
     }
 
-    @Published var isOpen = false {
-        willSet { if newValue != isOpen { beforeOpening(newValue) } }
-        didSet {
-            guard isOpen != oldValue else { return }
-            if isOpen { refresh() } else { stopCulling() }
+    let shown = ShownPlace()
+    var isOpen: Bool {
+        get { shown.isOpen }
+        set {
+            guard newValue != shown.isOpen else { return }
+            shown.isOpen = newValue
+            if newValue { refresh() } else { stopCulling() }
             onOpen()
         }
     }
@@ -98,6 +108,7 @@ final class LibraryModel: ObservableObject {
     /// Photos whose notes are still to be read, out of all.
     @Published private(set) var reading: (done: Int, all: Int)?
     @Published private(set) var hasLooked = false
+    private var hasRead = false
     let choice = LibraryChoice()
     private(set) var selection: Set<URL> {
         get { choice.photos }
@@ -107,7 +118,10 @@ final class LibraryModel: ObservableObject {
         get { choice.active }
         set { if newValue != choice.active { choice.active = newValue } }
     }
-    @Published private(set) var isCulling = false
+    private(set) var isCulling: Bool {
+        get { shown.isCulling }
+        set { shown.isCulling = newValue }
+    }
     /// The photos to judge are on their way.
     @Published private(set) var isOpening = false
     @Published var isNamingSearch = false
@@ -133,8 +147,6 @@ final class LibraryModel: ObservableObject {
     let marks: MarkBook
     let loader: PhotoLoader
     var onOpen: () -> Void = {}
-    /// Told before any view knows that the library opens or closes.
-    var beforeOpening: (Bool) -> Void = { _ in }
     var sendToLightroom: ([PhotoRecord]) -> Void = { _ in }
     /// Opens the maker of rough copies for the client.
     var makePreview: (CullItem) -> Void = { _ in }
@@ -233,8 +245,13 @@ final class LibraryModel: ObservableObject {
     /// Such a folder is one shoot, or shows all shoots in it.
     func source(of folder: URL) -> Source { shoots(in: folder).contains { $0.folder != folder } ? .folder(folder) : .shoot(folder) }
 
+    /// Lists the shoots before the library is opened for the first time, without opening a single photo.
+    func lookAhead() { if !hasLooked, looking == nil { refresh(onlyLists: true) } }
+
     /// Looks for new shoots and photos. What was found before stays on screen in the meantime.
-    func refresh() {
+    func refresh() { refresh(onlyLists: false) }
+
+    private func refresh(onlyLists: Bool) {
         looking?.cancel()
         looking = Task(priority: .userInitiated) {
             var found = await Self.shoots(in: root, and: picked)
@@ -254,15 +271,17 @@ final class LibraryModel: ObservableObject {
                 checks.merge(listed.checks) { now, _ in now }
                 if hasNew, index + 1 == chosen.count {
                     desk.know(checks)
-                    hasLooked = true
-                    if feed == nil { isOpening = false }
+                    if !hasLooked { hasLooked = true }
+                    if feed == nil, isOpening { isOpening = false }
                     arrange()
                 }
             }
             desk.know(checks)
-            hasLooked = true
-            if feed == nil { isOpening = false }
+            if !hasLooked { hasLooked = true }
+            if feed == nil, isOpening { isOpening = false }
             arrange()
+            guard !onlyLists else { return }
+            hasRead = true
             // Then what the camera wrote, which means opening each new photo once.
             let all = records.values.reduce(0) { $0 + $1.count { $0.facts == nil } }
             var done = 0
@@ -273,7 +292,7 @@ final class LibraryModel: ObservableObject {
                 guard !Task.isCancelled else { return }
                 arrange()
             }
-            reading = nil
+            if reading != nil { reading = nil }
             for shoot in found { await describer.know(records[shoot.folder] ?? [], of: shoot) }
         }
     }
@@ -282,7 +301,7 @@ final class LibraryModel: ObservableObject {
     func lookQuietly() {
         Task {
             try? await Task.sleep(for: .seconds(30))
-            if !hasLooked, !isOpen, describer.choices.isOn { refresh() }
+            if !hasRead, !isOpen, describer.choices.isOn { refresh() }
         }
     }
 

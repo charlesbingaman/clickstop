@@ -411,6 +411,19 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(library.days.map(\.id) == ["2026-12-23", "2026-12-24"] && names(library).last == "Apples_0003")
     }
 
+    /// While nothing else is going on, the library gets ready for its first opening. Photos are opened only when it is.
+    @Test func looksAheadWithoutOpeningAPhoto() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        for index in 1...3 { try write("2026.12.24 Apples/Apples_000\(index).jpg", taken: "2026:12:24 11:00:0\(index)") }
+        let library = LibraryModel(shoots: ShootBook(), marks: marks, loader: PhotoLoader(), only: root)
+        library.lookAhead()
+        try await until { library.hasLooked && library.shelves.count == 1 }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(names(library).count == 3 && library.cameras.isEmpty && !library.isOpen)
+        library.isOpen = true
+        try await until { library.cameras == ["Canon EOS R5"] }
+    }
+
     @Test func standsByDayAndThenByShoot() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let library = try await library()

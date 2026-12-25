@@ -14,7 +14,7 @@ struct ClickstopApp: App {
     var body: some Scene {
         // Always the same name, also for a tryout: the Mac brings back open windows by name, and opens none if it is gone.
         Window("Shooting", id: "main") {
-            ShootingView(model: delegate.model, settings: delegate.settings, input: delegate.input)
+            MainView(model: delegate.model, settings: delegate.settings, input: delegate.input)
                 .frame(minWidth: 1100, minHeight: 720)
         }
         .defaultSize(width: 1512, height: 945)

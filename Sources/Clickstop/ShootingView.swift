@@ -29,23 +29,17 @@ struct ShootingView: View {
     @ObservedObject var settings: ScreenSettings
     let input: InputMonitor
     @ObservedObject private var shoots: ShootBook
-    @ObservedObject private var lightroom: LightroomLink
-    @ObservedObject private var importer: ImportModel
-    @ObservedObject private var library: LibraryModel
+    private let library: LibraryModel
     @ObservedObject private var desk: PhotoDesk
     @ObservedObject private var series: SeriesControl
     @ObservedObject private var focus: FocusControl
     @ObservedObject private var client: ClientReview
-    @ObservedObject private var copies: SecondCopies
-    @ObservedObject private var space: DriveSpace
 
     @ViewState private var active = CameraSetting.shutterSpeed
     @ViewState private var typing: CameraSetting?
-    /// Where each dial is, so that scrolling changes the one under the pointer.
+    /// Where each dial is among the controls, so that scrolling changes the one under the pointer.
     @ViewState private var dialFrames: [CameraSetting: CGRect] = [:]
-    @ViewState private var showsCamera = false
     /// The setting whose values are open in a grid.
-    @ViewState private var showsNight = false
     @ViewState private var openTile: CameraSetting?
     /// Going from flaw to flaw, which has its buttons in the column beside the photo.
     @ViewState private var isTouring = false
@@ -56,40 +50,17 @@ struct ShootingView: View {
     @ViewState private var reader = KeyReader()
     /// The key that holds the shutter down for a burst.
     @ViewState private var held: UInt16?
-    @Environment(\.undoManager) private var undoManager
-    @Environment(\.openWindow) private var openWindow
-    /// A sheet that opens together with its window never gets the cursor, so the first one waits a moment.
-    @ViewState private var hasWindow = false
 
     init(model: ShootingModel, settings: ScreenSettings, input: InputMonitor) {
         self.model = model
         self.settings = settings
         self.input = input
         shoots = model.shoots
-        lightroom = model.lightroom
-        importer = model.importer
         library = model.library
         desk = model.desk
         series = model.series
         focus = model.focus
         client = model.client
-        copies = model.copies
-        space = model.space
-    }
-
-    /// How many characters fit beside the toolbar, below the name of the shoot.
-    @ViewState private var titleRoom = 24
-    /// The camera's name leaves the toolbar first, so that no button has to.
-    @ViewState private var isNarrow = false
-
-    /// The set and the next photo. The end of the name is what changes from photo to photo, so a narrow window cuts its start.
-    static func subtitle(set: String, next: String, room: Int) -> String {
-        func cut(_ text: String, to length: Int) -> String { text.count > length ? String(text.prefix(length - 1)) + "…" : text }
-        let label = "Next: ", shortest = min(next.count, 10)
-        let forSet = room - label.count - shortest - 2
-        let set = forSet < 4 ? "" : cut(set, to: forSet)
-        let left = max(room - label.count - (set.isEmpty ? 0 : set.count + 2), shortest)
-        return (set.isEmpty ? "" : set + "  ") + label + (next.count > left ? "…" + next.suffix(left - 1) : next)
     }
 
     /// As the panels are now.
@@ -105,164 +76,6 @@ struct ShootingView: View {
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
-        ZStack {
-            if importer.isOpen {
-                ImportView(importer: importer, settings: settings, input: input).onDisappear(perform: listen)
-            } else if settings.editedMarkSet != nil {
-                MarkEditor(model: model, settings: settings, input: input).onDisappear(perform: listen)
-            } else if library.isOpen {
-                LibraryView(model: model, library: library, settings: settings, choice: library.choice, input: input).onDisappear(perform: listen)
-            } else {
-                panels
-                    .padding(Theme.gap)
-                    .modifier(ShootTitle(voice: model.voice, title: shoots.current?.title ?? "No Shoot",
-                                         subtitle: Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: titleRoom), room: titleRoom))
-                    .toolbar(id: "shooting") { toolbar }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // In steps, so that it does not draw everything anew for each point. Up to 1200 the title gets no wider, and then by half
-        // as much as the window, because the modes stay in the middle.
-        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1200) / 22, 0) * 2 } action: { titleRoom = $0 }
-        .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { isNarrow = $0 }
-        .background(Theme.ground)
-        .inked()
-        .background(WindowFinder {
-            input.window = $0
-            if let window = $0 { client.close(with: window) }
-        })
-        // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-        .inspector(isPresented: showsInspector) {
-            // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
-        }
-        .plainToolbar()
-        .modifier(SetupNaming(model: model, settings: settings))
-        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
-        .sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: desk.loader, folder: model.previewFolder(of: $0.id)) }
-        .task {
-            while input.window?.isVisible != true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
-            try? await Task.sleep(for: .milliseconds(300))
-            hasWindow = true
-        }
-        .onAppear {
-            useUndo(undoManager)
-            let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
-            input.run = { actions.run($0) }
-            input.interrupts = { [weak model = model] in model?.voice.interrupt() == true }
-            settings.help.openWindow = openWindow
-            desk.follow(settings.choices.cull)
-            listen()
-        }
-        .onDisappear { input.stop() }
-        .onChange(of: undoManager) { _, manager in useUndo(manager) }
-        .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
-        .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
-        // The keys and the scroll wheel then go to what is changed most on Fv.
-        .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
-        .onChange(of: settings.choices.turn) { model.rotate(by: settings.choices) }
-        .onChange(of: settings.choices.rotatesWithCamera) { model.rotate(by: settings.choices) }
-        .onChange(of: desk.current == nil) { model.arrange() }
-        .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
-        .dressed(settings.looks, in: library.isOpen || importer.isOpen ? .library : .shooting)
-        // Last, so that the toolbar and what it opens know them too.
-        .environment(\.keys, settings.keys)
-    }
-
-    /// Grid lines belong to the live view. The library and the marking editor bring inspectors of their own.
-    private var showsInspector: Binding<Bool> {
-        let isHere = !importer.isOpen && !library.isOpen && settings.editedMarkSet == nil
-        return Binding(get: { settings.showsInspector && isHere }, set: { if isHere { settings.showsInspector = $0 } })
-    }
-
-    // MARK: Toolbar
-
-    @ToolbarContentBuilder private var toolbar: some CustomizableToolbarContent {
-        placeItems
-        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
-        // Keeps the last two at the window's right edge.
-        if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
-        ToolbarItem(id: "client", placement: .primaryAction) {
-            Button("Client", systemImage: "person.2") { client.isOpen.toggle() }
-                .help("Show photos on a second display, or on the client's phone or tablet")
-                .matchedPopover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
-        }
-        ToolbarItem(id: "setups", placement: .primaryAction) {
-            Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
-                .help("Bring back saved camera settings, grid lines, layout and how files are kept")
-        }
-        ToolbarItem(id: "camera", placement: .primaryAction) {
-            Button { showsCamera = true } label: {
-                Label(cameraTitle, systemImage: model.hasLowBattery ? "battery.25percent" : needsAttention ? "exclamationmark.triangle" : "camera")
-                    .labelStyle(CameraLabelStyle(isShort: isNarrow))
-                    .monospacedDigit()
-            }
-            .help(isNarrow ? "\(cameraTitle). The camera, its connection and Lightroom Classic" : "The camera, its connection and Lightroom Classic")
-            .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
-            .matchedPopover(isPresented: $showsCamera, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: importer, sends: sends) }
-        }
-        ToolbarItem(id: "image", placement: .primaryAction) {
-            Button("Camera Settings", systemImage: "camera.aperture") { model.showsCameraSettings.toggle() }
-                // This symbol is partly see-through on its own, and would look switched off beside the others.
-                .symbolRenderingMode(.monochrome)
-                .tip("RAW and JPEG, color, drive, focus and all other camera settings", .cameraSettings)
-                .matchedPopover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
-                    CameraSettingsPanel(model: model, neutral: model.neutral) { model.showsCameraSettings = false }
-                }
-        }
-        ToolbarItem(id: "series", placement: .primaryAction) {
-            Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
-                .tip("Bracketing, focus stacking, interval, timer and Bulb", .series)
-                .matchedPopover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
-        }
-        helpItems
-    }
-
-    /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
-    @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
-        ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
-    }
-
-    @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
-        MarkItem()
-        ToolbarItem(id: "shoot", placement: .navigation) {
-            LeadingButton("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
-                .tip("Change the set or start a new shoot", .changeSet)
-                .matchedPopover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
-                    ShootMenu(model: model, shoots: shoots, lightroom: lightroom, codes: model.codes)
-                }
-        }
-        .customizationBehavior(.disabled)
-        // At the same places in the library, so nothing can go before them.
-        PlaceItem(library: library)
-        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: importer) }.customizationBehavior(.disabled)
-        // Few need it, so it waits in View > Customize Toolbar.
-        ToolbarItem(id: "night", placement: .primaryAction) {
-            Button("Night Mode", systemImage: "moon") { showsNight.toggle() }
-                .tip("Darken and redden the display", .nightMode)
-                .matchedPopover(isPresented: $showsNight, arrowEdge: .bottom) { NightPanel(night: settings.night) }
-        }
-        .defaultCustomization(.hidden)
-    }
-
-    private var sends: Bool { shoots.current?.sendsToLightroom == true }
-
-    /// What the photographer should know about, but not be interrupted for. A slower cable works, so it is only named in the
-    /// details. Photos that wait for Lightroom to be opened are fine too.
-    private var needsAttention: Bool {
-        model.hasLowBattery || space.rooms.contains { $0.level > .plenty } || copies.isAway || copies.fault != nil || (sends && ![.ready, .closed, .starting].contains(lightroom.state) && lightroom.waiting > 0)
-    }
-
-    private var cameraTitle: String {
-        guard let name = model.cameraName else { return "No Camera" }
-        let short = name.replacingOccurrences(of: "Canon ", with: "")
-        return model.camera.photosLeft.map { "\(short), \($0) left" } ?? short
-    }
-
-    // MARK: Panels
-
-    private var panels: some View {
         PanelStack(layout: layout, sizes: settings.choices.sizes) {
             viewer
             fading(photos, with: layout.photos == .bottom)
@@ -270,7 +83,16 @@ struct ShootingView: View {
             PanelEdge(settings: settings, panel: .photos, layout: layout)
             PanelEdge(settings: settings, panel: .controls, layout: layout)
         }
+        .padding(Theme.gap)
+        .background(Theme.ground)
+        .onAppear { if !library.isOpen { listen() } }
+        // Not watched, or all panels would be drawn anew just when they show again.
+        .onReceive(library.shown.$isOpen.dropFirst()) { if !$0 { listen() } }
+        // The keys and the scroll wheel then go to what is changed most on Fv.
+        .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
     }
+
+    // MARK: Panels
 
     /// A panel that goes from below the picture to its side fades from one place to the other. The picture has its new place at once.
     private func fading(_ panel: some View, with isBelow: Bool) -> some View {
@@ -303,7 +125,7 @@ struct ShootingView: View {
                         ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
                             active = setting
                         }
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dialFrames[setting] = $0 }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("controls")) } action: { dialFrames[setting] = $0 }
                         .tourSpot(.dials)
                     }
                     if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize).tourSpot(.tiles) }
@@ -313,6 +135,7 @@ struct ShootingView: View {
                     .frame(width: row?.shutter, height: isRow ? nil : 164)
             }
             .frame(width: area.size.width, height: area.size.height)
+            .coordinateSpace(.named("controls"))
         }
         .background(PlaceFinder(place: controlsPlace))
         .onReceive(model.onSet.$stop.map { $0 != nil }.removeDuplicates()) { isTouring = $0 }
@@ -339,14 +162,7 @@ struct ShootingView: View {
 
     // MARK: Keys and scrolling
 
-    private func useUndo(_ manager: UndoManager?) {
-        model.marks.undo = manager
-        settings.undo = manager
-    }
-
     private func listen() {
-        // Another screen may already be listening when this one is told that it is back.
-        guard !importer.isOpen, !library.isOpen, settings.editedMarkSet == nil else { return }
         model.tools = settings.choices.tools
         model.rotate(by: settings.choices)
         model.usesAutofocus = settings.choices.usesAutofocus
@@ -381,7 +197,9 @@ struct ShootingView: View {
     }
 
     private func dial(at place: CGPoint) -> CameraSetting? {
-        shoots.isChoosing || showsPhotoColumn ? nil : dials.first { dialFrames[$0]?.contains(place) == true }
+        guard !shoots.isChoosing, !showsPhotoColumn else { return nil }
+        let origin = controlsPlace.frame.origin, place = CGPoint(x: place.x - origin.x, y: place.y - origin.y)
+        return dials.first { dialFrames[$0]?.contains(place) == true }
     }
 
     private func turnsLine(at place: CGPoint) -> Bool {
@@ -413,7 +231,7 @@ struct ShootingView: View {
     }
 
     private func press(_ event: NSEvent) -> Bool {
-        guard !shoots.isChoosing, !model.isChoosingSet, model.previewed == nil, typing == nil else { return false }
+        guard !library.isOpen, !shoots.isChoosing, !model.isChoosingSet, model.previewed == nil, typing == nil else { return false }
         if settings.isEditingLines, !model.isZoomed, desk.current == nil, pressForLines(event) { return true }
         if model.onSet.press(event) || pressFixed(event) { return true }
         let place: KeyPlace = desk.current == nil ? .live : .photo
@@ -511,128 +329,5 @@ struct ShootingView: View {
             return false
         }
         return true
-    }
-}
-
-/// The shooting modes the computer may choose. On a camera with a real mode dial
-/// the dial decides, so the mode is only shown.
-private struct ModePicker: View {
-    @ObservedObject var model: ShootingModel
-    @Environment(\.keys) private var keys
-
-    /// Another camera can have other modes.
-    private static var kept: (names: [String], segments: Segments)?
-
-    private static func segments(for names: [String]) -> Segments {
-        if let kept, kept.names == names { return kept.segments }
-        // It lies in the toolbar's glass, which cuts off what gets higher than itself.
-        let segments = Segments("Shooting Mode", names, room: 16, lift: 7)
-        kept = (names, segments)
-        return segments
-    }
-
-    private func chosen(of modes: [SettingValue]) -> Binding<Int> {
-        Binding(get: { modes.firstIndex { $0 == model.value(of: .mode) } ?? -1 },
-                set: { if modes.indices.contains($0) { model.set(.mode, to: modes[$0]) } })
-    }
-
-    /// "Shooting mode. Press 1 to 8."
-    private var tip: String {
-        let all = KeyCommand.modes.prefix(model.shootingModes.count).compactMap { keys.shortcut(for: $0)?.title }
-        guard let first = all.first, let last = all.last else { return "Shooting mode" }
-        return "Shooting mode. Press \(first) to \(last)."
-    }
-
-    var body: some View {
-        let modes = model.shootingModes
-        let current = model.value(of: .mode)
-        if modes.isEmpty {
-            if let current {
-                Text("Mode \(current.name)").padding(.horizontal, 8)
-                    .help("Turn the dial on the camera to change the shooting mode.")
-            }
-        } else {
-            KeptPicker(segments: Self.segments(for: modes.map(\.name)), chosen: chosen(of: modes), tip: tip)
-        }
-    }
-}
-
-/// Two styles cannot change places in one view, so this one draws both.
-private struct CameraLabelStyle: LabelStyle {
-    let isShort: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        if isShort {
-            configuration.icon
-        } else {
-            HStack(spacing: 6) { configuration.icon; configuration.title }
-        }
-    }
-}
-
-/// What the camera button in the toolbar opens.
-struct CameraDetails: View {
-    @ObservedObject var model: ShootingModel
-    @ObservedObject var lightroom: LightroomLink
-    @ObservedObject var copies: SecondCopies
-    @ObservedObject var space: DriveSpace
-    @ObservedObject var importer: ImportModel
-    let sends: Bool
-
-    var body: some View {
-        Form {
-            Section(model.cameraName ?? "No Camera") {
-                if model.isConnected {
-                    if let level = model.camera.battery {
-                        LabeledContent("Battery") {
-                            Label("About \(level)%", systemImage: "battery.\([0, 25, 50, 75, 100].min { abs($0 - level) < abs($1 - level) } ?? 100)percent")
-                                .foregroundStyle(model.hasLowBattery ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
-                        }
-                    }
-                    if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
-                    if !model.camera.keepsPhotosOnCard {
-                        Label(copies.isOn ? "Photos go to the Mac and the second drive. The camera keeps none on its card."
-                            : "Photos go only to the Mac. The camera keeps none on its card. Settings > Files can save each one to a second drive too.",
-                              systemImage: "info.circle").foregroundStyle(Theme.soft)
-                    }
-                    if model.isWireless {
-                        LabeledContent("Connection", value: "Wi-Fi")
-                        if let speed = model.timings.summary(.downloadRate) {
-                            LabeledContent("Copying speed", value: "About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s")
-                        }
-                        Label(model.copiesOnlyJPEG ? "RAW files stay on the card. Import brings them in later."
-                            : "RAW files take a while over Wi-Fi. Settings > Files can leave them on the card and copy only the JPEG.", systemImage: "info.circle")
-                            .foregroundStyle(Theme.soft)
-                    }
-                    if let link = model.link {
-                        LabeledContent("Cable", value: link.name)
-                        if !link.isFast {
-                            Label("A USB 3 cable and port copy photos faster.", systemImage: "info.circle").foregroundStyle(Theme.soft)
-                        }
-                    }
-                    if model.link?.isBehindHub == true {
-                        Label("Connected through a hub. Plug it into the Mac itself if the connection drops.", systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
-                    }
-                    if model.isUntried { Label("This model has not been tried with Clickstop.", systemImage: "questionmark.circle").foregroundStyle(.secondary) }
-                } else {
-                    Text(model.status).foregroundStyle(.secondary)
-                }
-            }
-            CameraList(model: model)
-            Section("Copies") {
-                ForEach(space.rooms, id: \.name) { room in
-                    LabeledContent("Room on \(room.name)") {
-                        Text("About \(room.photos.formatted()) photos")
-                            .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
-                    }
-                }
-                if !importer.leftOnCard.isEmpty { LabeledContent("RAW files only on the card", value: importer.leftOnCard.count.formatted()) }
-                SecondCopyStatus(copies: copies, importer: importer)
-            }
-            if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }
-        }
-        .formStyle(.grouped)
-        .frame(width: 360)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }

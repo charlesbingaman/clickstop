@@ -22,20 +22,23 @@ struct PlaceItem: CustomizableToolbarContent {
     private var item: some CustomizableToolbarContent {
         ToolbarItem(id: "place", placement: .navigation) { PlacePicker(library: library) }.customizationBehavior(.disabled)
     }
+
+    /// Runs when the glass has arrived at the place that was chosen last, or at once where none slides.
+    @MainActor static func afterSlide(_ action: @escaping () -> Void) { PlacePicker.segments.afterSlide(holdsBar: true, action) }
 }
 
 private struct PlacePicker: View {
-    @ObservedObject var library: LibraryModel
+    /// Not watched. The switch follows it by itself.
+    let library: LibraryModel
     @Environment(\.keys) private var keys
 
-    private static let segments = Segments("Place", ["Shoot", "Library"], room: 20, lift: 13)
+    static let segments = Segments("Place", ["Shoot", "Library"], room: 20)
 
     var body: some View {
         let chosen = Binding<Int>(get: { library.isOpen ? 1 : 0 }, set: { library.isOpen = $0 == 1 })
+        let _ = Self.segments.follow(library, library.shown.$isOpen.map { $0 ? 1 : 0 })
         KeptPicker(segments: Self.segments, chosen: chosen, tip: keys.tip("Shoot", .shoot) + " or " + keys.tip("look through photos", .library))
             .ownGlass()
-            // Both views are large. Building one takes longer than the glass needs to the other word.
-            .onAppear { library.beforeOpening = { Self.segments.slide(to: $0 ? 1 : 0) } }
     }
 }
 
@@ -54,57 +57,45 @@ struct LibraryView: View {
     @AppStorage("gridSize", store: Storage.defaults) private var size = usualSize
     @ViewState private var columns = 1
     @ViewState private var newName = ""
-    @ViewState private var chosen = 0
     @ViewState private var reader = KeyReader()
 
     var body: some View {
-        if library.isCulling {
-            CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
-        } else {
-            SidebarSplit(.library) {
-                LibrarySidebar(library: library)
-            } content: {
-                VStack(spacing: 0) {
-                    FilterBar(library: library, size: $size)
-                    Divider()
-                    if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
-                    photos.overlay(alignment: .bottom) {
-                        VStack(spacing: -16) {
-                            MoveStatus(mover: library.mover)
-                            CopyStatus(copier: library.copier)
-                        }
+        SidebarSplit(.library) {
+            LibrarySidebar(library: library)
+        } content: {
+            VStack(spacing: 0) {
+                FilterBar(library: library, size: $size)
+                Divider()
+                if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
+                photos.overlay(alignment: .bottom) {
+                    VStack(spacing: -16) {
+                        MoveStatus(mover: library.mover)
+                        CopyStatus(copier: library.copier)
                     }
                 }
-                .background(Theme.ground)
             }
-            .navigationTitle(library.title)
-            .navigationSubtitle(subtitle)
-            .toolbar { toolbar }
-            .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
-            // The arrow keys go to the photos that were found.
-            .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
-            .inspector(isPresented: $showsInfo) {
-                PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+            .background(Theme.ground)
+        }
+        .inspector(isPresented: $showsInfo) {
+            PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+        }
+        .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
+        .onAppear {
+            library.follow(settings.choices.cull)
+            // It can be built before it is shown.
+            if library.isOpen { listen() }
+        }
+        .onReceive(library.shown.$isOpen.dropFirst()) { if $0 { listen() } }
+        .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
+        .alert("Save This Search", isPresented: $library.isNamingSearch) {
+            TextField("Name", text: $newName)
+            Button("Save") {
+                library.save(library.filter, as: newName.isEmpty ? "Search" : newName)
+                newName = ""
             }
-            // Outside of the search field's part of the window, which would take the Return key.
-            .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
-            .onAppear {
-                library.follow(settings.choices.cull)
-                listen()
-            }
-            .onReceive(choice.$photos.map(\.count).removeDuplicates()) { chosen = $0 }
-            .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
-            .onChange(of: library.isSearching, initial: true) { if library.isSearching { search() } }
-            .alert("Save This Search", isPresented: $library.isNamingSearch) {
-                TextField("Name", text: $newName)
-                Button("Save") {
-                    library.save(library.filter, as: newName.isEmpty ? "Search" : newName)
-                    newName = ""
-                }
-                Button("Cancel", role: .cancel) { newName = "" }
-            } message: {
-                Text("It stays in the sidebar and always shows the photos that fit.")
-            }
+            Button("Cancel", role: .cancel) { newName = "" }
+        } message: {
+            Text("It stays in the sidebar and always shows the photos that fit.")
         }
     }
 
@@ -179,61 +170,6 @@ struct LibraryView: View {
         }
     }
 
-    private var subtitle: String {
-        if let reading = library.reading { return "Reading \(reading.done.formatted()) of \(reading.all.formatted()) new photos" }
-        let all = library.count == 1 ? "1 photo" : "\(library.count.formatted()) photos"
-        return chosen > 1 ? "\(chosen.formatted()) of \(all) selected" : all
-    }
-
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // The same places as while shooting, where the shoot's button is the second.
-        MarkItem()
-        ToolbarItem(placement: .navigation) { SidebarButton(.library) }
-        PlaceItem(library: library)
-        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
-        ToolbarItem(placement: .primaryAction) {
-            // As wide as the chosen order. A picker would be as wide as the longest one, with a gap before its arrows.
-            Menu {
-                Picker("Sort", selection: $library.order) {
-                    ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.inline).labelsHidden()
-            } label: {
-                HStack(spacing: 6) {
-                    Text(library.order.rawValue)
-                    Image(systemName: "chevron.up.chevron.down").font(Theme.text(8.5, .semibold))
-                }
-                .toolbarWords()
-            }
-            .menuIndicator(.hidden)
-            .accessibilityLabel("Sort").accessibilityValue(library.order.rawValue)
-            .help("Order of the photos in the library")
-        }
-        // Or it would share its glass with the next button.
-        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button(showsInfo ? "Hide Info" : "Show Info", systemImage: showsInfo ? "info.circle.fill" : ToolSymbol.info) { showsInfo.toggle() }.tip("What the camera wrote", .photoInfo)
-            Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
-                .prominentInToolbar()
-                .disabled(library.count == 0)
-                .tip("Look at these photos one by one, and mark them", .openLarge)
-        }
-    }
-
-    /// Puts the cursor in the search field. If the library has only just opened, the field comes a moment later.
-    private func search() {
-        Task {
-            defer { library.isSearching = false }
-            for _ in 0..<20 {
-                if let window = input.window, let item = window.toolbar?.items.lazy.compactMap({ $0 as? NSSearchToolbarItem }).first {
-                    item.beginSearchInteraction()
-                    if window.makeFirstResponder(item.searchField) { return }
-                }
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-        }
-    }
-
     // MARK: Keys
 
     private func listen() {
@@ -266,6 +202,118 @@ struct LibraryView: View {
             }
         }
         return true
+    }
+}
+
+/// The library's title, search field and buttons.
+struct LibraryBar: ViewModifier {
+    let model: ShootingModel
+    @ObservedObject var library: LibraryModel
+    /// Not watched. Only how many photos are selected matters here.
+    let choice: LibraryChoice
+    let input: InputMonitor
+
+    @ViewState private var chosen = 0
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(library.title)
+            .navigationSubtitle(subtitle)
+            .modifier(LibraryTools(model: model, library: library, choice: choice))
+            .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
+            // The arrow keys go to the photos that were found.
+            .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
+            .onReceive(choice.$photos.map(\.count).removeDuplicates()) { chosen = $0 }
+            .onChange(of: library.isSearching, initial: true) { if library.isSearching { search() } }
+    }
+
+    private var subtitle: String {
+        if let reading = library.reading { return "Reading \(reading.done.formatted()) of \(reading.all.formatted()) new photos" }
+        let all = library.count == 1 ? "1 photo" : "\(library.count.formatted()) photos"
+        return chosen > 1 ? "\(chosen.formatted()) of \(all) selected" : all
+    }
+
+    /// Puts the cursor in the search field. If the library has only just opened, the field comes a moment later.
+    private func search() {
+        Task {
+            defer { library.isSearching = false }
+            for _ in 0..<20 {
+                if let window = input.window, let item = window.toolbar?.items.lazy.compactMap({ $0 as? NSSearchToolbarItem }).first {
+                    item.beginSearchInteraction()
+                    if window.makeFirstResponder(item.searchField) { return }
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+}
+
+/// Watches nothing itself, only each button does, as in the toolbar for shooting.
+private struct LibraryTools: ViewModifier {
+    let model: ShootingModel
+    let library: LibraryModel
+    let choice: LibraryChoice
+
+    func body(content: Content) -> some View { content.toolbar { toolbar } }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        // The same places as while shooting, where the shoot's button is the second.
+        MarkItem()
+        ToolbarItem(placement: .navigation) { SidebarButton(.library) }
+        PlaceItem(library: library)
+        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
+        ToolbarItem(placement: .primaryAction) { OrderMenu(library: library) }
+        // Or it would share its glass with the next button.
+        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+        ToolbarItemGroup(placement: .primaryAction) {
+            InfoButton()
+            CullButton(library: library, choice: choice)
+        }
+    }
+}
+
+private struct OrderMenu: View {
+    @ObservedObject var library: LibraryModel
+
+    var body: some View {
+        // As wide as the chosen order. A picker would be as wide as the longest one, with a gap before its arrows.
+        Menu {
+            Picker("Sort", selection: $library.order) {
+                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                Text(library.order.rawValue)
+                Image(systemName: "chevron.up.chevron.down").font(Theme.text(8.5, .semibold))
+            }
+            .toolbarWords()
+        }
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Sort").accessibilityValue(library.order.rawValue)
+        .help("Order of the photos in the library")
+    }
+}
+
+private struct InfoButton: View {
+    @AppStorage("showsPhotoInfo", store: Storage.defaults) private var isShown = false
+
+    var body: some View {
+        Button(isShown ? "Hide Info" : "Show Info", systemImage: isShown ? "info.circle.fill" : ToolSymbol.info) { isShown.toggle() }.tip("What the camera wrote", .photoInfo)
+    }
+}
+
+private struct CullButton: View {
+    @ObservedObject var library: LibraryModel
+    let choice: LibraryChoice
+    @ViewState private var chosen = 0
+
+    var body: some View {
+        Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
+            .prominentInToolbar()
+            .disabled(library.count == 0)
+            .tip("Look at these photos one by one, and mark them", .openLarge)
+            .onReceive(choice.$photos.map(\.count).removeDuplicates()) { chosen = $0 }
     }
 }
 
@@ -580,7 +628,12 @@ private struct PhotoGrid: View, Equatable {
         .focusEffectDisabled()
         .focused($hasFocus)
         // It comes up only once the shoots are listed. Someone may be typing in the search field by then.
-        .onAppear { if !library.isSearching, !(input.window?.firstResponder is NSText) { hasFocus = true } }
+        .background(WhenShown {
+            guard library.isOpen, !library.isSearching, !(input.window?.firstResponder is NSText) else { return }
+            // It can have been there the last time, and is asked for only when it changes.
+            hasFocus = false
+            Task { hasFocus = true }
+        })
         .onCommand(#selector(NSResponder.selectAll(_:)), perform: library.selectAll)
         .onCopyCommand { library.selectedItems.flatMap(\.record.files).map { NSItemProvider(object: $0 as NSURL) } }
     }

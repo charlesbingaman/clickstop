@@ -174,8 +174,17 @@ public actor SonySession: RemoteCamera {
             take(report)
         }
         reading = task
-        defer { reading = nil }
+        defer { if reading == task { reading = nil } }
         try await task.value
+    }
+
+    /// An answer to a question that is asked only now. One that is under way can still tell of a photo that is gone since.
+    private func readAgain() async throws {
+        if let old = reading {
+            _ = try? await old.value
+            if reading == old { reading = nil }
+        }
+        try await read()
     }
 
     private func take(_ report: SonyReport) {
@@ -233,7 +242,7 @@ public actor SonySession: RemoteCamera {
             // The number must be fresh each time: asking for a photo that is not there can crash the camera.
             while waitingPhotos > 0, roomLeft > 0 {
                 try await fetchOne()
-                try await read()
+                try await readAgain()
             }
         }
         fetching = task
