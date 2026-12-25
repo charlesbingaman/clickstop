@@ -36,6 +36,10 @@ public struct CameraStatus: Sendable, Equatable {
     public var battery: Int?
     public var shutterCount: ShutterCount?
     public var isRecording = false
+    /// False for a camera that hands its photos to the computer only, so that they exist nowhere else.
+    public var keepsPhotosOnCard = true
+    /// Whether the computer can move the lens on manual focus too. On others the lens follows only the ring then.
+    public var movesLensOnManual = false
 
     public init() {}
 
@@ -93,7 +97,7 @@ public struct CameraObject: Sendable, Equatable {
 
     public var fileName: String {
         if let name, !name.isEmpty { return name }
-        let ext = [0x3801: "JPG", 0xB103: "CR2", 0xB108: "CR3", 0xB10B: "HIF"][Int(format)] ?? "BIN"
+        let ext = [0x3801: "JPG", 0xB103: "CR2", 0xB108: "CR3", 0xB10B: "HIF", 0xB101: "ARW", 0xB110: "HIF"][Int(format)] ?? "BIN"
         return "IMG_" + String(handle, radix: 16, uppercase: true) + "." + ext
     }
 }
@@ -201,8 +205,12 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     func download(_ object: CameraObject, turn: @Sendable () async throws -> Void, receive: @Sendable (Data) throws -> Void) async throws
     /// Whether a photo seen over an earlier connection is still the same one.
     func stillHas(_ object: CameraObject) async throws -> Bool
-    /// Tells the camera that a photo held in its memory is safely stored.
+    /// Whether the photo was brought over already, so that it can be stored even when the camera is gone.
+    func isHere(_ object: CameraObject) async -> Bool
+    /// Tells the camera that a photo held in its memory is safely stored, or that nobody will ask for one that is on the card.
     func confirmStored(_ object: CameraObject) async throws
+    /// Whether the files on the card can be listed and read. Some cameras hide them while a computer controls them.
+    var showsCard: Bool { get }
 
     /// How connecting and the last photo went, for the timing report.
     var notes: [String] { get async }
@@ -210,6 +218,8 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
 
 extension RemoteCamera {
     public func measureLight() async {}
+    public func isHere(_ object: CameraObject) async -> Bool { false }
+    public var showsCard: Bool { true }
 
     public func download(_ object: CameraObject, receive: @Sendable (Data) throws -> Void) async throws {
         try await download(object, turn: {}, receive: receive)

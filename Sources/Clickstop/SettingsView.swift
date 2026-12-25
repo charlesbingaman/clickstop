@@ -93,7 +93,7 @@ struct SettingsView: View {
         var shoot = Shoot(name: model.shoots.current?.name ?? "", set: model.shoots.current?.set ?? "", root: model.shoots.root)
         if shoot.name.isEmpty { shoot.name = "Pears" }
         shoot.nameFolder(by: model.shoots.naming, began: CameraClock.now, camera: model.cameraName)
-        return "\(shoot.folderTitle) / \(model.nextName(in: shoot)).CR3"
+        return "\(shoot.folderTitle) / \(model.nextName(in: shoot)).\(model.rawEnding)"
     }
 
     private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {

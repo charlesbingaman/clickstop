@@ -20,7 +20,7 @@ public struct CardFile: Sendable, Equatable, Identifiable {
     /// Nil for a file that is neither, such as the camera's own notes.
     public static func kind(of name: String) -> Kind? {
         switch (name as NSString).pathExtension.uppercased() {
-        case "JPG", "JPEG", "CR3", "CR2", "CRW", "HIF", "HEIC": return .photo
+        case "JPG", "JPEG", "CR3", "CR2", "CRW", "ARW", "HIF", "HEIC": return .photo
         case "MP4", "MOV", "CRM", "MXF": return .movie
         default: return nil
         }

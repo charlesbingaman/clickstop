@@ -56,7 +56,7 @@ Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
     open dist/Clickstop.app
 
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
-the app without a camera, run `open dist/Clickstop.app --args --demo`.
+the app without a camera, run `open dist/Clickstop.app --args --demo`, or `--demo-sony` for a simulated Sony A5100.
 
 ## What is tested
 
@@ -73,7 +73,7 @@ Clickstop is early. More than 580 tests run on every change, but only a real cam
 
 ## Code
 
-50,000 lines of Swift in 15 modules, with no package dependencies. Everything but the app itself and its automation is plain logic that is tested without a screen or a camera. Good places to start:
+50,000 lines of Swift in 17 modules, with no package dependencies. Everything but the app itself and its automation is plain logic that is tested without a screen or a camera. Good places to start:
 
 - [CameraSession.swift](Sources/CanonPTP/CameraSession.swift): one camera, its events and its values, over any transport
 - [WirelessTransport.swift](Sources/Wireless/WirelessTransport.swift): the same session over Wi-Fi, and [what happens when the link breaks](Tests/WirelessTests/WirelessTests.swift)
@@ -85,7 +85,9 @@ Clickstop is early. More than 580 tests run on every change, but only a real cam
 All modules:
 
 
-- `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
+- `Sources/PTP`: the part of the camera language that all makers share. Builds on Linux too.
+- `Sources/CanonPTP`: Canon's own commands, downloads and timings. Builds on Linux too.
+- `Sources/SonyPTP`: Sony's own commands, for cameras set to PC Remote. Builds on Linux too. `scripts/try-sony` tries them on a real camera without the app.
 - `Sources/Wireless`: the same protocol over Wi-Fi: finding a camera, pairing, two connections. Builds on Linux too.
 - `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
 - `Sources/ClientPage`: the pages for the client's phone or tablet and for controlling the camera from one. Builds on Linux too.
@@ -111,6 +113,9 @@ Run the tests with `swift test`.
 
 Currently supported: **Canon EOS R5, EOS R5 C and EOS 5DS R**. More models and more brands are coming soon. The R5 is the body
 that Clickstop has been tried on so far.
+
+Sony cameras set to PC Remote are next, first the A5100, then the A7R II and ILX-LR1. The A5100 connects and reports its settings. Its live view,
+changing its settings and taking photos have only been tried with a simulated camera, and [this page](docs/cameras/sony.md) says what is confirmed.
 
 Another Canon EOS camera that works with EOS Utility can be connected too. Clickstop says once that this model has not been tried.
 

@@ -65,8 +65,8 @@ extension PhotoSource {
                 offset += box.size
             }
             throw CameraError.malformedReply
-        case "CR2":
-            guard let place = PhotoHeader.cr2Preview(in: start), place.upperBound <= file.size else { throw CameraError.malformedReply }
+        case "CR2", "ARW":
+            guard let place = PhotoHeader.preview(inTIFF: start), place.upperBound <= file.size else { throw CameraError.malformedReply }
             return (try await bytes(of: file, from: place.lowerBound, upTo: place.count), PhotoHeader.orientation(in: start))
         default:
             return (try await bytes(of: file, from: 0, upTo: file.size), nil)
@@ -90,7 +90,7 @@ extension PhotoSource {
                 }
                 offset += box.size
             }
-        case "CR2":
+        case "CR2", "ARW":
             let tiff = TIFF(try await bytes(of: file, from: 0, upTo: min(file.size, 1 << 12)))
             guard let place = tiff.firstDirectory.flatMap({ tiff.offset(0x02BC, in: $0) }), place < file.size else { return 0 }
             return PhotoHeader.stars(in: try await bytes(of: file, from: place, upTo: min(most, file.size - place)))

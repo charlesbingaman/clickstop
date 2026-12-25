@@ -150,14 +150,9 @@ struct CardEntry: Equatable {
 
     /// The standard description of one file.
     init?(info: Data, handle: UInt32) {
-        let reader = ByteReader(info)
-        guard let format = reader.u16(4), let size = reader.u32(8), let name = reader.ptpString(52),
-              let nameLength = reader.bytes(52, 1)?.first else { return nil }
-        let created = 53 + Int(nameLength) * 2
-        let modified = created + 1 + Int(reader.bytes(created, 1)?.first ?? 0) * 2
-        let times = [created, modified].compactMap(reader.ptpString).compactMap(PhotoHeader.time)
+        guard let info = ObjectInfo(info) else { return nil }
         // A folder can come without a time, a photo cannot.
-        guard let taken = times.first ?? (format == CameraObject.folderFormat ? .distantPast : nil) else { return nil }
-        self.init(handle: handle, format: format, size: Int(size), name: name, taken: taken)
+        guard let taken = info.times.first ?? (info.format == CameraObject.folderFormat ? .distantPast : nil) else { return nil }
+        self.init(handle: handle, format: info.format, size: info.size, name: info.name, taken: taken)
     }
 }

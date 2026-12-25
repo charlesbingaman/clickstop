@@ -73,7 +73,7 @@ public struct PhotoNotes: Codable, Equatable, Sendable {
     /// - Returns: the new file, or nil when nothing was written.
     @discardableResult
     public func write(beside photo: URL, in shoot: Shoot) throws -> URL? {
-        guard !isEmpty, ["cr3", "cr2", "crw"].contains(photo.pathExtension.lowercased()) else { return nil }
+        guard !isEmpty, ShootFiles.raw.contains(photo.pathExtension.lowercased()) else { return nil }
         let sidecar = photo.deletingPathExtension().appendingPathExtension("xmp")
         guard !FileManager.default.fileExists(atPath: sidecar.path) else { return nil }
         try Data(filled(for: shoot).xmp.utf8).write(to: sidecar, options: .withoutOverwriting)

@@ -302,14 +302,30 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         }
         // One entry, whose value is a text further back.
         let cr2 = Data("II".utf8) + Data([42, 0, 8, 0, 0, 0, 1, 0, 0xBC, 2, 1, 0, 0, 0x20, 0, 0, 0x40, 0, 0, 0, 0, 0, 0, 0]) + Data(count: 38) + element
-        let files = ["A.CR3": cr3, "B.JPG": jpeg(attribute), "C.CR2": cr2, "D.JPG": jpeg(notes("xmp:Rating=\"0\"/>")), "E.JPG": Data([0xFF, 0xD8, 1]),
+        let files = ["A.CR3": cr3, "B.JPG": jpeg(attribute), "C.CR2": cr2, "S.ARW": cr2, "D.JPG": jpeg(notes("xmp:Rating=\"0\"/>")), "E.JPG": Data([0xFF, 0xD8, 1]),
                      // The notes begin far back, across the end of the first part that is read, or just at it.
                      "F.JPG": jpeg(attribute, after: 40_000), "G.JPG": jpeg(attribute, after: 8100), "H.JPG": jpeg(attribute, after: 8180)]
         for (name, data) in files { try data.write(to: root.appendingPathComponent(name)) }
         let card = CardFolder(root: root)
         var stars: [String: Int] = [:]
         for photo in try await card.contents().photos { stars[photo.name] = try await card.stars(of: photo) }
-        #expect(stars == ["A.CR3": 4, "B.JPG": 2, "C.CR2": 4, "D.JPG": 0, "E.JPG": 0, "F.JPG": 2, "G.JPG": 2, "H.JPG": 2])
+        #expect(stars == ["A.CR3": 4, "B.JPG": 2, "C.CR2": 4, "S.ARW": 4, "D.JPG": 0, "E.JPG": 0, "F.JPG": 2, "G.JPG": 2, "H.JPG": 2])
+    }
+
+    @Test func showsASonyRAWWithoutReadingItWhole() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        func little(_ value: Int, _ bytes: Int) -> Data { Data((0..<bytes).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }) }
+        var file = Data("II".utf8) + little(42, 2) + little(8, 4) + little(3, 2)
+        for (tag, type, value) in [(0x0112, 3, 8), (0x0201, 4, 60_000), (0x0202, 4, 5)] { file += little(tag, 2) + little(type, 2) + little(1, 4) + little(value, 4) }
+        file += Data(count: 60_000 - file.count) + [0xFF, 0xD8, 7, 8, 9] + Data(count: 9000)
+        try file.write(to: root.appendingPathComponent("DSC00001.ARW"))
+        let card = CardFolder(root: root)
+        let photo = try #require(try await card.contents().photos.first)
+        let picture = try await card.preview(of: photo)
+        #expect(picture.jpeg == Data([0xFF, 0xD8, 7, 8, 9]) && picture.orientation == 8)
+        #expect(RawHold<CardFile>.isRaw(photo.name))
     }
 
     /// The Mac's own programs write the high byte first, and Canon the low one.

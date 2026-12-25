@@ -42,7 +42,7 @@ enum DemoPicture {
 
         init() {}
 
-        init(of camera: SimulatedCamera, showing status: CameraStatus) async {
+        init(showing status: CameraStatus) {
             let start: [CameraSetting: SettingValue] = [
                 .shutterSpeed: SettingValue("1/125", amount: 1 / 125), .aperture: SettingValue("f/5.6", amount: 5.6), .iso: SettingValue("100", amount: 100),
             ]
@@ -51,6 +51,10 @@ enum DemoPicture {
             }
             // The light of the demo is 5200 kelvin.
             if status.values[.whiteBalance]?.name == "Kelvin", let kelvin = status.values[.kelvin]?.amount { warmth = log2(kelvin / 5200) }
+        }
+
+        init(of camera: SimulatedCamera, showing status: CameraStatus) async {
+            self.init(showing: status)
             blur = min(Double(abs(await camera.lens - 100)) * 0.004, 0.12)
             zoom = Double(await camera.zoomFactor)
             corner = await camera.zoomCorner

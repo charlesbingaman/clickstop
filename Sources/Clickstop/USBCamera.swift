@@ -3,6 +3,8 @@ import CanonPTP
 import CameraSimulator
 import Foundation
 import IOKit
+import PTP
+import SonyPTP
 @preconcurrency import ImageCaptureCore
 
 /// Which maker's language a camera speaks, found by the maker's USB number.
@@ -11,11 +13,25 @@ struct CameraBrand {
     let vendorID: Int
     /// The models that were tried with this app, by the names they give themselves. The README has the same list.
     let tried: Set<String>
+    /// The ending of its RAW files.
+    let raw: String
+    /// How to set the camera so that a computer can control it.
+    let setup: String
+    /// Whether the maker sells more than cameras for USB, such as game controllers and memory sticks.
+    var hasOtherDevices = false
     /// - Parameter previous: the lost connection to the same camera, if there was one.
     let connect: (any PTPTransport, _ previous: (any RemoteCamera)?) -> any RemoteCamera
 
-    static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9, tried: ["Canon EOS R5"]) { CameraSession(transport: $0, following: $1 as? CameraSession) }
-    static let all = [canon]
+    static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9, tried: ["Canon EOS R5"], raw: "CR3",
+                                   setup: "If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.") {
+        CameraSession(transport: $0, following: $1 as? CameraSession)
+    }
+    static let sony = CameraBrand(name: "Sony", vendorID: 0x054C, tried: [], raw: "ARW",
+                                  setup: "Choose “PC Remote” under “USB Connection” in the Setup menu. Newer models have it under Network, as “PC Remote Function”.",
+                                  hasOtherDevices: true) {
+        SonySession(transport: $0, following: $1 as? SonySession)
+    }
+    static let all = [canon, sony]
 }
 
 /// A camera that is ready to be connected.
@@ -28,10 +44,11 @@ struct CameraDriver {
     func connect(_ previous: (any RemoteCamera)?) -> any RemoteCamera { brand.connect(transport, previous) }
 
     static func demo(_ camera: SimulatedCamera) -> CameraDriver { CameraDriver(brand: .canon, transport: camera, isDemo: true) }
+    static func demo(_ camera: SimulatedSony) -> CameraDriver { CameraDriver(brand: .sony, transport: camera, isDemo: true) }
 }
 
 /// Sends PTP commands through macOS's own camera support, so no driver or
-/// Canon software is needed.
+/// software of the camera's maker is needed.
 final class USBTransport: PTPTransport, @unchecked Sendable {
     private let device: ICCameraDevice
     private let gate = TurnGate()
@@ -102,10 +119,24 @@ struct USBLink: Equatable {
 
     /// Nil when no such device is found.
     static func camera(from brand: CameraBrand) -> USBLink? {
+        devices(from: brand).first { !brand.hasOtherDevices || $0.kinds.contains(.camera) }?.link
+    }
+
+    /// Whether something of this maker shows itself as a disk and not as a camera. That is what a camera does until it is set
+    /// to be controlled by a computer.
+    static func hasDisk(from brand: CameraBrand) -> Bool {
+        brand.hasOtherDevices && devices(from: brand).contains { $0.kinds.contains(.disk) && !$0.kinds.contains(.camera) }
+    }
+
+    /// What a device can be on USB, by the numbers of the standard.
+    private enum Kind: Int { case camera = 6, disk = 8 }
+
+    private static func devices(from brand: CameraBrand) -> [(link: USBLink, kinds: Set<Kind>)] {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator)
-                == KERN_SUCCESS else { return nil }
+                == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(iterator) }
+        var found: [(link: USBLink, kinds: Set<Kind>)] = []
         while case let device = IOIteratorNext(iterator), device != 0 {
             defer { IOObjectRelease(device) }
             func value(_ key: String) -> Any? { IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() }
@@ -116,10 +147,23 @@ struct USBLink: Equatable {
             case 3: "USB 3 (5 Gbit/s)"
             default: "USB 3 (10 Gbit/s or more)"
             }
-            return USBLink(product: value("USB Product Name") as? String, name: name, isFast: speed >= 3,
-                           isBehindHub: isBehindHub(location: value("locationID") as? Int ?? 0))
+            found.append((USBLink(product: value("USB Product Name") as? String, name: name, isFast: speed >= 3,
+                                  isBehindHub: isBehindHub(location: value("locationID") as? Int ?? 0)), kinds(of: device)))
         }
-        return nil
+        return found
+    }
+
+    private static func kinds(of device: io_object_t) -> Set<Kind> {
+        var parts: io_iterator_t = 0
+        guard IORegistryEntryGetChildIterator(device, kIOServicePlane, &parts) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(parts) }
+        var kinds: Set<Kind> = []
+        while case let part = IOIteratorNext(parts), part != 0 {
+            defer { IOObjectRelease(part) }
+            let number = IORegistryEntryCreateCFProperty(part, "bInterfaceClass" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Int
+            if let kind = number.flatMap(Kind.init) { kinds.insert(kind) }
+        }
+        return kinds
     }
 
     /// After the two digits of the bus, the location has one digit for each port on the way.

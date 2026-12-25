@@ -10,7 +10,7 @@ enum PhotoDecoder {
     /// The picture at about this size, or at its full size for nil. Upright, and fully unpacked,
     /// so that showing it does not hold up the screen.
     static func picture(of file: URL, maxPixels: Int?) -> CGImage? {
-        guard let photo = PhotoFile(file), photo.isUnderstood, let part = photo.picture(filling: maxPixels ?? .max),
+        guard let photo = PhotoFile(file), photo.isUnderstood, let part = photo.picture(showing: maxPixels),
               let data = PhotoFile.data(of: part, in: file),
               let source = CGImageSourceCreateWithData(data as CFData, plain) else { return other(file, maxPixels) }
         var image = open(source, maxPixels: maxPixels, turns: false)
@@ -25,9 +25,15 @@ enum PhotoDecoder {
         guard let source = CGImageSourceCreateWithURL(file as CFURL, plain) else { return nil }
         if maxPixels == nil, !PhotoKinds.isRaw(file) { return open(source, maxPixels: nil, turns: true) }
         let long = maxPixels ?? 20_000
-        // A RAW's own preview, unless it is too small to be of use.
-        if let ready = open(source, maxPixels: long, turns: true, ifAbsent: true), max(ready.width, ready.height) >= min(long, 1000) { return ready }
+        // A RAW's own preview, unless it is too small to be of use. In full, that is anything but the whole photo.
+        let enough = maxPixels == nil ? wholeSide(source) * 9 / 10 : min(long, 1000)
+        if let ready = open(source, maxPixels: long, turns: true, ifAbsent: true), max(ready.width, ready.height) >= enough { return ready }
         return open(source, maxPixels: long, turns: true)
+    }
+
+    private static func wholeSide(_ source: CGImageSource) -> Int {
+        let notes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        return max(notes?[kCGImagePropertyPixelWidth] as? Int ?? 0, notes?[kCGImagePropertyPixelHeight] as? Int ?? 0)
     }
 
     private static let plain = [kCGImageSourceShouldCache: false] as CFDictionary
