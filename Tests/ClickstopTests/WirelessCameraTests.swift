@@ -87,8 +87,9 @@ import Wireless
         try await until { model.isConnected && !model.isWireless }
         try await until { files(ofSize: photo.count).count == 1 }
         #expect(camera.goodbyes == 1 && model.others.isEmpty)
-        // It is not called over Wi-Fi while it is on the cable.
-        try await Task.sleep(for: .seconds(4))
+        // It is found again with the next search, and not called over Wi-Fi while it is on the cable.
+        try await until { model.wireless.cameras.first?.stage == .ready }
+        try await Task.sleep(for: .seconds(1))
         #expect(model.wireless.cameras.first?.stage == .ready && !model.isWireless && camera.visits == 1)
         await model.shutDown()
     }
