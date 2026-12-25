@@ -26,7 +26,7 @@ struct CameraBrand {
                                    setup: "If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.") {
         CameraSession(transport: $0, following: $1 as? CameraSession)
     }
-    static let sony = CameraBrand(name: "Sony", vendorID: 0x054C, tried: [], raw: "ARW",
+    static let sony = CameraBrand(name: "Sony", vendorID: 0x054C, tried: ["ILCE-5100"], raw: "ARW",
                                   setup: "Choose “PC Remote” under “USB Connection” in the Setup menu. Newer models have it under Network, as “PC Remote Function”.",
                                   hasOtherDevices: true) {
         SonySession(transport: $0, following: $1 as? SonySession)
@@ -332,6 +332,9 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
         onMain { [self] in
             guard let found = device as? ICCameraDevice, !links.contains(where: { $0.camera === found }),
                   let brand = CameraBrand.all.first(where: { $0.vendorID == Int(found.usbVendorID) }) else { return }
+            // One that drops off and comes back can be announced again without having been taken away. Two cameras are never in
+            // the same place, so the one that was there is gone.
+            if found.usbLocationID != 0, let old = links.first(where: { $0.camera.usbLocationID == found.usbLocationID }) { didRemove(old.camera) }
             let name = found.name ?? "\(brand.name) camera"
             // Two bodies of one model give the same name.
             var id = name, number = 2

@@ -50,6 +50,19 @@ import Testing
         await model.shutDown()
     }
 
+    @Test func saysWhyThereIsNoLiveViewAndGoesOnByItself() async throws {
+        let (model, camera, folder) = try await connected()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        await camera.change(.mode, to: 0x8050)
+        try await until { model.liveViewFault != nil }
+        #expect(model.isConnected && !model.hasFrame)
+        #expect(model.liveViewFault == CameraError.noLiveViewInMovieMode.localizedDescription)
+        await camera.change(.mode, to: 1)
+        try await until { model.hasFrame }
+        #expect(model.liveViewFault == nil)
+        await model.shutDown()
+    }
+
     @Test func aPhotoThatIsHereIsSavedWithoutTheCamera() async throws {
         let (model, camera, folder) = try await connected()
         defer { try? FileManager.default.removeItem(at: folder) }

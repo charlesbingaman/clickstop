@@ -194,7 +194,7 @@ private struct ModePicker: View {
         if modes.isEmpty {
             if let current {
                 Text("Mode \(current.name)").padding(.horizontal, 8)
-                    .help("Turn the dial on the camera to change the shooting mode.")
+                    .help("This camera changes its shooting mode only on the camera itself, by its dial or menu.")
             }
         } else {
             ModeSwitch(model: model, modes: modes, current: current, tip: tip).equatable()

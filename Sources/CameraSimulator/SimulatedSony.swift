@@ -48,6 +48,8 @@ public actor SimulatedSony: PTPTransport {
     private var stallsLiveView = false
     /// The command after a stall is lost on its way.
     private var isStalled = false
+    private var turnedAt = ContinuousClock.now - .seconds(9)
+    private var closing: Task<Void, Never>?
     /// How many more reports list zeros, as in the first moments after connecting.
     private var emptyReports = 0
     private var turnTime = Duration.milliseconds(30)
@@ -204,7 +206,7 @@ public actor SimulatedSony: PTPTransport {
         let isTurned = body == .a5100 && [0x5007, 0x5010, 0xD20D, 0xD21E].contains(code)
         let value = Self.number(payload, type: entry.type)
         guard !isTurned, entry.state == .on || [0x500A, 0x500B].contains(code), entry.choices.isEmpty || entry.choices.contains(value) else { return 0x201C }
-        entries[code]?.value = value
+        entries[code]?.value = body == .a5100 && code == 0x500B && value == 0x8002 ? 2 : value
         if code == 0x500E { followMode() }
         if code == 0x5005 { entries[0xD20F]?.state = value == 0x8012 ? .on : .off }
         if code == 0x5004 { entries[0xD203]?.state = value & 0x10 == 0 ? .on : .off }
@@ -217,6 +219,10 @@ public actor SimulatedSony: PTPTransport {
             guard entries[code]?.state == .on, let first = payload.first else { return 0x201C }
             var steps = Int(Int8(bitPattern: first))
             if !takesManySteps { steps = steps.signum() }
+            // The real one loses steps that come together or shortly after each other.
+            if steps.magnitude > 1 { steps = steps / 2 }
+            defer { turnedAt = .now }
+            guard .now - turnedAt > .milliseconds(100) else { return PTPResponse.ok }
             Task {
                 try? await Task.sleep(for: turnTime)
                 // The camera counts in its own list, and then takes the nearest value that it has.
@@ -277,6 +283,13 @@ public actor SimulatedSony: PTPTransport {
         let name = String(format: "DSC%05d", number)
         let isRaw: Bool, isJPEG: Bool
         if body == .a5100 {
+            // As the real one, which opens them again some seconds later.
+            closing?.cancel()
+            for code: UInt16 in [0x5004, 0xD211] { entries[code]?.state = .off }
+            closing = Task {
+                guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+                for code: UInt16 in [0x5004, 0xD211] { entries[code]?.state = .on }
+            }
             let quality = entries[0x5004]?.value ?? 3
             (isRaw, isJPEG) = (quality & 0x10 != 0, quality & 0xF != 0)
         } else {
