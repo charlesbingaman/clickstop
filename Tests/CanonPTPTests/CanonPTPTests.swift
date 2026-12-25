@@ -147,7 +147,8 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         let qualities = status.choices[.quality]?.map(\.name) ?? []
         #expect(qualities.count == 23 && Set(["RAW", "cRAW", "RAW + Large Fine", "cRAW + Small 1 Normal"]).isSubset(of: qualities), "\(qualities)")
         #expect(status.values[.quality]?.name == "Large Fine JPEG")
-        #expect(status.abilities == Set(CameraAbility.allCases))
+        // No EOS body lets a computer run the zoom of a lens.
+        #expect(status.abilities == Set(CameraAbility.allCases).subtracting([.powerZoom]))
         #expect(status.photosLeft == 999)
         #expect(status.battery == 100)
     }
