@@ -1,0 +1,30 @@
+name: Switch in full screen, seen once
+on:
+  push:
+    branches: [switch-full-screen]
+permissions:
+  contents: read
+concurrency:
+  group: switch-full-screen
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          clang -dynamiclib -arch arm64 -fobjc-arc -framework AppKit check/probe.m -o probe.dylib
+          swiftc -O check/frames.swift -o frames
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics check/screen.m -o screen && ./screen
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: look-${{ hashFiles('Sources/**', 'Package.*') }}
+          restore-keys: look-
+      - run: scripts/make-app.sh
+      - name: Look
+        run: |
+          defaults write com.apple.dock autohide -bool true; killall Dock
+          check/look.sh black Black
+          check/look.sh light Light
