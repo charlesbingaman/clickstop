@@ -63,7 +63,6 @@ import Testing
         await model.shutDown()
     }
 
-<<<<<<< HEAD
     @Test func zoomsALensForAsLongAsTheKeyIsHeld() async throws {
         let (model, camera, folder) = try await connected(.lr1)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -81,8 +80,6 @@ import Testing
         await model.shutDown()
     }
 
-=======
->>>>>>> origin/main
     @Test func aPhotoThatIsHereIsSavedWithoutTheCamera() async throws {
         let (model, camera, folder) = try await connected()
         defer { try? FileManager.default.removeItem(at: folder) }
