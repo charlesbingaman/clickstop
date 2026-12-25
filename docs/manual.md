@@ -48,7 +48,7 @@ Clickstop connects by itself as soon as it finds a camera, and again after the c
 
 #### Which cameras
 
-The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have not been tried yet, and other Canon EOS cameras that work with EOS Utility may. You can use a camera that was not tried. Clickstop says so once when it connects.
+The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
 
 #### A fast cable
 
