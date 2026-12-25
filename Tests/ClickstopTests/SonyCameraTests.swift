@@ -63,7 +63,8 @@ import Testing
         await camera.setUnplugged(true)
         try await until { !model.isConnected }
         try await until { files(in: folder).count == 3 && model.photosNotSaved == 0 }
-        #expect(!model.status.contains("copied when the camera is back"))
+        // Said once the last photo is not only stored but also shown.
+        try await until { !model.status.contains("copied when the camera is back") }
         await model.shutDown()
     }
 
