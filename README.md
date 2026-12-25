@@ -6,24 +6,47 @@
 </h1>
 
 <p align="center">
-  A tethered camera app for Canon EOS and the Mac.<br>
-  Exposure turns like a lens ring, the next photo is on screen in 5 ms, and a loose cable costs you nothing.
+  The whole photo studio on one Mac.<br>
+  Camera control by cable and Wi-Fi, a remote on any phone, a second pair of eyes, and nothing ever uploaded.
 </p>
 
 <p align="center">
   <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><b>Read the case study</b></a> ·
-  <a href="#run-it">Run it</a> · <a href="#shooting">Shooting</a> · <a href="#library-and-culling">Culling</a> ·
-  <a href="#keys">Keys</a> · <a href="#code">Code</a>
+  <a href="#run-it">Run it</a> · <a href="#what-is-tested">What is tested</a> · <a href="#code">Code</a> ·
+  <a href="docs/manual.md">Manual</a> · <a href="#keys">Keys</a>
 </p>
 
 <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/hero.jpg" alt="Clickstop's shooting screen above a machined aluminum lens ring"></a>
 
-Clickstop controls a camera over USB, files every photo as it lands and makes choosing them fast. The target bodies are the
-EOS R5, EOS R5 C and EOS 5DS R. It uses macOS's own camera support, so it needs no Canon software or developer account.
+**Exposure turns like a lens ring.** Scroll a value, drag it, use the arrows or type it. The live view follows each stop, with focus peaking, false color
+and [five ways to measure light](#library-and-culling). Clickstop speaks the camera's own protocol [over USB](#shooting) and
+[over Wi-Fi](#shooting), without the maker's software or developer kit.
 
-**Status:** early. Connecting, live view, exposure settings, tap to focus and copying have been tried with
-a real EOS R5. The meter's values, other focus control, series, movies and image quality have only been tried with the simulated
-camera, and the EOS R5 C and 5DS R not at all.
+**Cameras:** Canon EOS R5, R5 C and 5DS R are currently supported. More models and more brands are coming soon.
+
+<img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/remote.jpg" alt="The remote control on a phone and a tablet">
+
+**Any phone or tablet is a remote.** Scan a code and it opens in the browser, with nothing to install. [Every message is encrypted](#control-from-a-phone-or-tablet), and one code lets in one device.
+The client gets [a page of their own](#showing-photos-to-a-client), with hearts and notes, or a second display.
+
+**The next 45 megapixel photo is there in 5 ms.** [Culling](#library-and-culling) keeps up with your fingers: arrows to move, K to keep one of a burst, stars, flags and colors by key or touch. Then
+the photos are in dated folders and in [Lightroom Classic](#lightroom-classic), and every copy has been read back and compared.
+
+<img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/cull.webp" alt="Culling with the arrow keys, K, P and 5">
+
+**A second pair of eyes.** [On set](#on-set), Clickstop compares each photo with the approved one, looks for dust and hair, follows everyone in a group shot and takes spoken commands. It suggests, and never marks, moves or deletes.
+
+## It stays in the room
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/page/map-dark.svg">
+    <img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/page/map-light.svg" width="600" alt="Clickstop on the Mac, with the camera, voice, screens, phones, drive, Lightroom and Shortcuts around it, all on the studio's own network">
+  </picture>
+</p>
+
+Speech, picture analysis, captions and search all run on the Mac. There is no account and no server, and the code has no call to one. Phones and Wi-Fi cameras are reached over the studio's own
+network, and only once you turn that on.
 
 ## Run it
 
@@ -35,16 +58,61 @@ Needs macOS 14 or later and either Xcode or Apple's free Command Line Tools.
 Quit other camera apps first (EOS Utility, Lightroom tethering, Photos). To try
 the app without a camera, run `open dist/Clickstop.app --args --demo`.
 
+## What is tested
+
+Clickstop is early. More than 580 tests run on every change, but only a real camera proves a camera app:
+
+| How | What |
+|---|---|
+| **On a real EOS R5** | Control by cable and over Wi-Fi, live view that turns with vertical photos, exposure settings, tap to focus, taking and copying photos, shutter count, photos arriving in Lightroom |
+| **On a real iPhone** | The remote control |
+| **In Chromium, Firefox and WebKit** | The encryption of the remote and the client page |
+| **Simulated camera only** | Wi-Fi with a poor connection, the meter's values, other focus control, series, movies, image quality, several cameras, reconnecting |
+| **Sample photos or recordings only** | Import, culling, the library, everything under On set, voice control |
+| **Not yet** | The EOS R5 C and 5DS R with a camera in hand |
+
+## Code
+
+50,000 lines of Swift in 15 modules, with no package dependencies. Everything but the app itself and its automation is plain logic that is tested without a screen or a camera. Good places to start:
+
+- [CameraSession.swift](Sources/CanonPTP/CameraSession.swift): one camera, its events and its values, over any transport
+- [WirelessTransport.swift](Sources/Wireless/WirelessTransport.swift): the same session over Wi-Fi, and [what happens when the link breaks](Tests/WirelessTests/WirelessTests.swift)
+- [NoiseReply.swift](Sources/ClientPage/NoiseReply.swift): encryption for a browser that offers none, and [the attempts to break in](Tests/ClientPageTests/LockedPageTests.swift)
+- [Picture.swift](Sources/Clickstop/Picture.swift): 45 megapixels on screen without stopping the window
+- [PhotoStore.swift](Sources/Cameras/PhotoStore.swift): how a copy earns its name
+- [SpotFinder.swift](Sources/Assist/SpotFinder.swift): dust and hair, found without a model
+
+All modules:
+
+
+- `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
+- `Sources/Wireless`: the same protocol over Wi-Fi: finding a camera, pairing, two connections. Builds on Linux too.
+- `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
+- `Sources/ClientPage`: the pages for the client's phone or tablet and for controlling the camera from one. Builds on Linux too.
+- `Sources/LiveTools`: false color, peaking, the histogram's views and the other live view assistants. Builds on Linux too.
+- `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
+- `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
+- `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
+- `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
+- `Sources/Manual`: the pages of the manual, the steps of the tour and the shortcut practice, written with commands instead
+  of keys. A test fails when a command is not explained anywhere. Builds on Linux too.
+- `Sources/Automation`: the actions for Apple's Shortcuts and the commands for AppleScript, as questions to the app.
+- `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
+- `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
+- `Lightroom`: the Lightroom Classic plug-in and its test.
+- `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
+- `Sources/Clickstop`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
+  menus, sheets and forms, with Liquid Glass (`floatingGlass`, `floatingButton` in `Theme.swift`)
+  only on controls that float over the picture.
+
+Run the tests with `swift test`.
+
 ## Cameras
 
-| Camera | State |
-|---|---|
-| Canon EOS R5 | Tried: connection, live view, exposure settings, tap to focus, copying, shutter count |
-| Canon EOS R5 C, EOS 5DS R | Meant to work, not tried yet |
-| Other Canon EOS cameras with EOS Utility support | May work, not tried |
-| Other makers | Not supported |
+Currently supported: **Canon EOS R5, EOS R5 C and EOS 5DS R**. More models and more brands are coming soon. The R5 is the body
+that Clickstop has been tried on so far.
 
-A model that was not tried can be used all the same. Clickstop says so once when it connects.
+Another Canon EOS camera that works with EOS Utility can be connected too. Clickstop says once that this model has not been tried.
 
 If no camera is found, the window lists what to check, and says whether the Mac sees the camera at all or another
 app may be holding it. Help > Activity Log keeps connections, photos and problems, and copies them for a bug report.
@@ -70,7 +138,7 @@ will be called.
 If the camera takes RAW and JPEG, Settings > Files can leave the RAWs on the card while you shoot. Import
 counts them and brings them in later under the same names.
 
-If `~/Pictures/OpenTether` exists from an earlier version, photos keep going there.
+If an earlier version made another photo folder, photos keep going there.
 
 ## Import from the card
 
@@ -192,7 +260,7 @@ Choose "Set Up Lightroom Classic" in the app once, then reopen Lightroom. Librar
 Plug-in Extras > Clickstop Status in Lightroom says whether it works. Each photo is then added to the open catalog
 where it is, in a collection for its set. A RAW and JPEG are stacked if they share a folder.
 A shoot can have a develop preset, which each photo gets once, when it is added.
-Photos wait if Lightroom is closed. This has not been tried with a real catalog yet.
+Photos wait if Lightroom is closed. It works with a real catalog; the develop preset is still to be checked there.
 
 ## Shooting
 
@@ -237,7 +305,7 @@ Photos wait if Lightroom is closed. This has not been tried with a real catalog 
 - **Wi-Fi instead of the cable**: Camera > Connect over Wi-Fi finds a Canon camera that waits for a computer, without
   Canon's software. Someone chooses OK on the camera once. Live view, settings, series and copying work as on the cable,
   only slower. Out of reach, photos stay on the card and are copied when the camera is back. If both are there, the
-  cable goes first. It has been tried with a simulated camera behind real network connections, not yet with a real one.
+  cable goes first. It works with a real EOS R5; poor connections have been tried with a simulated camera.
 - **A loose cable** loses nothing. Clickstop reconnects by itself, copies what was waiting, and collects the photos
   taken with the camera's own button in the meantime.
 
@@ -346,6 +414,9 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
   changed under Photo > Edit Marking Buttons.
 - **The mouse and the trackpad** have their own part of the page: whether scrolling changes a dial, in which direction
   and how fast.
+
+<details>
+<summary><b>All keys</b></summary>
 
 <!-- keys: written by the app's own table, see Tests/ShortcutsTests -->
 
@@ -512,30 +583,11 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 <!-- end of keys -->
 
+</details>
+
 Drag the bars between panels to resize them, and double-click a bar to reset it.
 
-## Code
-
-- `Sources/CanonPTP`: the camera protocol, downloads and timings. Builds on Linux too.
-- `Sources/Cameras`: what the app asks of any camera, whoever made it, and series, setups and focus built on that. Builds on Linux too.
-- `Sources/ClientPage`: the pages for the client's phone or tablet and for controlling the camera from one. Builds on Linux too.
-- `Sources/LiveTools`: false color, peaking, the histogram's views and the other live view assistants. Builds on Linux too.
-- `Sources/Shoots`: folders, file names, numbering and the Lightroom inbox. Builds on Linux too.
-- `Sources/Ingest`: groups the card's photos into shoots and remembers what was copied. Builds on Linux too.
-- `Sources/Assist`: compares sets, finds specks, follows groups, learns picks and understands spoken commands. Builds on Linux too.
-- `Sources/Shortcuts`: every command with its keys, and what someone has changed about them. Builds on Linux too.
-- `Sources/Manual`: the pages of the manual, the steps of the tour and the shortcut practice, written with commands instead
-  of keys. A test fails when a command is not explained anywhere. Builds on Linux too.
-- `Sources/Automation`: the actions for Apple's Shortcuts and the commands for AppleScript, as questions to the app.
-- `Sources/Library`: finds shoots, reads what the camera wrote, groups bursts, searches. Builds on Linux too.
-- `Sources/Looks`: works out every color from what is chosen in Settings, so that they always match. Builds on Linux too.
-- `Lightroom`: the Lightroom Classic plug-in and its test.
-- `Sources/CameraSimulator`: a stand-in camera for tests and the demo.
-- `Sources/Clickstop`: the Mac app. It follows Apple's Human Interface Guidelines: standard toolbar,
-  menus, sheets and forms, with Liquid Glass (`floatingGlass`, `floatingButton` in `Theme.swift`)
-  only on controls that float over the picture.
-
-Run the tests with `swift test`.
+---
 
 The Barlow fonts in `Resources/Fonts` are under the SIL Open Font License.
 An independent app, not affiliated with Canon or Adobe.
