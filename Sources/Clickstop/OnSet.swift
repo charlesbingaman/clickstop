@@ -1,6 +1,5 @@
 import AppKit
 import Assist
-import AVFoundation
 import Combine
 import Library
 import LiveTools
@@ -81,7 +80,6 @@ final class OnSet: ObservableObject {
     private var looking: Task<Void, Never>?, searching: Task<Void, Never>?
     private var links: Set<AnyCancellable> = []
     private var isWarm = false
-    private let speaker = AVSpeechSynthesizer()
     /// The words that were said last, so that nothing is said twice in a row.
     private var spoken = ""
     /// The small copies of the reference, by file.
@@ -447,18 +445,8 @@ final class OnSet: ObservableObject {
                              userInfo: [.announcement: words, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         switch choices.signal {
         case .none: break
-        case .sound: NSSound(named: "Glass")?.play()
-        case .voice: say(words)
+        case .sound: model?.voice.speaker.play("Glass")
+        case .voice: model?.voice.speaker.say(words)
         }
     }
-
-    func say(_ words: String) {
-        speaker.stopSpeaking(at: .immediate)
-        // "⅓ stop" is read out as a sign otherwise.
-        let text = words.replacingOccurrences(of: "⅓", with: " a third of a").replacingOccurrences(of: "⅔", with: " two thirds of a").replacingOccurrences(of: "°", with: " degrees")
-        speaker.speak(AVSpeechUtterance(string: text))
-    }
-
-    /// While the Mac speaks, it must not listen to itself.
-    var isSpeaking: Bool { speaker.isSpeaking }
 }

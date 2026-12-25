@@ -98,6 +98,17 @@ struct MicrophonePicker: View {
     }
 }
 
+/// How it says what it did. The words below the name of the shoot are there in any case.
+struct AnswerPicker: View {
+    @ObservedObject var voice: VoiceControl
+    let title: String
+
+    var body: some View {
+        Picker(title, selection: $voice.choices.answer) { ForEach(VoiceControl.Choices.Answer.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            .help("Once for each sentence. Photos and changes on screen speak for themselves.")
+    }
+}
+
 enum SystemPlace: String {
     case sound = "com.apple.Sound-Settings.extension"
     case privacy = "com.apple.preference.security?Privacy_Microphone"
@@ -182,6 +193,12 @@ struct VoiceSection: View {
             ForEach([CameraSetting.aperture, .shutterSpeed, .iso], id: \.self) { Text($0.title).tag($0) }
         }
         .help("In manual exposure. Otherwise it changes the exposure compensation.")
-        Picker("Answer with", selection: $voice.choices.answer) { ForEach(VoiceControl.Choices.Answer.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        AnswerPicker(voice: voice, title: "Answer with")
+        LabeledContent {
+            CommandKey(command: .voice)
+        } label: {
+            Text("To stop it")
+            Text("Say \u{201C}Stop\u{201D} or press Esc. This key turns the microphone off at once.")
+        }
     }
 }

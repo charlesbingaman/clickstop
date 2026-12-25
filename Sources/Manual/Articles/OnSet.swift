@@ -44,19 +44,25 @@ extension Handbook {
 
             > It has been tried with made-up faces and not yet on many real groups. Treat it as a second pair of eyes.
             """),
-        Article("voice", "Voice control", "waveform", "For when your hands are full of plates.", step: "voice", words: "microphone speech speak commands hands-free siri talk", """
+        Article("voice", "Voice control", "waveform", "For when your hands are full of plates.", step: "voice", words: "microphone speech speak commands hands-free siri talk natural language several settings at once stop quiet silent", """
             {voice} turns it on and off. While it is on, the On Set button shows a microphone with bars that move with the sound, and below the name of the shoot stands what was heard and done. Begin with "Camera", so that talk on the set does not set anything off.
 
-            @ camera | Shooting | "Camera, shoot." "Focus." "Next set." "Next set called blue cups."
-            @ sun.max | Light | "Two stops down." "A third of a stop up." "Brighter." "f 5.6." "ISO 400." "Shutter 1/250." "5600 kelvin."
+            Talk as you would to an assistant, and say as much at once as you like: "Camera, f2.8, ISO 400, one hundredth of a second, and take a photo." Clickstop does it in the order in which you said it, and takes the photo once the camera has the new values.
+            If a part cannot be done, such as a shutter speed that the camera chooses itself in Av, it says which and why, and does the rest.
+
+            @ camera | Shooting | "Take a photo." "Take three photos." "Focus." "Start recording." "Next set." "Next set called blue cups."
+            @ sun.max | Light | "Two stops down." "A bit brighter." "It's too dark." "Open up a third of a stop." "Wide open." "Raise the ISO to 800." "Faster shutter." "Half a second." "ISO auto." "Aperture priority."
+            @ thermometer.medium | Color | "5600 kelvin." "A bit warmer." "White balance daylight."
             @ star | Marks | "Mark that one." "Reject." "Four stars." "Red." "Clear marks." "Undo."
             @ photo | Photos | "Next photo." "Previous photo." "Latest." "Zoom." "Compare." "Live view."
             @ eye | Set | "Use as reference." "Check for dust."
-            @ microphone.slash | End | "Stop listening."
+            @ microphone.slash | End | "Stop." "Be quiet." "Stop listening."
 
-            You can say several at once: "Camera, next set, two stops down, mark that one."
+            For five seconds after a command, the next one needs no name. "Undo that" takes back the last sentence that changed the camera, or the last mark.
 
-            In On Set you can choose another name to listen for, go without a name, and choose whether it answers with a sound, a voice, or not at all.
+            ## Stop, and quiet
+            "Stop" or {=Esc} ends what Clickstop is saying or doing, also a series. "Be quiet" turns its sounds and its voice off from then on. {voice} turns the microphone off at once.
+            In On Set you can choose another name to listen for, go without a name, and choose whether it answers with a sound, a voice, or not at all. It answers once for each sentence, and does not listen to its own voice.
 
             ## If it does not hear you
             On Set shows how loud the microphone is, what was heard last, and lets you choose another microphone. Below the name of the shoot it says what is wrong: no permission, a microphone that is muted or unplugged, or sound without words.

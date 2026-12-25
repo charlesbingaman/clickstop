@@ -150,6 +150,7 @@ struct ShootingView: View {
             useUndo(undoManager)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
+            input.interrupts = { [weak model = model] in model?.voice.interrupt() == true }
             settings.help.openWindow = openWindow
             desk.follow(settings.choices.cull)
             listen()

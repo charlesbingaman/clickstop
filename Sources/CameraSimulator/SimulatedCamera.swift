@@ -83,6 +83,7 @@ public actor SimulatedCamera: PTPTransport {
     private let offersShutterCount: Bool
     private var card: [StoredFile] = []
     private var readDelay = Duration.zero
+    private var shutterDelay = Duration.zero
 
     public init(photo: Data, frame: Data, offersShutterCount: Bool = true, hasBulbCommand: Bool = true) {
         self.offersShutterCount = offersShutterCount
@@ -121,6 +122,9 @@ public actor SimulatedCamera: PTPTransport {
 
     /// How long each part of a file takes, as it would over a real cable.
     public func setReadDelay(_ delay: Duration) { readDelay = delay }
+
+    /// A real camera needs a moment for each photo.
+    public func setShutterDelay(_ delay: Duration) { shutterDelay = delay }
 
     public func setFrame(_ frame: Data) { self.frame = frame }
 
@@ -241,6 +245,7 @@ public actor SimulatedCamera: PTPTransport {
         case CanonOperation.releaseOn where parameters[0] == 2 && values[.exposureMode] == 4:
             bulbBegan = bulbBegan ?? .now
         case CanonOperation.releaseOn where parameters[0] == 2:
+            if shutterDelay > .zero { try? await Task.sleep(for: shutterDelay) }
             shoot()
             // In a continuous drive mode it goes on until the button comes up.
             guard [0x12, 4, 5].contains(values[.drive]) else { break }
