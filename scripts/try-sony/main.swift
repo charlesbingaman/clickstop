@@ -1,7 +1,7 @@
 // Tries the app's own Sony connection on a real camera, without the app. Every setting that it changes is put back.
 // It takes a few photos, which go to the folder given, and never lists, writes or erases a card.
 //   scripts/try-sony/build.sh && .build/try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie]
-// "reach" tries what the camera does not list: zooming a power zoom lens, changing the shooting mode and placing the focus point.
+// "reach" tries what the camera does not list: zooming a power zoom lens and changing the shooting mode. "pace" measures its dials.
 // Three more only find out what a camera answers to: "wait" waits three seconds after connecting, "picture" asks for the
 // live view's picture and "about" for its description, each just once and as the first question.
 import Foundation
@@ -9,7 +9,7 @@ import ImageCaptureCore
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = CommandLine.arguments
-guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie] [reach] [wait] [picture] [about]"); exit(2) }
+guard arguments.count > 1 else { print("try-sony <folder> [look] [settings] [photos] [burst] [bulb] [movie] [reach] [pace] [wait] [picture] [about]"); exit(2) }
 let folder = URL(fileURLWithPath: arguments[1], isDirectory: true)
 let steps = arguments.count > 2 ? Set(arguments.dropFirst(2)) : ["look", "settings", "photos"]
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -235,29 +235,64 @@ func run() async throws {
     }
     if steps.contains("reach") {
         func raw(_ code: UInt16) async -> Int64 { await session.entries[code]?.value ?? -1 }
+        func picture(_ name: String) async throws {
+            for _ in 0..<60 {
+                if let frame = try await session.liveFrame() { return try frame.jpeg.write(to: folder.appendingPathComponent(name + ".jpg")) }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            say("  no picture for \(name)")
+        }
         func answer(_ name: String, _ operation: UInt16, _ code: UInt16, _ payload: [UInt8]) async {
             do { say("  \(name): \(String(try await link.send(operation, [UInt32(code)], payload: Data(payload)).code, radix: 16))") } catch { say("  \(name): \(error)") }
         }
-        func settle(_ milliseconds: UInt64) async throws { try await Task.sleep(nanoseconds: milliseconds * 1_000_000); try await session.read() }
-        say("Zoom, focal length \(await raw(0xD214))")
-        for (name, way) in [("closer", UInt8(1)), ("wider", UInt8(0xFF))] {
-            await answer(name, SonyOperation.control, 0xD2DD, [way])
-            try await settle(700)
-            await answer("stop", SonyOperation.control, 0xD2DD, [0])
-            try await settle(500)
-            say("  focal length \(await raw(0xD214))")
+        func pause(_ milliseconds: UInt64) async throws { try await Task.sleep(nanoseconds: milliseconds * 1_000_000); try await session.read() }
+        // 0xD2D1 moves the lens of newer bodies and is not listed here either: whether anything at all gets an OK.
+        say("Zoom")
+        await answer("a control that it cannot have", SonyOperation.control, 0xD2D1, [0, 0])
+        for (number, (name, operation, start, stop)) in [
+            ("closer, one byte", SonyOperation.control, [UInt8(1)], [UInt8(0)]), ("wider, one byte", SonyOperation.control, [0xFF], [0]),
+            ("closer, two bytes", SonyOperation.control, [1, 0], [0, 0]), ("wider, two bytes", SonyOperation.control, [0xFF, 0xFF], [0, 0]),
+            ("closer, as a setting", SonyOperation.setProperty, [1], [0]), ("wider, as a setting", SonyOperation.setProperty, [0xFF], [0]),
+        ].enumerated() {
+            if number == 0 { try await picture("zoom-0") }
+            await answer(name, operation, 0xD2DD, start)
+            try await pause(1500)
+            await answer("stop", operation, 0xD2DD, stop)
+            try await pause(300)
+            try await picture("zoom-\(number + 1)")
         }
         let mode = await raw(0x500E)
-        say("Shooting mode, now \(String(mode, radix: 16)), state \(await session.entries[0x500E].map { "\($0.state)" } ?? "none")")
-        for next in [Int64(2), 3, 4, 1, 0x8000, mode] {
-            await answer("to \(String(next, radix: 16))", SonyOperation.setProperty, 0x500E, [UInt8(next & 0xFF), UInt8(next >> 8 & 0xFF)])
-            try await settle(800)
+        say("Shooting mode, now \(String(mode, radix: 16))")
+        for next in [Int64(2), mode] {
+            await answer("to \(String(next, radix: 16)) as a control", SonyOperation.control, 0x500E, [UInt8(next & 0xFF), UInt8(next >> 8 & 0xFF)])
+            try await pause(1200)
             say("  it says \(String(await raw(0x500E), radix: 16))")
         }
-        say("Focus point")
-        await answer("flexible spot", SonyOperation.setProperty, 0xD22C, [1, 1])
-        await answer("place, right and low", SonyOperation.control, 0xD2DC, [0x68, 0x01, 0xE0, 0x01])
-        try await settle(500)
+    }
+    if steps.contains("pace") {
+        // How fast single steps can follow each other, and what becomes of several at once.
+        for (setting, property) in [(CameraSetting.shutterSpeed, SonyProperty.shutterSpeed), (.aperture, .aperture), (.iso, .iso)] {
+            guard let start = await session.status.values[setting]?.name else { continue }
+            say("\(setting) from \(start)")
+            for (name, sends, gap) in [("5 at once", [UInt8(5)], UInt64(0)), ("5 without a pause", [1, 1, 1, 1, 1], 0), ("5, each after 50 ms", [1, 1, 1, 1, 1], 50),
+                                       ("5, each after 120 ms", [1, 1, 1, 1, 1], 120), ("5, each after 250 ms", [1, 1, 1, 1, 1], 250)] {
+                began = Date()
+                for steps in sends {
+                    _ = try await link.send(SonyOperation.control, [UInt32(property.rawValue)], payload: Data([steps]))
+                    if gap > 0 { try await Task.sleep(nanoseconds: gap * 1_000_000) }
+                }
+                var seen = [start], times: [String] = []
+                let sent = ms(began)
+                while ms(began) < sent + 2200 {
+                    try await session.read()
+                    if let now = await session.status.values[setting]?.name, now != seen.last { seen.append(now); times.append("\(now) at \(ms(began))") }
+                    try await Task.sleep(nanoseconds: 15_000_000)
+                }
+                say("  \(name): sent in \(sent) ms, then \(times.joined(separator: ", "))")
+                try await session.setAndWait(setting, to: SettingValue(start))
+                for _ in 0..<40 { try await session.read(); try await Task.sleep(nanoseconds: 25_000_000) }
+            }
+        }
     }
     if steps.contains("settings") {
         say("Dials")
