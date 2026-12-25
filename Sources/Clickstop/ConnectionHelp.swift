@@ -9,10 +9,12 @@ enum CameraSearch: Equatable {
     case opening(String)
     /// The camera is on USB, but does not let the app in.
     case blocked(String, apps: [String])
+    /// There is a disk of a maker whose cameras are one until they are set to be controlled.
+    case disk
 
     /// - Parameter seconds: how long the camera has been on USB without a connection.
-    init(camera: String?, seconds: TimeInterval, apps: @autoclosure () -> [String]) {
-        if let camera { self = seconds < 12 ? .opening(camera) : .blocked(camera, apps: apps()) } else { self = .unseen }
+    init(camera: String?, seconds: TimeInterval, isDisk: Bool = false, apps: @autoclosure () -> [String]) {
+        if camera == nil, isDisk { self = .disk } else if let camera { self = seconds < 12 ? .opening(camera) : .blocked(camera, apps: apps()) } else { self = .unseen }
     }
 
     struct Step: Identifiable, Equatable {
@@ -24,9 +26,15 @@ enum CameraSearch: Equatable {
 
     var steps: [Step] {
         let usbSetting = Step(symbol: "gearshape", title: "Check the camera's USB setting",
-                              text: "If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.")
+                              text: CameraBrand.all.map { "\($0.name): \($0.setup)" }.joined(separator: "\n"))
         switch self {
         case .opening: return []
+        case .disk:
+            return [
+                Step(symbol: "gearshape", title: "Open the Setup menu on the camera", text: CameraBrand.sony.setup),
+                Step(symbol: "cable.connector", title: "Unplug the cable and plug it in again", text: "The camera changes over only then."),
+                Step(symbol: "sdcard", title: "To copy photos from its card instead", text: "Leave the setting as it is, and choose File > Import Photos."),
+            ]
         case .unseen:
             return [
                 Step(symbol: "power", title: "Wake the camera",
@@ -51,7 +59,7 @@ enum CameraSearch: Equatable {
     /// Apps that take hold of a camera, as the Mac shows their names.
     static func holds(camera app: String) -> Bool {
         ["EOS Utility", "EOS Webcam Utility", "Digital Photo Professional", "Capture One", "Image Capture", "Photos", "Lightroom", "DSLR Assistant",
-         "Smart Shooter", "Cascable", "Camera Live", "Sofortbild", "darktable", "digiKam", "Entangle", "gPhoto"].contains { app.localizedCaseInsensitiveContains($0) }
+         "Smart Shooter", "Cascable", "Imaging Edge", "Remote Camera Control", "Camera Live", "Sofortbild", "darktable", "digiKam", "Entangle", "gPhoto"].contains { app.localizedCaseInsensitiveContains($0) }
     }
 }
 
@@ -76,7 +84,8 @@ final class ConnectionWatch: ObservableObject {
     private func look() {
         let camera = CameraBrand.all.lazy.compactMap { brand in USBLink.camera(from: brand).map { $0.product ?? "\(brand.name) camera" } }.first
         if camera != seen?.camera { seen = camera.map { ($0, Date()) } }
-        let new = CameraSearch(camera: camera, seconds: seen.map { Date().timeIntervalSince($0.since) } ?? 0, apps: Self.apps)
+        let isDisk = camera == nil && CameraBrand.all.contains(where: USBLink.hasDisk)
+        let new = CameraSearch(camera: camera, seconds: seen.map { Date().timeIntervalSince($0.since) } ?? 0, isDisk: isDisk, apps: Self.apps)
         if new != search { search = new }
     }
 
@@ -108,11 +117,17 @@ struct ConnectionHelp: View {
         case .unseen: "Connect a Camera"
         case .opening(let camera): "Opening \(camera)"
         case .blocked(let camera, _): "\(camera) Isn\u{2019}t Responding"
+        case .disk: "Set the Camera to PC Remote"
         }
     }
 
     private var text: String {
-        if case .blocked = watch.search, !wireless.isConnecting { "The Mac sees the camera, but Clickstop cannot get through to it." } else { model.status }
+        if wireless.isConnecting { return model.status }
+        return switch watch.search {
+        case .blocked: "The Mac sees the camera, but Clickstop cannot get through to it."
+        case .disk: "A Sony device is connected as a disk. If it is your camera, it first has to be set to be controlled by a computer."
+        default: model.status
+        }
     }
 
     var body: some View {
@@ -129,7 +144,7 @@ struct ConnectionHelp: View {
             Image(systemName: wireless.isConnecting ? "wifi" : "cable.connector").font(.system(size: 40)).foregroundStyle(.secondary)
             Text(title).font(.title2.bold())
             Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
-            if watch.isLate, !watch.search.steps.isEmpty, !wireless.isConnecting {
+            if watch.isLate || watch.search == .disk, !watch.search.steps.isEmpty, !wireless.isConnecting {
                 ConnectionSteps(steps: watch.search.steps).padding(.top, 10)
                 if case .blocked = watch.search { Button("Try Again", action: model.lookAgain).controlSize(.large) }
             }

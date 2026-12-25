@@ -104,7 +104,7 @@ extension PhotoDecoder {
     /// The photo at every pixel, or its smaller preview. Opened by the Mac's video hardware where possible,
     /// which is five times as fast as the usual way for a 45 megapixel photo.
     static func surface(of file: URL, isPreview: Bool) -> Picture? {
-        guard let photo = PhotoFile(file), photo.isUnderstood, let part = photo.picture(filling: isPreview ? 1000 : .max),
+        guard let photo = PhotoFile(file), photo.isUnderstood, let part = photo.picture(showing: isPreview ? 1000 : nil),
               let data = PhotoFile.data(of: part, in: file) else { return picture(of: file, maxPixels: isPreview ? 1620 : nil).flatMap(Picture.init) }
         // Without a small picture inside, a JPEG is shrunk while it is opened, which takes less memory.
         if isPreview, (part.longSide ?? 0) > 3000 { return picture(of: file, maxPixels: 1620).flatMap(Picture.init) }

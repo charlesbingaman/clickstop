@@ -36,7 +36,14 @@ public struct PhotoFile: Sendable {
         } else if start[4..<12] == Data("ftypcrx ".utf8) {
             readCR3(source)
         } else if start.starts(with: [0x49, 0x49, 0x2A, 0]), start[8..<10] == Data("CR".utf8) {
-            readCR2(source)
+            readTIFF(source)
+        } else if start.starts(with: [0x49, 0x49, 0x2A, 0]) {
+            // Sony has no mark of its own at the front, and other makers use this layout too.
+            readTIFF(source)
+            guard isSony else {
+                forget()
+                return
+            }
         } else {
             return
         }
@@ -48,6 +55,14 @@ public struct PhotoFile: Sendable {
     /// The smallest picture that fills this many pixels, or else the largest there is.
     public func picture(filling pixels: Int) -> Picture? {
         pictures.first { ($0.longSide ?? 0) >= pixels } ?? pictures.last
+    }
+
+    /// The picture to show at this size, or at full size for nil. Nil if the ones inside are too small for that: many RAW files
+    /// from Sony carry only one of 1,616 pixels, and must be developed to be seen in full.
+    public func picture(showing pixels: Int?) -> Picture? {
+        guard let found = picture(filling: pixels ?? .max) else { return nil }
+        guard let have = found.longSide, let whole = facts.width.map({ max($0, facts.height ?? 0) }) else { return found }
+        return have * 10 >= min(whole, pixels.map { min($0, 1000) } ?? .max) * 9 ? found : nil
     }
 
     /// The bytes of one picture.
@@ -77,9 +92,13 @@ public struct PhotoFile: Sendable {
         pictures.append(Picture(offset: 0, count: source.count, longSide: facts.width.map { max($0, facts.height ?? 0) }))
     }
 
-    // MARK: CR2
+    // MARK: CR2 and ARW
 
-    private mutating func readCR2(_ source: ByteSource) {
+    private var isSony: Bool { ["ILCE-", "ILX-", "ILME-", "ZV-", "NEX-", "DSC-", "SLT-", "DSLR-A"].contains { facts.camera?.hasPrefix($0) == true } }
+
+    private mutating func forget() { (facts, pictures, details) = (PhotoFacts(), [], details.map { _ in PhotoDetails() }) }
+
+    private mutating func readTIFF(_ source: ByteSource) {
         // The notes sit at the front, before the pictures.
         guard let front = source.read(at: 0, count: min(source.count, 512 * 1024)), let block = TIFFBlock(front) else { return }
         readTables(block, source, at: 0)
@@ -105,10 +124,30 @@ public struct PhotoFile: Sendable {
             add(block.integer(main[0x0111]), block.integer(main[0x0117]),
                 block.integer(main[0x0100]).map { max($0, block.integer(main[0x0101]) ?? 0) }, in: source)
         }
+        // A Sony RAW has its preview here. The camera does not say how large it is, but the JPEG does.
+        if base == 0 { addMeasured(block, main, in: source) }
         if let next {
-            let small = block.table(at: next).tags
+            let (small, another) = block.table(at: next)
             add(block.integer(small[0x0201]).map { base + $0 }, block.integer(small[0x0202]), 160, in: source)
+            // Newer ones have one at full size too.
+            if base == 0, let another { addMeasured(block, block.table(at: another).tags, in: source) }
         }
+    }
+
+    private mutating func addMeasured(_ block: TIFFBlock, _ tags: TIFFBlock.Tags, in source: ByteSource) {
+        guard let offset = block.integer(tags[0x0201]), let count = block.integer(tags[0x0202]) else { return }
+        add(offset, count, Self.longSide(ofJPEGAt: offset, in: source), in: source)
+    }
+
+    private static func longSide(ofJPEGAt start: Int, in source: ByteSource) -> Int? {
+        var place = start + 2
+        for _ in 0..<32 {
+            guard let head = source.read(at: place, count: 9).map([UInt8].init), head[0] == 0xFF, head[1] != 0xDA else { return nil }
+            func number(_ index: Int) -> Int { Int(head[index]) << 8 | Int(head[index + 1]) }
+            if [0xC0, 0xC1, 0xC2].contains(head[1]) { return max(number(5), number(7)) }
+            place += 2 + max(number(2), 2)
+        }
+        return nil
     }
 
     // MARK: CR3

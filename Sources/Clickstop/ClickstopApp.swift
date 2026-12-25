@@ -123,6 +123,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.importer.isCopying { return shouldQuit(whileImporting: model.importer.progress) }
         if left > 0 { return shouldQuit(without: left) }
         if model.moviesToCopy > 0 { return shouldQuit(whileCopying: model.moviesToCopy) }
+        let here = model.notCopied.filter(\.isOnlyHere)
+        if !here.isEmpty {
+            return shouldQuit(here.count == 1 ? "1 photo is not saved" : "\(here.count) photos are not saved",
+                              "The camera did not keep \(here.prefix(3).map(\.name).joined(separator: ", "))\(here.count > 3 ? " and others" : ""), and saving failed. If you quit now, \(here.count == 1 ? "it is" : "they are") lost. Make room on the disk or choose another folder, and choose Try Again.")
+        }
         let onCard = model.notCopied.count
         guard onCard > 0 else { return true }
         return shouldQuit(onCard == 1 ? "1 file is only on the memory card" : "\(onCard) files are only on the memory card",

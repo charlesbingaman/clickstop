@@ -110,7 +110,7 @@ struct NewShootView: View {
         return VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Your next photo will be").foregroundStyle(.secondary)
-                Text(name + ".CR3").font(Theme.display(26)).fixedSize(horizontal: false, vertical: true)
+                Text("\(name).\(model.rawEnding)").font(Theme.display(26)).fixedSize(horizontal: false, vertical: true)
                 if shoots.naming.file.contains(.number) { Text("The number is the camera’s own.").foregroundStyle(.secondary) }
                 Button("Change Names…") { showsNaming = true }
                     .matchedPopover(isPresented: $showsNaming, arrowEdge: .leading) {
@@ -125,11 +125,11 @@ struct NewShootView: View {
                 if level == 2 { folder(draft.setTitle, level: 2, isNew: true) }
                 if draft.separatesRaw {
                     folder("RAW", level: level + 1)
-                    file(name + ".CR3", level: level + 2)
+                    file("\(name).\(model.rawEnding)", level: level + 2)
                     folder("JPEG", level: level + 1)
                     file(name + ".JPG", level: level + 2)
                 } else {
-                    file(name + ".CR3", level: level + 1)
+                    file("\(name).\(model.rawEnding)", level: level + 1)
                     file(name + ".JPG", level: level + 1)
                 }
             }

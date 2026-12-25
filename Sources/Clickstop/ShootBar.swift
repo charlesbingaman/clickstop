@@ -269,6 +269,11 @@ struct CameraDetails: View {
                         }
                     }
                     if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
+                    if !model.camera.keepsPhotosOnCard {
+                        Label(copies.isOn ? "Photos go to the Mac and the second drive. The camera keeps none on its card."
+                            : "Photos go only to the Mac. The camera keeps none on its card. Settings > Files can save each one to a second drive too.",
+                              systemImage: "info.circle").foregroundStyle(Theme.soft)
+                    }
                     if model.isWireless {
                         LabeledContent("Connection", value: "Wi-Fi")
                         if let speed = model.timings.summary(.downloadRate) {

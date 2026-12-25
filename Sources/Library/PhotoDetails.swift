@@ -52,6 +52,8 @@ public struct PhotoDetails: Equatable, Sendable {
         }
     }
 
+    private static func isCamera(_ model: String) -> Bool { ["Canon", "ILCE-", "ILX-", "ILME-", "ZV-", "NEX-", "DSC-"].contains { model.hasPrefix($0) } }
+
     /// Cameras fill the place with zeros if a lens has no number.
     public static func serial(_ text: String?) -> String? {
         guard let text = text?.trimmingCharacters(in: .whitespaces), text.contains(where: { $0 != "0" }) else { return nil }
@@ -71,7 +73,7 @@ public struct PhotoDetails: Equatable, Sendable {
         metering = block.integer(tags[0x9207]).flatMap(Self.metering) ?? metering
         flash = block.integer(tags[0x9209]).map(Self.flash) ?? flash
         whiteBalance = block.integer(tags[0xA403]).map { Self.whiteBalance(isManual: $0 == 1) } ?? whiteBalance
-        colorSpace = block.integer(tags[0xA001]).flatMap { Self.colorSpace($0, isFromCamera: camera?.contains("Canon") == true) } ?? colorSpace
+        colorSpace = block.integer(tags[0xA001]).flatMap { Self.colorSpace($0, isFromCamera: camera.map(Self.isCamera) == true) } ?? colorSpace
         serialNumber = Self.serial(block.text(tags[0xA431])) ?? serialNumber
         lensSerialNumber = Self.serial(block.text(tags[0xA435])) ?? lensSerialNumber
     }

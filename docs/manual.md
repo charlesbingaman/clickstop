@@ -2,7 +2,7 @@
 
 The same pages are in the app, under Help > Clickstop Help. There they show the keys that you have chosen; here they show the ones the app comes with.
 
-- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [Learn at your own pace](#learn)
+- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Shoot with a Sony](#sony), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [Learn at your own pace](#learn)
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
@@ -35,7 +35,7 @@ When you are done, `⌘2` opens the library. `Return` starts choosing there, and
 <a id="connect"></a>
 ### Connect a camera
 
-One USB cable, and no Canon software or account.
+One USB cable, and no software or account from the camera’s maker.
 
 Clickstop connects by itself as soon as it finds a camera, and again after the cable was out. If nothing happens, go through these:
 
@@ -43,18 +43,51 @@ Clickstop connects by itself as soon as it finds a camera, and again after the c
 - **Use a cable that carries data**: Some USB-C cables only charge. The one that came with the camera works.
 - **Plug it into the Mac itself**: Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow.
 - **Turn off Wi-Fi on the camera**: While it is on, some EOS cameras ignore the cable.
-- **Check the camera’s USB setting**: If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.
-- **Quit other camera apps**: Only one app at a time can control the camera: EOS Utility, Lightroom’s tethering, Capture One and Photos each hold on to it.
+- **Check the camera’s USB setting**: On a Canon, if its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”. On a Sony, USB Connection has to be [PC Remote](#sony).
+- **Quit other camera apps**: Only one app at a time can control the camera: EOS Utility, Lightroom’s tethering, Capture One, Imaging Edge and Photos each hold on to it.
 
 #### Which cameras
 
-The EOS R5 has been tried. The EOS R5 C and EOS 5DS R are meant to work and have not been tried yet, and other Canon EOS cameras that work with EOS Utility may. You can use a camera that was not tried. Clickstop says so once when it connects.
+The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
+
+[Sony cameras](#sony) are next. An A5100 connects and shows its settings, and the rest has only been tried with a simulated camera.
 
 #### A fast cable
 
 Click the camera’s name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
 
 Is a cable in the way? [Connect over Wi-Fi](#wireless) instead.
+
+<a id="sony"></a>
+### Shoot with a Sony
+
+One setting on the camera, and what is different from a Canon.
+
+> Sony support is new. An A5100 connects and shows its settings. Its live view, changing its settings and taking photos have only been tried with a simulated camera.
+
+#### Set it to PC Remote
+
+1. On the camera, press **MENU** and open the Setup menu, the one with the toolbox.
+2. Choose **USB Connection**, then **PC Remote**. On newer cameras it stands under **USB** or **Network**.
+3. Unplug the cable and plug it in again. The camera changes over only then.
+
+In its other settings, **Auto**, **Mass Storage** and **MTP**, the camera is a disk for the Mac and cannot be controlled. That is the one to use for [Import](#import).
+
+#### Where the photos are
+
+> Older cameras such as the A5100 and A7R II write **nothing to the memory card** while they are on PC Remote. Each photo goes to the Mac, and only there. Clickstop fetches it at once, and says so on the shooting screen.
+
+- **Two places**: Turn on the second copy in **Settings > Files**, because there is none on the card.
+- **If the cable comes out**: Photos that have arrived stay in the app until they are saved. One that was still in the camera is lost.
+- **Newer cameras**: From about 2020 on they write to the card as well, and Clickstop asks them to do both.
+
+#### What is different
+
+- **Dials**: An older camera turns its values one step after the other, so a long way takes a moment.
+- **Without focusing**: A Sony focuses with every half press. For a photo without focusing, Clickstop sets it to manual focus for a moment and back again.
+- **Place to focus**: Only newer cameras can be told where to focus. On the others, set the focus area on the camera.
+- **No live view**: An A5100 set to movies refuses to start it. Choose a photo mode on the camera, such as Auto or M.
+- **RAW files**: They end in ARW, and are filed, shown, rated and handed on like Canon’s.
 
 <a id="wireless"></a>
 ### Connect over Wi-Fi
