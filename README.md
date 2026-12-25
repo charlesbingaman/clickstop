@@ -112,10 +112,10 @@ Run the tests with `swift test`.
 ## Cameras
 
 Currently supported: **Canon EOS R5, EOS R5 C and EOS 5DS R**. More models and more brands are coming soon. The R5 is the body
-that Clickstop has been tried on so far.
+that Clickstop has been tried on most.
 
-Sony cameras set to PC Remote are next, first the A5100, then the A7R II and ILX-LR1. The A5100 connects and reports its settings. Its live view,
-changing its settings and taking photos have only been tried with a simulated camera, and [this page](docs/cameras/sony.md) says what is confirmed.
+Sony cameras set to PC Remote are next, first the A5100, then the A7R II and ILX-LR1. Live view, settings and photos work
+on a real A5100, except that its shooting mode, zoom and focus point can only be changed on the camera. The other two have not been tried, and [this page](docs/cameras/sony.md) says what is confirmed.
 
 Another Canon EOS camera that works with EOS Utility can be connected too. Clickstop says once that this model has not been tried.
 

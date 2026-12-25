@@ -48,6 +48,7 @@ public actor SimulatedSony: PTPTransport {
     private var stallsLiveView = false
     /// The command after a stall is lost on its way.
     private var isStalled = false
+    private var turnedAt = ContinuousClock.now - .seconds(9)
     private var closing: Task<Void, Never>?
     /// How many more reports list zeros, as in the first moments after connecting.
     private var emptyReports = 0
@@ -218,6 +219,10 @@ public actor SimulatedSony: PTPTransport {
             guard entries[code]?.state == .on, let first = payload.first else { return 0x201C }
             var steps = Int(Int8(bitPattern: first))
             if !takesManySteps { steps = steps.signum() }
+            // The real one loses steps that come together or shortly after each other.
+            if steps.magnitude > 1 { steps = steps / 2 }
+            defer { turnedAt = .now }
+            guard .now - turnedAt > .milliseconds(100) else { return PTPResponse.ok }
             Task {
                 try? await Task.sleep(for: turnTime)
                 // The camera counts in its own list, and then takes the nearest value that it has.

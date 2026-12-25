@@ -360,57 +360,76 @@ public actor SonySession: RemoteCamera {
         guard let control = SonyControl(rawValue: property.rawValue) else { throw CameraError.notSupported }
         defer { targets[property] = nil }
         let end = ContinuousClock.now + .seconds(20)
-        var still = 0, isCareful = turns == .oneByOne
+        var still = 0, isLongWayWorth = true
         try await read()
         while let target = targets[property] {
             guard let from = value(property), let dial = dials[property] else { throw CameraError.notSupported }
             if from == target { return }
             let distance = dial.steps(from: from, to: target)
             guard distance != 0, .now < end else { throw notTaken(property, target) }
-            let steps = isCareful ? distance.signum() : min(max(distance, -100), 100)
-            let sent = Int8(steps) * (reversed.contains(property) ? -1 : 1)
-            try await run(SonyOperation.control, [UInt32(control.rawValue)], payload: Data([UInt8(bitPattern: sent)]), busyRetries: 40)
-            let to = try await rest(of: property, from: from, wanted: target)
+            func send(_ steps: Int) async throws {
+                let sent = Int8(steps) * (reversed.contains(property) ? -1 : 1)
+                try await run(SonyOperation.control, [UInt32(control.rawValue)], payload: Data([UInt8(bitPattern: sent)]), busyRetries: 40)
+            }
+            // A second try goes by single steps, to learn what the dial has.
+            // On an A5100 about half of a long way arrives at once, which is still faster than counting it all.
+            let jumps = still == 0 && (info.model == "ILCE-5100" ? isLongWayWorth && abs(distance) > 8 : turns == .jump)
+            var steps = jumps ? min(max(distance, -100), 100) : still == 0 ? 0 : distance.signum()
+            var wanted = target
+            if steps != 0 {
+                try await send(steps)
+            } else {
+                // A real A5100 loses steps that are sent together or less than a quarter of a second apart, and shows them only
+                // after 0.8 s. So they are counted here, and a newer wish is followed on the way.
+                while let newest = targets[property], case let left = dial.steps(from: from, to: newest) - steps, left != 0, .now < end {
+                    wanted = newest
+                    if steps != 0 { try await Task.sleep(for: Self.dialPause) }
+                    try await send(left.signum())
+                    steps += left.signum()
+                }
+                // It went back to where it was.
+                if steps == 0 { try await Task.sleep(for: .milliseconds(1000)); try await read(); continue }
+            }
+            let to = try await rest(of: property, from: from, wanted: wanted)
             let moved = dials[property]?.steps(from: from, to: to) ?? 0
             turnNotes = turnNotes.suffix(15) + ["\(property) \(steps > 0 ? "+" : "")\(steps): \(String(from, radix: 16)) to \(String(to, radix: 16))"]
             if to == from {
                 still += 1
-                isCareful = true
                 // Once can be a camera that was busy.
                 guard still > 1 else { continue }
-                dials[property]?.ended(at: from, goingForward: distance > 0)
+                dials[property]?.ended(at: from, goingForward: steps > 0)
                 throw notTaken(property, target)
             }
             still = 0
-            if moved.signum() == -distance.signum() {
+            if moved.signum() == -steps.signum() {
                 // Learned once. A second time it is not the direction that is wrong.
                 guard reversed.insert(property).inserted else { throw notTaken(property, target) }
                 continue
             }
             if abs(steps) == 1 {
                 dials[property]?.stepped(from: from, to: to)
-            } else if abs(moved) == 1 {
-                // This body takes one step, however many it was asked for.
-                (turns, isCareful) = (.oneByOne, true)
-            } else if abs(moved) > abs(distance) {
-                // The camera's own list names values that it does not have.
-                isCareful = true
+            } else if jumps, abs(moved) != abs(steps) {
+                // This body loses steps, or its list names values that it does not have.
+                turns = .oneByOne
+                isLongWayWorth = abs(moved) > 4
             }
         }
     }
 
+    private static let dialPause: Duration = .milliseconds(250)
+
     /// Where the dial has come to rest. It answers late, and a long way can take it more than one report.
     private func rest(of property: SonyProperty, from: Int64, wanted: Int64) async throws -> Int64 {
-        var last = from, since = ContinuousClock.now
-        let end = since + .milliseconds(1500)
-        while .now < end {
-            try await Task.sleep(for: .milliseconds(25))
-            try await read()
+        let sent = ContinuousClock.now
+        var last = value(property) ?? from, since = sent
+        while .now - sent < .milliseconds(1500) {
             let now = value(property) ?? from
             if now == wanted { return now }
             if now != last { (last, since) = (now, .now) }
             // Another step on top of one that is still under way would go too far.
-            if now != from, .now - since > .milliseconds(150) { return now }
+            if now != from, .now - since > .milliseconds(150), .now - sent > .milliseconds(1100) { return now }
+            try await Task.sleep(for: .milliseconds(25))
+            try await read()
         }
         return last
     }

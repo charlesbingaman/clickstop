@@ -26,7 +26,7 @@ struct CameraBrand {
                                    setup: "If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.") {
         CameraSession(transport: $0, following: $1 as? CameraSession)
     }
-    static let sony = CameraBrand(name: "Sony", vendorID: 0x054C, tried: [], raw: "ARW",
+    static let sony = CameraBrand(name: "Sony", vendorID: 0x054C, tried: ["ILCE-5100"], raw: "ARW",
                                   setup: "Choose “PC Remote” under “USB Connection” in the Setup menu. Newer models have it under Network, as “PC Remote Function”.",
                                   hasOtherDevices: true) {
         SonySession(transport: $0, following: $1 as? SonySession)

@@ -17,12 +17,14 @@ setting back, and writes down every command with its answer. It never lists, wri
 | Vendor and product on PC Remote | 0x054C 0x0957, confirmed | 0x0A6B, reported | 0x0E90, reported |
 | Protocol | 0x00C8, by steps, confirmed | by steps, reported | 0x012C, by values, assumed from its age |
 | Connecting, list of settings | Confirmed, 36 settings | Not tried | Not tried |
-| Live view | Refused in Movie mode, see below | Not tried. Sony's own app has it. | Not tried |
+| Live view | 30 pictures a second in M, confirmed. Refused in Movie mode, see below | Not tried. Sony's own app has it. | Not tried |
 | Shutter speed, aperture, ISO, compensation | Turned in steps | Turned in steps | Set directly |
-| Photos on the memory card too | No, assumed: it has no setting for it | No, assumed | Yes, reported for its generation |
+| Photos on the memory card too | No, assumed: it has no setting for it. RAW and JPEG arrive on the computer, confirmed | No, assumed | Yes, reported for its generation |
 | Place to focus from the computer | No, confirmed: it lists no such control | Not known | Yes, reported |
 | Moving the lens | No, confirmed: it lists no such control | Not known | Yes, reported |
 | Firmware tried | 3.0 | | |
+| Shooting mode from the computer | No, confirmed | Not known | Yes, reported for its generation |
+| Zooming a power zoom lens | No, confirmed | Not known | Yes, reported: control 0xD2DD |
 | Movies | Lists the button, not tried | Not known | Reported |
 
 In its other USB settings a camera is something else on the cable: an A5100 on Mass Storage is a disk with product 0x07CC
@@ -41,6 +43,9 @@ Right after connecting, the A5100 can list everything with zeros for shutter spe
 The app asks again until there is an ISO.
 
 ## When it refuses
+
+**An OK proves nothing on an A5100.** It answers 0x2001 even to controls that it does not have (confirmed). Only a changed value or
+picture counts.
 
 A Sony answers most refusals with a code. The A5100 can also refuse by stalling the cable (confirmed, from the log of macOS).
 macOS then hands over an empty answer, and the command after it is lost on its way too. `SonySession` takes this as a
@@ -64,6 +69,39 @@ ImageCaptureCore on macOS 27 opens the camera and passes these commands on (conf
 macOS can announce it again without ever having taken the first one away (confirmed). The app lets go of an older camera in the
 same USB place.
 
+## Turning the dials of an A5100
+
+Measured on 2026-12-25, one try each. A change shows in the settings 0.7 to 0.9 s after the command, for every setting. Of five
+steps, this many arrived:
+
+| | Shutter speed | Aperture | ISO |
+|---|---|---|---|
+| Five in one command | 2 | 3 | 2 |
+| Single steps without a pause | 4 | 3 | 1 |
+| Single steps, 50 ms apart | 4 | 4 | 2 |
+| Single steps, 120 ms apart | 5 | 5 | 3 |
+| Single steps, 250 ms apart | 5 | 5 | 5 |
+
+So the app sends single steps 250 ms apart, counts them itself, and looks at the end whether all arrived. A way of more than eight
+steps begins with one command for all of them.
+
+## What an A5100 does not allow over USB
+
+Tried on 2026-12-25 with the E PZ 18-105mm F4 G OSS, without any effect (confirmed): 0xD2DD with 1 and -1 as one byte, as two bytes
+and through 0x9205; the shooting mode 0x500E through 0x9205 and 0x9207, which the camera marks as only shown; 0xD22C and 0xD2DC for
+the focus point.
+
+Over its own Wi-Fi the camera has another remote control, which Sony's phone app uses. By
+[Sony's list](https://support.d-imaging.sony.co.jp/www/cscs/pmm/page2.php?area=jp&lang=en&mdl=ILCE-5100&abil=32100) it can change the
+exposure mode and zoom. Shutter speed, aperture, ISO, white balance, touch focus and the size of the photo that is sent need the app
+Smart Remote Control on the camera, which Sony stopped offering in August 2025. Clickstop does not use it.
+
+## After a photo
+
+0x5004 (file format) and 0xD211 (aspect ratio) are closed for about 2.5 s after each photo (confirmed), so the app waits. Center
+metering is set with 0x8002 and reported as 2 (confirmed). Manual Reverse (0x8007) is listed and not taken (confirmed). The numbers in
+the file names jump, for example from 0769 to 1025 (confirmed).
+
 ## Never sent
 
 Three controls erase or format a memory card: 0xD2CA, 0xD2E2 and 0xD61C. They are not in `SonyControl`, a test fails if they
@@ -84,7 +122,7 @@ as ISO 25 and 102400. The real camera did not change to 25 (confirmed), so the a
 | 0x5007 | Aperture | Turned in steps, no list |
 | 0x500A | Focus mode | 7 values |
 | 0x500B | Metering | Multi, Center, Spot |
-| 0x500E | Shooting mode | 21 values. Set on the camera. |
+| 0x500E | Shooting mode | 21 values. Only shown, set on the camera. |
 | 0x5010 | Compensation | -5 to +5 in thirds, turned in steps |
 | 0x5013 | Drive | 29 values with brackets and timers |
 | 0xD201 | Dynamic range | Off, Auto, 1 to 5 |
@@ -102,5 +140,5 @@ as ISO 25 and 102400. The real camera did not change to 25 (confirmed), so the a
 | 0xD2C7 | Shutter for Bulb | |
 | 0xD2C8 | Movie button | |
 
-Not understood yet: 0xD200, 0xD20E, 0xD210, 0xD212, 0xD214 (focal length on others), 0xD217, 0xD219, 0xD21B, 0xD21C, 0xD21F,
+Not understood yet: 0xD200, 0xD20E, 0xD210, 0xD212, 0xD214 (focal length on others, not here: it stayed the same), 0xD217, 0xD219, 0xD21B, 0xD21C, 0xD21F,
 0xD2C3 and 0xD2C5.

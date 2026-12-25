@@ -29,7 +29,7 @@ extension Handbook {
             The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with
             EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
 
-            [Sony cameras](sony) are next. An A5100 connects and shows its settings, and the rest has only been tried with a simulated camera.
+            [Sony cameras](sony) are next. The A5100 has been tried: live view, settings and photos work. Other models have only been tried with a simulated camera.
 
             ## A fast cable
             Click the camera's name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is
@@ -38,7 +38,7 @@ extension Handbook {
             Is a cable in the way? [Connect over Wi-Fi](wireless) instead.
             """),
         Article("sony", "Shoot with a Sony", "camera.badge.ellipsis", "One setting on the camera, and what is different from a Canon.", words: "alpha a5100 a6000 a7r ii ilx-lr1 ilce pc remote mass storage mtp arw usb connection", """
-            > Sony support is new. An A5100 connects and shows its settings. Its live view, changing its settings and taking photos have only been tried with a simulated camera.
+            > Sony support is new. Live view, settings and photos work on a real A5100. Bulb, series, movies and all other models have only been tried with a simulated camera.
 
             ## Set it to PC Remote
             1. On the camera, press **MENU** and open the Setup menu, the one with the toolbox.
@@ -58,6 +58,7 @@ extension Handbook {
             @ dial.medium | Dials | An older camera turns its values one step after the other, so a long way takes a moment.
             @ scope | Without focusing | A Sony focuses with every half press. For a photo without focusing, Clickstop sets it to manual focus for a moment and back again.
             @ viewfinder | Place to focus | Only newer cameras can be told where to focus. On the others, set the focus area on the camera.
+            @ dial.low | Mode, zoom and focus point | An A5100 lets nobody change these over the cable. Set the shooting mode in its menu, zoom at the lens, and choose the focus area on the camera.
             @ video.slash | No live view | An A5100 set to movies refuses to start it. Choose a photo mode on the camera, such as Auto or M.
             @ photo.on.rectangle | RAW files | They end in ARW, and are filed, shown, rated and handed on like Canon's.
             """),
