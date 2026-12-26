@@ -35,20 +35,21 @@ struct PhotoStage: View {
                     let room = room(for: item, in: space.size)
                     StagePhoto(desk: desk, meter: desk.meter, marks: marks, settings: settings, item: item, outlined: desk.outlined,
                                room: room,
-                               sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(),
+                               sketch: showsDrawings || desk.isDrawing ? marks.sketch(on: item.id) : Sketch(), crop: desk.crop(of: item),
                                pen: desk.isDrawing ? Pen(tool: tool, color: color) : nil) { draw($0, on: item.id) }
                         .accessibilityLabel(spoken(item))
+                    if desk.cropping != nil { CropEditor(desk: desk, frame: room.place(desk.shape(of: item), in: space.size)) }
                 }
                 if desk.picture == nil { ProgressView() }
             }
         }
         .overlay {
             // Side by side, each photo has its own words.
-            if let item = desk.current, !desk.isComparing {
+            if let item = desk.current, !desk.isComparing, desk.cropping == nil {
                 GeometryReader { space in
                     // Beside an upright photo, because a face may be right at the top of it, or low on it if there is too little
                     // room. For other photos level with the button in the corner and never below it: faces are there.
-                    let margin = Readouts.margin(of: item.record.shape(turned: marks.turn(of: item.id)), in: space.size)
+                    let margin = Readouts.margin(of: desk.shape(of: item), in: space.size)
                     let hasCorners = cornerRoom > 0, isBeside = (margin ?? 0) >= 180
                     let isLow = hasCorners && !isBeside && (margin != nil || space.size.width < 234 + 300 + BarSize.room)
                     let shift = shift(in: space.size)
@@ -78,7 +79,10 @@ struct PhotoStage: View {
             GeometryReader { space in
                 VStack(spacing: 10) {
                     if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
-                    if desk.isDrawing {
+                    if desk.isPickingGray { GrayPrompt(desk: desk) }
+                    if desk.cropping != nil {
+                        CropBar(desk: desk)
+                    } else if desk.isDrawing {
                         DrawBar(desk: desk, marks: marks)
                     } else if place == .culling, cull.showsBar {
                         CullBar(desk: desk, marks: marks)
@@ -97,7 +101,9 @@ struct PhotoStage: View {
     /// The bar stands beside every photo. An upright one fills the height, and its name would cover a face and the bar for marks
     /// the feet. A wide one has room there anyway, and would only get smaller.
     private func room(for item: CullItem, in space: CGSize) -> ClearRoom {
-        let shape = item.record.shape(turned: marks.turn(of: item.id))
+        let shape = desk.shape(of: item)
+        // Its corners have to be within reach.
+        if desk.cropping != nil { return ClearRoom(top: cornerRoom > 0 ? cornerRoom + 8 : 16, bottom: 84, right: BarSize.room) }
         guard place == .culling, shape.height > shape.width, !desk.isDrawing else { return BarSize.clear }
         let bottom: CGFloat = cull.showsBar ? 80 : 0
         // The name stands beside the photo where there is room for it.
@@ -108,21 +114,21 @@ struct PhotoStage: View {
     /// How much more room there is at the right of the photo than at its left. The words and the marks stay in its middle.
     private func shift(in space: CGSize) -> CGFloat {
         guard let item = desk.current, !desk.isComparing else { return BarSize.room }
-        return space.width - 2 * room(for: item, in: space).place(item.record.shape(turned: marks.turn(of: item.id)), in: space).midX
+        return space.width - 2 * room(for: item, in: space).place(desk.shape(of: item), in: space).midX
     }
 
     /// Every pixel if they are there. Nothing is measured that no one has asked for.
     private var wish: PhotoMeter.Wish {
         let paint = desk.isComparing ? nil : settings.choices.photoPaint
         guard cull.showsTones || paint != nil else { return PhotoMeter.Wish() }
-        return PhotoMeter.Wish(photo: desk.current?.id, picture: desk.fullPicture ?? desk.picture, scope: cull.showsTones ? scope : nil, paint: paint)
+        return PhotoMeter.Wish(photo: desk.current?.id, picture: desk.measuredPicture, scope: cull.showsTones ? scope : nil, paint: paint)
     }
 
     /// Areas and points count in the photo as it is turned on screen.
     private var scope: ScopeWish? {
         guard let item = desk.current else { return nil }
         let turn = marks.turn(of: item.id)
-        return ScopeWish(settings.choices.scopes, area: settings.choices.meterArea(of: item, turned: turn), turn: turn)
+        return ScopeWish(settings.choices.scopes, area: settings.choices.meterArea(of: item, turned: turn, crop: desk.crop(of: item)), turn: turn)
     }
 
     private func spoken(_ item: CullItem) -> String {
@@ -132,7 +138,8 @@ struct PhotoStage: View {
 
     private func draw(_ line: Sketch.Line, on photo: URL) -> Bool {
         var sketch = marks.sketch(on: photo)
-        sketch.lines.append(line)
+        // As thick on the whole photo as it looks on what is left of it.
+        sketch.lines.append(desk.current.map { line.outside(desk.crop(of: $0), of: $0.record.pictureSize ?? CGSize(width: 3, height: 2)) } ?? line)
         return marks.draw(sketch, on: photo, name: "Draw \(line.tool == .pen ? "Line" : line.tool.rawValue)")
     }
 }
@@ -147,34 +154,37 @@ private struct StagePhoto: View {
     let outlined: [PhotoFacts.Area]
     let room: ClearRoom
     let sketch: Sketch
+    let crop: PhotoCrop?
     let pen: Pen?
     let draw: (Sketch.Line) -> Bool
 
     var body: some View {
         let choices = settings.choices
-        PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.pictureSize, zoom: desk.zoom,
+        PhotoCanvas(picture: desk.picture, full: desk.fullPicture, size: item.record.size(cropped: crop), zoom: desk.zoom,
                     room: room, turn: marks.turn(of: item.id),
-                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [], outlined: outlined,
-                    paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: choices.photoGuides,
+                    focusAreas: choices.cull.showsFocusPoints ? (item.record.facts?.focusAreas ?? []).compactMap { $0.inside(crop) } : [], outlined: outlined.compactMap { $0.inside(crop) },
+                    paint: meter.paint.flatMap { $0.photo == item.id ? $0.picture : nil }, guides: desk.cropping == nil ? choices.photoGuides : nil,
                     pointed: choices.cull.showsTones ? desk.pointed : nil,
                     spots: choices.cull.showsTones ? spots : nil, onPlace: { settings.placePoint(at: $0) }, onMove: { settings.choices.scopes.movePoint($0, to: $1) },
-                    sketch: sketch, pen: pen, onDraw: draw, onSwipe: { desk.next($0) })
+                    sketch: sketch.inside(crop, of: item.record.pictureSize ?? CGSize(width: 3, height: 2)), pen: pen, onDraw: draw,
+                    onPick: desk.isPickingGray ? { desk.pickGray(at: $0) } : nil, onSwipe: { desk.next($0) },
+                    onWheel: desk.cropping == nil ? nil : { factor in if let box = desk.cropping { desk.crop(to: box.scaled(by: factor)) } })
     }
 
     private var spots: MeterSpots? {
         let scopes = settings.choices.scopes
         // A crop shows by itself while grid lines are on.
         let area = scopes.area == .whole || (scopes.area == .crop && settings.choices.cull.showsGuides) ? nil
-            : settings.choices.meterArea(of: item, turned: marks.turn(of: item.id))
+            : settings.choices.meterArea(of: item, turned: marks.turn(of: item.id), crop: crop)
         return MeterSpots(points: scopes.points, area: area, isPlacing: settings.isPlacingPoint)
     }
 }
 
 extension ScreenChoices {
     /// The part of a photo that is measured, as it is turned on screen. Nil for all of it.
-    func meterArea(of item: CullItem, turned turn: LiveTurn) -> CGRect? {
-        let focus = (item.record.facts?.focusAreas ?? []).map { turn.shown(CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height)) }
-        return scopes.area.part(of: item.record.shape(turned: turn), crop: overlaySet.crop.ratio, focus: focus)
+    func meterArea(of item: CullItem, turned turn: LiveTurn, crop: PhotoCrop? = nil) -> CGRect? {
+        let focus = (item.record.facts?.focusAreas ?? []).compactMap { $0.inside(crop) }.map { turn.shown(CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height)) }
+        return scopes.area.part(of: item.record.shape(turned: turn, crop: crop), crop: overlaySet.crop.ratio, focus: focus)
     }
 
     /// The grid lines of the live view, for photos that have been taken.
@@ -188,9 +198,16 @@ extension PhotoRecord {
         return CGSize(width: width, height: height)
     }
 
+    /// What is left of it.
+    func size(cropped crop: PhotoCrop?) -> CGSize? { pictureSize.map { crop?.size(of: $0) ?? $0 } }
+
+    /// Whether it was taken wide, as its file shows it.
+    var isWide: Bool { shape(turned: .none).width >= shape(turned: .none).height }
+
     /// Its shape on screen.
-    func shape(turned turn: LiveTurn) -> CGSize {
-        let size = pictureSize ?? CGSize(width: 3, height: 2)
+    func shape(turned turn: LiveTurn, crop: PhotoCrop? = nil) -> CGSize {
+        // Large enough for a crop of it to have a shape.
+        let whole = pictureSize ?? CGSize(width: 3000, height: 2000), size = crop?.size(of: whole) ?? whole
         return turn.isSideways ? CGSize(width: size.height, height: size.width) : size
     }
 }
@@ -355,18 +372,24 @@ private struct ComparedPhoto: View {
 
     @ViewState private var picture: Picture?
     @ViewState private var full: Picture?
+    @ViewState private var shape: PhotoCrop?
+
+    private struct Shown: Equatable { let file: URL?, look: PhotoAdjustment }
+
     /// Each photo has its own, to see which one is blown.
     @StateObject private var meter = PhotoMeter()
     @AppStorage(Pen.shows, store: Storage.defaults) private var showsDrawings = true
 
     var body: some View {
         let isCurrent = desk.current?.id == item.id
-        let every = full ?? desk.loader.ready(item, .full)
+        let look = desk.look(of: item), crop = look.crop
+        let every = look.isEmpty ? full ?? desk.loader.ready(item, .full) : full
+        let first = look.isEmpty ? desk.loader.best(item) : desk.loader.thumbnail(item.id, look).flatMap(Picture.init)
         let wish = choices.photoPaint.map { PhotoMeter.Wish(photo: item.id, picture: every ?? picture, paint: $0) } ?? PhotoMeter.Wish()
-        PhotoCanvas(picture: picture ?? desk.loader.best(item), full: every, size: item.record.pictureSize, zoom: desk.zoom, turn: marks.turn(of: item.id),
-                    focusAreas: choices.cull.showsFocusPoints ? item.record.facts?.focusAreas ?? [] : [],
+        PhotoCanvas(picture: picture ?? first, full: every, size: item.record.size(cropped: crop), zoom: desk.zoom, turn: marks.turn(of: item.id),
+                    focusAreas: choices.cull.showsFocusPoints ? (item.record.facts?.focusAreas ?? []).compactMap { $0.inside(crop) } : [],
                     paint: meter.paint?.picture, guides: choices.photoGuides, pointed: choices.cull.showsTones ? desk.pointed : nil,
-                    sketch: showsDrawings ? marks.sketch(on: item.id) : Sketch(),
+                    sketch: showsDrawings ? marks.sketch(on: item.id).inside(crop, of: item.record.pictureSize ?? CGSize(width: 3, height: 2)) : Sketch(),
                     // The first click chooses the photo, the next one zooms.
                     onClick: isCurrent ? nil : { desk.show(item.id) })
             .opacity(marks[item.id].flag == .reject ? 0.38 : 1)
@@ -389,9 +412,16 @@ private struct ComparedPhoto: View {
             .overlay { if isCurrent { Rectangle().strokeBorder(.tint, lineWidth: 3).allowsHitTesting(false) } }
             .accessibilityLabel(item.name)
             .accessibilityAddTraits(isCurrent ? [.isImage, .isSelected] : .isImage)
-            .task(id: item.record.shown) {
-                picture = await desk.loader.load(item, .screen)
-                full = await desk.loader.load(item, .full)
+            .task(id: Shown(file: item.record.shown, look: look)) {
+                // Of another shape, the old ones would be stretched.
+                if shape != look.crop { (picture, full, shape) = (nil, nil, look.crop) }
+                if let plain = await desk.loader.load(item, .screen) {
+                    let made = await PhotoLab.shared.adjust(plain, look)
+                    if !Task.isCancelled { picture = made }
+                }
+                guard !Task.isCancelled, let plain = await desk.loader.load(item, .full) else { return }
+                let made = await PhotoLab.shared.adjust(plain, look)
+                if !Task.isCancelled { full = made }
             }
             .task(id: wish) { await meter.follow(wish) }
     }
@@ -466,8 +496,8 @@ struct PhotoColumn: View {
     /// Where nothing else decides it.
     static let width: CGFloat = 320
 
-    static func isShown(_ cull: CullChoices, hasCloseUps: Bool = true) -> Bool {
-        (hasCloseUps && cull.showsCloseUps) || cull.showsTones || cull.showsDetails
+    static func isShown(_ cull: CullChoices, hasCloseUps: Bool = true, isOnCard: Bool = false) -> Bool {
+        (hasCloseUps && cull.showsCloseUps) || (cull.showsAdjusting && !isOnCard) || cull.showsTones || cull.showsDetails
     }
 
     private static let fade: CGFloat = 28
@@ -480,6 +510,7 @@ struct PhotoColumn: View {
             if isRow {
                 HStack(alignment: .top, spacing: Theme.gap) {
                     if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
+                    if showsAdjusting { scroller { adjust(item) }.frame(maxWidth: 340).background(Theme.panel, in: Self.shape).edged() }
                     if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
                     if let onSet { OnSetCard(onSet: onSet, photo: item.id, isRow: true) }
                     if !cull.showsColumn { Spacer(minLength: 0) }
@@ -496,6 +527,7 @@ struct PhotoColumn: View {
                     VStack(spacing: Theme.gap) {
                         // First what it needs, and the rest is for what goes on below.
                         if cull.showsTones { tones(item).layoutPriority(1) }
+                        if showsAdjusting { adjust(item).background(Theme.panel, in: Self.shape).edged().fixedSize(horizontal: false, vertical: true).layoutPriority(2) }
                         if hasNotes {
                             scroller {
                                 VStack(spacing: 16) {
@@ -519,6 +551,11 @@ struct PhotoColumn: View {
     /// Whether anything stands below the histogram.
     private var hasNotes: Bool { (hasCloseUps && cull.showsCloseUps) || cull.showsDetails }
 
+    /// A photo on a card has no place yet where this could be kept.
+    private var showsAdjusting: Bool { cull.showsAdjusting && !desk.isOnCard }
+
+    private func adjust(_ item: CullItem) -> some View { AdjustCard(desk: desk, marks: desk.marks, item: item) }
+
     @ViewBuilder private func onSetCard(_ item: CullItem) -> some View {
         if let onSet { OnSetCard(onSet: onSet, photo: item.id) }
     }
@@ -541,8 +578,8 @@ struct PhotoColumn: View {
 
     /// "Close. H or I brings it back."
     private var closeTip: String {
-        let back = [KeyCommand.histogram, .photoInfo].compactMap { keys.shortcut(for: $0, in: desk.isOnCard ? .card : .photo)?.title }
-        return back.isEmpty ? "Close" : "Close. \(back.joined(separator: " or ")) brings it back."
+        let back = [KeyCommand.histogram, .photoInfo, .adjust].compactMap { keys.shortcut(for: $0, in: desk.isOnCard ? .card : .photo)?.title }
+        return back.isEmpty ? "Close" : "Close. \(back.formatted(.list(type: .or).locale(Locale(identifier: "en_US")))) brings it back."
     }
 
     private var close: some View {
@@ -592,7 +629,7 @@ private struct CloseUps: View {
     private var isSofter: Bool { desk.current.map { desk.remarks(on: $0.id).contains(.softer) } ?? false }
 
     @ViewBuilder private func face(_ face: PhotoCheck.Face, _ check: PhotoCheck?, side: CGFloat) -> some View {
-        if let picture = desk.fullPicture ?? desk.picture {
+        if let picture = desk.wholePicture {
             // A little more than the face, so that hair and chin are in it.
             let pixels = max(face.area.width * picture.size.width, face.area.height * picture.size.height) * 1.35
             closeUp(picture, at: CGPoint(x: face.area.centerX, y: face.area.centerY), pixels, side, check?.words(for: face, isSofter: face == check?.faces.first && isSofter) ?? "")
@@ -600,7 +637,7 @@ private struct CloseUps: View {
     }
 
     @ViewBuilder private func focusPoint(_ item: CullItem, _ check: PhotoCheck?) -> some View {
-        if let picture = desk.fullPicture ?? desk.picture {
+        if let picture = desk.wholePicture {
             let point = item.record.facts?.focusPoint
             // Two pixels for each point show every pixel on a Retina screen.
             let pixels = 640 * picture.size.width / (item.record.pictureSize?.width ?? picture.size.width)
@@ -612,7 +649,7 @@ private struct CloseUps: View {
         let width = min(pixels / picture.size.width, 1), height = min(pixels / picture.size.height, 1)
         let area = CGRect(x: min(max(spot.x - width / 2, 0), 1 - width), y: min(max(spot.y - height / 2, 0), 1 - height), width: width, height: height)
         let turn = desk.current.map { desk.marks.turn(of: $0.id) } ?? LiveTurn.none
-        return Button { desk.zoom.zoom(to: 1, at: turn.shown(spot)) } label: {
+        return Button { desk.zoom.zoom(to: 1, at: desk.shownPlace(spot)) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 PictureCrop(picture: picture, area: area, turn: turn).frame(width: side, height: side).clipShape(RoundedRectangle(cornerRadius: 10))
                 HStack(spacing: 5) {
@@ -652,13 +689,13 @@ private struct FlawList: View {
     }
 
     @ViewBuilder private func place(_ flaw: Flaw) -> some View {
-        if let area = flaw.area, let picture = desk.fullPicture ?? desk.picture {
+        if let area = flaw.area, let picture = desk.wholePicture {
             // Enough around it to see where on the product it is.
             let width = min(max(area.width * 1.6, 0.06), 1), height = min(width * picture.size.width / picture.size.height, 1)
             let shown = CGRect(x: min(max(area.centerX - width / 2, 0), 1 - width), y: min(max(area.centerY - height / 2, 0), 1 - height), width: width, height: height)
             let turn = desk.marks.turn(of: item.id)
             Button {
-                desk.zoom.zoom(to: 1, at: turn.shown(CGPoint(x: area.centerX, y: area.centerY)))
+                desk.zoom.zoom(to: 1, at: desk.shownPlace(CGPoint(x: area.centerX, y: area.centerY)))
                 desk.outlined = [area]
             } label: {
                 VStack(alignment: .leading, spacing: 6) {

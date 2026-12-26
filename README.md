@@ -247,9 +247,13 @@ to another app. Rotating never changes the file, so copies and the client's web 
 Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
 are kept apart from the photo, which never changes.
 
+Press V for exposure, warmth and tint, and Shift-C to crop. It is a first look and no developing: worked out on the
+picture the camera made, kept apart from the photo, and given to a group, to all photos or to each new one as it
+arrives. Lightroom and the client's web page still get the photo as it was taken.
+
 "Copy Photos to Folder" (Shift-Cmd-E) copies chosen photos for a client or another program, with
 their flags, stars and colors in a sidecar file beside each RAW, and a JPEG with the drawing on it for
-each photo you drew on.
+each photo you drew on, and a finished JPEG of each photo you adjusted.
 
 A RAW and its JPEG are one photo everywhere: both files are kept, the RAW is shown, and a mark counts
 for both.
@@ -508,6 +512,13 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Keep this one, reject the rest of its group | K |
 | Draw on the photo | D |
 | Show or hide drawings | ⇧D |
+| Adjust exposure, white balance and crop | V |
+| Crop the photo | ⇧C |
+| Exposure and colors as the camera made them, and back | O |
+| Make the photo darker | [ |
+| Make the photo brighter | ] |
+| Make the photo cooler | ⇧[ |
+| Make the photo warmer | ⇧] |
 | Close-ups of faces | F |
 | Info: what the camera is set to, or wrote into the photo | I, ⇧I in the live view |
 | Back to all photos | G |

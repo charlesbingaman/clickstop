@@ -29,6 +29,7 @@ extension Handbook {
             @ doc | Files | RAW and JPEG, or only one of the two.
             @ star | Marks | Flags, stars, colors and captions in an XMP file beside each RAW, for Adobe's and other programs.
             @ pencil.tip.crop.circle | Drawings | A JPEG with the drawing on it, for each photo you drew on.
+            @ slider.horizontal.below.sun.max | Adjusted photos | A finished JPEG with your [exposure, white balance and crop](adjust), rotated as on screen.
             @ folder | Folders | Each shoot in a folder of its own, if you like.
 
             ## Without copying

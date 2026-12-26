@@ -77,6 +77,27 @@ extension Handbook {
 
             > The hints have been tried on made-up photos and on few real ones. Look before you reject.
             """),
+        Article("adjust", "Exposure, white balance and crop", "slider.horizontal.below.sun.max", "Give a photo a first look. The file stays as the camera wrote it.",
+                words: "adjust edit brightness brighter darker warmer cooler temperature tint gray eyedropper neutral crop aspect ratio straighten preset look develop", """
+            {adjust} opens three sliders beside the photo. Drag them, or scroll over them. Double-click a name to set it back to 0.
+
+            @ sun.max | Exposure | Three stops either way. {brighter} and {darker} change it by a tenth of a stop.
+            @ thermometer.medium | Warmth and tint | {warmer} and {cooler} change the warmth. Or click the eyedropper, and then something in the photo that should be gray.
+            @ crop | Crop | {crop} shows the frame. Drag its edges, corners or inside, choose a shape below, and press {=Return}. Scrolling makes it larger or smaller, and {=Esc} leaves it as it was.
+            @ circle.lefthalf.filled | Compare | {showOriginal} shows exposure and colors as the camera made them, and again as you adjusted them.
+
+            ## The same look for more photos
+            The menu at the top right of the sliders gives the look to the photo's group or to all photos. While shooting it also has **Use for New Photos**: from then on each photo arrives
+            with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way.
+
+            ## What it is, and what it is not
+            It is a look for judging photos and for a quick finished JPEG, see [Copies](copies). Clickstop works on the picture that the camera made, so highlights that are blown white stay white.
+            A RAW in Lightroom holds more.
+
+            > Lightroom and the client's web page get the photo as it was taken, without these changes.
+
+            ! adjust crop showOriginal brighter darker warmer cooler
+            """),
         Article("drawing", "Draw on a photo", "pencil.tip.crop.circle", "Circle it, point at it, and send it to the retoucher.", words: "sketch annotate markup retouch notes arrow circle pen", """
             {draw} turns drawing on. Choose a pen, an arrow or a circle, and a color. Shift keeps an arrow straight and a circle round. {=⌘Z} takes back a line, and {=Esc} ends.
 

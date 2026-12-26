@@ -105,6 +105,7 @@ struct AppActions {
         // Looking at photos
         case .nextPhoto, .previousPhoto, .nextGroup, .previousGroup, .firstPhoto, .lastPhoto, .nextUnrated, .compare, .keepOnly, .draw:
             return when(isLarge) { shown.perform(command, settings) }
+        case .adjust, .crop, .showOriginal, .darker, .brighter, .cooler, .warmer: return when(isLarge && !shown.isOnCard) { shown.perform(command, settings) }
         case .openLarge: return when(isGrid && library.count > 0) { library.cull() }
         case .backToLibrary: return when(library.isOpen && !isGrid, library.stopCulling)
         case .closeUps: return when(library.isCulling || importer.cull.isOpen) { settings.choices.cull.showsCloseUps.toggle() }
@@ -287,6 +288,13 @@ extension PhotoDesk {
         case .keepOnly: keepOnly()
         case .draw: toggleDrawing()
         case .showDrawings: Pen.toggleShown(self)
+        case .adjust: toggle(\.showsAdjusting)
+        case .crop: toggleCropping()
+        case .showOriginal: toggleOriginal()
+        case .darker: step(.exposure, by: -1)
+        case .brighter: step(.exposure, by: 1)
+        case .cooler: step(.warmth, by: -1)
+        case .warmer: step(.warmth, by: 1)
         case .rotateLeft: turn(by: -90)
         case .rotateRight: turn(by: 90)
         case .histogram: toggle(\.showsTones)

@@ -263,9 +263,9 @@ struct StripThumb: View {
     var body: some View {
         ZStack {
             Theme.panel
-            PhotoThumb(item: item, loader: desk.loader, turn: look.turn).opacity(look.marks.flag == .reject ? 0.38 : 1)
+            PhotoThumb(item: item, loader: desk.loader, turn: look.turn, adjustment: look.adjustment).opacity(look.marks.flag == .reject ? 0.38 : 1)
         }
-        .modifier(Shaped(shape: isShaped ? item.record.shape(turned: look.turn) : nil))
+        .modifier(Shaped(shape: isShaped ? item.record.shape(turned: look.turn, crop: look.adjustment.crop) : nil))
         .clipShape(RoundedRectangle(cornerRadius: Theme.control))
         .overlay(alignment: .bottomLeading) { MarkBadge(marks: look.marks, isDrawnOn: look.isDrawnOn).padding(5) }
         .overlay(alignment: .topTrailing) {
@@ -320,7 +320,7 @@ private struct StripTouch: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                PhotoHandle(files: { item.record.files }, picture: { desk.loader.thumbnail(item.id) }) { keys, _ in
+                PhotoHandle(files: { item.record.files }, picture: { desk.loader.thumbnail(item.id, desk.marks.adjustment(of: item.id)) }) { keys, _ in
                     if keys.contains(.command) { desk.toggleCompared(item.id) } else { desk.show(item.id) }
                 } menu: {
                     Button("Open", systemImage: "photo") { desk.show(item.id) }
@@ -346,12 +346,13 @@ struct PhotoThumb: View {
     let item: CullItem
     let loader: PhotoLoader
     var turn = LiveTurn.none
+    var adjustment = PhotoAdjustment()
 
     @ViewState private var picture: CGImage?
 
     var body: some View {
         ZStack {
-            if let picture = picture ?? loader.thumbnail(item.id) {
+            if let picture = adjustment.isEmpty ? picture ?? loader.thumbnail(item.id) : loader.thumbnail(item.id, adjustment) ?? picture {
                 Image(decorative: picture, scale: 1, orientation: turn.orientation).resizable().scaledToFit()
             } else {
                 Color.clear

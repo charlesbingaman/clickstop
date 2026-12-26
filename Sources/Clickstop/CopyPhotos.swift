@@ -1,5 +1,6 @@
 import AppKit
 import Library
+import LiveTools
 import Shoots
 import SwiftUI
 
@@ -29,13 +30,16 @@ final class PhotoCopier: ObservableObject {
         let defaults = Storage.defaults
         let copies = PhotoCopies(folder: folder, files: defaults.string(forKey: CopyOptions.files).flatMap(PhotoCopies.Files.init) ?? .all,
                                  writesMarks: defaults.object(forKey: CopyOptions.marks) as? Bool ?? true)
-        let keepsShoots = defaults.bool(forKey: CopyOptions.shoots), addsDrawings = defaults.object(forKey: CopyOptions.drawings) as? Bool ?? true
+        let keepsShoots = defaults.bool(forKey: CopyOptions.shoots), addsDrawings = defaults.object(forKey: CopyOptions.drawings) as? Bool ?? true,
+            addsAdjusted = defaults.object(forKey: CopyOptions.adjusted) as? Bool ?? true
         // What the Mac wrote may be wrong, so it only goes along when asked for. What someone wrote always does.
         let addsWords = defaults.bool(forKey: CopyOptions.words)
-        run(copies, photos.map { ($0.record, marks[$0.id], words($0.id).flatMap { addsWords || $0.isEdited ? $0 : nil }, addsDrawings ? marks.sketch(on: $0.id) : Sketch(), keepsShoots ? shoot($0.id) : "") })
+        let looks = addsAdjusted ? Dictionary(photos.map { ($0.id, (marks.adjustment(of: $0.id), marks.turn(of: $0.id))) }) { first, _ in first } : [:]
+        run(copies, looks: looks, photos.map { ($0.record, marks[$0.id], words($0.id).flatMap { addsWords || $0.isEdited ? $0 : nil }, addsDrawings ? marks.sketch(on: $0.id) : Sketch(), keepsShoots ? shoot($0.id) : "") })
     }
 
-    func run(_ copies: PhotoCopies, _ photos: [(record: PhotoRecord, marks: PhotoMarks, words: PhotoDescription?, sketch: Sketch, subfolder: String)]) {
+    /// - Parameter looks: how photos are adjusted and turned, for a finished JPEG of each that is.
+    func run(_ copies: PhotoCopies, looks: [URL: (PhotoAdjustment, LiveTurn)] = [:], _ photos: [(record: PhotoRecord, marks: PhotoMarks, words: PhotoDescription?, sketch: Sketch, subfolder: String)]) {
         hush?.cancel()
         result = nil
         progress = (0, photos.count)
@@ -43,7 +47,7 @@ final class PhotoCopier: ObservableObject {
             var result = PhotoCopies.Result()
             for (index, photo) in photos.enumerated() {
                 guard !Task.isCancelled else { break }
-                result = await Self.copy(photo.record, photo.marks, photo.words, photo.sketch, photo.subfolder, copies, result)
+                result = await Self.copy(photo.record, photo.marks, photo.words, photo.sketch, looks[photo.record.id], photo.subfolder, copies, result)
                 progress = (index + 1, photos.count)
             }
             progress = nil
@@ -57,12 +61,15 @@ final class PhotoCopier: ObservableObject {
         }
     }
 
-    nonisolated private static func copy(_ record: PhotoRecord, _ marks: PhotoMarks, _ words: PhotoDescription?, _ sketch: Sketch, _ subfolder: String, _ copies: PhotoCopies,
+    nonisolated private static func copy(_ record: PhotoRecord, _ marks: PhotoMarks, _ words: PhotoDescription?, _ sketch: Sketch, _ look: (PhotoAdjustment, LiveTurn)?,
+                                         _ subfolder: String, _ copies: PhotoCopies,
                                          _ result: PhotoCopies.Result) async -> PhotoCopies.Result {
         var result = result
         var drawn: (() throws -> Data)?
         if !sketch.isEmpty, let file = record.finished { drawn = { try SketchPicture.jpeg(of: file, with: sketch) } }
-        copies.copy(record, marks: marks, words: words, subfolder: subfolder, drawn: drawn, into: &result)
+        var adjusted: (() throws -> Data)?
+        if let look, !look.0.isEmpty, let file = record.finished { adjusted = { try AdjustedPicture.jpeg(of: file, with: look.0, turn: look.1) } }
+        copies.copy(record, marks: marks, words: words, subfolder: subfolder, drawn: drawn, adjusted: adjusted, into: &result)
         return result
     }
 
@@ -76,13 +83,14 @@ final class PhotoCopier: ObservableObject {
 }
 
 private struct CopyOptions: View {
-    static let files = "copyFiles", marks = "copyMarks", words = "copyWords", shoots = "copyShoots", drawings = "copyDrawings"
+    static let files = "copyFiles", marks = "copyMarks", words = "copyWords", shoots = "copyShoots", drawings = "copyDrawings", adjusted = "copyAdjusted"
 
     @AppStorage(files, store: Storage.defaults) private var wanted = PhotoCopies.Files.all
     @AppStorage(marks, store: Storage.defaults) private var writesMarks = true
     @AppStorage(words, store: Storage.defaults) private var addsWords = false
     @AppStorage(shoots, store: Storage.defaults) private var keepsShoots = false
     @AppStorage(drawings, store: Storage.defaults) private var addsDrawings = true
+    @AppStorage(adjusted, store: Storage.defaults) private var addsAdjusted = true
 
     var body: some View {
         Form {
@@ -93,6 +101,7 @@ private struct CopyOptions: View {
             Toggle("Also captions and keywords written by this Mac", isOn: $addsWords)
                 .disabled(wanted == .finished || !writesMarks).padding(.leading, 20)
             Toggle("Add a JPEG with the drawing on it, for photos you drew on", isOn: $addsDrawings)
+            Toggle("Add a finished JPEG of photos you adjusted or cropped", isOn: $addsAdjusted)
         }
         .padding(16)
     }

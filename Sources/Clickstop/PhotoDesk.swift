@@ -27,6 +27,33 @@ final class PhotoDesk: ObservableObject {
     @Published private(set) var picture: Picture?
     /// Every pixel.
     @Published private(set) var fullPicture: Picture?
+    /// The same two as the camera made them.
+    private var plain: Picture?, plainFull: Picture?
+    /// What `picture` and `fullPicture` were made with.
+    private var shownLook = PhotoAdjustment(), madeFull: (plain: Picture, look: PhotoAdjustment)?
+    /// The full picture that is to be made next. Only the newest wish counts.
+    private var wantedFull: (plain: Picture, look: PhotoAdjustment)?
+    private var isMakingFull = false
+    /// While a slider moves, until it rests. Then it is kept, as one step to undo.
+    @Published private(set) var draft: PhotoAdjustment?
+    private var draftName = ""
+    private var isHeld = false
+    private var settling: Task<Void, Never>?
+    /// The crop while it is drawn. All of the photo is on screen then.
+    @Published private(set) var cropping: CropBox?
+    /// The shape it keeps. Nil for any.
+    @Published private(set) var cropRatio: FrameRatio?
+    /// Whether the next click on the photo chooses something gray.
+    @Published var isPickingGray = false
+    /// Light and colors as the camera made them, for comparing.
+    @Published private(set) var showsOriginal = false
+    /// What photos get when they arrive, and whether that was a wide photo. It is forgotten with the shoot, so that it surprises no one later.
+    @Published var lookForNew: (look: PhotoAdjustment, isWide: Bool)?
+    /// Whether photos arrive here.
+    var takesNewPhotos = false
+    /// Where the sliders are, for scrolling over them.
+    let sliderPlaces = Dictionary(uniqueKeysWithValues: Slider.allCases.map { ($0, PlaceFinder.Place()) })
+    private var watchingMarks: AnyCancellable?
     @Published private(set) var groups = PhotoGroups()
     /// Photos side by side. The one on show is always among them.
     @Published private(set) var compared: [CullItem] = [] { didSet { touched.send((oldValue + compared).map(\.id)) } }
@@ -89,6 +116,11 @@ final class PhotoDesk: ObservableObject {
     init(marks: MarkBook, loader: PhotoLoader) {
         self.marks = marks
         self.loader = loader
+        // Undo, or the other desk.
+        watchingMarks = marks.changed.sink { [weak self] photos in
+            guard let self, let current, photos.contains(current.id), draft == nil else { return }
+            develop()
+        }
     }
 
     // MARK: The row
@@ -200,11 +232,13 @@ final class PhotoDesk: ObservableObject {
     func show(at place: Int) {
         guard items.indices.contains(place) else { return }
         let item = items[place]
+        if current?.id != item.id { finishAdjusting() }
         if let old = currentPlace, old != place { direction = place > old ? 1 : -1 }
         if current?.id != item.id, !outlined.isEmpty { outlined = [] }
         current = item
-        picture = loader.best(item) ?? loader.thumbnail(item.id).flatMap(Picture.init)
-        fullPicture = loader.ready(item, .full)
+        plain = loader.best(item) ?? loader.thumbnail(item.id).flatMap(Picture.init)
+        plainFull = loader.ready(item, .full)
+        develop()
         if !compared.isEmpty, !compared.contains(where: { $0.id == item.id }) { compare(around: place) }
         opening?.cancel()
         opening = Task { await open(item, hasPicture: false) }
@@ -215,14 +249,14 @@ final class PhotoDesk: ObservableObject {
         if !hasPicture, loader.best(item) == nil {
             let preview = await loader.load(item, .preview)
             guard current?.id == item.id else { return }
-            if let preview, loader.ready(item, .screen) == nil { picture = preview }
+            if let preview, loader.ready(item, .screen) == nil { (plain, plainFull) = (preview, nil); develop() }
         }
         // The photo at every pixel comes with it, so zooming in never waits.
         let sharp = await loader.load(item, .screen)
         guard current?.id == item.id, !Task.isCancelled else { return }
-        if let sharp { picture = sharp } else if picture == nil { onProblem("\(item.name) could not be opened. It may have been moved.") }
+        if let sharp { plain = sharp; develop() } else if picture == nil { onProblem("\(item.name) could not be opened. It may have been moved.") }
         let full = await loader.load(item, .full)
-        if current?.id == item.id { fullPicture = full }
+        if current?.id == item.id { plainFull = full; develop() }
     }
 
     /// The next photos in the direction of travel come first, then the last ones, then where the group keys would go.
@@ -244,14 +278,19 @@ final class PhotoDesk: ObservableObject {
         guard let current else { return nil }
         let face = checks[current.id]?.faces.first.map { CGPoint(x: $0.area.centerX, y: $0.area.centerY) }
         let spot = face ?? current.record.facts?.focusPoint.map { CGPoint(x: $0.x, y: $0.y) }
-        return spot.map(marks.turn(of: current.id).shown)
+        return spot.map(shownPlace)
     }
 
     /// Turns the photo on screen. Its file stays as it is.
     func turn(by degrees: Int) {
         guard let current else { return }
         guard !isOnCard else { return say("Import the photo first, then you can rotate it", canUndo: false) }
+        settle()
         guard marks.turn([current.id], by: degrees) else { return }
+        if let cropping {
+            self.cropping = CropBox(LiveTurn.none.turned(by: degrees).shown(cropping.area))
+            noticeCropRatio()
+        }
         // Up close, the same spot stays in the middle.
         if zoom.isZoomed { zoom.look(at: LiveTurn.none.turned(by: degrees).shown(zoom.center)) }
         say(degrees < 0 ? "Rotated left" : "Rotated right")
@@ -284,7 +323,9 @@ final class PhotoDesk: ObservableObject {
 
     func close() {
         opening?.cancel()
+        finishAdjusting()
         current = nil
+        (plain, plainFull, wantedFull, madeFull) = (nil, nil, nil, nil)
         picture = nil
         fullPicture = nil
         compared = []
@@ -304,12 +345,14 @@ final class PhotoDesk: ObservableObject {
     /// Escape leaves the drawing, the marking buttons, the photos side by side and the zoom one after the other. False when nothing was left.
     func stepBack() -> Bool {
         guard current != nil else { return false }
-        if isDrawing { toggleDrawing() } else if let markSet { toggleMarking(markSet) } else if isComparing { toggleCompare() } else if zoom.isZoomed { toggleZoom() } else { return false }
+        if cropping != nil { cancelCrop() } else if isPickingGray { isPickingGray = false } else if isDrawing { toggleDrawing() } else if let markSet { toggleMarking(markSet) } else if isComparing { toggleCompare() } else if zoom.isZoomed { toggleZoom() } else { return false }
         return true
     }
 
     /// Puts the photo beside the others of its group, or beside the next one if it stands alone.
     func toggleCompare() {
+        if cropping != nil { finishCrop() }
+        isPickingGray = false
         if isComparing { compared = [] } else if let place = currentPlace { compare(around: place) }
         prepare()
     }
@@ -369,6 +412,8 @@ final class PhotoDesk: ObservableObject {
         guard current != nil else { return }
         guard !isOnCard else { return say("Import the photo first, then you can draw on it", canUndo: false) }
         if !isDrawing { compared = [] }
+        if cropping != nil { finishCrop() }
+        isPickingGray = false
         isDrawing.toggle()
     }
 
@@ -466,6 +511,255 @@ final class PhotoDesk: ObservableObject {
         say(text, canUndo: false)
     }
 
+    // MARK: Adjusting
+
+    /// What a slider changes.
+    enum Slider: String, CaseIterable {
+        case exposure = "Exposure", warmth = "Warmth", tint = "Tint"
+
+        var path: WritableKeyPath<PhotoAdjustment, Double> {
+            switch self { case .exposure: \.exposure; case .warmth: \.warmth; case .tint: \.tint }
+        }
+        var range: ClosedRange<Double> { self == .exposure ? PhotoAdjustment.exposures : PhotoAdjustment.colors }
+        /// One notch of a wheel, or one press of a key.
+        var step: Double { self == .exposure ? 0.1 : 2 }
+        func words(_ value: Double) -> String { self == .exposure ? PhotoAdjustment.stops(value) : PhotoAdjustment.points(value) }
+        /// Without crumbs, so that zero is reached.
+        func rounded(_ value: Double) -> Double { self == .exposure ? (value * 20).rounded() / 20 : value.rounded() }
+    }
+
+    /// Of the photo on show, also while it is being changed.
+    var adjustment: PhotoAdjustment { current.map { draft ?? marks.adjustment(of: $0.id) } ?? PhotoAdjustment() }
+
+    /// What is left of a photo on screen. Nil for all of it.
+    func crop(of item: CullItem) -> PhotoCrop? {
+        guard item.id == current?.id else { return marks.adjustment(of: item.id).crop }
+        return cropping == nil ? adjustment.crop : nil
+    }
+
+    /// The shape of a photo on screen.
+    func shape(of item: CullItem) -> CGSize { item.record.shape(turned: marks.turn(of: item.id), crop: crop(of: item)) }
+
+    /// From a place in the file of the photo on show to the one on screen, or to the nearest that is left.
+    func shownPlace(_ place: CGPoint) -> CGPoint {
+        guard let current else { return place }
+        let inner = crop(of: current)?.inner(place) ?? place
+        return marks.turn(of: current.id).shown(CGPoint(x: min(max(inner.x, 0), 1), y: min(max(inner.y, 0), 1)))
+    }
+
+    /// All of the photo on show as the camera made it, where places count in the file.
+    var wholePicture: Picture? { plainFull ?? plain }
+    /// What to measure. While a slider moves, the full picture may be a step behind.
+    var measuredPicture: Picture? { madeFull?.look == shownLook ? fullPicture ?? picture : picture }
+
+    /// How a photo looks on screen now, also while one of its sliders moves.
+    func look(of item: CullItem) -> PhotoAdjustment {
+        guard item.id == current?.id else { return marks.adjustment(of: item.id) }
+        var look = showsOriginal ? PhotoAdjustment(crop: adjustment.crop) : adjustment
+        if cropping != nil { look.crop = nil }
+        return look
+    }
+
+    /// Makes what is on screen from what the camera made.
+    private func develop() {
+        guard let current else { return }
+        let look = look(of: current)
+        picture = plain?.adjusted(look)
+        shownLook = look
+        wantedFull = nil
+        guard let plainFull else { return (fullPicture, madeFull) = (nil, nil) }
+        if let madeFull, madeFull.plain == plainFull, madeFull.look == look, fullPicture != nil { return }
+        guard !look.isEmpty else { return (fullPicture, madeFull) = (plainFull, (plainFull, look)) }
+        // The last one stays until the new one is there, if it is of the same photo and shape.
+        if madeFull?.plain != plainFull || madeFull?.look.crop != look.crop { (fullPicture, madeFull) = (nil, nil) }
+        guard draft == nil || zoom.isZoomed else { return }
+        wantedFull = (plainFull, look)
+        makeFull()
+    }
+
+    private func makeFull() {
+        guard !isMakingFull else { return }
+        isMakingFull = true
+        Task {
+            while let wish = wantedFull {
+                wantedFull = nil
+                let made = await PhotoLab.shared.adjust(wish.plain, wish.look)
+                // Another photo may be on show by now.
+                if plainFull == wish.plain, shownLook.crop == wish.look.crop { (fullPicture, madeFull) = (made, wish) }
+            }
+            isMakingFull = false
+        }
+    }
+
+    /// - Parameter isHeld: a finger is still on the slider.
+    func adjust(_ slider: Slider, to value: Double, isHeld: Bool = false) {
+        change(slider.rawValue, isHeld: isHeld) { $0[keyPath: slider.path] = slider.rounded(value) }
+    }
+
+    /// One notch of a wheel, or a key.
+    func step(_ slider: Slider, by steps: Int) {
+        adjust(slider, to: ((adjustment[keyPath: slider.path] / slider.step).rounded() + Double(steps)) * slider.step)
+    }
+
+    /// Changes in quick succession become one step to undo.
+    private func change(_ name: String, isHeld: Bool = false, _ body: (inout PhotoAdjustment) -> Void) {
+        guard current != nil else { return }
+        guard !isOnCard else { return say("Import the photo first, then you can adjust it", canUndo: false) }
+        if draftName != name { settle() }
+        var new = adjustment
+        body(&new)
+        if showsOriginal { showsOriginal = false }
+        (draft, draftName, self.isHeld) = (new, name, isHeld)
+        develop()
+        settling?.cancel()
+        guard !isHeld else { return }
+        settling = Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            if !Task.isCancelled { settle() }
+        }
+    }
+
+    /// The slider was let go.
+    func letGo() {
+        isHeld = false
+        settle()
+    }
+
+    /// Keeps what was changed.
+    private func settle() {
+        settling?.cancel()
+        guard let new = draft, let current else { return draft = nil }
+        // Kept first, so that the old look does not flash up. The full picture is made once the draft is gone.
+        marks.adjust([current.id: new], name: draftName)
+        draft = nil
+        develop()
+    }
+
+    /// Before another photo is shown.
+    private func finishAdjusting() {
+        if cropping != nil { finishCrop() }
+        settle()
+        if showsOriginal { showsOriginal = false }
+        if isPickingGray { isPickingGray = false }
+    }
+
+    func resetAdjustment(_ slider: Slider? = nil) {
+        guard let current else { return }
+        if let slider { return change("Reset \(slider.rawValue)") { $0[keyPath: slider.path] = 0 } }
+        settle()
+        if cropping != nil { cancelCrop() }
+        if !adjustment.isEmpty, marks.adjust([current.id: PhotoAdjustment()], name: "Reset Adjustments") { say("Adjustments removed") }
+    }
+
+    func toggleOriginal() {
+        guard current != nil else { return }
+        guard showsOriginal || adjustment.changesLight else { return say("Exposure and colors are as the camera made them", canUndo: false) }
+        settle()
+        showsOriginal.toggle()
+        develop()
+        say(showsOriginal ? "Original" : "Adjusted", canUndo: false)
+    }
+
+    func togglePickingGray() {
+        guard !isOnCard else { return say("Import the photo first, then you can adjust it", canUndo: false) }
+        if cropping != nil { finishCrop() }
+        (isDrawing, compared) = (false, [])
+        isPickingGray.toggle()
+    }
+
+    /// - Parameter place: on the photo as it is on screen.
+    func pickGray(at place: CGPoint) {
+        guard let current, let picture = wholePicture else { return }
+        let inner = marks.turn(of: current.id).sent(place), spot = crop(of: current)?.outer(inner) ?? inner
+        var new = adjustment
+        guard let patch = picture.color(at: spot)?.patch, new.neutralize(patch, PhotoAdjustment.Curve(picture.colors)) else {
+            return say("Too bright, too dark or too colorful. Choose something gray or off-white", canUndo: false)
+        }
+        isPickingGray = false
+        change("White Balance") { $0 = new }
+        settle()
+        say("White balance set")
+    }
+
+    /// Gives other photos the look of this one. A crop only fits photos held the same way.
+    func giveLook(to items: [CullItem]) {
+        guard let current else { return }
+        settle()
+        let look = adjustment, isWide = current.record.isWide
+        let new = Dictionary(items.filter { $0.id != current.id }.map { ($0.id, $0.record.isWide == isWide ? look : look.light) }) { first, _ in first }
+        guard !new.isEmpty, marks.adjust(new, name: "Adjust \(new.count) \(new.count == 1 ? "Photo" : "Photos")") else { return }
+        say(new.count == 1 ? "1 more photo looks like this one" : "\(new.count) more photos look like this one")
+    }
+
+    /// What a photo gets that has just arrived.
+    func welcome(_ record: PhotoRecord) {
+        guard let lookForNew, marks.adjustment(of: record.id).isEmpty else { return }
+        let look = record.isWide == lookForNew.isWide ? lookForNew.look : lookForNew.look.light
+        if !look.isEmpty { marks.adjust(look, for: record.id) }
+    }
+
+    func useForNewPhotos(_ isOn: Bool) {
+        settle()
+        lookForNew = isOn ? current.map { (adjustment, $0.record.isWide) } : nil
+    }
+
+    // MARK: Cropping
+
+    func toggleCropping() {
+        guard let current else { return }
+        guard cropping == nil else { return finishCrop() }
+        guard !isOnCard else { return say("Import the photo first, then you can crop it", canUndo: false) }
+        settle()
+        (isDrawing, isPickingGray, compared, markSet) = (false, false, [], nil)
+        zoom.zoom(to: nil)
+        cropping = CropBox(adjustment.crop.map { marks.turn(of: current.id).shown($0.area) } ?? CGRect(x: 0, y: 0, width: 1, height: 1))
+        noticeCropRatio()
+        develop()
+    }
+
+    func finishCrop() {
+        guard let current, let box = cropping else { return }
+        let new = PhotoCrop(marks.turn(of: current.id).sent(box.area))
+        cropping = nil
+        change("Crop") { $0.crop = new }
+        settle()
+    }
+
+    func cancelCrop() {
+        cropping = nil
+        develop()
+    }
+
+    func crop(to box: CropBox) { if cropping != nil { cropping = box } }
+
+    /// Of the whole photo as it is turned on screen, width by height.
+    private var wholeShape: CGSize { current.map { $0.record.shape(turned: marks.turn(of: $0.id)) } ?? CGSize(width: 3, height: 2) }
+    var originalRatio: FrameRatio { FrameRatio(wholeShape.width, wholeShape.height) }
+
+    /// Nil for any shape.
+    func chooseCropRatio(_ ratio: FrameRatio?) {
+        cropRatio = ratio
+        cropping = cropping?.shaped(ratio?.value.map { $0 * wholeShape.height / wholeShape.width })
+    }
+
+    /// Upright instead of wide, and back.
+    func flipCrop() {
+        guard let box = cropping else { return }
+        if let cropRatio, cropRatio != originalRatio { return chooseCropRatio(cropRatio.turned) }
+        let now = box.area.width * wholeShape.width / (box.area.height * wholeShape.height), wasOriginal = cropRatio != nil
+        chooseCropRatio(FrameRatio(1, now))
+        if !wasOriginal { chooseCropRatio(nil) }
+    }
+
+    /// A crop from before keeps its shape if it is one of the usual ones.
+    private func noticeCropRatio() {
+        guard let box = cropping else { return }
+        let now = box.area.width * wholeShape.width / (box.area.height * wholeShape.height)
+        let known = ([originalRatio] + FrameRatio.usual).first { abs(($0.value ?? 0) / now - 1) < 0.004 }
+        cropRatio = box.isWhole ? nil : known
+        cropping = CropBox(box.area, aspect: cropRatio == nil ? nil : box.area.width / box.area.height)
+    }
+
     // MARK: Suggestions
 
     /// What the Mac noticed about a photo, compared with the rest of its group.
@@ -514,6 +808,7 @@ final class PhotoDesk: ObservableObject {
         var remarks: [PhotoCheck.Remark] = []
         var isDrawnOn = false
         var turn = LiveTurn.none
+        var adjustment = PhotoAdjustment()
         /// What to look at in it, in words.
         var alert: String?
     }
@@ -521,7 +816,7 @@ final class PhotoDesk: ObservableObject {
     func look(of photo: URL) -> Look {
         Look(marks: marks[photo], isCurrent: current?.id == photo, isCompared: compared.contains { $0.id == photo },
              isBest: suggestedBest(of: photo) == photo, remarks: remarks(on: photo), isDrawnOn: !marks.sketch(on: photo).isEmpty,
-             turn: marks.turn(of: photo), alert: alerts[photo])
+             turn: marks.turn(of: photo), adjustment: marks.adjustment(of: photo), alert: alerts[photo])
     }
 
     /// Looks at the photos nearest to the one on show first, a few at a time and only when nothing else is waiting.

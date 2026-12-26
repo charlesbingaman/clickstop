@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Library
+import LiveTools
 
 /// Keeps the photos around the one on screen unpacked in memory, so that the next key press shows a picture
 /// that is already there. Reading and unpacking happen in the background.
@@ -49,6 +50,7 @@ final class PhotoLoader {
     private let limit = Int(min(ProcessInfo.processInfo.physicalMemory / 6, 6_000_000_000))
 
     private var thumbnails: [URL: Kept<CGImage>] = [:]
+    private var adjusted: [URL: (look: PhotoAdjustment, plain: CGImage, image: CGImage)] = [:]
     private var openingThumbnails: [URL: Task<CGImage?, Never>] = [:]
     private static let store = ThumbnailStore()
     nonisolated private static let thumbnailPixels = 480
@@ -158,6 +160,16 @@ final class PhotoLoader {
         guard let image = thumbnails[id]?.value else { return nil }
         uses += 1
         thumbnails[id]?.lastUse = uses
+        return image
+    }
+
+    /// As the photo is adjusted. So few pixels take no time worth mentioning.
+    func thumbnail(_ id: URL, _ look: PhotoAdjustment) -> CGImage? {
+        guard let plain = thumbnail(id), !look.isEmpty else { return thumbnail(id) }
+        if let known = adjusted[id], known.look == look, known.plain === plain { return known.image }
+        guard let image = Picture(plain)?.adjusted(look).image else { return plain }
+        if adjusted.count >= Self.mostThumbnails { adjusted.removeAll() }
+        adjusted[id] = (look, plain, image)
         return image
     }
 

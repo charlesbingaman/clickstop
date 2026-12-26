@@ -8,12 +8,15 @@ extension LiveTurn: KeptForPhotos {
     public var isEmpty: Bool { self == .none }
 }
 
-/// The marks and drawings of every photo, and how it is turned on screen, kept between launches, with any number of steps to undo.
+extension PhotoAdjustment: KeptForPhotos {}
+
+/// The marks and drawings of every photo, and how it is turned and adjusted on screen, kept between launches, with any number of steps to undo.
 @MainActor
 final class MarkBook: ObservableObject {
     private var store: MarkStore
     private var sketches: PhotoStore<Sketch>
     private var turns: PhotoStore<LiveTurn>
+    private var adjustments: PhotoStore<PhotoAdjustment>
     /// The window's own, so that Undo and Redo in the Edit menu name the last mark.
     weak var undo: UndoManager?
     /// The photos whose marks are new, for views that show only one of them.
@@ -32,6 +35,7 @@ final class MarkBook: ObservableObject {
         store = MarkStore(file: file)
         sketches = PhotoStore(file: file.deletingLastPathComponent().appendingPathComponent("drawings.json"))
         turns = PhotoStore(file: file.deletingLastPathComponent().appendingPathComponent("turns.json"))
+        adjustments = PhotoStore(file: file.deletingLastPathComponent().appendingPathComponent("adjustments.json"))
     }
 
     subscript(photo: URL) -> PhotoMarks { store[photo.path] }
@@ -119,6 +123,37 @@ final class MarkBook: ObservableObject {
         return true
     }
 
+    // MARK: Adjusting
+
+    /// How a photo is shown. Its file is as it was.
+    func adjustment(of photo: URL) -> PhotoAdjustment { adjustments[photo.path] }
+
+    /// One step to undo, however many photos it adjusts. False if it could not be kept.
+    @discardableResult
+    func adjust(_ new: [URL: PhotoAdjustment], name: String) -> Bool {
+        let changes = new.filter { adjustment(of: $0.key) != $0.value }
+        guard !changes.isEmpty else { return true }
+        let old = Dictionary(uniqueKeysWithValues: changes.keys.map { ($0, adjustment(of: $0)) })
+        guard keep(changes) else { return false }
+        remember(name, Array(old.keys)) { $0.adjust(old, name: name) }
+        return true
+    }
+
+    /// For a photo that has just arrived. There is nothing to undo.
+    func adjust(_ new: PhotoAdjustment, for photo: URL) { _ = keep([photo: new]) }
+
+    private func keep(_ new: [URL: PhotoAdjustment]) -> Bool {
+        do {
+            objectWillChange.send()
+            try adjustments.set(Dictionary(uniqueKeysWithValues: new.map { ($0.key.path, $0.value) }))
+        } catch {
+            onProblem(error)
+            return false
+        }
+        changed.send(Array(new.keys))
+        return true
+    }
+
     /// For marks that were given before the photo was copied. There is nothing to undo.
     func set(_ marks: PhotoMarks, for photo: URL) {
         objectWillChange.send()
@@ -129,12 +164,13 @@ final class MarkBook: ObservableObject {
 
     // MARK: Folders that move
 
-    /// Marks, drawings and turns also count for the photos at another place, where the folder is about to go.
+    /// Marks, drawings, turns and adjustments also count for the photos at another place, where the folder is about to go.
     func copy(from old: URL, to new: URL) throws {
         objectWillChange.send()
         try store.copy(from: old.path, to: new.path)
         try sketches.copy(from: old.path, to: new.path)
         try turns.copy(from: old.path, to: new.path)
+        try adjustments.copy(from: old.path, to: new.path)
     }
 
     /// For a place where the photos no longer are. Steps to undo from before would mark them there, so they go too.
@@ -143,6 +179,7 @@ final class MarkBook: ObservableObject {
         try? store.forget(folder.path)
         try? sketches.forget(folder.path)
         try? turns.forget(folder.path)
+        try? adjustments.forget(folder.path)
         undo?.removeAllActions(withTarget: self)
     }
 
@@ -150,5 +187,6 @@ final class MarkBook: ObservableObject {
         try? store.tidy()
         try? sketches.tidy()
         try? turns.tidy()
+        try? adjustments.tidy()
     }
 }

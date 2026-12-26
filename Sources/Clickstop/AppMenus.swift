@@ -220,6 +220,10 @@ struct AppMenus: Commands {
         item(.draw, shown.isDrawing ? "Stop Drawing" : "Draw on Photo", "pencil.tip.crop.circle")
         item(.showDrawings, "Show Drawings", isOn: showsDrawings)
         Divider()
+        item(.adjust, "Adjust Exposure and Color", isOn: settings.choices.cull.showsAdjusting)
+        item(.crop, "Crop", ToolSymbol.crop)
+        item(.showOriginal, "Show Original", isOn: shown.showsOriginal)
+        Divider()
         ForEach(settings.choices.markSets(in: library.isOpen ? .culling : .shooting), id: \.index) { index, set in
             Toggle(isOn: Binding(get: { shown.markSet == index }, set: { _ in shown.toggleMarking(index) })) {
                 Label("Mark with \(set.name)", systemImage: set.symbol)

@@ -14,10 +14,12 @@ struct CullChoices: Codable, Equatable {
     var showsSuggestions = true
     /// The column beside the photo. Closing it keeps what is in it, and asking for one part opens it again.
     var showsColumn = true
-    private var hasCloseUps = true, hasTones = true, hasDetails = true
+    private var hasCloseUps = true, hasTones = true, hasDetails = true, hasAdjusting = false
     var showsCloseUps: Bool { get { showsColumn && hasCloseUps } set { show(\.hasCloseUps, newValue) } }
     var showsTones: Bool { get { showsColumn && hasTones } set { show(\.hasTones, newValue) } }
     var showsDetails: Bool { get { showsColumn && hasDetails } set { show(\.hasDetails, newValue) } }
+    /// Exposure, white balance and crop.
+    var showsAdjusting: Bool { get { showsColumn && hasAdjusting } set { show(\.hasAdjusting, newValue) } }
     var showsFocusPoints = false
     var showsBar = true
     var info = Info.exposure
@@ -49,6 +51,7 @@ struct CullChoices: Codable, Equatable {
         hasCloseUps = read(.hasCloseUps, hasCloseUps)
         hasTones = read(.hasTones, hasTones)
         hasDetails = read(.hasDetails, hasDetails)
+        hasAdjusting = read(.hasAdjusting, hasAdjusting)
         showsFocusPoints = read(.showsFocusPoints, showsFocusPoints)
         showsBar = read(.showsBar, showsBar)
         info = read(.info, info)
@@ -67,6 +70,7 @@ struct CullChoices: Codable, Equatable {
         try saved.encode(hasCloseUps, forKey: .hasCloseUps)
         try saved.encode(hasTones, forKey: .hasTones)
         try saved.encode(hasDetails, forKey: .hasDetails)
+        try saved.encode(hasAdjusting, forKey: .hasAdjusting)
         try saved.encode(showsFocusPoints, forKey: .showsFocusPoints)
         try saved.encode(showsBar, forKey: .showsBar)
         try saved.encode(info, forKey: .info)
@@ -79,7 +83,7 @@ struct CullChoices: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         // Under names of their own, because they stood the other way at first, and older versions saved that without anyone choosing it.
         case movesOn = "autoAdvances", hasTones = "histogram", hasDetails = "photoInfo"
-        case hasCloseUps = "showsCloseUps"
+        case hasCloseUps = "showsCloseUps", hasAdjusting = "showsAdjusting"
         case pause, showsSuggestions, showsColumn, showsFocusPoints, showsBar, info
         case showsHighlights, showsShadows, limits, showsGuides
     }

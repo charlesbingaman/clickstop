@@ -1143,6 +1143,7 @@ final class ShootingModel: ObservableObject {
         let id = ShootFiles.setFolder(of: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent)
         let known = desk.items.first { $0.id == id }?.record
         let record = await Self.record(of: url, id: id, beside: known)
+        if known == nil { desk.welcome(record) }
         desk.add(CullItem(record), at: 0)
         library.arrived(record)
         onPhoto?(record, isWhole)
@@ -1171,6 +1172,7 @@ final class ShootingModel: ObservableObject {
             desk.onProblem = { [weak self] in self?.problem = $0 }
             desk.sendToLightroom = { [weak self] in self?.sendToLightroom($0.map(\.record)) }
         }
+        desk.takesNewPhotos = true
         library.onOpen = { [weak self] in self?.restLiveViewIfHidden() }
         library.sendToLightroom = { [weak self] in self?.sendToLightroom($0) }
         library.makePreview = { [weak self] in self?.previewed = $0 }
@@ -1307,6 +1309,8 @@ final class ShootingModel: ObservableObject {
         if isNew {
             desk.close()
             desk.fill([])
+            // Another set, another light.
+            desk.lookForNew = nil
             lastPhotoImage = nil
         }
         let root = shoots.root
