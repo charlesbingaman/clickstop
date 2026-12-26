@@ -11,7 +11,25 @@ public struct WishReader {
         public var wishes: [Wish] = []
         /// What means nothing here.
         public var unclear: [String] = []
-        public var isWhole: Bool { !wishes.isEmpty && unclear.isEmpty }
+        /// Whether a photo or a series was asked for and is not taken, because what is left out could change it.
+        public var holdsBack = false
+        public var isWhole: Bool { !wishes.isEmpty && unclear.isEmpty && !holdsBack }
+
+        /// Leaves out what takes photos.
+        /// - Parameter keepsPlan: whether a series is still set up, to be looked at and started by hand.
+        mutating func holdBack(keepsPlan: Bool) {
+            guard wishes.contains(where: { if case .setUp = $0 { !keepsPlan } else { $0.takesPhotos } }) else { return }
+            holdsBack = true
+            wishes = wishes.compactMap { wish in
+                switch wish {
+                case .series(let plan), .setUp(let plan): return keepsPlan ? .setUp(plan) : nil
+                case .orders(let orders):
+                    let rest = orders.filter { $0 != .shoot && $0 != .record(true) }
+                    return rest.isEmpty ? nil : .orders(rest)
+                default: return wish.takesPhotos ? nil : wish
+                }
+            }
+        }
     }
 
     /// "Don't take a photo": it must start nothing.
@@ -23,32 +41,91 @@ public struct WishReader {
     public static func read(_ text: String, _ lexicon: Lexicon = .commands) -> Sentence {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= 300 else { return Sentence() }
-        // "Cancel the timelapse" must never start one.
-        if text.range(of: #"^(please )?(stop|cancel|end|abort|quit|finish|halt|kill) (the |this |that |my |taking |shooting |running )*(series|time-?\s?lapse|interval|intervals|stack|stacking|focus stack|focus stacking|bracket|bracketing|bracket series|hdr|bulb|exposure|long exposure|burst|photos|pictures|shooting|self-?\s?timer|timer|countdown)$"#, options: [.regularExpression, .caseInsensitive]) != nil {
-            return text.lowercased().contains("burst") ? Sentence(wishes: lexicon.wish("burst off", isExact: true).map { [$0] } ?? []) : Sentence(wishes: [.orders([.halt])])
-        }
-        let sentence = understood(rewritten(text, lexicon.hasPhoto), lexicon)
+        if let halt = halted(text, lexicon) { return Sentence(wishes: halt) }
+        var sentence = understood(rewritten(text, lexicon.hasPhoto), lexicon)
         // "Don't take a photo" is no order to take one.
-        let isRefused = Self.isRefused(text)
-        return isRefused && sentence.wishes.contains(where: \.takesPhotos) ? Sentence() : sentence
+        if isRefused(text) { sentence.holdBack(keepsPlan: false) }
+        return sentence.wishes.isEmpty ? Sentence() : sentence
+    }
+
+    /// "Cancel the timelapse" must never start one.
+    private static func halted(_ text: String, _ lexicon: Lexicon) -> [Wish]? {
+        guard text.range(of: #"^(please )?(stop|cancel|end|abort|quit|finish|halt|kill) (the |this |that |my |taking |shooting |running )*(series|time-?\s?lapse|interval|intervals|stack|stacking|focus stack|focus stacking|bracket|bracketing|bracket series|hdr|bulb|exposure|long exposure|burst|photos|pictures|shooting|self-?\s?timer|timer|countdown)$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
+        return text.lowercased().contains("burst") ? lexicon.wish("burst off", isExact: true).map { [$0] } ?? [] : [.orders([.halt])]
     }
 
     private static func understood(_ text: String, _ lexicon: Lexicon) -> Sentence {
+        if let new = newShoot(text, lexicon) { return new }
         if let whole = one(text, lexicon, isAlone: true) { return Sentence(wishes: whole) }
         let clauses = led(clauses(text), lexicon)
         if clauses.count > 1, clauses.count <= 10 {
             if let all = join(clauses, lexicon) { return Sentence(wishes: tidy(all)) }
-            // Half of it or more is clear, and the rest is named.
-            let read = clauses.map { one($0, lexicon) }, unclear = zip(clauses, read).filter { $1 == nil }.map(\.0)
-            if unclear.count * 2 <= clauses.count, !read.contains(where: { $0?.contains { if case .find = $0 { true } else { false } } == true }) { return Sentence(wishes: tidy(read.compactMap { $0 }.flatMap { $0 }), unclear: unclear) }
+            if let some = some(of: clauses, lexicon) { return some }
         }
         let order = SpokenCommand.order(text)
-        guard order.isWorthDoing else { return Sentence() }
+        guard order.isWorthDoing else { return begun(text) ?? Sentence() }
         let orders = Wish.orders(cased(order.commands, text))
         // "Manual mode f8 daylight raw": what no dial knows can still have a name.
         let named = order.unclear.map { part in lexicon.wish(part, isExact: false).map { [$0] } ?? all(part.split(separator: " ").map { lexicon.wish(String($0), isExact: false) }) }
         if !named.isEmpty, let named = all(named) { return Sentence(wishes: [orders] + named.flatMap { $0 }) }
-        return Sentence(wishes: [orders], unclear: order.unclear)
+        var sentence = Sentence(wishes: [orders], unclear: order.unclear)
+        // "Take a photo with flash" would be another photo without it.
+        if !order.unclear.isEmpty { sentence.holdBack(keepsPlan: true) }
+        return sentence
+    }
+
+    // MARK: Some of it
+
+    /// What is clear is done, and the rest is named.
+    private static func some(of clauses: [String], _ lexicon: Lexicon) -> Sentence? {
+        var sentence = Sentence(), isRisky = false, isRefused = false
+        var clear = 0
+        for clause in clauses {
+            if let halt = halted(clause, lexicon) {
+                (clear, isRefused) = (clear + 1, true)
+                sentence.wishes += halt
+            } else if let wishes = one(clause, lexicon) {
+                clear += 1
+                sentence.wishes += wishes
+            } else if self.isRefused(clause), clause.range(of: #"\b(photo|photos|picture|pictures|shot|shoot|series|stack|bracket|time-?\s?lapse|record|video|movie)\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                // It is heeded, and so it is not left out.
+                (clear, isRefused) = (clear + 1, true)
+            } else if let part = begun(clause) {
+                clear += 1
+                sentence.wishes += part.wishes
+                sentence.unclear += part.unclear
+                sentence.holdsBack = true
+            } else {
+                sentence.unclear.append(clause)
+                // "Take 3 photos and send them to the client": the photos are the same without it.
+                if !sentence.wishes.contains(where: \.takesPhotos) || !isAfterward(clause) { isRisky = true }
+            }
+        }
+        sentence.wishes = tidy(sentence.wishes)
+        // Words for the search can look like marks: "red, dress, sunset".
+        let isWork = sentence.wishes.contains { if case .orders(let orders) = $0 { orders.contains { if case .act = $0 { false } else { true } } } else { true } }
+        guard !sentence.wishes.isEmpty, isWork || (clauses.count - clear) * 2 <= clauses.count, !sentence.wishes.contains(where: { if case .find = $0 { true } else { false } }) else { return nil }
+        if isRefused { sentence.holdBack(keepsPlan: false) } else if isRisky { sentence.holdBack(keepsPlan: true) }
+        return sentence
+    }
+
+    /// What happens to photos that are there already.
+    private static func isAfterward(_ clause: String) -> Bool {
+        clause.range(of: #"^(please )?(send|upload|e-?mail|mail|post|share|print|save|export|publish|text|tweet|copy|back up|show|open|edit|import|move|deliver|rename)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// "Focus stack, 20 photos with extra sparkle": how a series begins that goes on with something unknown. It is only set up.
+    private static func begun(_ text: String) -> Sentence? {
+        guard !isRefused(text) else { return nil }
+        var words = text.split(separator: " ").map(String.init), rest: [String] = []
+        while words.count > 1 {
+            rest.insert(words.removeLast(), at: 0)
+            guard let plan = SeriesWords.read(words.joined(separator: " ")), !plan.isJustOnePhoto else { continue }
+            // "With" belongs to what comes after it.
+            while let last = words.last, ["with", "in", "and", "the", "a", "an", "of", "by", "for", "to", "at", "from", "using"].contains(last.lowercased()) { rest.insert(last, at: 0); words.removeLast() }
+            return Sentence(wishes: [.setUp(plan)], unclear: [rest.joined(separator: " ")], holdsBack: true)
+        }
+        return nil
     }
 
     private static func all<Item>(_ some: [Item?]) -> [Item]? { some.contains { $0 == nil } ? nil : some.compactMap { $0 } }
@@ -93,7 +170,7 @@ public struct WishReader {
     /// Nil unless every word is clear.
     /// - Parameter isAlone: whether nothing else was typed. A bare name is then found in the list, with what is like it.
     private static func one(_ text: String, _ lexicon: Lexicon, isAlone: Bool = false) -> [Wish]? {
-        if let wishes = newShoot(text, lexicon) { return wishes }
+        if let new = newShoot(text, lexicon) { return new.isWhole ? new.wishes : nil }
         if let edit = PhotoWords.read(text, isOnShow: lexicon.hasPhoto) { return [.edit(edit)] }
         // One after the other, so that none of it goes to the camera with the rest.
         let parts = clauses(text)
@@ -132,7 +209,7 @@ public struct WishReader {
 
     /// At commas, "and", "then", and where a series begins without any of them.
     static func clauses(_ text: String) -> [String] {
-        var text = text.replacingOccurrences(of: #"[,;]\s+|\s+(and then|and|then)\s+|\.\s+"#, with: "\u{1}", options: [.regularExpression, .caseInsensitive])
+        var text = text.replacingOccurrences(of: #"[,;]\s+|\s+(and then|but then|and|then|but)\s+|\.\s+"#, with: "\u{1}", options: [.regularExpression, .caseInsensitive])
         // "f2.8,ISO 400"
         text = text.replacingOccurrences(of: #",(?=[a-zA-Z])"#, with: "\u{1}", options: .regularExpression)
         text = text.replacingOccurrences(of: #"(?<=[^\u0001\s])\s+(?=((take|shoot|start|do|make|run) )?(an? )?(focus stack|bracket|hdr|time-?\s?lapse))"#, with: "\u{1}", options: [.regularExpression, .caseInsensitive])
@@ -142,16 +219,18 @@ public struct WishReader {
     // MARK: Names
 
     /// "new shoot Smith wedding", "start a new shoot called Smith, f8, ISO 100"
-    private static func newShoot(_ text: String, _ lexicon: Lexicon) -> [Wish]? {
+    private static func newShoot(_ text: String, _ lexicon: Lexicon) -> Sentence? {
         guard let start = text.range(of: #"^((start|create|make|begin|open) )?(an? )?new (shoot|session|project|job)( (called|named|for|with the name))?:? +"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
         let name = text[start.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " \"\u{201C}\u{201D}."))
         guard !name.isEmpty, name.count <= 120, !["called", "named", "for"].contains(name.lowercased()) else { return nil }
         // What comes after a comma is part of the name, unless it is something to do.
         if let comma = name.firstIndex(of: ",") {
             let rest = read(String(name[name.index(after: comma)...]), lexicon)
-            if rest.isWhole { return [.newShoot(String(name[..<comma]))] + rest.wishes }
+            // With only some of it clear, there has to be something for the camera in it. "Smith, red and blue wedding" is all a name.
+            let isWork = rest.wishes.contains { if case .orders(let orders) = $0 { orders.contains(where: \.isSetting) } else { false } }
+            if rest.isWhole || isWork { return Sentence(wishes: [.newShoot(String(name[..<comma]))] + rest.wishes, unclear: rest.unclear, holdsBack: rest.holdsBack) }
         }
-        return [.newShoot(name)]
+        return Sentence(wishes: [.newShoot(name)])
     }
 
     /// The reader for spoken words has no capitals, but whoever types them means them.

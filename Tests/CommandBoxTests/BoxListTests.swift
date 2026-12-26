@@ -101,13 +101,13 @@ import Testing
         var part = Self.stock
         part.warning = { if case .series = $0 { .init("The card is full", isRefusal: true) } else { nil } }
         let both = list.rows(for: "f8, focus stack", part)[0]
-        #expect(both.isPossible && both.note == "The card is full" && !list.rows(for: "focus stack", part)[0].isPossible)
+        #expect(both.isPossible && both.note?.hasPrefix("Leaves out \u{201C}Focus stack") == true && both.note?.hasSuffix("The card is full") == true && !list.rows(for: "focus stack", part)[0].isPossible)
         #expect(list.rows(for: "f8 iso 100 with extra sparkle", Self.stock).first { $0.id == "sentence" }?.note?.contains("sparkle") == true)
     }
 
     @Test func findsHelpAndPhotosLast() {
         let rows = list.rows(for: "how do i connect over wifi", Self.stock)
-        #expect(rows.contains { $0.wishes == [.page("wireless")] }, "\(rows.map(\.title))")
+        #expect(rows.first.map { $0.isAnswer && $0.wishes == [.page("wireless#0")] } == true, "\(rows.map(\.title))")
         #expect(list.rows(for: "blue teapot", Self.stock).last?.wishes == [.find("blue teapot")])
         #expect(list.rows(for: "dark", Self.stock)[0].wishes == [.entry(BoxName("look Dark", "Dark Appearance"))])
     }
@@ -200,6 +200,39 @@ import Testing
         let rows = list.rows(for: text, Self.stock)
         #expect(rows.first.map { $0.wishes == [.orders([.halt])] || $0.group == .guesses } == true, "\(rows.prefix(2))")
         #expect(rows.allSatisfy { $0.group == .guesses || !$0.wishes.contains(where: \.takesPhotos) }, "\(rows.prefix(3).map(\.title))")
+    }
+
+    /// What works is done, and what does not is named before.
+    @Test(arguments: [
+        ("f8 and dim the lights", "Aperture f/8", "Leaves out \u{201C}dim the lights\u{201D}"),
+        ("make me a coffee, order pizza and f8", "Aperture f/8", "Leaves out \u{201C}make me a coffee\u{201D}, \u{201C}order pizza\u{201D}"),
+        ("take 3 photos and upload them to dropbox", "Take 3 photos", "Leaves out \u{201C}upload them to dropbox\u{201D}"),
+        ("f8, flash to half and take a photo", "Aperture f/8", "Leaves out \u{201C}flash to half\u{201D}, so no photo is taken"),
+        ("focus stack 20 photos with extra sparkle", "Set up: Focus stack, 20 photos, near to far, small steps", "Leaves out \u{201C}with extra sparkle\u{201D}, so it is only set up, and you start it"),
+        ("f8 but don't take a photo", "Aperture f/8", nil), ("don't take a photo but set f8", "Aperture f/8", nil),
+        ("new shoot called Autumn, f8 and make tea", "New shoot \u{201C}Autumn\u{201D}, aperture f/8", "Leaves out \u{201C}make tea\u{201D}"),
+    ] as [(String, String, String?)])
+    func doesThePartThatWorks(_ text: String, _ title: String, _ note: String?) {
+        let row = first(text)
+        #expect(row?.title == title && row?.note == note && row?.isPossible == true, "\(row?.title ?? "-"), \(row?.note ?? "-")")
+    }
+
+    /// A photo that would be another one without the missing part is not taken.
+    @Test(arguments: ["take a photo with flash", "f8, flash to half and take a photo", "take a photo and use the big flash", "focus stack 20 with the red filter", "bracket 5 photos in black and white", "a photo every 10 seconds until sunset", "don't take a photo, f8", "cancel the timelapse and take a photo", "f8, don't start the timelapse", "dim the lights and shoot"])
+    func takesNoOtherPhoto(_ text: String) {
+        let rows = list.rows(for: text, Self.stock)
+        #expect(rows.allSatisfy { $0.group == .guesses || !$0.wishes.contains(where: \.takesPhotos) }, "\(rows.prefix(3).map(\.title))")
+    }
+
+    @Test func answersFromTheManual() {
+        let black = list.rows(for: "why is my live view black", Self.stock)
+        #expect(black[0].isAnswer && black[0].title == "The live view is black" && black[0].wishes == [.page("trouble-camera#13")])
+        // The part that is a question is answered below what is done.
+        let both = list.rows(for: "f8 and why is my live view black", Self.stock)
+        #expect(both[0].wishes == [.orders([.change(.aperture, "8")])] && both[1].isAnswer && both[1].group == .leftOut)
+        #expect(list.rows(for: "how do I order a pizza", Self.stock)[0].id == "no answer")
+        // A question never does something with the Return key, unless it is one that the app answers itself.
+        for text in ["how do I take a photo", "how do I crop a photo", "can I start a timelapse", "why does it not shoot"] { #expect(list.rows(for: text, Self.stock)[0].wishes.allSatisfy { if case .page = $0 { true } else { false } }, "\(text)") }
     }
 
     @Test func guessesWithoutChoosing() {

@@ -54,11 +54,18 @@ extension Handbook {
             @ shift | Go on typing | {=⇧Return} does it, and you can type the next thing.
             @ escape | Leave | {=Esc} or a click anywhere else.
 
+            ## When not all of it can be done
+            The part that works is done, and the second line says beforehand what is left out: "f8 and dim the lights" sets the aperture. Below it stands what this manual says about the rest.
+            If the missing part could change the picture, no photo is taken, and a series is only set up for you to start: "Focus stack, 20 photos with the red filter".
             If only some of your words fit, the closest things are listed and none is chosen, so {=Return} does nothing by mistake.
+
+            ## Ask a question
+            "Why is my live view black" or "how do I get my photos into Lightroom": the bar shows the passage of this manual that answers it, and {=Return} opens the page there.
+            The search in this window and the one in the Help menu understand questions, too. If the manual has no answer, they say so.
 
             A series that was typed is for this one time. After it, the shutter button does what it did before.
 
-            > The words are read on this Mac by fixed rules, the same as for [voice control](voice). Nothing is sent anywhere, and the same words always do the same.
+            > The words are read on this Mac by fixed rules, the same as for [voice control](voice). Nothing is sent anywhere, the same words always do the same, and an answer is always a passage of this manual.
             """),
         Article("pointer", "Mouse, trackpad and touch", "cursorarrow.motionlines", "Everything works without the keyboard too.", words: "scroll gesture touchscreen finger pinch swipe sensitivity reverse", """
             @ scroll | Scroll | Over a dial, to change it. Over the picture, to turn the lens, fade the overlay or rotate a line, whichever is on.
