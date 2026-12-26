@@ -1,0 +1,34 @@
+   |             |                                      `- warning: conformance of 'TestDefaults' to protocol 'Sendable' is already unavailable
+/Users/runner/work/clickstop/clickstop/Sources/Clickstop/TestDefaults.swift:5:52: warning: conformance of 'TestDefaults' to protocol 'Sendable' is already unavailable
+[36/38] Compiling Assist CameraMove.swift
+[37/39] Compiling Clickstop ActivityLog.swift
+/Users/runner/work/clickstop/clickstop/Sources/Clickstop/TestDefaults.swift:5:52: warning: conformance of 'TestDefaults' to protocol 'Sendable' is already unavailable
+ 3 | /// The settings of a test run, kept in memory. A file of its own is not enough: macOS writes it a while later, and now and then
+ 4 | /// gives back what was removed a moment ago. Then a test found the camera of the one before.
+ 5 | final class TestDefaults: UserDefaults, @unchecked Sendable {
+   |             |                                      `- warning: conformance of 'TestDefaults' to protocol 'Sendable' is already unavailable
+   |             `- note: 'TestDefaults' inherits conformance to protocol 'Sendable' from superclass here
+ 6 |     private let lock = NSLock()
+ 7 |     private var values: [String: Any] = [:]
+[37/39] Write Objects.LinkFileList
+[38/39] Linking Clickstop
+Build of product 'Clickstop' complete! (254.21s)
+dist/Clickstop.app: replacing existing signature
+Built dist/Clickstop.app
+/tmp/library/2026.12.26 Board/Client Previews/2026.12.26_Board_0100 Stack preview.jpg
+1798327074.007284000
+653904
+1798327074.950353000
+872960
+1798327076.657956000
+949088
+1798327077.598075000
+943328
+1798327078.477464000
+943392
+1798327079.471733000
+944528
+1798327080.362140000
+944528
+1798327081.164656000
+944496
