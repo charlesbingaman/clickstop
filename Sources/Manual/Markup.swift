@@ -75,13 +75,15 @@ public struct Line: Hashable, Sendable {
     }
 
     /// Without any looks, for searching and for reading aloud.
-    public func plain(_ keys: KeyMap) -> String {
-        parts.map { part in
+    /// - Parameter hasSigns: writes keys as on the keyboard, to be read by the eye: "⇧⌘E".
+    public func plain(_ keys: KeyMap, hasSigns: Bool = false) -> String {
+        func name(_ shortcut: Shortcut) -> String { hasSigns ? shortcut.title : shortcut.words }
+        return parts.map { part in
             switch part {
             case .text(let words), .strong(let words), .link(let words, _): words
-            case .key(let command, let place): keys.shortcut(for: command, in: place)?.words ?? "a key of your choice"
-            case .run(let commands): Self.ends(of: commands, keys).map { "\($0.words) to \($1.words)" } ?? "keys of your choice"
-            case .fixed(let shortcut): shortcut.words
+            case .key(let command, let place): keys.shortcut(for: command, in: place).map(name) ?? "a key of your choice"
+            case .run(let commands): Self.ends(of: commands, keys).map { "\(name($0)) to \(name($1))" } ?? "keys of your choice"
+            case .fixed(let shortcut): name(shortcut)
             }
         }.joined()
     }

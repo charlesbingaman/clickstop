@@ -47,6 +47,7 @@ final class BoxModel: ObservableObject {
     weak var bar: CommandBarSeat?
 
     private var list: BoxList?
+    private var listKeys = KeyMap()
     private var recent: [BoxMemory] { didSet { if recent != oldValue, let data = try? JSONEncoder().encode(recent) { Storage.defaults.set(data, forKey: Self.recentKey) } } }
     private var actions: AppActions?
     private weak var input: InputMonitor?
@@ -61,13 +62,14 @@ final class BoxModel: ObservableObject {
         input.isCovered = { [weak self] in self?.isOpen == true }
         input.onEarlyKey = { [weak self] in self?.typeEarly($0) == true }
         // The first look takes longest, so it is not left for the moment when someone waits.
+        let keys = actions.settings.keys
         Task {
             let ready = await Task.detached(priority: .utility) {
-                let list = BoxList()
-                _ = list.rows(for: "f8, hide the grid", BoxStock())
+                let list = BoxList(help: Handbook.Index(keys))
+                for text in ["f8, hide the grid", "how do I start"] { _ = list.rows(for: text, BoxStock()) }
                 return list
             }.value
-            list = ready
+            (list, listKeys) = (ready, keys)
         }
     }
 
@@ -208,12 +210,19 @@ final class BoxModel: ObservableObject {
 
     private func look() {
         guard let actions else { return }
-        let list = list ?? BoxList()
-        self.list = list
+        let list = list(for: actions.settings.keys)
         rows = list.rows(for: text, in: scope, stock(actions))
         // Values begin at the one that is set, and everything else with the best.
         // What was only guessed is not chosen, so that the Return key does nothing that nobody asked for.
         selected = scope != nil && text.isEmpty ? rows.firstIndex(where: \.isNow) ?? 0 : rows.first?.group == .guesses ? -1 : 0
+    }
+
+    /// What is shown of the manual has the keys that are set now.
+    private func list(for keys: KeyMap) -> BoxList {
+        if let list, listKeys == keys { return list }
+        let new = BoxList(help: Handbook.Index(keys))
+        (list, listKeys) = (new, keys)
+        return new
     }
 
     private func stock(_ actions: AppActions) -> BoxStock {
@@ -358,7 +367,7 @@ final class BoxModel: ObservableObject {
         case .saveSetup(let name):
             settings.saveSetup(named: name, from: model)
             report.add("Setup \u{201C}\(name)\u{201D} saved", spoken: name)
-        case .page(let id): settings.help.show(.article(id))
+        case .page(let id): settings.help.show(passage: id)
         case .choose, .type: break
         }
         return report

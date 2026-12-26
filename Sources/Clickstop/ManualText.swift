@@ -105,7 +105,9 @@ struct ManualPage: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(article.blocks.enumerated()), id: \.offset) { index, block in
-                    BlockView(block: block, changeKeys: changeKeys).padding(.top, index == 0 ? 0 : room(above: index))
+                    BlockView(block: block, changeKeys: changeKeys)
+                        .background { if index == help.found { RoundedRectangle(cornerRadius: 8).fill(.tint.opacity(0.14)).padding(.horizontal, -10).padding(.vertical, -7) } }
+                        .padding(.top, index == 0 ? 0 : room(above: index))
                 }
             }
             .frame(maxWidth: Self.width, alignment: .leading)
