@@ -1,4 +1,5 @@
 import CameraSimulator
+import Cameras
 import Foundation
 import ImageIO
 import Library
