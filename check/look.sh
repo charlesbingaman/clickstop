@@ -48,4 +48,9 @@ last() {
     begin 1512 900 "$light"; for w in 1100 1200 1300 1400 1512 1600; do size $w 800; shot "n-$w"; done
     code 49 "" 3; code 48 "" 2; shot photo; key 2 "command down" 4; code 36 "" 3; shot culling-1; for w in 1100 1200 1300 1600; do size $w 800; shot "c-$w"; done; box; key "4 stars"; shot culling-2; stop
 }
+ask() {
+    begin 1512 900 '{"appearance":"Dark"}'; box; key "why is my live view black"; shot ask-1; key a "command down" 0.3; key "f8, iso 200 and dim the lights" "" 1; shot ask-2-part; key a "command down" 0.3; key "f8 and focus stack 20 photos with the red filter" "" 1; shot ask-3-setup; code 36 "" 2; shot ask-4-setup; code 53; code 53
+    box; key "how do i order a pizza"; shot ask-5-none; key a "command down" 0.3; key "how do i get my photos into lightroom" "" 1; shot ask-6; code 36 "" 3; shot ask-7-page; key f "command down" 1; key "what do the red areas on the picture mean"; shot ask-8-help; code 125; code 125; shot ask-9-help; stop
+    begin 1300 800 "$light"; box; key "how do i crop a photo"; shot ask-light; code 36 "" 3; shot ask-light-page; osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to click menu bar item \"Help\" of menu bar 1"; sleep 1; key "how do i order a pizza"; shot help-menu-0; key a "command down" 0.3; key "why is my picture so slow to arrive"; sleep 1; shot help-menu; stop
+}
 for scene in "$@"; do "$scene"; done
