@@ -33,12 +33,13 @@ final class RawPhoto: @unchecked Sendable {
     }
 
     /// - Parameter shown: the camera's own picture of it, as large as the screen needs. Its look is learned from that.
-    init?(_ file: URL, shown: Picture) {
+    /// - Parameter places: how many it compares along the longer side.
+    init?(_ file: URL, shown: Picture, places: Int = 240) {
         guard PhotoKinds.isRaw(file), let engine = RawEngine.shared, let raw = Self.filter(file),
               let screen = Self.sheet(raw, shown.width, shown.height, engine) else { return nil }
         let place = raw.neutralChromaticity
         let light = Self.light(of: file) ?? RawLight(camera: PhotoFile(file)?.facts.camera, chromaticity: Chromaticity(x: place.x, y: place.y))
-        guard let look = Self.look(screen, shown, engine) else { return nil }
+        guard let look = Self.look(screen, shown, places, engine) else { return nil }
         (self.file, self.light, self.look, self.screen) = (file, light, look, screen)
         colors = shown.colors ?? CGColorSpace(name: CGColorSpace.sRGB)!
     }
@@ -64,8 +65,8 @@ final class RawPhoto: @unchecked Sendable {
     }
 
     /// Learns it from the same places of both pictures.
-    private static func look(_ sheet: Sheet, _ shown: Picture, _ engine: RawEngine) -> CameraLook? {
-        let step = max(1, max(sheet.width, sheet.height) / 240)
+    private static func look(_ sheet: Sheet, _ shown: Picture, _ places: Int, _ engine: RawEngine) -> CameraLook? {
+        let step = max(1, max(sheet.width, sheet.height) / places)
         let (width, height) = (sheet.width / step, sheet.height / step)
         // A third of the way between, so that fine detail does not count for more than it is.
         let (wide, high) = (min(width * 3, sheet.width), min(height * 3, sheet.height))

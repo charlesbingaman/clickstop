@@ -60,6 +60,18 @@ import Testing
         return place
     }
 
+    /// Opened once for all tests, and learned from fewer places than in the app, as code for tests is slow at that.
+    private static var ready: (shown: Clickstop.Picture, photo: RawPhoto)?
+
+    private func opened() throws -> (shown: Clickstop.Picture, photo: RawPhoto) {
+        if let ready = Self.ready { return ready }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = try raw(), bytes = try Data(contentsOf: file), shown = try shown(), ready = (shown, try #require(RawPhoto(file, shown: shown, places: 100)))
+        #expect(try Data(contentsOf: file) == bytes, "the file is only read")
+        Self.ready = ready
+        return ready
+    }
+
     /// What a camera with a curve of its own would show.
     private func shown() throws -> Clickstop.Picture {
         let picture = try #require(Clickstop.Picture.buffer(width, height, kCVPixelFormatType_32BGRA, CGColorSpace(name: CGColorSpace.sRGB)))
@@ -79,8 +91,7 @@ import Testing
     private func patch(_ picture: Clickstop.Picture?, _ x: Double, _ y: Double) throws -> Patch { try #require(picture?.color(at: CGPoint(x: x, y: y))).patch }
 
     @Test func looksAsTheCameraMadeItUntilItIsChanged() throws {
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let file = try raw(), bytes = try Data(contentsOf: file), shown = try shown(), photo = try #require(RawPhoto(file, shown: shown))
+        let (shown, photo) = try opened()
         let same = photo.finished(PhotoAdjustment(), size: shown.size)
         for y in [0.08, 0.25, 0.42, 0.58, 0.9] {
             for x in [0.1, 0.3, 0.5, 0.7, 0.9] {
@@ -88,12 +99,10 @@ import Testing
                 #expect(abs(a.red - b.red) < 9 && abs(a.green - b.green) < 9 && abs(a.blue - b.blue) < 9, "\(x) \(y) \(a) \(b)")
             }
         }
-        #expect(try Data(contentsOf: file) == bytes)
     }
 
     @Test func changesLightAndTemperature() throws {
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let shown = try shown(), photo = try #require(RawPhoto(try raw(), shown: shown)), start = photo.light.asShot
+        let (shown, photo) = try opened(), start = photo.light.asShot
         #expect((3000...9000).contains(start.kelvin), "\(start)")
         func made(_ look: PhotoAdjustment, _ x: Double = 0.6) throws -> Patch { try patch(photo.finished(look, size: shown.size), x, 0.08) }
         let plain = try made(PhotoAdjustment())
@@ -104,7 +113,7 @@ import Testing
         let warm = try made(PhotoAdjustment(balance: WhiteBalance(kelvin: start.kelvin * 1.4, tint: start.tint)))
         #expect(warm.red > plain.red + 8 && warm.blue < plain.blue - 8, "\(warm) \(plain)")
         let pink = try made(PhotoAdjustment(balance: WhiteBalance(kelvin: start.kelvin, tint: start.tint + 50)))
-        #expect(pink.red - pink.green > plain.red - plain.green + 6, "\(pink) \(plain)")
+        #expect((pink.red + pink.blue) / 2 - pink.green > (plain.red + plain.blue) / 2 - plain.green + 10, "\(pink) \(plain)")
         // The bright end of the crop, and the other size.
         let crop = PhotoAdjustment(exposure: 0.5, crop: PhotoCrop(CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5)))
         let part = try #require(photo.finished(crop, size: shown.size))
@@ -113,8 +122,7 @@ import Testing
     }
 
     @Test func findsTheBalanceForGray() throws {
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let shown = try shown(), photo = try #require(RawPhoto(try raw(), shown: shown)), place = CGPoint(x: 0.6, y: 0.25)
+        let (shown, photo) = try opened(), place = CGPoint(x: 0.6, y: 0.25)
         let balance = try #require(photo.color(at: place).flatMap(photo.light.balance)), made = try patch(photo.finished(PhotoAdjustment(balance: balance), size: shown.size), place.x, place.y)
         #expect(balance.kelvin < photo.light.asShot.kelvin, "the stripe is amber")
         #expect(max(made.red, made.green, made.blue) - min(made.red, made.green, made.blue) < 14, "\(made) \(balance)")
@@ -158,13 +166,9 @@ import Testing
 
     /// Not a limit for slow machines, but the numbers are in the log.
     @Test func followsAFinger() throws {
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let shown = try shown(), clock = ContinuousClock(), file = try raw()
-        var photo: RawPhoto?
-        let opening = clock.measure { photo = RawPhoto(file, shown: shown) }
-        let ready = try #require(photo)
+        let (shown, ready) = try opened(), clock = ContinuousClock()
         let step = (0..<9).map { index in clock.measure { _ = ready.finished(PhotoAdjustment(exposure: Double(index) / 10), size: shown.size) } }.sorted()[4]
-        print("Opening a RAW took \(opening), and each change \(step)")
+        print("Each change of a RAW took \(step)")
         #expect(step < .milliseconds(200))
     }
 }
