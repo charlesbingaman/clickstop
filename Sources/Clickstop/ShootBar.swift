@@ -60,6 +60,9 @@ struct ShootBar: ViewModifier {
 
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
+        ToolbarItem(id: "box", placement: .primaryAction) {
+            Button("Type What You Want", systemImage: "magnifyingglass") { settings.box.toggle() }.tip("Type what you want: every command in one box", .commandBox)
+        }
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
     }
 

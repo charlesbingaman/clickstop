@@ -15,6 +15,7 @@ struct MainView: View {
 
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     /// Whose title and toolbar the window has.
     @ViewState private var hasLibraryBar: Bool
     @ViewState private var isShootingBuilt = false
@@ -47,6 +48,7 @@ struct MainView: View {
             } else {
                 places
             }
+            CommandBoxView(box: settings.box)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // In steps, so that it does not draw everything anew for each point. Up to 1200 the title gets no wider, and then by half
@@ -79,6 +81,7 @@ struct MainView: View {
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
             input.interrupts = { [weak model = model] in model?.voice.interrupt() == true }
+            settings.box.begin(actions, input) { openSettings() }
             settings.help.openWindow = openWindow
             desk.follow(settings.choices.cull)
             model.onMode = { ModeSwitch.slide(to: $0, in: $1) }

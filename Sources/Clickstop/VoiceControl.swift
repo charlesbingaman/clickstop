@@ -369,7 +369,8 @@ final class VoiceControl: ObservableObject {
         carryOut(Sentence(commands: result.commands, unclear: result.unclear))
     }
 
-    private func obey(stop: SpokenCommand) {
+    /// Also when it was typed.
+    func obey(stop: SpokenCommand) {
         hearing = ""
         interrupt()
         switch stop {

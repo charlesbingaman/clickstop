@@ -7,8 +7,11 @@ final class SeriesControl: ObservableObject {
     private static let key = "series"
 
     @Published var plan: SeriesPlan {
-        didSet { if plan != oldValue, let data = try? JSONEncoder().encode(plan) { Storage.defaults.set(data, forKey: Self.key) } }
+        didSet { if plan != oldValue, usual == nil { keep() } }
     }
+    /// What the shutter does otherwise, while a plan is there for one time only.
+    private var usual: SeriesPlan?
+    private var once: SeriesPlan?
     /// Nil while nothing is being shot.
     @Published private(set) var progress: SeriesProgress? {
         didSet { if (oldValue == nil) != (progress == nil) { onChange?() } }
@@ -27,7 +30,24 @@ final class SeriesControl: ObservableObject {
         plan = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SeriesPlan.self, from: $0) } ?? SeriesPlan()
     }
 
+    private func keep() { if let data = try? JSONEncoder().encode(plan) { Storage.defaults.set(data, forKey: Self.key) } }
+
     var isRunning: Bool { progress != nil }
+
+    /// Plans the next series and no other. It is not saved, so after a crash the shutter does what it always did.
+    func planOnce(_ plan: SeriesPlan) {
+        usual = usual ?? self.plan
+        once = plan
+        self.plan = plan
+    }
+
+    /// Back to what the shutter did before, unless the plan was changed by hand since.
+    func planAsBefore() {
+        guard let before = usual else { return }
+        let isUnchanged = plan == once
+        (usual, once) = (nil, nil)
+        if isUnchanged { plan = before } else { keep() }
+    }
 
     /// A few words for the shutter button.
     var summary: String {
@@ -55,6 +75,7 @@ final class SeriesControl: ObservableObject {
             progress = nil
             isStopping = false
             task = nil
+            planAsBefore()
             ended(last, fault)
         }
     }

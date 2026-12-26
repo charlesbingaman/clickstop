@@ -150,14 +150,7 @@ final class AutomationDesk: ScriptedApp {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw ScriptProblem("A shoot needs a name.") }
         guard !model.series.isRunning else { throw ScriptProblem("A series is running. Stop it first.") }
-        var new = model.shoots.draft(sendsToLightroom: model.lightroom.isInstalled)
-        (new.name, new.set) = (name, set)
-        new.nameFolder(by: model.shoots.naming, began: CameraClock.now, camera: model.cameraName)
-        // Asked for again on the same day, it goes on where it was, with what was chosen for it.
-        if var known = model.shoots.recent.first(where: { $0.folder == new.folder }) {
-            if !set.isEmpty { known.set = set }
-            new = known
-        }
+        let new = model.shoot(named: name, set: set)
         events.quietly { model.startShoot(new) }
         guard let shoot else { throw ScriptProblem("The shoot did not start.") }
         return shoot

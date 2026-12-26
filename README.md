@@ -580,6 +580,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 | Action | Keys |
 |---|---|
+| Type what you want: every command in one box | ⌘K |
 | Inspector | ⌥⌘I |
 | Sidebar | ⌃⌘S |
 | Second display for the client | ⇧⌘D |

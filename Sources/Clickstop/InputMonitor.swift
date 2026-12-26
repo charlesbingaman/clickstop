@@ -16,6 +16,9 @@ final class InputMonitor {
     /// The Escape key first ends what speaks or works by itself. False if nothing does.
     var interrupts: () -> Bool = { false }
 
+    /// Whether something lies over the screen that keeps keys and scrolling to itself.
+    var isCovered: () -> Bool = { false }
+
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
     var onKeyUp: (NSEvent) -> Bool = { _ in false }
@@ -60,7 +63,7 @@ final class InputMonitor {
         // Never held back by a sheet or a text field, or something held down would stay down.
         if event.type == .keyUp { return onKeyUp(event) }
         if event.type == .keyDown, event.modifierFlags.contains(.command) { Self.refreshMenus() }
-        guard let window, let source = event.window, window.attachedSheet == nil else { return false }
+        guard let window, let source = event.window, window.attachedSheet == nil, !isCovered() else { return false }
         if event.type == .keyDown {
             guard source === window || source.parent === window, !(source.firstResponder is NSText), isForScreen(event) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.

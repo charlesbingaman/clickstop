@@ -49,7 +49,7 @@ extension Handbook {
     ]
 
     private static let afterSony: [Article] = [
-        Article("wireless", "Connect over Wi-Fi", "wifi", "Shoot without a cable, when it would be in the way.", words: "wireless wlan network pair pairing eos utility cable free ip address smartphone", """
+        Article("wireless", "Connect over Wi-Fi", "wifi", "Shoot without a cable, when it would be in the way.", words: "wifi wireless wlan network pair pairing eos utility cable free ip address smartphone", """
             Open **Camera > Connect over Wi-Fi** and follow its steps on the camera. The names below are those of an EOS R5.
             1. Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi.
             2. In the camera's menu, open the wireless features. Under Wi-Fi settings, choose **Enable**.

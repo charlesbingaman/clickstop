@@ -16,6 +16,33 @@ extension Handbook {
 
             ! help
             """),
+        Article("command-box", "Type what you want", "magnifyingglass", "Every command in one box, in your own words.", words: "command box palette search type sentence natural language find anything commands spotlight", """
+            {commandBox}, or the magnifying glass in the toolbar, opens a box over the picture. Type what you want, look at the first line, and press {=Return}. Nothing happens before that.
+
+            ## In a sentence
+            - "f8, ISO 100, 1/125 and take a photo"
+            - "Focus stack, front to back, 20 photos"
+            - "Bracket 5 shots one stop apart"
+            - "A photo every 10 seconds for an hour"
+            - "Take a photo in 10 seconds"
+            - "Hide the grid and turn on focus peaking"
+            - "New shoot called Autumn menu"
+            - "Show my picks", "photos with 4 stars or more"
+
+            The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named.
+
+            ## By a word
+            Part of a name is enough: "zebra" finds the warning for blown highlights, "second screen" the client's display. The line shows the key that does the same, so you learn it on the way.
+            Choose a camera setting such as the aperture, and the box goes on with its values.
+
+            @ arrow.up.arrow.down | Another line | {=Up} and {=Down}, the pointer or a finger.
+            @ shift | Keep the box open | {=⇧Return} does it, and you can type the next thing.
+            @ escape | Leave | {=Esc} or a click beside the box.
+
+            A series that was typed is for this one time. After it, the shutter button does what it did before.
+
+            > The words are read on this Mac by fixed rules, the same as for [voice control](voice). Nothing is sent anywhere, and the same words always do the same.
+            """),
         Article("pointer", "Mouse, trackpad and touch", "cursorarrow.motionlines", "Everything works without the keyboard too.", words: "scroll gesture touchscreen finger pinch swipe sensitivity reverse", """
             @ scroll | Scroll | Over a dial, to change it. Over the picture, to turn the lens, fade the overlay or rotate a line, whichever is on.
             @ hand.pinch | Pinch | On the live view or a photo, to look closer.

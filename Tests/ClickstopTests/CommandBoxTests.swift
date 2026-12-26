@@ -1,0 +1,138 @@
+import AppKit
+import Cameras
+import CameraSimulator
+import CommandBox
+import Shortcuts
+import SwiftUI
+import Testing
+@testable import Clickstop
+
+/// From what is typed to the simulated camera.
+@MainActor
+@Suite(.serialized) struct CommandBoxAppTests {
+    private struct Desk {
+        let model = ShootingModel(), settings = ScreenSettings(), input = InputMonitor()
+        var box: BoxModel { settings.box }
+    }
+
+    private func until(_ isDone: () -> Bool, place: SourceLocation = #_sourceLocation) async throws {
+        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(isDone(), sourceLocation: place)
+    }
+
+    private func desk(hasCamera: Bool = true) async throws -> Desk {
+        let desk = Desk(), model = desk.model
+        model.voice.model = model
+        desk.box.begin(AppActions(model: model, settings: desk.settings, openWindow: EnvironmentValues().openWindow), desk.input) {}
+        guard hasCamera else { return desk }
+        model.startDemo(with: SimulatedCamera(photo: DemoPicture.jpeg(width: 480, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0)))
+        try await until { model.hasFrame && !model.camera.choices.isEmpty }
+        return desk
+    }
+
+    private func type(_ text: String, in desk: Desk) {
+        desk.box.open()
+        desk.box.text = text
+        desk.box.run()
+    }
+
+    @Test func everySymbolExists() {
+        let symbols = Set(KeyCommand.allCases.compactMap { CommandName.of($0)?.symbol })
+        let missing = symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+        #expect(missing.isEmpty, "\(missing.sorted())")
+    }
+
+    @Test func turnsWhatWasTyped() async throws {
+        let desk = try await desk(), camera = desk.model
+        type("manual mode, f8, ISO 200", in: desk)
+        #expect(!desk.box.isOpen)
+        try await until { camera.camera.values[.aperture]?.name == "f/8" && camera.camera.values[.iso]?.amount == 200 }
+        try await until { desk.box.notice != nil }
+        #expect(desk.box.notice?.isProblem == false)
+        // What was done is offered again, and said to be so already.
+        desk.box.open()
+        #expect(desk.box.rows.first?.group == .recent)
+        desk.box.text = "f22"
+        #expect(desk.box.rows.first?.isPossible == false, "\(desk.box.rows.prefix(2))")
+        // Return on a dim line does nothing, and the box stays.
+        desk.box.run()
+        #expect(desk.box.isOpen)
+    }
+
+    /// One stack, and then the shutter does what it did before.
+    @Test func startsOneSeriesAndNoOther() async throws {
+        let desk = try await desk(), model = desk.model, before = model.series.plan
+        #expect(before.isJustOnePhoto)
+        type("focus stack, front to back, 3 photos", in: desk)
+        try await until { model.series.isRunning }
+        #expect(model.series.plan.stackCount == 3 && model.series.plan.stackDirection == .far)
+        try await until { !model.series.isRunning }
+        #expect(model.series.plan == before)
+        try await until { model.desk.items.count == 3 }
+    }
+
+    @Test func opensThePanelFilledIn() async throws {
+        let desk = try await desk()
+        type("timelapse", in: desk)
+        try await until { desk.model.series.isOpen }
+        #expect(!desk.model.series.isRunning && desk.model.series.plan.rounds == 0)
+    }
+
+    /// "Hide" hides, however often it is said.
+    @Test func neverTurnsTheWrongWay() async throws {
+        let desk = try await desk()
+        for _ in 0..<2 {
+            type("hide the grid", in: desk)
+            try await until { !desk.settings.choices.showsGuides }
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(!desk.settings.choices.showsGuides)
+        }
+        type("show the grid", in: desk)
+        try await until { desk.settings.choices.showsGuides }
+    }
+
+    @Test func goesOnWithTheValuesOfASetting() async throws {
+        let desk = try await desk(), box = desk.box
+        box.open()
+        box.text = "aperture"
+        box.run()
+        #expect(box.isOpen && box.scope == .aperture && box.text.isEmpty)
+        #expect(box.rows.indices.contains(box.selected) && box.rows[box.selected].isNow)
+        box.stepBack()
+        #expect(box.isOpen && box.scope == nil)
+        box.stepBack()
+        #expect(!box.isOpen)
+    }
+
+    @Test func findsPhotosAndStartsShoots() async throws {
+        let desk = try await desk(hasCamera: false)
+        type("show my picks", in: desk)
+        try await until { desk.model.library.isOpen && desk.model.library.filter.text == "is:pick" }
+        type("new shoot called Autumn menu", in: desk)
+        try await until { desk.model.shoots.current?.name == "Autumn menu" }
+        // Nothing is dim without a reason.
+        desk.box.open()
+        for command in KeyCommand.allCases {
+            guard let title = CommandName.of(command)?.title else { continue }
+            desk.box.text = title
+            for row in desk.box.rows where !row.isPossible { #expect(row.note?.isEmpty == false, "\(row)") }
+        }
+    }
+
+    /// Keys and scrolling belong to the box while it is open.
+    @Test func keepsTheKeysOfTheScreenOut() async throws {
+        let desk = try await desk(hasCamera: false)
+        #expect(!desk.input.isCovered())
+        desk.box.toggle()
+        #expect(desk.input.isCovered())
+        desk.box.toggle()
+        #expect(!desk.input.isCovered())
+    }
+
+    /// Every switch of the box has a state, or it could turn the wrong way.
+    @Test func knowsEachSwitch() async throws {
+        let desk = try await desk(hasCamera: false)
+        let actions = AppActions(model: desk.model, settings: desk.settings, openWindow: EnvironmentValues().openWindow)
+        for command in KeyCommand.allCases where CommandName.of(command)?.isSwitch == true && command != .sidebar { #expect(actions.isOn(command) != nil, "\(command)") }
+    }
+}

@@ -10,7 +10,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
 - **Handing Photos On**: [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
-- **Making It Yours**: [Change the shortcuts](#shortcuts), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
+- **Making It Yours**: [Change the shortcuts](#shortcuts), [Type what you want](#command-box), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
 - **If Something Is Wrong**: [The camera does not connect](#trouble-camera), [It does not take the photo](#trouble-shutter), [Photos arrive slowly or not at all](#trouble-copying), [Lightroom gets no photos](#trouble-lightroom), [Report a problem](#report)
 
 ## First Steps
@@ -1552,6 +1552,38 @@ Tips on buttons, the menu bar, this manual and the tour show your keys right awa
 | Action | Keys |
 |---|---|
 | List of keyboard shortcuts | ? |
+
+<a id="command-box"></a>
+### Type what you want
+
+Every command in one box, in your own words.
+
+`⌘K`, or the magnifying glass in the toolbar, opens a box over the picture. Type what you want, look at the first line, and press `Return`. Nothing happens before that.
+
+#### In a sentence
+
+- “f8, ISO 100, 1/125 and take a photo”
+- “Focus stack, front to back, 20 photos”
+- “Bracket 5 shots one stop apart”
+- “A photo every 10 seconds for an hour”
+- “Take a photo in 10 seconds”
+- “Hide the grid and turn on focus peaking”
+- “New shoot called Autumn menu”
+- “Show my picks”, “photos with 4 stars or more”
+
+The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named.
+
+#### By a word
+
+Part of a name is enough: “zebra” finds the warning for blown highlights, “second screen” the client’s display. The line shows the key that does the same, so you learn it on the way. Choose a camera setting such as the aperture, and the box goes on with its values.
+
+- **Another line**: `↑` and `↓`, the pointer or a finger.
+- **Keep the box open**: `⇧Return` does it, and you can type the next thing.
+- **Leave**: `Esc` or a click beside the box.
+
+A series that was typed is for this one time. After it, the shutter button does what it did before.
+
+> The words are read on this Mac by fixed rules, the same as for [voice control](#voice). Nothing is sent anywhere, and the same words always do the same.
 
 <a id="pointer"></a>
 ### Mouse, trackpad and touch
