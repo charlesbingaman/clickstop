@@ -84,6 +84,7 @@ final class BoxModel: ObservableObject {
 
     func close() {
         guard isOpen else { return }
+        FileHandle.standardError.write(Data(("CLOSE key=\(String(describing: NSApp.keyWindow)) " + Thread.callStackSymbols.prefix(9).joined(separator: "\n") + "\n").utf8))
         isOpen = false
         // The keys belong to the screen again.
         input?.window?.makeFirstResponder(nil)

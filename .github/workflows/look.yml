@@ -28,7 +28,7 @@ jobs:
           for tool in mode window click; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
           /tmp/mode | tee shots/modes.txt; sleep 2
           defaults write com.apple.dock autohide -bool true; killall Dock
-          check/look.sh shots live small
+          check/look.sh shots tour
       - name: Hand over
         if: always()
         run: |
