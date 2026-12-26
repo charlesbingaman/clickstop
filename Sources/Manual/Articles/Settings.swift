@@ -1,7 +1,11 @@
 extension Handbook {
     static let settings: [Article] = [
         Article("shortcuts", "Change the shortcuts", "keyboard", "Every command can have the key that your fingers expect.", step: "shortcuts", words: "customize keys remap hotkey keyboard capture one lightroom binding", """
-            {help} lists all shortcuts as they are now, beside your work. To change one, open **Settings > Shortcuts**:
+            {help} lists all shortcuts as they are now, beside your work. Those that work in what the main window shows come first, and the list follows when you go somewhere else.
+
+            The search field at the top right works both ways. Type part of a name to see its keys, or keys to see what they do: "cmd e", "shift g" or "r then l". With the cursor in the field you can also press a shortcut with {=⌘}, and the field shows it instead of doing it.
+
+            To change one, open **Settings > Shortcuts**:
 
             1. Find the command by its name, or type a key to see what it does.
             2. Click its shortcut and press the new keys: one key, or two one after the other, such as R and then L.
