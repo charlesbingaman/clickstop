@@ -92,6 +92,8 @@ struct TonesCard: View {
     let pointed: PointedColor
     @ObservedObject var settings: ScreenSettings
     let item: CullItem
+    /// Exposure or colors are not as the camera made them.
+    var isAdjusted = false
     /// Along the bottom there is little height.
     var isLow = false
 
@@ -108,6 +110,7 @@ struct TonesCard: View {
 
     /// What was measured. A RAW often holds more in its highlights and shadows than the picture that stands for it.
     private var source: String {
+        if isAdjusted { return "Measured on the photo as you adjusted it." }
         guard let file = item.record.shown else { return "Measured on the camera's preview." }
         if PhotoKinds.isRaw(file) { return "Measured on the JPEG inside the RAW. The RAW itself often holds more." }
         return ["jpg", "jpeg"].contains(file.pathExtension.lowercased()) ? "Measured on the JPEG." : "Measured on the \(file.pathExtension.uppercased()) file."

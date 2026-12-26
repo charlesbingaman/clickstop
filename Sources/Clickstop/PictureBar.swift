@@ -83,7 +83,7 @@ struct PhotoBar: View {
         // A photo on a card has no place yet where a drawing could be kept.
         let draw = desk.isOnCard ? nil : ShootingTool(name: "Draw", command: .draw, symbol: "pencil.tip.crop.circle", isOn: desk.isDrawing,
                                                       isAvailable: !desk.isComparing) { [desk] in desk.toggleDrawing() }
-        let extras = [draw, hasCloseUps ? settings.closeUpsTool : nil].compactMap { $0 }
+        let extras = [draw, desk.isOnCard ? nil : settings.adjustTool, hasCloseUps ? settings.closeUpsTool : nil].compactMap { $0 }
         PictureBar(settings: settings, place: place, zoom: zoomTool, extras: extras) {
             PhotoTray(settings: settings, desk: desk, place: place, zoom: zoomTool, extras: extras)
         }

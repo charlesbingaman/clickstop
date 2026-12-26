@@ -1154,6 +1154,7 @@ final class ShootingModel: ObservableObject {
         let id = ShootFiles.setFolder(of: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent)
         let known = desk.items.first { $0.id == id }?.record
         let record = await Self.record(of: url, id: id, beside: known)
+        if known == nil { desk.welcome(record) }
         desk.add(CullItem(record), at: 0)
         library.arrived(record)
         onPhoto?(record, isWhole)
@@ -1168,11 +1169,15 @@ final class ShootingModel: ObservableObject {
         if known == nil, camera == cameraName, !(series.isRunning && series.plan.shot == .stack) { onSet.arrived(CullItem(record)) }
         // The second half of a pair may arrive after the photo was marked.
         if !marks[id].isEmpty { sendMarks(of: [id]) }
+        if !marks.adjustment(of: id).isEmpty { sendLooks(of: [id]) }
         if camera == cameraName, let data = await Self.read(url), let total = session?.shotsTaken(inPhoto: data) { photoTotal = total }
         // The RAW of a pair comes second and shows the same picture.
         guard known == nil, let large = await Self.picture(of: url) else { return }
         lastPhotoImage = large
-        glance(at: large)
+        // A photo that arrives with a look is seen with it.
+        let look = marks.adjustment(of: id)
+        guard !look.isEmpty, let plain = Picture(large) else { return glance(at: large) }
+        glance(at: await Task.detached { plain.adjusted(look, light: RawPhoto.light(of: url)).image }.value ?? large)
     }
 
     // MARK: The photo that was just taken
@@ -1219,6 +1224,7 @@ final class ShootingModel: ObservableObject {
             desk.export = { [weak self] in self?.export($0) }
             desk.sendToLightroom = { [weak self] in self?.sendToLightroom($0.map(\.record)) }
         }
+        desk.takesNewPhotos = true
         library.onOpen = { [weak self] in self?.restLiveViewIfHidden() }
         library.sendToLightroom = { [weak self] in self?.sendToLightroom($0) }
         library.export = { [weak self] in self?.export($0) }
@@ -1243,6 +1249,7 @@ final class ShootingModel: ObservableObject {
             self?.library.desk.count()
             self?.library.marksChanged()
         }
+        marks.onAdjust = { [weak self] in self?.sendLooks(of: $0) }
         marks.onUndo = { [weak self] photos, text in
             guard let self else { return }
             (library.isOpen ? library.desk : desk).returnTo(photos, saying: text)
@@ -1268,6 +1275,24 @@ final class ShootingModel: ObservableObject {
             for file in files(of: photo) { notes[file] = marks[photo] }
         }
         if !notes.isEmpty { lightroom.mark(notes) }
+    }
+
+    /// Exposure, white balance and crop too, whenever they change here. What is changed in Lightroom stays until then.
+    private func sendLooks(of photos: [URL]) {
+        let files = photos.filter { shoot(of: $0)?.sendsToLightroom == true }.compactMap { photo in record(of: photo)?.shown.map { (photo, $0) } }
+        sendLooks(files)
+    }
+
+    /// Only to the file they were made on: of a pair the RAW. The camera's JPEG beside it stays as it is.
+    private func sendLooks(_ files: [(photo: URL, file: URL)]) {
+        guard !files.isEmpty else { return }
+        let looks = files.map { (photo: $0.photo, file: $0.file, look: marks.adjustment(of: $0.photo)) }
+        Task {
+            let notes = await Task.detached { looks.map { LightroomLook($0.look, of: $0.file) } }.value
+            // A newer look may be on its way already.
+            let current = zip(looks, notes).filter { marks.adjustment(of: $0.0.photo) == $0.0.look }
+            lightroom.adjust(Dictionary(current.map { ($0.0.file, $0.1) }) { $1 })
+        }
     }
 
     /// Captions and keywords go to Lightroom by themselves only if the photographer wants that, and only for photos that went there too.
@@ -1310,13 +1335,13 @@ final class ShootingModel: ObservableObject {
             problem = "The photos were not sent to Lightroom. \(error.localizedDescription)"
         }
         if !notes.isEmpty { lightroom.mark(notes) }
+        sendLooks(photos.filter { !marks.adjustment(of: $0.id).isEmpty }.compactMap { photo in photo.shown.map { (photo.id, $0) } })
     }
 
     private func shoot(of photo: URL) -> Shoot? { shoots.recent.first { photo.path.hasPrefix($0.folder.path + "/") } }
 
-    private func files(of photo: URL) -> [URL] {
-        (desk.items.first { $0.id == photo }?.record ?? library.record(photo))?.files ?? []
-    }
+    private func record(of photo: URL) -> PhotoRecord? { desk.items.first { $0.id == photo }?.record ?? library.record(photo) }
+    private func files(of photo: URL) -> [URL] { record(of: photo)?.files ?? [] }
 
     /// Shows the photos the shoot already has, or those of today without one, so that marking can go on another time.
     private func loadPhotos() {
@@ -1370,6 +1395,8 @@ final class ShootingModel: ObservableObject {
         if isNew {
             desk.close()
             desk.fill([])
+            // Another set, another light.
+            desk.lookForNew = nil
             lastPhotoImage = nil
         }
         let root = shoots.root

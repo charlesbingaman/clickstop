@@ -36,6 +36,7 @@ final class LightroomLink: ObservableObject {
     private var inbox = LightroomInbox(folder: notes)
     private var watch: Task<Void, Never>?
     private var marksToSend: [URL: PhotoMarks] = [:]
+    private var looksToSend: [URL: LightroomLook] = [:]
     private var marking: Task<Void, Never>?
 
     init() { refresh() }
@@ -119,13 +120,23 @@ final class LightroomLink: ObservableObject {
     /// Marks can come faster than files are written, so this happens in the background. Only the newest marks of a photo count.
     func mark(_ photos: [URL: PhotoMarks]) {
         marksToSend.merge(photos) { $1 }
+        sendNotes()
+    }
+
+    /// Exposure, white balance and crop. Lightroom gets them as settings that can be changed there.
+    func adjust(_ photos: [URL: LightroomLook]) {
+        looksToSend.merge(photos) { $1 }
+        sendNotes()
+    }
+
+    private func sendNotes() {
         guard marking == nil else { return }
         marking = Task {
-            while !marksToSend.isEmpty {
-                let batch = marksToSend
-                marksToSend = [:]
-                if let error = await Self.write(batch, to: inbox) {
-                    problem = "The marks were not sent to Lightroom. \(error.localizedDescription)"
+            while !marksToSend.isEmpty || !looksToSend.isEmpty {
+                let (marks, looks) = (marksToSend, looksToSend)
+                (marksToSend, looksToSend) = ([:], [:])
+                if let error = await Self.write(marks, looks, to: inbox) {
+                    problem = "The marks and adjustments were not sent to Lightroom. \(error.localizedDescription)"
                 }
             }
             marking = nil
@@ -136,8 +147,12 @@ final class LightroomLink: ObservableObject {
     /// Call before the app quits.
     func finish() async { await marking?.value }
 
-    nonisolated private static func write(_ marks: [URL: PhotoMarks], to inbox: LightroomInbox) async -> (any Error)? {
-        do { try inbox.mark(marks) } catch { return error }
+    nonisolated private static func write(_ marks: [URL: PhotoMarks], _ looks: [URL: LightroomLook], to inbox: LightroomInbox) async -> (any Error)? {
+        do {
+            if !marks.isEmpty { try inbox.mark(marks) }
+            // A moment later than the note that adds the photo and the one with a preset, as the plug-in goes by the time.
+            if !looks.isEmpty { try inbox.adjust(looks, date: Date().addingTimeInterval(0.01)) }
+        } catch { return error }
         return nil
     }
 

@@ -75,8 +75,12 @@ enum SampleFiles {
     static func box(_ name: String, _ body: Data) -> Data { big(body.count + 8, 4) + Data(name.utf8) + body }
 
     static func cr3(orientation: Int = 1, second: String = "30", fraction: String = "25",
-                    small: Data = jpeg(200, fill: 1), middle: Data = jpeg(2000, fill: 2), full: Data = jpeg(9000, fill: 3)) -> Data {
+                    small: Data = jpeg(200, fill: 1), middle: Data = jpeg(2000, fill: 2), full: Data = jpeg(9000, fill: 3), levels: [Int] = []) -> Data {
         let tags = photo(orientation: orientation, second: second, fraction: fraction)
+        // Notes of the moment: the time, and then maker notes with how much each color is raised.
+        let colors = tiff([0x4001: .short([Int](repeating: 0, count: 0x69) + levels + [Int](repeating: 0, count: 3973 - 0x69 - levels.count))])
+        let notes = little(colors.count + 8, 4) + little(0x927C, 4) + colors
+        let timed: Data = levels.isEmpty ? Data() : little(24, 4) + little(1, 2) + Data(count: 18) + little(notes.count + 12, 4) + little(8, 2) + Data(count: 6) + notes
         func movie(_ offset: Int) -> Data {
             let thumbnail: [Data] = [big(0, 4), big(160, 2), big(120, 2), big(small.count, 4), big(1, 2), big(0, 2), small]
             let canon: [Data] = [PhotoFile.canonNotes, box("CNCV", Data("CanonCR3".utf8)), box("CMT1", tiff(tags.main)),
@@ -84,13 +88,15 @@ enum SampleFiles {
             let sizes = box("stsz", join([big(0, 4), big(0, 4), big(1, 4), big(full.count, 4)]))
             let table = box("stbl", sizes + box("co64", join([big(0, 4), big(1, 4), big(offset, 8)])))
             let track = box("trak", box("tkhd", Data(count: 20)) + box("mdia", box("minf", table)))
-            return box("moov", join([box("uuid", join(canon)), track, box("trak", Data(count: 16))]))
+            let timedSizes = box("stsz", join([big(0, 4), big(timed.count, 4), big(1, 4)])), kind = box("stsd", join([big(0, 4), big(1, 4), box("CTMD", Data(count: 8))]))
+            let timedTable = box("stbl", join([kind, timedSizes, box("co64", join([big(0, 4), big(1, 4), big(offset + full.count, 8)]))]))
+            return box("moov", join([box("uuid", join(canon)), track, box("trak", Data(count: 16)), box("trak", box("mdia", box("minf", timedTable)))]))
         }
         let start = box("ftyp", join([Data("crx ".utf8), big(1, 4), Data("crx isom".utf8)]))
         let inner: [Data] = [big(0, 4), big(1, 2), big(1620, 2), big(1080, 2), big(1, 2), big(middle.count, 4), middle]
         let preview = box("uuid", join([PhotoFile.canonPreview, big(0, 4), big(1, 4), box("PRVW", join(inner))]))
         let front = start.count + movie(0).count + preview.count
-        let end = join([big(1, 4), Data("mdat".utf8), big(16 + full.count + 5000, 8), full, Data(count: 5000)])
+        let end = join([big(1, 4), Data("mdat".utf8), big(16 + full.count + timed.count + 5000, 8), full, timed, Data(count: 5000)])
         return join([start, movie(front + 16), preview, end])
     }
 

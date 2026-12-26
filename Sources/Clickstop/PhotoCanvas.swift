@@ -76,9 +76,13 @@ struct PhotoCanvas: NSViewRepresentable {
     var pen: Pen?
     /// A finished line. False if it could not be kept.
     var onDraw: (Sketch.Line) -> Bool = { _ in false }
+    /// Takes the place on the photo that is clicked next.
+    var onPick: ((CGPoint) -> Void)?
     var onClick: (() -> Void)?
     /// A swipe to the next photo (1) or the previous one (-1), while the whole photo shows.
     var onSwipe: (Int) -> Void = { _ in }
+    /// Takes scrolling and pinching, as how much larger something becomes, instead of zooming and turning pages.
+    var onWheel: ((Double) -> Void)?
 
     func makeNSView(context: Context) -> PhotoCanvasView {
         let view = PhotoCanvasView(zoom: zoom)
@@ -90,6 +94,8 @@ struct PhotoCanvas: NSViewRepresentable {
         view.onClick = onClick
         view.onSwipe = onSwipe
         view.onDraw = onDraw
+        view.onWheel = onWheel
+        view.pick(onPick)
         view.onPlace = onPlace
         view.onMove = onMove
         view.keepClear(room)
@@ -106,6 +112,8 @@ final class PhotoCanvasView: NSView {
     fileprivate var onClick: (() -> Void)?
     fileprivate var onSwipe: (Int) -> Void = { _ in }
     fileprivate var onDraw: (Sketch.Line) -> Bool = { _ in false }
+    fileprivate var onWheel: ((Double) -> Void)?
+    private var onPick: ((CGPoint) -> Void)?
     fileprivate var onPlace: (CGPoint) -> Int? = { _ in nil }
     fileprivate var onMove: (Int, CGPoint) -> Void = { _, _ in }
 
@@ -171,6 +179,8 @@ final class PhotoCanvasView: NSView {
             (line.strokeColor, line.lineWidth) = (look.0.cgColor, look.1)
             layer?.addSublayer(line)
         }
+        // Nothing of a drawing is seen where the photo is cut away.
+        for layer in [ink, wet] { layer.masksToBounds = true }
         layer?.addSublayer(ink)
         layer?.addSublayer(wet)
         layer?.addSublayer(spotted)
@@ -213,6 +223,12 @@ final class PhotoCanvasView: NSView {
         if new?.isPlacing != spots?.isPlacing { window?.invalidateCursorRects(for: self) }
         spots = new
         quietly(drawSpots)
+    }
+
+    fileprivate func pick(_ new: ((CGPoint) -> Void)?) {
+        let isNew = (new == nil) != (onPick == nil)
+        onPick = new
+        if isNew { window?.invalidateCursorRects(for: self) }
     }
 
     private func drawSpots() { spotted.sublayers = spots?.layers(in: spotted.bounds.size, scale: window?.backingScaleFactor ?? 2) }
@@ -390,7 +406,7 @@ final class PhotoCanvasView: NSView {
             isStroking = true
             return
         }
-        if let spots, size.width > 0 {
+        if let spots, onPick == nil, size.width > 0 {
             heldSpot = spots.isPlacing ? onPlace(spot(point)) : spots.point(near: point, in: place)
             if heldSpot != nil || spots.isPlacing { return }
         }
@@ -400,7 +416,7 @@ final class PhotoCanvasView: NSView {
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        if pen != nil || spots?.isPlacing == true { addCursorRect(bounds, cursor: .crosshair) }
+        if pen != nil || onPick != nil || spots?.isPlacing == true { addCursorRect(bounds, cursor: .crosshair) }
     }
 
     /// A pen follows the pointer. An arrow and a circle go from where it was pressed to where it is now;
@@ -456,7 +472,7 @@ final class PhotoCanvasView: NSView {
         let travel = CGSize(width: point.x - pressed.x, height: point.y - pressed.y)
         self.point(at: event)
         if hypot(travel.width, travel.height) < 4 {
-            if let onClick { onClick() } else { zoom.toggle(at: spot(point)) }
+            if let onPick { if place.contains(point) { onPick(spot(point)) } } else if let onClick { onClick() } else { zoom.toggle(at: spot(point)) }
         } else if zoom.level == nil, abs(travel.width) > 50, abs(travel.width) > 1.5 * abs(travel.height) {
             onSwipe(travel.width < 0 ? 1 : -1)
         }
@@ -481,6 +497,12 @@ final class PhotoCanvasView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         guard bounds.contains(point), size.width > 0 else { return false }
         defer { report() }
+        if let onWheel {
+            // A notch of a wheel is a few points of a trackpad.
+            let travel = event.type == .scrollWheel ? event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 8) : 0
+            if event.type == .magnify { onWheel(1 + event.magnification) } else if travel != 0, event.momentumPhase.isEmpty { onWheel(exp(travel * 0.003)) }
+            return true
+        }
         switch event.type {
         case .magnify:
             let now = zoom.level ?? fitting * (window?.backingScaleFactor ?? 2)
