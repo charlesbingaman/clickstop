@@ -88,6 +88,8 @@ struct ShootingView: View {
         .onAppear { if !library.isOpen { listen() } }
         // Not watched, or all panels would be drawn anew just when they show again.
         .onReceive(library.shown.$isOpen.dropFirst()) { if !$0 { listen() } }
+        // The box takes the keyboard from a value that is being typed on a dial.
+        .onReceive(settings.box.$isOpen) { if $0, typing != nil || openTile != nil { (typing, openTile) = (nil, nil) } }
         // The keys and the scroll wheel then go to what is changed most on Fv.
         .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
     }

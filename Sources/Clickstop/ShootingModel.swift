@@ -1379,6 +1379,17 @@ final class ShootingModel: ObservableObject {
         return shoots.nextName(in: shoot, camera: cameraName, newest: importer.newestOnCamera, details: now)
     }
 
+    /// A shoot with nothing but a name, and the rest as it is for every new one. Asked for again on the same day, it goes on where
+    /// it was, with what was chosen for it.
+    func shoot(named name: String, set: String = "") -> Shoot {
+        var new = shoots.draft(sendsToLightroom: lightroom.isInstalled)
+        (new.name, new.set) = (name, set)
+        new.nameFolder(by: shoots.naming, began: CameraClock.now, camera: cameraName)
+        guard var known = shoots.recent.first(where: { $0.folder == new.folder }) else { return new }
+        if !set.isEmpty { known.set = set }
+        return known
+    }
+
     func startShoot(_ shoot: Shoot) {
         let isNew = shoot.folder != shoots.current?.folder
         if isNew {
@@ -1893,9 +1904,11 @@ final class ShootingModel: ObservableObject {
     }
 
     /// What could end the planned series early.
-    var seriesDoubts: [String] {
+    var seriesDoubts: [String] { doubts(about: series.plan) }
+
+    func doubts(about plan: SeriesPlan) -> [String] {
         var doubts: [String] = []
-        let plan = series.plan, time = plan.duration(on: camera)
+        let time = plan.duration(on: camera)
         // A plan without an end counts as a long one.
         let needed = plan.isJustOnePhoto ? 0 : (time ?? .infinity) > 3600 ? 50 : (time ?? .infinity) > 300 ? 25 : 10
         if let battery = camera.battery, battery <= needed {

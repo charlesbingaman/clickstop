@@ -131,6 +131,48 @@ struct VoiceOrders {
         voice.turned(before.filter { model.value(of: $0.key) != $0.value })
     }
 
+    /// One value just as the camera offers it, chosen from a list.
+    func set(_ setting: CameraSetting, to value: SettingValue) async -> VoiceReport {
+        var report = VoiceReport()
+        guard model.isConnected else {
+            report.problems = ["No camera is connected"]
+            return report
+        }
+        let before = model.value(of: setting)
+        model.set(setting, to: value)
+        await confirm([(setting, value)])
+        if model.camera.values[setting] == value || model.value(of: setting) == value { report.add("\(setting.title) \(value.name)", spoken: Self.spoken(value, of: setting)) } else {
+            report.problems.append("The camera did not take \(setting.words) \(value.name)")
+        }
+        if let before, before != value { voice.turned([setting: before]) }
+        return report
+    }
+
+    /// What is known already to go wrong, before anything is done.
+    func doubt(_ commands: [SpokenCommand]) -> (words: String, isRefusal: Bool)? {
+        guard model.isConnected else { return nil }
+        // Another mode has other values, and nobody knows them before the camera is in it.
+        if commands.contains(where: { if case .change(.mode, _) = $0 { true } else { false } }) { return nil }
+        var problems: [String] = []
+        for command in commands {
+            switch command {
+            // Kelvin come only with a white balance of their own, which is chosen on the way.
+            case .change(let setting, let text) where setting != .kelvin:
+                do { _ = try value(text, of: setting) } catch { problems.append(error.localizedDescription) }
+            // After another change it would start somewhere else.
+            case .stops(let setting, let stops) where commands.count == 1:
+                do { _ = try model.brighter(setting, by: stops, manually: voice.choices.stops) } catch { problems.append(error.localizedDescription) }
+            case .shoot, .focus: if model.series.isRunning { problems.append("A series is running") }
+            case .act, .latest, .makeReference, .findFlaws: if shownDesk.items.isEmpty, !(command == .act(.zoom) && model.hasFrame) { problems.append("No photos yet") }
+            case .undo: if voice.lastTurned.isEmpty, model.marks.undo?.canUndo != true { problems.append("Nothing to undo") }
+            default: break
+            }
+        }
+        if let first = problems.first { return (first, problems.count == commands.count) }
+        // One word more than usual starts many photos.
+        return commands.contains(.shoot) && !model.series.plan.isJustOnePhoto ? ("Starts the series that is set: \(model.series.summary)", false) : nil
+    }
+
     /// The camera answers with an event, or says no within half a second.
     private func confirm(_ sent: [(setting: CameraSetting, value: SettingValue)]) async {
         try? await until(3) { sent.allSatisfy { model.camera.values[$0.setting] == $0.value } || !model.isConnected }

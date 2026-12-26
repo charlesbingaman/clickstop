@@ -13,7 +13,7 @@ struct AppActions {
     let settings: ScreenSettings
     let openWindow: OpenWindowAction
 
-    private var library: LibraryModel { model.library }
+    var library: LibraryModel { model.library }
     private var importer: ImportModel { model.importer }
     private var shoots: ShootBook { model.shoots }
 
@@ -157,6 +157,7 @@ struct AppActions {
         case .sidebar: return sidebar.map { place in { Self.flipDefault(place.shows, usual: true) } }
         case .clientDisplay: return { model.client.display(!model.client.isDisplaying, open: openWindow) }
         case .shareWithClient: return { model.client.isOpen = true }
+        case .commandBox: return when(!shoots.isChoosing && model.previewed == nil && model.exported == nil) { settings.box.toggle() }
         case .phoneRemote: return { openWindow(id: PhoneRemote.window) }
         case .wireless: return { openWindow(id: WirelessCameras.window) }
         case .nightMode: return { settings.night.isOn.toggle() }
@@ -166,6 +167,42 @@ struct AppActions {
         case .tour: return { settings.help.show(.start) }
         case .practiceKeys: return { settings.help.show(.practice) }
 
+        default: return nil
+        }
+    }
+
+    /// Whether something that is switched on and off is on now, where the command would work. Nil if it has no such state.
+    func isOn(_ command: KeyCommand) -> Bool? {
+        func kept(_ key: String, usual: Bool) -> Bool { Storage.defaults.object(forKey: key) as? Bool ?? usual }
+        let live = settings.choices, photo = settings.choices.cull
+        switch command {
+        case .focusBeforeShot: return live.usesAutofocus
+        case .allCameras: return model.firesAll
+        case .autoRotate: return model.followsCamera
+        case .histogram: return isLarge ? photo.showsTones : live.showsHistogram
+        case .highlights: return isLarge ? photo.showsHighlights : live.tools.highlights
+        case .shadows: return isLarge ? photo.showsShadows : live.tools.shadows
+        case .focusAreas: return isLarge ? photo.showsFocusPoints : live.showsFocus
+        case .overlays: return isLarge ? photo.showsGuides : live.showsGuides
+        case .photoInfo: return isGrid ? kept("showsPhotoInfo", usual: false) : isLarge ? photo.showsDetails : live.showsExposure
+        case .falseColor: return live.tools.falseColor
+        case .mono: return live.tools.mono
+        case .peaking: return live.tools.peaking
+        case .pictureOverlay: return live.showsLastPhoto
+        case .mirror: return live.isMirrored
+        case .focusControls: return model.focus.isOpen
+        case .depth: return model.showsDepth
+        case .showDrawings: return kept(Pen.shows, usual: true)
+        case .closeUps: return photo.showsCloseUps
+        case .adjust: return photo.showsAdjusting
+        case .barcodes: return model.codes.isOn
+        case .watchSet: return model.onSet.choices.watchesSet
+        case .voice: return model.voice.isOn
+        case .inspector: return importer.isOpen ? importer.showsInspector : library.isOpen ? kept("showsPhotoInfo", usual: false) : settings.showsInspector
+        case .sidebar: return sidebar.map { kept($0.shows, usual: true) }
+        case .clientDisplay: return model.client.isDisplaying
+        case .nightMode: return settings.night.isOn
+        case .allControls: return live.showsAllControls
         default: return nil
         }
     }

@@ -10,7 +10,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Exposure, white balance and crop](#adjust), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
 - **Handing Photos On**: [Export](#export), [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
-- **Making It Yours**: [Change the shortcuts](#shortcuts), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
+- **Making It Yours**: [Change the shortcuts](#shortcuts), [Type what you want](#command-box), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
 - **If Something Is Wrong**: [The camera does not connect](#trouble-camera), [It does not take the photo](#trouble-shutter), [Photos arrive slowly or not at all](#trouble-copying), [Lightroom gets no photos](#trouble-lightroom), [Report a problem](#report)
 
 ## First Steps
@@ -1358,7 +1358,7 @@ By what is in the photo, by how it was taken, or by what you thought of it.
 - **iso>800 f<4 mm:35-85**: How it was taken.
 - **is:pick stars>=3 color:red**: What you gave it.
 - **camera:r5 lens:50 type:raw**: With which camera, lens or file.
-- **date:2026.12**: When.
+- **date:2026.12, date>=2026.12.21**: When, or since when.
 - **-camera:r6**: Not these. A minus works before any word.
 
 The buttons beside the search do the same with the mouse, for flags, stars, colors, sets, cameras and lenses.
@@ -1624,6 +1624,52 @@ Tips on buttons, the menu bar, this manual and the tour show your keys right awa
 | Action | Keys |
 |---|---|
 | List of keyboard shortcuts | ? |
+
+<a id="command-box"></a>
+### Type what you want
+
+Every command in one box, in your own words.
+
+The command bar is always there, in the middle of the title bar. Click it or press `⌘K`, type what you want, look at the first line below it, and press `Return`. Nothing happens before that.
+
+Type **?** to see everything you can type, or “? crop” for all about cropping.
+
+#### Several things at once
+
+- “f8, ISO 100, 1/125 and take a photo”
+- “RAW, manual focus and hide the grid”
+- “Turn on peaking and histogram”
+- “New shoot called Autumn menu, ISO 100, daylight”
+
+The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named.
+
+#### In your own words
+
+- **Light and color**: “Two stops darker”, “wide open”, “a bit warmer”, “5600”, “set everything to auto”
+- **The camera**: “RAW plus JPEG”, “burst mode”, “eye AF”, “spot metering”, “silent shutter off”
+- **Series**: “Focus stack, front to back, 20 photos”, “a photo every 10 seconds for an hour”, “take a photo in 10 seconds”
+- **On the picture**: “Zebra at 95%”, “red peaking”, “square crop”, “overlay opacity 50%”, “gray background”, “clean view”
+- **The photo on screen**: “A stop brighter”, “exposure +0.7”, “5600 kelvin”, “tint +10”, “crop to 4:5”, “reset white balance”, “same look for all photos”
+- **Shoots and photos**: “Go to set Pears”, “photos from today over ISO 800”, “4 stars and next photo”, “sort by rating”, “AirDrop this photo”
+- **Questions**: “How much battery is left”, “how many photos left”, “disk space”, “current settings”
+
+“Hide”, “turn off” and “no” always turn something off, however often you say them. “Again” does the last thing once more.
+
+While a photo is large on screen, “a stop brighter” and “warmer” are about that photo. The second line offers the same for the camera.
+
+#### By a word
+
+Part of a name is enough: “zebra” finds the warning for blown highlights, “second screen” the client’s display. The line shows the key that does the same, so you learn it on the way. Choose a camera setting such as the aperture, and the bar goes on with its values.
+
+- **Another line**: `↑` and `↓`, the pointer or a finger.
+- **Go on typing**: `⇧Return` does it, and you can type the next thing.
+- **Leave**: `Esc` or a click anywhere else.
+
+If only some of your words fit, the closest things are listed and none is chosen, so `Return` does nothing by mistake.
+
+A series that was typed is for this one time. After it, the shutter button does what it did before.
+
+> The words are read on this Mac by fixed rules, the same as for [voice control](#voice). Nothing is sent anywhere, and the same words always do the same.
 
 <a id="pointer"></a>
 ### Mouse, trackpad and touch

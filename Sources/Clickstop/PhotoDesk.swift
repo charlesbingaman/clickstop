@@ -1,6 +1,7 @@
 import AppKit
 import Assist
 import Combine
+import CommandBox
 import Library
 import LiveTools
 import Shoots
@@ -808,6 +809,51 @@ final class PhotoDesk: ObservableObject {
         settle()
         if cropping != nil { cancelCrop() }
         if !adjustment.isEmpty, marks.adjust([current.id: PhotoAdjustment()], name: "Reset Adjustments") { say("Adjustments removed") }
+    }
+
+    /// As it was typed.
+    /// - Returns: why it could not be done.
+    func edit(_ edit: PhotoEdit) async -> String? {
+        guard let photo = current?.id else { return "Open a photo first" }
+        guard !isOnCard else { return "Import the photo first, then you can adjust it" }
+        if cropping != nil { finishCrop() }
+        // The white balance of a RAW begins at the one that it was shot with, which is in the file.
+        let needsLight = switch edit {
+        case .kelvin, .kelvinBy, .warmerBy, .magentaBy, .tint: current?.rawFile != nil && light == nil
+        default: false
+        }
+        if needsLight {
+            openRaw()
+            for _ in 0..<250 where light == nil && openingRaw != nil && current?.id == photo { try? await Task.sleep(for: .milliseconds(20)) }
+            guard current?.id == photo else { return "Another photo was opened" }
+        }
+        switch edit {
+        case .exposure(let stops): adjust(.exposure, to: stops)
+        case .exposureBy(let stops): adjust(.exposure, to: ((value(of: .exposure) + stops) * 100).rounded() / 100)
+        case .kelvin(let kelvin):
+            guard isRaw else { return "Only a RAW has a color temperature. Type warmer or cooler" }
+            adjust(.temperature, to: kelvin)
+        case .kelvinBy(let kelvin):
+            guard isRaw else { return "Only a RAW has a color temperature. Type warmer or cooler" }
+            adjust(.temperature, to: value(of: .temperature) + kelvin)
+        case .warmerBy(let steps): step(.temperature, by: steps)
+        case .magentaBy(let steps): step(.tint, by: steps)
+        case .tint(let tint): adjust(.tint, to: tint)
+        case .crop(let width, let height):
+            toggleCropping()
+            chooseCropRatio(width == 0 ? originalRatio : FrameRatio(width, height))
+        case .reset([]): resetAdjustment()
+        case .reset(let parts):
+            for part in parts {
+                switch part {
+                case .exposure: resetAdjustment(.exposure)
+                case .temperature: resetAdjustment(.temperature)
+                case .tint: resetAdjustment(.tint)
+                case .crop: change("Crop") { $0.crop = nil }
+                }
+            }
+        }
+        return nil
     }
 
     func toggleOriginal() {

@@ -73,7 +73,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Setups
     case saveSetup, setup1, setup2, setup3, setup4, setup5, setup6, setup7, setup8, setup9
     // Windows and display
-    case inspector, sidebar, clientDisplay, shareWithClient, phoneRemote, wireless, nightMode, help, activityLog
+    case commandBox, inspector, sidebar, clientDisplay, shareWithClient, phoneRemote, wireless, nightMode, help, activityLog
     case manual, tour, practiceKeys
 
     public static let modes: [KeyCommand] = [.mode1, .mode2, .mode3, .mode4, .mode5, .mode6, .mode7, .mode8, .mode9]
@@ -291,6 +291,7 @@ extension KeyCommand {
         + setups.enumerated().map { index, setup in row(setup, "Setup \(index + 1)", .setups, at: KeyPlace.everywhere, [Shortcut(KeyStroke("\(index + 1)", .option))], menu: true) }
 
     private static let appRows: [Row] = [
+        row(.commandBox, "Type what you want: every command in one box", .app, at: KeyPlace.everywhere, ["⌘K"], menu: true),
         row(.inspector, "Inspector", .app, at: KeyPlace.everywhere, ["⌥⌘I"], menu: true),
         row(.sidebar, "Sidebar", .app, at: KeyPlace.everywhere, ["⌃⌘S"], menu: true),
         row(.clientDisplay, "Second display for the client", .app, at: KeyPlace.everywhere, ["⇧⌘D"], menu: true),

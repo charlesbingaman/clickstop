@@ -6,7 +6,7 @@ extension Tour {
     static let checking = TourChapter("checking", "Check the picture", "chart.bar.xaxis", "Zoom, histogram, warnings and grid lines.", ["zoom", "histogram", "histogram-view", "warnings", "grid", "grid-design"])
     static let choosing = TourChapter("choosing", "Choose", "rectangle.stack", "From all photos to the few good ones.",
                                       ["library", "cull", "next", "cull-mark", "undo", "compare", "keep", "zones", "search"])
-    static let camera = TourChapter("camera", "The camera in detail", "camera.aperture", "Formats, automatic values and setups.", ["format", "own-dials", "auto", "lock", "series", "setups"])
+    static let camera = TourChapter("camera", "The camera in detail", "camera.aperture", "Formats, automatic values and setups.", ["type", "format", "own-dials", "auto", "lock", "series", "setups"])
     static let watching = TourChapter("watching", "Let the Mac watch", "eye", "What it can look after while you look at the subject.", ["watch", "dust", "follow", "voice"])
     static let handingOn = TourChapter("handing-on", "Hand photos on", "paperplane", "To Lightroom, to a folder, to the client.", ["lightroom", "copies", "client", "shortcuts"])
     static let importing = TourChapter("importing", "Import a card", "square.and.arrow.down", "From a full card to named shoots.", ["import", "import-look", "import-close"])
@@ -30,7 +30,7 @@ extension Tour {
         TourStep("place", "This is where you shoot", "The live view, your photos, and the camera's settings around it. When you do what this card says, it goes on by itself. Drag it aside if it is in your way.",
                  at: .picture, more: "screen"),
         TourStep("name", "Name the shoot", "Press {newShoot}, type a name, and press Return. Every photo is filed and named from it.", .on(.shoot), at: .shoot, more: "shoots"),
-        TourStep("dial", "Set the exposure", "Point at a dial and scroll. Or press {shutterSpeed}, {aperture} or {iso@live}, and then {valueUp} or {valueDown}.", .change([.exposure]), at: .dials, needs: .connected, more: "dials"),
+        TourStep("dial", "Set the exposure", "Point at a dial and scroll. Or press {shutterSpeed}, {aperture} or {iso@live}, and then {valueUp} or {valueDown}. Or press {commandBox} and just type it: \"f8, ISO 100\".", .change([.exposure]), at: .dials, needs: .connected, more: "dials"),
         TourStep("focus", "Focus", "Click the place in the live view that should be sharp.", .change([.focus]), at: .picture, needs: .connected, more: "focus"),
         TourStep("shoot", "Take a photo", "Press {takePhoto}, or the round button. The photo is large for two seconds.", .more(.photos, 1), at: .shutter, needs: .connected, more: "take"),
         TourStep("look", "Look at it", "{switchView} opens the newest photo. Its histogram and notes stand beside it, never on it.", .on(.photoOpen), at: .strip, needs: .photos, more: "look"),
@@ -81,6 +81,7 @@ extension Tour {
         TourStep("search", "Find a photo", "Press {findPhotos} and type part of a name, a lens, or iso>800.", .on(.search), at: .search, in: .grid, more: "search"),
 
         // The camera
+        TourStep("type", "Type what you want", "Click the bar in the middle of the title bar, or press {commandBox}. Type \"f4, ISO 800\" and press {=Return}. Everything in Clickstop can be typed like this, in your own words.", .change([.exposure]), at: .dials, needs: .connected, more: "command-box"),
         TourStep("format", "RAW, JPEG and size", "Click the first button below the dials, and choose another format in the grid.", .change([.format]), at: .tiles, needs: .connected, more: "camera-settings"),
         TourStep("own-dials", "Only what you use", "Press {customizeControls}, or the small button beside the round one, and choose the dials and buttons that stand here. Fewer dials are larger.", .on(.choosesControls), at: .shutter, needs: .connected, more: "layout"),
         TourStep("auto", "Let the camera help", "Choose **Fv** or **Av** here. The dials show what the camera would take right now.", .change([.mode]), at: .mode, needs: .connected, more: "modes"),

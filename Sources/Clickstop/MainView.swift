@@ -15,6 +15,7 @@ struct MainView: View {
 
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     /// Whose title and toolbar the window has.
     @ViewState private var hasLibraryBar: Bool
     @ViewState private var isShootingBuilt = false
@@ -47,11 +48,12 @@ struct MainView: View {
             } else {
                 places
             }
+            CommandBoxView(box: settings.box)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // In steps, so that it does not draw everything anew for each point. Up to 1200 the title gets no wider, and then by half
-        // as much as the window, because the modes stay in the middle.
-        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1200) / 22, 0) * 2 } action: { titleRoom = $0 }
+        // In steps, so that it does not draw everything anew for each point. Up to 1400 the command bar takes what is added, and
+        // then the title gets half of it, because the bar stays in the middle.
+        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1400) / 24, 0) * 2 } action: { titleRoom = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { isNarrow = $0 }
         .background(Theme.ground)
         .inked()
@@ -65,6 +67,8 @@ struct MainView: View {
             // Outside the view that has this color already, and without it the headings are dim.
             OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
+        // With the panel at the side: the toolbar goes over both.
+        .onGeometryChange(for: CGFloat.self) { ($0.size.width / 20).rounded(.down) * 20 } action: { settings.box.windowWidth = $0 }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help) }
@@ -81,6 +85,7 @@ struct MainView: View {
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
             input.interrupts = { [weak model = model] in model?.voice.interrupt() == true }
+            settings.box.begin(actions, input) { openSettings() }
             settings.help.openWindow = openWindow
             desk.follow(settings.choices.cull)
             model.onMode = { ModeSwitch.slide(to: $0, in: $1) }
@@ -111,7 +116,7 @@ struct MainView: View {
         if place.isOpen, place.isCulling {
             CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
         } else if hasLibraryBar {
-            Color.clear.modifier(LibraryBar(model: model, library: library, choice: library.choice, input: input))
+            Color.clear.modifier(LibraryBar(model: model, library: library, choice: library.choice, input: input, box: settings.box))
         } else {
             Color.clear
                 .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, room: titleRoom))

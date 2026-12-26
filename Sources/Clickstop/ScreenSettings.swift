@@ -211,6 +211,7 @@ final class ScreenSettings: ObservableObject {
     let night = NightMode()
     let looks = LookBook()
     let help = HelpDesk()
+    let box = BoxModel()
     /// The picture that lies over the live view.
     let picture = OverlayPicture()
     /// How large the live view is drawn, for angles.

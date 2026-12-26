@@ -71,6 +71,7 @@ struct CullView: View {
         ToolbarItem(placement: .navigation) {
             LeadingButton("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
+        CommandBarItem(box: settings.box, place: .culling)
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
