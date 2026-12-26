@@ -5,9 +5,6 @@ import Foundation
 /// "a photo every 10 seconds for an hour", "take a photo in 10 seconds".
 /// Every word has to fit somewhere. What is half understood starts no series.
 public enum SeriesWords {
-    /// What starts here can follow other orders without a comma: "f8 ISO 100 focus stack".
-    static let beginnings: [[String]] = [["focus", "stack"], ["focus", "stacking"], ["stack"], ["bracket"], ["exposure", "bracket"], ["hdr"], ["timelapse"], ["time", "lapse"], ["bulb"], ["long", "exposure"]]
-
     public static func read(_ text: String) -> SeriesPlan? {
         var reader = Reader(words: SpokenGrammar.words(in: text).map(\.text))
         return reader.plan()
@@ -117,7 +114,7 @@ public enum SeriesWords {
                         length = time
                     } else if self.stops() != nil { place = start } else if let number = number(), number == number.rounded(), number >= 1, number <= 1000 {
                         bare = Int(number)
-                        _ = skip(["x", "times"])
+                        if !skip(["x", "times"]) { _ = skip(Self.photos) }
                     } else { place = start }
                     continue
                 }

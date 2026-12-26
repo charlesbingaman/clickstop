@@ -4,6 +4,14 @@ import Foundation
 import Shoots
 import Shortcuts
 
+/// Something that only the app knows, and what it is called there.
+public struct BoxName: Hashable, Sendable {
+    public let id: String
+    public let title: String
+
+    public init(_ id: String, _ title: String) { (self.id, self.title) = (id, title) }
+}
+
 /// Something that can be done from the command box.
 public enum Wish: Equatable, Sendable {
     /// What voice control understands, too: "f8, ISO 100 and take a photo".
@@ -22,10 +30,40 @@ public enum Wish: Equatable, Sendable {
     case choose(CameraSetting)
     /// Writes an example into the box.
     case type(String)
-    /// Something that only the app knows, by its name there.
-    case entry(String)
+    case entry(BoxName)
+    /// To a state, as with a command.
+    case turnEntry(BoxName, Bool)
+    /// In percent: "overlay opacity 50%".
+    case amount(BoxName, Double)
+    case saveSetup(String)
     /// A page of the manual.
     case page(String)
+
+    /// What is known only to the app, if it is about that.
+    var entry: BoxName? {
+        switch self {
+        case .entry(let name), .turnEntry(let name, _), .amount(let name, _): name
+        default: nil
+        }
+    }
+
+    /// Whether the camera takes photos or records for it.
+    var takesPhotos: Bool {
+        switch self {
+        case .series, .command(.takePhoto), .command(.takeWithoutFocus): true
+        case .orders(let orders): orders.contains { $0 == .shoot || $0 == .record(true) }
+        default: false
+        }
+    }
+
+    /// What it is about, so that nothing is in the list twice.
+    var subject: String {
+        switch self {
+        case .entry(let name), .turnEntry(let name, _), .amount(let name, _): "entry \(name.id)"
+        case .command(let command), .turn(let command, _): command.rawValue
+        default: words
+        }
+    }
 
     /// The command that does the same, whose key is worth learning.
     public var command: KeyCommand? {
@@ -75,10 +113,19 @@ public enum Wish: Equatable, Sendable {
         case .setUp: "Check it in the Series panel first"
         case .newShoot(let name): "New shoot \u{201C}\(name)\u{201D}"
         case .find(let text): "Find photos: \(text)"
-        case .value(let setting, let value): "\(CommandName.title(of: setting)) \(value.name)"
+        case .value(let setting, let value): "\(Self.sentence(CommandName.title(of: setting))) \(value.name)"
         case .choose(let setting): CommandName.title(of: setting)
-        case .entry(let name), .page(let name), .type(let name): name
+        case .entry(let name): name.title
+        case .turnEntry(let name, let isOn): "Turn \(isOn ? "on" : "off") \(name.title)"
+        case .amount(let name, let percent): "\(name.title) \(Int(percent.rounded()))%"
+        case .saveSetup(let name): "Save setup \u{201C}\(name)\u{201D}"
+        case .page(let name), .type(let name): name
         }
+    }
+
+    /// "White balance", as the words from a sentence are written.
+    private static func sentence(_ title: String) -> String {
+        title.split(separator: " ").enumerated().map { $0 > 0 && $1 != $1.uppercased() ? $1.lowercased() : String($1) }.joined(separator: " ")
     }
 
     /// Ten photos are one thing to do, not ten.

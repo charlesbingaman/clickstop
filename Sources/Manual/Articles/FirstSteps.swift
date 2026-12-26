@@ -12,15 +12,15 @@ extension Handbook {
         Article("first-shoot", "Your first shoot", "camera", "From the cable to finished picks in seven steps.", step: "name", words: "begin start getting started quick basics workflow", """
             1. **Connect the camera** with a USB cable and turn it on. The live view appears by itself. If it does not, see
             [Connect a camera](connect).
-            2. **Name the shoot.** Press {newShoot} and type a name. A first set is optional. Every photo is filed and named from this.
+            2. **Name the shoot.** Clickstop asks for a name as soon as the camera is there. {newShoot} asks again. Every photo is filed and named from this.
             3. **Set the exposure.** Point at a dial and scroll, drag it, or press its key and then the arrow keys.
             4. **Focus.** Click the place in the live view that should be sharp.
-            5. **Take the photo** with {takePhoto}, the round button, or the camera's own shutter button. It arrives in the filmstrip below.
+            5. **Take the photo** with {takePhoto}, the round button, or the camera's own shutter button. It is large for two seconds, and stays in the filmstrip.
             6. **Look and mark.** {switchView} opens the newest photo, and {pick} marks it as a pick. {switchView} goes back.
             7. **Start the next set** with {changeSet} whenever the product, dish or look changes.
 
-            When you are done, {library} opens the library. {openLarge@grid} starts choosing there, and the picks go on to
-            [Lightroom Classic](lightroom) or [a folder](copies).
+            When you are done, {library} opens the library. {openLarge@grid} starts choosing there, and {export} sends the
+            picks to AirDrop, Mail, a folder or [Lightroom Classic](lightroom).
 
             > Photos stay on the memory card as well. Clickstop copies them and never deletes one from the card.
             """),
@@ -80,6 +80,10 @@ extension Handbook {
             @ button.programmable | Shutter button | Takes the photo, or starts and stops a [series](series).
             @ film | Filmstrip | The photos of this set, the newest first. An orange triangle says that [something changed on the set](set-watch). The two buttons beside it are for [marking](marking-buttons).
 
+            ## Few controls, or all of them
+            If Clickstop is new to you, it begins with what every photo needs: shutter speed, aperture, ISO, the file format, the focus, and one more for what you shoot.
+            **All Controls** in the toolbar, or {allControls}, brings the rest, and takes it away again. Nothing that you arranged is lost.
+
             ## The buttons on every large picture
             They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order.
             @ plus.magnifyingglass | Zoom | Closer, and back to the whole picture. {zoom@live} does the same.
@@ -110,7 +114,7 @@ extension Handbook {
             @ keyboard | Practice the shortcuts | Clickstop says what to do, and you press the key. Nothing happens to your photos. Keys that you miss come back sooner.
             @ hand.point.up.left | Tips | Rest the pointer on any button to read what it does and which key does the same.
 
-            The tour and the practice follow the kind of work you do most, which you choose on the first page of this window. You can change it at any time.
+            The tour and the practice follow the kind of work you do most, which you choose at the first start or on the first page of this window. You can change it at any time.
 
             ! manual tour practiceKeys help
 

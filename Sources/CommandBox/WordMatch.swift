@@ -9,7 +9,7 @@ struct WordMatch: Sendable {
 
     static func words(_ text: String) -> [String] {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "wi-fi", with: "wifi")
-            .split { !$0.isLetter && !$0.isNumber && !"/.+&:'".contains($0) }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".:'")) }.filter { !$0.isEmpty }
+            .split { !$0.isLetter && !$0.isNumber && !"/.+&:'%".contains($0) }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".:'")) }.filter { !$0.isEmpty }
     }
 
     /// Words of a wish that say nothing about what is wished.
@@ -44,6 +44,13 @@ struct WordMatch: Sendable {
         // "Focus" is more likely "Focus Mode" than "Take Photo Without Focusing".
         let share = Double(used.count) / Double(max(title.count, 1)), begins = title.first.map { own in wanted.contains { own.hasPrefix($0) } } ?? false
         return sum / Double(wanted.count) * 0.8 + share * 0.15 + (begins ? 0.05 : 0)
+    }
+
+    /// How well it fits if only some of the words are here. Nil if it is less than half of them, or none is really here.
+    func share(_ wanted: [String]) -> Double? {
+        let found = wanted.map { $0.count < 3 ? title.contains($0) ? 0.8 : 0 : worth([$0], isOpen: false) ?? 0 }, hits = found.count { $0 > 0 }
+        guard hits > 0, hits * 2 >= wanted.count, zip(wanted, found).contains(where: { $0.count > 3 && $1 > 0.5 }) else { return nil }
+        return found.reduce(0, +) / Double(wanted.count)
     }
 
     /// Whether one letter is wrong, missing, too many, or two have changed places. Also at the end of what is still being typed.

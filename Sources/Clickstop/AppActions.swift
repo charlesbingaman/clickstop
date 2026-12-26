@@ -99,6 +99,7 @@ struct AppActions {
         // Camera settings
         case .cameraSettings: return when(model.isConnected) { model.showsCameraSettings = true }
         case .customizeControls: return when(!hasSheet && !library.isOpen && settings.editedMarkSet == nil && model.desk.current == nil) { settings.isChoosingControls.toggle() }
+        case .allControls: return when(!library.isOpen) { settings.choices.showsAllControls.toggle() }
         case .resetExposure: return when(CameraStatus.exposure.contains(where: model.camera.canBeAuto), model.resetExposure)
         case .neutral: return when(model.hasFrame, model.neutral.begin)
 
@@ -127,6 +128,7 @@ struct AppActions {
         case .saveSearch: return when(isGrid && library.isFiltered) { library.isNamingSearch = true }
         case .largerPhotos: return when(isGrid) { Self.changeGrid(by: 40) }
         case .smallerPhotos: return when(isGrid) { Self.changeGrid(by: -40) }
+        case .export: return when(!hasSheet && !shown.isOnCard && (isLarge || (isGrid && !library.selection.isEmpty)), export)
         case .copyToFolder: return when(library.isOpen && (library.isCulling || !library.choice.photos.isEmpty), library.copyPhotos)
         case .showInFinder: return model.showFolder
         case .addFolder: return when(!importer.isOpen && !shoots.isChoosing, library.addFolder)
@@ -154,7 +156,7 @@ struct AppActions {
         case .sidebar: return sidebar.map { place in { Self.flipDefault(place.shows, usual: true) } }
         case .clientDisplay: return { model.client.display(!model.client.isDisplaying, open: openWindow) }
         case .shareWithClient: return { model.client.isOpen = true }
-        case .commandBox: return when(!shoots.isChoosing && model.previewed == nil) { settings.box.toggle() }
+        case .commandBox: return when(!shoots.isChoosing && model.previewed == nil && model.exported == nil) { settings.box.toggle() }
         case .phoneRemote: return { openWindow(id: PhoneRemote.window) }
         case .wireless: return { openWindow(id: WirelessCameras.window) }
         case .nightMode: return { settings.night.isOn.toggle() }
@@ -198,6 +200,7 @@ struct AppActions {
         case .sidebar: return sidebar.map { kept($0.shows, usual: true) }
         case .clientDisplay: return model.client.isDisplaying
         case .nightMode: return settings.night.isOn
+        case .allControls: return live.showsAllControls
         default: return nil
         }
     }
@@ -211,6 +214,13 @@ struct AppActions {
     private static func changeGrid(by change: Double) {
         let size = (Storage.defaults.object(forKey: "gridSize") as? Double ?? LibraryView.usualSize) + change
         Storage.defaults.set(min(max(size, LibraryView.sizes.lowerBound), LibraryView.sizes.upperBound), forKey: "gridSize")
+    }
+
+    /// While culling, the picks are what is wanted. Otherwise it is the photo or photos on show.
+    private func export() {
+        let picks = library.isOpen && library.isCulling ? library.picks : []
+        let items = !picks.isEmpty ? picks : isGrid ? library.selectedItems : shown.isComparing ? shown.compared : [shown.current].compactMap { $0 }
+        model.export(items)
     }
 
     /// The caption and keywords that the Mac wrote or someone corrected.

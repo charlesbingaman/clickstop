@@ -28,17 +28,12 @@ final class BoxModel: ObservableObject {
     /// What was done or not, for a moment.
     @Published private(set) var notice: Notice?
 
-    private struct Entry {
-        let entry: BoxStock.Entry
-        let run: () -> Void
-    }
-
     private var list: BoxList?
     private var recent: [BoxMemory] { didSet { if recent != oldValue, let data = try? JSONEncoder().encode(recent) { Storage.defaults.set(data, forKey: Self.recentKey) } } }
     private var actions: AppActions?
     private weak var input: InputMonitor?
     private var openSettings: () -> Void = {}
-    private var entries: [Entry] = []
+    private var entries: [BoxEntries.Entry] = []
     private var fading: Task<Void, Never>?
 
     init() { recent = Storage.defaults.data(forKey: Self.recentKey).flatMap { try? JSONDecoder().decode([BoxMemory].self, from: $0) } ?? [] }
@@ -82,7 +77,7 @@ final class BoxModel: ObservableObject {
         let model = actions.model
         (model.series.isOpen, model.showsCameraSettings, model.client.isOpen, model.onSet.isOpen, model.isChoosingSet) = (false, false, false, false, false)
         (scope, text, notice) = (nil, "", nil)
-        entries = collect(actions)
+        entries = BoxEntries.collect(actions, openSettings: openSettings)
         look()
         isOpen = true
     }
@@ -132,22 +127,27 @@ final class BoxModel: ObservableObject {
             var report = await carryOut(row.wishes)
             report.isObvious = report.isObvious || isSeen
             tell(report)
-            if isOpen { look() }
+            if isOpen {
+                // The switches may stand another way now.
+                if let actions { entries = BoxEntries.collect(actions, openSettings: openSettings) }
+                look()
+            }
         }
     }
 
     private func remember(_ row: BoxRow, _ typed: String) {
         let memory: BoxMemory? = switch row.wishes[0] {
-        case .entry(let id): .entry(id)
-        case .command(let command) where row.id == command.rawValue, .turn(let command, _) where row.id == command.rawValue: .command(command.rawValue)
+        case .entry(let name): .entry(name.id)
+        case .turnEntry(let name, _) where !row.isSentence: .entry(name.id)
+        case .command(let command) where !row.isSentence, .turn(let command, _) where !row.isSentence: .command(command.rawValue)
         case .value(let setting, let value): .text("\(CommandName.title(of: setting)) \(value.name)")
-        case .find, .page, .setUp: nil
+        case .find, .page, .setUp, .saveSetup: nil
         // An example, or what was done before, was not typed.
         default: .text(typed.isEmpty ? row.title : typed)
         }
         guard let memory else { return }
         // It must mean the same when it is read again.
-        if case .text(let text) = memory, !WishReader.read(text).isWhole { return }
+        if case .text(let text) = memory, let actions, !WishReader.read(text, stock(actions).lexicon).isWhole { return }
         recent = Array(([memory] + recent.filter { $0 != memory }).prefix(Self.mostRecent))
     }
 
@@ -178,7 +178,8 @@ final class BoxModel: ObservableObject {
         self.list = list
         rows = list.rows(for: text, in: scope, stock(actions))
         // Values begin at the one that is set, and everything else with the best.
-        selected = scope != nil && text.isEmpty ? rows.firstIndex(where: \.isNow) ?? 0 : 0
+        // What was only guessed is not chosen, so that the Return key does nothing that nobody asked for.
+        selected = scope != nil && text.isEmpty ? rows.firstIndex(where: \.isNow) ?? 0 : rows.first?.group == .guesses ? -1 : 0
     }
 
     private func stock(_ actions: AppActions) -> BoxStock {
@@ -214,43 +215,6 @@ final class BoxModel: ObservableObject {
         return stock
     }
 
-    /// What has a name and no command of its own.
-    private func collect(_ actions: AppActions) -> [Entry] {
-        let settings = actions.settings, model = actions.model, library = model.library
-        func entry(_ id: String, _ title: String, _ symbol: String, _ detail: String, _ words: String = "", _ run: @escaping () -> Void) -> Entry { Entry(entry: .init(id, title, symbol, detail: detail, words: words), run: run) }
-        let hasPhoto = actions.isLarge
-        var all: [Entry] = settings.setups.map { setup in entry("setup \(setup.id)", setup.name, "bookmark", "Setup") { settings.use(setup, on: model) } }
-        all += library.saved.map { search in
-            entry("search \(search.id)", search.name, "folder.badge.gearshape", "Saved search") {
-                library.isOpen = true
-                library.stopCulling()
-                library.source = .saved(search.id)
-            }
-        }
-        all += Look.Appearance.allCases.map { look in
-            entry("look \(look.rawValue)", "\(look.rawValue) Appearance", ["Light": "sun.max", "Dark": "moon"][look.rawValue] ?? "circle.lefthalf.filled", "Appearance", "theme mode") { settings.looks.look.appearance = look }
-        }
-        all += PanelLayout.allCases.map { layout in entry("layout \(layout.rawValue)", layout.title, "rectangle.split.2x1", "Layout", "panels arrange") { settings.choices.layout = layout } }
-        all += Overlay.Kind.allCases.filter { !hasPhoto || $0 != .lines || !settings.choices.lines.isEmpty }.map { kind in
-            entry("grid \(kind.rawValue)", kind.rawValue, "grid", "Grid lines", "overlay rule composition") { settings.showGrid(kind, isPhoto: hasPhoto) }
-        }
-        all += ScopeKind.allCases.filter { $0 != .histogram }.map { kind in
-            entry("scope \(kind.rawValue)", kind.rawValue, kind.symbol, "Histogram view", "scope exposure") {
-                settings.choices.scopes.kind = kind
-                if hasPhoto { settings.choices.cull.showsTones = true } else { settings.choices.showsHistogram = true }
-            }
-        }
-        for (pane, symbol, words) in [("Appearance", "circle.lefthalf.filled", "theme color tint glass"), ("Layout", "rectangle.split.2x1", "panels"), ("Files", "folder", "names naming folder backup second copy"), ("Marking", "flag", "rating buttons"),
-                                      ("Shortcuts", "keyboard", "keys customize change"), ("Setups", "bookmark", "presets"), ("Suggestions", "sparkles", "ai learning"), ("Automation", "gearshape.2", "applescript"), ("Lightroom", "photo.stack", "plug-in plugin")] {
-            all.append(entry("pane \(pane)", "\(pane) Settings", symbol, "Settings", "preferences options " + words) { [openSettings] in
-                Storage.defaults.set(pane, forKey: "settingsPane")
-                openSettings()
-            })
-        }
-        if model.canRequestShutterCount { all.append(entry("count", "Read Shutter Count", "number", "Camera", "actuations clicks", model.readShutterCount)) }
-        return all
-    }
-
     // MARK: Doing it
 
     private struct Refusal: Error { let words: String }
@@ -277,6 +241,13 @@ final class BoxModel: ObservableObject {
         switch wish {
         case .orders(let commands):
             for stop in commands where stop.isStop { model.voice.obey(stop: stop) }
+            // In the grid, a mark is for what is selected there, and not for the newest photo.
+            let marks = commands.compactMap { if case .act(let action) = $0, action.marks { action } else { nil } }
+            if actions.isGrid, !marks.isEmpty, marks.count == commands.count {
+                guard !library.selection.isEmpty else { throw Refusal(words: "Select photos first") }
+                for mark in marks { library.run(mark, isExact: true) }
+                break
+            }
             report = await orders.carryOut(commands.filter { !$0.isStop })
         case .value(let setting, let value): report = await orders.set(setting, to: value)
         case .command(let command): try run(command, actions)
@@ -303,8 +274,9 @@ final class BoxModel: ObservableObject {
                 if isStopped { throw CancellationError() }
             }
         case .setUp(let plan):
-            model.series.plan = fitted(plan, model)
             try run(.series, actions)
+            // Closed again without a start, it must not leave a shutter that takes photos without end.
+            model.series.planOnce(fitted(plan, model))
         case .newShoot(let name):
             guard !model.series.isRunning else { throw Refusal(words: "A series is running") }
             model.startShoot(model.shoot(named: name))
@@ -316,7 +288,28 @@ final class BoxModel: ObservableObject {
             var filter = PhotoFilter()
             filter.text = text
             library.filter = filter
-        case .entry(let id): entries.first { $0.entry.id == id }?.run()
+        case .entry(let name):
+            guard let entry = entries.first(where: { $0.entry.id == name.id }) else { break }
+            if let obstacle = entry.entry.obstacle { throw Refusal(words: "\(name.title): \(obstacle)") }
+            switch entry.deed {
+            case .once(let run):
+                run()
+                // Nothing on screen says that these are done.
+                if ["On set", "Voice control", "Client", "Focus", "Culling", "Files"].contains(entry.entry.detail), !name.title.hasSuffix("\u{2026}") { report.add(name.title, spoken: "") }
+            case .tell: report.add(name.title, spoken: name.title)
+            case .turn, .amount: break
+            }
+        case .turnEntry(let name, let isOn):
+            guard let entry = entries.first(where: { $0.entry.id == name.id }), case .turn(let set) = entry.deed else { break }
+            if let obstacle = entry.entry.obstacle { throw Refusal(words: "\(name.title): \(obstacle)") }
+            set(isOn)
+            // Most of these change nothing that is on screen.
+            report.add("\(name.title): \(isOn ? "on" : "off")", spoken: "")
+        case .amount(let name, let percent):
+            if case .amount(let set)? = entries.first(where: { $0.entry.id == name.id })?.deed { set(percent) }
+        case .saveSetup(let name):
+            settings.saveSetup(named: name, from: model)
+            report.add("Setup \u{201C}\(name)\u{201D} saved", spoken: name)
         case .page(let id): settings.help.show(.article(id))
         case .choose, .type: break
         }
@@ -332,8 +325,10 @@ final class BoxModel: ObservableObject {
 
     private func run(_ command: KeyCommand, _ actions: AppActions) throws {
         guard let action = actions.action(for: command) else { throw Refusal(words: command.obstacle(in: stock(actions).place, isConnected: actions.model.isConnected)) }
-        // What opens from the toolbar of the shooting screen needs that screen first.
-        guard [.series, .cameraSettings].contains(command), actions.library.isOpen else { return action() }
+        // What opens from the toolbar of the shooting screen needs that screen first, and its button there.
+        let isMissing = [.series, .onSet, .shareWithClient].contains(command) && !actions.settings.choices.showsAllControls
+        guard isMissing || [.series, .cameraSettings].contains(command) && actions.library.isOpen else { return action() }
+        if isMissing { actions.settings.choices.showsAllControls = true }
         actions.library.isOpen = false
         Task {
             try? await Task.sleep(for: .milliseconds(700))

@@ -71,7 +71,7 @@ final class HelpDesk: ObservableObject {
         guard let use = value(after: "--tour").flatMap(MainUse.init) else { return }
         self.use = use
         // The question for a new shoot would stand in front of the first step.
-        model.shoots.isChoosing = false
+        (model.shoots.isChoosing, model.shoots.isDue) = (false, false)
         let step = value(after: "--step")
         Task {
             // The window and the camera come a moment later.

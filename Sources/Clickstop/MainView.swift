@@ -69,8 +69,10 @@ struct MainView: View {
         }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
-        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model) }
+        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help) }
+        .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
         .modifier(PreviewSheet(model: model))
+        .modifier(ExportSheets(model: model))
         .task {
             while input.window?.isVisible != true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
             try? await Task.sleep(for: .milliseconds(300))
@@ -100,6 +102,7 @@ struct MainView: View {
         .onChange(of: settings.choices.rotatesWithCamera) { model.rotate(by: settings.choices) }
         .onChange(of: desk.current == nil) { model.arrange() }
         .onChange(of: settings.choices.usesAutofocus) { _, uses in model.usesAutofocus = uses }
+        .onChange(of: settings.choices.showsNewPhotos, initial: true) { _, shows in model.showsNewPhotos = shows }
         .dressed(settings.looks, in: hasLibraryBar || importer.isOpen ? .library : .shooting)
         // Last, so that the toolbar and what it opens know them too.
         .environment(\.keys, settings.keys)
@@ -115,7 +118,7 @@ struct MainView: View {
         } else {
             Color.clear
                 .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, room: titleRoom))
-                .modifier(ShootBar(model: model, settings: settings, isNarrow: isNarrow))
+                .modifier(ShootBar(model: model, settings: settings, isNarrow: isNarrow, isSimple: !settings.choices.showsAllControls, offersSimple: settings.choices.beganSimple))
         }
         if !place.isOpen || isShootingBuilt {
             KeptPlace(isShown: !place.isOpen) { ShootingView(model: model, settings: settings, input: input).inked().dressed(settings.looks, in: .shooting) }
@@ -153,6 +156,21 @@ struct MainView: View {
     }
 }
 
+/// Asks for the name of a new shoot once a camera is connected, and not in the middle of something else.
+private struct ShootQuestion: ViewModifier {
+    @ObservedObject var shoots: ShootBook
+    @ObservedObject var help: HelpDesk
+    @ObservedObject var tour: TourGuide
+    /// Whether the shooting screen is on show.
+    let isFree: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: shoots.isDue && help.hasCamera && !tour.isRunning && isFree, initial: true) { _, isTime in
+            if isTime { shoots.isChoosing = true }
+        }
+    }
+}
+
 /// Watches the model in place of the whole window.
 private struct PreviewSheet: ViewModifier {
     @ObservedObject var model: ShootingModel
@@ -160,4 +178,10 @@ private struct PreviewSheet: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: model.desk.loader, folder: model.previewFolder(of: $0.id)) }
     }
+}
+
+private struct ExportSheets: ViewModifier {
+    @ObservedObject var model: ShootingModel
+
+    func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0) } }
 }

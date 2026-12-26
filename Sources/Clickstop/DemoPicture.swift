@@ -13,6 +13,7 @@ enum DemoPicture {
     static func card() -> [SimulatedCamera.StoredFile] {
         let day = 86_400.0, today = (CameraClock.now.timeIntervalSince1970 / day).rounded(.down) * day - day
         let flurries: [(start: Double, minutes: Double, count: Int)] = [(-6 * 3600, 70, 14), (8 * 3600, 120, 32), (14.5 * 3600, 120, 26)]
+        let scene = practice.flatMap { CIImage(contentsOf: $0) }
         var number = 0
         var files: [SimulatedCamera.StoredFile] = []
         for flurry in flurries {
@@ -20,10 +21,11 @@ enum DemoPicture {
                 number += 1
                 // Uneven steps, as in real life.
                 let part = (Double(index) + 0.4 * sin(Double(index) * 2.4)) / Double(flurry.count - 1)
-                let picture = jpeg(width: 900, phase: Double(number) * 0.35)
+                let phase = Double(number) * 0.35
+                func picture(_ width: Int) -> Data { scene.map { view(of: $0, width: width, look: .closer(phase)) } ?? jpeg(width: width, phase: phase) }
                 files.append(.init(name: String(format: "IMG_%04d.JPG", number),
                                    taken: Date(timeIntervalSince1970: (today + flurry.start + max(0, part) * flurry.minutes * 60).rounded()),
-                                   data: picture, thumbnail: jpeg(width: 240, phase: Double(number) * 0.35)))
+                                   data: picture(900), thumbnail: picture(240)))
             }
         }
         files.append(.init(name: "MVI_0099.MP4", taken: Date(timeIntervalSince1970: today + 9 * 3600), data: Data([0, 0, 3, 0xE8] + "ftyp".utf8) + Data(count: 992)))
@@ -31,7 +33,7 @@ enum DemoPicture {
     }
 
     /// How the settings change the picture, so that dials, focusing and zoom can be tried without a camera.
-    struct Look {
+    struct Look: Equatable {
         var exposure = 0.0
         /// Above zero is warm.
         var warmth = 0.0
@@ -41,6 +43,15 @@ enum DemoPicture {
         var corner = CGPoint.zero
 
         init() {}
+
+        /// Another part of the scene, as if someone had gone around it.
+        static func closer(_ phase: Double) -> Look {
+            var look = Look()
+            look.zoom = 1.6 - 0.6 * cos(phase * 0.7)
+            let room = 1 - 1 / look.zoom
+            look.corner = CGPoint(x: room * (0.5 + 0.5 * sin(phase)), y: room * (0.5 + 0.5 * cos(phase * 1.3)))
+            return look
+        }
 
         init(showing status: CameraStatus) {
             let start: [CameraSetting: SettingValue] = [
@@ -71,7 +82,15 @@ enum DemoPicture {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files.filter { ["jpg", "jpeg"].contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }()
+    /// What the simulated camera sees without that: a photo that comes with the app. The drawing is for tests, which have none.
+    static let practice = Bundle.main.url(forResource: "scene", withExtension: "jpg", subdirectory: "Practice")
     private static let painter = CIContext()
+
+    /// The first thing it shows.
+    static func start(width: Int) -> Data {
+        guard scenes.isEmpty, let practice, let scene = CIImage(contentsOf: practice) else { return jpeg(width: width, phase: 0) }
+        return view(of: scene, width: width, look: Look())
+    }
 
     /// How the simulated camera is held, as the turn that makes its picture upright: `--demo-vertical` with the grip on top, and
     /// `--demo-turning` another way every eight seconds.

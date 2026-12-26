@@ -9,7 +9,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Control from Phone or Tablet](#phone), [Night Mode](#night)
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
-- **Handing Photos On**: [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
+- **Handing Photos On**: [Export](#export), [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
 - **Making It Yours**: [Change the shortcuts](#shortcuts), [Type what you want](#command-box), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
 - **If Something Is Wrong**: [The camera does not connect](#trouble-camera), [It does not take the photo](#trouble-shutter), [Photos arrive slowly or not at all](#trouble-copying), [Lightroom gets no photos](#trouble-lightroom), [Report a problem](#report)
 
@@ -21,14 +21,14 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 From the cable to finished picks in seven steps.
 
 1. **Connect the camera** with a USB cable and turn it on. The live view appears by itself. If it does not, see [Connect a camera](#connect).
-2. **Name the shoot.** Press `⌘N` and type a name. A first set is optional. Every photo is filed and named from this.
+2. **Name the shoot.** Clickstop asks for a name as soon as the camera is there. `⌘N` asks again. Every photo is filed and named from this.
 3. **Set the exposure.** Point at a dial and scroll, drag it, or press its key and then the arrow keys.
 4. **Focus.** Click the place in the live view that should be sharp.
-5. **Take the photo** with `Space`, the round button, or the camera’s own shutter button. It arrives in the filmstrip below.
+5. **Take the photo** with `Space`, the round button, or the camera’s own shutter button. It is large for two seconds, and stays in the filmstrip.
 6. **Look and mark.** `Tab` opens the newest photo, and `P` marks it as a pick. `Tab` goes back.
 7. **Start the next set** with `N` whenever the product, dish or look changes.
 
-When you are done, `⌘2` opens the library. `Return` starts choosing there, and the picks go on to [Lightroom Classic](#lightroom) or [a folder](#copies).
+When you are done, `⌘2` opens the library. `Return` starts choosing there, and `⌘E` sends the picks to AirDrop, Mail, a folder or [Lightroom Classic](#lightroom).
 
 > Photos stay on the memory card as well. Clickstop copies them and never deletes one from the card.
 
@@ -134,6 +134,10 @@ What is where, and what each part is for.
 - **Shutter button**: Takes the photo, or starts and stops a [series](#series).
 - **Filmstrip**: The photos of this set, the newest first. An orange triangle says that [something changed on the set](#set-watch). The two buttons beside it are for [marking](#marking-buttons).
 
+#### Few controls, or all of them
+
+If Clickstop is new to you, it begins with what every photo needs: shutter speed, aperture, ISO, the file format, the focus, and one more for what you shoot. **All Controls** in the toolbar, or `⌥⌘A`, brings the rest, and takes it away again. Nothing that you arranged is lost.
+
 #### The buttons on every large picture
 
 They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order.
@@ -169,7 +173,7 @@ A tour that you can start again at any time, and practice for your fingers.
 - **Practice the shortcuts**: Clickstop says what to do, and you press the key. Nothing happens to your photos. Keys that you miss come back sooner.
 - **Tips**: Rest the pointer on any button to read what it does and which key does the same.
 
-The tour and the practice follow the kind of work you do most, which you choose on the first page of this window. You can change it at any time.
+The tour and the practice follow the kind of work you do most, which you choose at the first start or on the first page of this window. You can change it at any time.
 
 | Action | Keys |
 |---|---|
@@ -386,7 +390,7 @@ You do not have to wait: `C` starts choosing while the rest arrives. Or press `V
 
 #### Hand them on
 
-Send the picks to [Lightroom Classic](#lightroom), or [copy them](#copies) with their marks.
+`⌘E` sends the picks to AirDrop, Mail, a folder or [Lightroom Classic](#lightroom). See [Export](#export).
 
 #### Keys worth learning first
 
@@ -839,6 +843,8 @@ An open photo never moves the filmstrip. The window follows the camera again onc
 
 Check it at full size without leaving the set.
 
+Each new photo is large for two seconds, and then the live view is back. `Tab` or a click keeps it open, and any other key ends it. During bursts, series and movies, and while you focus or line something up, the live view stays. The switch for it is in **Settings > Layout**.
+
 `Tab` opens the newest photo and goes back to the live view. Or click any photo in the filmstrip. `→` and `←` go through the set.
 
 #### Beside the photo
@@ -1207,7 +1213,7 @@ A **shoot** is one job or one day. A **set** is one product, dish or look in it.
 - 2026.12.24 Winter still life
 - and in it: Pears, Oranges, Candles
 
-- **New shoot**: `⌘N` asks for a name and shows what the folders and the next photo will be called. A shoot from before can be continued there.
+- **New shoot**: `⌘N` asks for a name, or continues a shoot from before. **More options** has the first set, the files, photo info and Lightroom, and shows what the next photo will be called.
 - **Next set**: `N`, a name, Return. The sets you already have are listed below, to go back to one.
 - **From a barcode**: Turn on **Name sets from barcodes** and hold a barcode or QR code into the live view. The code becomes the name of the next set.
 - **The title bar**: It always says what the next photo will be called.
@@ -1229,7 +1235,7 @@ Put names together from parts, and see the result before the first photo.
 
 At first a photo is called like its shoot and has the camera’s own number: **2026.12.24_Winter still life_0156**. A RAW and its JPEG get the same name.
 
-To change it, open **Settings > Files**, or **Change Names** in New Shoot:
+To change it, open **Settings > Files**, or **Change Names** in New Shoot, under **More options**:
 
 - **Click a part**: Shoot, set, date, time, camera, camera number, ISO, shutter speed, aperture or a counter.
 - **Drag it**: To another place in the name.
@@ -1244,13 +1250,13 @@ The next name is shown while you do it. Folders always begin with the date.
 
 Type your name once. It goes along with every photo.
 
-Open **Photo Info** in New Shoot or in the set menu, `N`.
+Open **Photo Info** in New Shoot, under **More options**, or in the set menu, `N`.
 
 - **Photographer**: Stays for every shoot and import until you change it.
 - **Copyright**: Made from your name and the year. Type a line of your own, and it stays as you typed it.
 - **Caption and keywords**: For the photos from now on. The word shoot or set in curly braces becomes the name of the shoot or set.
 
-All of it goes into a small XMP file beside each RAW, which Lightroom and other programs read, and into Lightroom Classic directly. The photo itself is not changed. A JPEG without Lightroom gets none.
+All of it goes into a small XMP file beside each RAW, which Lightroom and other programs read, and into Lightroom Classic directly. The photo itself is not changed. Every JPEG that you [export](#export) has all of it inside.
 
 > The Mac can also describe photos by itself. See [Captions by the Mac](#descriptions).
 
@@ -1418,6 +1424,31 @@ Take the second drive somewhere else, and format the card only when both copies 
 
 ## Handing Photos On
 
+<a id="export"></a>
+### Export
+
+One button for everyone who waits for a photo.
+
+Choose photos in the library, open one, or pick them while culling, and press `⌘E`. Clickstop remembers what you chose, so the next time it is `⌘E` and `Return`.
+
+- **AirDrop, Mail, Messages**: The Mac’s own windows open with the photos in them.
+- **Folder**: For a client, a drive or another program. Nothing in it is replaced.
+- **Lightroom Classic**: Adds the photos where they are, with their marks. It has to be [set up](#lightroom) once.
+
+#### The format
+
+- **Smaller JPEG**: For screens and messages. The long edge has 2,048 pixels, or as many as you choose.
+- **Full-size JPEG**: For printing. Of a RAW, it is the picture that the camera made of it.
+- **Original files**: RAW and JPEG as the camera wrote them. To a folder, they can take your marks along: see [Copy photos to a folder](#copies).
+
+A JPEG is upright, has colors that every screen shows alike, and carries your copyright, caption and keywords. Where it was taken stays out. Your originals stay as they are.
+
+| Action | Keys |
+|---|---|
+| Export: AirDrop, Mail, a folder or Lightroom Classic | ⌘E |
+| Copy photos to a folder | ⇧⌘E |
+| Send to Lightroom Classic | none at first |
+
 <a id="lightroom"></a>
 ### Lightroom Classic
 
@@ -1433,14 +1464,14 @@ Photos appear in the open catalog as you shoot, in place and without a second co
 
 #### While you shoot
 
-Turn on **Send photos as I shoot** in New Shoot. Each photo is then added to the open catalog where it is, in a collection for its set. A RAW and JPEG in the same folder are stacked. If Lightroom is closed, the photos wait and follow when it opens.
+Turn on **Send photos as I shoot** in New Shoot, under **More options**. Each photo is then added to the open catalog where it is, in a collection for its set. A RAW and JPEG in the same folder are stacked. If Lightroom is closed, the photos wait and follow when it opens.
 
 - **A look from the start**: Choose a develop preset for the shoot. Each photo gets it once, when it is added.
 - **Marks**: Flags, stars and colors go along, and later changes to them too.
 
 #### Afterward
 
-Choose photos in the library, or pick them while culling, then click **Send Picks**, or choose **Photo > Send to Lightroom Classic**.
+Choose photos in the library, or pick them while culling, press `⌘E` and choose **Lightroom Classic**. **Photo > Send to Lightroom Classic** does it at once.
 
 > Clickstop sends to Lightroom Classic. The cloud-based Lightroom has no way in for other apps. Add the folder there by hand.
 
@@ -1452,7 +1483,7 @@ Choose photos in the library, or pick them while culling, then click **Send Pick
 <a id="copies"></a>
 ### Copy photos to a folder
 
-For a client, a retoucher or another program, with all your marks.
+The original files for a retoucher or another program, with all your marks.
 
 Choose photos in the library, or pick them while culling, and press `⇧⌘E`. If nothing is picked, the open photo is copied. The options are in the window where you choose the folder:
 
@@ -1560,18 +1591,27 @@ Every command in one box, in your own words.
 
 `⌘K`, or the magnifying glass in the toolbar, opens a box over the picture. Type what you want, look at the first line, and press `Return`. Nothing happens before that.
 
-#### In a sentence
+Type **?** to see everything you can type, or “? crop” for all about cropping.
+
+#### Several things at once
 
 - “f8, ISO 100, 1/125 and take a photo”
-- “Focus stack, front to back, 20 photos”
-- “Bracket 5 shots one stop apart”
-- “A photo every 10 seconds for an hour”
-- “Take a photo in 10 seconds”
-- “Hide the grid and turn on focus peaking”
-- “New shoot called Autumn menu”
-- “Show my picks”, “photos with 4 stars or more”
+- “RAW, manual focus and hide the grid”
+- “Turn on peaking and histogram”
+- “New shoot called Autumn menu, ISO 100, daylight”
 
 The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named.
+
+#### In your own words
+
+- **Light and color**: “Two stops darker”, “wide open”, “a bit warmer”, “5600”, “set everything to auto”
+- **The camera**: “RAW plus JPEG”, “burst mode”, “eye AF”, “spot metering”, “silent shutter off”
+- **Series**: “Focus stack, front to back, 20 photos”, “a photo every 10 seconds for an hour”, “take a photo in 10 seconds”
+- **On the picture**: “Zebra at 95%”, “red peaking”, “square crop”, “overlay opacity 50%”, “gray background”, “clean view”
+- **Shoots and photos**: “Go to set Pears”, “photos from today over ISO 800”, “4 stars and next photo”, “sort by rating”, “AirDrop this photo”
+- **Questions**: “How much battery is left”, “how many photos left”, “disk space”, “current settings”
+
+“Hide”, “turn off” and “no” always turn something off, however often you say them. “Again” does the last thing once more.
 
 #### By a word
 
@@ -1580,6 +1620,8 @@ Part of a name is enough: “zebra” finds the warning for blown highlights, �
 - **Another line**: `↑` and `↓`, the pointer or a finger.
 - **Keep the box open**: `⇧Return` does it, and you can type the next thing.
 - **Leave**: `Esc` or a click beside the box.
+
+If only some of your words fit, the closest things are listed and none is chosen, so `Return` does nothing by mistake.
 
 A series that was typed is for this one time. After it, the shutter button does what it did before.
 
@@ -1610,6 +1652,7 @@ Large picture, or large controls: six layouts and your own sizes.
 - **Sizes**: Drag the bars between the panels. **Reset** brings back the usual sizes.
 - **Dials**: `⇧X`, or the button beside the shutter button, chooses which there are, and in which order. Fewer dials are larger.
 - **Buttons**: In the same place: which camera settings have a button below the dials.
+- **All controls**: `⌥⌘A`, or **All Controls** in the toolbar, goes from [what every photo needs](#screen) to everything, and back.
 - **Toolbar**: **View > Customize Toolbar** adds, removes and moves buttons.
 
 Save an arrangement in a [setup](#setups) to change between two of them with one key.

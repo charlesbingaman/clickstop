@@ -73,6 +73,7 @@ public struct CommandName: Sendable {
         .neutral: .init("White Balance from Live View", "eyedropper", "gray grey card picker pipette neutral custom white balance click"),
         .cameraSettings: .init("All Camera Settings", "camera.badge.ellipsis", "menu options every setting image"),
         .customizeControls: .init("Choose Dials and Buttons", "switch.2", "customize customise arrange controls panel"),
+        .allControls: .init("All Controls", "slider.horizontal.3", "every dial button tool simple fewer less more advanced screen", isSwitch: true),
         // Looking at photos
         .openLarge: .init("Cull", "rectangle.inset.filled", "open large choose select full review judge"),
         .nextPhoto: .init("Next Photo", "arrow.right", "forward following picture"),
@@ -120,6 +121,7 @@ public struct CommandName: Sendable {
         .saveSearch: .init("Save Search", "folder.badge.gearshape", "smart album collection filter"),
         .largerPhotos: .init("Larger Photos", "plus.magnifyingglass", "bigger thumbnails grid size"),
         .smallerPhotos: .init("Smaller Photos", "minus.magnifyingglass", "thumbnails grid size more"),
+        .export: .init("Export", "square.and.arrow.up", "share airdrop mail send save deliver jpeg jpg hand over"),
         .copyToFolder: .init("Copy Photos to Folder", "folder.badge.plus", "export save deliver picks hand over"),
         .showInFinder: .init("Show in Finder", "finder", "reveal file folder location where are my photos"),
         .addFolder: .init("Add Folder to Library", "folder.badge.plus", "open existing photos drive"),
