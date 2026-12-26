@@ -166,7 +166,7 @@ struct CropEditor: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { drag in
-                        if held == nil { held = box.grip(at: drag.startLocation, in: frame).map { ($0, box) } }
+                        if held == nil { held = box.grip(at: drag.startLocation, in: frame).map { (grip: $0, box: box) } }
                         guard let held, frame.width > 0, frame.height > 0 else { return }
                         desk.crop(to: held.box.dragged(held.grip, by: CGSize(width: drag.translation.width / frame.width, height: drag.translation.height / frame.height)))
                     }

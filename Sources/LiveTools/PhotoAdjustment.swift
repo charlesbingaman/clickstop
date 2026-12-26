@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// How a photo is shown apart from how it was taken: brighter, warmer, or only a part of it. The photo's file never changes.
 ///

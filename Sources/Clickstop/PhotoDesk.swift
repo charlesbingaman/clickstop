@@ -567,9 +567,16 @@ final class PhotoDesk: ObservableObject {
         picture = plain?.adjusted(look)
         shownLook = look
         wantedFull = nil
-        guard let plainFull else { return (fullPicture, madeFull) = (nil, nil) }
+        guard let plainFull else {
+            (fullPicture, madeFull) = (nil, nil)
+            return
+        }
         if let madeFull, madeFull.plain == plainFull, madeFull.look == look, fullPicture != nil { return }
-        guard !look.isEmpty else { return (fullPicture, madeFull) = (plainFull, (plainFull, look)) }
+        guard !look.isEmpty else {
+            fullPicture = plainFull
+            madeFull = (plain: plainFull, look: look)
+            return
+        }
         // The last one stays until the new one is there, if it is of the same photo and shape.
         if madeFull?.plain != plainFull || madeFull?.look.crop != look.crop { (fullPicture, madeFull) = (nil, nil) }
         guard draft == nil || zoom.isZoomed else { return }
@@ -585,7 +592,10 @@ final class PhotoDesk: ObservableObject {
                 wantedFull = nil
                 let made = await PhotoLab.shared.adjust(wish.plain, wish.look)
                 // Another photo may be on show by now.
-                if plainFull == wish.plain, shownLook.crop == wish.look.crop { (fullPicture, madeFull) = (made, wish) }
+                if plainFull == wish.plain, shownLook.crop == wish.look.crop {
+                    fullPicture = made
+                    madeFull = wish
+                }
             }
             isMakingFull = false
         }
@@ -700,7 +710,7 @@ final class PhotoDesk: ObservableObject {
 
     func useForNewPhotos(_ isOn: Bool) {
         settle()
-        lookForNew = isOn ? current.map { (adjustment, $0.record.isWide) } : nil
+        lookForNew = isOn ? current.map { (look: adjustment, isWide: $0.record.isWide) } : nil
     }
 
     // MARK: Cropping
