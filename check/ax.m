@@ -8,7 +8,7 @@ static int walk(AXUIElementRef e, NSString *mode, NSString *want, int depth) {
     if ([mode isEqual:@"list"]) { if (title.length + about.length + value.length) printf("%s|%s|%s|%s\n", role.UTF8String, title.UTF8String, about.UTF8String, value.UTF8String); }
     else if ([title hasPrefix:want] || [about hasPrefix:want] || ([mode isEqual:@"has"] && [value hasPrefix:want])) {
         if ([mode isEqual:@"has"]) return 1;
-        if ([role isEqual:@"AXButton"]) { AXError x = AXUIElementPerformAction(e, kAXPressAction); printf("pressed %s%s (%d)\n", title.UTF8String, about.UTF8String, x); return 1; }
+        if ([role isEqual:@"AXButton"] || [role isEqual:@"AXCheckBox"]) { AXError x = AXUIElementPerformAction(e, kAXPressAction); printf("pressed %s%s (%d)\n", title.UTF8String, about.UTF8String, x); return 1; }
     }
     CFTypeRef kids = NULL; if (AXUIElementCopyAttributeValue(e, kAXChildrenAttribute, &kids)) return 0;
     NSArray *all = CFBridgingRelease(kids); if (depth == 0) { CFTypeRef w = NULL; if (!AXUIElementCopyAttributeValue(e, kAXWindowsAttribute, &w)) all = CFBridgingRelease(w); }

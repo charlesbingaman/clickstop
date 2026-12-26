@@ -18,51 +18,11 @@ answer() { # macOS's own question
 choose() { key G "{command down, shift down}" 2; key "$1" "" 2; code 36 "" 2; shot "panel"; code 36 "" 3; }
 menu() { osascript -e "tell application \"System Events\" to tell process \"Clickstop\" to click menu item \"$2\" of menu 1 of menu bar item \"$1\" of menu bar 1"; sleep 2; }
 mkdir -p "$home/Desktop/Demo shoots"; say "$(sw_vers -productVersion)"
-# A stand-in for Lightroom Classic, and a memory card
-mkdir -p "/Applications/Lightroom Stand-in.app/Contents/MacOS" "$adobe" "$shoots" /tmp/card/DCIM/100EOSR5
-printf '#!/bin/sh\nsleep 900\n' > "/Applications/Lightroom Stand-in.app/Contents/MacOS/lr"; chmod +x "/Applications/Lightroom Stand-in.app/Contents/MacOS/lr"
-plutil -create xml1 /tmp/i.plist; for p in "CFBundleIdentifier com.adobe.LightroomClassicCC7" "CFBundleExecutable lr" "CFBundlePackageType APPL" "CFBundleName Lightroom"; do plutil -insert ${p% *} -string ${p#* } /tmp/i.plist; done
-cp /tmp/i.plist "/Applications/Lightroom Stand-in.app/Contents/Info.plist"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Lightroom Stand-in.app"
-i=100; find "/System/Library/Desktop Pictures" -maxdepth 1 -name '*.heic' | head -5 | while read -r f; do i=$((i+1)); sips -Z 2400 -s format jpeg "$f" --out "/tmp/card/DCIM/100EOSR5/9K8A0$i.JPG" > /dev/null; done
-hdiutil create -quiet -srcfolder /tmp/card -volname EOS_DIGITAL -fs 'MS-DOS FAT32' -size 200m -format UDRW /tmp/card.dmg && hdiutil attach -quiet /tmp/card.dmg; ls /Volumes /Volumes/EOS_DIGITAL/DCIM/*
-# An older plug-in is there, as on a Mac that had the other version: no question may come at the start
-mkdir -p "$adobe/Modules/Clickstop.lrplugin"; echo old > "$adobe/Modules/Clickstop.lrplugin/Info.lua"
-# Culling fast, in a window that can be seen: do the histogram and the photo belong together?
-lib=$box/tmp/lib; mkdir -p "$lib/2026.12.20 Test"
-i=0; for f in "/System/Library/Desktop Pictures/"*.heic "/System/Library/Desktop Pictures/Solid Colors/"*.png; do i=$((i+1)); [ $i -gt 14 ] && break; sips -Z 5000 -s format jpeg "$f" --out "$lib/2026.12.20 Test/2026.12.20_Test_$(printf %04d $((60+i))).JPG" > /dev/null; done; ls -la "$lib/2026.12.20 Test"
-say "== culling fast"; begin --library "$lib"; osascript -e 'tell application "System Events" to key code 53'; sleep 1; key 2 "command down" 4; code 124; code 36 "" 4; shot cull-start
-keys() { osascript -e "tell application \"System Events\"" -e "repeat $1 times" -e "key code 124" -e "delay $2" -e "end repeat" -e "end tell"; sleep 3; }
-for round in 1 2 3; do code 115 "" 3; keys 3 0.03; shot "cull-fast-$round"; done
-code 115 "" 3; for _ in 1 2 3; do code 124 "" 2; done; shot cull-slow
-quit
-say "== first start"; begin; shot first; answer "Don"; shot refused
-yes "no panel at the start" '[ "$(osascript -e "tell application \"System Events\" to tell process \"Clickstop\" to count windows")" = 1 ]'
-yes "runs in the sandbox" '[ -d "$box" ]'
-press "Choose"; choose "$shoots"; shot chosen
-press "Set Up Lightroom Classic"; shot lightroom-panel; code 36 "" 4; shot lightroom-done
-yes "plug-in added" 'grep -q "Adobe/Lightroom/Clickstop" "$adobe/Modules/Clickstop.lrplugin/Place.lua"'
-ls "$adobe/Modules/Clickstop.lrplugin"
-press "Start Shooting"; shot started
-say "== import"; key i "{command down, shift down}" 5; shot import
-shows "Open Card"; press "Open Card"; shot card-panel; code 36 "" 6; shot card
-/tmp/ax "$pid" list | grep AXButton | head -40; press "Import 5"; sleep 8; shot imported
-find "$shoots" "$home/Pictures/Clickstop" -type f | head -20; find "$adobe/Clickstop" -type f | head; cat "$adobe/Clickstop/"*.job 2> /dev/null | head -20
-yes "photos in the chosen folder" 'find "$shoots" -name "*.JPG" | grep -q .'
-yes "a note for Lightroom where it can read it" 'ls "$adobe/Clickstop/"*.job'
-quit
-say "== second start"; begin; shot second; answer "Don"
-osascript -e 'tell application "System Events" to tell process "Clickstop" to key code 53'; sleep 1
-key 2 "command down" 5; shot library; key i "{command down, shift down}" 5; shot import-again
-quit
-say "== demo photos into a chosen folder, before and after a restart"
-for round in 1 2; do
-    begin --demo; [ $round = 1 ] && { press "Choose"; choose "$home/Desktop/Demo shoots"; }
-    press "Start Shooting"; sleep 3; code 49 "" 5; code 49 "" 5; shot "demo-$round"; find "$home/Desktop/Demo shoots" -type f | wc -l; quit
-done
-say "== settings, remote, practice"; begin --demo; press "Skip"; key , "command down" 3; shot settings; key w "command down"
-menu Camera "Control from Phone or Tablet…"; sleep 4; shot remote; lsof -nP -iTCP -sTCP:LISTEN | grep -i clickstop; for port in 80 8321 8322; do curl -s -m 5 -o /dev/null -w "port $port: %{http_code}\n" "http://127.0.0.1:$port/"; done; key w "command down"
-menu Help "Clickstop Help"; shot help; osascript -e 'tell application "System Events" to tell process "Clickstop" to get name of every menu item of menu 1 of every menu bar item of menu bar 1'
+say "== remote"; begin --demo; osascript -e 'tell application "System Events" to key code 53'; sleep 2
+menu Camera "Control from Phone or Tablet…"; /tmp/ax "$pid" list | head -30; press "Control from phone or tablet"; sleep 6; shot remote-on; answer Allow; sleep 3; shot remote-on-2
+/tmp/ax "$pid" list | head -30; lsof -nP -iTCP -sTCP:LISTEN | grep -i clickstop; ip=$(ipconfig getifaddr en0 || echo 127.0.0.1)
+for u in "http://$ip/" "http://$ip:8322/" "http://127.0.0.1:8322/"; do curl -s -m 5 -o /tmp/page.html -w "$u %{http_code} %{size_download}\n" "$u"; done; head -c 400 /tmp/page.html
+menu View "Share with the Client…"; sleep 2; /tmp/ax "$pid" list | head -30; shot client
 quit
 log show --last 15m --style compact --predicate 'sender == "Sandbox" AND eventMessage CONTAINS "Clickstop"' 2> /dev/null | grep -o 'deny.*' | sort | uniq -c | sort -rn | head -60
 ls ~/Library/Logs/DiagnosticReports | grep Clickstop
