@@ -94,13 +94,13 @@ import Testing
         series.plan = before
     }
 
-    /// With few controls on screen the button that the panel hangs on is not there.
-    @Test func bringsTheButtonOfAPanel() async throws {
+    /// With few controls on screen a panel opens all the same, and the screen stays simple.
+    @Test func opensAPanelOnTheSimpleScreen() async throws {
         let desk = try await desk()
         desk.settings.choices.showsAllControls = false
         type("timelapse", in: desk)
         try await until { desk.model.series.isOpen }
-        #expect(desk.settings.choices.showsAllControls && desk.model.series.plan.rounds == 0)
+        #expect(!desk.settings.choices.showsAllControls && desk.model.series.plan.rounds == 0)
         desk.model.series.isOpen = false
         try await until { desk.model.series.plan.isJustOnePhoto }
     }
