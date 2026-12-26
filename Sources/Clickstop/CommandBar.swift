@@ -3,6 +3,16 @@ import CommandBox
 import Shortcuts
 import SwiftUI
 
+let barTry = ProcessInfo.processInfo.environment["BAR_TRY"] ?? "a"
+@MainActor func dumpBar(_ why: String) {
+    for window in NSApp.windows { guard let bar = window.toolbar else { continue }
+        var text = "\(barTry) \(why) window \(window.frame.width)"
+        for item in bar.items { text += "\n   \(item.itemIdentifier.rawValue) visible \(item.isVisible) frame \(item.view.map { "\($0.frame) fit \($0.fittingSize) intrinsic \($0.intrinsicContentSize) in \($0.window != nil)" } ?? "none") prio \(item.visibilityPriority.rawValue)" }
+        text += "\n   centered \(bar.centeredItemIdentifiers.map(\.rawValue))\n"
+        FileHandle.standardError.write(Data(text.utf8))
+    }
+}
+
 /// Where the command bar stands in the title bar. How much room it has there depends on what stands beside it.
 enum BarPlace {
     case shooting, simple, library, culling
@@ -38,7 +48,7 @@ struct CommandBarItem: CustomizableToolbarContent {
     var model: ShootingModel?
 
     var body: some CustomizableToolbarContent {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), barTry != "c" {
             // It has its own glass. The toolbar's would be one piece with that of the shooting modes beside it.
             item.sharedBackgroundVisibility(.hidden)
         } else {
@@ -48,7 +58,7 @@ struct CommandBarItem: CustomizableToolbarContent {
 
     private var item: some CustomizableToolbarContent {
         ToolbarItem(id: "box", placement: .principal) {
-            if let model { BarBesideModes(box: box, place: place, model: model) } else { CommandBar(box: box, place: place, modes: 0) }
+            if barTry == "f" { Text("Plain words in the middle") } else if let model { BarBesideModes(box: box, place: place, model: model) } else { CommandBar(box: box, place: place, modes: 0) }
         }
     }
 }
@@ -124,7 +134,7 @@ private struct BarGround: ViewModifier {
     let isOpen: Bool
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
+        if barTry == "b" { content.background(Color.gray.opacity(0.3), in: Capsule()) } else if #available(macOS 26, *) {
             content.glassEffect(.regular.interactive(!isOpen), in: Capsule()).overlay { rim }
         } else {
             content.background(Theme.ink.opacity(0.07), in: Capsule()).overlay { rim }
@@ -159,6 +169,8 @@ private struct BarSeat: NSViewRepresentable {
             // View > Customize Toolbar draws every item once more, in no window that holds a toolbar.
             if window?.holdsToolbar == true { box?.bar = self }
             box?.barHasMoved()
+            if barTry == "d", let window { Task { try? await Task.sleep(for: .milliseconds(300)); var v: NSView? = self; while let x = v { x.invalidateIntrinsicContentSize(); x.needsLayout = true; v = x.superview }; window.layoutIfNeeded() } }
+            if barTry == "e" { Task { try? await Task.sleep(for: .milliseconds(300)); box?.windowWidth += 20 } }
         }
     }
 }

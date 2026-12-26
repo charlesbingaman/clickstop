@@ -41,4 +41,5 @@ rest() {
     start 1512 900 '{"appearance":"Dark"}' '{"showsAllControls":false}'; widths simple; box; shot simple-open; stop
     dist/Clickstop.app/Contents/MacOS/Clickstop --library /tmp/library 2>> "$out/errors.txt" & app=$!; sleep 8; shot none-0; code 53; code 53; size 1600 900; shot none-1; box; shot none-2; stop
 }
+tries() { for t in a b c d e f; do export BAR_TRY=$t; begin 1512 900 '{"appearance":"Dark"}'; sleep 2; shot "try-$t-1"; key 2 "command down" 4; shot "try-$t-2"; size 1530 900; shot "try-$t-3"; sleep 2; stop; done; unset BAR_TRY; }
 for scene in "$@"; do "$scene"; done
