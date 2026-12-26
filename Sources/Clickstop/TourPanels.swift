@@ -65,7 +65,7 @@ final class TourPanels {
             // It keeps its upper edge, where its words begin.
             place = CGPoint(x: card.frame.minX - window.frame.minX, y: card.frame.maxY - window.frame.minY - size.height)
         } else {
-            let others = obstacles(in: window), now = CGRect(origin: place, size: size), room = window.contentLayoutRect
+            let others = obstacles(in: window, box: settings.box), now = CGRect(origin: place, size: size), room = window.contentLayoutRect
             let isResized = roomSize != room.size
             roomSize = room.size
             // It does not wander while someone reads, unless something else needs the place. After the last click it goes on
@@ -94,8 +94,10 @@ final class TourPanels {
     }
 
     /// Popovers and sheets, from the window's lower left. The card must not lie on them.
-    private func obstacles(in window: NSWindow) -> [CGRect] {
-        ((window.childWindows ?? []) + [window.attachedSheet].compactMap { $0 }).filter { $0 !== card && $0 !== veil && $0.isVisible }.map {
+    private func obstacles(in window: NSWindow, box: BoxModel) -> [CGRect] {
+        // As large as the command box can become, so that the card does not move with each letter.
+        let room = window.contentLayoutRect, below = CGRect(x: (box.barMiddle ?? room.midX) - 320, y: room.maxY - 440, width: 640, height: 440)
+        return (box.isOpen ? [below] : []) + ((window.childWindows ?? []) + [window.attachedSheet].compactMap { $0 }).filter { $0 !== card && $0 !== veil && $0.isVisible }.map {
             $0.frame.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY)
         }
     }

@@ -1024,7 +1024,8 @@ final class LibraryModel: ObservableObject {
     // MARK: Marking
 
     /// Runs one action on every selected photo, as a single step to undo.
-    func run(_ action: MarkAction) {
+    /// - Parameter isExact: whether a mark stays that is there already.
+    func run(_ action: MarkAction, isExact: Bool = false) {
         let photos = selectedItems
         guard !photos.isEmpty else { return }
         if action == .lightroom { return sendToLightroom(photos.map(\.record)) }
@@ -1032,7 +1033,7 @@ final class LibraryModel: ObservableObject {
         guard action.marks else { return }
         let button = MarkButton(action)
         // If all have it already, it is taken away, as with one photo.
-        let takesAway = photos.allSatisfy { button.press(on: marks[$0.id]).marks != MarkButton.run([action], on: marks[$0.id]).marks }
+        let takesAway = !isExact && photos.allSatisfy { button.press(on: marks[$0.id]).marks != MarkButton.run([action], on: marks[$0.id]).marks }
         let new = photos.map { ($0.id, MarkButton.run([action], on: marks[$0.id], takesAway: takesAway).marks) }
         marks.set(Dictionary(new) { $1 }, name: photos.count == 1 ? action.title : "\(action.title), \(photos.count) Photos")
     }

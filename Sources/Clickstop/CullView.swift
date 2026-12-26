@@ -96,6 +96,7 @@ struct CullTools: ViewModifier {
         }
         PlaceItem(library: library)
         ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
+        CommandBarItem(box: settings.box, place: .culling)
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")

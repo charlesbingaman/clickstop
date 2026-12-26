@@ -121,6 +121,20 @@ final class SegmentSeat: NSView {
 }
 
 extension NSWindow {
+    /// Makes the Mac measure what is in the toolbar once more. When a window becomes much smaller or larger in one step, it goes on
+    /// with the old widths of what has changed with it: buttons stay in the menu at the end, or lie on each other.
+    func layOutToolbar() {
+        for item in toolbar?.items ?? [] {
+            var next = item.view
+            while let view = next {
+                view.invalidateIntrinsicContentSize()
+                (view.needsUpdateConstraints, view.needsLayout) = (true, true)
+                next = view.superview
+            }
+            item.view?.window?.layoutIfNeeded()
+        }
+    }
+
     /// Whether the toolbar of a window lies in this one. In full screen it does so in another window, together with the title
     /// bar, and that says that it has no toolbar.
     var holdsToolbar: Bool {

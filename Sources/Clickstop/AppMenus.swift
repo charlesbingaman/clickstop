@@ -77,7 +77,10 @@ struct AppMenus: Commands {
             item(.cullImported, "Cull Imported Photos")
         }
         CommandGroup(after: .newItem) { item(.showInFinder, "Show in Finder", "finder") }
-        CommandGroup(after: .textEditing) { item(.findPhotos, "Find Photos…", "magnifyingglass") }
+        CommandGroup(after: .textEditing) {
+            item(.findPhotos, "Find Photos…", "magnifyingglass")
+            item(.commandBox, "Type What You Want…", "text.cursor")
+        }
         CommandGroup(replacing: .sidebar) {
             let sidebar = actions.sidebar
             item(.sidebar, (sidebar == .marks ? showsMarkSets : showsShoots) || sidebar == nil ? "Hide Sidebar" : "Show Sidebar", "sidebar.left")

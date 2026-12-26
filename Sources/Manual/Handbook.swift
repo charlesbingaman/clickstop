@@ -97,7 +97,7 @@ public enum Handbook {
         }
 
         /// Words that a question has and a page need not have.
-        private static let empty: Set<String> = ["a", "an", "the", "how", "do", "does", "i", "to", "of", "in", "on", "is", "it", "my", "can", "what", "why", "where", "for", "with", "and", "or"]
+        private static let empty: Set<String> = ["a", "an", "the", "how", "do", "does", "i", "to", "of", "in", "on", "is", "it", "my", "can", "what", "why", "where", "for", "with", "and", "or", "over"]
 
         /// Whether a word begins like this. "expo" finds "exposure", but "tar" does not find "start".
         private static func begins(_ start: String, in text: String) -> Bool {

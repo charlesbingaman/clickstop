@@ -51,7 +51,7 @@ struct ShootBar: ViewModifier {
 
     @ToolbarContentBuilder private var simple: some CustomizableToolbarContent {
         placeItems
-        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        middle
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
         ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
         ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
@@ -62,7 +62,7 @@ struct ShootBar: ViewModifier {
 
     @ToolbarContentBuilder private var toolbar: some CustomizableToolbarContent {
         placeItems
-        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        middle
         // Keeps the last two at the window's right edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
         ToolbarItem(id: "client", placement: .primaryAction) { ClientButton(model: model, client: model.client) }
@@ -80,6 +80,12 @@ struct ShootBar: ViewModifier {
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
         ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }.defaultCustomization(offersSimple ? .visible : .hidden)
+    }
+
+    /// What the camera is set to, and the line for everything else.
+    @ToolbarContentBuilder private var middle: some CustomizableToolbarContent {
+        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        CommandBarItem(box: settings.box, place: isSimple ? .simple : .shooting, model: model)
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {

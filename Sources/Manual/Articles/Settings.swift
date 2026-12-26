@@ -20,6 +20,46 @@ extension Handbook {
 
             ! help
             """),
+        Article("command-box", "Type what you want", "magnifyingglass", "Every command in one box, in your own words.", words: "command box palette search type sentence natural language find anything commands spotlight", """
+            The command bar is always there, in the middle of the title bar. Click it or press {commandBox}, type what you want, look at the first line below it, and press {=Return}. Nothing happens before that.
+
+            Type **?** to see everything you can type, or "? crop" for all about cropping.
+
+            ## Several things at once
+            - "f8, ISO 100, 1/125 and take a photo"
+            - "RAW, manual focus and hide the grid"
+            - "Turn on peaking and histogram"
+            - "New shoot called Autumn menu, ISO 100, daylight"
+
+            The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named.
+
+            ## In your own words
+            @ camera.aperture | Light and color | "Two stops darker", "wide open", "a bit warmer", "5600", "set everything to auto"
+            @ dial.medium | The camera | "RAW plus JPEG", "burst mode", "eye AF", "spot metering", "silent shutter off"
+            @ square.stack.3d.down.right | Series | "Focus stack, front to back, 20 photos", "a photo every 10 seconds for an hour", "take a photo in 10 seconds"
+            @ grid | On the picture | "Zebra at 95%", "red peaking", "square crop", "overlay opacity 50%", "gray background", "clean view"
+            @ slider.horizontal.below.sun.max | The photo on screen | "A stop brighter", "exposure +0.7", "5600 kelvin", "tint +10", "crop to 4:5", "reset white balance", "same look for all photos"
+            @ folder | Shoots and photos | "Go to set Pears", "photos from today over ISO 800", "4 stars and next photo", "sort by rating", "AirDrop this photo"
+            @ questionmark.circle | Questions | "How much battery is left", "how many photos left", "disk space", "current settings"
+
+            "Hide", "turn off" and "no" always turn something off, however often you say them. "Again" does the last thing once more.
+
+            While a photo is large on screen, "a stop brighter" and "warmer" are about that photo. The second line offers the same for the camera.
+
+            ## By a word
+            Part of a name is enough: "zebra" finds the warning for blown highlights, "second screen" the client's display. The line shows the key that does the same, so you learn it on the way.
+            Choose a camera setting such as the aperture, and the bar goes on with its values.
+
+            @ arrow.up.arrow.down | Another line | {=Up} and {=Down}, the pointer or a finger.
+            @ shift | Go on typing | {=⇧Return} does it, and you can type the next thing.
+            @ escape | Leave | {=Esc} or a click anywhere else.
+
+            If only some of your words fit, the closest things are listed and none is chosen, so {=Return} does nothing by mistake.
+
+            A series that was typed is for this one time. After it, the shutter button does what it did before.
+
+            > The words are read on this Mac by fixed rules, the same as for [voice control](voice). Nothing is sent anywhere, and the same words always do the same.
+            """),
         Article("pointer", "Mouse, trackpad and touch", "cursorarrow.motionlines", "Everything works without the keyboard too.", words: "scroll gesture touchscreen finger pinch swipe sensitivity reverse", """
             @ scroll | Scroll | Over a dial, to change it. Over the picture, to turn the lens, fade the overlay or rotate a line, whichever is on.
             @ hand.pinch | Pinch | On the live view or a photo, to look closer.
