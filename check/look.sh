@@ -42,6 +42,6 @@ rest() {
     begin 1512 900 "$midnight"; shot black-0; box; key "warmer"; shot black-1; code 53; key i "{option down, command down}" 2; shot black-2-inspector; box; shot black-3-inspector; stop
     start 1512 900 '{"appearance":"Dark"}' '{"showsAllControls":false}'; widths simple; box; shot simple-open; stop
     dist/Clickstop.app/Contents/MacOS/Clickstop --library /tmp/library 2>> "$out/errors.txt" & app=$!; sleep 8; osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $app) to true"; sleep 1; code 53; size 1600 900; shot none-1; box; shot none-2; code 53; size 1140 800; shot none-3; stop
-    begin 1512 900 '{"appearance":"Dark"}' --tour type; sleep 3; shot tour-1; box; shot tour-2; stop
+    begin 1512 900 '{"appearance":"Dark"}' --tour products --step type; sleep 3; shot tour-1; box; shot tour-2; stop
 }
 for scene in "$@"; do "$scene"; done
