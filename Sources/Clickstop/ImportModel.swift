@@ -284,15 +284,30 @@ final class ImportModel: ObservableObject {
         let keys: Set<URLResourceKey> = [.volumeIsRemovableKey, .volumeIsEjectableKey, .volumeIsInternalKey, .volumeLocalizedNameKey]
         guard volume.path != "/", let values = try? volume.resourceValues(forKeys: keys),
               values.volumeIsRemovable == true || values.volumeIsEjectable == true || values.volumeIsInternal == false else { return }
-        guard CardFolder.isCard(volume) else {
-            // The sandbox shows what is on a card only after it was chosen once.
-            if Sandbox.isOn, values.volumeIsRemovable == true, (try? FileManager.default.contentsOfDirectory(atPath: volume.path)) == nil {
-                closedCards.append(volume)
-            }
+        let source = ImportSource(id: "card:" + volume.path, name: values.volumeLocalizedName ?? volume.lastPathComponent, kind: .card,
+                                  photos: CardFolder(root: volume))
+        guard Sandbox.isOn else {
+            if CardFolder.isCard(volume) { show(source, isNew: isNew) }
             return
         }
-        add(ImportSource(id: "card:" + volume.path, name: values.volumeLocalizedName ?? volume.lastPathComponent, kind: .card,
-                         photos: CardFolder(root: volume)))
+        Task {
+            // The sandbox may show that there are folders, but what is in them only after the card was chosen once. macOS can ask
+            // about removable volumes here, and the window must not wait for the answer.
+            let isReadable = await Task.detached {
+                let photos = volume.appendingPathComponent("DCIM", isDirectory: true)
+                return (try? FileManager.default.contentsOfDirectory(atPath: (CardFolder.isCard(volume) ? photos : volume).path)) != nil
+            }.value
+            if isReadable, CardFolder.isCard(volume) {
+                show(source, isNew: isNew)
+            } else if !isReadable, values.volumeIsRemovable == true, !closedCards.contains(volume) {
+                closedCards.append(volume)
+                if isNew, CardFolder.isCard(volume), phase != .copying, !book.isChoosing { isOpen = true }
+            }
+        }
+    }
+
+    private func show(_ card: ImportSource, isNew: Bool) {
+        add(card)
         // Someone who puts a card into the Mac wants its photos.
         if isNew, phase != .copying, !book.isChoosing { isOpen = true }
     }
