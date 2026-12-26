@@ -68,6 +68,7 @@ struct AppMenus: Commands {
             item(.importPhotos, "Import Photos…", "square.and.arrow.down")
             item(.importFolder, "Import from Folder…")
             item(.addFolder, "Add Folder to Library…", "folder.badge.plus")
+            item(.export, "Export…", "square.and.arrow.up")
             item(.copyToFolder, "Copy Photos to Folder…")
             item(.saveSearch, "Save Search…")
             Divider()
@@ -118,6 +119,7 @@ struct AppMenus: Commands {
             ForEach(PanelLayout.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         Button("Reset Panel Sizes") { settings.choices.sizes = PanelSizes() }
+        item(.allControls, "All Controls", isOn: settings.choices.showsAllControls)
         item(.customizeControls, "Customize Dials and Buttons…", "switch.2")
         Divider()
         ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }

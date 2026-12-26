@@ -101,7 +101,7 @@ enum SketchPicture {
     }
 
     /// The date, the camera and the copyright, so that the copy sorts beside its photo. Where it was taken stays out.
-    private static func notes(of file: URL) -> [CFString: Any] {
+    static func notes(of file: URL) -> [CFString: Any] {
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
               let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return [:] }
         var notes = all.filter { [kCGImagePropertyExifDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyIPTCDictionary].contains($0.key) }

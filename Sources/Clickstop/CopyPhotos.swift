@@ -9,13 +9,19 @@ import SwiftUI
 final class PhotoCopier: ObservableObject {
     @Published private(set) var progress: (done: Int, all: Int)?
     @Published private(set) var result: PhotoCopies.Result?
+    /// What it is doing with them.
+    @Published private(set) var word = "Copying"
+    /// Something else to say about photos that went out, for a moment.
+    @Published private(set) var remark: String?
     private var work: Task<Void, Never>?
     private var hush: Task<Void, Never>?
 
     /// - Parameter shoot: the name of the photo's shoot folder.
-    func copy(_ photos: [CullItem], marks: MarkBook, words: (URL) -> PhotoDescription?, shoot: (URL) -> String) {
+    /// - Returns: false if no folder was chosen.
+    @discardableResult
+    func copy(_ photos: [CullItem], marks: MarkBook, words: (URL) -> PhotoDescription?, shoot: (URL) -> String) -> Bool {
         let photos = photos.filter { !$0.record.files.isEmpty }
-        guard !photos.isEmpty, work == nil else { return }
+        guard !photos.isEmpty, work == nil else { return true }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -26,7 +32,7 @@ final class PhotoCopier: ObservableObject {
         options.frame.size = options.fittingSize
         panel.accessoryView = options
         panel.isAccessoryViewDisclosed = true
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        guard panel.runModal() == .OK, let folder = panel.url else { return false }
         let defaults = Storage.defaults
         let copies = PhotoCopies(folder: folder, files: defaults.string(forKey: CopyOptions.files).flatMap(PhotoCopies.Files.init) ?? .all,
                                  writesMarks: defaults.object(forKey: CopyOptions.marks) as? Bool ?? true)
@@ -36,13 +42,12 @@ final class PhotoCopier: ObservableObject {
         let addsWords = defaults.bool(forKey: CopyOptions.words)
         let looks = addsAdjusted ? Dictionary(photos.map { ($0.id, (marks.adjustment(of: $0.id), marks.turn(of: $0.id))) }) { first, _ in first } : [:]
         run(copies, looks: looks, photos.map { ($0.record, marks[$0.id], words($0.id).flatMap { addsWords || $0.isEdited ? $0 : nil }, addsDrawings ? marks.sketch(on: $0.id) : Sketch(), keepsShoots ? shoot($0.id) : "") })
+        return true
     }
 
     /// - Parameter looks: how photos are adjusted and turned, for a finished JPEG of each that is.
     func run(_ copies: PhotoCopies, looks: [URL: (PhotoAdjustment, LiveTurn)] = [:], _ photos: [(record: PhotoRecord, marks: PhotoMarks, words: PhotoDescription?, sketch: Sketch, subfolder: String)]) {
-        hush?.cancel()
-        result = nil
-        progress = (0, photos.count)
+        begin("Copying", photos.count)
         work = Task {
             var result = PhotoCopies.Result()
             for (index, photo) in photos.enumerated() {
@@ -50,14 +55,72 @@ final class PhotoCopier: ObservableObject {
                 result = await Self.copy(photo.record, photo.marks, photo.words, photo.sketch, looks[photo.record.id], photo.subfolder, copies, result)
                 progress = (index + 1, photos.count)
             }
-            progress = nil
-            work = nil
-            self.result = result
-            guard result.failed.isEmpty else { return }
-            hush = Task {
-                try? await Task.sleep(for: .seconds(10))
-                if !Task.isCancelled { self.result = nil }
+            end(with: result)
+        }
+    }
+
+    /// Makes a JPEG of each photo.
+    /// - Parameter then: takes the files, if they go on from the folder to somewhere else.
+    func export(_ photos: [ExportedPhoto], longEdge: Int?, to folder: URL, then: (@MainActor ([URL]) -> Void)? = nil) {
+        guard work == nil else { return }
+        begin(then == nil ? "Exporting" : "Preparing", photos.count)
+        work = Task {
+            var result = PhotoCopies.Result(), made: [URL] = []
+            result.deed = "exported"
+            for (index, photo) in photos.enumerated() {
+                guard !Task.isCancelled else { break }
+                do {
+                    if let file = try await Self.export(photo, longEdge, to: folder) {
+                        result.copied += 1
+                        made.append(file)
+                        if result.newest.count < 20 { result.newest.append(file) }
+                    } else {
+                        result.known += 1
+                    }
+                } catch {
+                    result.failed.append(photo.record.name)
+                }
+                progress = (index + 1, photos.count)
             }
+            guard let then else { return end(with: result) }
+            let isStopped = Task.isCancelled
+            (progress, work) = (nil, nil)
+            // Some of them are not what was asked for, so it says so, and sends the rest.
+            if !result.failed.isEmpty {
+                result.newest = []
+                self.result = result
+            }
+            if !isStopped, !made.isEmpty { then(made) }
+        }
+    }
+
+    nonisolated private static func export(_ photo: ExportedPhoto, _ longEdge: Int?, to folder: URL) async throws -> URL? {
+        guard let file = photo.record.shown else { throw CocoaError(.fileNoSuchFile) }
+        return try PhotoCopies.add(ExportPicture.jpeg(of: file, longEdge: longEdge, turn: photo.turn, look: photo.look, notes: photo.notes), named: photo.record.name, in: folder,
+                                   isSame: ExportPicture.isSame)
+    }
+
+    private func begin(_ word: String, _ count: Int) {
+        hush?.cancel()
+        (self.word, result, remark, progress) = (word, nil, nil, (0, count))
+    }
+
+    private func end(with result: PhotoCopies.Result) {
+        (progress, work) = (nil, nil)
+        self.result = result
+        if result.failed.isEmpty { hushLater() }
+    }
+
+    func say(_ remark: String) {
+        hush?.cancel()
+        self.remark = remark
+        hushLater()
+    }
+
+    private func hushLater() {
+        hush = Task {
+            try? await Task.sleep(for: .seconds(10))
+            if !Task.isCancelled { (result, remark) = (nil, nil) }
         }
     }
 
@@ -115,7 +178,7 @@ struct CopyStatus: View {
         if let progress = copier.progress {
             StatusStrip {
                 ProgressView(value: Double(progress.done), total: Double(progress.all)).frame(width: 120)
-                Text("Copying \(min(progress.done + 1, progress.all)) of \(progress.all)").monospacedDigit()
+                Text("\(copier.word) \(min(progress.done + 1, progress.all)) of \(progress.all)").monospacedDigit()
                 Button("Stop") { Task { await copier.stop() } }.modifier(StripButton())
             }
         } else if let result = copier.result {
@@ -126,6 +189,11 @@ struct CopyStatus: View {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(result.newest) }.modifier(StripButton())
                 }
                 Button("Close", systemImage: "xmark", action: copier.dismiss).labelStyle(.iconOnly).buttonStyle(.borderless)
+            }
+        } else if let remark = copier.remark {
+            StatusStrip {
+                Image(systemName: "checkmark.circle")
+                Text(remark)
             }
         }
     }

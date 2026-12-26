@@ -57,7 +57,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Camera settings
     case shutterSpeed, aperture, iso, compensation, kelvin, valueUp, valueDown, typeValue, resetValue, resetExposure
     case quality, whiteBalance, drive, metering, focusMode, focusArea, pictureStyle, aspectRatio, shutterType
-    case neutral, cameraSettings, customizeControls
+    case neutral, cameraSettings, customizeControls, allControls
     case mode1, mode2, mode3, mode4, mode5, mode6, mode7, mode8, mode9
     // Looking at photos
     case openLarge, nextPhoto, previousPhoto, nextGroup, previousGroup, firstPhoto, lastPhoto, nextUnrated, compare, keepOnly
@@ -65,7 +65,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Flags, stars and colors
     case pick, reject, clearMarks, noStars, star1, star2, star3, star4, star5, red, yellow, green, blue, purple
     // Shoots and library
-    case newShoot, newSet, changeSet, barcodes, shoot, library, findPhotos, saveSearch, copyToFolder, showInFinder, addFolder, largerPhotos, smallerPhotos
+    case newShoot, newSet, changeSet, barcodes, shoot, library, findPhotos, saveSearch, export, copyToFolder, showInFinder, addFolder, largerPhotos, smallerPhotos
     // Importing
     case importPhotos, importFolder, startImport, stopImport, nameShoot, judgeCard, joinDay, cullImported
     // On set
@@ -198,6 +198,7 @@ extension KeyCommand {
         row(.shutterType, "Shutter type", .camera, at: KeyPlace.shooting),
         row(.cameraSettings, "All camera settings", .camera, at: KeyPlace.shooting, only: [("X", [.live])], menu: true),
         row(.customizeControls, "Choose the dials and buttons", .camera, at: [.live], ["⇧X"], menu: true),
+        row(.allControls, "All controls, or only what every photo needs", .camera, at: KeyPlace.shooting, ["⌥⌘A"], menu: true),
     ] + modes.enumerated().map { index, mode in row(mode, "Shooting mode \(index + 1)", .camera, at: [.live], [Shortcut(KeyStroke("\(index + 1)"))]) }
 
     private static let photoRows: [Row] = [
@@ -260,6 +261,7 @@ extension KeyCommand {
         row(.saveSearch, "Save the search", .library, at: [.grid], menu: true),
         row(.largerPhotos, "Larger photos", .library, at: [.grid], ["⌘+"], menu: true),
         row(.smallerPhotos, "Smaller photos", .library, at: [.grid], ["⌘-"], menu: true),
+        row(.export, "Export: AirDrop, Mail, a folder or Lightroom Classic", .library, .photos, at: [.photo, .grid, .culling], ["⌘E"], menu: true),
         row(.copyToFolder, "Copy photos to a folder", .library, at: [.grid, .culling], ["⇧⌘E"], menu: true),
         row(.showInFinder, "Show in the Finder", .library, at: KeyPlace.everywhere, ["⇧⌘R"], menu: true),
         row(.addFolder, "Add a folder to the library", .library, at: KeyPlace.everywhere, ["⌘O"], menu: true),

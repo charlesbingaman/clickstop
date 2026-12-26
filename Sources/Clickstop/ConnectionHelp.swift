@@ -1,4 +1,5 @@
 import AppKit
+import Manual
 import SwiftUI
 
 /// Why there is no connection, as far as the Mac can tell.
@@ -122,10 +123,17 @@ struct ConnectionHelp: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var help: HelpDesk
     @ObservedObject var wireless: WirelessCameras
+    /// Whether the controls that show are the ones for what someone shoots.
+    let isSimple: Bool
     @StateObject private var watch = ConnectionWatch()
+    /// Stays while this is on screen, so that the answer can be changed.
+    @ViewState private var asksUse: Bool
     @Environment(\.openWindow) private var openWindow
 
-    init(model: ShootingModel, help: HelpDesk) { (self.model, self.help, wireless) = (model, help, model.wireless) }
+    init(model: ShootingModel, help: HelpDesk, isSimple: Bool = false) {
+        (self.model, self.help, self.isSimple, wireless) = (model, help, isSimple, model.wireless)
+        _asksUse = ViewState(initialValue: help.use == nil)
+    }
 
     private static func openPrivacy() {
         guard let page = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") else { return }
@@ -175,6 +183,7 @@ struct ConnectionHelp: View {
             if watch.search == .unseen || wireless.isConnecting {
                 Button(wireless.isConnecting ? "Show Details" : "Connect over Wi-Fi…") { openWindow(id: WirelessCameras.window) }.controlSize(.large).padding(.top, 10)
             }
+            if asksUse, !wireless.isConnecting { useQuestion.padding(.top, 18) }
             // Someone who has taken it knows where to find it again: in the Help menu.
             if help.learned.isEmpty, !help.tour.isRunning {
                 Button("Take the Tour") { help.show(.start) }.controlSize(.large).padding(.top, 10)
@@ -183,6 +192,22 @@ struct ConnectionHelp: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
+    }
+}
+
+extension ConnectionHelp {
+    /// Something to do while the cable is looked for.
+    private var useQuestion: some View {
+        VStack(spacing: 10) {
+            Text("What do you mostly shoot?").font(.headline)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                ForEach(MainUse.allCases) { use in UseButton(use: use, isChosen: help.use == use) { help.use = use } }
+            }
+            Text(isSimple ? "You start with the few controls that it needs. View > All Controls brings the rest." : "The tour and the tips in Help follow it.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: 520)
+        .accessibilityElement(children: .contain)
     }
 }
 

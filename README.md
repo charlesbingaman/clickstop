@@ -123,9 +123,14 @@ If no camera is found, the window lists what to check, and says whether the Mac 
 app may be holding it. Help > Activity Log keeps connections, photos and problems, and copies them for a bug report.
 It stays on the Mac.
 
+Whoever opens Clickstop for the first time begins with what every photo needs: shutter speed, aperture, ISO, the file
+format, the focus, and one more control that depends on what they shoot. "All Controls" in the toolbar (Option-Cmd-A)
+brings everything else, and takes it away again. Each new photo is large for two seconds after the shot, unless that is
+switched off in Settings > Layout.
+
 ## Shoots and folders
 
-Photos stay on the memory card and are copied to the Mac. Name a shoot and its sets, and
+Photos stay on the memory card and are copied to the Mac. Clickstop asks for a name once the camera is connected, and
 each photo is filed and named as it arrives:
 
     ~/Pictures/Clickstop/2026.12.24 Winter still life/Pears/2026.12.24_Winter still life_0156.CR3
@@ -135,7 +140,7 @@ same name. If another photo in the shoot has that number, the new one gets "-2";
 file is never replaced. Without a shoot, photos go to `~/Pictures/Clickstop/2026.12.24/` as
 `2026.12.24_0156.CR3`. Imported photos and movies are named the same way.
 
-Other names can be put together in Settings > Files or in New Shoot, from parts that are clicked, dragged
+Other names can be put together in Settings > Files or under More options in New Shoot, from parts that are clicked, dragged
 or typed: shoot, set, date and time, camera, the camera's number or file name, ISO, shutter speed, aperture
 and a counter. Folders always start with the date. While you shoot, the title bar says what the next photo
 will be called.
@@ -242,7 +247,7 @@ measured, not the RAW itself, and the live view has no flash light in it. Stops 
 picture, so the camera's picture style is part of them.
 
 R then L and R then R, or Command-L and Command-R, rotate a photo on this Mac's screens, and "Open With" hands it
-to another app. Rotating never changes the file, so copies and the client's web page show it as it was taken.
+to another app. Rotating never changes the file, so copies of the original and the client's web page show it as it was taken.
 
 Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
 are kept apart from the photo, which never changes.
@@ -250,6 +255,10 @@ are kept apart from the photo, which never changes.
 Press V for exposure, warmth and tint, and Shift-C to crop. It is a first look and no developing: worked out on the
 picture the camera made, kept apart from the photo, and given to a group, to all photos or to each new one as it
 arrives. Lightroom and the client's web page still get the photo as it was taken.
+
+**Export** (Cmd-E) sends chosen photos or the picks to AirDrop, Mail, Messages, a folder or Lightroom Classic: as smaller
+JPEGs, full-size JPEGs or the original files. Each JPEG is upright as on screen, in sRGB, and has the copyright, caption and keywords in it.
+A photo you adjusted or cropped goes out that way. What was chosen last time is chosen already.
 
 "Copy Photos to Folder" (Shift-Cmd-E) copies chosen photos for a client or another program, with
 their flags, stars and colors in a sidecar file beside each RAW, and a JPEG with the drawing on it for
@@ -402,7 +411,7 @@ its own.
 ## Help
 
 **The manual** is in the app, under Help > Clickstop Help (Shift-Command-?), and here as [docs/manual.md](docs/manual.md):
-60 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
+61 pages with search. In the app each page shows the keys as they are now, also after they have been changed.
 
 - **Guided Tour** walks through the real screen, with a ring around the control it talks about, and goes on by itself when
   a step is done. It fits what you mostly do: products, food, portraits, groups, artwork, or importing and choosing.
@@ -493,6 +502,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Drive | D in the live view |
 | All camera settings | X in the live view |
 | Choose the dials and buttons | ⇧X |
+| All controls, or only what every photo needs | ⌥⌘A |
 | Choose the shooting mode, in the order shown | 1 to 9 |
 | In an open grid of values | ←, →, ↑, ↓ (always) |
 
@@ -548,6 +558,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Go to Shoot | ⌘1 |
 | Go to Library | ⌘2 |
 | Find photos | ⌘F |
+| Export: AirDrop, Mail, a folder or Lightroom Classic | ⌘E |
 | Copy photos to a folder | ⇧⌘E |
 | Show in the Finder | ⇧⌘R |
 | Add a folder to the library | ⌘O |

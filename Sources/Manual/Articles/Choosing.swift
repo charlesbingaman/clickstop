@@ -91,7 +91,7 @@ extension Handbook {
             with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way.
 
             ## What it is, and what it is not
-            It is a look for judging photos and for a quick finished JPEG, see [Copies](copies). Clickstop works on the picture that the camera made, so highlights that are blown white stay white.
+            It is a look for judging photos and for a quick finished JPEG, see [Export](export). Clickstop works on the picture that the camera made, so highlights that are blown white stay white.
             A RAW in Lightroom holds more.
 
             > Lightroom and the client's web page get the photo as it was taken, without these changes.

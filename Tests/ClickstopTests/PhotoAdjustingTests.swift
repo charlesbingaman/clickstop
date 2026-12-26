@@ -155,6 +155,15 @@ import UniformTypeIdentifiers
         #expect(try patch(Clickstop.Picture(image), 0.5).red > 140)
     }
 
+    @Test func exportsWhatWasAdjusted() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let look = PhotoAdjustment(exposure: 1, crop: PhotoCrop(CGRect(x: 0, y: 0, width: 0.5, height: 1)))
+        let data = try ExportPicture.jpeg(of: try photo(), longEdge: 640, turn: .none, look: look, notes: PhotoNotes())
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil)), image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(image.width == 480 && image.height == 640)
+        #expect(try patch(Clickstop.Picture(image), 0.5).red > 140)
+    }
+
     @Test func itsSymbolsExist() {
         for name in [ToolSymbol.adjust, ToolSymbol.crop, ToolSymbol.gray, "aspectratio", "rectangle.portrait.rotate", "arrow.up.left.and.arrow.down.right", "thermometer.medium", "ellipsis.circle"] {
             #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil, "\(name)")

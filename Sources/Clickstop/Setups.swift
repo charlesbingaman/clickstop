@@ -103,7 +103,7 @@ extension ScreenSettings {
             }
             if setup.parts.contains(.layout) {
                 (now.layout, now.sizes, now.dials, now.tiles) = (saved.layout, saved.sizes, saved.dials, saved.tiles)
-                now.movesPhotosAside = saved.movesPhotosAside
+                (now.movesPhotosAside, now.showsAllControls) = (saved.movesPhotosAside, saved.showsAllControls)
             }
         }
         if setup.parts.contains(.series), !model.series.isRunning { model.series.plan = setup.series }

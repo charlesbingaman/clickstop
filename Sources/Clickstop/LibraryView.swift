@@ -267,6 +267,7 @@ private struct LibraryTools: ViewModifier {
         if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
         ToolbarItemGroup(placement: .primaryAction) {
             InfoButton()
+            ExportButton(model: model, library: library, choice: choice)
             CullButton(library: library, choice: choice)
         }
     }
@@ -300,6 +301,20 @@ private struct InfoButton: View {
 
     var body: some View {
         Button(isShown ? "Hide Info" : "Show Info", systemImage: isShown ? "info.circle.fill" : ToolSymbol.info) { isShown.toggle() }.tip("What the camera wrote", .photoInfo)
+    }
+}
+
+private struct ExportButton: View {
+    let model: ShootingModel
+    let library: LibraryModel
+    let choice: LibraryChoice
+    @ViewState private var isEmpty = true
+
+    var body: some View {
+        Button("Export", systemImage: "square.and.arrow.up") { model.export(library.selectedItems) }
+            .disabled(isEmpty)
+            .tip("Send the selected photos to AirDrop, Mail, a folder or Lightroom Classic", .export)
+            .onReceive(choice.$photos.map(\.isEmpty).removeDuplicates()) { isEmpty = $0 }
     }
 }
 
@@ -825,6 +840,10 @@ private struct PhotoItems: View {
         Button("Rotate Left", systemImage: "rotate.left") { turn(by: -90) }
         Button("Rotate Right", systemImage: "rotate.right") { turn(by: 90) }
         Divider()
+        Button("Export…", systemImage: "square.and.arrow.up") {
+            choose()
+            library.export(library.selectedItems)
+        }
         Button("Send to Lightroom Classic", systemImage: "photo.stack") { run(.lightroom) }
         Button("Make Client Preview…", systemImage: "person.and.background.dotted") { library.makePreview(item) }
         OpenWithMenu(records: (library.selection.contains(item.id) ? library.selectedItems : [item]).map(\.record))

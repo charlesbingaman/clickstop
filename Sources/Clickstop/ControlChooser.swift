@@ -1,5 +1,6 @@
 import Cameras
 import LiveTools
+import Manual
 import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,6 +16,18 @@ extension CameraSetting {
         // The temperature appears while the white balance uses it.
         if camera.values[.whiteBalance]?.name == "Kelvin", !dials.contains(.kelvin) { dials.append(.kelvin) }
         return dials
+    }
+
+    /// What every photo needs: the exposure, the format, the focus, and one more that depends on the subject.
+    static let simpleDials: [CameraSetting] = [.shutterSpeed, .aperture, .iso]
+
+    static func simpleTiles(for use: MainUse) -> [CameraSetting] {
+        let own: CameraSetting = switch use {
+        case .products, .food, .artwork: .whiteBalance
+        // People do not hold still.
+        case .portraits, .groups, .importing: .drive
+        }
+        return [.quality, .focusMode, own]
     }
 
     /// Everything there is to choose from, what is on screen first. The last order stays for as long as it fits, so that
@@ -101,8 +114,20 @@ private struct ControlChooser: View {
     @ViewState private var dragged: CameraSetting?
 
     var body: some View {
-        let tiles = settings.choices.tiles
         VStack(alignment: .leading, spacing: 0) {
+            if settings.choices.beganSimple || !settings.choices.showsAllControls {
+                AllControlsSwitch(settings: settings).toggleStyle(.switch)
+                    .padding(.bottom, settings.choices.showsAllControls ? 14 : 0)
+            }
+            if settings.choices.showsAllControls { grids }
+        }
+        .padding(16)
+        .frame(width: 384)
+    }
+
+    @ViewBuilder private var grids: some View {
+        let tiles = settings.choices.tiles
+        Group {
             HStack {
                 Text("Dials").font(.headline)
                 Spacer()
@@ -116,8 +141,19 @@ private struct ControlChooser: View {
             Text(fits < tiles.count ? "Drag to change the order. There is room for the first \(fits) buttons, and More leads to the others." : "Drag to change the order.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
         }
-        .padding(16)
-        .frame(width: 384)
+    }
+}
+
+/// Few controls, or all of them.
+private struct AllControlsSwitch: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        Toggle(isOn: $settings.choices.showsAllControls) {
+            Text("All controls")
+            Text(settings.choices.showsAllControls ? "Off, the screen has only what every photo needs." : "The screen has only what every photo needs. Turn this on to choose dials and buttons yourself.")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -128,6 +164,11 @@ struct ControlSections: View {
     @ViewState private var dragged: CameraSetting?
 
     var body: some View {
+        Section { AllControlsSwitch(settings: settings) }
+        if settings.choices.showsAllControls { grids }
+    }
+
+    @ViewBuilder private var grids: some View {
         Section("Dials") { ControlGrid(settings: settings, values: values, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged) }
         Section {
             ControlGrid(settings: settings, values: values, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged)

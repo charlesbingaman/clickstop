@@ -23,6 +23,12 @@ struct SettingsView: View {
                     }
                     LabeledContent("Panel sizes") { Button("Reset") { settings.choices.sizes = PanelSizes() } }
                 }
+                Section("After a Shot") {
+                    Toggle(isOn: $settings.choices.showsNewPhotos) {
+                        Text("Show the new photo large for two seconds")
+                        Text("Any key or click ends it. Bursts, series and zoomed live views are left alone.")
+                    }
+                }
                 Section {
                     Toggle("Rotate the live view with the camera", isOn: Binding(get: { settings.choices.rotatesWithCamera }, set: { settings.rotate(model, to: $0 ? nil : model.turn) }))
                     Toggle(isOn: $settings.choices.movesPhotosAside) {

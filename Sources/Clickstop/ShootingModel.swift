@@ -96,6 +96,8 @@ final class ShootingModel: ObservableObject {
     @Published var isChoosingSet = false
     /// The photo that gets another background, in a copy for the client.
     @Published var previewed: CullItem?
+    /// What the export sheet is open for.
+    @Published var exported: ExportRequest?
     @Published var showsCameraSettings = false
     /// Settings on their way to the camera, shown at once so that a dial never lags.
     private var wanted: [CameraSetting: SettingValue] = [:] { didSet { valuesChanged() } }
@@ -401,7 +403,7 @@ final class ShootingModel: ObservableObject {
     func startDemo(isWireless: Bool = false) {
         guard session == nil else { return }
         if Sandbox.arguments.contains(where: { $0.hasPrefix("--demo-sony") }) { return startSonyDemo() }
-        let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
+        let camera = SimulatedCamera(photo: DemoPicture.start(width: 2400), frame: DemoPicture.start(width: 1440))
         if isWireless, let network = try? SimulatedWirelessCamera(camera, answer: .ok(after: .seconds(6))) {
             startDemo(with: network)
             Self.act(network)
@@ -415,7 +417,8 @@ final class ShootingModel: ObservableObject {
             // Drawing the card takes longer than connecting, so it may have looked empty at first.
             await importer.read()
             var phase = 0.0, shown = -1, held = LiveTurn.none
-            var scene: CIImage?
+            var scene = DemoPicture.scenes.isEmpty ? DemoPicture.practice.flatMap { CIImage(contentsOf: $0) } : nil
+            var taken = DemoPicture.Look()
             let began = ContinuousClock.now
             while true {
                 phase += 0.02
@@ -424,7 +427,15 @@ final class ShootingModel: ObservableObject {
                 let turn = DemoPicture.held(after: ContinuousClock.now - began)
                 let file = scenes.isEmpty ? nil : scenes[shots % scenes.count], isNew = file != nil && shots != shown
                 if let file, isNew { scene = CIImage(contentsOf: file, options: [.applyOrientationProperty: true]) }
-                if isNew || turn != held {
+                // The practice photo comes out in the light that the dials are set to.
+                var light = look
+                (light.zoom, light.corner) = (1, .zero)
+                let isRelit = scenes.isEmpty && scene != nil && light != taken
+                if isRelit || (scenes.isEmpty && scene != nil && turn != held) {
+                    if turn != held { await camera.hold(roll: [.right: -90, .left: 90][turn] ?? 0) }
+                    (taken, held) = (light, turn)
+                    if let scene { await camera.setPhoto(turn.noted(in: DemoPicture.view(of: DemoPicture.lying(scene, turn), width: 2400, look: light))) }
+                } else if isNew || turn != held {
                     (shown, held) = (shots, turn)
                     await camera.hold(roll: [.right: -90, .left: 90][turn] ?? 0)
                     if turn == .none, let photo = file.flatMap({ try? Data(contentsOf: $0) }) {
@@ -1162,6 +1173,45 @@ final class ShootingModel: ObservableObject {
         // The RAW of a pair comes second and shows the same picture.
         guard known == nil, let large = await Self.picture(of: url) else { return }
         lastPhotoImage = large
+        // A photo that arrives with a look is seen with it.
+        let look = marks.adjustment(of: id)
+        guard !look.isEmpty, let plain = Picture(large) else { return glance(at: large) }
+        glance(at: await PhotoLab.shared.adjust(plain, look).image ?? large)
+    }
+
+    // MARK: The photo that was just taken
+
+    /// Whether a new photo is large for a moment. The screen says so.
+    var showsNewPhotos = false
+    /// It covers the live view, which goes on below it.
+    @Published private(set) var glance: CGImage?
+    private var glanceEnd: Task<Void, Never>?
+    private static let glanceTime = Duration.seconds(2)
+
+    /// Not where the next photo is already on its way, nor where the live view is needed at once.
+    private var hasTimeToGlance: Bool {
+        showsNewPhotos && !library.isOpen && !importer.isOpen && desk.current == nil && !series.isRunning && !isShooting && !isHolding && !camera.isContinuous
+            && !camera.isRecording && !focus.isOpen && !isZoomed && !neutral.isPicking && !codes.isOn && collecting == 0
+    }
+
+    private func glance(at photo: CGImage) {
+        guard hasTimeToGlance else { return }
+        glance = photo
+        glanceEnd?.cancel()
+        glanceEnd = Task {
+            try? await Task.sleep(for: Self.glanceTime)
+            if !Task.isCancelled { glance = nil }
+        }
+    }
+
+    func endGlance() {
+        glanceEnd?.cancel()
+        if glance != nil { glance = nil }
+    }
+
+    func openGlance() {
+        endGlance()
+        if !desk.items.isEmpty { desk.show(at: 0) }
     }
 
     // MARK: Looking at photos
@@ -1170,11 +1220,13 @@ final class ShootingModel: ObservableObject {
     private func connectPhotos() {
         for desk in [desk, library.desk] {
             desk.onProblem = { [weak self] in self?.problem = $0 }
+            desk.export = { [weak self] in self?.export($0) }
             desk.sendToLightroom = { [weak self] in self?.sendToLightroom($0.map(\.record)) }
         }
         desk.takesNewPhotos = true
         library.onOpen = { [weak self] in self?.restLiveViewIfHidden() }
         library.sendToLightroom = { [weak self] in self?.sendToLightroom($0) }
+        library.export = { [weak self] in self?.export($0) }
         library.makePreview = { [weak self] in self?.previewed = $0 }
         library.taste.onChange = { [weak self] in
             guard let self else { return }
@@ -1209,7 +1261,10 @@ final class ShootingModel: ObservableObject {
     }
 
     func toggleMarking(_ set: Int) { desk.toggleMarking(set) }
-    func closeReview() { desk.close() }
+    func closeReview() {
+        endGlance()
+        desk.close()
+    }
 
     /// Only for shoots that go to Lightroom Classic anyway.
     private func sendMarks(of photos: [URL]) {

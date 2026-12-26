@@ -74,21 +74,13 @@ struct CullView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
-            Button("Copy to Folder", systemImage: "folder.badge.plus", action: library.copyPhotos)
-                .tip("Copy the picked photos, or this one if none is picked, to another folder", .copyToFolder)
-            Button(action: send) {
-                Text(desk.tally.picked == 0 ? "Send Picks" : desk.tally.picked == 1 ? "Send 1 Pick" : "Send \(desk.tally.picked) Picks").toolbarWords()
+            Button { input.run(.export) } label: {
+                Text(desk.tally.picked == 0 ? "Export" : desk.tally.picked == 1 ? "Export 1 Pick" : "Export \(desk.tally.picked) Picks").toolbarWords()
             }
                 .prominentInToolbar()
-                .disabled(desk.tally.picked == 0 || !model.lightroom.isInstalled)
-                .help("Add the picked photos to Lightroom Classic, where they are, with their marks")
+                .disabled(desk.items.isEmpty)
+                .tip("Send the picked photos, or this one if none is picked, to AirDrop, Mail, a folder or Lightroom Classic", .export)
         }
-    }
-
-    private func send() {
-        let picks = library.picks.map(\.record)
-        library.sendToLightroom(picks)
-        desk.say(picks.count == 1 ? "1 photo sent to Lightroom" : "\(picks.count) photos sent to Lightroom", canUndo: false)
     }
 }
 

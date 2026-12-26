@@ -93,6 +93,8 @@ final class PhotoDesk: ObservableObject {
 
     /// Photos on a card go to Lightroom only as copies.
     var isOnCard = false
+    /// Opens the export for these photos.
+    var export: ([CullItem]) -> Void = { _ in }
 
     let marks: MarkBook
     let loader: PhotoLoader
