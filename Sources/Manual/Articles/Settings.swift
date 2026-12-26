@@ -33,6 +33,7 @@ extension Handbook {
             @ arrow.left.and.right | Sizes | Drag the bars between the panels. **Reset** brings back the usual sizes.
             @ dial.medium | Dials | {customizeControls}, or the button beside the shutter button, chooses which there are, and in which order. Fewer dials are larger.
             @ square.grid.2x2 | Buttons | In the same place: which camera settings have a button below the dials.
+            @ slider.horizontal.3 | All controls | {allControls}, or **All Controls** in the toolbar, goes from [what every photo needs](screen) to everything, and back.
             @ menubar.rectangle | Toolbar | **View > Customize Toolbar** adds, removes and moves buttons.
 
             Save an arrangement in a [setup](setups) to change between two of them with one key.

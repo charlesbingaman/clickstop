@@ -68,7 +68,7 @@ struct ShootingView: View {
         model.isUpright && settings.choices.movesPhotosAside ? settings.choices.layout.upright : settings.choices.layout
     }
 
-    private var dials: [CameraSetting] { CameraSetting.dials(settings.choices.dials, for: model.camera) }
+    private var dials: [CameraSetting] { CameraSetting.dials(settings.shownDials, for: model.camera) }
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
     private var showsPhotoColumn: Bool { desk.current != nil && (isTouring || PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false)) }
@@ -128,7 +128,7 @@ struct ShootingView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("controls")) } action: { dialFrames[setting] = $0 }
                         .tourSpot(.dials)
                     }
-                    if !settings.choices.tiles.isEmpty { CameraTiles(model: model, settings: settings.choices.tiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize).tourSpot(.tiles) }
+                    if !settings.shownTiles.isEmpty { CameraTiles(model: model, settings: settings.shownTiles, open: $openTile, row: row, count: shownCount(area.size), customize: customize).tourSpot(.tiles) }
                 }
                 ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), side: layout.controls, canCustomize: !showsPhotoColumn)
                     .tourSpot(.shutter)
@@ -148,17 +148,17 @@ struct ShootingView: View {
     private func customize() { settings.isChoosingControls = true }
 
     private func controlRow(width: CGFloat) -> ControlRow {
-        ControlRow(width: width, dials: dials.count, tiles: settings.choices.tiles.count)
+        ControlRow(width: width, dials: dials.count, tiles: settings.shownTiles.count)
     }
 
     /// How many buttons there is room for.
     private func shownCount(_ size: CGSize) -> Int {
-        let tiles = settings.choices.tiles
+        let tiles = settings.shownTiles
         return layout.controls == .bottom ? controlRow(width: size.width).shown
             : ControlColumn(height: size.height, dials: dials.count, tiles: tiles.count, hasWide: tiles.hasWideTile).shown
     }
 
-    private var shownTiles: ArraySlice<CameraSetting> { showsPhotoColumn ? [] : settings.choices.tiles.prefix(shownCount(controlsPlace.frame.size)) }
+    private var shownTiles: ArraySlice<CameraSetting> { showsPhotoColumn ? [] : settings.shownTiles.prefix(shownCount(controlsPlace.frame.size)) }
 
     // MARK: Keys and scrolling
 
@@ -168,6 +168,7 @@ struct ShootingView: View {
         model.usesAutofocus = settings.choices.usesAutofocus
         input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) || fadesPicture(at: $0) }
         input.onScroll = { steps, place in
+            model.endGlance()
             if turnsLine(at: place) {
                 settings.turnLine(by: Double(steps) * 0.25)
                 return true
@@ -231,7 +232,11 @@ struct ShootingView: View {
     }
 
     private func press(_ event: NSEvent) -> Bool {
-        guard !library.isOpen, !shoots.isChoosing, !model.isChoosingSet, model.previewed == nil, typing == nil else { return false }
+        guard !library.isOpen, !shoots.isChoosing, !model.isChoosingSet, model.previewed == nil, model.exported == nil, typing == nil else { return false }
+        if model.glance != nil {
+            model.endGlance()
+            if event.plainKey == "Esc" { return true }
+        }
         if settings.isEditingLines, !model.isZoomed, desk.current == nil, pressForLines(event) { return true }
         if model.onSet.press(event) || pressFixed(event) { return true }
         let place: KeyPlace = desk.current == nil ? .live : .photo

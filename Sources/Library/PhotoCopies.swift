@@ -81,8 +81,8 @@ public struct PhotoCopies: Sendable {
         }
     }
 
-    /// An older drawing stays, and the new one gets a number. Nil if the same one is there already.
-    private static func add(_ picture: Data, named name: String, in folder: URL) throws -> URL? {
+    /// Writes a JPEG that was made here. An older one stays, and the new one gets a number. Nil if the same one is there already.
+    public static func add(_ picture: Data, named name: String, in folder: URL) throws -> URL? {
         for number in 1... {
             let place = folder.appendingPathComponent(number == 1 ? name : "\(name) \(number)").appendingPathExtension("jpg")
             guard let there = size(of: place) else {

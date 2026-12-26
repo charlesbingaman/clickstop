@@ -39,8 +39,24 @@ struct ShootBar: ViewModifier {
     let settings: ScreenSettings
     /// The camera's name leaves the toolbar first, so that no button has to.
     let isNarrow: Bool
+    /// Whether only what every photo needs is on screen.
+    let isSimple: Bool
+    /// Whether the way back to that belongs into the toolbar with everything in it.
+    let offersSimple: Bool
 
-    func body(content: Content) -> some View { content.toolbar(id: "shooting") { toolbar } }
+    /// Each has a name of its own, so that both keep what was changed in Customize Toolbar.
+    @ViewBuilder func body(content: Content) -> some View {
+        if isSimple { content.toolbar(id: "simple") { simple } } else { content.toolbar(id: "shooting") { toolbar } }
+    }
+
+    @ToolbarContentBuilder private var simple: some CustomizableToolbarContent {
+        placeItems
+        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
+        ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
+        ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
+        ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }
+    }
 
     @ToolbarContentBuilder private var toolbar: some CustomizableToolbarContent {
         placeItems
@@ -61,6 +77,7 @@ struct ShootBar: ViewModifier {
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
+        ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }.defaultCustomization(offersSimple ? .visible : .hidden)
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
@@ -161,6 +178,19 @@ private struct SeriesButton: View {
         Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
             .tip("Bracketing, focus stacking, interval, timer and Bulb", .series)
             .matchedPopover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
+    }
+}
+
+/// Brings everything, and takes away what not every photo needs.
+private struct ControlsButton: View {
+    @ObservedObject var settings: ScreenSettings
+
+    var body: some View {
+        let isAll = settings.choices.showsAllControls
+        Button { settings.choices.showsAllControls.toggle() } label: {
+            Text(isAll ? "Fewer Controls" : "All Controls").toolbarWords()
+        }
+        .tip(isAll ? "Show only what every photo needs" : "Show every dial, button and tool", .allControls)
     }
 }
 

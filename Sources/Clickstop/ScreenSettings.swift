@@ -1,4 +1,5 @@
 import Cameras
+import Combine
 import Foundation
 import LiveTools
 import Shoots
@@ -37,6 +38,12 @@ struct ScreenChoices: Codable, Equatable {
     var dials = CameraSetting.standardDials
     /// The buttons below the dials.
     var tiles = CameraSetting.standardTiles
+    /// Off, only the controls that every photo needs are on screen. What is chosen above stays as it is meanwhile.
+    var showsAllControls = true
+    /// Whether the app was new here when it began with few controls. The switch for them then stays in the toolbar.
+    var beganSimple = false
+    /// Whether a photo that has just been taken is large for two seconds.
+    var showsNewPhotos = true
 
     enum Corner: String, Codable, CaseIterable { case topLeft = "Top Left", bottomLeft = "Bottom Left", bottomRight = "Bottom Right" }
 
@@ -110,6 +117,9 @@ struct ScreenChoices: Codable, Equatable {
         let numbers = read(.dials, dials).filter(CameraSetting.forDials.contains)
         if !numbers.isEmpty { dials = numbers }
         tiles = read(.tiles, tiles).filter(CameraSetting.forTiles.contains)
+        showsAllControls = read(.showsAllControls, showsAllControls)
+        beganSimple = read(.beganSimple, beganSimple)
+        showsNewPhotos = read(.showsNewPhotos, showsNewPhotos)
         let sets = read(.markSets, markSets)
         if !sets.isEmpty { markSets = Array(sets.prefix(MarkSet.most)) }
         cull = read(.cull, cull)
@@ -213,7 +223,25 @@ final class ScreenSettings: ObservableObject {
         keys = defaults.data(forKey: Self.keysKey).flatMap { try? JSONDecoder().decode(KeyMap.self, from: $0) } ?? KeyMap()
         controls = defaults.data(forKey: Self.controlsKey).flatMap { try? JSONDecoder().decode(Controls.self, from: $0) } ?? Controls()
         picture.load(choices.picture)
+        // What someone shoots decides about one of the few controls.
+        usage = help.$use.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
     }
+
+    // MARK: Few controls, or all of them
+
+    private var usage: AnyCancellable?
+
+    /// Someone who opens the app for the first time gets the controls that every photo needs. Whoever has used it before keeps
+    /// the screen they know.
+    func beginSimpleIfNew() {
+        guard defaults.data(forKey: Self.key) == nil, defaults.data(forKey: ShootBook.key) == nil else { return }
+        (choices.showsAllControls, choices.beganSimple, choices.showsGuides) = (false, true, false)
+    }
+
+    /// The dials on screen, before those that the camera needs by itself.
+    var shownDials: [CameraSetting] { choices.showsAllControls ? choices.dials : CameraSetting.simpleDials }
+    /// The buttons below them.
+    var shownTiles: [CameraSetting] { choices.showsAllControls ? choices.tiles : CameraSetting.simpleTiles(for: help.mainUse) }
 
     // MARK: Keys
 

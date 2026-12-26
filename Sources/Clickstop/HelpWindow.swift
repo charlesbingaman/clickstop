@@ -212,7 +212,8 @@ private struct ChapterRow: View {
     }
 }
 
-private struct UseButton: View {
+/// One kind of work, among the others.
+struct UseButton: View {
     let use: MainUse
     let isChosen: Bool
     let choose: () -> Void
