@@ -16,6 +16,7 @@ check "it runs in the sandbox" right com.apple.security.app-sandbox
 check "it has no right that only a debugger needs" eval '! right com.apple.security.get-task-allow'
 check "it asks for no exception from the sandbox" eval '! codesign -d --entitlements - --xml "$app" 2> /dev/null | grep -q temporary-exception'
 check "it leaves out the undocumented choice for cameras" lacks ICEnumerationPrioritizeTethering
+check "it does not offer Sony cameras yet" lacks "Shoot with a Sony"
 check "it links no private framework" hasOnlyPublic
 check "it holds no second program" hasOneProgram
 check "its hidden name is the final one" [ "$(fact CFBundleIdentifier)" = app.clickstop.Clickstop ]
