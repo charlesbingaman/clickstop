@@ -275,4 +275,20 @@ import Testing
         type("remove all adjustments", in: desk)
         try await until { model.desk.adjustment.isEmpty }
     }
+
+    /// It never takes the room of a button or of the title, and wherever it is narrow there is still something to click.
+    @Test func theBarFitsBesideTheRest() {
+        for window in stride(from: CGFloat(1100), through: 2600, by: 20) {
+            for modes in 0...8 {
+                guard let width = BarPlace.shooting.width(in: window, modes: modes) else {
+                    #expect(window < 1140 && modes > 0)
+                    continue
+                }
+                #expect(width <= 420 && (width == 84 || width >= BarPlace.least))
+                if width > 84 { #expect(width + 820 <= window) }
+            }
+            for place in [BarPlace.simple, .library, .culling] { #expect((place.width(in: window) ?? 0) >= 84) }
+        }
+        #expect(BarPlace.shooting.width(in: 1512) == 420 && (BarPlace.shooting.width(in: 1512, modes: 5) ?? 0) >= 300)
+    }
 }

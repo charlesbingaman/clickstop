@@ -81,7 +81,7 @@ extension Tour {
         TourStep("search", "Find a photo", "Press {findPhotos} and type part of a name, a lens, or iso>800.", .on(.search), at: .search, in: .grid, more: "search"),
 
         // The camera
-        TourStep("type", "Type what you want", "Press {commandBox}, type \"f4, ISO 800\" and press {=Return}. Everything in Clickstop can be typed like this, in your own words.", .change([.exposure]), at: .dials, needs: .connected, more: "command-box"),
+        TourStep("type", "Type what you want", "Click the bar in the middle of the title bar, or press {commandBox}. Type \"f4, ISO 800\" and press {=Return}. Everything in Clickstop can be typed like this, in your own words.", .change([.exposure]), at: .dials, needs: .connected, more: "command-box"),
         TourStep("format", "RAW, JPEG and size", "Click the first button below the dials, and choose another format in the grid.", .change([.format]), at: .tiles, needs: .connected, more: "camera-settings"),
         TourStep("own-dials", "Only what you use", "Press {customizeControls}, or the small button beside the round one, and choose the dials and buttons that stand here. Fewer dials are larger.", .on(.choosesControls), at: .shutter, needs: .connected, more: "layout"),
         TourStep("auto", "Let the camera help", "Choose **Fv** or **Av** here. The dials show what the camera would take right now.", .change([.mode]), at: .mode, needs: .connected, more: "modes"),

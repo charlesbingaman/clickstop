@@ -17,7 +17,7 @@ extension Handbook {
             ! help
             """),
         Article("command-box", "Type what you want", "magnifyingglass", "Every command in one box, in your own words.", words: "command box palette search type sentence natural language find anything commands spotlight", """
-            {commandBox}, or the magnifying glass in the toolbar, opens a box over the picture. Type what you want, look at the first line, and press {=Return}. Nothing happens before that.
+            The command bar is always there, in the middle of the title bar. Click it or press {commandBox}, type what you want, look at the first line below it, and press {=Return}. Nothing happens before that.
 
             Type **?** to see everything you can type, or "? crop" for all about cropping.
 
@@ -44,11 +44,11 @@ extension Handbook {
 
             ## By a word
             Part of a name is enough: "zebra" finds the warning for blown highlights, "second screen" the client's display. The line shows the key that does the same, so you learn it on the way.
-            Choose a camera setting such as the aperture, and the box goes on with its values.
+            Choose a camera setting such as the aperture, and the bar goes on with its values.
 
             @ arrow.up.arrow.down | Another line | {=Up} and {=Down}, the pointer or a finger.
-            @ shift | Keep the box open | {=⇧Return} does it, and you can type the next thing.
-            @ escape | Leave | {=Esc} or a click beside the box.
+            @ shift | Go on typing | {=⇧Return} does it, and you can type the next thing.
+            @ escape | Leave | {=Esc} or a click anywhere else.
 
             If only some of your words fit, the closest things are listed and none is chosen, so {=Return} does nothing by mistake.
 

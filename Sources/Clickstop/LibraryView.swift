@@ -212,6 +212,7 @@ struct LibraryBar: ViewModifier {
     /// Not watched. Only how many photos are selected matters here.
     let choice: LibraryChoice
     let input: InputMonitor
+    let box: BoxModel
 
     @ViewState private var chosen = 0
 
@@ -219,7 +220,7 @@ struct LibraryBar: ViewModifier {
         content
             .navigationTitle(library.title)
             .navigationSubtitle(subtitle)
-            .modifier(LibraryTools(model: model, library: library, choice: choice))
+            .modifier(LibraryTools(model: model, library: library, choice: choice, box: box))
             .searchable(text: $library.filter.text, placement: .toolbar, prompt: "Red dress, laughing, iso>800")
             // The arrow keys go to the photos that were found.
             .onSubmit(of: .search) { input.window?.makeFirstResponder(nil) }
@@ -253,6 +254,7 @@ private struct LibraryTools: ViewModifier {
     let model: ShootingModel
     let library: LibraryModel
     let choice: LibraryChoice
+    let box: BoxModel
 
     func body(content: Content) -> some View { content.toolbar { toolbar } }
 
@@ -262,6 +264,7 @@ private struct LibraryTools: ViewModifier {
         ToolbarItem(placement: .navigation) { SidebarButton(.library) }
         PlaceItem(library: library)
         ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
+        CommandBarItem(box: box, place: .library)
         ToolbarItem(placement: .primaryAction) { OrderMenu(library: library) }
         // Or it would share its glass with the next button.
         if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
