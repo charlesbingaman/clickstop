@@ -1,0 +1,43 @@
+name: The box, seen once
+on:
+  push:
+    branches: [command-box-look]
+permissions:
+  contents: write
+concurrency:
+  group: command-box-look
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test 2>&1 | tee /tmp/t.txt | grep -E "error:|✘|Test run|Slowest"; exit ${PIPESTATUS[0]}
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p shots
+          set -o pipefail
+          scripts/make-app.sh 2>&1 | tee /tmp/build.txt | grep -E "error|warning: var|Built|Compiling|Build" || true
+          grep -E "error:|warning:" /tmp/build.txt | sort -u > shots/build.txt || true
+          tail -15 /tmp/build.txt >> shots/build.txt
+          test -d dist/Clickstop.app
+      - run: ditto -c -k --keepParent dist/Clickstop.app /tmp/Clickstop.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: box-to-try, path: /tmp/Clickstop.zip, retention-days: 1, compression-level: 0 }
+      - name: Look
+        run: |
+          for tool in mode window click; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
+          /tmp/mode | tee shots/modes.txt; sleep 2
+          defaults write com.apple.dock autohide -bool true; killall Dock
+          check/look.sh shots live small
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir out && cp -R shots out/ && cd out && git init -q -b command-box-pictures && git add -A
+          git -c user.name=look -c user.email=look@localhost commit -qm "Pictures, to be deleted"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" command-box-pictures
