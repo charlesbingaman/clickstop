@@ -1,0 +1,11 @@
+name: Ask once
+on: push
+jobs:
+  ask:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: swiftc -O ask.swift -o ask && ./ask
+      - uses: actions/upload-artifact@v4
+        with: { name: out, path: out.json, retention-days: 1 }
