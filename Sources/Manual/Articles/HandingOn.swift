@@ -12,7 +12,7 @@ extension Handbook {
             @ arrow.up.left.and.arrow.down.right | Full-size JPEG | For printing. Of a RAW, it is the picture that the camera made of it.
             @ doc | Original files | RAW and JPEG as the camera wrote them. To a folder, they can take your marks along: see [Copy photos to a folder](copies).
 
-            A JPEG is upright, has colors that every screen shows alike, and carries your copyright, caption and keywords. Where it was taken stays out. Your originals stay as they are.
+            A JPEG is upright, has colors that every screen shows alike, and carries your copyright, caption and keywords. If you [adjusted or cropped](adjust) the photo, the JPEG shows it that way. Where it was taken stays out. Your originals stay as they are.
 
             ! export copyToFolder sendToLightroom
             """),
@@ -31,6 +31,7 @@ extension Handbook {
 
             @ slider.horizontal.3 | A look from the start | Choose a develop preset for the shoot. Each photo gets it once, when it is added.
             @ star | Marks | Flags, stars and colors go along, and later changes to them too.
+            @ dial.medium | Exposure, color and crop | What you [adjusted](adjust) arrives as normal develop settings, which you can go on changing in Lightroom.
 
             ## Afterward
             Choose photos in the library, or pick them while culling, press {export} and choose **Lightroom Classic**. **Photo > Send to Lightroom Classic** does it at once.
@@ -45,6 +46,7 @@ extension Handbook {
             @ doc | Files | RAW and JPEG, or only one of the two.
             @ star | Marks | Flags, stars, colors and captions in an XMP file beside each RAW, for Adobe's and other programs.
             @ pencil.tip.crop.circle | Drawings | A JPEG with the drawing on it, for each photo you drew on.
+            @ slider.horizontal.below.sun.max | Adjusted photos | A finished JPEG with your [exposure, white balance and crop](adjust), rotated as on screen.
             @ folder | Folders | Each shoot in a folder of its own, if you like.
 
             ## Without copying

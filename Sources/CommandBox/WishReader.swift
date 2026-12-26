@@ -27,7 +27,7 @@ public struct WishReader {
         if text.range(of: #"^(please )?(stop|cancel|end|abort|quit|finish|halt|kill) (the |this |that |my |taking |shooting |running )*(series|time-?\s?lapse|interval|intervals|stack|stacking|focus stack|focus stacking|bracket|bracketing|bracket series|hdr|bulb|exposure|long exposure|burst|photos|pictures|shooting|self-?\s?timer|timer|countdown)$"#, options: [.regularExpression, .caseInsensitive]) != nil {
             return text.lowercased().contains("burst") ? Sentence(wishes: lexicon.wish("burst off", isExact: true).map { [$0] } ?? []) : Sentence(wishes: [.orders([.halt])])
         }
-        let sentence = understood(rewritten(text), lexicon)
+        let sentence = understood(rewritten(text, lexicon.hasPhoto), lexicon)
         // "Don't take a photo" is no order to take one.
         let isRefused = Self.isRefused(text)
         return isRefused && sentence.wishes.contains(where: \.takesPhotos) ? Sentence() : sentence
@@ -94,6 +94,10 @@ public struct WishReader {
     /// - Parameter isAlone: whether nothing else was typed. A bare name is then found in the list, with what is like it.
     private static func one(_ text: String, _ lexicon: Lexicon, isAlone: Bool = false) -> [Wish]? {
         if let wishes = newShoot(text, lexicon) { return wishes }
+        if let edit = PhotoWords.read(text, isOnShow: lexicon.hasPhoto) { return [.edit(edit)] }
+        // One after the other, so that none of it goes to the camera with the rest.
+        let parts = clauses(text)
+        if parts.count > 1, parts.contains(where: { PhotoWords.read($0, isOnShow: lexicon.hasPhoto) != nil }) { return nil }
         if let name = capture(#"^(?:save|remember|store) (?:this |the |my |current |these )*(?:setup|settings|preset|setting)s? (?:as|called|named|under) (.+)$"#, text) { return [.saveSetup(name)] }
         if let wish = lexicon.wish(text, isExact: true) { return [wish] }
         // Before the rest: "a photo in 10 seconds" is a self-timer, and no exposure of ten seconds.
@@ -113,11 +117,11 @@ public struct WishReader {
     }
 
     /// Nobody says these, but people type them.
-    private static func rewritten(_ text: String) -> String {
+    private static func rewritten(_ text: String, _ hasPhoto: Bool) -> String {
         var text = text
-        for (pattern, new) in [(#"\bover-?\s?exposed by (.+? stops?)\b"#, "$1 darker"), (#"\bunder-?\s?exposed by (.+? stops?)\b"#, "$1 brighter"), (#"^([+\-−]\s?\d(?:[.,]\d+)?(?:/\d)?)(?: ?(?:ev|stops?))?$"#, "compensation $1"),
+        for (pattern, new) in [(#"\bover-?\s?exposed by (.+? stops?)\b"#, "$1 darker"), (#"\bunder-?\s?exposed by (.+? stops?)\b"#, "$1 brighter"), (#"^([+\-−]\s?\d(?:[.,]\d+)?(?:/\d)?)(?: ?(?:ev|stops?))?$"#, hasPhoto ? "exposure $1" : "compensation $1"),
                                (#"\b(\d+(?:\.\d+)?) ?sec\b"#, "$1 seconds"),
-                               (#"^(minus|plus) (\d(?:[.,]\d+)?(?:/\d)?)$"#, "compensation $1 $2"), (#"(\+/-|±)"#, "plus minus "), (#"^(?:burst of )?(\d{1,2}) (?:shots|photos|frames|pictures|images)$"#, "take $1 photos"), (#"^burst of (\d{1,2})$"#, "take $1 photos"),
+                               (#"^(minus|plus) (\d(?:[.,]\d+)?(?:/\d)?)$"#, hasPhoto ? "exposure $1 $2" : "compensation $1 $2"), (#"(\+/-|±)"#, "plus minus "), (#"^(?:burst of )?(\d{1,2}) (?:shots|photos|frames|pictures|images)$"#, "take $1 photos"), (#"^burst of (\d{1,2})$"#, "take $1 photos"),
                                (#"^wait (?:for )?(.+?),? (?:and |then |and then )?(?:take|shoot) (?:a |the )?(?:photo|picture|shot)$"#, "take a photo in $1"), (#"^(take|shoot) (a |the )?(photo|picture|shot) with (auto-?)?focus(ing)?$"#, "focus and take a photo")] {
             text = text.replacingOccurrences(of: pattern, with: new, options: [.regularExpression, .caseInsensitive])
         }

@@ -11,5 +11,5 @@ return {
 	LrEnablePlugin = 'Start.lua',
 	LrDisablePlugin = 'Stop.lua',
 	LrShutdownPlugin = 'Stop.lua',
-	VERSION = { major = 0, minor = 4, revision = 0 },
+	VERSION = { major = 0, minor = 5, revision = 0 },
 }

@@ -42,6 +42,10 @@ function catalog:addPhoto(path, other, position)
     setRawMetadata = function(self, key, value) assert(world.inWrite); self.marks[key] = value end,
     getFormattedMetadata = function(self, key) return self.marks[key] or '' end,
     applyDevelopPreset = function(self, preset) assert(world.inWrite); self.presets = (self.presets or '') .. preset.name end,
+    applyDevelopSettings = function(self, settings, title)
+      assert(world.inWrite and title == 'Adjusted in Clickstop')
+      self.develop = settings
+    end,
     keywords = {}, addKeyword = function(self, word) assert(world.inWrite); self.keywords[#self.keywords + 1] = word.name end }
   return world.photos[path]
 end
@@ -210,6 +214,22 @@ try:
     plugin.work(always)
     assert jobs() == ["004.job"] and world.photos[fresh].presets == "Punch" and world.photos[jpeg].presets is None
     assert world.photos[lost] is not None and world.photos[lost].presets is None
+
+    # A look becomes settings of the Develop module, can be taken away again, and never adds a photo.
+    whole = {"HasCrop": False, "CropLeft": 0, "CropTop": 0, "CropRight": 1, "CropBottom": 1, "CropAngle": 0}
+    (inbox / "016.job").write_text(f"photo={raw}\nlook=yes\nexposure=0.33\nkelvin=5600\ntint=-4\nleft=0.1\ntop=0.2\nright=0.9\nbottom=0.8\n")
+    (inbox / "017.job").write_text(f"photo={jpeg}\nlook=yes\nexposure=-1\nwarmth=20\ntint=5\n")
+    (inbox / "018.job").write_text(f"photo={absent}\nlook=yes\nexposure=1\n")
+    plugin.work(always)
+    assert jobs() == ["004.job"] and world.photos[str(absent)] is None
+    assert dict(world.photos[raw].develop) == {
+        "Exposure2012": 0.33, "WhiteBalance": "Custom", "Temperature": 5600, "Tint": -4,
+        "HasCrop": True, "CropLeft": 0.1, "CropTop": 0.2, "CropRight": 0.9, "CropBottom": 0.8, "CropAngle": 0}
+    assert dict(world.photos[jpeg].develop) == {
+        "Exposure2012": -1, "WhiteBalance": "Custom", "IncrementalTemperature": 20, "IncrementalTint": 5, **whole}
+    (inbox / "019.job").write_text(f"photo={raw}\nlook=yes\nexposure=0\n")
+    plugin.work(always)
+    assert dict(world.photos[raw].develop) == {"Exposure2012": 0, "WhiteBalance": "As Shot", **whole}
 
     # The loop shows it is alive, and ends when another run or Stop.lua takes the file over.
     names = []

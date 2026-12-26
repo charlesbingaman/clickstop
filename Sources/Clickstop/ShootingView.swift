@@ -168,9 +168,13 @@ struct ShootingView: View {
         model.tools = settings.choices.tools
         model.rotate(by: settings.choices)
         model.usesAutofocus = settings.choices.usesAutofocus
-        input.wantsScroll = { dial(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) || fadesPicture(at: $0) }
+        input.wantsScroll = { dial(at: $0) != nil || slider(at: $0) != nil || turnsLine(at: $0) || movesLens(at: $0) || fadesPicture(at: $0) }
         input.onScroll = { steps, place in
             model.endGlance()
+            if let slider = slider(at: place) {
+                desk.step(slider, by: steps)
+                return true
+            }
             if turnsLine(at: place) {
                 settings.turnLine(by: Double(steps) * 0.25)
                 return true
@@ -198,6 +202,8 @@ struct ShootingView: View {
         }
         input.start()
     }
+
+    private func slider(at place: CGPoint) -> PhotoDesk.Slider? { shoots.isChoosing ? nil : desk.slider(at: place) }
 
     private func dial(at place: CGPoint) -> CameraSetting? {
         guard !shoots.isChoosing, !showsPhotoColumn else { return nil }

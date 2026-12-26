@@ -34,10 +34,13 @@ extension Handbook {
             @ dial.medium | The camera | "RAW plus JPEG", "burst mode", "eye AF", "spot metering", "silent shutter off"
             @ square.stack.3d.down.right | Series | "Focus stack, front to back, 20 photos", "a photo every 10 seconds for an hour", "take a photo in 10 seconds"
             @ grid | On the picture | "Zebra at 95%", "red peaking", "square crop", "overlay opacity 50%", "gray background", "clean view"
+            @ slider.horizontal.below.sun.max | The photo on screen | "A stop brighter", "exposure +0.7", "5600 kelvin", "tint +10", "crop to 4:5", "reset white balance", "same look for all photos"
             @ folder | Shoots and photos | "Go to set Pears", "photos from today over ISO 800", "4 stars and next photo", "sort by rating", "AirDrop this photo"
             @ questionmark.circle | Questions | "How much battery is left", "how many photos left", "disk space", "current settings"
 
             "Hide", "turn off" and "no" always turn something off, however often you say them. "Again" does the last thing once more.
+
+            While a photo is large on screen, "a stop brighter" and "warmer" are about that photo. The second line offers the same for the camera.
 
             ## By a word
             Part of a name is enough: "zebra" finds the warning for blown highlights, "second screen" the client's display. The line shows the key that does the same, so you learn it on the way.

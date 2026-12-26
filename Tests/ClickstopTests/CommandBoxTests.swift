@@ -94,13 +94,13 @@ import Testing
         series.plan = before
     }
 
-    /// With few controls on screen the button that the panel hangs on is not there.
-    @Test func bringsTheButtonOfAPanel() async throws {
+    /// With few controls on screen a panel opens all the same, and the screen stays simple.
+    @Test func opensAPanelOnTheSimpleScreen() async throws {
         let desk = try await desk()
         desk.settings.choices.showsAllControls = false
         type("timelapse", in: desk)
         try await until { desk.model.series.isOpen }
-        #expect(desk.settings.choices.showsAllControls && desk.model.series.plan.rounds == 0)
+        #expect(!desk.settings.choices.showsAllControls && desk.model.series.plan.rounds == 0)
         desk.model.series.isOpen = false
         try await until { desk.model.series.plan.isJustOnePhoto }
     }
@@ -243,5 +243,36 @@ import Testing
         box.text = "?"
         #expect(box.rows.count > 200)
         box.close()
+    }
+
+    /// On a photo that is open, light and crop are that photo's, and the camera stays as it is.
+    @Test func adjustsThePhotoOnScreen() async throws {
+        let desk = try await desk(), model = desk.model, settings = desk.settings
+        type("make the photo a stop brighter", in: desk)
+        #expect(desk.box.isOpen && desk.box.rows.first?.note == "Open a photo first")
+        desk.box.close()
+        model.takePhoto(autofocus: false)
+        try await until { !model.desk.items.isEmpty }
+        model.desk.show(at: 0)
+        let aperture = model.camera.values[.aperture]
+        type("1 1/3 stops brighter, tint +10 and crop to 1:1", in: desk)
+        try await until { model.desk.cropping != nil }
+        model.desk.finishCrop()
+        let look = model.desk.adjustment
+        #expect(abs(look.exposure - 1.33) < 0.01 && (look.tint == 10 || look.balance != nil) && look.crop != nil, "\(look)")
+        #expect(settings.choices.cull.showsAdjusting && model.camera.values[.aperture] == aperture)
+        type("a stop darker", in: desk)
+        try await until { abs(model.desk.adjustment.exposure - 0.33) < 0.01 }
+        type("remove the crop", in: desk)
+        try await until { model.desk.adjustment.crop == nil }
+        #expect(abs(model.desk.adjustment.exposure - 0.33) < 0.01)
+        if model.desk.current?.rawFile == nil {
+            desk.box.open()
+            desk.box.text = "5600 kelvin"
+            #expect(desk.box.rows.first?.isPossible == false)
+            desk.box.close()
+        }
+        type("remove all adjustments", in: desk)
+        try await until { model.desk.adjustment.isEmpty }
     }
 }

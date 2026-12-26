@@ -1,5 +1,5 @@
 -- Adds the photos that Clickstop has saved to the open catalog, where they are.
--- Each .job file in the inbox names one photo with its shoot and set, with its marks, or with a caption and keywords.
+-- Each .job file in the inbox names one photo with its shoot and set, with its marks, its look, or a caption and keywords.
 
 local LrApplication = import 'LrApplication'
 local LrDate = import 'LrDate'
@@ -144,6 +144,25 @@ local function mark(catalog, job)
 	end)
 end
 
+-- Exposure, white balance and crop, as one step in the photo's history. Everything else that was developed stays.
+local function adjust(catalog, job)
+	local photo = catalog:findPhotoByPath(job.photo)
+	if not photo then return end
+	local settings = { Exposure2012 = tonumber(job.exposure), WhiteBalance = 'As Shot' }
+	if job.kelvin then
+		settings.WhiteBalance = 'Custom'
+		settings.Temperature, settings.Tint = tonumber(job.kelvin), tonumber(job.tint)
+	elseif job.warmth then
+		settings.WhiteBalance = 'Custom'
+		settings.IncrementalTemperature, settings.IncrementalTint = tonumber(job.warmth), tonumber(job.tint)
+	end
+	settings.HasCrop = job.left ~= nil
+	settings.CropLeft, settings.CropTop = tonumber(job.left or 0), tonumber(job.top or 0)
+	settings.CropRight, settings.CropBottom = tonumber(job.right or 1), tonumber(job.bottom or 1)
+	settings.CropAngle = 0
+	change(catalog, 'Adjusted in Clickstop', function() photo:applyDevelopSettings(settings, 'Adjusted in Clickstop') end)
+end
+
 -- What the Mac saw in the photo. A caption that is already there was written by someone and stays.
 local function words(catalog, job)
 	local photo = catalog:findPhotoByPath(job.photo)
@@ -182,7 +201,7 @@ function Inbox.work(isStillMine)
 	for _, path in ipairs(jobs) do
 		if not isStillMine() then return end
 		local job = parse(read(path))
-		local action = job.shoot and job.set and add or job.rating and job.color and job.pick and mark or job.words and words
+		local action = job.shoot and job.set and add or job.rating and job.color and job.pick and mark or job.look and adjust or job.words and words
 		if not (job.photo and action) then
 			giveUp(path, 'The note could not be read.')
 		elseif LrFileUtils.exists(job.photo) then

@@ -200,8 +200,8 @@ struct ClientDisplay: View {
                     }
             } else if let photo = desk.current {
                 let turn = model.marks.turn(of: photo.id)
-                PhotoCanvas(picture: desk.picture, full: nil, size: photo.record.pictureSize, zoom: zoom, turn: turn)
-                    .aspectRatio(photo.record.shape(turned: turn), contentMode: .fit)
+                PhotoCanvas(picture: desk.picture, full: nil, size: photo.record.size(cropped: desk.crop(of: photo)), zoom: zoom, turn: turn)
+                    .aspectRatio(desk.shape(of: photo), contentMode: .fit)
                     .overlay { if client.showsCrop { CropDrawing(crop: settings.choices.overlaySet.crop) } }
                     .allowsHitTesting(false)
             } else if let image = model.lastPhotoImage {
@@ -246,11 +246,12 @@ private struct ClientLive: View {
 struct ClientPins: View {
     let notes: [ClientNote]
     var turn = LiveTurn.none
+    var crop: PhotoCrop?
 
     var body: some View {
         GeometryReader { space in
             ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
-                let place = turn.shown(CGPoint(x: note.x, y: note.y))
+                let place = turn.shown(crop?.inner(CGPoint(x: note.x, y: note.y)) ?? CGPoint(x: note.x, y: note.y))
                 Text("\(index + 1)").font(Theme.text(14, .semibold)).foregroundStyle(Theme.onAccent)
                     .frame(width: 28, height: 28)
                     .background(Theme.accent, in: Circle())
@@ -270,11 +271,11 @@ struct ClientRemarks: View {
     @ObservedObject var client: ClientReview
 
     var body: some View {
-        if let photo = desk.current, !zoom.isZoomed, !desk.isComparing, !client[photo].notes.isEmpty {
+        if let photo = desk.current, !zoom.isZoomed, !desk.isComparing, desk.cropping == nil, !client[photo].notes.isEmpty {
             let turn = desk.marks.turn(of: photo.id)
             GeometryReader { space in
-                let frame = BarSize.clear.place(photo.record.shape(turned: turn), in: space.size)
-                ClientPins(notes: client[photo].notes, turn: turn).frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
+                let frame = BarSize.clear.place(desk.shape(of: photo), in: space.size)
+                ClientPins(notes: client[photo].notes, turn: turn, crop: desk.crop(of: photo)).clipped().frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
             }
         }
     }

@@ -481,6 +481,28 @@ struct MarkTests {
     }
 }
 
+@Suite struct LightroomLookTests {
+    @Test func writesOneNoteForEachPhoto() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inbox = LightroomInbox(folder: folder), photo = URL(fileURLWithPath: "/p/a.CR3"), start = Date(timeIntervalSince1970: 1_800_000_000)
+        try inbox.mark(photo: photo, with: PhotoMarks(stars: 3), date: start)
+        try inbox.adjust([photo: LightroomLook(exposure: 1, balance: .asShot, crop: nil)], date: start.addingTimeInterval(1))
+        try inbox.adjust([photo: LightroomLook(exposure: -0.67, balance: .kelvin(5600, 4), crop: .init(left: 0.1, top: 0, right: 0.6, bottom: 1))], date: start.addingTimeInterval(2))
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+        #expect(names.count == 2, "the newest look, and the marks stay")
+        #expect(try String(contentsOf: folder.appendingPathComponent(names[1]), encoding: .utf8)
+            == "photo=/p/a.CR3\nlook=yes\nexposure=-0.67\nkelvin=5600\ntint=4\nleft=0.1\ntop=0\nright=0.6\nbottom=1\n")
+    }
+
+    /// The upper left corner of an upright photo is another one on the sensor.
+    @Test(arguments: [(1, 0.0, 0.0), (3, 0.75, 0.5), (6, 0.0, 0.75), (8, 0.5, 0.0)]) func turnsACropToTheSensor(_ orientation: Int, _ left: Double, _ top: Double) {
+        let crop = LightroomLook.Crop(left: 0, top: 0, right: 0.25, bottom: 0.5).onSensor(orientation)
+        #expect(crop.left == left && crop.top == top)
+        #expect(abs((crop.right - crop.left) * (crop.bottom - crop.top) - 0.125) < 1e-9)
+    }
+}
+
 @Suite struct ReadinessTests {
     @Test func passesCaptionsOn() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

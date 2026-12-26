@@ -726,13 +726,14 @@ private struct GridCell: View {
         var isSelected = false
         var isDrawnOn = false
         var turn = LiveTurn.none
+        var adjustment = PhotoAdjustment()
     }
 
     @ViewState private var look = Look()
 
     private func update() {
         let new = Look(marks: marks[item.id], isSelected: library.selection.contains(item.id), isDrawnOn: !marks.sketch(on: item.id).isEmpty,
-                       turn: marks.turn(of: item.id))
+                       turn: marks.turn(of: item.id), adjustment: marks.adjustment(of: item.id))
         if new != look { look = new }
     }
 
@@ -743,7 +744,7 @@ private struct GridCell: View {
             Color.clear
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay {
-                    PhotoThumb(item: item, loader: library.loader, turn: look.turn)
+                    PhotoThumb(item: item, loader: library.loader, turn: look.turn, adjustment: look.adjustment)
                         .overlay(alignment: .topTrailing) {
                             if groupCount > 1 {
                                 Label("\(groupCount)", systemImage: "square.stack.3d.down.right").font(.system(size: 11, weight: .semibold)).monospacedDigit()
@@ -771,7 +772,7 @@ private struct GridCell: View {
         // As in the Finder: gray around the picture, because a color there changes how the photo looks.
         .background { if isSelected { RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(0.18)) } }
         .overlay {
-            PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id) }) { keys, count in
+            PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id, look.adjustment) }) { keys, count in
                 takeFocus()
                 if count == 2 { library.cull(from: item.id) } else { library.click(item.id, keys) }
             } menu: {

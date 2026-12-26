@@ -85,15 +85,19 @@ enum SketchPicture {
                     context.strokePath()
                 }
             }
-            let output = NSMutableData()
-            guard let image = context.makeImage(),
-                  let target = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
-            var notes = notes(of: file)
-            notes[kCGImageDestinationLossyCompressionQuality] = 0.9
-            CGImageDestinationAddImage(target, image, notes as CFDictionary)
-            guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
-            return output as Data
+            guard let image = context.makeImage() else { throw CocoaError(.fileWriteUnknown) }
+            return try write(image, notesOf: file, quality: 0.9)
         }
+    }
+
+    static func write(_ image: CGImage, notesOf file: URL, quality: Double) throws -> Data {
+        let output = NSMutableData()
+        guard let target = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
+        var notes = notes(of: file)
+        notes[kCGImageDestinationLossyCompressionQuality] = quality
+        CGImageDestinationAddImage(target, image, notes as CFDictionary)
+        guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
+        return output as Data
     }
 
     /// The date, the camera and the copyright, so that the copy sorts beside its photo. Where it was taken stays out.

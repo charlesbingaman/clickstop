@@ -32,18 +32,27 @@ public struct LightroomInbox: Sendable {
 
     /// Looks through the waiting notes once, however many photos there are.
     public func mark(_ photos: [URL: PhotoMarks], date: Date = Date()) throws {
+        try replace("marks", photos.mapValues { marks in
+            let pick = marks.flag.map { $0 == .pick ? 1 : -1 } ?? 0
+            return "pick=\(pick)\nrating=\(marks.stars)\ncolor=\(marks.color?.rawValue ?? "none")\n"
+        }, date)
+    }
+
+    /// Passes on exposure, white balance and crop, for the settings in Lightroom's Develop module. It never adds a photo.
+    public func adjust(_ photos: [URL: LightroomLook], date: Date = Date()) throws { try replace("look", photos.mapValues(\.note), date) }
+
+    private func replace(_ kind: String, _ notes: [URL: String], _ date: Date) throws {
         var waiting: [Substring: [URL]] = [:]
         for job in jobs(in: folder) {
             let name = job.lastPathComponent
-            if let start = name.range(of: "-marks-") { waiting[name[start.lowerBound...], default: []].append(job) }
+            if let start = name.range(of: "-\(kind)-") { waiting[name[start.lowerBound...], default: []].append(job) }
         }
-        for (photo, marks) in photos.sorted(by: { $0.key.path < $1.key.path }) {
+        for (photo, text) in notes.sorted(by: { $0.key.path < $1.key.path }) {
             guard !photo.path.contains("\n") else { throw CocoaError(.fileWriteInvalidFileName) }
-            let pick = marks.flag.map { $0 == .pick ? 1 : -1 } ?? 0
-            let note = "photo=\(photo.path)\npick=\(pick)\nrating=\(marks.stars)\ncolor=\(marks.color?.rawValue ?? "none")\n"
+            let note = "photo=\(photo.path)\n\(text)"
             // Stable from one launch to the next, unlike Swift's own hash.
             let name = photo.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
-            let ending = "-marks-\(String(name, radix: 16)).job"
+            let ending = "-\(kind)-\(String(name, radix: 16)).job"
             let all = try waiting[Substring(ending), default: []] + [write(note, ending: ending, date: date)]
             let newest = all.map(\.lastPathComponent).max()
             for job in all where job.lastPathComponent != newest { try? FileManager.default.removeItem(at: job) }

@@ -198,17 +198,26 @@ final class BoxModel: ObservableObject {
         stock.isOn = { actions.isOn($0) }
         stock.warning = { wish in
             switch wish {
+            // Marks in the grid are for what is selected there.
+            case .orders(let commands) where actions.isGrid && commands.allSatisfy { if case .act(let action) = $0 { action.marks } else { false } }:
+                return model.library.selection.isEmpty ? .init("Select photos first", isRefusal: true) : nil
             case .orders(let commands): return orders.doubt(commands).map { .init($0.words, isRefusal: $0.isRefusal) }
             case .command(.takePhoto): return orders.doubt([.shoot]).map { .init($0.words, isRefusal: $0.isRefusal) }
             case .series(let plan):
                 if model.series.isRunning { return .init("A series is running", isRefusal: true) }
                 if let problem = plan.problem(on: model.camera) { return .init(problem, isRefusal: true) }
                 return (plan.warning(on: model.camera) ?? model.doubts(about: plan).first).map { .init($0, isRefusal: false) }
+            case .edit(.kelvin), .edit(.kelvinBy):
+                return actions.isLarge && actions.shown.current?.rawFile == nil ? .init("Only a RAW has a color temperature. Type warmer or cooler", isRefusal: true) : nil
             case .newShoot: return model.series.isRunning ? .init("A series is running", isRefusal: true) : nil
             default: return nil
             }
         }
         stock.about = { wish in
+            if case .edit = wish, actions.isLarge {
+                let look = actions.shown.adjustment.words
+                return look.isEmpty ? "The photo is as it was taken" : "Now \(look)"
+            }
             guard case .series(let plan) = wish else { return nil }
             guard let photos = plan.photos, let time = plan.duration(on: model.camera) else { return "Esc stops it" }
             return "\(photos == 1 ? "1 photo" : "\(photos.formatted()) photos"), about \(SeriesControl.time(max(time.rounded(), 1)))"
@@ -308,6 +317,11 @@ final class BoxModel: ObservableObject {
             report.add("\(name.title): \(isOn ? "on" : "off")", spoken: "")
         case .amount(let name, let percent):
             if case .amount(let set)? = entries.first(where: { $0.entry.id == name.id })?.deed { set(percent) }
+        case .edit(let edit):
+            guard actions.isLarge, !model.importer.isOpen else { throw Refusal(words: "Open a photo first") }
+            if let problem = await actions.shown.edit(edit) { throw Refusal(words: problem) }
+            // It can be seen, and the sliders show the numbers.
+            settings.choices.cull.showsAdjusting = true
         case .saveSetup(let name):
             settings.saveSetup(named: name, from: model)
             report.add("Setup \u{201C}\(name)\u{201D} saved", spoken: name)
@@ -326,10 +340,8 @@ final class BoxModel: ObservableObject {
 
     private func run(_ command: KeyCommand, _ actions: AppActions) throws {
         guard let action = actions.action(for: command) else { throw Refusal(words: command.obstacle(in: stock(actions).place, isConnected: actions.model.isConnected)) }
-        // What opens from the toolbar of the shooting screen needs that screen first, and its button there.
-        let isMissing = [.series, .onSet, .shareWithClient].contains(command) && !actions.settings.choices.showsAllControls
-        guard isMissing || [.series, .cameraSettings].contains(command) && actions.library.isOpen else { return action() }
-        if isMissing { actions.settings.choices.showsAllControls = true }
+        // What opens from the toolbar of the shooting screen needs that screen first.
+        guard [.series, .cameraSettings].contains(command), actions.library.isOpen else { return action() }
         actions.library.isOpen = false
         Task {
             try? await Task.sleep(for: .milliseconds(700))

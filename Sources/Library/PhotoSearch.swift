@@ -63,6 +63,8 @@ public struct SearchText: Sendable {
         case color(PhotoMarks.Color)
         case type(String)
         case date(String)
+        /// Before or after a day, a month or a year: "date>=2026.12".
+        case days(String, String)
         /// "red dress"
         case colored(Set<String>, Set<String>, typed: String)
         case looking(Set<PhotoDescription.Gaze>)
@@ -135,7 +137,7 @@ public struct SearchText: Sendable {
     public var needsFacts: Bool {
         terms.contains { term, _ in
             switch term {
-            case .word, .date, .colored: return true
+            case .word, .date, .days, .colored: return true
             case .detail(let detail, _): return detail == .camera || detail == .lens
             case .number(let quantity, _): return quantity != .stars
             default: return false
@@ -181,7 +183,9 @@ public struct SearchText: Sendable {
             }
         case "color", "label": return PhotoMarks.Color(rawValue: value).map(Term.color)
         case "type": return .type(value)
-        case "date", "day": return .date(value.replacingOccurrences(of: ".", with: "-"))
+        case "date", "day":
+            let day = value.replacingOccurrences(of: ".", with: "-")
+            return mark.hasPrefix(">") || mark.hasPrefix("<") ? .days(String(mark), day) : .date(day)
         case "star": return Self.quantity(.stars, String(mark), value)
         case _ where Detail(rawValue: name) != nil: return mark == ":" || mark == "=" ? Detail(rawValue: name).map { .detail($0, value) } : nil
         default: return Quantity(rawValue: name).flatMap { Self.quantity($0, String(mark), value) }
@@ -268,6 +272,9 @@ public struct SearchText: Sendable {
         case .looking, .people, .closedEyes: return false
         case .date(let date):
             return photo.day.hasPrefix(date) || shoot?.day?.hasPrefix(date) == true
+        case .days(let mark, let date):
+            let day = photo.day.prefix(date.count)
+            return mark.hasSuffix("=") && day == date || (mark.hasPrefix(">") ? day > date : day < date)
         }
     }
 }

@@ -90,8 +90,10 @@ public struct BoxStock {
     public init() {}
 
     /// For what is typed now.
-    public var lexicon: Lexicon {
-        Lexicon(entries, choices, isConnected: isConnected, states: Dictionary(uniqueKeysWithValues: KeyCommand.allCases.compactMap { command in
+    public var lexicon: Lexicon { lexicon(hasPhoto: [.photo, .culling].contains(place)) }
+
+    func lexicon(hasPhoto: Bool) -> Lexicon {
+        Lexicon(entries, choices, isConnected: isConnected, hasPhoto: hasPhoto, states: Dictionary(uniqueKeysWithValues: KeyCommand.allCases.compactMap { command in
             CommandName.of(command)?.isSwitch == true ? isOn(command).map { (command, $0) } : nil
         }))
     }
@@ -160,6 +162,15 @@ public struct BoxList: Sendable {
         let isFinding = sentence.wishes.contains { if case .find = $0 { true } else { false } }
         let finds = !isFinding && !isDone && text.count > 1 && !isQuestion ? [BoxRow(id: "find", title: "Find photos: \(text)", symbol: "magnifyingglass", detail: "Library", wishes: [.find(text)])] : []
         // In the library, words that are nothing else are looked for in the photos.
+        // "A stop brighter" on an open photo can also be meant for the next one.
+        if lexicon.hasPhoto, stock.place == .photo, stock.isConnected, sentence.wishes.contains(where: { if case .edit = $0 { true } else { false } }) {
+            let camera = WishReader.read(text, stock.lexicon(hasPhoto: false))
+            if camera.isWhole, camera != sentence, !camera.wishes.contains(where: { if case .edit = $0 { true } else { false } }) {
+                var row = row(camera, text, stock)
+                (row.id, row.title, row.isSentence) = ("camera", "On the camera: \(row.title)", false)
+                rows.insert(row, at: min(1, rows.count))
+            }
+        }
         if rows.isEmpty, words.count > 1, stock.place != .grid { rows = guesses(wanted, stock).filter { !WishReader.isRefused(text) || !$0.wishes.contains(where: \.takesPhotos) } }
         return isQuestion && rows.first?.group == .guesses ? pages + rows : rows + pages + finds
     }
@@ -196,7 +207,7 @@ public struct BoxList: Sendable {
         }
         var all: [BoxRow] = []
         if wanted.isEmpty {
-            for (title, texts) in Self.sayings { all += texts.map { BoxRow(id: "say \($0)", title: $0, symbol: "text.cursor", wishes: [.type($0)], group: .init(title)) } }
+            for (title, texts) in ([.photo, .culling].contains(stock.place) ? Self.photoSayings : []) + Self.sayings { all += texts.map { BoxRow(id: "say \($0)", title: $0, symbol: "text.cursor", wishes: [.type($0)], group: .init(title)) } }
         }
         if stock.isConnected || !wanted.isEmpty {
             all += Self.settings.filter { isWanted($0.match) }.map { row($0.setting, stock) }.map { row in
@@ -222,6 +233,9 @@ public struct BoxList: Sendable {
         ("Shoots and Photos", ["New shoot called Autumn menu, ISO 100", "New set called Pears", "4 stars and next photo", "Show my picks", "Photos from today over ISO 800"]),
     ]
 
+    /// The same, while a photo is large on screen.
+    static let photoSayings: [(title: String, texts: [String])] = [("The Photo on Screen", ["A stop brighter", "Exposure +1.3 and 5600 kelvin", "A bit warmer", "Tint +10", "Crop to 4:5", "Reset white balance", "Same look for all photos"])]
+
     // MARK: Before anything is typed
 
     private func beginning(_ stock: BoxStock) -> [BoxRow] {
@@ -240,7 +254,8 @@ public struct BoxList: Sendable {
         let texts = switch stock.place {
         case .live where stock.isConnected: ["f8, ISO 100, 1/125", "Focus stack, front to back, 20 photos", "A photo every 10 seconds for an hour", "Turn on focus peaking", "White balance daylight, a bit warmer"]
         case .live, .importing: ["New shoot called Autumn menu", "Show my picks", "Dark", "Connect over Wi-Fi"]
-        case .photo, .culling, .card: ["4 stars and next photo", "Compare side by side", "Turn on blown highlights", "Red label"]
+        case .photo, .culling: ["4 stars and next photo", "A stop brighter and a bit warmer", "Crop to 4:5", "Compare side by side"]
+        case .card: ["4 stars and next photo", "Compare side by side", "Turn on blown highlights", "Red label"]
         case .grid: ["Show my picks", "Photos with 4 stars or more", "Find red dress", "Copy photos to folder"]
         }
         let done = Set(recent.map(\.title))
@@ -275,6 +290,7 @@ public struct BoxList: Sendable {
         switch wish {
         case .turn(let command, _), .command(let command):
             if !stock.isPossible(command) { return .init(command.obstacle(in: stock.place, isConnected: stock.isConnected), isRefusal: true) }
+        case .edit: if ![.photo, .culling].contains(stock.place) { return .init(stock.place == .card ? "Import the photo first" : "Open a photo first", isRefusal: true) }
         case .series: if !stock.isConnected { return noCamera }
         case .value, .choose: if !stock.isConnected { return noCamera }
         case .entry(let name), .turnEntry(let name, _), .amount(let name, _):
@@ -316,6 +332,7 @@ public struct BoxList: Sendable {
 
     private static func symbol(_ wish: Wish, _ stock: BoxStock) -> String {
         if let name = wish.entry { return stock.entries.first { $0.id == name.id }?.symbol ?? "arrow.right.circle" }
+        if case .edit(let edit) = wish { return edit.symbol }
         if let command = wish.command, let name = CommandName.of(command) { return name.symbol }
         switch wish {
         case .series(let plan): return plan.shot == .stack ? "square.stack.3d.down.right" : plan.shot == .single ? "timer" : "camera.badge.clock"

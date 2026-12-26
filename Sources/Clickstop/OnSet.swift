@@ -364,12 +364,12 @@ final class OnSet: ObservableObject {
 
     func go(to place: Int) {
         guard let desk, !stops.isEmpty else { return endTour() }
-        let place = (place + stops.count) % stops.count, flaw = stops[place], turn = desk.current.map { desk.marks.turn(of: $0.id) } ?? .none
+        let place = (place + stops.count) % stops.count, flaw = stops[place]
         (stop, toured) = (place, desk.current?.id)
         desk.outlined = [flaw.area].compactMap { $0 }
         // A label is seen as a whole, a speck only up close.
         if let area = flaw.area, max(area.width, area.height) < 0.2 {
-            desk.zoom.zoom(to: 1, at: turn.shown(CGPoint(x: area.centerX, y: area.centerY)))
+            desk.zoom.zoom(to: 1, at: desk.shownPlace(CGPoint(x: area.centerX, y: area.centerY)))
         } else {
             desk.zoom.zoom(to: nil)
         }

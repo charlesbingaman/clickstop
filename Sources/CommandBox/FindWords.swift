@@ -22,15 +22,25 @@ enum FindWords {
             }
         }
         let calendar = Calendar.current
-        func day(_ back: Int, _ parts: Int = 3) -> String {
-            let day = calendar.dateComponents([.year, .month, .day], from: calendar.date(byAdding: .day, value: -back, to: today) ?? today)
-            return "date:" + [String(day.year ?? 0), String(format: "%02d", day.month ?? 0), String(format: "%02d", day.day ?? 0)].prefix(parts).joined(separator: ".")
+        func date(_ back: Int, _ unit: Calendar.Component = .day) -> Date { calendar.date(byAdding: unit, value: -back, to: today) ?? today }
+        func day(_ date: Date, _ parts: Int = 3, _ sign: String = ":") -> String {
+            let day = calendar.dateComponents([.year, .month, .day], from: date)
+            return "date\(sign)" + [String(day.year ?? 0), String(format: "%02d", day.month ?? 0), String(format: "%02d", day.day ?? 0)].prefix(parts).joined(separator: ".")
         }
         let above = "(?:over|above|higher than|more than|greater than)", below = "(?:under|below|lower than|less than)"
-        take("(?:from |of |taken )*today(?:'s)?") { _ in day(0) }
-        take("(?:from |of |taken )*yesterday(?:'s)?") { _ in day(1) }
-        take("(?:from |of |taken )*this month(?:'s)?") { _ in day(0, 2) }
-        take("(?:from |of |taken )*this year(?:'s)?") { _ in day(0, 1) }
+        take("(?:from |of |taken )*today(?:'s)?") { _ in day(today) }
+        take("(?:from |of |taken )*yesterday(?:'s)?") { _ in day(date(1)) }
+        take("(?:from |of |taken )*this month(?:'s)?") { _ in day(today, 2) }
+        take("(?:from |of |taken )*this year(?:'s)?") { _ in day(today, 1) }
+        take("(?:from |of |taken )*last month(?:'s)?") { _ in day(date(1, .month), 2) }
+        take("(?:from |of |taken )*last year(?:'s)?") { _ in day(date(1, .year), 1) }
+        take("(?:from |of |taken |in |during )*(this|last) week(?:'s)?") { words in
+            guard let week = calendar.dateInterval(of: .weekOfYear, for: today)?.start else { return nil }
+            func start(_ days: Int) -> Date { calendar.date(byAdding: .day, value: days, to: week) ?? week }
+            return words[0] == "this" ? day(week, 3, ">=") : day(start(-7), 3, ">=") + " " + day(start(-1), 3, "<=")
+        }
+        take("(?:from |of |taken |in |during )*(?:the )?(?:last|past) (\\d{1,3}) days") { Int($0[0]).map { day(date($0 - 1), 3, ">=") } }
+        take("(?:from |taken )*since yesterday") { _ in day(date(1), 3, ">=") }
         take("(?:from |on |taken )*(\\d{4})[.-](\\d\\d)[.-](\\d\\d)") { "date:\($0[0]).\($0[1]).\($0[2])" }
         take("(?:taken |with |at )*(?:\(above) iso|iso \(above)) ?(\\d+)") { "iso>\($0[0])" }
         take("(?:taken |with |at )*(?:\(below) iso|iso \(below)) ?(\\d+)") { "iso<\($0[0])" }

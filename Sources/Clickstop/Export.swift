@@ -46,15 +46,17 @@ struct ExportedPhoto: Sendable {
     let record: PhotoRecord
     let turn: LiveTurn
     let notes: PhotoNotes
+    var look = PhotoAdjustment()
 }
 
 /// Makes a JPEG for someone who does not use Clickstop: upright, in the colors that every screen understands, and with the copyright
 /// in it. The photo itself is only read.
 enum ExportPicture {
     /// - Parameter longEdge: in pixels. Nil for the full size. A photo is never made larger.
-    static func jpeg(of file: URL, longEdge: Int?, turn: LiveTurn, notes: PhotoNotes) throws -> Data {
+    static func jpeg(of file: URL, longEdge: Int?, turn: LiveTurn, look: PhotoAdjustment = PhotoAdjustment(), notes: PhotoNotes) throws -> Data {
         try autoreleasepool {
-            guard let found = PhotoDecoder.picture(of: file, maxPixels: longEdge),
+            // Of a crop, enough has to be left for the long edge.
+            guard let found = look.isEmpty ? PhotoDecoder.picture(of: file, maxPixels: longEdge) : AdjustedPicture.image(of: file, with: look),
                   let photo = PhotoDecoder.turned(found, [.right: 6, .half: 3, .left: 8][turn] ?? 1) else { throw CocoaError(.fileReadCorruptFile) }
             let scale = min(1, longEdge.map { Double($0) / Double(max(photo.width, photo.height)) } ?? 1)
             let width = max(Int((Double(photo.width) * scale).rounded()), 1), height = max(Int((Double(photo.height) * scale).rounded()), 1)
@@ -303,6 +305,6 @@ extension ShootingModel {
     }
 
     private func exported(_ photos: [CullItem]) -> [ExportedPhoto] {
-        photos.map { ExportedPhoto(record: $0.record, turn: marks.turn(of: $0.id), notes: exportNotes(for: $0)) }
+        photos.map { ExportedPhoto(record: $0.record, turn: marks.turn(of: $0.id), notes: exportNotes(for: $0), look: marks.adjustment(of: $0.id)) }
     }
 }
