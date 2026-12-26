@@ -33,7 +33,7 @@ final class BoxModel: ObservableObject {
         let run: () -> Void
     }
 
-    private let list = BoxList()
+    private var list: BoxList?
     private var recent: [BoxMemory] { didSet { if recent != oldValue, let data = try? JSONEncoder().encode(recent) { Storage.defaults.set(data, forKey: Self.recentKey) } } }
     private var actions: AppActions?
     private weak var input: InputMonitor?
@@ -46,6 +46,30 @@ final class BoxModel: ObservableObject {
     func begin(_ actions: AppActions, _ input: InputMonitor, openSettings: @escaping () -> Void) {
         (self.actions, self.input, self.openSettings) = (actions, input, openSettings)
         input.isCovered = { [weak self] in self?.isOpen == true }
+        input.onEarlyKey = { [weak self] in self?.typeEarly($0) == true }
+        // The first look takes longest, so it is not left for the moment when someone waits.
+        Task {
+            let ready = await Task.detached(priority: .utility) {
+                let list = BoxList()
+                _ = list.rows(for: "f8, hide the grid", BoxStock())
+                return list
+            }.value
+            list = ready
+        }
+    }
+
+    /// Fast fingers go on typing before the box is drawn. Not a letter of that may be lost, or do something on the screen below.
+    private func typeEarly(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.isDisjoint(with: [.command, .control]) else { return false }
+        switch event.keyCode {
+        case 36, 76: run(staysOpen: event.modifierFlags.contains(.shift))
+        case 53: stepBack()
+        case 51: text = String(text.dropLast())
+        case 125: move(1)
+        case 126: move(-1)
+        default: text += (event.characters ?? "").filter { !$0.unicodeScalars.contains { $0.value < 32 || (0xF700...0xF8FF).contains($0.value) } }
+        }
+        return true
     }
 
     // MARK: Opening
@@ -103,7 +127,11 @@ final class BoxModel: ObservableObject {
         remember(row, typed)
         if staysOpen { (scope, text) = (nil, "") } else { close() }
         Task {
-            tell(await carryOut(row.wishes))
+            // A mark on an open photo is shown there already, with a button to take it back.
+            let isSeen = actions?.isLarge == true && row.wishes.allSatisfy { if case .orders(let orders) = $0 { orders.allSatisfy { if case .act = $0 { true } else { false } } } else { false } }
+            var report = await carryOut(row.wishes)
+            report.isObvious = report.isObvious || isSeen
+            tell(report)
             if isOpen { look() }
         }
     }
@@ -146,6 +174,8 @@ final class BoxModel: ObservableObject {
 
     private func look() {
         guard let actions else { return }
+        let list = list ?? BoxList()
+        self.list = list
         rows = list.rows(for: text, in: scope, stock(actions))
         // Values begin at the one that is set, and everything else with the best.
         selected = scope != nil && text.isEmpty ? rows.firstIndex(where: \.isNow) ?? 0 : 0

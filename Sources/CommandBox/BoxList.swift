@@ -114,9 +114,11 @@ public struct BoxList: Sendable {
             rows.insert(row(sentence, text, stock), at: (found.first?.worth ?? 0) > 0.6 ? 1 : 0)
         }
         let isQuestion = ["how", "why", "what", "where", "when", "help"].contains(text.lowercased().split(separator: " ").first ?? "")
-        let pages = text.count > 2 ? help.find(text).prefix(isQuestion ? 3 : 1).map { BoxRow(id: "page \($0.id)", title: $0.title, symbol: "questionmark.circle", detail: "Help", wishes: [.page($0.id)]) } : []
+        // Whoever has typed a whole sentence looks for no page about it.
+        let isDone = sentence.isWhole && !isQuestion && words.count > 2
+        let pages = text.count > 2 && !isDone ? help.find(text).prefix(isQuestion ? 3 : 1).map { BoxRow(id: "page \($0.id)", title: $0.title, symbol: "questionmark.circle", detail: "Help", wishes: [.page($0.id)]) } : []
         let isFinding = sentence.wishes.contains { if case .find = $0 { true } else { false } }
-        let finds = !isFinding && text.count > 1 && !isQuestion ? [BoxRow(id: "find", title: "Find photos: \(text)", symbol: "magnifyingglass", detail: "Library", wishes: [.find(text)])] : []
+        let finds = !isFinding && !isDone && text.count > 1 && !isQuestion ? [BoxRow(id: "find", title: "Find photos: \(text)", symbol: "magnifyingglass", detail: "Library", wishes: [.find(text)])] : []
         return rows + pages + finds
     }
 
@@ -225,7 +227,7 @@ public struct BoxList: Sendable {
             // Settings of the camera have their values here.
             guard CommandName.settings[command] == nil, let worth = match.worth(wanted) else { return nil }
             let row = row(command, name, stock)
-            return (row, worth + (row.isPossible ? 0.06 : 0) + lately(.command(command.rawValue)))
+            return (row, worth + (row.isPossible ? 0.06 : -0.1) + lately(.command(command.rawValue)))
         }
         all += stock.entries.compactMap { entry in entry.match.worth(wanted).map { (row(entry), $0 + 0.03 + lately(.entry(entry.id))) } }
         for (setting, match) in Self.settings {

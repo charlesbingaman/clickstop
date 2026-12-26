@@ -17,7 +17,8 @@ struct CommandBoxView: View {
                 BoxPanel(box: box).padding(.top, 28).padding(.horizontal, 20)
                     .transition(movesLess ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             } else if let notice = box.notice {
-                NoticeLine(notice: notice).padding(.top, 28).padding(.horizontal, 20).transition(.opacity).allowsHitTesting(false)
+                // Below what a photo has at the top.
+                NoticeLine(notice: notice).padding(.top, 76).padding(.horizontal, 20).transition(.opacity).allowsHitTesting(false)
             }
         }
         .animation(.easeOut(duration: 0.14), value: box.isOpen)
@@ -207,6 +208,8 @@ private struct BoxField: NSViewRepresentable {
         }
 
         func begin() {
+            // A pop-up that has just closed can still have the keyboard.
+            if let window, !window.isKeyWindow, NSApp.isActive { window.makeKey() }
             guard let window, window.makeFirstResponder(self), let editor = currentEditor() as? NSTextView else { return }
             // "f8" must not become something else, and what is suggested stands in the list.
             editor.isAutomaticTextReplacementEnabled = false
@@ -215,6 +218,8 @@ private struct BoxField: NSViewRepresentable {
             editor.isAutomaticDashSubstitutionEnabled = false
             editor.isContinuousSpellCheckingEnabled = false
             editor.inlinePredictionType = .no
+            // The Mac selects what was typed already, and the next letter would replace it.
+            editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
         }
     }
 

@@ -129,6 +129,29 @@ import Testing
         #expect(!desk.input.isCovered())
     }
 
+    /// What is typed before the box is drawn is in it, and nothing on the screen below hears it.
+    @Test func losesNoEarlyLetter() async throws {
+        let desk = try await desk()
+        func press(_ letter: String, _ code: UInt16) throws -> Bool {
+            desk.input.onEarlyKey(try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code)))
+        }
+        desk.box.open()
+        for (letter, code) in [("f", 3), ("8", 28), ("x", 7)] as [(String, UInt16)] { #expect(try press(letter, code)) }
+        #expect(try press("\u{7f}", 51) && desk.box.text == "f8")
+        #expect(try press("\r", 36) && !desk.box.isOpen)
+        try await until { desk.model.camera.values[.aperture]?.name == "f/8" }
+    }
+
+    /// Fast enough to be drawn between two letters.
+    @Test func isQuick() async throws {
+        let desk = try await desk(), clock = ContinuousClock()
+        desk.box.open()
+        var slowest = Duration.zero
+        for text in ["f", "focus", "focus stack, front to back, 20 photos", "how do i connect over wifi", "f8, ISO 100, hide the grid and stack 20 photos"] { slowest = max(slowest, clock.measure { desk.box.text = text }) }
+        print("Slowest list: \(slowest)")
+        #expect(slowest < .milliseconds(400))
+    }
+
     /// Every switch of the box has a state, or it could turn the wrong way.
     @Test func knowsEachSwitch() async throws {
         let desk = try await desk(hasCamera: false)

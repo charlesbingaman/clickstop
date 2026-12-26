@@ -18,6 +18,8 @@ final class InputMonitor {
 
     /// Whether something lies over the screen that keeps keys and scrolling to itself.
     var isCovered: () -> Bool = { false }
+    /// Takes keys that come before the cursor is in the field of what lies there. True when it used the event.
+    var onEarlyKey: (NSEvent) -> Bool = { _ in false }
 
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
@@ -63,7 +65,8 @@ final class InputMonitor {
         // Never held back by a sheet or a text field, or something held down would stay down.
         if event.type == .keyUp { return onKeyUp(event) }
         if event.type == .keyDown, event.modifierFlags.contains(.command) { Self.refreshMenus() }
-        guard let window, let source = event.window, window.attachedSheet == nil, !isCovered() else { return false }
+        guard let window, let source = event.window, window.attachedSheet == nil else { return false }
+        if isCovered() { return event.type == .keyDown && source === window && !(source.firstResponder is NSText) && onEarlyKey(event) }
         if event.type == .keyDown {
             guard source === window || source.parent === window, !(source.firstResponder is NSText), isForScreen(event) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
