@@ -94,7 +94,22 @@ final class TourGuide: ObservableObject {
         if stage == .end { go(to: index) } else if index > 0 { go(to: index - 1) }
     }
 
+    /// These are not on a screen with few controls, or cannot be tried there.
+    private static let forAll: Set<String> = ["own-dials", "burst", "setups", "series"]
+    private static let spotsForAll: Set<TourSpot> = [.series, .client, .setups, .onSet]
+    private var broughtControls = false
+
+    private func bringControls(for step: TourStep) {
+        guard let settings, !settings.choices.showsAllControls, Self.forAll.contains(step.id) || step.spot.map(Self.spotsForAll.contains) == true else { return }
+        settings.choices.showsAllControls = true
+        broughtControls = true
+    }
+
     func end() {
+        if broughtControls {
+            settings?.choices.showsAllControls = false
+            broughtControls = false
+        }
         watch?.cancel()
         watch = nil
         chapter = nil
@@ -111,6 +126,7 @@ final class TourGuide: ObservableObject {
     private func go(to index: Int) {
         (self.index, stage, start, hasArrived, isNew) = (index, .open, nil, false, true)
         guard let step, let keys = settings?.keys else { return }
+        bringControls(for: step)
         // The card never takes the keyboard, so VoiceOver would not find out about it.
         AccessibilityNotification.Announcement("\(step.title). \(step.text.plain(keys))").post()
         look()

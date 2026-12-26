@@ -31,7 +31,12 @@ struct CameraBrand {
                                   hasOtherDevices: true) {
         SonySession(transport: $0, following: $1 as? SonySession)
     }
+#if APPSTORE
+    // Sony cameras are not in the App Store build yet.
+    static let all = [canon]
+#else
     static let all = [canon, sony]
+#endif
 }
 
 /// A camera that is ready to be connected.

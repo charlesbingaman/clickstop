@@ -1,21 +1,30 @@
 extension Handbook {
-    static let firstSteps: [Article] = [
+    /// The App Store build has no Sony cameras yet.
+#if APPSTORE
+    static let hasSony = false
+#else
+    static let hasSony = true
+#endif
+
+    static let firstSteps: [Article] = beforeSony + sony + afterSony
+
+    private static let beforeSony: [Article] = [
         Article("first-shoot", "Your first shoot", "camera", "From the cable to finished picks in seven steps.", step: "name", words: "begin start getting started quick basics workflow", """
             1. **Connect the camera** with a USB cable and turn it on. The live view appears by itself. If it does not, see
             [Connect a camera](connect).
-            2. **Name the shoot.** Press {newShoot} and type a name. A first set is optional. Every photo is filed and named from this.
+            2. **Name the shoot.** Clickstop asks for a name as soon as the camera is there. {newShoot} asks again. Every photo is filed and named from this.
             3. **Set the exposure.** Point at a dial and scroll, drag it, or press its key and then the arrow keys.
             4. **Focus.** Click the place in the live view that should be sharp.
-            5. **Take the photo** with {takePhoto}, the round button, or the camera's own shutter button. It arrives in the filmstrip below.
+            5. **Take the photo** with {takePhoto}, the round button, or the camera's own shutter button. It is large for two seconds, and stays in the filmstrip.
             6. **Look and mark.** {switchView} opens the newest photo, and {pick} marks it as a pick. {switchView} goes back.
             7. **Start the next set** with {changeSet} whenever the product, dish or look changes.
 
-            When you are done, {library} opens the library. {openLarge@grid} starts choosing there, and the picks go on to
-            [Lightroom Classic](lightroom) or [a folder](copies).
+            When you are done, {library} opens the library. {openLarge@grid} starts choosing there, and {export} sends the
+            picks to AirDrop, Mail, a folder or [Lightroom Classic](lightroom).
 
             > Photos stay on the memory card as well. Clickstop copies them and never deletes one from the card.
             """),
-        Article("connect", "Connect a camera", "cable.connector", "One USB cable, and no software or account from the camera's maker.", words: "usb cable tether plug r5 r5c 5ds r5 c wifi adapter hub sony alpha pc remote", """
+        Article("connect", "Connect a camera", "cable.connector", "One USB cable, and no software or account from the camera's maker.", words: "usb cable tether plug r5 r5c 5ds r5 c wifi adapter hub\(hasSony ? " sony alpha pc remote" : "")", """
             Clickstop connects by itself as soon as it finds a camera, and again after the cable was out. If nothing happens, go through these:
 
             @ power | Wake the camera | Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO.
@@ -23,46 +32,23 @@ extension Handbook {
             @ sdcard | Allow the removable volume | When macOS asks whether Clickstop may use files on a removable volume, choose Allow. It means the card in the camera, and without it no app can control the camera. To change the answer, open **System Settings > Privacy & Security > Files & Folders** and turn on Removable Volumes under Clickstop.
             @ laptopcomputer | Plug it into the Mac itself | Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow.
             @ wifi.slash | Turn off Wi-Fi on the camera | While it is on, some EOS cameras ignore the cable.
-            @ gearshape | Check the camera's USB setting | On a Canon, if its Set-up menu has "Choose USB connection app", choose "Photo Import/Remote Control". On a Sony, USB Connection has to be [PC Remote](sony).
+            @ gearshape | Check the camera's USB setting | On a Canon, if its Set-up menu has "Choose USB connection app", choose "Photo Import/Remote Control".\(hasSony ? " On a Sony, USB Connection has to be [PC Remote](sony)." : "")
             @ xmark.app | Quit other camera apps | Only one app at a time can control the camera: EOS Utility, Lightroom's tethering, Capture One, Imaging Edge and Photos each hold on to it.
 
             ## Which cameras
             The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with
             EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
 
-            [Sony cameras](sony) are next. The A5100 has been tried: live view, settings and photos work. Other models have only been tried with a simulated camera.
-
+            \(hasSony ? "[Sony cameras](sony) are next. The A5100 has been tried: live view, settings and photos work. Other models have only been tried with a simulated camera.\n\n" : "")\
             ## A fast cable
             Click the camera's name in the toolbar to see how it is connected. **USB 3** copies photos several times as fast as USB 2, and the difference is
             often only the cable. The same panel shows the battery, the room on the card and on your drives, and whether photos are in two places.
 
             Is a cable in the way? [Connect over Wi-Fi](wireless) instead.
             """),
-        Article("sony", "Shoot with a Sony", "camera.badge.ellipsis", "One setting on the camera, and what is different from a Canon.", words: "alpha a5100 a6000 a7r ii ilx-lr1 ilce pc remote mass storage mtp arw usb connection", """
-            > Sony support is new. Live view, settings and photos work on a real A5100. Bulb, series, movies and all other models have only been tried with a simulated camera.
+    ]
 
-            ## Set it to PC Remote
-            1. On the camera, press **MENU** and open the Setup menu, the one with the toolbox.
-            2. Choose **USB Connection**, then **PC Remote**. On newer cameras it stands under **USB** or **Network**.
-            3. Unplug the cable and plug it in again. The camera changes over only then.
-
-            In its other settings, **Auto**, **Mass Storage** and **MTP**, the camera is a disk for the Mac and cannot be controlled. That is the one to use for [Import](import).
-
-            ## Where the photos are
-            > Older cameras such as the A5100 and A7R II write **nothing to the memory card** while they are on PC Remote. Each photo goes to the Mac, and only there. Clickstop fetches it at once, and says so on the shooting screen.
-
-            @ externaldrive | Two places | Turn on the second copy in **Settings > Files**, because there is none on the card.
-            @ cable.connector | If the cable comes out | Photos that have arrived stay in the app until they are saved. One that was still in the camera is lost.
-            @ sdcard | Newer cameras | From about 2020 on they write to the card as well, and Clickstop asks them to do both.
-
-            ## What is different
-            @ dial.medium | Dials | An older camera turns its values one step after the other, so a long way takes a moment.
-            @ scope | Without focusing | A Sony focuses with every half press. For a photo without focusing, Clickstop sets it to manual focus for a moment and back again.
-            @ viewfinder | Place to focus | Only newer cameras can be told where to focus. On the others, set the focus area on the camera.
-            @ dial.low | Mode, zoom and focus point | An A5100 lets nobody change these over the cable. Set the shooting mode in its menu, zoom at the lens, and choose the focus area on the camera.
-            @ video.slash | No live view | An A5100 set to movies refuses to start it. Choose a photo mode on the camera, such as Auto or M.
-            @ photo.on.rectangle | RAW files | They end in ARW, and are filed, shown, rated and handed on like Canon's.
-            """),
+    private static let afterSony: [Article] = [
         Article("wireless", "Connect over Wi-Fi", "wifi", "Shoot without a cable, when it would be in the way.", words: "wireless wlan network pair pairing eos utility cable free ip address smartphone", """
             Open **Camera > Connect over Wi-Fi** and follow its steps on the camera. The names below are those of an EOS R5.
             1. Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi.
@@ -94,6 +80,10 @@ extension Handbook {
             @ button.programmable | Shutter button | Takes the photo, or starts and stops a [series](series).
             @ film | Filmstrip | The photos of this set, the newest first. An orange triangle says that [something changed on the set](set-watch). The two buttons beside it are for [marking](marking-buttons).
 
+            ## Few controls, or all of them
+            If Clickstop is new to you, it begins with what every photo needs: shutter speed, aperture, ISO, the file format, the focus, and one more for what you shoot.
+            **All Controls** in the toolbar, or {allControls}, brings the rest, and takes it away again. Nothing that you arranged is lost.
+
             ## The buttons on every large picture
             They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order.
             @ plus.magnifyingglass | Zoom | Closer, and back to the whole picture. {zoom@live} does the same.
@@ -124,11 +114,43 @@ extension Handbook {
             @ keyboard | Practice the shortcuts | Clickstop says what to do, and you press the key. Nothing happens to your photos. Keys that you miss come back sooner.
             @ hand.point.up.left | Tips | Rest the pointer on any button to read what it does and which key does the same.
 
-            The tour and the practice follow the kind of work you do most, which you choose on the first page of this window. You can change it at any time.
+            The tour and the practice follow the kind of work you do most, which you choose at the first start or on the first page of this window. You can change it at any time.
 
             ! manual tour practiceKeys help
 
             > All of them show **your** keys. If you change a shortcut in Settings, the manual, the tour and the practice change with it.
             """),
     ]
+
+#if APPSTORE
+    private static let sony: [Article] = []
+#else
+    private static let sony: [Article] = [
+        Article("sony", "Shoot with a Sony", "camera.badge.ellipsis", "One setting on the camera, and what is different from a Canon.", words: "alpha a5100 a6000 a7r ii ilx-lr1 ilce pc remote mass storage mtp arw usb connection", """
+            > Sony support is new. Live view, settings and photos work on a real A5100. Bulb, series, movies and all other models have only been tried with a simulated camera.
+
+            ## Set it to PC Remote
+            1. On the camera, press **MENU** and open the Setup menu, the one with the toolbox.
+            2. Choose **USB Connection**, then **PC Remote**. On newer cameras it stands under **USB** or **Network**.
+            3. Unplug the cable and plug it in again. The camera changes over only then.
+
+            In its other settings, **Auto**, **Mass Storage** and **MTP**, the camera is a disk for the Mac and cannot be controlled. That is the one to use for [Import](import).
+
+            ## Where the photos are
+            > Older cameras such as the A5100 and A7R II write **nothing to the memory card** while they are on PC Remote. Each photo goes to the Mac, and only there. Clickstop fetches it at once, and says so on the shooting screen.
+
+            @ externaldrive | Two places | Turn on the second copy in **Settings > Files**, because there is none on the card.
+            @ cable.connector | If the cable comes out | Photos that have arrived stay in the app until they are saved. One that was still in the camera is lost.
+            @ sdcard | Newer cameras | From about 2020 on they write to the card as well, and Clickstop asks them to do both.
+
+            ## What is different
+            @ dial.medium | Dials | An older camera turns its values one step after the other, so a long way takes a moment.
+            @ scope | Without focusing | A Sony focuses with every half press. For a photo without focusing, Clickstop sets it to manual focus for a moment and back again.
+            @ viewfinder | Place to focus | Only newer cameras can be told where to focus. On the others, set the focus area on the camera.
+            @ dial.low | Mode, zoom and focus point | An A5100 lets nobody change these over the cable. Set the shooting mode in its menu, zoom at the lens, and choose the focus area on the camera.
+            @ video.slash | No live view | An A5100 set to movies refuses to start it. Choose a photo mode on the camera, such as Auto or M.
+            @ photo.on.rectangle | RAW files | They end in ARW, and are filed, shown, rated and handed on like Canon's.
+            """),
+    ]
+#endif
 }
