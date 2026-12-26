@@ -26,14 +26,14 @@ struct SettingsView: View {
                 Section("After a Shot") {
                     Toggle(isOn: $settings.choices.showsNewPhotos) {
                         Text("Show the new photo large for two seconds")
-                        Text("Any key or click ends it. Bursts, series and zoomed live views are left alone.")
+                        Text("Any key or click ends it. Only when the camera is set to single shots, and not in a series or a zoomed live view.")
                     }
                 }
                 Section {
                     Toggle("Rotate the live view with the camera", isOn: Binding(get: { settings.choices.rotatesWithCamera }, set: { settings.rotate(model, to: $0 ? nil : model.turn) }))
                     Toggle(isOn: $settings.choices.movesPhotosAside) {
                         Text("Give a vertical picture the whole height")
-                        Text("The photos move to the side opposite the controls.")
+                        Text("The filmstrip moves to the side opposite the controls, for the live view and for photos.")
                     }
                 } header: {
                     Text("Vertical Shooting")

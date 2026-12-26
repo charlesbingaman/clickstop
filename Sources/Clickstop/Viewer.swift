@@ -70,24 +70,6 @@ struct Viewer: View {
             if model.isConnected, !settings.isEditingLines, desk.current == nil, glance == nil { LiveBar(model: model, settings: settings) }
         }
         .overlay(alignment: .bottomTrailing) { CopyStatus(copier: model.library.copier) }
-        .overlay(alignment: .topLeading) {
-            // Where the way back is in every window.
-            if desk.current != nil {
-                Button(action: model.closeReview) {
-                    HStack(spacing: 8) {
-                        Label("Back to Live View", systemImage: "camera.viewfinder")
-                        if let shortcut = settings.keys.switchKey(isBack: true) { KeyCaps(shortcut: shortcut).accessibilityHidden(true) }
-                    }
-                        .font(Theme.text(13, .medium))
-                        .padding(.horizontal, 16)
-                        .frame(height: 44)
-                        .contentShape(Capsule())
-                        .floatingGlass(in: Capsule(), isInteractive: true)
-                }
-                .buttonStyle(.plain)
-                .padding(16)
-            }
-        }
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
                 if let left = model.finishing {
@@ -111,7 +93,7 @@ struct Viewer: View {
             }
             .padding(16)
             // Below the photo's name, also where it takes two rows.
-            .padding(.top, desk.current == nil ? 0 : 106)
+            .padding(.top, desk.current == nil ? 0 : 58)
         }
     }
 
@@ -234,8 +216,7 @@ struct Viewer: View {
 
     @ViewBuilder private var picture: some View {
         if desk.current != nil {
-            // Room for the button that leads back.
-            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .shooting, cornerRoom: 52,
+            PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .photo,
                        note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
                 .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
         } else if model.hasFrame {

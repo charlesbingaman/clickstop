@@ -148,14 +148,14 @@ import UniformTypeIdentifiers
 
     @Test func closesTheColumnAndOpensItAgain() throws {
         var choices = CullChoices()
-        #expect(choices.showsTones && choices.showsDetails, "Both are there from the start")
+        #expect(choices.showsAdjusting && choices.showsTones && choices.showsDetails, "All three are there from the start")
         choices.showsColumn = false
         #expect(!PhotoColumn.isShown(choices) && !choices.showsTones && !choices.showsDetails && !choices.showsCloseUps)
         choices = try JSONDecoder().decode(CullChoices.self, from: JSONEncoder().encode(choices))
         #expect(!PhotoColumn.isShown(choices), "It stays closed")
         choices.showsTones = true
         #expect(choices.showsTones && choices.showsDetails, "What was in it comes back")
-        (choices.showsTones, choices.showsDetails) = (false, false)
+        (choices.showsAdjusting, choices.showsTones, choices.showsDetails) = (false, false, false)
         #expect(!PhotoColumn.isShown(choices, hasCloseUps: false) && PhotoColumn.isShown(choices))
         // Off was only the usual choice of an older version.
         #expect(try JSONDecoder().decode(CullChoices.self, from: Data(#"{"showsTones":false,"showsDetails":false}"#.utf8)).showsTones)

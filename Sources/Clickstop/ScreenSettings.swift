@@ -47,6 +47,9 @@ struct ScreenChoices: Codable, Equatable {
 
     enum Corner: String, Codable, CaseIterable { case topLeft = "Top Left", bottomLeft = "Bottom Left", bottomRight = "Bottom Right" }
 
+    /// Around a picture of this shape, live or taken.
+    func panels(isUpright: Bool) -> PanelLayout { isUpright && movesPhotosAside ? layout.upright : layout }
+
     var overlaySet: OverlaySet {
         get { overlaySets[min(overlayIndex, overlaySets.count - 1)] }
         set { overlaySets[min(overlayIndex, overlaySets.count - 1)] = newValue }

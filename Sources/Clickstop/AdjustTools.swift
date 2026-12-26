@@ -10,97 +10,97 @@ extension ToolSymbol {
 }
 
 /// Exposure, white balance and crop, beside the photo. A look for the screen and for finished copies, never written into the photo.
+///
+/// It is there for every photo one steps to, so its parts are only drawn again when what they show is another.
 struct AdjustCard: View {
     @ObservedObject var desk: PhotoDesk
     /// For the marks, which a change by undo goes through.
     @ObservedObject var marks: MarkBook
     let item: CullItem
-    @Environment(\.keys) private var keys
+    /// Along the bottom of the window: the sliders stand beside the rest.
+    var isLow = false
 
     var body: some View {
-        let look = desk.adjustment
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 0) {
-                Text("Adjust").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                button("Click something gray in the photo", ToolSymbol.gray, isOn: desk.isPickingGray, action: desk.togglePickingGray)
-                button("Crop", ToolSymbol.crop, .crop, isOn: desk.cropping != nil, action: desk.toggleCropping)
-                more(look)
-            }
-            ForEach(PhotoDesk.Slider.allCases, id: \.self) { slider in row(slider) }
-            HStack {
-                Toggle("Original", isOn: Binding(get: { desk.showsOriginal }, set: { _ in desk.toggleOriginal() }))
-                    .toggleStyle(.button).disabled(!look.changesLight)
-                    .tip("Show exposure and colors as the camera made them", .showOriginal)
-                Spacer()
-                Button("Reset") { desk.resetAdjustment() }.disabled(look.isEmpty)
-                    .help("Remove exposure, white balance and crop")
-            }
-            .padding(.top, 6)
-            if desk.lookForNew != nil {
-                Divider().padding(.vertical, 6)
-                HStack(alignment: .firstTextBaseline) {
-                    Text("New photos get \(desk.lookForNew?.look.words ?? "")").foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Button("Stop") { desk.useForNewPhotos(false) }
+        Group {
+            if isLow {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        title
+                        AdjustButtons(desk: desk, isLow: true).equatable().padding(.leading, -8)
+                        AdjustFoot(desk: desk).equatable().controlSize(.small)
+                    }
+                    .fixedSize()
+                    VStack(spacing: 0) { sliders }
                 }
-                .accessibilityElement(children: .contain)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 0) {
+                        title
+                        Spacer()
+                        AdjustButtons(desk: desk).equatable()
+                    }
+                    sliders
+                    AdjustFoot(desk: desk).equatable().padding(.top, 6)
+                    if desk.lookForNew != nil {
+                        Divider().padding(.vertical, 6)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("New photos get \(desk.lookForNew?.look.words ?? "")").foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            Button("Stop") { desk.useForNewPhotos(false) }
+                        }
+                        .accessibilityElement(children: .contain)
+                    }
+                }
             }
         }
         .font(Theme.text(12))
-        .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 12)
+        .padding(.horizontal, 14).padding(.top, isLow ? 10 : 6).padding(.bottom, isLow ? 6 : 12)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Adjust")
         // The first change is then as quick as the next ones.
         .task(id: item.rawFile) { desk.openRaw() }
     }
 
-    private func row(_ slider: PhotoDesk.Slider) -> some View {
-        let value = desk.value(of: slider), start = desk.start(of: slider), range = desk.range(of: slider), words = desk.words(for: slider)
-        let isKelvin = slider == .temperature && desk.isRaw
-        return HStack(alignment: .top, spacing: 8) {
-            Text(slider.rawValue).foregroundStyle(Theme.soft).frame(width: 56, height: 28, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { desk.resetAdjustment(slider) }
-                .accessibilityHidden(true)
-            LookSlider(value: value, start: start, range: range, isReciprocal: isKelvin, scale: scale(slider), name: slider.name, words: words) {
-                desk.drag(slider, to: $0, isHeld: $1)
-            } letGo: { desk.letGo() }
-            .frame(height: LookSlider.height)
-            LookValue(name: slider.name, words: words, isChanged: value != start) { desk.adjust(slider, to: $0); desk.letGo() }
+    private var title: some View { Text("Adjust").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader) }
+
+    private var sliders: some View {
+        ForEach(PhotoDesk.Slider.allCases, id: \.self) { AdjustRow(desk: desk, slider: $0).equatable() }
+    }
+}
+
+/// The eyedropper, the crop, and the look for other photos.
+private struct AdjustButtons: View, Equatable {
+    private struct Shown: Equatable { let isPicking, isCropping, takesNew, isForNew, isEmpty: Bool; let group, all: Int }
+
+    /// Not watched as a whole.
+    let desk: PhotoDesk
+    let isLow: Bool
+    private let shown: Shown
+    @Environment(\.keys) private var keys
+
+    init(desk: PhotoDesk, isLow: Bool = false) {
+        (self.desk, self.isLow) = (desk, isLow)
+        shown = Shown(isPicking: desk.isPickingGray, isCropping: desk.cropping != nil, takesNew: desk.takesNewPhotos, isForNew: desk.lookForNew != nil,
+                      isEmpty: desk.adjustment.isEmpty, group: desk.current.map { desk.group(of: $0.id).count } ?? 0, all: desk.items.count)
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.desk === b.desk && a.isLow == b.isLow && a.shown == b.shown }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            button("Click something gray in the photo", ToolSymbol.gray, isOn: shown.isPicking, action: desk.togglePickingGray)
+            button("Crop", ToolSymbol.crop, .crop, isOn: shown.isCropping, action: desk.toggleCropping)
+            more
         }
-        .disabled(desk.isFindingLight && slider != .exposure)
-        .frame(height: LookSlider.height)
-        .contentShape(Rectangle())
-        .background(PlaceFinder(place: desk.sliderPlaces[slider]!))
-        .help(tip(slider))
     }
 
-    private func scale(_ slider: PhotoDesk.Slider) -> LookSlider.Scale {
-        switch slider {
-        case .exposure: .stops
-        case .temperature: .colors(.systemBlue, .systemYellow)
-        case .tint: .colors(.systemGreen, .systemPink)
-        }
-    }
-
-    /// "Scroll here for thirds of a stop, double-click the name for 0 ([ and ])"
-    private func tip(_ slider: PhotoDesk.Slider) -> String {
-        let pair: [KeyCommand] = switch slider { case .exposure: [.darker, .brighter]; case .temperature: [.cooler, .warmer]; case .tint: [] }
-        let names = pair.compactMap { keys.shortcut(for: $0)?.title }
-        let start = slider == .exposure || !desk.isRaw ? "0" : "as shot"
-        return (slider == .exposure ? "Scroll here for thirds of a stop" : "Scroll here to change it") + ", click the number to type one, double-click the name for \(start)"
-            + (names.isEmpty ? "" : " (\(names.joined(separator: " and ")))")
-    }
-
-    private func more(_ look: PhotoAdjustment) -> some View {
-        let group = desk.group(of: item.id)
-        return Menu {
-            Button("Apply to Its Group of \(group.count)") { desk.giveLook(to: group) }.disabled(group.count < 2)
-            Button("Apply to All \(desk.items.count) Photos") { desk.giveLook(to: desk.items) }.disabled(desk.items.count < 2)
-            if desk.takesNewPhotos {
+    private var more: some View {
+        Menu {
+            Button("Apply to Its Group of \(shown.group)") { if let photo = desk.current { desk.giveLook(to: desk.group(of: photo.id)) } }.disabled(shown.group < 2)
+            Button("Apply to All \(shown.all) Photos") { desk.giveLook(to: desk.items) }.disabled(shown.all < 2)
+            if shown.takesNew {
                 Divider()
-                Toggle("Use for New Photos", isOn: Binding(get: { desk.lookForNew != nil }, set: { desk.useForNewPhotos($0) })).disabled(look.isEmpty && desk.lookForNew == nil)
+                Toggle("Use for New Photos", isOn: Binding(get: { desk.lookForNew != nil }, set: { desk.useForNewPhotos($0) })).disabled(shown.isEmpty && !shown.isForNew)
             }
         } label: {
             Image(systemName: "ellipsis.circle").font(.system(size: 14, weight: .medium)).frame(width: 34, height: 34).contentShape(Rectangle())
@@ -122,6 +122,95 @@ struct AdjustCard: View {
         .help(command.map { keys.tip(name, $0, in: .photo) } ?? name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Back to the photo as it was taken, for a look or for good.
+private struct AdjustFoot: View, Equatable {
+    private struct Shown: Equatable { let isOriginal, changesLight, isEmpty: Bool }
+
+    /// Not watched as a whole.
+    let desk: PhotoDesk
+    private let shown: Shown
+
+    init(desk: PhotoDesk) {
+        self.desk = desk
+        let look = desk.adjustment
+        shown = Shown(isOriginal: desk.showsOriginal, changesLight: look.changesLight, isEmpty: look.isEmpty)
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.desk === b.desk && a.shown == b.shown }
+
+    var body: some View {
+        HStack {
+            Toggle("Original", isOn: Binding(get: { desk.showsOriginal }, set: { _ in desk.toggleOriginal() }))
+                .toggleStyle(.button).disabled(!shown.changesLight)
+                .tip("Show exposure and colors as the camera made them", .showOriginal)
+            Spacer()
+            Button("Reset") { desk.resetAdjustment() }.disabled(shown.isEmpty)
+                .help("Remove exposure, white balance and crop")
+        }
+    }
+}
+
+/// One slider with its name and its number.
+private struct AdjustRow: View, Equatable {
+    private struct Shown: Equatable {
+        let value, start: Double
+        let range: ClosedRange<Double>
+        let words: String
+        let isRaw, isOff: Bool
+    }
+
+    /// Not watched as a whole.
+    let desk: PhotoDesk
+    let slider: PhotoDesk.Slider
+    private let shown: Shown
+    @Environment(\.keys) private var keys
+
+    init(desk: PhotoDesk, slider: PhotoDesk.Slider) {
+        (self.desk, self.slider) = (desk, slider)
+        shown = Shown(value: desk.value(of: slider), start: desk.start(of: slider), range: desk.range(of: slider), words: desk.words(for: slider),
+                      isRaw: desk.isRaw, isOff: desk.isFindingLight && slider != .exposure)
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.desk === b.desk && a.slider == b.slider && a.shown == b.shown }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(slider.rawValue).foregroundStyle(Theme.soft).frame(width: 56, height: 28, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { desk.resetAdjustment(slider) }
+                .accessibilityHidden(true)
+            LookSlider(value: shown.value, start: shown.start, range: shown.range, isReciprocal: slider == .temperature && shown.isRaw, scale: scale,
+                       name: slider.name, words: shown.words) {
+                desk.drag(slider, to: $0, isHeld: $1)
+            } letGo: { desk.letGo() }
+            .frame(height: LookSlider.height)
+            LookValue(name: slider.name, words: shown.words, isChanged: shown.value != shown.start) { desk.adjust(slider, to: $0); desk.letGo() }
+        }
+        .disabled(shown.isOff)
+        .frame(height: LookSlider.height)
+        .contentShape(Rectangle())
+        .background(PlaceFinder(place: desk.sliderPlaces[slider]!))
+        .help(tip)
+    }
+
+    private var scale: LookSlider.Scale {
+        switch slider {
+        case .exposure: .stops
+        case .temperature: .colors(.systemBlue, .systemYellow)
+        case .tint: .colors(.systemGreen, .systemPink)
+        }
+    }
+
+    /// "Scroll here for thirds of a stop, double-click the name for 0 ([ and ])"
+    private var tip: String {
+        let pair: [KeyCommand] = switch slider { case .exposure: [.darker, .brighter]; case .temperature: [.cooler, .warmer]; case .tint: [] }
+        let names = pair.compactMap { keys.shortcut(for: $0)?.title }
+        let start = slider == .exposure || !shown.isRaw ? "0" : "as shot"
+        return (slider == .exposure ? "Scroll here for thirds of a stop" : "Scroll here to change it") + ", click the number to type one, double-click the name for \(start)"
+            + (names.isEmpty ? "" : " (\(names.joined(separator: " and ")))")
     }
 }
 

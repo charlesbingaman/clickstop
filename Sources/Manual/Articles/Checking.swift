@@ -49,7 +49,7 @@ extension Handbook {
             {=Delete} removes it, and {=Return} ends.
 
             ## On photos too
-            The same lines and crop can lie on a photo you have taken: {overlays@culling} in the library, {overlays@photo} beside the live view.
+            The same lines and crop can lie on a photo you have taken, with the same key.
 
             ! overlays nextGrid ownLines inspector mirror
             """),
@@ -91,18 +91,18 @@ extension Handbook {
             ## The window
             In **Settings > Layout** you choose whether the photos move aside for a vertical picture. The two layouts with a panel at each side are there too, if you like them all the time.
 
-            An open photo never moves the filmstrip. The window follows the camera again once you are back in the live view.
+            While a photo is open, the window follows that photo and not the camera, also in the library and on a card. If you run through many photos, it waits until you stop.
 
             ! rotateLeft rotateRight autoRotate
             """),
         Article("look", "The photo you just took", "photo", "Check it at full size without leaving the set.", step: "look", words: "review playback preview newest last photo info metadata exif compare column", """
-            Each new photo is large for two seconds, and then the live view is back. {switchView} or a click keeps it open, and any other key ends it. During bursts, series and movies, and while you focus or line something up, the live view stays. The switch for it is in **Settings > Layout**.
+            Each new photo is large for two seconds, and then the live view is back. {switchView} or a click keeps it open, and any other key ends it. This is only so while the camera is set to single shots. In every other drive mode, during series and movies, and while you focus or line something up, the live view stays. The switch for it is in **Settings > Layout**.
 
             {switchView} opens the newest photo and goes back to the live view. Or click any photo in the filmstrip. {nextPhoto@photo} and {previousPhoto@photo} go through the set.
 
             ## Beside the photo
-            The histogram and the info take the place of the dials for as long as a photo is open, and nothing lies over the picture. The cross closes them.
-            {histogram@photo} or {photoInfo@photo} brings them back, as do the buttons beside the photo. They are where the live view has them.
+            It is the page that you know from [culling](culling), with the same buttons and keys. [Adjust](adjust), the histogram, the info and close-ups take the place of the dials for as long as a photo is open, in this order, and nothing lies over the picture. The cross closes them.
+            {adjust}, {histogram@photo} or {photoInfo@photo} brings them back, as do the buttons beside the photo.
 
             **Info** is what the camera wrote: exposure, mode, metering, flash, white balance, lens and serial numbers. Over the live view, {photoInfo@live} shows what the
             camera is set to now, with the exposure in large type, its battery, the room on the card, and the name of the next photo.
@@ -113,7 +113,7 @@ extension Handbook {
             @ dot.viewfinder | Check the focus | {focusAreas@photo} shows where the camera focused.
             @ hand.draw | Drag it out | Drag a photo from the filmstrip into Mail, Messages or the Finder. That makes a copy.
 
-            If a new photo arrives while you look at one, yours stays on screen.
+            The arrow at the top left leads back to the live view, as {switchView} and {=Esc} do. If a new photo arrives while you look at one, yours stays on screen.
 
             ! switchView newestPhoto liveView photoInfo firstPhoto lastPhoto
             """),

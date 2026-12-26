@@ -21,7 +21,7 @@ enum BarPlace {
         let taken: CGFloat = switch self {
         case .shooting: 860 + name
         case .simple: 775 + name
-        case .culling: 760
+        case .culling: 880
         case .library: 1000
         }
         let room = window - taken - beside
@@ -94,7 +94,7 @@ private struct BarLabel: View {
         HStack(spacing: 8) {
             BarSign()
             if width >= BarPlace.least {
-                Text(width >= 330 ? "Type what you want, like f8, ISO 100" : "Type what you want").font(BarSign.font).foregroundStyle(.secondary).lineLimit(1)
+                Text(width >= 370 ? "Type what you want, like f8, ISO 100" : width >= 230 ? "Type what you want" : "Type a command").font(BarSign.font).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
             }
             CommandKey(command: .commandBox)
