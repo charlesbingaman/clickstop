@@ -1,0 +1,40 @@
+name: Adjusting, seen once
+on:
+  push:
+    branches: [adjust-look]
+permissions:
+  contents: write
+concurrency:
+  group: adjust-look
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p shots
+          set -o pipefail
+          scripts/make-app.sh 2>&1 | tee /tmp/build.txt | grep -E "error|warning: var|Built|Compiling|Build" || true
+          grep -E "error:|warning:" /tmp/build.txt | sort -u > shots/build.txt || true
+          tail -15 /tmp/build.txt >> shots/build.txt
+          test -d dist/Clickstop.app
+      - name: Look
+        run: |
+          for tool in mode window click; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
+          /tmp/mode | tee shots/modes.txt; sleep 2
+          defaults write com.apple.dock autohide -bool true; killall Dock
+          d="check/library/2026.12.26 Samples/Day"; mkdir -p "$d"; n=0
+          b='https://raw.pixls.us/getfile.php/'
+          for u in '4694/nice/Canon%20-%20EOS%20R5%20-%203:2.CR3' '4698/nice/Canon%20-%20EOS%20R5%20-%203:2.CR3' '2974/nice/Canon%20-%20EOS%205DS%20R%20-%20RAW%20(3:2).CR2'; do n=$((n+1)); curl -sL -g --max-time 200 "$b$u" -o "$d/2026.12.26_Samples_000$n.${u##*.}"; done
+          ls -l "$d" > shots/files.txt; (cd "$d" && shasum *) > shots/sums.txt
+          check/look.sh shots raws beside bright
+          (cd /tmp/library/2026.12.26*/Day && shasum *.CR?) | diff - shots/sums.txt > shots/changed.txt || true
+          find /tmp/library "$TMPDIR/Clickstop demo" -name adjustments.json -exec cat {} + > shots/adjustments.txt || true
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir out && cp -R shots out/ && cd out && git init -q -b adjust-pictures && git add -A
+          git -c user.name=look -c user.email=look@localhost commit -qm "Pictures, to be deleted"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" adjust-pictures
