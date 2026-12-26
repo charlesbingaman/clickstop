@@ -303,8 +303,9 @@ final class BoxModel: ObservableObject {
                 if isStopped { throw CancellationError() }
             }
         case .setUp(let plan):
-            model.series.plan = fitted(plan, model)
             try run(.series, actions)
+            // Closed again without a start, it must not leave a shutter that takes photos without end.
+            model.series.planOnce(fitted(plan, model))
         case .newShoot(let name):
             guard !model.series.isRunning else { throw Refusal(words: "A series is running") }
             model.startShoot(model.shoot(named: name))

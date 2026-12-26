@@ -22,7 +22,10 @@ final class SeriesControl: ObservableObject {
     var onPress: (() -> Void)?
     @Published private(set) var isStopping = false
     /// Whether the series panel is open.
-    @Published var isOpen = false
+    @Published var isOpen = false {
+        // Closed without a start, a plan for one time is over too. Start closes the panel just before it starts.
+        didSet { if oldValue, !isOpen { Task { if !isOpen, !isRunning { planAsBefore() } } } }
+    }
 
     private var task: Task<Void, Never>?
 
@@ -39,6 +42,12 @@ final class SeriesControl: ObservableObject {
         usual = usual ?? self.plan
         once = plan
         self.plan = plan
+    }
+
+    /// Whoever goes on working with a plan wants to keep it.
+    func keepPlan() {
+        (usual, once) = (nil, nil)
+        keep()
     }
 
     /// Back to what the shutter did before, unless the plan was changed by hand since.
@@ -219,6 +228,7 @@ struct SeriesPanel: View {
                 Text("Far to near").tag(FocusDirection.near)
             }
             Button("Set the Range on the Live View…") {
+                series.keepPlan()
                 series.isOpen = false
                 model.focus.isOpen = true
             }

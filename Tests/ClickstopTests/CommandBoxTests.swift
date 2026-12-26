@@ -71,11 +71,26 @@ import Testing
         try await until { model.desk.items.count == 3 }
     }
 
+    /// Closed without a start, the shutter does what it did before, now and after the next launch.
     @Test func opensThePanelFilledIn() async throws {
-        let desk = try await desk()
+        let desk = try await desk(), series = desk.model.series, before = series.plan
         type("timelapse", in: desk)
-        try await until { desk.model.series.isOpen }
-        #expect(!desk.model.series.isRunning && desk.model.series.plan.rounds == 0)
+        try await until { series.isOpen && series.plan.rounds == 0 }
+        #expect(!series.isRunning && SeriesControl().plan == before)
+        series.isOpen = false
+        try await until { series.plan == before }
+        #expect(!series.isRunning && SeriesControl().plan == before)
+        // What was changed by hand in the panel stays.
+        type("timelapse", in: desk)
+        try await until { series.isOpen && series.plan.rounds == 0 }
+        // Still one photo at a time, because the tests share what is saved.
+        var byHand = before
+        byHand.stackCount += 1
+        series.plan = byHand
+        series.isOpen = false
+        try await until { SeriesControl().plan == byHand }
+        #expect(series.plan == byHand)
+        series.plan = before
     }
 
     /// "Hide" hides, however often it is said.
