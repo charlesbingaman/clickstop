@@ -44,4 +44,6 @@ rest() {
     dist/Clickstop.app/Contents/MacOS/Clickstop --library /tmp/library 2>> "$out/errors.txt" & app=$!; sleep 8; osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $app) to true"; sleep 1; code 53; size 1600 900; shot none-1; box; shot none-2; code 53; size 1140 800; shot none-3; stop
     begin 1512 900 '{"appearance":"Dark"}' --tour products --step type; sleep 3; shot tour-1; box; shot tour-2; stop
 }
+nudges() { for n in 0 1 2 3 4; do export NUDGE=$n; begin 1512 900 "$light"; for w in 1100 1200 1300 1400 1512; do size $w 800; shot "n$n-$w"; done; stop; done; unset NUDGE
+    for w in 1100 1200 1300 1400; do begin $w 800 "$light"; stop; begin $w 800 "$light"; shot "fresh-$w"; stop; done; }
 for scene in "$@"; do "$scene"; done
