@@ -295,7 +295,7 @@ final class BoxModel: ObservableObject {
             case .once(let run):
                 run()
                 // Nothing on screen says that these are done.
-                if ["On set", "Voice control", "Client", "Focus", "Culling", "Files"].contains(entry.entry.detail), !name.title.hasSuffix("\u{2026}") { report.add(name.title, spoken: "") }
+                if ["On Set", "Voice Control", "Client", "Focus", "Culling", "Files"].contains(entry.entry.detail), !name.title.hasSuffix("\u{2026}") { report.add(name.title, spoken: "") }
             case .tell: report.add(name.title, spoken: name.title)
             case .turn, .amount: break
             }

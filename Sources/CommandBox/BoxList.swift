@@ -160,7 +160,7 @@ public struct BoxList: Sendable {
         let isFinding = sentence.wishes.contains { if case .find = $0 { true } else { false } }
         let finds = !isFinding && !isDone && text.count > 1 && !isQuestion ? [BoxRow(id: "find", title: "Find photos: \(text)", symbol: "magnifyingglass", detail: "Library", wishes: [.find(text)])] : []
         // In the library, words that are nothing else are looked for in the photos.
-        if rows.isEmpty, words.count > 1, stock.place != .grid { rows = guesses(wanted, stock) }
+        if rows.isEmpty, words.count > 1, stock.place != .grid { rows = guesses(wanted, stock).filter { !WishReader.isRefused(text) || !$0.wishes.contains(where: \.takesPhotos) } }
         return isQuestion && rows.first?.group == .guesses ? pages + rows : rows + pages + finds
     }
 
@@ -263,7 +263,8 @@ public struct BoxList: Sendable {
         if case .turnEntry(let name, let isOn)? = wishes.first, wishes.count == 1, stock.entries.first(where: { $0.id == name.id })?.isOn == isOn { row.note = isOn ? "Already on" : "Already off" }
         if case .choose(let setting)? = wishes.first, row.isPossible {
             row.title += "\u{2026}"
-            row.note = "The camera does not offer this now"
+            // Most lenses have a switch for it, and then the camera leaves it out.
+            row.note = setting == .focusMode ? "Not offered now. Look for a switch on the lens" : "The camera does not offer this now"
             row.isPossible = stock.choices[setting]?.isEmpty == false
         }
         return row

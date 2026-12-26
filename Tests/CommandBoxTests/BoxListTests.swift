@@ -153,7 +153,7 @@ import Testing
 @Suite struct BoxCatalogTests {
     static var stock: BoxStock {
         var stock = BoxListTests.stock
-        stock.choices[.quality] = ["RAW", "cRAW", "RAW + Large Fine JPEG", "cRAW + Large Fine JPEG", "Large Fine JPEG", "Small Fine JPEG"].map { SettingValue($0) }
+        stock.choices[.quality] = ["RAW", "cRAW", "RAW + Large Fine", "cRAW + Large Fine", "Large Fine JPEG", "Small Fine JPEG"].map { SettingValue($0) }
         stock.choices[.focusMode] = ["One Shot", "Servo", "Manual"].map { SettingValue($0) }
         stock.choices[.silentShutter] = ["Off", "On"].map { SettingValue($0) }
         stock.choices[.metering] = ["Evaluative", "Partial", "Spot", "Center-Weighted Average"].map { SettingValue($0) }
@@ -169,7 +169,7 @@ import Testing
 
     /// What photographers say, and the first line of the list for it.
     @Test(arguments: [
-        ("shoot raw", "File format RAW"), ("RAW+JPEG", "File format RAW + Large Fine JPEG"), ("raw and jpeg", "File format RAW + Large Fine JPEG"), ("jpeg only", "File format Large Fine JPEG"), ("burst mode", "Drive High-Speed Continuous"), ("burst off", "Drive Single"),
+        ("shoot raw", "File format RAW"), ("RAW+JPEG", "File format RAW + Large Fine"), ("raw and jpeg", "File format RAW + Large Fine"), ("jpeg only", "File format Large Fine JPEG"), ("burst mode", "Drive High-Speed Continuous"), ("burst off", "Drive Single"),
         ("manual focus", "Focus mode Manual"), ("back to autofocus", "Focus mode One Shot"), ("eye af", "Focus area Face + Tracking"), ("silent shutter off", "Silent shutter Off"), ("spot metering", "Metering Spot"),
         ("overexposed by a stop", "1 stop darker"), ("5600", "Kelvin 5600"), ("-0.7", "Compensation -0.7"), ("set everything to auto", "Set Exposure to Auto"),
         ("stack 30 images from front to back", "Focus stack, 30 photos, near to far, small steps"), ("wait 5 seconds and take a photo", "1 photo, starts in 5 seconds"), ("burst of 10", "Take 10 photos"),

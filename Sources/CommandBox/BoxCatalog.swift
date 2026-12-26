@@ -81,11 +81,11 @@ public struct BoxCatalog: Sendable {
     // MARK: Library
 
     static let library: [Item] = [
-        .init("sort Newest First", "Newest First", "arrow.up.arrow.down", "Sort the library", "sort order date time latest recent", says: ["newest first", "sort by date", "sort by newest", "sort by time", "latest first", "most recent first", "sort newest first", "sort by capture time", "newest on top"]),
-        .init("sort Oldest First", "Oldest First", "arrow.up.arrow.down", "Sort the library", "sort order date time", says: ["oldest first", "sort by oldest", "sort oldest first", "chronological", "in order taken", "earliest first"]),
-        .init("sort Name", "Sort by Name", "arrow.up.arrow.down", "Sort the library", "order file alphabetical", says: ["sort by name", "sort by file name", "alphabetical", "sort alphabetically", "order by name"]),
-        .init("sort Most Stars First", "Most Stars First", "arrow.up.arrow.down", "Sort the library", "sort order rating best", says: ["most stars first", "sort by rating", "sort by stars", "best first", "best photos first", "highest rated first", "order by rating"]),
-        .init("sort Suggested First", "Suggested First", "arrow.up.arrow.down", "Sort the library", "sort order taste ai", says: ["suggested first", "sort by suggestion", "sort by taste", "best guesses first"]),
+        .init("sort Newest First", "Newest First", "arrow.up.arrow.down", "Sort the Library", "sort order date time latest recent", says: ["newest first", "sort by date", "sort by newest", "sort by time", "latest first", "most recent first", "sort newest first", "sort by capture time", "newest on top"]),
+        .init("sort Oldest First", "Oldest First", "arrow.up.arrow.down", "Sort the Library", "sort order date time", says: ["oldest first", "sort by oldest", "sort oldest first", "chronological", "in order taken", "earliest first"]),
+        .init("sort Name", "Sort by Name", "arrow.up.arrow.down", "Sort the Library", "order file alphabetical", says: ["sort by name", "sort by file name", "alphabetical", "sort alphabetically", "order by name"]),
+        .init("sort Most Stars First", "Most Stars First", "arrow.up.arrow.down", "Sort the Library", "sort order rating best", says: ["most stars first", "sort by rating", "sort by stars", "best first", "best photos first", "highest rated first", "order by rating"]),
+        .init("sort Suggested First", "Suggested First", "arrow.up.arrow.down", "Sort the Library", "sort order taste ai", says: ["suggested first", "sort by suggestion", "sort by taste", "best guesses first"]),
         .init("clear filters", "Clear Filters", "line.3.horizontal.decrease.circle", "Library", "search reset everything", says: ["clear filters", "clear filter", "reset filter", "reset filters", "remove filter", "remove filters", "clear search", "show all photos", "show every photo", "stop filtering"]),
         .init("select all", "Select All Photos", "checkmark.circle", "Library", "selection everything", says: ["select all", "select everything", "select all photos"]),
         .init("select none", "Select Nothing", "circle.dashed", "Library", "deselect selection clear", says: ["deselect", "deselect all", "select none", "clear selection", "unselect", "unselect all"]),
@@ -103,37 +103,37 @@ public struct BoxCatalog: Sendable {
     static let screen: [Item] = live + steps + peaking + limits + corners + scopes + crop + shapes + overlay + blends + tints + surrounds + glasses + looks
 
     private static let live: [Item] = [
-        .init("clean", "Hide Everything over the Picture", "rectangle", "Live view", "clean view overlays distraction", says: ["clean view", "clean screen", "hide overlays", "hide all overlays", "hide everything", "turn everything off", "turn off all overlays", "turn off overlays", "remove all overlays", "nothing on picture", "clear screen", "all assistants off", "turn off all assistants"]),
-        .init("new photos", "Show New Photos Large", "photo", "Live view", "after shot preview review two seconds automatic", says: ["new photos large", "show new photos", "photo preview after shot", "instant review", "auto review", "show photo after shot", "show photo after shooting", "show each photo after shot", "new photo preview", "automatic preview"], isSwitch: true),
+        .init("clean", "Hide Everything over the Picture", "rectangle", "Live View", "clean view overlays distraction", says: ["clean view", "clean screen", "hide overlays", "hide all overlays", "hide everything", "turn everything off", "turn off all overlays", "turn off overlays", "remove all overlays", "nothing on picture", "clear screen", "all assistants off", "turn off all assistants"]),
+        .init("new photos", "Show New Photos Large", "photo", "Live View", "after shot preview review two seconds automatic", says: ["new photos large", "show new photos", "photo preview after shot", "instant review", "auto review", "show photo after shot", "show photo after shooting", "show each photo after shot", "new photo preview", "automatic preview"], isSwitch: true),
         .init("magnify", "Magnify While Focusing", "plus.magnifyingglass", "Focus", "zoom manual assist", says: ["focus assist", "focus magnifier", "magnify focus", "zoom while focusing"], isSwitch: true),
         .init("stack start", "Set Stack Start", "square.stack.3d.down.right", "Focus", "near point mark focus stacking begin", says: ["set stack start", "stack start", "set near", "set near point", "mark near", "set near focus", "set start of stack", "set first focus point"]),
         .init("stack end", "Set Stack End", "square.stack.3d.down.right", "Focus", "far point mark focus stacking", says: ["set stack end", "stack end", "set far", "set far point", "mark far", "set far focus", "set end of stack", "set last focus point", "set end"]),
     ]
     private static let steps: [Item] = each(["Small", "Medium", "Large"]) { size in .init("focus step \(size)", "\(size) Focus Steps", "arrow.left.and.right", "Focus", "size lens", says: ["\(size) focus steps", "\(size) focus step", "focus steps \(size)", "focus step \(size)", "focus step size \(size)"]) }
     private static let peaking: [Item] = colors + strengths
-    private static let colors: [Item] = each(["Green", "Red", "Yellow", "Blue", "White"]) { color in .init("peaking \(color)", "\(color) Focus Peaking", "scope", "Focus peaking", "color colour", says: ["\(color) peaking", "peaking \(color)", "peaking color \(color)", "peaking colour \(color)", "focus peaking \(color)", "focus peaking color \(color)", "make peaking \(color)"]) }
-    private static let strengths: [Item] = each(["Low", "Medium", "High"]) { strength in .init("peaking \(strength)", "Focus Peaking Sensitivity \(strength)", "scope", "Focus peaking", "strength amount", says: ["peaking \(strength)", "\(strength) peaking", "peaking sensitivity \(strength)", "peaking strength \(strength)", "\(strength) peaking sensitivity", strength == "High" ? "more peaking" : strength == "Low" ? "less peaking" : "medium peaking"]) }
-    private static let limits: [Item] = [.init("highlight limit", "Highlight Warning Limit", "sun.max.trianglebadge.exclamationmark", "Live view", "zebra clipping level threshold", says: ["zebra", "zebras", "zebra level", "zebra limit", "highlight limit", "highlight warning", "highlight warning at", "clipping level", "blown highlights"], percent: 60...100),
-                                         .init("shadow limit", "Shadow Warning Limit", "moon", "Live view", "clipping level threshold", says: ["shadow limit", "shadow warning", "shadow warning at", "blocked shadows"], percent: 0...30)]
+    private static let colors: [Item] = each(["Green", "Red", "Yellow", "Blue", "White"]) { color in .init("peaking \(color)", "\(color) Focus Peaking", "scope", "Focus Peaking", "color colour", says: ["\(color) peaking", "peaking \(color)", "peaking color \(color)", "peaking colour \(color)", "focus peaking \(color)", "focus peaking color \(color)", "make peaking \(color)"]) }
+    private static let strengths: [Item] = each(["Low", "Medium", "High"]) { strength in .init("peaking \(strength)", "Focus Peaking Sensitivity \(strength)", "scope", "Focus Peaking", "strength amount", says: ["peaking \(strength)", "\(strength) peaking", "peaking sensitivity \(strength)", "peaking strength \(strength)", "\(strength) peaking sensitivity", strength == "High" ? "more peaking" : strength == "Low" ? "less peaking" : "medium peaking"]) }
+    private static let limits: [Item] = [.init("highlight limit", "Highlight Warning Limit", "sun.max.trianglebadge.exclamationmark", "Live View", "zebra clipping level threshold", says: ["zebra", "zebras", "zebra level", "zebra limit", "highlight limit", "highlight warning", "highlight warning at", "clipping level", "blown highlights"], percent: 60...100),
+                                         .init("shadow limit", "Shadow Warning Limit", "moon", "Live View", "clipping level threshold", says: ["shadow limit", "shadow warning", "shadow warning at", "blocked shadows"], percent: 0...30)]
     private static let corners: [Item] = each(["Top Left", "Bottom Left", "Bottom Right"]) { corner in
         let other = corner.replacingOccurrences(of: "Top", with: "Upper").replacingOccurrences(of: "Bottom", with: "Lower")
-        return .init("corner \(corner)", "Histogram at the \(corner)", "chart.bar.fill", "Histogram view", "move corner position place", says: [corner, other].flatMap { corner in ["histogram \(corner)", "histogram to \(corner)", "histogram at \(corner)", "histogram in \(corner)", "move histogram to \(corner)", "move histogram \(corner)", "put histogram \(corner)", "put histogram in \(corner)", "put histogram at \(corner)", "move histogram to \(corner) corner", "histogram in \(corner) corner"] })
+        return .init("corner \(corner)", "Histogram at the \(corner)", "chart.bar.fill", "Histogram View", "move corner position place", says: [corner, other].flatMap { corner in ["histogram \(corner)", "histogram to \(corner)", "histogram at \(corner)", "histogram in \(corner)", "move histogram to \(corner)", "move histogram \(corner)", "put histogram \(corner)", "put histogram in \(corner)", "put histogram at \(corner)", "move histogram to \(corner) corner", "histogram in \(corner) corner"] })
     }
     private static let scopes: [Item] = [
-        .init("channels Colors and Brightness", "Histogram with Colors and Brightness", "chart.bar.fill", "Histogram view", "rgb channels", says: ["rgb histogram", "color histogram", "colour histogram"]),
-        .init("channels Brightness", "Histogram of Brightness Only", "chart.bar.fill", "Histogram view", "luminance luma", says: ["brightness histogram", "luminance histogram", "luma histogram", "histogram brightness only"]),
-        .init("channels Each Color on Its Own", "Histogram of Each Color on Its Own", "chart.bar.fill", "Histogram view", "separate rgb channels", says: ["separate channels", "separate rgb histogram", "histogram for each color", "split channels"]),
-        .init("raise", "Raise Small Amounts in the Histogram", "chart.bar.fill", "Histogram view", "boost taller few", says: ["raise small amounts", "boost histogram"], isSwitch: true),
-        .init("skin", "Skin Tone Line", "person", "Histogram view", "vectorscope", says: ["skin line", "skin tone line", "skin tones line"], isSwitch: true),
-        .init("point", "Add Measuring Point", "plus.viewfinder", "Histogram view", "measure readout sample rgb values spot color picker", says: ["add measuring point", "measuring point", "measure point", "measure color", "measure brightness", "color readout", "rgb readout", "add readout", "add color sampler", "color sampler"]),
-        .init("no points", "Remove Measuring Points", "xmark.circle", "Histogram view", "measure readout", says: ["remove measuring points", "remove measuring point", "clear measuring points", "remove readouts"]),
+        .init("channels Colors and Brightness", "Histogram with Colors and Brightness", "chart.bar.fill", "Histogram View", "rgb channels", says: ["rgb histogram", "color histogram", "colour histogram"]),
+        .init("channels Brightness", "Histogram of Brightness Only", "chart.bar.fill", "Histogram View", "luminance luma", says: ["brightness histogram", "luminance histogram", "luma histogram", "histogram brightness only"]),
+        .init("channels Each Color on Its Own", "Histogram of Each Color on Its Own", "chart.bar.fill", "Histogram View", "separate rgb channels", says: ["separate channels", "separate rgb histogram", "histogram for each color", "split channels"]),
+        .init("raise", "Raise Small Amounts in the Histogram", "chart.bar.fill", "Histogram View", "boost taller few", says: ["raise small amounts", "boost histogram"], isSwitch: true),
+        .init("skin", "Skin Tone Line", "person", "Histogram View", "vectorscope", says: ["skin line", "skin tone line", "skin tones line"], isSwitch: true),
+        .init("point", "Add Measuring Point", "plus.viewfinder", "Histogram View", "measure readout sample rgb values spot color picker", says: ["add measuring point", "measuring point", "measure point", "measure color", "measure brightness", "color readout", "rgb readout", "add readout", "add color sampler", "color sampler"]),
+        .init("no points", "Remove Measuring Points", "xmark.circle", "Histogram View", "measure readout", says: ["remove measuring points", "remove measuring point", "clear measuring points", "remove readouts"]),
     ]
     private static let crop: [Item] = [
-        .init("no crop", "No Crop Lines", "rectangle", "Crop lines", "full picture frame remove off", says: ["no crop", "crop off", "turn off crop", "remove crop", "hide crop", "full frame", "full picture", "no crop lines", "clear crop", "reset crop"]),
-        .init("crop border", "Crop Border", "crop", "Crop lines", "outline frame", says: ["crop border", "crop outline"], isSwitch: true),
+        .init("no crop", "No Crop Lines", "rectangle", "Crop Lines", "full picture frame remove off", says: ["no crop", "crop off", "turn off crop", "remove crop", "hide crop", "full frame", "full picture", "no crop lines", "clear crop", "reset crop"]),
+        .init("crop border", "Crop Border", "crop", "Crop Lines", "outline frame", says: ["crop border", "crop outline"], isSwitch: true),
     ]
     private static let shapes: [Item] = crops.map { shape, others in
-        .init("crop \(shape)", "Crop Lines \(shape)", "crop", "Crop lines", "frame format shape ratio aspect " + others.joined(separator: " "), says: ([shape] + others).flatMap { ["crop \($0)", "\($0) crop", "crop to \($0)", "crop lines \($0)", "\($0) crop lines", "\($0) frame", "crop for \($0)", "\($0) format", "show \($0) crop"] })
+        .init("crop \(shape)", "Crop Lines \(shape)", "crop", "Crop Lines", "frame format shape ratio aspect " + others.joined(separator: " "), says: ([shape] + others).flatMap { ["crop \($0)", "\($0) crop", "crop to \($0)", "crop lines \($0)", "\($0) crop lines", "\($0) frame", "crop for \($0)", "\($0) format", "show \($0) crop"] })
     }
     private static let overlay: [Item] = [
         .init("overlay last", "Lay the Last Photo over the Live View", "photo.on.rectangle", "Overlay", "onion skin ghost newest", says: ["overlay last photo", "overlay previous photo", "last photo overlay", "last photo as overlay", "onion skin last photo", "overlay last shot"]),
@@ -160,18 +160,18 @@ public struct BoxCatalog: Sendable {
     // MARK: On set
 
     static let helpers: [Item] = [
-        .init("dust always", "Look for Dust and Hair in New Photos", "sparkle.magnifyingglass", "On set", "flaws every each automatic", says: ["look for dust in every photo", "check every photo for dust", "always check for dust", "automatic dust check", "find flaws automatically", "dust check", "check new photos for dust"], isSwitch: true),
-        .init("groups", "Follow Everyone in Group Shots", "person.3", "On set", "faces eyes people family team", says: ["group shot", "group shots", "group photo", "group mode", "follow group", "group shot mode", "watch everyone", "family photo"], isSwitch: true),
-        .init("signal Silent", "Set Watch: Silent", "bell.slash", "On set", "warnings sound quiet", says: ["silent warnings", "no warning sound", "mute warnings"]),
-        .init("signal Sound", "Set Watch: Sound", "bell", "On set", "warnings", says: ["warning sound", "sound warnings"]),
-        .init("signal Spoken Aloud", "Set Watch: Spoken Aloud", "speaker.wave.2", "On set", "warnings voice say", says: ["speak warnings", "spoken warnings", "say warnings"]),
-        .init("care Large Changes", "Watch for Large Changes Only", "eye", "On set", "sensitivity low relaxed", says: ["watch less strictly", "only large changes"]),
-        .init("care Clear Changes", "Watch for Clear Changes", "eye", "On set", "sensitivity normal", says: ["watch normally"]),
-        .init("care Small Changes", "Watch for Small Changes", "eye", "On set", "sensitivity high strict", says: ["watch strictly", "watch more strictly", "strict watch"]),
-        .init("voice name", "Voice Commands Need the Name", "waveform", "Voice control", "wake word camera", says: ["wake word", "need wake word", "voice needs name"], isSwitch: true),
-        .init("answer Nothing", "Voice Answers: Nothing", "speaker.slash", "Voice control", "silent quiet", says: ["no voice answers", "silent voice control", "stop talking", "don't talk"]),
-        .init("answer A Sound", "Voice Answers: A Sound", "speaker.wave.1", "Voice control", "beep", says: ["answer with sound", "beep after commands"]),
-        .init("answer The Mac Says It", "Voice Answers: The Mac Says It", "speaker.wave.2", "Voice control", "speak aloud", says: ["answer aloud", "spoken answers", "talk back", "talk to me"]),
+        .init("dust always", "Look for Dust and Hair in New Photos", "sparkle.magnifyingglass", "On Set", "flaws every each automatic", says: ["look for dust in every photo", "check every photo for dust", "always check for dust", "automatic dust check", "find flaws automatically", "dust check", "check new photos for dust"], isSwitch: true),
+        .init("groups", "Follow Everyone in Group Shots", "person.3", "On Set", "faces eyes people family team", says: ["group shot", "group shots", "group photo", "group mode", "follow group", "group shot mode", "watch everyone", "family photo"], isSwitch: true),
+        .init("signal Silent", "Set Watch: Silent", "bell.slash", "On Set", "warnings sound quiet", says: ["silent warnings", "no warning sound", "mute warnings"]),
+        .init("signal Sound", "Set Watch: Sound", "bell", "On Set", "warnings", says: ["warning sound", "sound warnings"]),
+        .init("signal Spoken Aloud", "Set Watch: Spoken Aloud", "speaker.wave.2", "On Set", "warnings voice say", says: ["speak warnings", "spoken warnings", "say warnings"]),
+        .init("care Large Changes", "Watch for Large Changes Only", "eye", "On Set", "sensitivity low relaxed", says: ["watch less strictly", "only large changes"]),
+        .init("care Clear Changes", "Watch for Clear Changes", "eye", "On Set", "sensitivity normal", says: ["watch normally"]),
+        .init("care Small Changes", "Watch for Small Changes", "eye", "On Set", "sensitivity high strict", says: ["watch strictly", "watch more strictly", "strict watch"]),
+        .init("voice name", "Voice Commands Need the Name", "waveform", "Voice Control", "wake word camera", says: ["wake word", "need wake word", "voice needs name"], isSwitch: true),
+        .init("answer Nothing", "Voice Answers: Nothing", "speaker.slash", "Voice Control", "silent quiet", says: ["no voice answers", "silent voice control", "stop talking", "don't talk"]),
+        .init("answer A Sound", "Voice Answers: A Sound", "speaker.wave.1", "Voice Control", "beep", says: ["answer with sound", "beep after commands"]),
+        .init("answer The Mac Says It", "Voice Answers: The Mac Says It", "speaker.wave.2", "Voice Control", "speak aloud", says: ["answer aloud", "spoken answers", "talk back", "talk to me"]),
         .init("client live", "Client Sees the Live View", "person.2", "Client", "display screen source", says: ["show live view to client", "show client live view", "client live view", "live view on client display"]),
         .init("client photos", "Client Sees the Photos", "person.2", "Client", "display screen source", says: ["show photos to client", "show client photos", "client photos only", "only show photos to client"]),
         .init("client names", "File Names for the Client", "textformat", "Client", "display web page", says: ["client file names", "show client file names", "file names for client"], isSwitch: true),
@@ -186,7 +186,7 @@ public struct BoxCatalog: Sendable {
     }
 
     public static func set(_ title: String, obstacle: String? = nil) -> BoxStock.Entry {
-        .init("set \(title)", "Go to Set \u{201C}\(title)\u{201D}", "folder", detail: "Sets of this shoot", words: "switch change look product", says: ["set \(title)", "\(title) set", title], obstacle: obstacle)
+        .init("set \(title)", "Go to Set \u{201C}\(title)\u{201D}", "folder", detail: "Sets of This Shoot", words: "switch change look product", says: ["set \(title)", "\(title) set", title], obstacle: obstacle)
     }
 
     public static func setup(_ id: String, _ title: String) -> BoxStock.Entry {
@@ -202,15 +202,15 @@ public struct BoxCatalog: Sendable {
     public static func grid(_ name: String) -> BoxStock.Entry {
         let others = ["Thirds": ["rule of thirds", "thirds grid"], "Golden Ratio": ["golden ratio", "phi grid", "golden mean"], "Golden Spiral": ["golden spiral", "fibonacci", "fibonacci spiral", "spiral"], "Golden Triangles": ["triangles"], "Diagonals": ["diagonal", "diagonal lines"],
                       "Center": ["center lines", "center cross", "crosshair", "cross hair", "center mark"], "Safe Area": ["title safe", "action safe", "safe areas"], "Your Own Lines": ["my own lines", "custom lines"]][name] ?? []
-        return .init("grid \(name)", name.hasSuffix("Lines") || name == "Grid" || name == "Frame" ? "Lines: \(name)" : name, "grid", detail: "Grid lines", words: "overlay rule composition guides", says: ["\(name) grid", "\(name) overlay", "\(name) lines", "\(name) guides"] + (name == "Grid" || name == "Frame" || name == "Center" ? [] : [name]) + others)
+        return .init("grid \(name)", name.hasSuffix("Lines") || name == "Grid" || name == "Frame" ? "Lines: \(name)" : name, "grid", detail: "Grid Lines", words: "overlay rule composition guides", says: ["\(name) grid", "\(name) overlay", "\(name) lines", "\(name) guides"] + (name == "Grid" || name == "Frame" || name == "Center" ? [] : [name]) + others)
     }
 
     public static func scope(_ name: String, _ symbol: String) -> BoxStock.Entry {
         let others = ["Waveform": ["wave form", "luma waveform"], "Parade": ["rgb parade", "color parade"], "Vectorscope": ["vector scope", "color scope"], "Zones": ["zone system", "ansel adams"]][name] ?? []
-        return .init("scope \(name)", name, symbol, detail: "Histogram view", words: "scope exposure", says: [name, "\(name) view", "\(name) scope"] + others)
+        return .init("scope \(name)", name, symbol, detail: "Histogram View", words: "scope exposure", says: [name, "\(name) view", "\(name) scope"] + others)
     }
 
-    public static func search(_ id: String, _ name: String) -> BoxStock.Entry { .init("search \(id)", name, "folder.badge.gearshape", detail: "Saved search", words: "smart album", says: ["search \(name)", "\(name) album"]) }
+    public static func search(_ id: String, _ name: String) -> BoxStock.Entry { .init("search \(id)", name, "folder.badge.gearshape", detail: "Saved Search", words: "smart album", says: ["search \(name)", "\(name) album"]) }
 
     /// Pages of Settings and what is on them.
     public static let panes: [(name: String, entry: BoxStock.Entry)] = [
