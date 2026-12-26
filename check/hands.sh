@@ -53,6 +53,14 @@ i=100; find "/System/Library/Desktop Pictures" -maxdepth 1 -name '*.heic' | head
 hdiutil create -quiet -srcfolder /tmp/card -volname EOS_DIGITAL -fs 'MS-DOS FAT32' -size 200m -format UDRW /tmp/card.dmg && hdiutil attach -quiet /tmp/card.dmg; ls /Volumes /Volumes/EOS_DIGITAL/DCIM/*
 # An older plug-in is there, as on a Mac that had the other version: no question may come at the start
 mkdir -p "$adobe/Modules/Clickstop.lrplugin"; echo old > "$adobe/Modules/Clickstop.lrplugin/Info.lua"
+# Culling fast, in a window that can be seen: do the histogram and the photo belong together?
+lib=$box/tmp/lib; mkdir -p "$lib/2026.12.20 Test"
+i=0; for f in "/System/Library/Desktop Pictures/"*.heic "/System/Library/Desktop Pictures/Solid Colors/"*.png; do i=$((i+1)); [ $i -gt 14 ] && break; sips -Z 5000 -s format jpeg "$f" --out "$lib/2026.12.20 Test/2026.12.20_Test_$(printf %04d $((60+i))).JPG" > /dev/null; done; ls -la "$lib/2026.12.20 Test"
+say "== culling fast"; begin --library "$lib"; osascript -e 'tell application "System Events" to key code 53'; sleep 1; key 2 "command down" 4; code 124; code 36 "" 4; shot cull-start
+keys() { osascript -e "tell application \"System Events\"" -e "repeat $1 times" -e "key code 124" -e "delay $2" -e "end repeat" -e "end tell"; sleep 3; }
+for round in 1 2 3; do code 115 "" 3; keys 3 0.03; shot "cull-fast-$round"; done
+code 115 "" 3; for _ in 1 2 3; do code 124 "" 2; done; shot cull-slow
+quit
 say "== first start"; begin; shot first
 yes "no panel at the start" '[ "$(osascript -e "tell application \"System Events\" to tell process \"Clickstop\" to count windows")" = 1 ]'
 yes "runs in the sandbox" '[ -d "$box" ]'
@@ -78,6 +86,7 @@ for round in 1 2; do
     press "Start Shooting"; sleep 3; code 49 "" 5; code 49 "" 5; shot "demo-$round"; find "$home/Desktop/Demo shoots" -type f | wc -l; quit
 done
 say "== settings, remote, practice"; begin --demo; press "Skip"; key , "command down" 3; shot settings; key w "command down"
+menu Camera "Control from Phone or Tablet…"; sleep 4; shot remote; lsof -nP -iTCP -sTCP:LISTEN | grep -i clickstop; for port in 80 8321 8322; do curl -s -m 5 -o /dev/null -w "port $port: %{http_code}\n" "http://127.0.0.1:$port/"; done; key w "command down"
 menu Help "Clickstop Help"; shot help; osascript -e 'tell application "System Events" to tell process "Clickstop" to get name of every menu item of menu 1 of every menu bar item of menu bar 1'
 quit
 log show --last 15m --style compact --predicate 'sender == "Sandbox" AND eventMessage CONTAINS "Clickstop"' 2> /dev/null | grep -o 'deny.*' | sort | uniq -c | sort -rn | head -60
