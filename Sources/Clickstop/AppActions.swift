@@ -194,6 +194,7 @@ struct AppActions {
         case .depth: return model.showsDepth
         case .showDrawings: return kept(Pen.shows, usual: true)
         case .closeUps: return photo.showsCloseUps
+        case .adjust: return photo.showsAdjusting
         case .barcodes: return model.codes.isOn
         case .watchSet: return model.onSet.choices.watchesSet
         case .voice: return model.voice.isOn

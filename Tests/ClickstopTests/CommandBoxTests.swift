@@ -244,4 +244,35 @@ import Testing
         #expect(box.rows.count > 200)
         box.close()
     }
+
+    /// On a photo that is open, light and crop are that photo's, and the camera stays as it is.
+    @Test func adjustsThePhotoOnScreen() async throws {
+        let desk = try await desk(), model = desk.model, settings = desk.settings
+        type("make the photo a stop brighter", in: desk)
+        #expect(desk.box.isOpen && desk.box.rows.first?.note == "Open a photo first")
+        desk.box.close()
+        model.takePhoto(autofocus: false)
+        try await until { !model.desk.items.isEmpty }
+        model.desk.show(at: 0)
+        let aperture = model.camera.values[.aperture]
+        type("1 1/3 stops brighter, tint +10 and crop to 1:1", in: desk)
+        try await until { model.desk.cropping != nil }
+        model.desk.finishCrop()
+        let look = model.desk.adjustment
+        #expect(abs(look.exposure - 1.33) < 0.01 && (look.tint == 10 || look.balance != nil) && look.crop != nil, "\(look)")
+        #expect(settings.choices.cull.showsAdjusting && model.camera.values[.aperture] == aperture)
+        type("a stop darker", in: desk)
+        try await until { abs(model.desk.adjustment.exposure - 0.33) < 0.01 }
+        type("remove the crop", in: desk)
+        try await until { model.desk.adjustment.crop == nil }
+        #expect(abs(model.desk.adjustment.exposure - 0.33) < 0.01)
+        if model.desk.current?.rawFile == nil {
+            desk.box.open()
+            desk.box.text = "5600 kelvin"
+            #expect(desk.box.rows.first?.isPossible == false)
+            desk.box.close()
+        }
+        type("remove all adjustments", in: desk)
+        try await until { model.desk.adjustment.isEmpty }
+    }
 }

@@ -1649,10 +1649,13 @@ The first line says what Clickstop has understood, and below it how the camera i
 - **The camera**: “RAW plus JPEG”, “burst mode”, “eye AF”, “spot metering”, “silent shutter off”
 - **Series**: “Focus stack, front to back, 20 photos”, “a photo every 10 seconds for an hour”, “take a photo in 10 seconds”
 - **On the picture**: “Zebra at 95%”, “red peaking”, “square crop”, “overlay opacity 50%”, “gray background”, “clean view”
+- **The photo on screen**: “A stop brighter”, “exposure +0.7”, “5600 kelvin”, “tint +10”, “crop to 4:5”, “reset white balance”, “same look for all photos”
 - **Shoots and photos**: “Go to set Pears”, “photos from today over ISO 800”, “4 stars and next photo”, “sort by rating”, “AirDrop this photo”
 - **Questions**: “How much battery is left”, “how many photos left”, “disk space”, “current settings”
 
 “Hide”, “turn off” and “no” always turn something off, however often you say them. “Again” does the last thing once more.
+
+While a photo is large on screen, “a stop brighter” and “warmer” are about that photo. The second line offers the same for the camera.
 
 #### By a word
 

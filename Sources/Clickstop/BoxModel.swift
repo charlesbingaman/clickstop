@@ -206,11 +206,17 @@ final class BoxModel: ObservableObject {
                 if model.series.isRunning { return .init("A series is running", isRefusal: true) }
                 if let problem = plan.problem(on: model.camera) { return .init(problem, isRefusal: true) }
                 return (plan.warning(on: model.camera) ?? model.doubts(about: plan).first).map { .init($0, isRefusal: false) }
+            case .edit(.kelvin), .edit(.kelvinBy):
+                return actions.isLarge && actions.shown.current?.rawFile == nil ? .init("Only a RAW has a color temperature. Type warmer or cooler", isRefusal: true) : nil
             case .newShoot: return model.series.isRunning ? .init("A series is running", isRefusal: true) : nil
             default: return nil
             }
         }
         stock.about = { wish in
+            if case .edit = wish, actions.isLarge {
+                let look = actions.shown.adjustment.words
+                return look.isEmpty ? "The photo is as it was taken" : "Now \(look)"
+            }
             guard case .series(let plan) = wish else { return nil }
             guard let photos = plan.photos, let time = plan.duration(on: model.camera) else { return "Esc stops it" }
             return "\(photos == 1 ? "1 photo" : "\(photos.formatted()) photos"), about \(SeriesControl.time(max(time.rounded(), 1)))"
@@ -310,6 +316,11 @@ final class BoxModel: ObservableObject {
             report.add("\(name.title): \(isOn ? "on" : "off")", spoken: "")
         case .amount(let name, let percent):
             if case .amount(let set)? = entries.first(where: { $0.entry.id == name.id })?.deed { set(percent) }
+        case .edit(let edit):
+            guard actions.isLarge, !model.importer.isOpen else { throw Refusal(words: "Open a photo first") }
+            if let problem = await actions.shown.edit(edit) { throw Refusal(words: problem) }
+            // It can be seen, and the sliders show the numbers.
+            settings.choices.cull.showsAdjusting = true
         case .saveSetup(let name):
             settings.saveSetup(named: name, from: model)
             report.add("Setup \u{201C}\(name)\u{201D} saved", spoken: name)

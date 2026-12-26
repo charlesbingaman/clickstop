@@ -16,13 +16,15 @@ public struct Lexicon: Sendable {
     /// Phrases that mean this and nothing else, and names, which other rules may read first.
     private var phrases: [String: [Target]]
     private var names: [String: [Target]]
+    /// Whether a photo is large on screen. Then "a stop brighter" is about that, and not about the camera.
+    let hasPhoto: Bool
     private let isOn: @Sendable (KeyCommand) -> Bool?
 
     /// Only the app's own commands.
     public static let commands = Lexicon()
 
     private init() {
-        (phrases, names, isOn) = ([:], [:], { _ in nil })
+        (phrases, names, hasPhoto, isOn) = ([:], [:], false, { _ in nil })
         for (command, says) in Phrases.commands { for text in says { add(text, .command(command), to: \.phrases) } }
         for (command, says) in Phrases.turningOff { for text in says { add(text, .off(command), to: \.phrases) } }
         for command in KeyCommand.allCases where !CommandName.leftOut.contains(command) && CommandName.settings[command] == nil {
@@ -31,7 +33,8 @@ public struct Lexicon: Sendable {
     }
 
     /// - Parameter states: whether each switch is on.
-    init(_ entries: [BoxStock.Entry], _ choices: [CameraSetting: [SettingValue]], isConnected: Bool, states: [KeyCommand: Bool]) {
+    init(_ entries: [BoxStock.Entry], _ choices: [CameraSetting: [SettingValue]], isConnected: Bool, hasPhoto: Bool, states: [KeyCommand: Bool]) {
+        self.hasPhoto = hasPhoto
         (phrases, names) = (Self.commands.phrases, Self.commands.names)
         isOn = { states[$0] }
         for entry in entries {

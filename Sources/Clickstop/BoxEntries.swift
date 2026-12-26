@@ -135,6 +135,11 @@ struct BoxEntries {
         for target in ExportTarget.allCases where target != .lightroom { export(target.rawValue, "exportTarget", target.rawValue) }
         for (id, kind) in [("small", ExportKind.small), ("full", .full), ("original", .original)] { export(id, "exportKind", kind.rawValue) }
 
+        let desk = actions.shown, noPhoto = desk.current == nil || model.importer.isOpen ? "Open a photo first" : nil, group = desk.current.map { desk.group(of: $0.id) } ?? []
+        add("look group", unless: noPhoto ?? (group.count < 2 ? "This photo has no group" : nil)) { desk.giveLook(to: group) }
+        add("look all", unless: noPhoto ?? (desk.items.count < 2 ? "There are no others" : nil)) { desk.giveLook(to: desk.items) }
+        turn("look new", desk.lookForNew != nil, unless: desk.lookForNew != nil ? nil : noPhoto ?? (!desk.takesNewPhotos ? "New photos arrive on the shooting screen" : desk.adjustment.isEmpty ? "Adjust this photo first" : nil)) { desk.useForNewPhotos($0) }
+        add("look gray", unless: noPhoto) { if !desk.isPickingGray { desk.togglePickingGray() } }
         turn("moves on", \.cull.movesOn)
         turn("suggestions", \.cull.showsSuggestions)
         turn("marking bar", \.cull.showsBar)

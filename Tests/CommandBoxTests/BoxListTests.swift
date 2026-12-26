@@ -248,4 +248,40 @@ import Testing
         #expect(FindWords.read("photos from this week", today: day)?.hasPrefix("date>=2026.12.2") == true)
         #expect(FindWords.read("raws from last week", today: day)?.contains("date<=2026.12.") == true)
     }
+
+    static var photoStock: BoxStock {
+        var stock = Self.stock
+        stock.place = .photo
+        return stock
+    }
+
+    /// On an open photo, light and color are that photo's.
+    @Test(arguments: [
+        ("a stop brighter", "Photo 1 stop brighter"), ("make it brighter", "Photo \u{2153} stop brighter"), ("much darker", "Photo 1 stop darker"), ("two thirds of a stop darker", "Photo \u{2154} stop darker"), ("darken by 1 1/3 stops", "Photo 1\u{2153} stops darker"), ("brighter by half a stop", "Photo 0.50 stop brighter"),
+        ("exposure +0.7", "Photo exposure +0.70"), ("+0.7", "Photo exposure +0.70"), ("exposure -1 1/3", "Photo exposure \u{2212}1.33"), ("exposure up 1 stop", "Photo 1 stop brighter"), ("it's too dark", "Photo \u{2154} stop brighter"), ("lighten the photo a bit", "Photo \u{2153} stop brighter"),
+        ("5600", "Photo temperature 5600 K"), ("5,600 K", "Photo temperature 5600 K"), ("temp 4800", "Photo temperature 4800 K"), ("white balance 3200 kelvin", "Photo temperature 3200 K"), ("300 K warmer", "Photo 300 K warmer"),
+        ("warmer", "Photo warmer"), ("a bit cooler", "Photo a bit cooler"), ("much warmer", "Photo much warmer"), ("too yellow", "Photo cooler"), ("tint +10", "Photo tint +10"), ("tint -5", "Photo tint \u{2212}5"), ("more magenta", "Photo more magenta"), ("less green", "Photo more magenta"), ("too green", "Photo more magenta"), ("a bit greener", "Photo greener"),
+        ("crop to 4x5", "Crop photo to 4:5"), ("crop 16:9", "Crop photo to 16:9"), ("4 by 5 crop", "Crop photo to 4:5"), ("square crop", "Crop photo to 1:1"), ("remove the crop", "Remove photo\u{2019}s crop"), ("crop", "Crop Photo"),
+        ("reset exposure", "Reset photo\u{2019}s exposure"), ("reset white balance", "Reset photo\u{2019}s white balance"), ("as shot", "Reset photo\u{2019}s white balance"), ("remove all adjustments", "Reset photo to how it was taken"), ("reset", "Reset photo to how it was taken"),
+        ("a stop brighter, 5600 kelvin and tint +4", "Photo 1 stop brighter, photo temperature 5600 K, photo tint +4"), ("warmer and next photo", "Photo warmer, next photo"), ("apply to all photos", "Give All Photos the Same Look"), ("f8", "Aperture f/8"),
+    ])
+    func adjustsThePhotoOnScreen(_ text: String, _ title: String) {
+        let rows = list.rows(for: text, Self.photoStock)
+        #expect(rows.first?.title == title, "\(rows.prefix(3).map(\.title))")
+    }
+
+    @Test func knowsPhotoFromCamera() {
+        let both = list.rows(for: "a stop brighter", Self.photoStock).prefix(2).map(\.title)
+        #expect(both == ["Photo 1 stop brighter", "On the camera: 1 stop brighter"])
+        // Before the shot it is the camera, unless a photo is named.
+        #expect(first("a stop brighter")?.title == "1 stop brighter" && first("5600")?.title == "Kelvin 5600" && first("square crop")?.title == "Crop Lines 1:1")
+        let named = first("make the photo a stop brighter")
+        #expect(named?.title == "Photo 1 stop brighter" && named?.isPossible == false && named?.note == "Open a photo first")
+        #expect(first("crop lines 4:5")?.title == "Crop Lines 4:5" && list.rows(for: "crop lines 4:5", Self.photoStock).first?.title == "Crop Lines 4:5")
+        for text in BoxList.photoSayings.flatMap(\.texts) {
+            let row = list.rows(for: text, Self.photoStock).first
+            #expect(row?.isSentence == true && row?.note == nil, "\(text): \(row?.title ?? "")")
+        }
+        #expect(PhotoWords.read("don't make it brighter", isOnShow: true) == nil && PhotoWords.read("brighter sparkle", isOnShow: true) == nil && PhotoWords.read("photos", isOnShow: true) == nil)
+    }
 }

@@ -36,6 +36,8 @@ public enum Wish: Equatable, Sendable {
     /// In percent: "overlay opacity 50%".
     case amount(BoxName, Double)
     case saveSetup(String)
+    /// On a photo that was taken already.
+    case edit(PhotoEdit)
     /// A page of the manual.
     case page(String)
 
@@ -69,6 +71,9 @@ public enum Wish: Equatable, Sendable {
     public var command: KeyCommand? {
         switch self {
         case .command(let command), .turn(let command, _): command
+        case .edit(.exposureBy(let stops)) where abs(abs(stops) - 1.0 / 3) < 0.01: stops < 0 ? .darker : .brighter
+        case .edit(.warmerBy(1)): .warmer
+        case .edit(.warmerBy(-1)): .cooler
         case .orders(let orders) where orders.count == 1:
             switch orders[0] {
             case .shoot: .takePhoto
@@ -119,6 +124,7 @@ public enum Wish: Equatable, Sendable {
         case .turnEntry(let name, let isOn): "Turn \(isOn ? "on" : "off") \(name.title)"
         case .amount(let name, let percent): "\(name.title) \(Int(percent.rounded()))%"
         case .saveSetup(let name): "Save setup \u{201C}\(name)\u{201D}"
+        case .edit(let edit): edit.words
         case .page(let name), .type(let name): name
         }
     }
