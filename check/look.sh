@@ -21,7 +21,7 @@ code() { osascript -e "tell application \"System Events\" to key code $1${2:+ us
 
 raws() {
     start 1512 945 "$midnight" '{}'
-    key 2 "command down" 4; code 124; code 36 "" 5; key v "" 5; shot r1-open
+    sleep 8; key 2 "command down" 4; key 2 "command down" 4; code 124; code 36 "" 5; key v "" 5; shot r1-open
     for n in 1 2 3; do key "]" "" 0.1; done; sleep 1; shot r2-one-stop
     for n in 1 2 3 4 5 6 7 8 9; do key "[" "" 0.1; done; sleep 1; shot r3-two-stops-down
     for n in 1 2 3 4 5 6; do key "]" "" 0.1; done; for n in 1 2 3 4 5 6 7 8; do key "}" "" 0.1; done; sleep 1; shot r4-warmer
