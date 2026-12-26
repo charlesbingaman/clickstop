@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Shoots
 import Shortcuts
 import SwiftUI
@@ -13,6 +14,7 @@ struct ShortcutsPane: View {
     private enum Page: Hashable { case keys(KeySection), marking, pointer }
 
     @ViewState private var page: Page? = .keys(.shooting)
+    @ViewState private var openedAt: KeyPlace?
     @ViewState private var search = ""
     @ViewState private var showsOnlyChanged = false
     @ViewState private var isResetting = false
@@ -64,7 +66,13 @@ struct ShortcutsPane: View {
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
         .frame(height: 580)
-        .onAppear { recorder.undo = undoManager }
+        .findsPressedKeys($search, settings.keys)
+        .onAppear {
+            recorder.undo = undoManager
+            // What is on screen now is what someone most likely wants to change.
+            let place = model.keyPlace
+            if place != openedAt { (openedAt, page) = (place, .keys(place.sections[0])) }
+        }
         .onChange(of: undoManager) { _, manager in recorder.undo = manager }
         .onChange(of: settings.keys) { recorder.forgetClash() }
         .onChange(of: settings.choices.markSets) { recorder.forgetClash() }
@@ -126,32 +134,51 @@ struct ShortcutsPane: View {
     }
 
     private func row(_ command: KeyCommand) -> some View {
-        CommandRow(command: command, title: title(of: command), keys: settings.keys, recorder: recorder) { name, change in
+        CommandRow(command: command, title: model.title(of: command, settings), keys: settings.keys, recorder: recorder) { name, change in
             settings.changeKeys(name, undo: undoManager, change)
         }
     }
 
+    private func isFound(_ key: MarkingKey) -> Bool { KeySearch(search)?.finds(key.fullTitle, [Shortcut(KeyStroke(key.key))]) ?? true }
+
+    private func isFound(_ command: KeyCommand) -> Bool {
+        guard !showsOnlyChanged || settings.keys.isChanged(command) else { return false }
+        return KeySearch(search)?.finds(model.title(of: command, settings), settings.keys.shortcuts(for: command)) ?? true
+    }
+}
+
+extension ShootingModel {
     /// With the name of the camera's mode, or that of the setup.
-    private func title(of command: KeyCommand) -> String {
-        let place = KeyCommand.modes.firstIndex(of: command).flatMap { model.shootingModes.indices.contains($0) ? model.shootingModes[$0].name : nil }
+    func title(of command: KeyCommand, _ settings: ScreenSettings) -> String {
+        let place = KeyCommand.modes.firstIndex(of: command).flatMap { shootingModes.indices.contains($0) ? shootingModes[$0].name : nil }
             ?? KeyCommand.setups.firstIndex(of: command).flatMap { settings.setups.indices.contains($0) ? settings.setups[$0].name : nil }
         return place.map { "\(command.title): \($0)" } ?? command.title
     }
 
-    private func isFound(_ key: MarkingKey) -> Bool {
-        let words = search.trimmingCharacters(in: .whitespaces)
-        return words.count == 1 ? key.key.localizedCaseInsensitiveContains(words) : key.fullTitle.localizedCaseInsensitiveContains(words)
+    /// Where the main window is now, which decides what a key does.
+    var keyPlace: KeyPlace {
+        if importer.isOpen { return importer.cull.isOpen ? .card : .importing }
+        if library.isOpen { return library.isCulling ? .culling : .grid }
+        return desk.current == nil ? .live : .photo
     }
+}
 
-    private func isFound(_ command: KeyCommand) -> Bool {
-        guard !showsOnlyChanged || settings.keys.isChanged(command) else { return false }
-        let words = search.trimmingCharacters(in: .whitespaces)
-        if words.isEmpty { return true }
-        let shortcuts = settings.keys.shortcuts(for: command)
-        // One character is a key. In the names it would be nearly everywhere.
-        if words.count == 1 { return shortcuts.contains { $0.strokes.contains { $0.title.localizedCaseInsensitiveContains(words) && ($0.key.count == 1 || $0.title == words || "⌃⌥⇧⌘".contains(words)) } } }
-        return title(of: command).localizedCaseInsensitiveContains(words)
-            || shortcuts.contains { $0.title.localizedCaseInsensitiveContains(words) || $0.words.localizedCaseInsensitiveContains(words) }
+/// Where the main window is, for a view beside it. Speaks only when that changes, and not with every frame of the live view.
+@MainActor
+private final class PlaceFollower: ObservableObject {
+    @Published private(set) var place: KeyPlace
+    private var following: AnyCancellable?
+
+    init(_ model: ShootingModel) {
+        place = model.keyPlace
+        following = model.importer.objectWillChange.merge(with: model.importer.cull.objectWillChange, model.library.shown.objectWillChange)
+            .merge(with: model.desk.$current.map { _ in })
+            // They speak before the change.
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak model] in
+                guard let self, let model, place != model.keyPlace else { return }
+                place = model.keyPlace
+            }
     }
 }
 
@@ -401,26 +428,49 @@ private struct SearchField: NSViewRepresentable {
 
 // MARK: Help
 
-/// Help > Keyboard Shortcuts: all keys as they are now, to look at while working.
+/// Help > Keyboard Shortcuts: all keys as they are now, to look at while working. What works in the main window's view comes first.
 struct ShortcutList: View {
+    /// Not observed, because it changes with every frame of the live view.
+    let model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Layout"
     @Environment(\.openSettings) private var openSettings
+    @StateObject private var follower: PlaceFollower
+    @ViewState private var search = ""
+    @ViewState private var isSearching = false
+
+    init(model: ShootingModel, settings: ScreenSettings) {
+        self.model = model
+        self.settings = settings
+        _follower = StateObject(wrappedValue: PlaceFollower(model))
+    }
 
     var body: some View {
+        let chapters = chapters
         VStack(spacing: 0) {
-            Form {
-                ForEach(KeySection.allCases, id: \.self) { section in
-                    Section(section.rawValue) { ForEach(settings.keys.lines(in: section), id: \.self) { line in LabeledContent(line.title) { keys(line.parts) } } }
-                }
-                Section("Marking Buttons") {
-                    ForEach(Array(settings.choices.markSets.enumerated()), id: \.offset) { _, set in
-                        LabeledContent("Mark with \(set.name)") { keys([.key(Shortcut(KeyStroke(set.key)))]) }
-                        LabeledContent("Its zones") { keys(set.buttons.map { .key(Shortcut(KeyStroke($0.key))) }) }
+            if chapters.isEmpty {
+                ContentUnavailableView("Nothing Found", systemImage: "magnifyingglass",
+                                       description: Text("No command is called \u{201C}\(search)\u{201D} or has that key. You can also press the keys in the search field."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Form {
+                    ForEach(chapters) { chapter in
+                        ForEach(chapter.sections) { section in
+                            Section {
+                                ForEach(section.lines, id: \.self) { line in LabeledContent(line.title) { keys(line.parts) } }
+                            } header: {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    if section.id == chapter.sections.first?.id { title(of: chapter.nearness) }
+                                    Text(section.title)
+                                }
+                            }
+                        }
                     }
                 }
+                .formStyle(.grouped)
+                // From the top again in another view.
+                .id(place)
             }
-            .formStyle(.grouped)
             Divider()
             HStack {
                 Spacer()
@@ -428,11 +478,66 @@ struct ShortcutList: View {
             }
             .padding(12)
         }
-        .frame(width: 480, height: 660)
+        .frame(minWidth: 580, idealWidth: 600, maxWidth: 760, minHeight: 420, idealHeight: 700, maxHeight: .infinity)
+        .searchable(text: $search, isPresented: $isSearching, placement: .toolbar, prompt: "Name or keys")
+        .findsPressedKeys($search, settings.keys) { isSearching = true }
+    }
+
+    private var place: KeyPlace { follower.place }
+
+    @ViewBuilder private func title(of nearness: KeyNearness) -> some View {
+        let words = switch nearness {
+        case .here: (title: "Now: \(place.title)", detail: "These work in the main window now.")
+        case .everywhere: (title: "In Every View", detail: "")
+        case .elsewhere: (title: "In Other Views", detail: "")
+        }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(words.title).font(.title2.bold())
+            if !words.detail.isEmpty { Text(words.detail).font(.callout).fontWeight(.regular).foregroundStyle(.secondary) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    // MARK: What is shown
+
+    private struct Block: Identifiable {
+        let id: String
+        let title: String
+        let lines: [KeyMap.Line]
+    }
+
+    private struct Chapter: Identifiable {
+        let nearness: KeyNearness
+        var sections: [Block]
+        var id: KeyNearness { nearness }
+    }
+
+    private var chapters: [Chapter] {
+        let search = KeySearch(search)
+        let found = settings.keys.chapters(at: place, finding: search) { model.title(of: $0, settings) }
+        return KeyNearness.allCases.compactMap { nearness in
+            let groups = found.first { $0.nearness == nearness }?.sections.map { Block(id: "\(nearness) \($0.section)", title: $0.section.rawValue, lines: $0.lines) } ?? []
+            let marking = nearness == .everywhere ? [] : markingLines(search) { $0.keyPlaces.contains(place) == (nearness == .here) }
+            let sections = groups + (marking.isEmpty ? [] : [Block(id: "\(nearness) marking", title: "Marking Buttons", lines: marking)])
+            return sections.isEmpty ? nil : Chapter(nearness: nearness, sections: sections)
+        }
+    }
+
+    private func markingLines(_ search: KeySearch?, _ isWanted: (MarkSet) -> Bool) -> [KeyMap.Line] {
+        settings.choices.markSets.enumerated().filter { isWanted($0.element) }.flatMap { index, set -> [KeyMap.Line] in
+            guard let search else {
+                return [KeyMap.Line(title: "Mark with \(set.name)", parts: [.key(Shortcut(KeyStroke(set.key)))]),
+                        KeyMap.Line(title: "Zones of \(set.name)", parts: set.buttons.map { .key(Shortcut(KeyStroke($0.key))) })]
+            }
+            return MarkingKey.all(set, index).filter { search.finds($0.fullTitle, [Shortcut(KeyStroke($0.key))]) }
+                .map { KeyMap.Line(title: $0.fullTitle, parts: [.key(Shortcut(KeyStroke($0.key)))]) }
+        }
     }
 
     private func keys(_ parts: [KeyMap.Line.Part]) -> some View {
         HStack(spacing: 4) {
+            if parts.isEmpty { Text("No shortcut").font(.callout).foregroundStyle(.secondary) }
             ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                 switch part {
                 case .key(let shortcut): KeyCaps(shortcut: shortcut).foregroundStyle(Color.primary)
@@ -440,5 +545,60 @@ struct ShortcutList: View {
                 }
             }
         }
+    }
+}
+
+/// Lets someone press the keys they wonder about while the cursor is in a search field, instead of writing them out.
+private struct PressedKeys: ViewModifier {
+    @Binding var search: String
+    let keys: KeyMap
+    /// For Command-F. Nil leaves it to the menu bar.
+    let find: (() -> Void)?
+    @ViewState private var listener = Listener()
+
+    func body(content: Content) -> some View {
+        let text = $search
+        listener.hear = { event, isTyping in
+            if !isTyping, let find, KeyStroke(event) == KeyStroke("⌘F") {
+                find()
+                return true
+            }
+            // Keys alone and with Shift are text. The Mac's own, as Command-W and Command-V, are never used by a command.
+            guard isTyping, !event.isPlain, let stroke = KeyStroke.readings(of: event).first(where: keys.isUsed) else { return false }
+            text.wrappedValue = stroke.title
+            return true
+        }
+        return content
+            .background(WindowFinder { [listener] in listener.window = $0 })
+            .onAppear(perform: listener.start)
+            .onDisappear(perform: listener.stop)
+    }
+
+    @MainActor
+    private final class Listener {
+        weak var window: NSWindow?
+        var hear: (NSEvent, _ isTyping: Bool) -> Bool = { _, _ in false }
+        private var monitor: Any?
+
+        func start() {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self, let window = self.window, event.window === window else { return false }
+                    return self.hear(event, window.firstResponder is NSText)
+                } ? nil : event
+            }
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+    }
+}
+
+extension View {
+    fileprivate func findsPressedKeys(_ search: Binding<String>, _ keys: KeyMap, find: (() -> Void)? = nil) -> some View {
+        modifier(PressedKeys(search: search, keys: keys, find: find))
     }
 }
