@@ -29,8 +29,10 @@ final class LightroomLink: ObservableObject {
     /// Lightroom may not look into the folder of a sandboxed app. Both can use the one that is chosen when the plug-in is set up.
     /// Until then the notes wait in the app's own.
     private static var notes: URL {
-        Sandbox.isOn && !Storage.isTryout && FileManager.default.isWritableFile(atPath: adobe.path) ? adobe.appendingPathComponent("Clickstop", isDirectory: true) : ownFolder
+        Sandbox.isOn && !Storage.isTryout && mayUseFolder ? adobe.appendingPathComponent("Clickstop", isDirectory: true) : ownFolder
     }
+    /// A sandboxed app may only use Lightroom's folder once it has been chosen in a panel.
+    private nonisolated static var mayUseFolder: Bool { !Sandbox.isOn || FileManager.default.isWritableFile(atPath: adobe.path) }
     private var inbox = LightroomInbox(folder: notes)
     private var watch: Task<Void, Never>?
     private var marksToSend: [URL: PhotoMarks] = [:]
@@ -45,7 +47,8 @@ final class LightroomLink: ObservableObject {
         bringNotes(from: Self.support.appendingPathComponent("OpenTether/Lightroom", isDirectory: true))
         bringNotes(from: Self.ownFolder)
         // A newer app brings a newer plug-in, but only where the user has set it up before.
-        if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
+        // Nobody should meet a question about Lightroom's folder at the start, so without access this waits for the button.
+        if Self.mayUseFolder, FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
         refresh()
         watch = Task { [weak self] in
             while !Task.isCancelled {
@@ -60,7 +63,7 @@ final class LightroomLink: ObservableObject {
     func setUp() {
         guard !Storage.isTryout else { return }
         problem = nil
-        if Sandbox.isOn, !FileManager.default.isWritableFile(atPath: Self.adobe.path) {
+        if !Self.mayUseFolder {
             let message = "Choose Lightroom\u{2019}s own folder, named Lightroom, to add the plug-in there. It is already open here."
             guard let folder = ImportModel.pickFolder(from: Self.adobe, message: message) else { return }
             guard folder.standardizedFileURL.path == Self.adobe.path else {
@@ -175,7 +178,7 @@ final class LightroomLink: ObservableObject {
             now = .ready
         } else if NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) == nil {
             now = .notInstalled
-        } else if !FileManager.default.fileExists(atPath: Self.plugin.path) {
+        } else if !Self.mayUseFolder || !FileManager.default.fileExists(atPath: Self.plugin.path) {
             now = .needsSetup
         } else if let lightroom = NSRunningApplication.runningApplications(withBundleIdentifier: Self.lightroomID).first {
             now = inbox.isPluginRunning() ? .ready : whyNotRunning(since: lightroom.launchDate)
