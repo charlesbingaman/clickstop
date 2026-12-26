@@ -16,7 +16,7 @@ jobs:
       - run: scripts/make-app.sh --store
       - name: Look
         run: |
-          mkdir -p shots; for tool in mode window; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
+          mkdir -p shots; for tool in mode window ax; do clang -fobjc-arc -framework AppKit -framework ApplicationServices check/$tool.m -o /tmp/$tool; done
           /tmp/mode > shots/modes.txt; sleep 2; check/hands.sh 2>&1 | tee shots/said.txt
       - name: Hand over
         if: always()

@@ -11,35 +11,10 @@ begin() { open "$app" ${1:+--args "$@"}; sleep 8; pid=$(pgrep -f "$app/Contents/
 quit() { osascript -e 'tell application "System Events" to tell process "Clickstop" to keystroke "q" using command down'; sleep 3; pgrep -f "$app/Contents/MacOS/Clickstop" > /dev/null && { say "still running"; pkill -f "$app/Contents/MacOS/Clickstop"; sleep 2; }; true; }
 key() { osascript -e "tell application \"System Events\" to keystroke \"$1\"${2:+ using $2}"; sleep "${3:-1.5}"; }
 code() { osascript -e "tell application \"System Events\" to key code $1${2:+ using $2}"; sleep "${3:-1.5}"; }
-press() { # the first button whose name begins so
-    osascript - "$1" <<'A' || say "✘ no button $1"
-on run {wanted}
-    tell application "System Events" to tell process "Clickstop"
-        set frontmost to true
-        repeat with w in windows
-            repeat with e in (entire contents of w)
-                try
-                    if role of e is "AXButton" then
-                        set found to ""
-                        try
-                            set found to found & (name of e)
-                        end try
-                        try
-                            set found to found & "|" & (description of e)
-                        end try
-                        if found starts with wanted or found contains ("|" & wanted) then
-                            perform action "AXPress" of e
-                            return "pressed " & found
-                        end if
-                    end if
-                end try
-            end repeat
-        end repeat
-        error "not found"
-    end tell
-end run
-A
-    sleep 2; }
+press() { osascript -e 'tell application "System Events" to set frontmost of process "Clickstop" to true' ; /tmp/ax "$pid" press "$1" || { say "✘ no button $1"; /tmp/ax "$pid" list | head -60; }; sleep 2; }
+shows() { if /tmp/ax "$pid" list | grep -q "$1"; then say "✓ shows: $1"; else say "✘ does not show: $1"; fi; }
+answer() { # macOS's own question
+    for name in UserNotificationCenter universalAccessAuthWarn; do for q in $(pgrep -x $name); do /tmp/ax "$q" list | head -8; /tmp/ax "$q" press "$1" && { sleep 3; return 0; }; done; done; say "no question to answer"; }
 choose() { key G "{command down, shift down}" 2; key "$1" "" 2; code 36 "" 2; shot "panel"; code 36 "" 3; }
 menu() { osascript -e "tell application \"System Events\" to tell process \"Clickstop\" to click menu item \"$2\" of menu 1 of menu bar item \"$1\" of menu bar 1"; sleep 2; }
 mkdir -p "$home/Desktop/Demo shoots"; say "$(sw_vers -productVersion)"
@@ -61,7 +36,7 @@ keys() { osascript -e "tell application \"System Events\"" -e "repeat $1 times" 
 for round in 1 2 3; do code 115 "" 3; keys 3 0.03; shot "cull-fast-$round"; done
 code 115 "" 3; for _ in 1 2 3; do code 124 "" 2; done; shot cull-slow
 quit
-say "== first start"; begin; shot first
+say "== first start"; begin; shot first; answer "Don"; shot refused
 yes "no panel at the start" '[ "$(osascript -e "tell application \"System Events\" to tell process \"Clickstop\" to count windows")" = 1 ]'
 yes "runs in the sandbox" '[ -d "$box" ]'
 press "Choose"; choose "$shoots"; shot chosen
@@ -70,13 +45,13 @@ yes "plug-in added" 'grep -q "Adobe/Lightroom/Clickstop" "$adobe/Modules/Clickst
 ls "$adobe/Modules/Clickstop.lrplugin"
 press "Start Shooting"; shot started
 say "== import"; key i "{command down, shift down}" 5; shot import
-press "Open Card"; shot card-panel; code 36 "" 6; shot card
-press "Import "; sleep 8; shot imported
-find "$shoots" "$home/Pictures" -type f | head -20; find "$adobe/Clickstop" -type f | head; cat "$adobe/Clickstop/"*.job 2> /dev/null | head -20
+shows "Open Card"; press "Open Card"; shot card-panel; code 36 "" 6; shot card
+/tmp/ax "$pid" list | grep AXButton | head -40; press "Import 5"; sleep 8; shot imported
+find "$shoots" "$home/Pictures/Clickstop" -type f | head -20; find "$adobe/Clickstop" -type f | head; cat "$adobe/Clickstop/"*.job 2> /dev/null | head -20
 yes "photos in the chosen folder" 'find "$shoots" -name "*.JPG" | grep -q .'
 yes "a note for Lightroom where it can read it" 'ls "$adobe/Clickstop/"*.job'
 quit
-say "== second start"; begin; shot second
+say "== second start"; begin; shot second; answer "Don"
 osascript -e 'tell application "System Events" to tell process "Clickstop" to key code 53'; sleep 1
 key 2 "command down" 5; shot library; key i "{command down, shift down}" 5; shot import-again
 quit
