@@ -1,3 +1,4 @@
+import Foundation
 import Assist
 import Cameras
 @testable import CommandBox
@@ -237,5 +238,14 @@ import Testing
         var stock = Self.stock
         stock.recent = [.text("f8, iso 100"), .command("peaking")]
         #expect(list.rows(for: "again", stock).map(\.title) == ["Aperture f/8, ISO 100"])
+    }
+
+    @Test func readsDays() {
+        let day = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 12)) ?? .now
+        #expect(FindWords.read("photos from yesterday", today: day) == "date:2026.12.25")
+        #expect(FindWords.read("photos from last month", today: day) == "date:2026.11")
+        #expect(FindWords.read("4 star photos from the last 7 days", today: day)?.contains("date>=2026.12.20") == true)
+        #expect(FindWords.read("photos from this week", today: day)?.hasPrefix("date>=2026.12.2") == true)
+        #expect(FindWords.read("raws from last week", today: day)?.contains("date<=2026.12.") == true)
     }
 }

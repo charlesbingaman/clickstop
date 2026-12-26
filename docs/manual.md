@@ -1319,7 +1319,7 @@ By what is in the photo, by how it was taken, or by what you thought of it.
 - **iso>800 f<4 mm:35-85**: How it was taken.
 - **is:pick stars>=3 color:red**: What you gave it.
 - **camera:r5 lens:50 type:raw**: With which camera, lens or file.
-- **date:2026.12**: When.
+- **date:2026.12, date>=2026.12.21**: When, or since when.
 - **-camera:r6**: Not these. A minus works before any word.
 
 The buttons beside the search do the same with the mouse, for flags, stars, colors, sets, cameras and lenses.

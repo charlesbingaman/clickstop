@@ -197,6 +197,9 @@ final class BoxModel: ObservableObject {
         stock.isOn = { actions.isOn($0) }
         stock.warning = { wish in
             switch wish {
+            // Marks in the grid are for what is selected there.
+            case .orders(let commands) where actions.isGrid && commands.allSatisfy { if case .act(let action) = $0 { action.marks } else { false } }:
+                return model.library.selection.isEmpty ? .init("Select photos first", isRefusal: true) : nil
             case .orders(let commands): return orders.doubt(commands).map { .init($0.words, isRefusal: $0.isRefusal) }
             case .command(.takePhoto): return orders.doubt([.shoot]).map { .init($0.words, isRefusal: $0.isRefusal) }
             case .series(let plan):
@@ -325,10 +328,8 @@ final class BoxModel: ObservableObject {
 
     private func run(_ command: KeyCommand, _ actions: AppActions) throws {
         guard let action = actions.action(for: command) else { throw Refusal(words: command.obstacle(in: stock(actions).place, isConnected: actions.model.isConnected)) }
-        // What opens from the toolbar of the shooting screen needs that screen first, and its button there.
-        let isMissing = [.series, .onSet, .shareWithClient].contains(command) && !actions.settings.choices.showsAllControls
-        guard isMissing || [.series, .cameraSettings].contains(command) && actions.library.isOpen else { return action() }
-        if isMissing { actions.settings.choices.showsAllControls = true }
+        // What opens from the toolbar of the shooting screen needs that screen first.
+        guard [.series, .cameraSettings].contains(command), actions.library.isOpen else { return action() }
         actions.library.isOpen = false
         Task {
             try? await Task.sleep(for: .milliseconds(700))

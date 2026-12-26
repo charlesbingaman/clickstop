@@ -63,6 +63,8 @@ public struct SearchText: Sendable {
         case color(PhotoMarks.Color)
         case type(String)
         case date(String)
+        /// From the first day to the last, each a day, a month or a year, and one of them may be left open.
+        case days(from: String?, to: String?)
         /// "red dress"
         case colored(Set<String>, Set<String>, typed: String)
         case looking(Set<PhotoDescription.Gaze>)
@@ -135,7 +137,7 @@ public struct SearchText: Sendable {
     public var needsFacts: Bool {
         terms.contains { term, _ in
             switch term {
-            case .word, .date, .colored: return true
+            case .word, .date, .days, .colored: return true
             case .detail(let detail, _): return detail == .camera || detail == .lens
             case .number(let quantity, _): return quantity != .stars
             default: return false
@@ -181,7 +183,9 @@ public struct SearchText: Sendable {
             }
         case "color", "label": return PhotoMarks.Color(rawValue: value).map(Term.color)
         case "type": return .type(value)
-        case "date", "day": return .date(value.replacingOccurrences(of: ".", with: "-"))
+        case "date", "day":
+            let day = value.replacingOccurrences(of: ".", with: "-")
+            return mark.hasPrefix(">") ? .days(from: day, to: nil) : mark.hasPrefix("<") ? .days(from: nil, to: day) : .date(day)
         case "star": return Self.quantity(.stars, String(mark), value)
         case _ where Detail(rawValue: name) != nil: return mark == ":" || mark == "=" ? Detail(rawValue: name).map { .detail($0, value) } : nil
         default: return Quantity(rawValue: name).flatMap { Self.quantity($0, String(mark), value) }
@@ -268,6 +272,8 @@ public struct SearchText: Sendable {
         case .looking, .people, .closedEyes: return false
         case .date(let date):
             return photo.day.hasPrefix(date) || shoot?.day?.hasPrefix(date) == true
+        case .days(let first, let last):
+            return photo.day >= first ?? "" && last.map { photo.day.prefix($0.count) <= $0 } ?? true
         }
     }
 }

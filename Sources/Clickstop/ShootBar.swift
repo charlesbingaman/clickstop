@@ -56,7 +56,9 @@ struct ShootBar: ViewModifier {
         ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
         ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
         boxItem(isNamed: true)
-        ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }
+        // It holds the panels of the buttons that are missing here, and is the way back to them, so it cannot be taken away.
+        ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings).background { MissingPanels(model: model) } }
+            .customizationBehavior(.disabled)
     }
 
     @ToolbarContentBuilder private var toolbar: some CustomizableToolbarContent {
@@ -206,6 +208,51 @@ private struct ControlsButton: View {
             Text(isAll ? "Fewer Controls" : "All Controls").toolbarWords()
         }
         .tip(isAll ? "Show only what every photo needs" : "Show every dial, button and tool", .allControls)
+    }
+}
+
+/// The panels whose buttons are not in the simple toolbar. Their keys and menu items work all the same.
+private struct MissingPanels: View {
+    let model: ShootingModel
+
+    var body: some View {
+        // One view for each, because a view shows only one popover reliably.
+        ZStack {
+            SeriesPlace(model: model, series: model.series)
+            OnSetPlace(model: model, onSet: model.onSet)
+            ClientPlace(model: model, client: model.client)
+        }
+        // Outside a button, the panels would take the toolbar's large size.
+        .controlSize(.regular)
+    }
+
+    private struct SeriesPlace: View {
+        let model: ShootingModel
+        @ObservedObject var series: SeriesControl
+
+        var body: some View {
+            Color.clear.matchedPopover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
+        }
+    }
+
+    private struct OnSetPlace: View {
+        let model: ShootingModel
+        @ObservedObject var onSet: OnSet
+
+        var body: some View {
+            Color.clear.matchedPopover(isPresented: $onSet.isOpen, arrowEdge: .bottom) {
+                OnSetPanel(model: model, onSet: onSet, voice: model.voice, marks: model.marks)
+            }
+        }
+    }
+
+    private struct ClientPlace: View {
+        let model: ShootingModel
+        @ObservedObject var client: ClientReview
+
+        var body: some View {
+            Color.clear.matchedPopover(isPresented: $client.isOpen, arrowEdge: .bottom) { ClientPanel(model: model, client: client) }
+        }
     }
 }
 

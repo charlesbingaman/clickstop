@@ -168,11 +168,11 @@ import Testing
         func finds(_ text: String) -> Bool { SearchText(text).matches(photo, marks: marks, in: shoot) }
         for text in ["", "cafe", "PEARS 0012", "r5", "\"still life\"", "\u{201C}still life\u{201D}", "iso:800", "iso>400", "iso>=800", "iso:400-1600", "f:1.8", "f<2.8",
                      "f:f/1.8", "mm:70-200", "s:1/250", "s<1/100", "stars>=3", "is:pick", "color:red", "type:raw", "type:cr3", "date:2026.12",
-                     "date:2026-12-24", "camera:r5", "name:0012", "shoot:cafe", "shoot:\"still life\"", "set:pears", "iso>", "lens:", "-is:", "-lens:35", "-apples", "-is:reject", "-type:jpeg"] {
+                     "date:2026-12-24", "date>=2026.12.24", "date<=2026.12", "date>2026.11", "camera:r5", "name:0012", "shoot:cafe", "shoot:\"still life\"", "set:pears", "iso>", "lens:", "-is:", "-lens:35", "-apples", "-is:reject", "-type:jpeg"] {
             #expect(finds(text), "\(text)")
         }
         for text in ["apples", "cafe apples", "\"life still\"", "iso>800", "iso<800", "f>2", "mm:35", "stars:2", "stars>3", "is:reject", "is:unrated",
-                     "color:blue", "type:jpeg", "date:2026.11", "camera:r6", "name:pears_0013", "shoot:0012", "-pears", "s>1/250"] {
+                     "color:blue", "type:jpeg", "date:2026.11", "date>2026.12", "date<2026.12.24", "camera:r6", "name:pears_0013", "shoot:0012", "-pears", "s>1/250"] {
             #expect(!finds(text), "\(text)")
         }
         #expect(!SearchText("is:pick stars>2").needsFacts && SearchText("iso>100").needsFacts)
