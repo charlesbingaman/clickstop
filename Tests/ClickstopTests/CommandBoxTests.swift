@@ -10,7 +10,7 @@ import Testing
 /// From what is typed to the simulated camera.
 @MainActor
 @Suite(.serialized) struct CommandBoxAppTests {
-    private struct Desk {
+    @MainActor private struct Desk {
         let model = ShootingModel(), settings = ScreenSettings(), input = InputMonitor()
         var box: BoxModel { settings.box }
     }
