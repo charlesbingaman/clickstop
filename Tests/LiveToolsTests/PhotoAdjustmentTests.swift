@@ -3,6 +3,12 @@ import Testing
 @testable import LiveTools
 
 @Suite struct PhotoAdjustmentTests {
+    @Test func givesARAWAndAJPEGWhatTheyCanTake() {
+        let look = PhotoAdjustment(exposure: 1, balance: WhiteBalance(kelvin: 5600, tint: 4), warmth: 10, tint: 5)
+        #expect(look.suited(toRaw: true) == PhotoAdjustment(exposure: 1, balance: look.balance))
+        #expect(look.suited(toRaw: false) == PhotoAdjustment(exposure: 1, warmth: 10, tint: 5))
+    }
+
     @Test func leavesAPhotoAloneWithoutAChange() {
         let tables = PhotoAdjustment().tables()
         #expect(tables.red == (0...255).map(UInt8.init) && tables.green == tables.red && tables.blue == tables.red)
@@ -52,19 +58,28 @@ import Testing
     }
 
     @Test func saysWhatItDoes() {
-        #expect(PhotoAdjustment(exposure: 0.7, warmth: 10, crop: PhotoCrop(CGRect(x: 0, y: 0, width: 0.5, height: 1))).words == "+0.7 EV, warmer, cropped")
-        #expect(PhotoAdjustment.stops(-1.04) == "\u{2212}1.0" && PhotoAdjustment.stops(0.04) == "0.0" && PhotoAdjustment.points(-4.6) == "\u{2212}5")
+        #expect(PhotoAdjustment(exposure: 0.7, warmth: 10, crop: PhotoCrop(CGRect(x: 0, y: 0, width: 0.5, height: 1))).words == "+0.70 EV, warmer, cropped")
+        #expect(PhotoAdjustment(balance: WhiteBalance(kelvin: 5600, tint: 4)).words == "5,600 K")
+        #expect(PhotoAdjustment.stops(-1.004) == "\u{2212}1.00" && PhotoAdjustment.stops(0.333) == "+0.33" && PhotoAdjustment.stops(0.004) == "0.00" && PhotoAdjustment.points(-4.6) == "\u{2212}5")
+    }
+
+    @Test func readsWhatSomeoneTypes() {
+        for (text, number) in [("5600", 5600.0), ("5,600 K", 5600), ("-1.5", -1.5), ("\u{2212}2", -2), ("+1 1/2", 1.5), ("1/4", 0.25), ("1,5", 1.5), ("-1 1/2 EV", -1.5)] {
+            #expect(PhotoAdjustment.number(text) == number, "\(text)")
+        }
+        for text in ["", "warm", "1 2 3", "1/0", "-"] { #expect(PhotoAdjustment.number(text) == nil, "\(text)") }
     }
 
     @Test func staysInBoundsAndSurvivesAFile() throws {
         var adjustment = PhotoAdjustment(exposure: 9, warmth: -400)
-        #expect(adjustment.exposure == 3 && adjustment.warmth == -100)
+        #expect(adjustment.exposure == 5 && adjustment.warmth == -100)
         adjustment.tint = 1000
         #expect(adjustment.tint == 100)
+        adjustment.balance = WhiteBalance(kelvin: 4350, tint: -12)
         adjustment.crop = PhotoCrop(CGRect(x: 0.1, y: 0.2, width: 0.5, height: 0.4))
         #expect(try JSONDecoder().decode(PhotoAdjustment.self, from: JSONEncoder().encode(adjustment)) == adjustment)
         let odd = try JSONDecoder().decode(PhotoAdjustment.self, from: Data(#"{"exposure":50,"later":1,"crop":{"x":2,"y":-1,"width":0,"height":7}}"#.utf8))
-        #expect(odd.exposure == 3 && odd.crop?.area == CGRect(x: 1 - CropBox.least, y: 0, width: CropBox.least, height: 1))
+        #expect(odd.exposure == 5 && odd.crop?.area == CGRect(x: 1 - CropBox.least, y: 0, width: CropBox.least, height: 1))
     }
 
     @Test func findsPlacesInACrop() throws {

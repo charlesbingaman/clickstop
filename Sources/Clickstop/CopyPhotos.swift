@@ -131,7 +131,7 @@ final class PhotoCopier: ObservableObject {
         var drawn: (() throws -> Data)?
         if !sketch.isEmpty, let file = record.finished { drawn = { try SketchPicture.jpeg(of: file, with: sketch) } }
         var adjusted: (() throws -> Data)?
-        if let look, !look.0.isEmpty, let file = record.finished { adjusted = { try AdjustedPicture.jpeg(of: file, with: look.0, turn: look.1) } }
+        if let look, !look.0.isEmpty, let file = record.shown { adjusted = { try AdjustedPicture.jpeg(of: file, with: look.0, turn: look.1) } }
         copies.copy(record, marks: marks, words: words, subfolder: subfolder, drawn: drawn, adjusted: adjusted, into: &result)
         return result
     }

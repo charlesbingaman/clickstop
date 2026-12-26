@@ -79,10 +79,11 @@ extension Handbook {
             """),
         Article("adjust", "Exposure, white balance and crop", "slider.horizontal.below.sun.max", "Give a photo a first look. The file stays as the camera wrote it.",
                 words: "adjust edit brightness brighter darker warmer cooler temperature tint gray eyedropper neutral crop aspect ratio straighten preset look develop", """
-            {adjust} opens three sliders beside the photo. Drag them, or scroll over them. Double-click a name to set it back to 0.
+            {adjust} opens three sliders beside the photo. Drag them, scroll over them, or click a number to type one. Double-click a name to set it back.
 
-            @ sun.max | Exposure | Three stops either way. {brighter} and {darker} change it by a tenth of a stop.
-            @ thermometer.medium | Warmth and tint | {warmer} and {cooler} change the warmth. Or click the eyedropper, and then something in the photo that should be gray.
+            @ sun.max | Exposure | Five stops either way, with a mark for each. {brighter} and {darker} change it by a third of a stop, as on the camera.
+            @ thermometer.medium | Temp and tint | The color temperature of a RAW in kelvin and its tint, on the same scale as in Lightroom. They start where the camera had them. {warmer} and {cooler} change the temperature.
+            @ eyedropper | White balance with a click | Click the eyedropper, and then something in the photo that should be gray.
             @ crop | Crop | {crop} shows the frame. Drag its edges, corners or inside, choose a shape below, and press {=Return}. Scrolling makes it larger or smaller, and {=Esc} leaves it as it was.
             @ circle.lefthalf.filled | Compare | {showOriginal} shows exposure and colors as the camera made them, and again as you adjusted them.
 
@@ -91,10 +92,16 @@ extension Handbook {
             with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way.
 
             ## What it is, and what it is not
-            It is a look for judging photos and for a quick finished JPEG, see [Export](export). Clickstop works on the picture that the camera made, so highlights that are blown white stay white.
-            A RAW in Lightroom holds more.
+            A RAW is developed again from what its sensor saw, so bright skies come back as far as the file has them. The look the camera gave the photo, with its picture style, stays the
+            starting point. What you [export](export) is made the same way.
 
-            > Lightroom and the client's web page get the photo as it was taken, without these changes.
+            A photo that is only a JPEG has no color temperature any more. There, temp and tint go from -100 to 100 from where the colors are, and white that is blown stays white.
+
+            ## In Lightroom Classic
+            Photos that go to [Lightroom Classic](lightroom) take exposure, temperature, tint and crop along, as normal settings that you can go on changing there. A change here later on sets
+            these four again. Lightroom has its own idea of colors and contrast, so the photo does not look exactly the same there. Of a RAW and JPEG, only the RAW gets them.
+
+            > The client's web page gets the photo as it was taken, without these changes.
 
             ! adjust crop showOriginal brighter darker warmer cooler
             """),

@@ -56,7 +56,7 @@ enum ExportPicture {
     static func jpeg(of file: URL, longEdge: Int?, turn: LiveTurn, look: PhotoAdjustment = PhotoAdjustment(), notes: PhotoNotes) throws -> Data {
         try autoreleasepool {
             // Of a crop, enough has to be left for the long edge.
-            guard let found = look.isEmpty ? PhotoDecoder.picture(of: file, maxPixels: longEdge) : PhotoDecoder.surface(of: file, isPreview: false)?.adjusted(look).image,
+            guard let found = look.isEmpty ? PhotoDecoder.picture(of: file, maxPixels: longEdge) : AdjustedPicture.image(of: file, with: look),
                   let photo = PhotoDecoder.turned(found, [.right: 6, .half: 3, .left: 8][turn] ?? 1) else { throw CocoaError(.fileReadCorruptFile) }
             let scale = min(1, longEdge.map { Double($0) / Double(max(photo.width, photo.height)) } ?? 1)
             let width = max(Int((Double(photo.width) * scale).rounded()), 1), height = max(Int((Double(photo.height) * scale).rounded()), 1)

@@ -15,6 +15,8 @@ public struct PhotoFile: Sendable {
     public private(set) var pictures: [Picture] = []
     /// False when only macOS can open the file, so there are no notes here either.
     public private(set) var isUnderstood = false
+    /// What the sensor gives for gray in the white balance the camera chose, as red, green and blue. Only from Canon's RAW files.
+    public private(set) var neutral: SIMD3<Double>?
     /// Only if they were asked for.
     private(set) var details: PhotoDetails?
 
@@ -116,6 +118,7 @@ public struct PhotoFile: Sendable {
             if let notes = exif[0x927C], facts.camera?.contains("Canon") == true {
                 let canon = block.table(at: notes.place).tags
                 facts.readCanon(block, canon)
+                readNeutral(block, canon)
                 details?.readCanon(block, canon)
             }
         }
@@ -132,6 +135,22 @@ public struct PhotoFile: Sendable {
             // Newer ones have one at full size too.
             if base == 0, let another { addMeasured(block, block.table(at: another).tags, in: source) }
         }
+    }
+
+    /// How much red, green, green and blue are raised so that gray is gray. Where that is written depends on the size of the table, which changes with the camera's age.
+    private mutating func readNeutral(_ block: TIFFBlock, _ tags: TIFFBlock.Tags) {
+        guard let entry = tags[0x4001], entry.type == 3 else { return }
+        let start = switch entry.count {
+        case 796, 1273, 1275, 1312, 1313, 1316, 1506, 1560, 1592, 1353, 1602: 0x3F
+        case 1816, 1820, 1824: 0x47
+        case 2024, 3656: 0x55
+        case 3973, 3778, 4528, 3447: 0x69
+        default: -1
+        }
+        guard start > 0 else { return }
+        let levels = (0..<4).compactMap { block.number(entry, start + $0) }
+        guard levels.count == 4, levels.allSatisfy({ (200...16_000).contains($0) }), abs(levels[1] - levels[2]) <= levels[1] / 20 else { return }
+        neutral = SIMD3(levels[1] / levels[0], 1, levels[1] / levels[3])
     }
 
     private mutating func addMeasured(_ block: TIFFBlock, _ tags: TIFFBlock.Tags, in source: ByteSource) {
@@ -206,6 +225,7 @@ public struct PhotoFile: Sendable {
                 details?.readExif(tiff, tags, camera: facts.camera)
             case "CMT3":
                 facts.readCanon(tiff, tags)
+                readNeutral(tiff, tags)
                 details?.readCanon(tiff, tags)
             default: break
             }

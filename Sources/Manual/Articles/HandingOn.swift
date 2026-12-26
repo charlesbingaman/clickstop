@@ -31,6 +31,7 @@ extension Handbook {
 
             @ slider.horizontal.3 | A look from the start | Choose a develop preset for the shoot. Each photo gets it once, when it is added.
             @ star | Marks | Flags, stars and colors go along, and later changes to them too.
+            @ dial.medium | Exposure, color and crop | What you [adjusted](adjust) arrives as normal develop settings, which you can go on changing in Lightroom.
 
             ## Afterward
             Choose photos in the library, or pick them while culling, press {export} and choose **Lightroom Classic**. **Photo > Send to Lightroom Classic** does it at once.

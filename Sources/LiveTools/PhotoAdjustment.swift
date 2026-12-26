@@ -5,25 +5,30 @@ import CoreGraphics
 
 /// How a photo is shown apart from how it was taken: brighter, warmer, or only a part of it. The photo's file never changes.
 ///
-/// The picture on screen is the camera's finished JPEG, so the light is worked out backwards from it: a camera presses all
-/// brightness below white, about as light / (1 + light). Changing the light before that keeps white from being cut off,
-/// and leaves what is blown white, because there is nothing in it to bring back.
+/// A RAW is developed again for this, from the light its sensor saw. Its white balance is a temperature in kelvin and a tint.
+///
+/// A photo that is only a JPEG has no such light any more, so its colors go warmer or cooler from where they are. The light is worked
+/// out backwards from the picture: a camera presses all brightness below white, about as light / (1 + light). Changing the light before
+/// that keeps white from being cut off, and leaves what is blown white, because there is nothing in it to bring back.
 public struct PhotoAdjustment: Codable, Equatable, Sendable {
     /// In stops.
     public var exposure = 0.0 { didSet { exposure = Self.limited(exposure, Self.exposures) } }
-    /// From blue at -100 to amber at 100.
+    /// Of a RAW. Nil for the one it was shot with.
+    public var balance: WhiteBalance?
+    /// Of a JPEG, from blue at -100 to amber at 100.
     public var warmth = 0.0 { didSet { warmth = Self.limited(warmth, Self.colors) } }
-    /// From green at -100 to magenta at 100.
+    /// Of a JPEG, from green at -100 to magenta at 100.
     public var tint = 0.0 { didSet { tint = Self.limited(tint, Self.colors) } }
     /// What is left of the photo, as parts of it from the top left, and as it is in its file and not as it is turned on screen. Nil for all of it.
     public var crop: PhotoCrop?
 
-    public static let exposures = -3.0...3.0, colors = -100.0...100.0
+    public static let exposures = -5.0...5.0, colors = -100.0...100.0
 
     public init() {}
 
-    public init(exposure: Double = 0, warmth: Double = 0, tint: Double = 0, crop: PhotoCrop? = nil) {
+    public init(exposure: Double = 0, balance: WhiteBalance? = nil, warmth: Double = 0, tint: Double = 0, crop: PhotoCrop? = nil) {
         self.exposure = Self.limited(exposure, Self.exposures)
+        self.balance = balance
         self.warmth = Self.limited(warmth, Self.colors)
         self.tint = Self.limited(tint, Self.colors)
         self.crop = crop
@@ -32,33 +37,62 @@ public struct PhotoAdjustment: Codable, Equatable, Sendable {
     /// What a later version keeps in addition is left out, and nothing gets out of bounds.
     public init(from decoder: Decoder) throws {
         let saved = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(exposure: try saved.decodeIfPresent(Double.self, forKey: .exposure) ?? 0, warmth: try saved.decodeIfPresent(Double.self, forKey: .warmth) ?? 0,
+        self.init(exposure: try saved.decodeIfPresent(Double.self, forKey: .exposure) ?? 0, balance: try saved.decodeIfPresent(WhiteBalance.self, forKey: .balance),
+                  warmth: try saved.decodeIfPresent(Double.self, forKey: .warmth) ?? 0,
                   tint: try saved.decodeIfPresent(Double.self, forKey: .tint) ?? 0, crop: try saved.decodeIfPresent(PhotoCrop.self, forKey: .crop))
     }
 
     private static func limited(_ value: Double, _ range: ClosedRange<Double>) -> Double { min(max(value, range.lowerBound), range.upperBound) }
 
     public var isEmpty: Bool { !changesLight && crop == nil }
-    public var changesLight: Bool { exposure != 0 || warmth != 0 || tint != 0 }
-    public var changesColor: Bool { warmth != 0 || tint != 0 }
+    public var changesLight: Bool { exposure != 0 || changesColor }
+    public var changesColor: Bool { balance != nil || warmth != 0 || tint != 0 }
 
     /// The same without the crop.
-    public var light: PhotoAdjustment { PhotoAdjustment(exposure: exposure, warmth: warmth, tint: tint) }
+    public var light: PhotoAdjustment { PhotoAdjustment(exposure: exposure, balance: balance, warmth: warmth, tint: tint) }
 
-    /// "+0.7 EV, warmer, cropped"
+    /// What another photo can take of it. A RAW has a color temperature, and a JPEG only goes warmer or cooler from where it is.
+    public func suited(toRaw isRaw: Bool) -> PhotoAdjustment {
+        var look = self
+        if isRaw { (look.warmth, look.tint) = (0, 0) } else { look.balance = nil }
+        return look
+    }
+
+    /// "+0.70 EV, 5,600 K, cropped"
     public var words: String {
         var words: [String] = []
         if exposure != 0 { words.append(Self.stops(exposure) + " EV") }
+        if let balance { words.append(WhiteBalance.words(kelvin: balance.kelvin)) }
         if warmth != 0 { words.append(warmth > 0 ? "warmer" : "cooler") }
         if tint != 0 { words.append(tint > 0 ? "more magenta" : "greener") }
         if crop != nil { words.append("cropped") }
         return words.joined(separator: ", ")
     }
 
-    /// "+0.7", "−1.0" and "0.0"
+    /// "+0.70", "−1.00" and "0.00"
     public static func stops(_ value: Double) -> String {
-        let tenths = Int((value * 10).rounded())
-        return "\(tenths > 0 ? "+" : tenths < 0 ? "\u{2212}" : "")\(abs(tenths) / 10).\(abs(tenths) % 10)"
+        let parts = Int((value * 100).rounded())
+        return "\(parts > 0 ? "+" : parts < 0 ? "\u{2212}" : "")\(abs(parts) / 100).\(abs(parts) / 10 % 10)\(abs(parts) % 10)"
+    }
+
+    /// What someone typed: "5600", "5,600 K", "-1.5", "+1 1/3" or "2/3". Nil if it is no number.
+    public static func number(_ text: String) -> Double? {
+        let text = text.uppercased().replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: "EV", with: "").replacingOccurrences(of: "K", with: "")
+        let isNegative = text.contains("-"), parts = text.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "+", with: "").split(separator: " ")
+        guard (1...2).contains(parts.count) else { return nil }
+        var sum = 0.0
+        for part in parts {
+            let halves = part.split(separator: "/")
+            if halves.count == 2, let top = Double(halves[0]), let bottom = Double(halves[1]), bottom > 0 {
+                sum += top / bottom
+            } else {
+                // "5,600" is a thousand, and "1,5" is what much of the world writes for 1.5.
+                let digits = part.split(separator: ","), isThousands = digits.count == 2 && digits[1].count == 3
+                guard halves.count == 1, let number = Double(digits.joined(separator: isThousands ? "" : ".")) else { return nil }
+                sum += number
+            }
+        }
+        return sum.isFinite ? (isNegative ? -sum : sum) : nil
     }
 
     /// "+12", "−5" and "0"
@@ -76,15 +110,21 @@ public struct PhotoAdjustment: Codable, Equatable, Sendable {
     private static let warmStops = 1.5, tintStops = 0.8
 
     /// By how many stops each color changes. Gray stays as bright as it was when only its color changes.
-    private var gains: (red: Double, green: Double, blue: Double) {
+    private func gains(_ light: RawLight?) -> (red: Double, green: Double, blue: Double) {
+        if let balance {
+            guard let gains = light?.gains(to: balance) else { return (exposure, exposure, exposure) }
+            func stops(_ gain: Double) -> Double { exposure + log2(max(gain, 0.01)) }
+            return (stops(gains.x), stops(gains.y), stops(gains.z))
+        }
         let red = warmth / 100 * Self.warmStops, green = -tint / 100 * Self.tintStops, blue = -red
         let gray = log2(0.2126 * exp2(red) + 0.7152 * exp2(green) + 0.0722 * exp2(blue))
         return (exposure + red - gray, exposure + green - gray, exposure + blue - gray)
     }
 
     /// What each of the 256 levels becomes, for red, green and blue.
-    public func tables(_ curve: Curve = .srgb) -> (red: [UInt8], green: [UInt8], blue: [UInt8]) {
-        let gains = gains
+    /// - Parameter light: of a RAW, whose white balance cannot be changed without it.
+    public func tables(_ curve: Curve = .srgb, light raw: RawLight? = nil) -> (red: [UInt8], green: [UInt8], blue: [UInt8]) {
+        let gains = gains(raw)
         func table(_ stops: Double) -> [UInt8] {
             guard changesLight else { return (0...255).map(UInt8.init) }
             let gain = exp2(stops)

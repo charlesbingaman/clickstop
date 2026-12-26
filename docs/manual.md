@@ -1171,10 +1171,11 @@ Everything runs on this Mac. To turn the hints off, use **Culling Options** in t
 
 Give a photo a first look. The file stays as the camera wrote it.
 
-`V` opens three sliders beside the photo. Drag them, or scroll over them. Double-click a name to set it back to 0.
+`V` opens three sliders beside the photo. Drag them, scroll over them, or click a number to type one. Double-click a name to set it back.
 
-- **Exposure**: Three stops either way. `]` and `[` change it by a tenth of a stop.
-- **Warmth and tint**: `⇧]` and `⇧[` change the warmth. Or click the eyedropper, and then something in the photo that should be gray.
+- **Exposure**: Five stops either way, with a mark for each. `]` and `[` change it by a third of a stop, as on the camera.
+- **Temp and tint**: The color temperature of a RAW in kelvin and its tint, on the same scale as in Lightroom. They start where the camera had them. `⇧]` and `⇧[` change the temperature.
+- **White balance with a click**: Click the eyedropper, and then something in the photo that should be gray.
 - **Crop**: `⇧C` shows the frame. Drag its edges, corners or inside, choose a shape below, and press `Return`. Scrolling makes it larger or smaller, and `Esc` leaves it as it was.
 - **Compare**: `O` shows exposure and colors as the camera made them, and again as you adjusted them.
 
@@ -1184,9 +1185,15 @@ The menu at the top right of the sliders gives the look to the photo’s group o
 
 #### What it is, and what it is not
 
-It is a look for judging photos and for a quick finished JPEG, see [Export](#export). Clickstop works on the picture that the camera made, so highlights that are blown white stay white. A RAW in Lightroom holds more.
+A RAW is developed again from what its sensor saw, so bright skies come back as far as the file has them. The look the camera gave the photo, with its picture style, stays the starting point. What you [export](#export) is made the same way.
 
-> Lightroom and the client’s web page get the photo as it was taken, without these changes.
+A photo that is only a JPEG has no color temperature any more. There, temp and tint go from -100 to 100 from where the colors are, and white that is blown stays white.
+
+#### In Lightroom Classic
+
+Photos that go to [Lightroom Classic](#lightroom) take exposure, temperature, tint and crop along, as normal settings that you can go on changing there. A change here later on sets these four again. Lightroom has its own idea of colors and contrast, so the photo does not look exactly the same there. Of a RAW and JPEG, only the RAW gets them.
+
+> The client’s web page gets the photo as it was taken, without these changes.
 
 | Action | Keys |
 |---|---|
@@ -1500,6 +1507,7 @@ Turn on **Send photos as I shoot** in New Shoot, under **More options**. Each ph
 
 - **A look from the start**: Choose a develop preset for the shoot. Each photo gets it once, when it is added.
 - **Marks**: Flags, stars and colors go along, and later changes to them too.
+- **Exposure, color and crop**: What you [adjusted](#adjust) arrives as normal develop settings, which you can go on changing in Lightroom.
 
 #### Afterward
 

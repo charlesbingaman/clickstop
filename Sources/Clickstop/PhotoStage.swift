@@ -415,12 +415,14 @@ private struct ComparedPhoto: View {
             .task(id: Shown(file: item.record.shown, look: look)) {
                 // Of another shape, the old ones would be stretched.
                 if shape != look.crop { (picture, full, shape) = (nil, nil, look.crop) }
+                var raw: RawPhoto?
                 if let plain = await desk.loader.load(item, .screen) {
-                    let made = await PhotoLab.shared.adjust(plain, look)
+                    if look.changesLight, let file = item.rawFile { raw = await RawRoom.shared.open(file, shown: plain) }
+                    let made = await PhotoLab.shared.adjust(plain, look, raw: raw)
                     if !Task.isCancelled { picture = made }
                 }
                 guard !Task.isCancelled, let plain = await desk.loader.load(item, .full) else { return }
-                let made = await PhotoLab.shared.adjust(plain, look)
+                let made = await PhotoLab.shared.adjust(plain, look, raw: raw)
                 if !Task.isCancelled { full = made }
             }
             .task(id: wish) { await meter.follow(wish) }

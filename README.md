@@ -252,9 +252,10 @@ to another app. Rotating never changes the file, so copies of the original and t
 Press D to draw on a photo with a pen, an arrow or a circle, for a retoucher or as a reminder. Drawings
 are kept apart from the photo, which never changes.
 
-Press V for exposure, warmth and tint, and Shift-C to crop. It is a first look and no developing: worked out on the
-picture the camera made, kept apart from the photo, and given to a group, to all photos or to each new one as it
-arrives. Lightroom and the client's web page still get the photo as it was taken.
+Press V for exposure in stops, color temperature in kelvin and tint, and Shift-C to crop. A RAW is developed from what the
+sensor saw, starting from the look the camera gave it; a photo that is only a JPEG has relative temp and tint. All of it is kept
+apart from the photo, and can be given to a group, to all photos or to each new one as it arrives. Lightroom Classic gets
+exposure, temperature, tint and crop as normal settings; the client's web page still shows the photo as it was taken.
 
 **Export** (Cmd-E) sends chosen photos or the picks to AirDrop, Mail, Messages, a folder or Lightroom Classic: as smaller
 JPEGs, full-size JPEGs or the original files. Each JPEG is upright as on screen, in sRGB, and has the copyright, caption and keywords in it.

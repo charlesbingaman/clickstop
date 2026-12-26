@@ -5,20 +5,40 @@ import Foundation
 import ImageIO
 import Library
 import LiveTools
+import Shoots
 import UniformTypeIdentifiers
 
 extension PhotoAdjustment.Curve {
     init(_ colors: CGColorSpace?) { self = colors?.name == CGColorSpace.adobeRGB1998 ? .power(2.19921875) : .srgb }
 }
 
+extension LightroomLook {
+    /// - Parameter file: reads how the camera was held, as Lightroom counts a crop on the sensor.
+    init(_ look: PhotoAdjustment, of file: URL) {
+        let balance: Balance = if PhotoKinds.isRaw(file) { look.balance.map { .kelvin($0.kelvin, $0.tint) } ?? .asShot } else {
+            look.warmth == 0 && look.tint == 0 ? .asShot : .relative(look.warmth, look.tint)
+        }
+        let crop = look.crop.map { crop in
+            Crop(left: crop.x, top: crop.y, right: crop.x + crop.width, bottom: crop.y + crop.height).onSensor(PhotoFile(file)?.facts.orientation ?? 1)
+        }
+        self.init(exposure: look.exposure, balance: balance, crop: crop)
+    }
+}
+
 extension Picture {
     /// The same picture as it is adjusted, in memory of its own. A 45 megapixel photo takes some hundredths of a second, one as large as the screen a few thousandths.
-    func adjusted(_ look: PhotoAdjustment) -> Picture {
+    ///
+    /// This works on the camera's finished picture. Exposure and white balance of a RAW come from RawPhoto, and this only stands in until that is open.
+    /// - Parameter light: of a RAW, for its white balance.
+    func adjusted(_ look: PhotoAdjustment, light: RawLight? = nil) -> Picture {
         guard !look.isEmpty else { return self }
-        return changed(look) ?? self
+        return changed(look, light) ?? self
     }
 
-    private func changed(_ look: PhotoAdjustment) -> Picture? {
+    /// The same in red, green and blue, and not as a JPEG keeps it.
+    var unpacked: Picture? { CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA ? self : changed(PhotoAdjustment(), nil) }
+
+    private func changed(_ look: PhotoAdjustment, _ light: RawLight?) -> Picture? {
         let colors = colors ?? CGColorSpace(name: CGColorSpace.sRGB)
         let wanted = look.crop?.size(of: size) ?? size, start = look.crop?.area.origin ?? .zero
         let (wide, high) = (min(Int(wanted.width), width), min(Int(wanted.height), height))
@@ -52,7 +72,7 @@ extension Picture {
             return nil
         }
         if look.changesLight {
-            let tables = look.tables(PhotoAdjustment.Curve(colors))
+            let tables = look.tables(PhotoAdjustment.Curve(colors), light: light)
             // In the order of the bytes in memory: blue, green, red. The last one is not used.
             guard vImageTableLookUp_ARGB8888(&target, &target, tables.blue, tables.green, tables.red, nil, flags) == kvImageNoError else { return nil }
         }
@@ -79,19 +99,29 @@ extension Picture {
     }
 }
 
-/// Adjusts whole photos away from the main thread, one after the other.
+/// Finishes whole photos away from the main thread, one after the other.
 actor PhotoLab {
     static let shared = PhotoLab()
-    func adjust(_ picture: Picture, _ look: PhotoAdjustment) -> Picture { picture.adjusted(look) }
+
+    /// - Parameter raw: where exposure and white balance come from. Without it, they are worked out from the camera's picture.
+    func adjust(_ picture: Picture, _ look: PhotoAdjustment, raw: RawPhoto? = nil, staysReady: Bool = false) -> Picture {
+        look.changesLight ? raw?.finished(look, size: picture.size, staysReady: staysReady) ?? picture.adjusted(look, light: raw?.light) : picture.adjusted(look)
+    }
 }
 
 /// A copy of a photo as it is adjusted and turned on screen, for someone who does not use Clickstop.
 enum AdjustedPicture {
+    /// All of its pixels, or as many as the crop leaves. Not turned.
+    static func image(of file: URL, with look: PhotoAdjustment) -> CGImage? {
+        guard let photo = PhotoDecoder.surface(of: file, isPreview: false) else { return nil }
+        let raw = look.changesLight ? photo.shrunk(to: 2048).flatMap { RawPhoto(file, shown: $0) } : nil
+        return (raw?.finished(look, size: photo.size) ?? photo.adjusted(look, light: raw?.light ?? RawPhoto.light(of: file))).image
+    }
+
     static func jpeg(of file: URL, with look: PhotoAdjustment, turn: LiveTurn) throws -> Data {
         try autoreleasepool {
             let orientation = [LiveTurn.none: 1, .right: 6, .half: 3, .left: 8][turn] ?? 1
-            guard let photo = PhotoDecoder.surface(of: file, isPreview: false), let image = photo.adjusted(look).image,
-                  let turned = PhotoDecoder.turned(image, orientation) else { throw CocoaError(.fileReadCorruptFile) }
+            guard let image = image(of: file, with: look), let turned = PhotoDecoder.turned(image, orientation) else { throw CocoaError(.fileReadCorruptFile) }
             return try SketchPicture.write(turned, notesOf: file, quality: 0.95)
         }
     }
