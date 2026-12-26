@@ -207,6 +207,8 @@ private struct MissingPanels: View {
             OnSetPlace(model: model, onSet: model.onSet)
             ClientPlace(model: model, client: model.client)
         }
+        // Outside a button, the panels would take the toolbar's large size.
+        .controlSize(.regular)
     }
 
     private struct SeriesPlace: View {
