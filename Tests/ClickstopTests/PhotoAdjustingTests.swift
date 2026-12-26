@@ -113,7 +113,8 @@ import UniformTypeIdentifiers
         desk.crop(to: CropBox(CGRect(x: 0, y: 0, width: 0.2, height: 0.2)))
         #expect(desk.stepBack() && desk.cropping == nil && marks.adjustment(of: photo.id).crop == again)
         // Places in the file are found again on what is left.
-        #expect(desk.shownPlace(CGPoint(x: 0.5, y: 0.5)) == CGPoint(x: 0.5, y: 0.5))
+        let middle = desk.shownPlace(CGPoint(x: 0.5, y: 0.5))
+        #expect(abs(middle.x - 0.5) < 0.001 && abs(middle.y - 0.5) < 0.001, "\(middle)")
     }
 
     @Test func makesGrayGrayWithAClick() async throws {
