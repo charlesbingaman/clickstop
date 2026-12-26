@@ -18,12 +18,26 @@ answer() { # macOS's own question
 choose() { key G "{command down, shift down}" 2; key "$1" "" 2; code 36 "" 2; shot "panel"; code 36 "" 3; }
 menu() { osascript -e "tell application \"System Events\" to tell process \"Clickstop\" to click menu item \"$2\" of menu 1 of menu bar item \"$1\" of menu bar 1"; sleep 2; }
 mkdir -p "$home/Desktop/Demo shoots"; say "$(sw_vers -productVersion)"
-say "== remote"; begin --demo; osascript -e 'tell application "System Events" to key code 53'; sleep 2
-menu Camera "Control from Phone or Tablet…"; /tmp/ax "$pid" list | head -30; /tmp/ax "$pid" switch; sleep 6; shot remote-on; answer Allow; sleep 3; shot remote-on-2
-/tmp/ax "$pid" list | head -30; lsof -nP -iTCP -sTCP:LISTEN | grep -i clickstop; ip=$(ipconfig getifaddr en0 || echo 127.0.0.1)
-for u in "http://$ip/" "http://$ip:8322/" "http://127.0.0.1:8322/"; do curl -s -m 5 -o /tmp/page.html -w "$u %{http_code} %{size_download}\n" "$u"; done; head -c 400 /tmp/page.html
-menu View "Share with the Client…"; sleep 2; shot client
+# A stand-in for Lightroom Classic, and a memory card
+mkdir -p "/Applications/Lightroom Stand-in.app/Contents/MacOS" "$adobe" "$shoots" /tmp/card/DCIM/100EOSR5
+exact() { osascript -e 'tell application "System Events" to set frontmost of process "Clickstop" to true'; /tmp/ax "$pid" exact "$1" || say "✘ no button named $1"; sleep 2; }
+to="$home/Desktop/Handed on"; mkdir -p "$to"
+look() { osascript -e 'tell application "System Events" to get name of every process whose background only is false'; }
+facts() { find "$to" -type f | while read -r f; do echo "$(stat -f %z "$f") $f"; sips -g pixelWidth -g pixelHeight -g profile -g copyright -g artist "$f" 2> /dev/null | tail -5 | tr '\n' ' '; echo; done; }
+say "== first start of a new user"; begin --demo; shot first; /tmp/ax "$pid" list | grep AXButton | head -40
+press "Start Shooting"; code 49 "" 5; code 49 "" 5; shot taken
+say "== export to a folder"; code 48 "" 3; shot photo; key e "command down" 3; shot sheet; /tmp/ax "$pid" list | grep -E 'AXButton|AXTextField|AXPopUp' | head -60
+exact "Folder"; osascript -e 'tell application "System Events" to keystroke "Test Person"'; shot sheet-folder
+press "Choose Folder"; choose "$to"; sleep 5; shot exported; facts; yes "a JPEG in the chosen folder" 'find "$to" -iname "*.jpg" | grep -q .'
+say "== the sheet again"; key e "command down" 3; /tmp/ax "$pid" list | grep AXPopUp; shot sheet-again; code 53
+for t in AirDrop Mail Messages; do
+    say "== $t"; key e "command down" 3; exact "$t"; shot "sheet-$t"; exact "Export"; sleep 7; shot "$t"; look
+    /tmp/ax "$pid" list | grep -iE "cannot|did not|set up|turn on" | head; for b in OK Cancel; do /tmp/ax "$pid" exact $b; done; for q in Mail Messages; do pkill -x $q; done; sleep 2; done
+ls -R "$box/tmp/Exports" | head -20
 quit
+say "== after a restart"; begin --demo; press "Start Shooting"; code 49 "" 5; code 48 "" 3; key e "command down" 3; exact "Folder"; press "Choose Folder"; shot panel-remembers; code 36 "" 6; facts; shot exported-again
+quit
+say "== what App Review is told to do"; begin; answer "Don"; shot real-first; press "Skip"; menu Help "Guided Tour"; shot tour; press "Start with a Pretend Camera"; sleep 7; shot pretend; pgrep -fl "Clickstop.app/Contents/MacOS"; quit; pkill -f "$app/Contents/MacOS/Clickstop"
 log show --last 15m --style compact --predicate 'sender == "Sandbox" AND eventMessage CONTAINS "Clickstop"' 2> /dev/null | grep -o 'deny.*' | sort | uniq -c | sort -rn | head -60
 ls ~/Library/Logs/DiagnosticReports | grep Clickstop
 true
