@@ -6,6 +6,7 @@ static int walk(AXUIElementRef e, NSString *mode, NSString *want, int depth) {
     if (depth > 60) return 0;
     NSString *role = text(e, kAXRoleAttribute), *title = text(e, kAXTitleAttribute), *about = text(e, kAXDescriptionAttribute), *value = text(e, kAXValueAttribute);
     if ([mode isEqual:@"list"]) { if (title.length + about.length + value.length) printf("%s|%s|%s|%s\n", role.UTF8String, title.UTF8String, about.UTF8String, value.UTF8String); }
+    else if ([mode isEqual:@"switch"]) { if ([role isEqual:@"AXCheckBox"] || [role isEqual:@"AXSwitch"]) { AXError x = AXUIElementPerformAction(e, kAXPressAction); printf("pressed the switch (%d)\n", x); return 1; } }
     else if ([title hasPrefix:want] || [about hasPrefix:want] || ([mode isEqual:@"has"] && [value hasPrefix:want])) {
         if ([mode isEqual:@"has"]) return 1;
         if ([role isEqual:@"AXButton"] || [role isEqual:@"AXCheckBox"]) { AXError x = AXUIElementPerformAction(e, kAXPressAction); printf("pressed %s%s (%d)\n", title.UTF8String, about.UTF8String, x); return 1; }
