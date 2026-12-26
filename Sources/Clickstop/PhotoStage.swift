@@ -521,7 +521,7 @@ struct PhotoColumn: View {
                 if showsAdjusting { adjust(item).frame(width: min(480, room.width * 0.45)).frame(maxHeight: .infinity, alignment: .top).background(Theme.panel, in: Self.shape).edged() }
                 if cull.showsTones { tones(item, .low).frame(maxWidth: cull.showsDetails ? 320 : .infinity) }
                 if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
-                if hasCloseUps, cull.showsCloseUps, !showsAdjusting || room.width > 1300 { scroller { CloseUps(desk: desk, flaws: flaws, isLow: true) }.frame(maxWidth: 260) }
+                if hasCloseUps, cull.showsCloseUps, !showsAdjusting || room.width > 1300 { scroller { CloseUps(desk: desk, flaws: flaws, isLow: true) }.frame(width: 296) }
                 if let onSet { OnSetCard(onSet: onSet, photo: item.id, isRow: true) }
                 if !cull.showsColumn { Spacer(minLength: 0) }
                 close
