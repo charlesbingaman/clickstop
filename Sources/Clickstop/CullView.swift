@@ -5,7 +5,35 @@ import Shoots
 import Shortcuts
 import SwiftUI
 
-/// Judging photos one after another: the photo large, its neighbors below, and its faces beside it.
+/// The page of a large photo in the library and on a card. Beside the live view, ShootingView puts the same parts together, with the
+/// shutter button below the column.
+struct PhotoPage: View {
+    @ObservedObject var desk: PhotoDesk
+    @ObservedObject var settings: ScreenSettings
+    let place: KeyPlace
+    var hasCloseUps = true
+    /// Nil for photos that are still on a card.
+    var flaws: FlawFinder?
+    /// Said after the photo's name.
+    var note: String?
+
+    var body: some View {
+        let layout = settings.choices.panels(isUpright: desk.isUpright)
+        Panels(settings: settings, layout: layout, hasControls: PhotoColumn.isShown(settings.choices.cull, hasCloseUps: hasCloseUps, isOnCard: place == .card)) {
+            PhotoStage(desk: desk, marks: desk.marks, settings: settings, place: place, hasCloseUps: hasCloseUps, note: note).tourSpot(.picture)
+        } photos: {
+            PhotoStrip(desk: desk, settings: settings, place: .culling, layout: layout)
+        } controls: {
+            PhotoColumn(desk: desk, settings: settings, hasCloseUps: hasCloseUps, flaws: flaws, isRow: layout.controls == .bottom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
+        }
+        .padding(Theme.gap)
+        .onChange(of: hasCloseUps && settings.choices.cull.showsCloseUps, initial: true) { _, shows in desk.showsFaces = shows }
+        .onDisappear { desk.showsFaces = false }
+    }
+}
+
+/// Judging the photos of the library one after another.
 struct CullView: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var library: LibraryModel
@@ -18,40 +46,17 @@ struct CullView: View {
     private var cull: CullChoices { settings.choices.cull }
 
     var body: some View {
-        HStack(spacing: Theme.gap) {
-            VStack(spacing: Theme.gap) {
-                PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .culling).tourSpot(.picture)
-                HStack(spacing: 10) {
-                    if !settings.choices.markSets(in: .culling).isEmpty {
-                        MarkSwitches(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling)
-                    }
-                    Filmstrip(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling).equatable()
-                }
-                .frame(height: Filmstrip.culling)
+        PhotoPage(desk: desk, settings: settings, place: .culling, flaws: model.onSet.flaws)
+            .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier).padding(Theme.gap) }
+            .onAppear {
+                follow()
+                listen()
             }
-            if PhotoColumn.isShown(cull) { PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws).frame(width: PhotoColumn.width).besidePhoto() }
-        }
-        .overlay(alignment: .bottomTrailing) { CopyStatus(copier: library.copier) }
-        .padding(Theme.gap)
-        .navigationTitle(library.title)
-        .navigationSubtitle(subtitle)
-        .toolbar { toolbar }
-        .onAppear {
-            follow()
-            listen()
-        }
-        .onDisappear { desk.looksForFaces = false }
-        .onChange(of: settings.choices.cull) { follow() }
-    }
-
-    private var subtitle: String {
-        let shoot = desk.current.flatMap { library.shootTitle(of: $0.id) }.map { "\($0), " } ?? ""
-        return "\(shoot)\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked"
+            .onChange(of: settings.choices.cull) { follow() }
     }
 
     private func follow() {
         library.follow(cull)
-        desk.looksForFaces = cull.showsCloseUps
         if let screen = NSScreen.main { desk.loader.screenPixels = Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor) }
     }
 
@@ -65,16 +70,36 @@ struct CullView: View {
         input.onKey = { keys.press($0, in: .culling, desk, settings, close: library.stopCulling, otherwise: input.run) }
         input.onKeyUp = { keys.release($0, desk) }
     }
+}
+
+/// The title and the toolbar of the window meanwhile, with the same first four places as everywhere else.
+struct CullTools: ViewModifier {
+    @ObservedObject var model: ShootingModel
+    @ObservedObject var library: LibraryModel
+    @ObservedObject var desk: PhotoDesk
+    let settings: ScreenSettings
+    let input: InputMonitor
+
+    func body(content: Content) -> some View {
+        content.navigationTitle(library.title).navigationSubtitle(subtitle).toolbar { toolbar }
+    }
+
+    private var subtitle: String {
+        let shoot = desk.current.flatMap { library.shootTitle(of: $0.id) }.map { "\($0), " } ?? ""
+        return "\(shoot)\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked"
+    }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         MarkItem()
         ToolbarItem(placement: .navigation) {
             LeadingButton("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
+        PlaceItem(library: library)
+        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
-            Button { input.run(.export) } label: {
+            Button { _ = input.run(.export) } label: {
                 Text(desk.tally.picked == 0 ? "Export" : desk.tally.picked == 1 ? "Export 1 Pick" : "Export \(desk.tally.picked) Picks").toolbarWords()
             }
                 .prominentInToolbar()

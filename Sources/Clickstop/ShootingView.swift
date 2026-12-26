@@ -5,24 +5,6 @@ import LiveTools
 import Shortcuts
 import SwiftUI
 
-/// Puts the panels around the live view: that comes first, then the photos, the controls, and the bar beside each of them. The
-/// live view stays the same view in every layout, so it goes on without a break when the camera is turned.
-private struct PanelStack: Layout {
-    let layout: PanelLayout
-    let sizes: PanelSizes
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 1100, height: 700))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = PanelFrames(layout, sizes, in: bounds, gap: Theme.gap)
-        for (view, frame) in zip(subviews, [frames.picture, frames.photos, frames.controls, frames.photosEdge, frames.controlsEdge]) {
-            view.place(at: frame.origin, proposal: ProposedViewSize(frame.size))
-        }
-    }
-}
-
 /// The shooting screen: live view in the middle, photos and camera controls around it.
 struct ShootingView: View {
     @ObservedObject var model: ShootingModel
@@ -65,27 +47,22 @@ struct ShootingView: View {
 
     /// As the panels are now.
     private var layout: PanelLayout {
-        model.isUpright && settings.choices.movesPhotosAside ? settings.choices.layout.upright : settings.choices.layout
+        settings.choices.panels(isUpright: desk.current == nil ? model.isUpright : desk.isUpright)
     }
 
     private var dials: [CameraSetting] { CameraSetting.dials(settings.shownDials, for: model.camera) }
 
     /// While a photo is open, what there is to know about it takes the place of the dials. The shutter button stays.
-    private var showsPhotoColumn: Bool { desk.current != nil && (isTouring || PhotoColumn.isShown(settings.choices.cull, hasCloseUps: false)) }
+    private var showsPhotoColumn: Bool { desk.current != nil && (isTouring || PhotoColumn.isShown(settings.choices.cull)) }
 
     private var isFlexible: Bool { model.value(of: .mode)?.name == "Fv" }
 
     var body: some View {
-        PanelStack(layout: layout, sizes: settings.choices.sizes) {
-            viewer
-            fading(photos, with: layout.photos == .bottom)
-            fading(controls, with: layout.controls == .bottom)
-            PanelEdge(settings: settings, panel: .photos, layout: layout)
-            PanelEdge(settings: settings, panel: .controls, layout: layout)
-        }
+        Panels(settings: settings, layout: layout) { viewer } photos: { photos } controls: { controls }
         .padding(Theme.gap)
         .background(Theme.ground)
         .onAppear { if !library.isOpen { listen() } }
+        .onChange(of: desk.current != nil && settings.choices.cull.showsCloseUps, initial: true) { _, shows in desk.showsFaces = shows }
         // Not watched, or all panels would be drawn anew just when they show again.
         .onReceive(library.shown.$isOpen.dropFirst()) { if !$0 { listen() } }
         // The keys and the scroll wheel then go to what is changed most on Fv.
@@ -93,11 +70,6 @@ struct ShootingView: View {
     }
 
     // MARK: Panels
-
-    /// A panel that goes from below the picture to its side fades from one place to the other. The picture has its new place at once.
-    private func fading(_ panel: some View, with isBelow: Bool) -> some View {
-        panel.id(isBelow).transition(.opacity).animation(.easeOut(duration: 0.2), value: isBelow)
-    }
 
     private var viewer: some View {
         Viewer(model: model, settings: settings)
@@ -107,9 +79,23 @@ struct ShootingView: View {
     }
 
     private var photos: some View {
-        PhotoStrip(model: model, desk: desk, settings: settings, shoots: shoots, isVertical: layout.photos != .bottom,
-                   size: settings.choices.sizes.size(.photos, in: layout))
+        PhotoStrip(desk: desk, settings: settings, place: .shooting, layout: layout)
+            .overlay {
+                if desk.items.isEmpty {
+                    VStack(spacing: 4) {
+                        Text(emptyTitle).font(.headline)
+                        Text(model.isConnected ? "Press the shutter, or Space." : "Photos appear here once a camera is connected.").foregroundStyle(.secondary)
+                    }
+                    .font(Theme.text(13))
+                    .multilineTextAlignment(.center)
+                }
+            }
             .tourSpot(.strip)
+    }
+
+    private var emptyTitle: String {
+        guard let shoot = shoots.current else { return "No Photos Today" }
+        return "No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)"
     }
 
     private var controls: some View {
@@ -119,7 +105,7 @@ struct ShootingView: View {
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
                 if showsPhotoColumn {
-                    PhotoColumn(desk: desk, settings: settings, hasCloseUps: false, onSet: model.onSet, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
+                    PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws, onSet: model.onSet, isRow: isRow, hasShutter: true).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
                 } else {
                     ForEach(dials, id: \.self) { setting in
                         ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
@@ -132,7 +118,7 @@ struct ShootingView: View {
                 }
                 ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), side: layout.controls, canCustomize: !showsPhotoColumn)
                     .tourSpot(.shutter)
-                    .frame(width: row?.shutter, height: isRow ? nil : 164)
+                    .frame(width: row?.shutter, height: isRow ? nil : PhotoColumn.shutter)
             }
             .frame(width: area.size.width, height: area.size.height)
             .coordinateSpace(.named("controls"))

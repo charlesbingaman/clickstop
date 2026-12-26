@@ -90,6 +90,10 @@ import Testing
         let sides: [PanelLayout.Side: (CGRect) -> Bool] = [.left: { $0.maxX < frames.picture.minX }, .right: { $0.minX > frames.picture.maxX },
                                                           .bottom: { $0.minY > frames.picture.maxY }]
         #expect(sides[layout.photos]!(frames.photos) && sides[layout.controls]!(frames.controls))
+        // With the column beside a photo closed, all else moves up to where it was.
+        let closed = PanelFrames(layout, PanelSizes(), hasControls: false, in: area, gap: 8)
+        #expect(closed.controls.isEmpty && closed.controlsEdge.isEmpty && !closed.photos.intersects(closed.picture))
+        #expect(closed.picture.union(closed.photos) == area)
         // The picture is never squeezed out.
         let narrow = PanelFrames(layout, PanelSizes(), in: CGRect(x: 0, y: 0, width: 700, height: 400), gap: 8)
         #expect(narrow.picture.width >= 240 && narrow.picture.height >= 240)

@@ -5,15 +5,13 @@ import Shoots
 import Shortcuts
 import SwiftUI
 
-/// The photo being judged, as large as it gets, or several side by side. The marking buttons are on the filmstrip, so that nothing is in the way here.
+/// The photo being judged, as large as it gets, or several side by side: the same beside the live view, in the library and on a card. The marking buttons are on the filmstrip, so that nothing is in the way here.
 struct PhotoStage: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var marks: MarkBook
     @ObservedObject var settings: ScreenSettings
-    let place: MarkLook.Place
-    /// How much height something else takes in the top left corner.
-    var cornerRoom: CGFloat = 0
-    /// Finding faces takes too long for photos on a cable, and beside the live view F is false color.
+    let place: KeyPlace
+    /// Finding faces takes too long for photos on a cable.
     var hasCloseUps = true
     /// Said after the photo's name.
     var note: String?
@@ -28,7 +26,7 @@ struct PhotoStage: View {
         ZStack {
             Theme.photoGround
             if desk.isComparing {
-                CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices, topRoom: cornerRoom > 0 ? cornerRoom + 8 : 0)
+                CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices)
                     .padding(.trailing, BarSize.room)
             } else if let item = desk.current {
                 GeometryReader { space in
@@ -47,31 +45,20 @@ struct PhotoStage: View {
             // Side by side, each photo has its own words.
             if let item = desk.current, !desk.isComparing, desk.cropping == nil {
                 GeometryReader { space in
-                    // Beside an upright photo, because a face may be right at the top of it, or low on it if there is too little
-                    // room. For other photos level with the button in the corner and never below it: faces are there.
-                    let margin = Readouts.margin(of: desk.shape(of: item), in: space.size)
-                    let hasCorners = cornerRoom > 0, isBeside = (margin ?? 0) >= 180
-                    let isLow = hasCorners && !isBeside && (margin != nil || space.size.width < 234 + 300 + BarSize.room)
+                    // Beside an upright photo, because a face may be right at the top of it. The words of others stand in its middle.
+                    let margin = Readouts.margin(of: desk.shape(of: item), in: space.size), isBeside = (margin ?? 0) >= 180
                     let shift = shift(in: space.size)
-                    // In the middle of the photo, as long as there is enough room at both sides of it.
-                    let right = space.size.width < 980 ? BarSize.room : 234 + shift
-                    let width: CGFloat? = isBeside ? min((margin ?? 0) - 28, 320) : isLow ? 200 : nil
-                    // The bar for drawing is down there too.
-                    if !isLow || !desk.isDrawing {
-                        PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note, width: width)
-                            .padding(.top, isBeside ? 16 + cornerRoom : hasCorners ? 22 : 16)
-                            .padding(.leading, isBeside || isLow ? 16 : hasCorners ? 234 : max(16, BarSize.room - shift))
-                            .padding(.trailing, isBeside || isLow ? BarSize.room : hasCorners ? right : max(16 + shift, BarSize.room))
-                            .padding(.bottom, 16)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isLow ? .bottomLeading : isBeside ? .topLeading : .top)
-                    }
+                    PhotoCaption(desk: desk, zoom: desk.zoom, item: item, marks: marks, info: cull.info, note: note, width: isBeside ? min((margin ?? 0) - 28, 320) : nil)
+                        .padding(.vertical, 16)
+                        .padding(.leading, isBeside ? 16 : max(16, BarSize.room - shift))
+                        .padding(.trailing, isBeside ? BarSize.room : max(16 + shift, BarSize.room))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isBeside ? .topLeading : .top)
                 }
             }
         }
         .overlay {
             if desk.current != nil {
-                PhotoBar(settings: settings, desk: desk, zoom: desk.zoom, place: place == .shooting ? .photo : desk.isOnCard ? .card : .culling,
-                         hasCloseUps: place == .culling && hasCloseUps)
+                PhotoBar(settings: settings, desk: desk, zoom: desk.zoom, place: place, hasCloseUps: hasCloseUps)
             }
         }
         .task(id: wish) { await desk.meter.follow(wish) }
@@ -84,7 +71,7 @@ struct PhotoStage: View {
                         CropBar(desk: desk)
                     } else if desk.isDrawing {
                         DrawBar(desk: desk, marks: marks)
-                    } else if place == .culling, cull.showsBar {
+                    } else if cull.showsBar {
                         CullBar(desk: desk, marks: marks)
                     }
                 }
@@ -103,8 +90,8 @@ struct PhotoStage: View {
     private func room(for item: CullItem, in space: CGSize) -> ClearRoom {
         let shape = desk.shape(of: item)
         // Its corners have to be within reach.
-        if desk.cropping != nil { return ClearRoom(top: cornerRoom > 0 ? cornerRoom + 8 : 16, bottom: 84, right: BarSize.room) }
-        guard place == .culling, shape.height > shape.width, !desk.isDrawing else { return BarSize.clear }
+        if desk.cropping != nil { return ClearRoom(top: 16, bottom: 84, right: BarSize.room) }
+        guard shape.height > shape.width, !desk.isDrawing else { return BarSize.clear }
         let bottom: CGFloat = cull.showsBar ? 80 : 0
         // The name stands beside the photo where there is room for it.
         let isBeside = (Readouts.margin(of: shape, in: space) ?? 0) >= 180
@@ -346,7 +333,6 @@ private struct CompareView: View {
     @ObservedObject var zoom: ZoomState
     @ObservedObject var marks: MarkBook
     let choices: ScreenChoices
-    let topRoom: CGFloat
 
     var body: some View {
         // On the way out there are none left for a moment, and a step of zero would end the app.
@@ -355,7 +341,7 @@ private struct CompareView: View {
             ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
                 GridRow {
                     ForEach(all[start..<min(start + columns, all.count)]) { item in
-                        ComparedPhoto(desk: desk, marks: marks, item: item, choices: choices, topRoom: start == 0 ? topRoom : 0)
+                        ComparedPhoto(desk: desk, marks: marks, item: item, choices: choices)
                     }
                 }
             }
@@ -368,7 +354,6 @@ private struct ComparedPhoto: View {
     @ObservedObject var marks: MarkBook
     let item: CullItem
     let choices: ScreenChoices
-    let topRoom: CGFloat
 
     @ViewState private var picture: Picture?
     @ViewState private var full: Picture?
@@ -406,7 +391,6 @@ private struct ComparedPhoto: View {
                 .padding(.horizontal, 12).frame(height: 28)
                 .captionGround(in: Capsule())
                 .padding(10)
-                .padding(.top, topRoom)
                 .allowsHitTesting(false)
             }
             .overlay { if isCurrent { Rectangle().strokeBorder(.tint, lineWidth: 3).allowsHitTesting(false) } }
@@ -480,12 +464,12 @@ private struct CullBar: View {
 
 // MARK: Close-ups
 
-/// Beside the photo, because nothing may lie over it: how it is exposed, its faces, and what the camera wrote.
+/// Beside the photo, because nothing may lie over it: what can be adjusted, how it is exposed, what the camera wrote, and its faces.
 /// While shooting it takes the place of the dials.
 struct PhotoColumn: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
-    /// Finding faces takes too long for photos on a cable, and beside the live view F is false color.
+    /// Finding faces takes too long for photos on a cable.
     var hasCloseUps = true
     /// Nil for photos that are still on a card.
     var flaws: FlawFinder?
@@ -493,10 +477,9 @@ struct PhotoColumn: View {
     var onSet: OnSet?
     /// Along the bottom of the window, where the dials can be too.
     var isRow = false
+    /// The shutter button stands below while shooting.
+    var hasShutter = false
     @Environment(\.keys) private var keys
-
-    /// Where nothing else decides it.
-    static let width: CGFloat = 320
 
     static func isShown(_ cull: CullChoices, hasCloseUps: Bool = true, isOnCard: Bool = false) -> Bool {
         (hasCloseUps && cull.showsCloseUps) || (cull.showsAdjusting && !isOnCard) || cull.showsTones || cull.showsDetails
@@ -507,43 +490,68 @@ struct PhotoColumn: View {
 
     private var cull: CullChoices { settings.choices.cull }
 
+    /// What the shutter button takes from this column while shooting.
+    static let shutter: CGFloat = 164
+    /// The Adjust card, with the space below it.
+    private static let adjusting: CGFloat = 248
+    /// The heading, and the space below it.
+    private static let heading: CGFloat = 38
+    /// Room for the lines about the photo.
+    private static let notes: CGFloat = 220
+
+    /// The histogram gets what the lines about the photo leave it. Without a shutter button there is more room, but the column should look
+    /// the same wherever a photo is opened, so that does not count.
+    private func tonesSize(in room: CGSize) -> ScopeCard.Size {
+        let height = room.height - (hasShutter ? 0 : Self.shutter + Theme.gap) - Self.heading - (showsAdjusting ? Self.adjusting : 0) - (hasNotes ? Self.notes : 0)
+        let short = TonesCard.shortHeight(width: room.width)
+        return height < short ? .low : height < short + 170 ? .short : .full
+    }
+
     var body: some View {
-        if let item = desk.current {
-            if isRow {
-                HStack(alignment: .top, spacing: Theme.gap) {
-                    if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
-                    if showsAdjusting { scroller { adjust(item) }.frame(maxWidth: 340).background(Theme.panel, in: Self.shape).edged() }
-                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
-                    if let onSet { OnSetCard(onSet: onSet, photo: item.id, isRow: true) }
-                    if !cull.showsColumn { Spacer(minLength: 0) }
+        // Knows its size, so that a photo with other numbers is no reason to measure the whole window again.
+        GeometryReader { room in
+            if let item = desk.current { cards(item, in: room.size).frame(width: room.size.width, height: room.size.height, alignment: .top) }
+        }
+    }
+
+    @ViewBuilder private func cards(_ item: CullItem, in room: CGSize) -> some View {
+        if isRow {
+            HStack(alignment: .top, spacing: Theme.gap) {
+                // The sliders need their width. The others share the rest.
+                if showsAdjusting { adjust(item).frame(width: min(480, room.width * 0.45)).frame(maxHeight: .infinity, alignment: .top).background(Theme.panel, in: Self.shape).edged() }
+                if cull.showsTones { tones(item, .low).frame(maxWidth: cull.showsDetails ? 320 : .infinity) }
+                if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
+                if hasCloseUps, cull.showsCloseUps, !showsAdjusting || room.width > 1300 { scroller { CloseUps(desk: desk, flaws: flaws, isLow: true) }.frame(width: 296) }
+                if let onSet { OnSetCard(onSet: onSet, photo: item.id, isRow: true) }
+                if !cull.showsColumn { Spacer(minLength: 0) }
+                close
+            }
+        } else {
+            let size = tonesSize(in: room)
+            VStack(spacing: 6) {
+                HStack {
+                    Text("Photo").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
+                    Spacer()
                     close
                 }
-            } else {
-                VStack(spacing: 6) {
-                    HStack {
-                        Text("Photo").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        close
-                    }
-                    .padding(.leading, 12)
-                    VStack(spacing: Theme.gap) {
-                        // First what it needs, and the rest is for what goes on below.
-                        if cull.showsTones { tones(item).layoutPriority(1) }
-                        if showsAdjusting { adjust(item).background(Theme.panel, in: Self.shape).edged().fixedSize(horizontal: false, vertical: true).layoutPriority(2) }
-                        if hasNotes {
-                            scroller {
-                                VStack(spacing: 16) {
-                                    if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
-                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
-                                }
+                .padding(.leading, 12)
+                VStack(spacing: Theme.gap) {
+                    // First what it needs, and the rest is for what goes on below.
+                    if showsAdjusting { adjust(item).background(Theme.panel, in: Self.shape).edged().fixedSize(horizontal: false, vertical: true).layoutPriority(2) }
+                    if cull.showsTones { tones(item, size).frame(height: size == .low ? 150 : nil).layoutPriority(1) }
+                    if hasNotes {
+                        scroller {
+                            VStack(spacing: 16) {
+                                if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
+                                if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
                             }
-                            // The card lies on its foot and takes no room from the histogram, so nothing moves when it comes.
-                            .safeAreaInset(edge: .bottom, spacing: 0) { onSetCard(item) }
-                            .frame(minHeight: 120)
-                        } else {
-                            Spacer(minLength: 0)
-                            onSetCard(item).layoutPriority(2)
                         }
+                        // The card lies on its foot and takes no room from the histogram, so nothing moves when it comes.
+                        .safeAreaInset(edge: .bottom, spacing: 0) { onSetCard(item) }
+                        .frame(minHeight: 120)
+                    } else {
+                        Spacer(minLength: 0)
+                        onSetCard(item).layoutPriority(2)
                     }
                 }
             }
@@ -556,14 +564,14 @@ struct PhotoColumn: View {
     /// A photo on a card has no place yet where this could be kept.
     private var showsAdjusting: Bool { cull.showsAdjusting && !desk.isOnCard }
 
-    private func adjust(_ item: CullItem) -> some View { AdjustCard(desk: desk, marks: desk.marks, item: item) }
+    private func adjust(_ item: CullItem) -> some View { AdjustCard(desk: desk, marks: desk.marks, item: item, isLow: isRow) }
 
     @ViewBuilder private func onSetCard(_ item: CullItem) -> some View {
         if let onSet { OnSetCard(onSet: onSet, photo: item.id) }
     }
 
-    private func tones(_ item: CullItem) -> some View {
-        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isAdjusted: desk.adjustment.changesLight && !desk.showsOriginal, isLow: isRow).background(Theme.panel, in: Self.shape).edged()
+    private func tones(_ item: CullItem, _ size: ScopeCard.Size) -> some View {
+        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isAdjusted: desk.adjustment.changesLight && !desk.showsOriginal, size: size).background(Theme.panel, in: Self.shape).edged()
     }
 
     /// What goes on below fades out, so that one can tell.
@@ -603,6 +611,13 @@ private struct CloseUps: View {
     @ObservedObject var desk: PhotoDesk
     /// Nil for photos that are still on a card.
     let flaws: FlawFinder?
+    /// Along the bottom of the window, where a large one would not fit.
+    var isLow = false
+
+    /// The column can be dragged wider.
+    @ViewState private var width: CGFloat = 296
+    /// Two of them fit beside each other.
+    private var half: CGFloat { (width - 12) / 2 }
 
     var body: some View {
         Group {
@@ -610,19 +625,20 @@ private struct CloseUps: View {
                 let check = desk.checks[item.id], faces = check?.faces ?? []
                 VStack(alignment: .leading, spacing: 16) {
                     if faces.count > 2 {
-                        LazyVGrid(columns: [GridItem(.fixed(154), spacing: 12), GridItem(.fixed(154))], alignment: .leading, spacing: 12) {
-                            ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 154) }
+                        LazyVGrid(columns: [GridItem(.fixed(half), spacing: 12), GridItem(.fixed(half))], alignment: .leading, spacing: 12) {
+                            ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: half) }
                         }
                     } else {
-                        ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: 320) }
+                        ForEach(Array(faces.enumerated()), id: \.offset) { face($1, check, side: isLow ? half : width) }
                     }
                     if !faces.isEmpty, desk.group(of: item.id).count > 1 { GroupFacesButton(desk: desk, photo: item.id) }
                     if faces.count < 2 { focusPoint(item, check) }
-                    if let flaws { FlawList(desk: desk, flaws: flaws, item: item) }
+                    if let flaws { FlawList(desk: desk, flaws: flaws, item: item, side: half) }
                 }
-                .frame(width: 320, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max($0, 120) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Close-ups")
     }
@@ -642,8 +658,8 @@ private struct CloseUps: View {
         if let picture = desk.wholePicture {
             let point = item.record.facts?.focusPoint
             // Two pixels for each point show every pixel on a Retina screen.
-            let pixels = 640 * picture.size.width / (item.record.pictureSize?.width ?? picture.size.width)
-            closeUp(picture, at: point.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.5), pixels, 320, point == nil ? "Middle, at 100%" : "Focus point, at 100%")
+            let side = isLow ? half : width, pixels = 2 * side * picture.size.width / (item.record.pictureSize?.width ?? picture.size.width)
+            closeUp(picture, at: point.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.5), pixels, side, point == nil ? "Middle, at 100%" : "Focus point, at 100%")
         }
     }
 
@@ -673,6 +689,7 @@ private struct FlawList: View {
     @ObservedObject var desk: PhotoDesk
     @ObservedObject var flaws: FlawFinder
     let item: CullItem
+    let side: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -680,7 +697,7 @@ private struct FlawList: View {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking for dust and hair") }.foregroundStyle(Theme.soft)
             } else if let found = flaws.found[item.id] {
                 Text(found.isEmpty ? flaws.nothing(in: item.id) : found.count == 1 ? "1 place to check" : "\(found.count) places to check").font(Theme.text(13, .semibold))
-                LazyVGrid(columns: [GridItem(.fixed(154), spacing: 12), GridItem(.fixed(154))], alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: [GridItem(.fixed(side), spacing: 12), GridItem(.fixed(side))], alignment: .leading, spacing: 12) {
                     ForEach(found) { flaw in place(flaw) }
                 }
             } else {
@@ -701,7 +718,7 @@ private struct FlawList: View {
                 desk.outlined = [area]
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
-                    PictureCrop(picture: picture, area: shown, turn: turn).frame(width: 154, height: 154).clipShape(RoundedRectangle(cornerRadius: 10))
+                    PictureCrop(picture: picture, area: shown, turn: turn).frame(width: side, height: side).clipShape(RoundedRectangle(cornerRadius: 10))
                     Text(flaw.words).foregroundStyle(Theme.soft).lineLimit(2, reservesSpace: true)
                 }
                 .contentShape(Rectangle())

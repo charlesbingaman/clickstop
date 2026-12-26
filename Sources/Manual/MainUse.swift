@@ -108,7 +108,7 @@ public enum MainUse: String, CaseIterable, Codable, Sendable, Identifiable {
 
         ## While you shoot
         @ eyes | Closed eyes | In the library, Clickstop writes "Eyes closed" and "Soft" on photos, and suggests the best of a burst. It never marks one by itself.
-        @ face.smiling | Close-ups | A photo that is open while culling has its faces beside it, large. {closeUps} shows or hides them.
+        @ face.smiling | Close-ups | An open photo has its faces beside it, large. {closeUps} shows or hides them.
         @ waveform | Away from the Mac | "Camera, shoot." "Two stops down." "Mark that one." See [Voice control](voice).
         @ star | Mark now, choose later | {pick} and {stars} work the moment a photo arrives.
 

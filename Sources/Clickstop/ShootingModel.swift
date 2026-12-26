@@ -1191,7 +1191,7 @@ final class ShootingModel: ObservableObject {
 
     /// Not where the next photo is already on its way, nor where the live view is needed at once.
     private var hasTimeToGlance: Bool {
-        showsNewPhotos && !library.isOpen && !importer.isOpen && desk.current == nil && !series.isRunning && !isShooting && !isHolding && !camera.isContinuous
+        showsNewPhotos && !library.isOpen && !importer.isOpen && desk.current == nil && !series.isRunning && !isShooting && !isHolding && camera.isSingle
             && !camera.isRecording && !focus.isOpen && !isZoomed && !neutral.isPicking && !codes.isOn && collecting == 0
     }
 

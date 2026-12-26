@@ -57,6 +57,8 @@ public struct CameraStatus: Sendable, Equatable {
         }
     }
 
+    /// Whether one press takes one photo at once: no burst, no timer, no bracket. A camera that does not say so gets the benefit of the doubt.
+    public var isSingle: Bool { values[.drive].map { ["Single", "Single Silent"].contains($0.name) } ?? true }
     public var isContinuous: Bool { values[.drive]?.name.localizedCaseInsensitiveContains("continuous") == true }
 }
 

@@ -125,7 +125,7 @@ It stays on the Mac.
 
 Whoever opens Clickstop for the first time begins with what every photo needs: shutter speed, aperture, ISO, the file
 format, the focus, and one more control that depends on what they shoot. "All Controls" in the toolbar (Option-Cmd-A)
-brings everything else, and takes it away again. Each new photo is large for two seconds after the shot, unless that is
+brings everything else, and takes it away again. Each new photo is large for two seconds after a single shot, unless that is
 switched off in Settings > Layout.
 
 ## Shoots and folders
@@ -225,7 +225,7 @@ type, the battery, the room on the card and the name of the next photo.
 **Assistants for photos** are the live view's, for a photo you have already taken, in the library and beside
 the live view. H shows the histogram (see below), and the color under the pointer in RGB, HSB
 and Lab. E paints blown highlights red and J blocked shadows blue; drag the lines in the histogram to change where
-they start. Shift-G lays the grid lines and the crop of the live view over the photo, and I shows what the camera
+they start. G lays the grid lines and the crop of the live view over the photo, and I shows what the camera
 wrote: mode, metering, flash, white balance, color space, lens and serial numbers. They measure the JPEG inside a
 RAW, and say so: the RAW often holds more. Nothing is measured while they are off. While shooting, the histogram and
 the notes stand in place of the dials for as long as a photo is open. The cross closes them, and H or I brings them back.
@@ -474,8 +474,8 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Mono, in black and white | M |
 | Focus peaking | P |
 | Focus points | Y |
-| Grid lines | G while shooting, ⇧G while culling |
-| Next grid design | ⇧G while shooting |
+| Grid lines | G |
+| Next grid design | ⇧G |
 | Picture over the live view | O |
 | Mirror | V |
 | Your own lines | L |
@@ -512,13 +512,13 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Action | Keys |
 |---|---|
 | Cull, or open the photo large | Return, Space |
-| Next photo | →, ↓ beside the live view |
-| Previous photo | ←, ↑ beside the live view |
-| Next group | ↓ while culling |
-| Previous group | ↑ while culling |
+| Next photo | → |
+| Previous photo | ← |
+| Next group | ↓ |
+| Previous group | ↑ |
 | First photo | Home |
 | Last photo | End |
-| Next unrated photo | N while culling |
+| Next unrated photo | N |
 | Compare side by side | C |
 | Keep this one, reject the rest of its group | K |
 | Draw on the photo | D |
@@ -532,7 +532,6 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Make the photo warmer | ⇧] |
 | Close-ups of faces | F |
 | Info: what the camera is set to, or wrote into the photo | I, ⇧I in the live view |
-| Back to all photos | G |
 | Make a client preview | ⌥⌘P |
 | Choose a photo in the library, or several with Shift | ←, →, ↑, ↓, Home, End (always) |
 | Go round the photos side by side | Tab (always) |
@@ -555,7 +554,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 |---|---|
 | New shoot | ⌘N |
 | New set | ⇧⌘N |
-| Change the set | N |
+| Change the set | N in the live view |
 | Go to Shoot | ⌘1 |
 | Go to Library | ⌘2 |
 | Find photos | ⌘F |
