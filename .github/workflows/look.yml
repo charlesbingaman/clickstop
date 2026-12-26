@@ -10,7 +10,7 @@ concurrency:
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -28,7 +28,7 @@ jobs:
           for tool in mode window click; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
           /tmp/mode | tee shots/modes.txt; sleep 2
           defaults write com.apple.dock autohide -bool true; killall Dock
-          check/look.sh shots edit
+          check/look.sh shots bar rest
       - name: Hand over
         if: always()
         run: |

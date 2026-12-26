@@ -27,4 +27,18 @@ edit() {
     box; say "crop to 4x5"; shot edit-4; code 36 "" 2; shot edit-5-crop; code 36 "" 1.5; shot edit-6; box; say "5600 kelvin"; shot edit-7-kelvin; say "?"; shot edit-8-all; say "remove all adjustments"; code 36 "" 1.5; shot edit-9; stop
     begin 1512 945 "$light"; key 2 "command down" 3; key a "command down" 1; box; say "4 stars"; shot grid-1; code 36 "" 2; shot grid-2; box; say "photos from the last 30 days"; shot grid-3; code 36 "" 2; shot grid-4; stop
 }
+widths() { for w in 1100 1200 1300 1400 1500 1600 1800; do size $w 800; shot "$1-$w"; done; }
+bar() {
+    begin 1512 900 '{"appearance":"Dark"}'; shot bar-0; box; shot bar-1-open; key "f4, iso 800"; shot bar-2-typed; code 36 "" 1.5; shot bar-3-done
+    box; key "aperture"; code 36; shot bar-4-scope; code 53; code 53
+    code 49 "" 3; code 48 "" 2; box; key "a stop brighter"; shot bar-5-photo; code 53
+    key 2 "command down" 4; shot bar-6-library; box; key "4 stars"; shot bar-7-library; code 53; code 36 "" 3; shot bar-8-culling; box; shot bar-9-culling; code 53; code 53
+    key 1 "command down" 3; key f "{control down, command down}" 4; shot bar-10-full; box; key "f8"; shot bar-11-full; code 53; key f "{control down, command down}" 4; shot bar-12-back; stop
+}
+rest() {
+    begin 1512 900 "$light"; widths light; box; shot light-open; key 2 "command down" 4; widths library; stop
+    begin 1512 900 "$midnight"; shot black-0; box; key "warmer"; shot black-1; code 53; key i "{option down, command down}" 2; shot black-2-inspector; box; shot black-3-inspector; stop
+    start 1512 900 '{"appearance":"Dark"}' '{"showsAllControls":false}'; widths simple; box; shot simple-open; stop
+    dist/Clickstop.app/Contents/MacOS/Clickstop --library /tmp/library 2>> "$out/errors.txt" & app=$!; sleep 8; shot none-0; code 53; code 53; size 1600 900; shot none-1; box; shot none-2; stop
+}
 for scene in "$@"; do "$scene"; done
