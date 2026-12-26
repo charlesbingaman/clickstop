@@ -53,6 +53,14 @@ struct NewShootView: View {
             }
         }
         .onAppear { isNaming = true }
+        // The sheet that comes by itself can be there before the window takes the keyboard, and the field loses it again.
+        .task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, draft.name.isEmpty, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
+            isNaming = false
+            await Task.yield()
+            isNaming = true
+        }
         .allowsQuitting()
     }
 

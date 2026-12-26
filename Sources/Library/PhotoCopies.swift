@@ -18,15 +18,17 @@ public struct PhotoCopies: Sendable {
         public var failed: [String] = []
         /// The first few new files, for showing them in the Finder.
         public var newest: [URL] = []
+        /// What happened to them, as in "12 photos copied".
+        public var deed = "copied"
         public init() {}
 
         /// "12 photos copied, 3 were there already"
         public var summary: String {
             func photos(_ count: Int) -> String { count == 1 ? "1 photo" : "\(count) photos" }
-            var parts = ["\(photos(copied)) copied"]
+            var parts = ["\(photos(copied)) \(deed)"]
             if known > 0 { parts.append(known == 1 ? "1 was there already" : "\(known) were there already") }
             if missing > 0 { parts.append("\(missing) had no such file") }
-            if !failed.isEmpty { parts.append("\(failed.count) could not be copied") }
+            if !failed.isEmpty { parts.append("\(failed.count) could not be \(deed)") }
             return parts.joined(separator: ", ")
         }
     }

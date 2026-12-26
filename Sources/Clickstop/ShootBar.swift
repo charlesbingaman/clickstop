@@ -274,7 +274,8 @@ private struct CameraLabelStyle: LabelStyle {
         if isShort {
             configuration.icon
         } else {
-            HStack(spacing: 6) { configuration.icon; configuration.title }
+            // Never squeezed: when the window grew again, the toolbar left room for the first letter only.
+            HStack(spacing: 6) { configuration.icon; configuration.title }.fixedSize()
         }
     }
 }

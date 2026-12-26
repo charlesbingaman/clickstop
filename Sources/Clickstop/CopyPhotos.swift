@@ -62,6 +62,7 @@ final class PhotoCopier: ObservableObject {
         begin(then == nil ? "Exporting" : "Preparing", photos.count)
         work = Task {
             var result = PhotoCopies.Result(), made: [URL] = []
+            result.deed = "exported"
             for (index, photo) in photos.enumerated() {
                 guard !Task.isCancelled else { break }
                 do {
