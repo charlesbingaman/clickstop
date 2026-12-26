@@ -170,4 +170,47 @@ struct ShortcutsTests {
             #expect(String(text[start.upperBound..<end.lowerBound]) == tables, "The keys in README.md are old. UPDATE_README=1 swift test --filter theReadmeHasTheSameKeys writes them.")
         }
     }
+
+    // MARK: Finding
+
+    private func found(_ text: String, at place: KeyPlace = .live, _ keys: KeyMap = KeyMap()) -> [String] {
+        keys.chapters(at: place, finding: KeySearch(text)).flatMap { $0.sections.flatMap(\.lines) }.map(\.title)
+    }
+
+    @Test func findsWhatKeysDo() {
+        let export = KeyCommand.export.title, copy = KeyCommand.copyToFolder.title
+        for text in ["⌘E", "cmd e", "command+e", "Cmd-E", "⌘ e"] { #expect(Set(found(text)) == [export, copy], "\(text)") }
+        #expect(found("⇧⌘e") == [copy] && found("shift cmd e") == [copy])
+        for text in ["r l", "R then L"] { #expect(found(text) == [KeyCommand.rotateLeft.title], "\(text)") }
+        #expect(found("⌘+") == [KeyCommand.largerPhotos.title] && found("cmd +") == found("⌘+") && found("cmd+") == found("⌘+"))
+        #expect(found("⌘-") == [KeyCommand.smallerPhotos.title])
+        #expect(found("e").first == KeyCommand.highlights.title && found("e").contains(export))
+        #expect(found("enter").contains(KeyCommand.typeValue.title) && found("⌘↓") == [KeyCommand.newestPhoto.title])
+        #expect(found("3", at: .grid).contains(KeyCommand.star3.title))
+        #expect(found("?") == [KeyCommand.help.title])
+    }
+
+    @Test func findsTheKeysOfACommand() {
+        #expect(found("rotate left") == [KeyCommand.rotateLeft.title] && found("left rotate") == found("Rotate LEFT"))
+        #expect(found("focus peak") == [KeyCommand.peaking.title])
+        // Also what has no key yet, and words that are the name of a key too.
+        #expect(found("purple") == [KeyCommand.purple.title])
+        #expect(found("right").contains(KeyCommand.rotateRight.title) && found("right").contains(KeyCommand.valueUp.title))
+        #expect(found("1 star") == [KeyCommand.star1.title])
+        #expect(found("xyzzy").isEmpty && KeySearch("  ") == nil)
+    }
+
+    @Test(arguments: KeyPlace.allCases)
+    func whatWorksHereComesFirst(_ place: KeyPlace) throws {
+        let keys = KeyMap(), chapters = keys.chapters(at: place)
+        #expect(chapters.map(\.nearness) == [.here, .everywhere, .elsewhere])
+        #expect(chapters[0].sections.first?.section == place.sections[0])
+        // Nothing is lost and nothing is there twice.
+        let lines = chapters.flatMap { $0.sections.flatMap(\.lines) }
+        #expect(Set(lines).count == lines.count)
+        #expect(Set(lines) == Set(KeySection.allCases.flatMap { keys.lines(in: $0) }))
+        // Not one of the others would do anything here.
+        let titles = Set(chapters[2].sections.flatMap(\.lines).map(\.title))
+        for command in KeyCommand.allCases where titles.contains(command.title) { #expect(!keys.bindings(of: command).contains { $0.places.contains(place) }, "\(command)") }
+    }
 }
