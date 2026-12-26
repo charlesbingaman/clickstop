@@ -7,6 +7,8 @@ extension Handbook {
             2. Quit Lightroom Classic and open it again.
             3. In Lightroom, **Library > Plug-in Extras > Clickstop Status** says whether it works.
 
+            > If your Clickstop is from the App Store, step 1 opens Lightroom's own folder in a window. Click **Choose** there, so that macOS lets Clickstop add the plug-in.
+
             ## While you shoot
             Turn on **Send photos as I shoot** in New Shoot. Each photo is then added to the open catalog where it is, in a collection for its set. A RAW and JPEG in the same
             folder are stacked. If Lightroom is closed, the photos wait and follow when it opens.

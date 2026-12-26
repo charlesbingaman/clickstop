@@ -388,7 +388,7 @@ private struct LibrarySidebar: View {
         .badge(parts.reduce(0) { $0 + (library.counts.shoots[$1.folder] ?? 0) })
         .tag(source)
         .contextMenu { menu(shoot, parts) }
-        .help((shoot.folder.path as NSString).abbreviatingWithTildeInPath)
+        .help(Sandbox.short(shoot.folder))
     }
 
     private func row(_ source: LibraryModel.Source, _ name: String, _ symbol: String, _ count: Int) -> some View {

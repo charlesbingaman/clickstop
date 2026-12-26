@@ -149,7 +149,7 @@ struct SecondCopyStatus: View {
             }
         } label: {
             Text("Second copy")
-            Text(importer.secondRoot.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Off").lineLimit(1).truncationMode(.middle)
+            Text(importer.secondRoot.map { Sandbox.short($0) } ?? "Off").lineLimit(1).truncationMode(.middle)
         }
         if copies.isOn {
             let count = copies.waiting.count, photos = count == 1 ? "1 file waits" : "\(count) files wait"

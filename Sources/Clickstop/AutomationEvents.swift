@@ -191,7 +191,15 @@ final class AutomationEvents: ObservableObject {
             process?.terminate()
         }
         defer { limit.cancel() }
-        let (status, _, said) = await call(["run", job.shortcut.id] + job.inputs.flatMap { ["--input-path", $0.path] })
+        let status: Int32, said: String
+        if Sandbox.isOn {
+            do {
+                try await ShortcutsEvents.run(job.shortcut.id, with: job.inputs, limit: 600)
+                (status, said) = (0, "")
+            } catch { (status, said) = (1, error.localizedDescription) }
+        } else {
+            (status, _, said) = await call(["run", job.shortcut.id] + job.inputs.flatMap { ["--input-path", $0.path] })
+        }
         guard status != 0 else {
             fault = nil
             return model.log.add(.event, "The shortcut \u{201C}\(job.shortcut.name)\u{201D} ran, because \(job.event.title.lowercased())")
@@ -205,6 +213,10 @@ final class AutomationEvents: ObservableObject {
 
     /// Reads which shortcuts there are.
     func look() async {
+        if Sandbox.isOn {
+            do { all = try await ShortcutsEvents.list() } catch { fault = "The shortcuts could not be read. \(error.localizedDescription)" }
+            return
+        }
         let (status, text, _) = await call(["list", "--show-identifiers"], isJob: false)
         if status == 0 { all = Self.read(text) }
     }

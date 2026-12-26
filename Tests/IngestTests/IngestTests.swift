@@ -312,6 +312,19 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         #expect(stars == ["A.CR3": 4, "B.JPG": 2, "C.CR2": 4, "S.ARW": 4, "D.JPG": 0, "E.JPG": 0, "F.JPG": 2, "G.JPG": 2, "H.JPG": 2])
     }
 
+    @Test func aCardThatMayNotBeReadIsNotTakenForAnEmptyOne() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let photos = root.appendingPathComponent("DCIM", isDirectory: true)
+        func allow(_ rights: Int) throws { try FileManager.default.setAttributes([.posixPermissions: rights], ofItemAtPath: photos.path) }
+        defer { try? allow(0o755); try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+        #expect(try await CardFolder(root: root).contents().photos.isEmpty)
+        try allow(0)
+        // Root may read everything, as in a container.
+        guard getuid() != 0 else { return }
+        await #expect(throws: (any Error).self) { try await CardFolder(root: root).contents() }
+    }
+
     @Test func showsASonyRAWWithoutReadingItWhole() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }

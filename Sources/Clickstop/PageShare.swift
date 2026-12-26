@@ -18,7 +18,7 @@ final class PageShare: ObservableObject {
     private var page: LockedPage?
     private(set) var isOneTime = true
     /// For checks on one Mac, without opening it to the network.
-    var isLocal = ProcessInfo.processInfo.arguments.contains("--client-page-local")
+    var isLocal = Sandbox.arguments.contains("--client-page-local")
     private let port: NWEndpoint.Port, shortPort: NWEndpoint.Port?
 
     /// - Parameter shortPort: a second one that a browser needs no number for. The page works without it.

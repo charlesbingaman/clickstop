@@ -338,7 +338,7 @@ final class ShootingModel: ObservableObject {
             }
         }
         joinWireless()
-        let arguments = ProcessInfo.processInfo.arguments
+        let arguments = Sandbox.arguments
         if arguments.contains("--demo") {
             startDemo(isWireless: arguments.contains("--demo-wifi"))
         } else if !Storage.isTryout {
@@ -364,7 +364,7 @@ final class ShootingModel: ObservableObject {
 
     /// The simulated Sony has only its drawing. It shows what differs on screen.
     private func startSonyDemo() {
-        let isNew = ProcessInfo.processInfo.arguments.contains("--demo-sony-new")
+        let isNew = Sandbox.arguments.contains("--demo-sony-new")
         let camera = SimulatedSony(isNew ? .lr1 : .a5100, photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 1024, phase: 0))
         startDemo(with: camera)
         Task.detached { [weak self] in
@@ -400,7 +400,7 @@ final class ShootingModel: ObservableObject {
     /// - Parameter isWireless: it waits on a simulated network, where someone has to agree on the camera first.
     func startDemo(isWireless: Bool = false) {
         guard session == nil else { return }
-        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--demo-sony") }) { return startSonyDemo() }
+        if Sandbox.arguments.contains(where: { $0.hasPrefix("--demo-sony") }) { return startSonyDemo() }
         let camera = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 0), frame: DemoPicture.jpeg(width: 960, phase: 0))
         if isWireless, let network = try? SimulatedWirelessCamera(camera, answer: .ok(after: .seconds(6))) {
             startDemo(with: network)
@@ -442,12 +442,12 @@ final class ShootingModel: ObservableObject {
             }
         }
         // A second camera, with a drawing of its own.
-        if ProcessInfo.processInfo.arguments.contains("--demo-two") {
+        if Sandbox.arguments.contains("--demo-two") {
             let second = SimulatedCamera(photo: DemoPicture.jpeg(width: 3000, phase: 2), frame: DemoPicture.jpeg(width: 960, phase: 2))
             found("Second demo camera", .demo(second))
         }
         // To check by eye what a camera that runs out of power looks like.
-        if ProcessInfo.processInfo.arguments.contains("--demo-battery") {
+        if Sandbox.arguments.contains("--demo-battery") {
             Task.detached {
                 for level: UInt32 in [5, 0] { // about a quarter, then almost empty
                     try? await Task.sleep(for: .seconds(15))
@@ -456,7 +456,7 @@ final class ShootingModel: ObservableObject {
             }
         }
         // To check by eye that the app comes back from a loose cable.
-        guard !isWireless, ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
+        guard !isWireless, Sandbox.arguments.contains("--demo-faults") else { return }
         Task.detached {
             var round = 0
             while true {
@@ -474,7 +474,7 @@ final class ShootingModel: ObservableObject {
     /// The simulated camera is about as fast as over good Wi-Fi. With `--demo-faults` someone carries it out of reach now and then.
     private static func act(_ network: SimulatedWirelessCamera) {
         network.setRadio(.init(bytesPerSecond: 12_000_000, delay: .milliseconds(5)))
-        guard ProcessInfo.processInfo.arguments.contains("--demo-faults") else { return }
+        guard Sandbox.arguments.contains("--demo-faults") else { return }
         Task.detached { [weak network] in
             var round = 0
             while true {
@@ -1724,6 +1724,9 @@ final class ShootingModel: ObservableObject {
         guard isAutomatic(setting) else { return }
         if let place = place(of: setting) { set(setting, to: camera.scale(of: setting)[place]) }
     }
+
+    /// Whether macOS has told the app about a camera on USB. The simulated one needs no permission.
+    var isCameraAnnounced: Bool { Storage.isTryout || finder.hasFound }
 
     /// Starts looking for the camera from the beginning, as unplugging it would.
     func lookAgain() {

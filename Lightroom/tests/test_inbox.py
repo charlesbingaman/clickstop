@@ -226,6 +226,14 @@ try:
     assert not (inbox / "presets.wanted").exists()
     assert world.sleeps == 20 and len(set(names)) == 1
     assert (inbox / "plugin.txt").read_text() == "stopped"
+    # The copy from the App Store keeps its notes next to Lightroom's own files, and says so in a file beside the plug-in.
+    beside = home / "beside"
+    shutil.copytree(PLUGIN, beside)
+    (beside / "Place.lua").write_text("return 'Adobe/Lightroom/Clickstop'\n")
+    lua = LuaRuntime(unpack_returned_tuples=True)
+    other = lua.execute(STAND_IN, str(home), str(beside), Files)
+    assert other.folder == str(home / "Library/Application Support/Adobe/Lightroom/Clickstop")
+    assert plugin.folder == str(inbox)
     print("The Lightroom plug-in works with the stand-in.")
 finally:
     shutil.rmtree(home)

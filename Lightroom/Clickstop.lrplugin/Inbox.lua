@@ -10,7 +10,10 @@ local LrTasks = import 'LrTasks'
 local Inbox = {}
 
 local home = LrPathUtils.getStandardFilePath('home')
-local folder = home .. '/Library/Application Support/Clickstop/Lightroom'
+-- The copy of Clickstop from the App Store may only write next to Lightroom's own files, and says so in Place.lua.
+local hasPlace, place = pcall(require, 'Place')
+if not hasPlace or type(place) ~= 'string' then place = 'Clickstop/Lightroom' end
+local folder = home .. '/Library/Application Support/' .. place
 Inbox.folder = folder
 local failedFolder = folder .. '/failed'
 local signOfLife = folder .. '/plugin.txt'

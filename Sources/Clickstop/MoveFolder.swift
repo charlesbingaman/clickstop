@@ -56,7 +56,7 @@ struct FolderMoves: Identifiable {
         if holds(root) { return "Your Clickstop folder is inside it." }
         if let current, holds(current) { return "New photos are being saved in it." }
         let own: [FileManager.SearchPathDirectory] = [.desktopDirectory, .documentDirectory, .downloadsDirectory, .picturesDirectory, .moviesDirectory, .musicDirectory, .libraryDirectory]
-        if ([files.homeDirectoryForCurrentUser] + own.flatMap { files.urls(for: $0, in: .userDomainMask) }).contains(where: holds) { return "It is one of the Mac\u{2019}s own folders." }
+        if ([Sandbox.home] + own.flatMap { files.urls(for: $0, in: .userDomainMask) }).contains(where: holds) { return "It is one of the Mac\u{2019}s own folders." }
         let drive = (try? folder.resourceValues(forKeys: [.volumeURLKey]))?.volume
         if let drive, holds(drive) { return "It is a whole drive." }
         if let drive, files.fileExists(atPath: drive.appendingPathComponent("DCIM").path) {

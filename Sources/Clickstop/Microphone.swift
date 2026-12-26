@@ -154,7 +154,7 @@ struct SoundMoment: @unchecked Sendable {
 final class MicrophoneSource: SoundSource, @unchecked Sendable {
     private let microphone: Microphone
     private let device: SoundDevice
-    private let queue = DispatchQueue(label: "app.opentether.microphone", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.clickstop.microphone", qos: .userInitiated)
     private let converter: SoundConverter
     private let hear: @Sendable (SoundMoment) -> Void
     private var listener: AudioDeviceIOProcID?
@@ -211,7 +211,7 @@ struct DemoVoice {
 
     /// The tests put their own sound here.
     nonisolated(unsafe) static var shared: DemoVoice? = {
-        let arguments = ProcessInfo.processInfo.arguments
+        let arguments = Sandbox.arguments
         guard Storage.isTryout, let index = arguments.firstIndex(of: "--demo-voice"), arguments.indices.contains(index + 1) else { return nil }
         return DemoVoice(file: URL(fileURLWithPath: arguments[index + 1]))
     }()
@@ -264,7 +264,7 @@ final class DemoEcho: @unchecked Sendable {
 
 /// Plays a sound file as if it came from a microphone, in pieces of a fiftieth of a second.
 final class DemoSource: SoundSource, @unchecked Sendable {
-    private let queue = DispatchQueue(label: "app.opentether.microphone.demo", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.clickstop.microphone.demo", qos: .userInitiated)
     private let samples: [Float]
     private let channels: Int
     private let rate: Double

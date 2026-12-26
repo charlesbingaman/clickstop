@@ -106,6 +106,8 @@ extension Handbook {
 
             If you choose photos that are on the Mac already, Clickstop asks before it copies them a second time.
 
+            > If your Clickstop is from the App Store, macOS wants you to allow each card once: click **Open Card** and then **Choose**. After that the card opens by itself.
+
             Go on working while it copies. {stopImport} stops it, and what is copied stays.
 
             ## Why it is safe

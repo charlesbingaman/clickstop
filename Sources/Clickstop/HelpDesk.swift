@@ -64,7 +64,7 @@ final class HelpDesk: ObservableObject {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.read() }
         }
-        let arguments = ProcessInfo.processInfo.arguments
+        let arguments = Sandbox.arguments
         func value(after name: String) -> String? {
             arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         }
@@ -154,6 +154,7 @@ final class HelpDesk: ObservableObject {
         options.arguments = ["--demo", "--practice", "--tour", mainUse.rawValue] + (step.map { ["--step", $0] } ?? [])
         Task {
             do {
+                if Sandbox.isOn { try Sandbox.leave(options.arguments) }
                 practice = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: options)
             } catch {
                 problem = "The practice window could not be opened. \(error.localizedDescription)"

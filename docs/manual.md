@@ -41,6 +41,7 @@ Clickstop connects by itself as soon as it finds a camera, and again after the c
 
 - **Wake the camera**: Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO.
 - **Use a cable that carries data**: Some USB-C cables only charge. The one that came with the camera works.
+- **Allow the removable volume**: When macOS asks whether Clickstop may use files on a removable volume, choose Allow. It means the card in the camera, and without it no app can control the camera. To change the answer, open **System Settings > Privacy & Security > Files & Folders** and turn on Removable Volumes under Clickstop.
 - **Plug it into the Mac itself**: Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow.
 - **Turn off Wi-Fi on the camera**: While it is on, some EOS cameras ignore the cable.
 - **Check the camera’s USB setting**: On a Canon, if its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”. On a Sony, USB Connection has to be [PC Remote](#sony).
@@ -1354,6 +1355,8 @@ A card becomes named shoots, and every copy is checked.
 
 If you choose photos that are on the Mac already, Clickstop asks before it copies them a second time.
 
+> If your Clickstop is from the App Store, macOS wants you to allow each card once: click **Open Card** and then **Choose**. After that the card opens by itself.
+
 Go on working while it copies. `⌘.` stops it, and what is copied stays.
 
 #### Why it is safe
@@ -1425,6 +1428,8 @@ Photos appear in the open catalog as you shoot, in place and without a second co
 1. Click the camera button in the toolbar, or open **Settings > Lightroom**, and choose **Set Up Lightroom Classic**.
 2. Quit Lightroom Classic and open it again.
 3. In Lightroom, **Library > Plug-in Extras > Clickstop Status** says whether it works.
+
+> If your Clickstop is from the App Store, step 1 opens Lightroom’s own folder in a window. Click **Choose** there, so that macOS lets Clickstop add the plug-in.
 
 #### While you shoot
 
