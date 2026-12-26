@@ -177,7 +177,7 @@ public enum MainUse: String, CaseIterable, Codable, Sendable, Identifiable {
         > Turn on **Settings > Marking > Auto-advance on rating** if one mark per photo is enough. Then the next photo comes by itself.
 
         ## Hand them on
-        Send the picks to [Lightroom Classic](lightroom), or [copy them](copies) with their marks.
+        {export} sends the picks to AirDrop, Mail, a folder or [Lightroom Classic](lightroom). See [Export](export).
 
         ## Keys worth learning first
         ! importPhotos judgeCard startImport openLarge nextPhoto pick reject keepOnly nextUnrated findPhotos

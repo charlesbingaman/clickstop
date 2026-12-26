@@ -333,6 +333,7 @@ private struct StripTouch: ViewModifier {
                         }
                     }
                     Divider()
+                    if !desk.isOnCard { Button("Export…", systemImage: "square.and.arrow.up") { desk.export([item]) } }
                     OpenWithMenu(records: [item.record])
                     Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting(item.record.files) }
                 }

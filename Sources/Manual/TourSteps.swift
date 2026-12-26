@@ -29,10 +29,10 @@ extension Tour {
         // The essentials
         TourStep("place", "This is where you shoot", "The live view, your photos, and the camera's settings around it. When you do what this card says, it goes on by itself. Drag it aside if it is in your way.",
                  at: .picture, more: "screen"),
-        TourStep("name", "Name the shoot", "Press {newShoot} and type a name. Every photo is filed and named from it.", .on(.shoot), at: .shoot, more: "shoots"),
+        TourStep("name", "Name the shoot", "Press {newShoot}, type a name, and press Return. Every photo is filed and named from it.", .on(.shoot), at: .shoot, more: "shoots"),
         TourStep("dial", "Set the exposure", "Point at a dial and scroll. Or press {shutterSpeed}, {aperture} or {iso@live}, and then {valueUp} or {valueDown}.", .change([.exposure]), at: .dials, needs: .connected, more: "dials"),
         TourStep("focus", "Focus", "Click the place in the live view that should be sharp.", .change([.focus]), at: .picture, needs: .connected, more: "focus"),
-        TourStep("shoot", "Take a photo", "Press {takePhoto}, or the round button.", .more(.photos, 1), at: .shutter, needs: .connected, more: "take"),
+        TourStep("shoot", "Take a photo", "Press {takePhoto}, or the round button. The photo is large for two seconds.", .more(.photos, 1), at: .shutter, needs: .connected, more: "take"),
         TourStep("look", "Look at it", "{switchView} opens the newest photo. Its histogram and notes stand beside it, never on it.", .on(.photoOpen), at: .strip, needs: .photos, more: "look"),
         TourStep("mark", "Say what you think", "{pick} is a pick, {reject} a reject, and {stars} give stars. Rejecting never deletes anything.", .change([.marks]), at: .picture, in: .photo, needs: .photos, more: "marks"),
         TourStep("back", "Back to the live view", "{switchView} again. This one key goes back and forth all day.", .off(.photoOpen), at: .picture, in: nil, more: "look"),
@@ -95,8 +95,8 @@ extension Tour {
         TourStep("voice", "Hands full?", "{voice} turns on voice control. Then say \"Camera, take a photo\", or several things at once: \"Camera, f8, ISO 200, a bit warmer\". It needs macOS 26 and the microphone.", at: .onSet, more: "voice"),
 
         // Handing on
-        TourStep("lightroom", "Lightroom Classic", "The camera button shows how Lightroom is doing. Set it up there once. Then **Send photos as I shoot** in New Shoot adds each photo by itself.", at: .camera, more: "lightroom"),
-        TourStep("copies", "A folder for the client", "In the library, choose photos and press {copyToFolder}. Your marks can go along.", in: .grid, more: "copies"),
+        TourStep("lightroom", "Lightroom Classic", "The camera button shows how Lightroom is doing. Set it up there once. Then **Send photos as I shoot** in New Shoot, under **More options**, adds each photo by itself.", at: .camera, more: "lightroom"),
+        TourStep("copies", "Send photos to the client", "In the library, choose photos and press {export}: AirDrop, Mail, a folder or Lightroom, as smaller JPEGs with your copyright in them.", in: .grid, more: "export"),
         TourStep("client", "Show it", "Open **Client** here for a second display, or a page for the client's phone.", .on(.clientPanel), at: .client, more: "client"),
         TourStep("shortcuts", "Your keys", "{help} lists all shortcuts beside your work. In Settings > Shortcuts you can change every one of them, and this tour follows.", in: nil, more: "shortcuts"),
 

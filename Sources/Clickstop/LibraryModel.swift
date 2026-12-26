@@ -150,6 +150,8 @@ final class LibraryModel: ObservableObject {
     var sendToLightroom: ([PhotoRecord]) -> Void = { _ in }
     /// Opens the maker of rough copies for the client.
     var makePreview: (CullItem) -> Void = { _ in }
+    /// Opens the export for these photos.
+    var export: ([CullItem]) -> Void = { _ in }
 
     private let book: ShootBook
     private let onlyRoot: URL?
@@ -1113,9 +1115,17 @@ final class LibraryModel: ObservableObject {
     /// Every picked photo of those being judged.
     var picks: [CullItem] { (isCulling ? desk.items : items).filter { marks[$0.id].flag == .pick } }
 
+    /// Where photos go that are sent to someone.
+    let sharing = ShareDesk()
+
     /// Copies the selected photos to another folder. While culling, the picks go, or the photo on show if there are none.
     func copyPhotos() {
-        let photos = isCulling ? (picks.isEmpty ? [desk.current].compactMap { $0 } : picks) : selectedItems
+        copy(isCulling ? (picks.isEmpty ? [desk.current].compactMap { $0 } : picks) : selectedItems)
+    }
+
+    /// - Returns: false if no folder was chosen.
+    @discardableResult
+    func copy(_ photos: [CullItem]) -> Bool {
         copier.copy(photos, marks: marks, words: { describer[$0] }) { [weak self] in self?.shoot(of: $0)?.folder.lastPathComponent ?? "" }
     }
 

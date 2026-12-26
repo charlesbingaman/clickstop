@@ -1,5 +1,21 @@
 extension Handbook {
     static let handingOn: [Article] = [
+        Article("export", "Export", "square.and.arrow.up", "One button for everyone who waits for a photo.", step: "copies", words: "airdrop mail email messages share send deliver jpeg resize smaller web client copyright save as", """
+            Choose photos in the library, open one, or pick them while culling, and press {export}. Clickstop remembers what you chose, so the next time it is {export} and {=Return}.
+
+            @ dot.radiowaves.left.and.right | AirDrop, Mail, Messages | The Mac's own windows open with the photos in them.
+            @ folder | Folder | For a client, a drive or another program. Nothing in it is replaced.
+            @ photo.stack | Lightroom Classic | Adds the photos where they are, with their marks. It has to be [set up](lightroom) once.
+
+            ## The format
+            @ arrow.down.right.and.arrow.up.left | Smaller JPEG | For screens and messages. The long edge has 2,048 pixels, or as many as you choose.
+            @ arrow.up.left.and.arrow.down.right | Full-size JPEG | For printing. Of a RAW, it is the picture that the camera made of it.
+            @ doc | Original files | RAW and JPEG as the camera wrote them. To a folder, they can take your marks along: see [Copy photos to a folder](copies).
+
+            A JPEG is upright, has colors that every screen shows alike, and carries your copyright, caption and keywords. Where it was taken stays out. Your originals stay as they are.
+
+            ! export copyToFolder sendToLightroom
+            """),
         Article("lightroom", "Lightroom Classic", "photo.stack", "Photos appear in the open catalog as you shoot, in place and without a second copy.", step: "lightroom",
                 words: "adobe catalog plug-in plugin collection preset develop send sync", """
             ## Once
@@ -10,20 +26,20 @@ extension Handbook {
             > If your Clickstop is from the App Store, step 1 opens Lightroom's own folder in a window. Click **Choose** there, so that macOS lets Clickstop add the plug-in.
 
             ## While you shoot
-            Turn on **Send photos as I shoot** in New Shoot. Each photo is then added to the open catalog where it is, in a collection for its set. A RAW and JPEG in the same
+            Turn on **Send photos as I shoot** in New Shoot, under **More options**. Each photo is then added to the open catalog where it is, in a collection for its set. A RAW and JPEG in the same
             folder are stacked. If Lightroom is closed, the photos wait and follow when it opens.
 
             @ slider.horizontal.3 | A look from the start | Choose a develop preset for the shoot. Each photo gets it once, when it is added.
             @ star | Marks | Flags, stars and colors go along, and later changes to them too.
 
             ## Afterward
-            Choose photos in the library, or pick them while culling, then click **Send Picks**, or choose **Photo > Send to Lightroom Classic**.
+            Choose photos in the library, or pick them while culling, press {export} and choose **Lightroom Classic**. **Photo > Send to Lightroom Classic** does it at once.
 
             > Clickstop sends to Lightroom Classic. The cloud-based Lightroom has no way in for other apps. Add the folder there by hand.
 
             ! sendToLightroom sendDescription
             """),
-        Article("copies", "Copy photos to a folder", "doc.on.doc", "For a client, a retoucher or another program, with all your marks.", step: "copies", words: "export deliver send xmp sidecar jpeg drive share finder open with photoshop", """
+        Article("copies", "Copy photos to a folder", "doc.on.doc", "The original files for a retoucher or another program, with all your marks.", words: "export deliver send xmp sidecar jpeg drive share finder open with photoshop", """
             Choose photos in the library, or pick them while culling, and press {copyToFolder}. If nothing is picked, the open photo is copied. The options are in the window where you choose the folder:
 
             @ doc | Files | RAW and JPEG, or only one of the two.

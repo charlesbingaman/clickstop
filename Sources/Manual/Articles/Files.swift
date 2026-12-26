@@ -6,7 +6,7 @@ extension Handbook {
             - 2026.12.24 Winter still life
             - and in it: Pears, Oranges, Candles
 
-            @ folder.badge.plus | New shoot | {newShoot} asks for a name and shows what the folders and the next photo will be called. A shoot from before can be continued there.
+            @ folder.badge.plus | New shoot | {newShoot} asks for a name, or continues a shoot from before. **More options** has the first set, the files, photo info and Lightroom, and shows what the next photo will be called.
             @ plus.rectangle.on.folder | Next set | {changeSet}, a name, Return. The sets you already have are listed below, to go back to one.
             @ barcode.viewfinder | From a barcode | Turn on **Name sets from barcodes** and hold a barcode or QR code into the live view. The code becomes the name of the next set.
             @ macwindow | The title bar | It always says what the next photo will be called.
@@ -18,7 +18,7 @@ extension Handbook {
         Article("names", "File and folder names", "textformat", "Put names together from parts, and see the result before the first photo.", words: "rename naming convention counter template token filename sequence", """
             At first a photo is called like its shoot and has the camera's own number: **2026.12.24_Winter still life_0156**. A RAW and its JPEG get the same name.
 
-            To change it, open **Settings > Files**, or **Change Names** in New Shoot:
+            To change it, open **Settings > Files**, or **Change Names** in New Shoot, under **More options**:
             @ plus.circle | Click a part | Shoot, set, date, time, camera, camera number, ISO, shutter speed, aperture or a counter.
             @ hand.draw | Drag it | To another place in the name.
             @ character.cursor.ibeam | Type between the parts | Your own words, spaces and lines.
@@ -28,14 +28,14 @@ extension Handbook {
             > An existing file is never replaced. If a name is taken, the new photo gets "-2".
             """),
         Article("photo-info", "Photographer, captions and keywords", "text.badge.checkmark", "Type your name once. It goes along with every photo.", words: "metadata iptc copyright caption keywords credit author xmp notes", """
-            Open **Photo Info** in New Shoot or in the set menu, {changeSet}.
+            Open **Photo Info** in New Shoot, under **More options**, or in the set menu, {changeSet}.
 
             @ person | Photographer | Stays for every shoot and import until you change it.
             @ c.circle | Copyright | Made from your name and the year. Type a line of your own, and it stays as you typed it.
             @ text.quote | Caption and keywords | For the photos from now on. The word shoot or set in curly braces becomes the name of the shoot or set.
 
-            All of it goes into a small XMP file beside each RAW, which Lightroom and other programs read, and into Lightroom Classic directly. The photo itself is not changed. A
-            JPEG without Lightroom gets none.
+            All of it goes into a small XMP file beside each RAW, which Lightroom and other programs read, and into Lightroom Classic directly. The photo itself is not
+            changed. Every JPEG that you [export](export) has all of it inside.
 
             > The Mac can also describe photos by itself. See [Captions by the Mac](descriptions).
             """),

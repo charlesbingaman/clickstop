@@ -15,14 +15,16 @@ final class ShootBook: ObservableObject {
         var credit: PhotoNotes?
     }
 
-    private static let key = "shoots"
+    static let key = "shoots"
 
     /// Nil until a shoot is started. Photos then go to a folder for the day.
     @Published private(set) var current: Shoot?
     /// Newest first. The current shoot is the first one.
     @Published private(set) var recent: [Shoot]
     /// Whether the New shoot screen covers the shooting screen.
-    @Published var isChoosing = false
+    @Published var isChoosing = false { didSet { if isChoosing { isDue = false } } }
+    /// Whether to ask for a name as soon as there is a camera to shoot with. Before that, nobody knows what to answer.
+    @Published var isDue = false
 
     /// The folder that was chosen for new shoots. Going on with an older shoot does not change it.
     @Published private var chosenRoot: URL?
@@ -44,11 +46,11 @@ final class ShootBook: ObservableObject {
         names = PhotoNames(naming: saved.naming ?? .standard, next: saved.nextCount, nextInShoot: saved.nextCounts ?? [:])
         // Before these were kept, they went from one shoot to the next.
         credit = (saved.credit ?? recent.lazy.compactMap { $0.notes?.credit }.first)?.credit
-        // After a restart in the middle of a shoot, carry on. On another day, ask first.
+        // After a restart in the middle of a shoot, carry on. On another day, ask.
         if let last = recent.first, Date().timeIntervalSince(saved.lastUsed) < 12 * 3600 {
             current = credited(last)
         } else {
-            isChoosing = true
+            isDue = true
         }
     }
 
@@ -123,7 +125,7 @@ final class ShootBook: ObservableObject {
         recent.insert(shoot, at: 0)
         recent = Array(recent.prefix(8))
         current = shoot
-        isChoosing = false
+        (isChoosing, isDue) = (false, false)
         save()
     }
 
