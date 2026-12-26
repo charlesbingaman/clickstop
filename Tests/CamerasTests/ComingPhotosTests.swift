@@ -10,6 +10,17 @@ struct ComingPhotosTests {
         return status
     }
 
+    @Test func onlySingleShotsAreSingle() {
+        func camera(_ drive: String) -> CameraStatus {
+            var status = CameraStatus()
+            status.values[.drive] = SettingValue(drive)
+            return status
+        }
+        for drive in ["Single", "Single Silent"] { #expect(camera(drive).isSingle) }
+        for drive in ["Continuous Low", "Continuous High+", "Timer 10 s", "Single Bracket 3 × 1.0", "Drive 99"] { #expect(!camera(drive).isSingle, "\(drive)") }
+        #expect(CameraStatus().isSingle, "Not every camera says it")
+    }
+
     @Test func nothingIsExpectedWithoutAPress() {
         #expect(!ComingPhotos().areExpected())
     }

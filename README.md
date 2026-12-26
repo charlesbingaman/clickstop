@@ -125,7 +125,7 @@ It stays on the Mac.
 
 Whoever opens Clickstop for the first time begins with what every photo needs: shutter speed, aperture, ISO, the file
 format, the focus, and one more control that depends on what they shoot. "All Controls" in the toolbar (Option-Cmd-A)
-brings everything else, and takes it away again. Each new photo is large for two seconds after the shot, unless that is
+brings everything else, and takes it away again. Each new photo is large for two seconds after a single shot, unless that is
 switched off in Settings > Layout.
 
 ## Shoots and folders

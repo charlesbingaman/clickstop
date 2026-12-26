@@ -96,7 +96,7 @@ extension Handbook {
             ! rotateLeft rotateRight autoRotate
             """),
         Article("look", "The photo you just took", "photo", "Check it at full size without leaving the set.", step: "look", words: "review playback preview newest last photo info metadata exif compare column", """
-            Each new photo is large for two seconds, and then the live view is back. {switchView} or a click keeps it open, and any other key ends it. During bursts, series and movies, and while you focus or line something up, the live view stays. The switch for it is in **Settings > Layout**.
+            Each new photo is large for two seconds, and then the live view is back. {switchView} or a click keeps it open, and any other key ends it. This is only so while the camera is set to single shots. In every other drive mode, during series and movies, and while you focus or line something up, the live view stays. The switch for it is in **Settings > Layout**.
 
             {switchView} opens the newest photo and goes back to the live view. Or click any photo in the filmstrip. {nextPhoto@photo} and {previousPhoto@photo} go through the set.
 

@@ -843,7 +843,7 @@ While a photo is open, the window follows that photo and not the camera, also in
 
 Check it at full size without leaving the set.
 
-Each new photo is large for two seconds, and then the live view is back. `Tab` or a click keeps it open, and any other key ends it. During bursts, series and movies, and while you focus or line something up, the live view stays. The switch for it is in **Settings > Layout**.
+Each new photo is large for two seconds, and then the live view is back. `Tab` or a click keeps it open, and any other key ends it. This is only so while the camera is set to single shots. In every other drive mode, during series and movies, and while you focus or line something up, the live view stays. The switch for it is in **Settings > Layout**.
 
 `Tab` opens the newest photo and goes back to the live view. Or click any photo in the filmstrip. `→` and `←` go through the set.
 

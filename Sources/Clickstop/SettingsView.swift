@@ -26,7 +26,7 @@ struct SettingsView: View {
                 Section("After a Shot") {
                     Toggle(isOn: $settings.choices.showsNewPhotos) {
                         Text("Show the new photo large for two seconds")
-                        Text("Any key or click ends it. Bursts, series and zoomed live views are left alone.")
+                        Text("Any key or click ends it. Only when the camera is set to single shots, and not in a series or a zoomed live view.")
                     }
                 }
                 Section {
