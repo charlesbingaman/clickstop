@@ -54,7 +54,7 @@ struct MainView: View {
         // In steps, so that it does not draw everything anew for each point. Up to 1400 the command bar takes what is added, and
         // then the title gets half of it, because the bar stays in the middle.
         .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1400) / 24, 0) * 2 } action: { titleRoom = $0 }
-        .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { isNarrow = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width < BarPlace.wide } action: { isNarrow = $0 }
         .background(Theme.ground)
         .inked()
         .background(WindowFinder {

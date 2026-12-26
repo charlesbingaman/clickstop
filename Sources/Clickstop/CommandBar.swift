@@ -9,14 +9,19 @@ enum BarPlace {
 
     /// The least in which something can be typed. With less room, only the sign and the key are left, and the box brings a line of its own.
     static let least: CGFloat = 200
+    /// From here on, the title bar has room for the name of the camera, too.
+    static let wide: CGFloat = 1400
 
     /// What the title at the left and the buttons at the right leave in the middle, or nil if there is not even room for the key.
     /// - Parameter modes: how many shooting modes stand in the middle, too.
     func width(in window: CGFloat, modes: Int = 0) -> CGFloat? {
-        let beside: CGFloat = modes == 0 ? 0 : 30 + 48 * CGFloat(modes)
+        let beside: CGFloat = modes == 0 ? 0 : 8 + 36 * CGFloat(modes)
+        // Measured with a camera whose name is long. In a narrow window it is not written out.
+        let name: CGFloat = window < Self.wide ? 0 : 150
         let taken: CGFloat = switch self {
-        case .shooting: 820
-        case .simple, .culling: 760
+        case .shooting: 860 + name
+        case .simple: 775 + name
+        case .culling: 760
         case .library: 1000
         }
         let room = window - taken - beside
