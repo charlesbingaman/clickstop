@@ -103,6 +103,20 @@ import Testing
         try await until { model.glance != nil }
         model.openGlance()
         #expect(model.glance == nil && model.desk.current != nil)
+
+        // With any other drive mode the live view stays.
+        model.closeReview()
+        for drive in ["Continuous Low", "Timer 2 s"] {
+            let value = try #require(model.camera.choices[.drive]?.first { $0.name == drive })
+            model.set(.drive, to: value)
+            try await until { model.value(of: .drive) == value && !model.camera.isSingle && !model.isShooting }
+            let known = model.desk.items.count
+            model.takePhoto(autofocus: false)
+            try await until { model.desk.items.count > known }
+            // Enough for its picture to open.
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(model.glance == nil, "\(drive)")
+        }
         await model.shutDown()
     }
 

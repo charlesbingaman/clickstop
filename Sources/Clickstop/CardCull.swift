@@ -185,30 +185,15 @@ struct CardCullView: View {
 
     var body: some View {
         let isOut = cull.current.map(importer.choices.excluded.contains) ?? false
-        HStack(spacing: Theme.gap) {
-            VStack(spacing: Theme.gap) {
-                PhotoStage(desk: desk, marks: cull.marks, settings: settings, place: .culling, hasCloseUps: canCheck, note: isOut ? "Left out" : nil)
-                HStack(spacing: 10) {
-                    if !settings.choices.markSets(in: .culling).isEmpty {
-                        MarkSwitches(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling)
-                    }
-                    Filmstrip(desk: desk, settings: settings, place: .culling, height: Filmstrip.culling).equatable()
-                }
-                .frame(height: Filmstrip.culling)
-            }
-            if PhotoColumn.isShown(choices, hasCloseUps: canCheck, isOnCard: true) { PhotoColumn(desk: desk, settings: settings, hasCloseUps: canCheck).frame(width: PhotoColumn.width).besidePhoto() }
-        }
-        .padding(Theme.gap)
-        .onAppear(perform: follow)
-        .onDisappear { desk.looksForFaces = false }
-        .onChange(of: choices) { follow() }
-        .onChange(of: canCheck) { follow() }
+        PhotoPage(desk: desk, settings: settings, place: .card, hasCloseUps: canCheck, note: isOut ? "Left out" : nil)
+            .onAppear(perform: follow)
+            .onChange(of: choices) { follow() }
+            .onChange(of: canCheck) { follow() }
     }
 
     private func follow() {
         desk.follow(choices)
         if !canCheck { desk.looksForProblems = false }
-        desk.looksForFaces = canCheck && choices.showsCloseUps
         if let screen = NSScreen.main { desk.loader.screenPixels = Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor) }
     }
 }

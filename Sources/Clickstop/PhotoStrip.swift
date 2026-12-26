@@ -6,56 +6,68 @@ import Shoots
 import Shortcuts
 import SwiftUI
 
-/// The photos of the shoot, newest first, beside the buttons for marking them.
+/// The small photos beside a large picture, in a row below it or in a column at its side, with the buttons for marking them.
 struct PhotoStrip: View {
-    @ObservedObject var model: ShootingModel
-    @ObservedObject var desk: PhotoDesk
+    let desk: PhotoDesk
     @ObservedObject var settings: ScreenSettings
-    @ObservedObject var shoots: ShootBook
-    let isVertical: Bool
-    let size: CGFloat
+    let place: MarkLook.Place
+    let layout: PanelLayout
+    /// With other photos this is another view. Without it the row would never hear of them.
+    private let version: Int
+
+    init(desk: PhotoDesk, settings: ScreenSettings, place: MarkLook.Place, layout: PanelLayout) {
+        (self.desk, self.settings, self.place, self.layout) = (desk, settings, place, layout)
+        version = desk.version
+    }
 
     var body: some View {
+        let isVertical = layout.photos != .bottom, size = settings.choices.sizes.size(.photos, in: layout)
         let arrangement = isVertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         arrangement {
-            if !settings.choices.markSets(in: .shooting).isEmpty {
-                MarkSwitches(desk: desk, settings: settings, place: .shooting, height: isVertical ? nil : size)
+            if !settings.choices.markSets(in: place).isEmpty {
+                MarkSwitches(desk: desk, settings: settings, place: place, height: isVertical ? nil : size)
             }
             Group {
-                if isVertical { column } else { Filmstrip(desk: desk, settings: settings, place: .shooting, height: size).equatable() }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay {
-                if desk.items.isEmpty {
-                    VStack(spacing: 4) {
-                        Text(emptyTitle).font(.headline)
-                        Text(model.isConnected ? "Press the shutter, or Space." : "Photos appear here once a camera is connected.").foregroundStyle(.secondary)
-                    }
-                    .font(Theme.text(13))
-                    .multilineTextAlignment(.center)
+                if isVertical {
+                    FilmColumn(desk: desk, settings: settings, place: place, width: size).equatable()
+                } else {
+                    Filmstrip(desk: desk, settings: settings, place: place, height: size).equatable()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+}
 
-    private var emptyTitle: String {
-        guard let shoot = shoots.current else { return "No Photos Today" }
-        return "No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)"
+/// Photos in a column, or in several if it is wide.
+private struct FilmColumn: View, Equatable {
+    /// Not watched as a whole, for the same reason as in the row.
+    let desk: PhotoDesk
+    let settings: ScreenSettings
+    let place: MarkLook.Place
+    let width: CGFloat
+    private let version: Int
+
+    init(desk: PhotoDesk, settings: ScreenSettings, place: MarkLook.Place, width: CGFloat) {
+        (self.desk, self.settings, self.place, self.width) = (desk, settings, place, width)
+        version = desk.version
     }
 
-    private var column: some View {
+    nonisolated static func == (a: FilmColumn, b: FilmColumn) -> Bool { a.desk === b.desk && a.version == b.version && a.width == b.width }
+
+    var body: some View {
         ScrollViewReader { scroller in
             ScrollView(showsIndicators: false) {
-                let columns = max(Int((size + 10) / (min(size, 140) + 10)), 1)
+                let columns = max(Int((width + 10) / (min(width, 140) + 10)), 1)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: columns), spacing: 0) {
                     ForEach(Array(desk.items.enumerated()), id: \.element.id) { index, item in
                         cell(index, item, columns)
-                            .modifier(StripTouch(desk: desk, settings: settings, item: item, place: .shooting))
+                            .modifier(StripTouch(desk: desk, settings: settings, item: item, place: place))
                     }
                 }
                 .markingZones(desk, settings, above: nil)
             }
-            .onChange(of: desk.current?.id) { _, id in if let id { scroller.scrollTo(id) } }
+            .onReceive(desk.$current.map(\.?.id).removeDuplicates()) { id in if let id { scroller.scrollTo(id, anchor: .center) } }
             .onAppear { if let id = desk.current?.id { scroller.scrollTo(id, anchor: .center) } }
         }
     }
@@ -68,7 +80,7 @@ struct PhotoStrip: View {
             StripThumb(desk: desk, item: item, isShaped: true)
             if index == group.lowerBound {
                 StripCaption(desk: desk, settings: settings, item: item,
-                             name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0)
+                             name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0 && place == .shooting)
                     .font(Theme.text(12)).frame(height: 18)
             } else if columns > 1 {
                 // Beside a photo with a caption, the ground is as high as there.
@@ -146,8 +158,6 @@ struct Filmstrip: View, Equatable {
     nonisolated static func == (a: Filmstrip, b: Filmstrip) -> Bool { a.desk === b.desk && a.version == b.version && a.height == b.height }
 
     private static let label: CGFloat = 18
-    /// Beside a large photo. Half of a small one is then still large enough for a finger.
-    static let culling: CGFloat = 110
 
     var body: some View {
         let thumb = max(40, height - Self.label - 12)

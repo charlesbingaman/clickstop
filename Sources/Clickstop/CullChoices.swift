@@ -14,7 +14,7 @@ struct CullChoices: Codable, Equatable {
     var showsSuggestions = true
     /// The column beside the photo. Closing it keeps what is in it, and asking for one part opens it again.
     var showsColumn = true
-    private var hasCloseUps = true, hasTones = true, hasDetails = true, hasAdjusting = false
+    private var hasCloseUps = true, hasTones = true, hasDetails = true, hasAdjusting = true
     var showsCloseUps: Bool { get { showsColumn && hasCloseUps } set { show(\.hasCloseUps, newValue) } }
     var showsTones: Bool { get { showsColumn && hasTones } set { show(\.hasTones, newValue) } }
     var showsDetails: Bool { get { showsColumn && hasDetails } set { show(\.hasDetails, newValue) } }
@@ -83,7 +83,7 @@ struct CullChoices: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         // Under names of their own, because they stood the other way at first, and older versions saved that without anyone choosing it.
         case movesOn = "autoAdvances", hasTones = "histogram", hasDetails = "photoInfo"
-        case hasCloseUps = "showsCloseUps", hasAdjusting = "showsAdjusting"
+        case hasCloseUps = "showsCloseUps", hasAdjusting = "adjusts"
         case pause, showsSuggestions, showsColumn, showsFocusPoints, showsBar, info
         case showsHighlights, showsShadows, limits, showsGuides
     }

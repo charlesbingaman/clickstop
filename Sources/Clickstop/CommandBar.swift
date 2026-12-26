@@ -21,7 +21,7 @@ enum BarPlace {
         let taken: CGFloat = switch self {
         case .shooting: 860 + name
         case .simple: 775 + name
-        case .culling: 760
+        case .culling: 880
         case .library: 1000
         }
         let room = window - taken - beside

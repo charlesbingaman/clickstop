@@ -29,7 +29,9 @@ extension Handbook {
             @ person.crop.square | Faces | {closeUps}, or the button beside the photo, shows the faces large.
             @ questionmark.circle | What is left | {nextUnrated@culling} goes to the next photo without a mark.
 
-            {backToLibrary} or {=Esc} goes back to all photos.
+            {=Esc}, or the arrow at the top left, goes back to all photos.
+
+            This is the same page as for a photo that you open beside the live view, with the same buttons and keys. Drag the bars beside the filmstrip and the column to resize them. For a vertical photo the filmstrip moves to the side, and if you run through many photos, it waits until you stop.
 
             ## A good order of work
             1. **First pass, fast.** Only {keepOnly} in bursts and {reject} for what is plainly wrong.
@@ -79,7 +81,7 @@ extension Handbook {
             """),
         Article("adjust", "Exposure, white balance and crop", "slider.horizontal.below.sun.max", "Give a photo a first look. The file stays as the camera wrote it.",
                 words: "adjust edit brightness brighter darker warmer cooler temperature tint gray eyedropper neutral crop aspect ratio straighten preset look develop", """
-            {adjust} opens three sliders beside the photo. Drag them, scroll over them, or click a number to type one. Double-click a name to set it back.
+            Three sliders stand first in the column beside every open photo. {adjust} hides them, and shows them again. Drag them, scroll over them, or click a number to type one. Double-click a name to set it back.
 
             @ sun.max | Exposure | Five stops either way, with a mark for each. {brighter} and {darker} change it by a third of a stop, as on the camera.
             @ thermometer.medium | Temp and tint | The color temperature of a RAW in kelvin and its tint, on the same scale as in Lightroom. They start where the camera had them. {warmer} and {cooler} change the temperature.

@@ -85,7 +85,7 @@ import Testing
 
     @Test func shiftMayBeNeededForASign() {
         #expect(read(press("/", .shift, at: 10), .live, nil) == "help" && read(press("/", at: 11), .live, nil) == "depth")
-        #expect(read(press("G", .shift, at: 12), .culling, nil) == "overlays" && read(press("G", at: 13), .culling, nil) == "backToLibrary")
+        #expect(read(press("G", .shift, at: 12), .culling, nil) == "nextGrid" && read(press("G", at: 13), .culling, nil) == "overlays")
         // Without a command of its own, Shift changes nothing.
         #expect(read(press("Z", .shift, at: 14), .live, nil) == "zoom")
         #expect(KeyStroke.typed(press("/", .shift, at: 15), settings.keys) == "?" && KeyStroke.typed(press("G", .shift, at: 16), settings.keys) == "⇧G")

@@ -44,7 +44,7 @@ public enum PanelLayout: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// The size of the two panels around the live view, in points across. A strip's height makes no sense as a column's width, so
+/// The size of the two panels around the live view and around a large photo, in points across. A strip's height makes no sense as a column's width, so
 /// each panel has one for below and one for the side.
 public struct PanelSizes: Codable, Equatable, Sendable {
     public enum Panel: Sendable, CaseIterable { case photos, controls }
@@ -112,10 +112,11 @@ public struct PanelFrames: Equatable, Sendable {
     /// However large the panels are, the picture keeps this much.
     static let least = 240.0
 
-    public init(_ layout: PanelLayout, _ sizes: PanelSizes, in area: CGRect, gap: Double) {
+    /// - Parameter hasControls: off while the column beside a photo is closed.
+    public init(_ layout: PanelLayout, _ sizes: PanelSizes, hasControls: Bool = true, in area: CGRect, gap: Double) {
         picture = area
         // In a narrow window the photos give way first.
-        (controls, controlsEdge) = cut(layout.controls, sizes.size(.controls, in: layout), gap)
+        if hasControls { (controls, controlsEdge) = cut(layout.controls, sizes.size(.controls, in: layout), gap) }
         (photos, photosEdge) = cut(layout.photos, sizes.size(.photos, in: layout), gap)
     }
 
