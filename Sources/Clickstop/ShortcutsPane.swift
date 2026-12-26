@@ -519,11 +519,11 @@ struct ShortcutList: View {
     private func markingLines(_ search: KeySearch?, _ isWanted: (MarkSet) -> Bool) -> [KeyMap.Line] {
         settings.choices.markSets.enumerated().filter { isWanted($0.element) }.flatMap { index, set -> [KeyMap.Line] in
             guard let search else {
-                return [KeyMap.Line(title: "Mark with \(set.name)", parts: [.key(Shortcut(KeyStroke(set.key)))], isFixed: false),
-                        KeyMap.Line(title: "Zones of \(set.name)", parts: set.buttons.map { .key(Shortcut(KeyStroke($0.key))) }, isFixed: false)]
+                return [KeyMap.Line(title: "Mark with \(set.name)", parts: [.key(Shortcut(KeyStroke(set.key)))]),
+                        KeyMap.Line(title: "Zones of \(set.name)", parts: set.buttons.map { .key(Shortcut(KeyStroke($0.key))) })]
             }
             return MarkingKey.all(set, index).filter { search.finds($0.fullTitle, [Shortcut(KeyStroke($0.key))]) }
-                .map { KeyMap.Line(title: $0.fullTitle, parts: [.key(Shortcut(KeyStroke($0.key)))], isFixed: false) }
+                .map { KeyMap.Line(title: $0.fullTitle, parts: [.key(Shortcut(KeyStroke($0.key)))]) }
         }
     }
 
