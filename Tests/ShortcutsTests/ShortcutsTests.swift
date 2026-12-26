@@ -41,12 +41,19 @@ struct ShortcutsTests {
         #expect(Set(KeyCommand.allCases.map(\.title)).count == KeyCommand.allCases.count)
     }
 
+    /// One page for a large photo: only the shutter and the way back differ.
+    @Test func aLargePhotoHasTheSameKeysEverywhere() {
+        for key in ["Right", "Left", "Down", "Up", "N", "G", "⇧G", "F", "K", "C", "D", "V", "⇧C", "I", "H", "E", "J", "Y", "T", "Z", "P", "X", "U", "5", "6"] {
+            #expect(command(key, .photo) != nil && command(key, .photo) == command(key, .culling), "\(key)")
+        }
+    }
+
     @Test func theSameKeyMeansWhatTheScreenIsFor() {
         #expect(command("I", .live) == .iso && command("I", .photo) == .photoInfo && command("I", .culling) == .photoInfo)
         // I is for the ISO there, and the button is at the same place as on photos.
         #expect(command("⇧I", .live) == .photoInfo && command("⇧I", .photo) == nil)
         for place in [KeyPlace.live, .photo, .culling, .card] { #expect(command("T", place) == .assistants && command("H", place) == .histogram) }
-        #expect(command("Down", .photo) == .nextPhoto && command("Down", .culling) == .nextGroup && command("Down", .grid) == nil)
+        #expect(command("Down", .grid) == nil && command("Up", .grid) == nil)
         #expect(command("Space", .live) == .takePhoto && command("Space", .culling) == .zoom && command("Space", .grid) == .openLarge)
         #expect(command("Tab", .live) == .switchView && command("Tab", .photo) == .switchView && command("Tab", .culling) == nil)
     }

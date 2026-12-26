@@ -23,6 +23,12 @@ final class PhotoDesk: ObservableObject {
     @Published private(set) var current: CullItem? {
         didSet { if oldValue?.id != current?.id { touched.send([oldValue, current].compactMap { $0?.id }) } }
     }
+    /// Whether the page around the photo is arranged for an upright one. While someone runs through the photos it stays as it is, and
+    /// follows the one they stop at.
+    @Published private(set) var isUpright = false
+    private var lastStep: ContinuousClock.Instant?, arranging: Task<Void, Never>?
+    /// Steps that come sooner after each other than this are a run, and this long after the last one it is over.
+    static let rest = Duration.milliseconds(350)
     /// As sharp as the screen can show the whole photo.
     @Published private(set) var picture: Picture?
     /// Every pixel.
@@ -63,7 +69,12 @@ final class PhotoDesk: ObservableObject {
     private var watchingMarks: AnyCancellable?
     @Published private(set) var groups = PhotoGroups()
     /// Photos side by side. The one on show is always among them.
-    @Published private(set) var compared: [CullItem] = [] { didSet { touched.send((oldValue + compared).map(\.id)) } }
+    @Published private(set) var compared: [CullItem] = [] {
+        didSet {
+            touched.send((oldValue + compared).map(\.id))
+            if compared.isEmpty, !oldValue.isEmpty { arrange() }
+        }
+    }
     /// Which set of marking buttons is on the photo in the filmstrip.
     @Published private(set) var markSet: Int?
     /// Whether the pointer draws on the photo.
@@ -95,8 +106,11 @@ final class PhotoDesk: ObservableObject {
             touched.send(nil)
         }
     }
-    /// Whether faces are wanted for close-ups.
+    /// Whether everyone in a group is followed while shooting.
     var looksForFaces = false { didSet { if looksForFaces != oldValue { check() } } }
+    /// Whether faces are wanted for close-ups.
+    var showsFaces = false { didSet { if showsFaces != oldValue { check() } } }
+    private var hasChecks: Bool { looksForProblems || looksForFaces || showsFaces }
 
     /// Photos on a card go to Lightroom only as copies.
     var isOnCard = false
@@ -128,6 +142,7 @@ final class PhotoDesk: ObservableObject {
         // Undo, or the other desk.
         watchingMarks = marks.changed.sink { [weak self] photos in
             guard let self, let current, photos.contains(current.id), draft == nil else { return }
+            arrange()
             develop()
         }
     }
@@ -169,7 +184,7 @@ final class PhotoDesk: ObservableObject {
         }
         items.insert(item, at: min(place, items.count))
         index()
-        if looksForProblems || looksForFaces { check() }
+        if hasChecks { check() }
     }
 
     /// The RAW of a pair takes the place of the JPEG that came before it. What was found in the JPEG,
@@ -184,6 +199,7 @@ final class PhotoDesk: ObservableObject {
     private func replaceCurrent(with item: CullItem) {
         let isNewPicture = current?.record.shown != item.record.shown
         current = item
+        arrange()
         guard isNewPicture else { return }
         leaveRaw()
         light = item.rawFile.flatMap(RawPhoto.light)
@@ -197,7 +213,10 @@ final class PhotoDesk: ObservableObject {
         for record in records {
             guard let place = places[record.id], items[place].record != record else { continue }
             items[place].record = record
-            if current?.id == record.id { current = items[place] }
+            if current?.id == record.id {
+                current = items[place]
+                arrange()
+            }
             isChanged = true
         }
         if isChanged { regroup() }
@@ -250,7 +269,10 @@ final class PhotoDesk: ObservableObject {
             leaveRaw()
             light = item.rawFile.flatMap(RawPhoto.light)
         }
+        let now = ContinuousClock.now, isRunning = current != nil && lastStep.map { now - $0 < Self.rest } == true
+        if current?.id != item.id { lastStep = now }
         current = item
+        arrange(isRunning: isRunning)
         plain = loader.best(item) ?? loader.thumbnail(item.id).flatMap(Picture.init)
         plainFull = loader.ready(item, .full)
         develop()
@@ -258,6 +280,19 @@ final class PhotoDesk: ObservableObject {
         opening?.cancel()
         opening = Task { await open(item, hasPicture: false) }
         prepare()
+    }
+
+    /// Photos side by side, and one that is being cropped, stay where they are.
+    private func arrange(isRunning: Bool = false) {
+        arranging?.cancel()
+        guard let current, compared.isEmpty, cropping == nil, current.record.pictureSize != nil else { return }
+        let shape = shape(of: current), isUpright = shape.height > shape.width
+        guard isUpright != self.isUpright else { return }
+        guard isRunning else { return self.isUpright = isUpright }
+        arranging = Task {
+            try? await Task.sleep(for: Self.rest)
+            if !Task.isCancelled { arrange() }
+        }
     }
 
     private func open(_ item: CullItem, hasPicture: Bool) async {
@@ -338,6 +373,7 @@ final class PhotoDesk: ObservableObject {
 
     func close() {
         opening?.cancel()
+        arranging?.cancel()
         finishAdjusting()
         leaveRaw()
         light = nil
@@ -665,8 +701,8 @@ final class PhotoDesk: ObservableObject {
         guard raw == nil, openingRaw == nil, !isOnCard, let current, let file = current.rawFile else { return }
         isFindingLight = light == nil
         openingRaw = Task {
-            // Photos that are only leafed through are not opened.
-            if await !RawRoom.shared.has(file) { try? await Task.sleep(for: .milliseconds(120)) }
+            // Photos that are only leafed through are not opened. It is work for a second, and the sliders are always there.
+            if await !RawRoom.shared.has(file) { try? await Task.sleep(for: .milliseconds(adjustment.changesLight ? 120 : 400)) }
             guard !Task.isCancelled, let shown = await loader.load(current, .screen), !Task.isCancelled else { return }
             let found = await RawRoom.shared.open(file, shown: shown)
             guard !Task.isCancelled else { return }
@@ -1004,10 +1040,10 @@ final class PhotoDesk: ObservableObject {
     /// A look that has begun cannot be stopped, so those at work go on with the photos that came in the meantime. New
     /// ones for every photo of a fast series once took all threads, and Vision then waited forever.
     private func check() {
-        for worker in 0..<2 where (looksForProblems || looksForFaces) && !workers.contains(worker) {
+        for worker in 0..<2 where hasChecks && !workers.contains(worker) {
             workers.insert(worker)
             Task(priority: .background) {
-                while looksForProblems || looksForFaces, let item = nextToCheck(worker) {
+                while hasChecks, let item = nextToCheck(worker) {
                     let check = await PhotoChecker.check(item, loader.ready(item, .full))
                     // It may be gone by now, or its RAW has come, which is looked at instead.
                     guard let place = places[item.id], items[place].record.shown == item.record.shown else { continue }

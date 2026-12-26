@@ -88,7 +88,7 @@ extension Handbook {
             They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order.
             @ plus.magnifyingglass | Zoom | Closer, and back to the whole picture. {zoom@live} does the same.
             @ chart.bar.fill | Histogram | [Light and color](light) as numbers. {histogram@live} shows or hides it.
-            @ grid | Grid lines | {overlays@live}, or {overlays@culling} while you cull. The arrow below the button changes the [design](grid-lines).
+            @ grid | Grid lines | {overlays@live} shows or hides them. The arrow below the button changes the [design](grid-lines).
             @ info.circle | Info | What the camera is set to, or what it wrote into a photo. {photoInfo@live} over the live view, {photoInfo@photo} on photos.
             @ slider.horizontal.3 | All assistants | Everything that helps to judge the picture, with its keys. {assistants@live} opens it.
 

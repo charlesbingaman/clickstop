@@ -144,7 +144,7 @@ They stand at the top right of the live view, of an open photo, and of each phot
 
 - **Zoom**: Closer, and back to the whole picture. `Z` does the same.
 - **Histogram**: [Light and color](#light) as numbers. `H` shows or hides it.
-- **Grid lines**: `G`, or `⇧G` while you cull. The arrow below the button changes the [design](#grid-lines).
+- **Grid lines**: `G` shows or hides them. The arrow below the button changes the [design](#grid-lines).
 - **Info**: What the camera is set to, or what it wrote into a photo. `⇧I` over the live view, `I` on photos.
 - **All assistants**: Everything that helps to judge the picture, with its keys. `T` opens it.
 
@@ -221,7 +221,7 @@ The same light on every item, sharp from front to back, and no dust you find out
 | Focus controls | K |
 | Series: bracket, stack, interval, Bulb | Q |
 | Blown highlights | E |
-| Grid lines | G, ⇧G |
+| Grid lines | G |
 | Photo and reference, back and forth | \ |
 
 <a id="food"></a>
@@ -276,7 +276,7 @@ Stay with the person, and let the Mac look after eyes and focus.
 #### While you shoot
 
 - **Closed eyes**: In the library, Clickstop writes “Eyes closed” and “Soft” on photos, and suggests the best of a burst. It never marks one by itself.
-- **Close-ups**: A photo that is open while culling has its faces beside it, large. `F` shows or hides them.
+- **Close-ups**: An open photo has its faces beside it, large. `F` shows or hides them.
 - **Away from the Mac**: “Camera, shoot.” “Two stops down.” “Mark that one.” See [Voice control](#voice).
 - **Mark now, choose later**: `P` and `1` to `5` work the moment a photo arrives.
 
@@ -360,7 +360,7 @@ Square to the camera, even light, and neutral color.
 | Take a photo, or start and stop a series | Space |
 | Change the set | N |
 | Your own lines | L |
-| Grid lines | G, ⇧G |
+| Grid lines | G |
 | Zoom in, and back | Z, Space |
 | Focus controls | K |
 | Histogram, and the color under the pointer | H |
@@ -400,7 +400,7 @@ You do not have to wait: `C` starts choosing while the rest arrives. Or press `V
 | Cull the photos of a shoot, and back | V |
 | Import, also while typing a name | ⌘Return |
 | Cull, or open the photo large | Return, Space |
-| Next photo | →, ↓ |
+| Next photo | → |
 | Pick | P |
 | Reject | X |
 | Keep this one, reject the rest of its group | K |
@@ -762,11 +762,11 @@ Thirds, spirals, safe areas, a crop, or lines of your own.
 
 #### On photos too
 
-The same lines and crop can lie on a photo you have taken: `⇧G` in the library, `G` beside the live view.
+The same lines and crop can lie on a photo you have taken, with the same key.
 
 | Action | Keys |
 |---|---|
-| Grid lines | G, ⇧G |
+| Grid lines | G |
 | Next grid design | ⇧G |
 | Your own lines | L |
 | Inspector | ⌥⌘I |
@@ -830,7 +830,7 @@ A camera that does not say how it is held turns the live view with the first ver
 
 In **Settings > Layout** you choose whether the photos move aside for a vertical picture. The two layouts with a panel at each side are there too, if you like them all the time.
 
-An open photo never moves the filmstrip. The window follows the camera again once you are back in the live view.
+While a photo is open, the window follows that photo and not the camera, also in the library and on a card. If you run through many photos, it waits until you stop.
 
 | Action | Keys |
 |---|---|
@@ -849,7 +849,7 @@ Each new photo is large for two seconds, and then the live view is back. `Tab` o
 
 #### Beside the photo
 
-The histogram and the info take the place of the dials for as long as a photo is open, and nothing lies over the picture. The cross closes them. `H` or `I` brings them back, as do the buttons beside the photo. They are where the live view has them.
+It is the page that you know from [culling](#culling), with the same buttons and keys. [Adjust](#adjust), the histogram, the info and close-ups take the place of the dials for as long as a photo is open, in this order, and nothing lies over the picture. The cross closes them. `V`, `H` or `I` brings them back, as do the buttons beside the photo.
 
 **Info** is what the camera wrote: exposure, mode, metering, flash, white balance, lens and serial numbers. Over the live view, `⇧I` shows what the camera is set to now, with the exposure in large type, its battery, the room on the card, and the name of the next photo.
 
@@ -860,7 +860,7 @@ The histogram and the info take the place of the dials for as long as a photo is
 - **Check the focus**: `Y` shows where the camera focused.
 - **Drag it out**: Drag a photo from the filmstrip into Mail, Messages or the Finder. That makes a copy.
 
-If a new photo arrives while you look at one, yours stays on screen.
+The arrow at the top left leads back to the live view, as `Tab` and `Esc` do. If a new photo arrives while you look at one, yours stays on screen.
 
 | Action | Keys |
 |---|---|
@@ -1095,7 +1095,9 @@ Choose a shoot in the library and press `Return`. The next photos are opened bef
 - **Faces**: `F`, or the button beside the photo, shows the faces large.
 - **What is left**: `N` goes to the next photo without a mark.
 
-`G` or `Esc` goes back to all photos.
+`Esc`, or the arrow at the top left, goes back to all photos.
+
+This is the same page as for a photo that you open beside the live view, with the same buttons and keys. Drag the bars beside the filmstrip and the column to resize them. For a vertical photo the filmstrip moves to the side, and if you run through many photos, it waits until you stop.
 
 #### A good order of work
 
@@ -1107,8 +1109,8 @@ How long the pause between two groups is, and what stands over the photo, is in 
 
 | Action | Keys |
 |---|---|
-| Next photo | →, ↓ |
-| Previous photo | ←, ↑ |
+| Next photo | → |
+| Previous photo | ← |
 | Next group | ↓ |
 | Previous group | ↑ |
 | First photo | Home |
@@ -1118,7 +1120,7 @@ How long the pause between two groups is, and what stands over the photo, is in 
 | Keep this one, reject the rest of its group | K |
 | Close-ups of faces | F |
 | Cull, or open the photo large | Return, Space |
-| Back to all photos | G |
+| Back to all photos | none at first |
 
 <a id="marking-buttons"></a>
 ### Marking buttons
@@ -1171,7 +1173,7 @@ Everything runs on this Mac. To turn the hints off, use **Culling Options** in t
 
 Give a photo a first look. The file stays as the camera wrote it.
 
-`V` opens three sliders beside the photo. Drag them, scroll over them, or click a number to type one. Double-click a name to set it back.
+Three sliders stand first in the column beside every open photo. `V` hides them, and shows them again. Drag them, scroll over them, or click a number to type one. Double-click a name to set it back.
 
 - **Exposure**: Five stops either way, with a mark for each. `]` and `[` change it by a third of a stop, as on the camera.
 - **Temp and tint**: The color temperature of a RAW in kelvin and its tint, on the same scale as in Lightroom. They start where the camera had them. `⇧]` and `⇧[` change the temperature.
@@ -1646,7 +1648,7 @@ In **Settings > Shortcuts**, on the page for the mouse and trackpad, you choose 
 Large picture, or large controls: six layouts and your own sizes.
 
 - **Layout**: Six arrangements in **Settings > Layout**: controls right or left with photos below, photos left or right with controls below, or one at each side.
-- **Vertical pictures**: While the camera is held vertically, the photos move to the side opposite the controls. See [Vertical shooting](#vertical).
+- **Vertical pictures**: While the camera is held vertically, or a vertical photo is open, the photos move to the side opposite the controls. See [Vertical shooting](#vertical).
 - **Sizes**: Drag the bars between the panels. **Reset** brings back the usual sizes.
 - **Dials**: `⇧X`, or the button beside the shutter button, chooses which there are, and in which order. Fewer dials are larger.
 - **Buttons**: In the same place: which camera settings have a button below the dials.

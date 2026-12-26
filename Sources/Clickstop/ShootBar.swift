@@ -97,10 +97,16 @@ struct ShootBar: ViewModifier {
 
 private struct ShootButton: View {
     @ObservedObject var model: ShootingModel
+    @ViewState private var hasPhoto = false
+    @Environment(\.keys) private var keys
 
     var body: some View {
-        LeadingButton("Shoot and Sets", systemImage: "folder") { model.isChoosingSet = true }
-            .tip("Change the set or start a new shoot", .changeSet)
+        // While a photo is large, the way back, where the library has it too.
+        LeadingButton(hasPhoto ? "Back to Live View" : "Shoot and Sets", systemImage: hasPhoto ? "chevron.left" : "folder") {
+            if hasPhoto { model.closeReview() } else { model.isChoosingSet = true }
+        }
+            .help(hasPhoto ? "Back to the live view (\(keys.switchKey(isBack: true).map { "\($0.title) or " } ?? "")Esc)" : keys.tip("Change the set or start a new shoot", .changeSet))
+            .onReceive(model.desk.$current.map { $0 != nil }.removeDuplicates()) { hasPhoto = $0 }
             .matchedPopover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                 ShootMenu(model: model, shoots: model.shoots, lightroom: model.lightroom, codes: model.codes)
             }

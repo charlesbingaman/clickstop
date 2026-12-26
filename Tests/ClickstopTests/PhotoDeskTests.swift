@@ -120,6 +120,41 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         #expect(desk.current == nil && desk.picture == nil)
     }
 
+    /// Arrow keys that run through wide and upright photos must not make the filmstrip jump from place to place.
+    @Test func thePageFollowsThePhotoOneStopsAt() async throws {
+        let marks = marks, desk = PhotoDesk(marks: marks, loader: PhotoLoader())
+        desk.fill((0..<8).map { index in
+            var facts = PhotoFacts()
+            // Every other one is upright, and what the last one is like is not known yet.
+            if index < 7 { (facts.width, facts.height) = index % 2 == 0 ? (300, 200) : (200, 300) }
+            return CullItem(PhotoRecord(id: URL(fileURLWithPath: "/shapes/P\(index)"), files: [], size: 1, modified: Date(), facts: facts)) { _ in picture(300, 200) }
+        })
+        var changes: [Bool] = []
+        let watch = desk.$isUpright.dropFirst().sink { changes.append($0) }
+        defer { watch.cancel() }
+        desk.show(at: 1)
+        #expect(desk.isUpright, "At once when a photo is opened")
+        for _ in 0..<3 { desk.next(1) }
+        #expect(desk.current?.name == "P4" && changes == [true])
+        try await until { changes == [true, false] }
+
+        // After a rest, one step is no run.
+        try await Task.sleep(for: PhotoDesk.rest + .milliseconds(100))
+        desk.next(1)
+        #expect(desk.isUpright)
+        desk.turn(by: 90)
+        #expect(!desk.isUpright, "It goes by what is on screen")
+        desk.turn(by: -90)
+        desk.toggleCompare()
+        desk.nextCompared(1)
+        #expect(desk.isUpright, "Side by side, nothing moves")
+        desk.toggleCompare()
+        try await Task.sleep(for: PhotoDesk.rest + .milliseconds(100))
+        let before = desk.isUpright
+        desk.show(at: 7)
+        #expect(desk.isUpright == before, "Nobody knows yet")
+    }
+
     @Test func aPhotoGetsStarsAndAColor() {
         let desk = desk()
         desk.movesOn = CullChoices().movesOn

@@ -108,8 +108,9 @@ struct MainView: View {
     /// Shooting and the library. Each stays built while the other is shown, and the toolbar comes when the glass of its switch has
     /// arrived: both are too much work for the time in which it slides.
     @ViewBuilder private var places: some View {
-        if place.isOpen, place.isCulling {
-            CullView(model: model, library: library, desk: library.desk, settings: settings, input: input)
+        if place.isOpen, place.isCulling { CullView(model: model, library: library, desk: library.desk, settings: settings, input: input) }
+        if hasLibraryBar, place.isCulling {
+            Color.clear.modifier(CullTools(model: model, library: library, desk: library.desk, settings: settings, input: input))
         } else if hasLibraryBar {
             Color.clear.modifier(LibraryBar(model: model, library: library, choice: library.choice, input: input))
         } else {

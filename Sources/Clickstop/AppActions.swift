@@ -109,7 +109,7 @@ struct AppActions {
         case .adjust, .crop, .showOriginal, .darker, .brighter, .cooler, .warmer: return when(isLarge && !shown.isOnCard) { shown.perform(command, settings) }
         case .openLarge: return when(isGrid && library.count > 0) { library.cull() }
         case .backToLibrary: return when(library.isOpen && !isGrid, library.stopCulling)
-        case .closeUps: return when(library.isCulling || importer.cull.isOpen) { settings.choices.cull.showsCloseUps.toggle() }
+        case .closeUps: return when(isLarge || importer.cull.isOpen) { settings.choices.cull.showsCloseUps.toggle() }
         case .photoInfo: return isGrid ? { Self.flipDefault("showsPhotoInfo", usual: false) } : assist(\.showsExposure)
         case .showDrawings: return { Pen.toggleShown(shown) }
         case .layOver: return when(!library.isOpen && isLarge, layOver)

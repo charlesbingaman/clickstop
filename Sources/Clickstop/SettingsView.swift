@@ -33,7 +33,7 @@ struct SettingsView: View {
                     Toggle("Rotate the live view with the camera", isOn: Binding(get: { settings.choices.rotatesWithCamera }, set: { settings.rotate(model, to: $0 ? nil : model.turn) }))
                     Toggle(isOn: $settings.choices.movesPhotosAside) {
                         Text("Give a vertical picture the whole height")
-                        Text("The photos move to the side opposite the controls.")
+                        Text("The filmstrip moves to the side opposite the controls, for the live view and for photos.")
                     }
                 } header: {
                     Text("Vertical Shooting")
