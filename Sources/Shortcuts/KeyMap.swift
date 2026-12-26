@@ -216,6 +216,8 @@ extension KeyMap {
         /// Whether it can be changed.
         public let isFixed: Bool
 
+        public init(title: String, parts: [Part], isFixed: Bool = false) { (self.title, self.parts, self.isFixed) = (title, parts, isFixed) }
+
         /// "S, or ⇧S while culling"
         var text: String {
             var text = ""
@@ -245,18 +247,28 @@ extension KeyMap {
     /// What has a key in this section, for Help and the README.
     /// - Parameter onlyMain: leaves out what is listed in another section already.
     public func lines(in section: KeySection, onlyMain: Bool = false) -> [Line] {
+        lines(for: KeyCommand.allCases.filter { onlyMain ? $0.sections.first == section : $0.sections.contains(section) })
+            + FixedKeys.all.filter { $0.section == section }.map(\.line)
+    }
+
+    /// Without those that have no key.
+    func lines(for commands: [KeyCommand]) -> [Line] {
         var lines: [Line] = []
-        for command in KeyCommand.allCases where onlyMain ? command.sections.first == section : command.sections.contains(section) {
+        for command in commands {
             if let run = Self.runs.first(where: { $0.commands.contains(command) }), let ends = self.run(run.commands) {
                 if command == run.commands.first { lines.append(Line(title: run.title, parts: [.key(ends.first), .word("to"), .key(ends.last)], isFixed: false)) }
                 continue
             }
-            let parts = bindings(of: command).flatMap { binding -> [Line.Part] in
-                [.key(binding.shortcut)] + (Self.limit(of: binding, for: command).map { [.word($0)] } ?? [])
-            }
-            if !parts.isEmpty { lines.append(Line(title: command.title, parts: parts, isFixed: false)) }
+            let line = line(for: command, command.title)
+            if !line.parts.isEmpty { lines.append(line) }
         }
-        return lines + FixedKeys.all.filter { $0.section == section }.map { Line(title: $0.title, parts: $0.shortcuts.map(Line.Part.key), isFixed: true) }
+        return lines
+    }
+
+    func line(for command: KeyCommand, _ title: String) -> Line {
+        Line(title: title, parts: bindings(of: command).flatMap { binding -> [Line.Part] in
+            [.key(binding.shortcut)] + (Self.limit(of: binding, for: command).map { [.word($0)] } ?? [])
+        }, isFixed: false)
     }
 
     /// The tables for the README, which a test compares, so that they cannot fall behind.
