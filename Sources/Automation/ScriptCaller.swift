@@ -15,7 +15,8 @@ extension ScriptCaller {
         // A shell script in a shortcut can start the one that runs the AppleScript.
         for _ in 0..<12 where process > 1 {
             var path = [CChar](repeating: 0, count: 4096)
-            guard proc_pidpath(process, &path, UInt32(path.count)) > 0 else { return false }
+            // The sandbox does not tell. A script of the photographer's own then counts as the shortcut that runs at the time, if one does.
+            guard proc_pidpath(process, &path, UInt32(path.count)) > 0 else { return ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil }
             let name = String(cString: path)
             if ["WorkflowKit", "Shortcuts", "/usr/bin/shortcuts"].contains(where: name.contains) { return true }
             var facts = proc_bsdinfo()

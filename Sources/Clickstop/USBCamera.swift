@@ -275,10 +275,15 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
     /// holds many photos. This choice is not in Apple's documentation, so it is looked up when the app runs: without it,
     /// or if it fails, the camera is opened in the usual way.
     private static let tetheringFirst: [ICSessionOptions: Any]? = {
+#if APPSTORE
+        // Apple turns away apps that use what it has not documented.
+        return nil
+#else
         guard let library = dlopen("/System/Library/Frameworks/ImageCaptureCore.framework/ImageCaptureCore", RTLD_LAZY),
               let place = dlsym(library, "ICEnumerationPrioritizeTethering"),
               let name = place.assumingMemoryBound(to: NSString?.self).pointee else { return nil }
         return [ICSessionOptions(rawValue: name as String): true]
+#endif
     }()
 
     private func open(_ link: Link) {

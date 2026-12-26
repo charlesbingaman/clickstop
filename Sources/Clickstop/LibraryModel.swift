@@ -516,12 +516,13 @@ final class LibraryModel: ObservableObject {
     }
 
     /// "~/Pictures/OpenTether"
-    var rootName: String { (root.path as NSString).abbreviatingWithTildeInPath }
+    var rootName: String { Sandbox.short(root) }
 
     /// Shows folders of photos where they are, and opens the first one.
     /// - Parameter moves: whether to ask right away under which name each should move into the folder for shoots.
     func add(_ folders: [URL], moves: Bool = false) {
         guard onlyRoot == nil, !folders.isEmpty else { return }
+        FolderAccess.shared.keep(folders)
         stopCulling()
         filter = PhotoFilter()
         isOpen = true

@@ -11,8 +11,14 @@ cp -R "${1:-dist/Clickstop.app}" "$app"
 mv "$app/Contents/MacOS/Clickstop" "$app/Contents/MacOS/Clickstop Demo"
 printf '#!/bin/sh\nexec "$(dirname "$0")/Clickstop Demo" --demo\n' > "$app/Contents/MacOS/Clickstop"
 chmod +x "$app/Contents/MacOS/Clickstop"
-/usr/libexec/PlistBuddy -c "Set CFBundleIdentifier app.opentether.AutomationTest" -c "Set CFBundleName Clickstop Test" "$app/Contents/Info.plist"
-codesign --force --deep --sign - "$app"
+/usr/libexec/PlistBuddy -c "Set CFBundleIdentifier app.clickstop.AutomationTest" -c "Set CFBundleName Clickstop Test" "$app/Contents/Info.plist"
+rights=()
+if codesign -d --entitlements - "${1:-dist/Clickstop.app}" 2> /dev/null | grep -q app-sandbox; then
+    rights=(--identifier app.clickstop.AutomationTest --entitlements scripts/store/Clickstop.entitlements)
+    echo "In the sandbox"
+fi
+codesign --force --sign - ${rights[@]+"${rights[@]}"} "$app/Contents/MacOS/Clickstop Demo"
+codesign --force --sign - "$app"
 process() { pgrep -f "$app/Contents/MacOS/Clickstop Demo --demo" || true; }
 faults=0
 tell() { osascript -e "with timeout of 30 seconds" -e "tell application \"$app\"" -e "$1" -e "end tell" -e "end timeout" 2>&1; }
@@ -92,4 +98,9 @@ expect "movie" 'start movie
 # While the movie is being copied, Clickstop would ask whether to quit.
 sleep 10
 expect "quits" 'quit' ''
+if [ ${#rights[@]} -gt 0 ]; then
+    [ -d ~/Library/Containers/app.clickstop.AutomationTest/Data ] && echo "✓ has a container" || { echo "✘ It did not run in the sandbox"; faults=$((faults + 1)); }
+    echo "What the sandbox refused:"
+    log show --last 5m --style compact --predicate 'sender == "Sandbox" AND eventMessage CONTAINS "Clickstop"' 2> /dev/null | grep -o 'deny.*' | sort | uniq -c | sort -rn | head -40 || true
+fi
 [ $faults = 0 ] || { echo "$faults did not work" >&2; exit 1; }

@@ -13,9 +13,10 @@ final class LightroomLink: ObservableObject {
     }
 
     private static let lightroomID = "com.adobe.LightroomClassicCC7"
-    private nonisolated static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    private nonisolated static let support = Sandbox.home.appendingPathComponent("Library/Application Support", isDirectory: true)
+    private nonisolated static let adobe = support.appendingPathComponent("Adobe/Lightroom", isDirectory: true)
     /// Lightroom Classic looks here for plug-ins when it opens.
-    private nonisolated static let modules = support.appendingPathComponent("Adobe/Lightroom/Modules", isDirectory: true)
+    private nonisolated static let modules = adobe.appendingPathComponent("Modules", isDirectory: true)
     private static let plugin = modules.appendingPathComponent("Clickstop.lrplugin", isDirectory: true)
     private static var bundledPlugin: URL? { Bundle.main.url(forResource: "Clickstop", withExtension: "lrplugin") }
 
@@ -24,7 +25,13 @@ final class LightroomLink: ObservableObject {
     @Published private(set) var failed = 0
     @Published private(set) var problem: String?
 
-    private let inbox = LightroomInbox(folder: Storage.folder.appendingPathComponent("Lightroom", isDirectory: true))
+    private nonisolated static let ownFolder = Storage.folder.appendingPathComponent("Lightroom", isDirectory: true)
+    /// Lightroom may not look into the folder of a sandboxed app. Both can use the one that is chosen when the plug-in is set up.
+    /// Until then the notes wait in the app's own.
+    private static var notes: URL {
+        Sandbox.isOn && !Storage.isTryout && FileManager.default.isWritableFile(atPath: adobe.path) ? adobe.appendingPathComponent("Clickstop", isDirectory: true) : ownFolder
+    }
+    private var inbox = LightroomInbox(folder: notes)
     private var watch: Task<Void, Never>?
     private var marksToSend: [URL: PhotoMarks] = [:]
     private var marking: Task<Void, Never>?
@@ -34,7 +41,9 @@ final class LightroomLink: ObservableObject {
     func start() {
         // Made-up photos have no place in a real catalog, and the plug-in belongs to the app that is really used.
         guard watch == nil, !Storage.isTryout else { return }
-        moveFromFirstName()
+        // The app was called OpenTether at first. Photos that wait from then must still arrive.
+        bringNotes(from: Self.support.appendingPathComponent("OpenTether/Lightroom", isDirectory: true))
+        bringNotes(from: Self.ownFolder)
         // A newer app brings a newer plug-in, but only where the user has set it up before.
         if FileManager.default.fileExists(atPath: Self.plugin.path), !isPluginCurrent { setUp() }
         refresh()
@@ -51,9 +60,21 @@ final class LightroomLink: ObservableObject {
     func setUp() {
         guard !Storage.isTryout else { return }
         problem = nil
+        if Sandbox.isOn, !FileManager.default.isWritableFile(atPath: Self.adobe.path) {
+            let message = "Choose Lightroom\u{2019}s own folder, named Lightroom, to add the plug-in there. It is already open here."
+            guard let folder = ImportModel.pickFolder(from: Self.adobe, message: message) else { return }
+            guard folder.standardizedFileURL.path == Self.adobe.path else {
+                problem = "That was another folder. The plug-in belongs into \(Sandbox.short(Self.adobe))."
+                return
+            }
+        }
         do {
             guard let source = Self.bundledPlugin else { throw CocoaError(.fileNoSuchFile) }
             try Self.add(source, to: Self.modules)
+            if Sandbox.isOn {
+                inbox = LightroomInbox(folder: Self.notes)
+                bringNotes(from: Self.ownFolder)
+            }
         } catch {
             problem = "The Lightroom plug-in could not be added. \(error.localizedDescription)"
         }
@@ -65,7 +86,12 @@ final class LightroomLink: ObservableObject {
         try files.createDirectory(at: modules, withIntermediateDirectories: true)
         if files.fileExists(atPath: plugin.path) { try files.removeItem(at: plugin) }
         try files.copyItem(at: source, to: plugin)
+        if let place { try Data(place.utf8).write(to: plugin.appendingPathComponent(placeName)) }
     }
+
+    /// Tells the plug-in where the notes are, if not in the usual folder.
+    private nonisolated static let placeName = "Place.lua"
+    private nonisolated static let place = Sandbox.isOn ? "return 'Adobe/Lightroom/Clickstop'\n" : nil
 
     func open() {
         guard !Storage.isTryout, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.lightroomID) else { return }
@@ -117,10 +143,9 @@ final class LightroomLink: ObservableObject {
         refresh()
     }
 
-    /// The app was called OpenTether at first. Photos that wait from then must still arrive.
-    private func moveFromFirstName() {
+    private func bringNotes(from older: URL) {
+        guard older != inbox.folder else { return }
         let files = FileManager.default
-        let older = Self.support.appendingPathComponent("OpenTether/Lightroom", isDirectory: true)
         let jobs = ((try? files.contentsOfDirectory(at: older, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "job" }
         if !jobs.isEmpty { try? files.createDirectory(at: inbox.folder, withIntermediateDirectories: true) }
         for job in jobs { try? files.moveItem(at: job, to: inbox.folder.appendingPathComponent(job.lastPathComponent)) }
@@ -128,7 +153,12 @@ final class LightroomLink: ObservableObject {
 
     private var isPluginCurrent: Bool {
         guard let bundled = Self.bundledPlugin else { return true }
-        return FileManager.default.contentsEqual(atPath: bundled.path, andPath: Self.plugin.path)
+        let files = FileManager.default
+        func names(_ folder: URL) -> Set<String> { Set((try? files.contentsOfDirectory(atPath: folder.path)) ?? []) }
+        let own = names(bundled)
+        return names(Self.plugin) == own.union(Self.place == nil ? [] : [Self.placeName])
+            && own.allSatisfy { files.contentsEqual(atPath: bundled.appendingPathComponent($0).path, andPath: Self.plugin.appendingPathComponent($0).path) }
+            && (try? String(contentsOf: Self.plugin.appendingPathComponent(Self.placeName), encoding: .utf8)) == Self.place
     }
 
     private func whyNotRunning(since opened: Date?) -> State {

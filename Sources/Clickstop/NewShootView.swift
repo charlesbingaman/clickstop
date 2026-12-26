@@ -58,7 +58,7 @@ struct NewShootView: View {
                 Toggle("Keep RAW and JPEG in separate folders", isOn: $draft.separatesRaw)
                 LabeledContent("Keep shoots in") {
                     HStack {
-                        Text((draft.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                        Text(Sandbox.short(draft.root)).lineLimit(1).truncationMode(.middle)
                         Button("Choose…", action: chooseRoot)
                     }
                 }

@@ -65,7 +65,7 @@ enum DemoPicture {
     /// `--demo-photos <folder>` puts the JPEGs in a folder, in the order of their names, in front of the simulated
     /// camera in place of the drawing: the next one after each shot.
     static let scenes: [URL] = {
-        let arguments = ProcessInfo.processInfo.arguments
+        let arguments = Sandbox.arguments
         guard let index = arguments.firstIndex(of: "--demo-photos"), arguments.indices.contains(index + 1) else { return [] }
         let folder = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
@@ -76,7 +76,7 @@ enum DemoPicture {
     /// How the simulated camera is held, as the turn that makes its picture upright: `--demo-vertical` with the grip on top, and
     /// `--demo-turning` another way every eight seconds.
     static func held(after time: Duration) -> LiveTurn {
-        let arguments = ProcessInfo.processInfo.arguments
+        let arguments = Sandbox.arguments
         if arguments.contains("--demo-vertical") { return .right }
         return arguments.contains("--demo-turning") ? [LiveTurn.none, .right, .none, .left][Int(time / .seconds(8)) % 4] : .none
     }

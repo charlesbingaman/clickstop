@@ -137,6 +137,7 @@ struct ImportView: View {
                 Text(importer.cardlessCamera.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
                     ?? "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves.")
             } actions: {
+                ForEach(importer.closedCards, id: \.self) { card in Button("Open Card \(card.lastPathComponent)…") { importer.openCard(card) } }
                 Button("Choose Folder…", action: importer.chooseFolder)
             }
         case .reading:
@@ -530,7 +531,7 @@ private struct ImportPlan: View {
     var body: some View {
         Form {
             status
-            if importer.sources.count > 1 || importer.canEject || importer.problem != nil {
+            if importer.sources.count > 1 || importer.canEject || importer.problem != nil || !importer.closedCards.isEmpty {
                 Section("Import From") {
                     if importer.sources.count > 1 {
                         Picker("Source", selection: Binding { importer.source?.id } set: { importer.choose($0) }) {
@@ -540,6 +541,9 @@ private struct ImportPlan: View {
                         .truncationMode(.middle)
                         .help(importer.sourceName)
                         .disabled(isCopying)
+                    }
+                    ForEach(importer.closedCards, id: \.self) { card in
+                        Button("Open Card \(card.lastPathComponent)…", systemImage: "sdcard") { importer.openCard(card) }.lineLimit(1).truncationMode(.middle).disabled(isCopying)
                     }
                     if importer.canEject {
                         Button("Eject \(importer.sourceName)", systemImage: "eject", action: importer.eject).lineLimit(1).truncationMode(.middle)
@@ -565,7 +569,7 @@ private struct ImportPlan: View {
                 LabeledContent {
                     Button("Change…", action: importer.chooseRoot)
                 } label: {
-                    Text((importer.options.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                    Text(Sandbox.short(importer.options.root)).lineLimit(1).truncationMode(.middle)
                         .help(importer.options.root.path)
                 }
                 let folders = importer.destinations
@@ -589,7 +593,7 @@ private struct ImportPlan: View {
                         if importer.secondRoot != nil { Button("Turn Off", action: importer.stopSecondCopies) }
                     }
                 } label: {
-                    Text(importer.secondRoot.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Off").lineLimit(1).truncationMode(.middle)
+                    Text(importer.secondRoot.map { Sandbox.short($0) } ?? "Off").lineLimit(1).truncationMode(.middle)
                         .help(importer.secondRoot?.path ?? "Every photo is copied to one place only")
                 }
                 if importer.isSecondDriveMissing {

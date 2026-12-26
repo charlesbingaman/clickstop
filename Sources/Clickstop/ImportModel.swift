@@ -82,6 +82,8 @@ final class ImportModel: ObservableObject {
     @Published private(set) var summary: Summary?
     @Published private(set) var sources: [ImportSource] = []
     @Published private(set) var source: ImportSource?
+    /// Cards in a reader that the sandbox keeps closed until someone chooses them.
+    @Published private(set) var closedCards: [URL] = []
     /// The camera that is connected and does not show its card.
     @Published var cardlessCamera: String?
     /// An import ended behind the shooting screen and left photos on the card.
@@ -266,7 +268,10 @@ final class ImportModel: ObservableObject {
             },
             center.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) { [weak self] note in
                 guard let volume = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
-                MainActor.assumeIsolated { self?.remove("card:" + volume.path) }
+                MainActor.assumeIsolated {
+                    self?.closedCards.removeAll { $0.path == volume.path }
+                    self?.remove("card:" + volume.path)
+                }
             },
         ]
         for volume in FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: .skipHiddenVolumes) ?? [] {
@@ -278,8 +283,14 @@ final class ImportModel: ObservableObject {
         // Only drives that can be taken out are looked into.
         let keys: Set<URLResourceKey> = [.volumeIsRemovableKey, .volumeIsEjectableKey, .volumeIsInternalKey, .volumeLocalizedNameKey]
         guard volume.path != "/", let values = try? volume.resourceValues(forKeys: keys),
-              values.volumeIsRemovable == true || values.volumeIsEjectable == true || values.volumeIsInternal == false,
-              CardFolder.isCard(volume) else { return }
+              values.volumeIsRemovable == true || values.volumeIsEjectable == true || values.volumeIsInternal == false else { return }
+        guard CardFolder.isCard(volume) else {
+            // The sandbox shows what is on a card only after it was chosen once.
+            if Sandbox.isOn, values.volumeIsRemovable == true, (try? FileManager.default.contentsOfDirectory(atPath: volume.path)) == nil {
+                closedCards.append(volume)
+            }
+            return
+        }
         add(ImportSource(id: "card:" + volume.path, name: values.volumeLocalizedName ?? volume.lastPathComponent, kind: .card,
                          photos: CardFolder(root: volume)))
         // Someone who puts a card into the Mac wants its photos.
@@ -292,6 +303,15 @@ final class ImportModel: ObservableObject {
 
     func disconnect() {
         if let camera = sources.first(where: { $0.kind == .camera }) { remove(camera.id) }
+    }
+
+    /// Asks to read a card, which the sandbox wants once for each.
+    func openCard(_ volume: URL) {
+        guard let folder = Self.pickFolder(from: volume, message: "Choose \(volume.lastPathComponent) to let Clickstop read this card. It asks once for each card.") else { return }
+        guard folder.standardizedFileURL.path == volume.standardizedFileURL.path else { return openFolder(folder) }
+        closedCards.removeAll { $0 == volume }
+        guard CardFolder.isCard(volume) else { return openFolder(volume) }
+        addCard(volume, isNew: true)
     }
 
     func chooseFolder() {
@@ -942,7 +962,9 @@ final class ImportModel: ObservableObject {
         panel.directoryURL = start
         panel.message = message
         panel.prompt = "Choose"
-        return panel.runModal() == .OK ? panel.url : nil
+        guard panel.runModal() == .OK, let folder = panel.url else { return nil }
+        FolderAccess.shared.keep([folder])
+        return folder
     }
 
     // MARK: Copying

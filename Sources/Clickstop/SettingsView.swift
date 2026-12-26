@@ -142,7 +142,7 @@ private struct ShootsFolderRow: View {
             }
         } label: {
             Text("Shoots are kept in")
-            Text((shoots.root.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+            Text(Sandbox.short(shoots.root)).lineLimit(1).truncationMode(.middle)
         }
     }
 }

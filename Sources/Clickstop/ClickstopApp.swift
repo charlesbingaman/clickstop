@@ -70,7 +70,10 @@ struct ClickstopApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// First, because it looks whether anything was saved before.
-    let settings = ScreenSettings()
+    let settings: ScreenSettings = {
+        FolderAccess.shared.start()
+        return ScreenSettings()
+    }()
     let model = ShootingModel()
     let input = InputMonitor()
     /// What Apple's Shortcuts and AppleScript talk to.
