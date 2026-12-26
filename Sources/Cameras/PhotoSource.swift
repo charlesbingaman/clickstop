@@ -184,6 +184,8 @@ public struct CardFolder: PhotoSource {
         let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
         var found: [Found] = []
         for place in places where FileManager.default.fileExists(atPath: place.path) {
+            // A card that may not be read must never look like an empty one, or someone formats it. This says why, the list below would not.
+            _ = try FileManager.default.contentsOfDirectory(atPath: place.path)
             let all = FileManager.default.enumerator(at: place, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
             while let url = all?.nextObject() as? URL {
                 guard CardFile.kind(of: url.lastPathComponent) != nil else { continue }
