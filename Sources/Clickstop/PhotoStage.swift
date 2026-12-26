@@ -97,7 +97,6 @@ struct PhotoStage: View {
     /// the feet. A wide one has room there anyway, and would only get smaller.
     private func room(for item: CullItem, in space: CGSize) -> ClearRoom {
         let shape = desk.shape(of: item)
-        if desk.combined != nil { return ClearRoom(top: 56, bottom: 80, right: BarSize.room) }
         // Its corners have to be within reach.
         if desk.cropping != nil { return ClearRoom(top: 16, bottom: 84, right: BarSize.room) }
         guard shape.height > shape.width, !desk.isDrawing else { return BarSize.clear }
