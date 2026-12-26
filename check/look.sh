@@ -21,20 +21,19 @@ code() { osascript -e "tell application \"System Events\" to key code $1${2:+ us
 
 box() { key k "command down" 1; }
 begin() { start "$1" "$2" "$3" '{"showsExposure":false}' "${@:4}"; }
+say() { key a "command down" 0.3; key "$1" "" 0.9; }
 live() {
     begin 1512 945 "$midnight"
-    shot live-0; osascript -e "tell application \"System Events\"" -e "keystroke \"k\" using command down" -e "keystroke \"f4, 1/60\"" -e "end tell"; shot live-1-early; key a "command down" 0.3; code 51 "" 0.5; shot live-1-empty; key "focus stack, front to back, 6 photos"; shot live-2-stack; code 36 "" 1.5; shot live-3-running; sleep 9
-    box; key "f8, iso 400, hide the grid"; shot live-4-sentence; code 36 "" 1; shot live-5-done
-    box; shot live-6-recent; key "aperture"; shot live-7-aperture; code 36; shot live-8-values; code 125; code 125; code 36 "" 1; shot live-9-turned
-    box; key "peak"; shot live-10-peak; key a "command down" 0.3; key "how do i connect over wifi"; shot live-11-question; key a "command down" 0.3; key "raw"; shot live-12-raw
-    key a "command down" 0.3; key "f22"; shot live-13-refused; key a "command down" 0.3; key "f8 and make it sparkle"; shot live-14-unclear
-    key a "command down" 0.3; key "histogram"; code 36 "shift down" 1; shot live-15-stays; code 53
-    key 2 "command down" 4; box; key "photos with 4 stars or more"; shot library-1; code 36 "" 2; shot library-2; stop
+    box; shot live-1-empty; key "?"; shot live-2-all; code 125; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do code 125 "" 0.1; done; shot live-3-down
+    say "? crop"; shot live-4-crop; say "red peaking, square crop, zebra 90% and histogram at the bottom right"; shot live-5-sentence; code 36 "" 1.5; shot live-6-done
+    box; say "lock the focus"; shot live-7-guess; say "don't take a photo"; shot live-8-dont; say "raw plus jpeg, burst mode, 1 stop brighter"; shot live-9-camera; code 36 "" 1.5; shot live-10-done
+    box; shot live-11-recent; say "how much battery is left"; shot live-12-battery; code 36 "" 1; shot live-13-told
+    box; say "clean view"; code 36 "" 1.5; shot live-14-clean; box; say "don't show new photos large and hide histogram"; shot live-15-off; say "photos from today over iso 200"; shot live-16-find; code 36 "" 3; shot live-17-found
+    box; say "4 stars"; shot live-18-unselected; code 36 "" 1.5; shot live-19-unselected; stop
 }
 small() {
-    begin 1100 720 "$light"; shot small-0; box; shot small-1-empty; key "s"; shot small-2-many; key "eries"; code 125; code 125; shot small-3-down; code 53
-    box; key "f9000"; shot small-4-nothing; key a "command down" 0.3; key "new shoot called Autumn menu"; shot small-5-shoot; code 36 "" 1; shot small-6-shoot; stop
-    begin 1512 945 "$light" --demo-vertical; box; key "white balance"; shot upright-1; code 36; shot upright-2; code 53; code 53; shot upright-3; stop
-    begin 1512 945 '{"appearance":"Dark"}'; code 49 "" 3; code 48 "" 2; box; key "4 stars and next photo"; shot photo-1; code 36 "" 1.5; shot photo-2; box; key "timelapse"; shot photo-3; code 36 "" 1.5; shot photo-4-panel; stop
+    start 1512 945 "$light" '{"showsExposure":false,"showsAllControls":false,"beganSimple":true}'; shot small-0; box; shot small-1-empty; say "all controls"; shot small-2-controls; stop
+    start 1100 720 "$light" '{"showsExposure":false,"showsAllControls":false,"beganSimple":true}'; shot small-3-narrow; box; key "?"; shot small-4-all; say "save setup as Table"; shot small-5-setup; code 36 "" 1.5; shot small-6-saved; stop
+    start 1512 945 "$light" '{"showsExposure":false}' --practice --tour products --step type; shot tour-1; box; key "f4, iso 800"; shot tour-2; code 36 "" 2; shot tour-3; stop
 }
 for scene in "$@"; do "$scene"; done
