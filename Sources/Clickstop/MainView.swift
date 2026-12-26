@@ -68,7 +68,7 @@ struct MainView: View {
             OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         // With the panel at the side: the toolbar goes over both.
-        .onGeometryChange(for: CGFloat.self) { ($0.size.width / 20).rounded(.down) * 20 } action: { settings.box.windowWidth = $0; nudge(input) }
+        .onGeometryChange(for: CGFloat.self) { ($0.size.width / 20).rounded(.down) * 20 } action: { settings.box.windowWidth = $0 }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help) }
@@ -187,22 +187,4 @@ private struct ExportSheets: ViewModifier {
     @ObservedObject var model: ShootingModel
 
     func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0) } }
-}
-
-@MainActor func nudge(_ input: InputMonitor) {
-    let kind = ProcessInfo.processInfo.environment["NUDGE"] ?? "0"
-    guard kind != "0" else { return }
-    Task { try? await Task.sleep(for: .milliseconds(400))
-        guard let window = input.window, let bar = window.toolbar else { return }
-        switch kind {
-        case "1":
-            for item in bar.items { var v = item.view; while let x = v { x.invalidateIntrinsicContentSize(); x.needsLayout = true; x.needsUpdateConstraints = true; v = x.superview } }
-            window.layoutIfNeeded()
-        case "2":
-            var f = window.frame; f.size.width += 1; window.setFrame(f, display: true); try? await Task.sleep(for: .milliseconds(30)); f.size.width -= 1; window.setFrame(f, display: true)
-        case "3": bar.validateVisibleItems(); let c = bar.centeredItemIdentifiers; bar.centeredItemIdentifiers = []; bar.centeredItemIdentifiers = c
-        case "4": let m = bar.displayMode; bar.displayMode = .labelOnly; bar.displayMode = m
-        default: break
-        }
-    }
 }
