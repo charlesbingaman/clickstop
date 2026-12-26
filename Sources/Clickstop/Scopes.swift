@@ -94,14 +94,14 @@ struct TonesCard: View {
     let item: CullItem
     /// Exposure or colors are not as the camera made them.
     var isAdjusted = false
-    /// Along the bottom there is little height.
-    var isLow = false
+    let size: ScopeCard.Size
+
+    /// How high the short card is: its chart, and the lines above and below.
+    static func shortHeight(width: CGFloat) -> CGFloat { (width - 24) / 1.5 + 130 }
 
     var body: some View {
-        if isLow { card(.low) } else {
-            // The notes below need some room too, so a low window gets less.
-            ViewThatFits(in: .vertical) { card(.full); card(.short); card(.low).frame(height: 150) }
-        }
+        // Measuring points of one's own can need more than there is.
+        if size == .full { ViewThatFits(in: .vertical) { card(.full); card(.short) } } else { card(size) }
     }
 
     private func card(_ size: ScopeCard.Size) -> some View {

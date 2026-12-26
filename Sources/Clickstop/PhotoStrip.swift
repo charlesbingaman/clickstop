@@ -12,6 +12,13 @@ struct PhotoStrip: View {
     @ObservedObject var settings: ScreenSettings
     let place: MarkLook.Place
     let layout: PanelLayout
+    /// With other photos this is another view. Without it the row would never hear of them.
+    private let version: Int
+
+    init(desk: PhotoDesk, settings: ScreenSettings, place: MarkLook.Place, layout: PanelLayout) {
+        (self.desk, self.settings, self.place, self.layout) = (desk, settings, place, layout)
+        version = desk.version
+    }
 
     var body: some View {
         let isVertical = layout.photos != .bottom, size = settings.choices.sizes.size(.photos, in: layout)

@@ -105,7 +105,7 @@ struct ShootingView: View {
             let row = isRow ? controlRow(width: area.size.width) : nil
             arrangement {
                 if showsPhotoColumn {
-                    PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws, onSet: model.onSet, isRow: isRow).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
+                    PhotoColumn(desk: desk, settings: settings, flaws: model.onSet.flaws, onSet: model.onSet, isRow: isRow, hasShutter: true).frame(maxWidth: .infinity, maxHeight: .infinity).besidePhoto()
                 } else {
                     ForEach(dials, id: \.self) { setting in
                         ExposureDial(model: model, setting: setting, isActive: active == setting, typing: $typing, customize: customize) {
@@ -118,7 +118,7 @@ struct ShootingView: View {
                 }
                 ShutterPanel(model: model, series: series, settings: settings, row: row, fits: shownCount(area.size), side: layout.controls, canCustomize: !showsPhotoColumn)
                     .tourSpot(.shutter)
-                    .frame(width: row?.shutter, height: isRow ? nil : 164)
+                    .frame(width: row?.shutter, height: isRow ? nil : PhotoColumn.shutter)
             }
             .frame(width: area.size.width, height: area.size.height)
             .coordinateSpace(.named("controls"))

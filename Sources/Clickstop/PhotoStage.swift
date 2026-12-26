@@ -488,6 +488,8 @@ struct PhotoColumn: View {
     var onSet: OnSet?
     /// Along the bottom of the window, where the dials can be too.
     var isRow = false
+    /// The shutter button stands below while shooting.
+    var hasShutter = false
     @Environment(\.keys) private var keys
 
     static func isShown(_ cull: CullChoices, hasCloseUps: Bool = true, isOnCard: Bool = false) -> Bool {
@@ -499,44 +501,68 @@ struct PhotoColumn: View {
 
     private var cull: CullChoices { settings.choices.cull }
 
+    /// What the shutter button takes from this column while shooting.
+    static let shutter: CGFloat = 164
+    /// The Adjust card, with the space below it.
+    private static let adjusting: CGFloat = 248
+    /// The heading, and the space below it.
+    private static let heading: CGFloat = 38
+    /// Room for the lines about the photo.
+    private static let notes: CGFloat = 220
+
+    /// The histogram gets what the lines about the photo leave it. Without a shutter button there is more room, but the column should look
+    /// the same wherever a photo is opened, so that does not count.
+    private func tonesSize(in room: CGSize) -> ScopeCard.Size {
+        let height = room.height - (hasShutter ? 0 : Self.shutter + Theme.gap) - Self.heading - (showsAdjusting ? Self.adjusting : 0) - (hasNotes ? Self.notes : 0)
+        let short = TonesCard.shortHeight(width: room.width)
+        return height < short ? .low : height < short + 170 ? .short : .full
+    }
+
     var body: some View {
-        if let item = desk.current {
-            if isRow {
-                HStack(alignment: .top, spacing: Theme.gap) {
-                    if showsAdjusting { adjust(item).frame(maxWidth: 460, maxHeight: .infinity, alignment: .top).background(Theme.panel, in: Self.shape).edged() }
-                    if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
-                    if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
-                    if hasCloseUps, cull.showsCloseUps { scroller { CloseUps(desk: desk, flaws: flaws, isLow: true) }.frame(maxWidth: 340) }
-                    if let onSet { OnSetCard(onSet: onSet, photo: item.id, isRow: true) }
-                    if !cull.showsColumn { Spacer(minLength: 0) }
+        // Knows its size, so that a photo with other numbers is no reason to measure the whole window again.
+        GeometryReader { room in
+            if let item = desk.current { cards(item, in: room.size).frame(width: room.size.width, height: room.size.height, alignment: .top) }
+        }
+    }
+
+    @ViewBuilder private func cards(_ item: CullItem, in room: CGSize) -> some View {
+        if isRow {
+            HStack(alignment: .top, spacing: Theme.gap) {
+                // The sliders need their width. The others share the rest.
+                if showsAdjusting { adjust(item).frame(width: min(480, room.width * 0.45)).frame(maxHeight: .infinity, alignment: .top).background(Theme.panel, in: Self.shape).edged() }
+                if cull.showsTones { tones(item, .low).frame(maxWidth: cull.showsDetails ? 320 : .infinity) }
+                if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
+                if hasCloseUps, cull.showsCloseUps, !showsAdjusting || room.width > 1300 { scroller { CloseUps(desk: desk, flaws: flaws, isLow: true) }.frame(maxWidth: 260) }
+                if let onSet { OnSetCard(onSet: onSet, photo: item.id, isRow: true) }
+                if !cull.showsColumn { Spacer(minLength: 0) }
+                close
+            }
+        } else {
+            let size = tonesSize(in: room)
+            VStack(spacing: 6) {
+                HStack {
+                    Text("Photo").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
+                    Spacer()
                     close
                 }
-            } else {
-                VStack(spacing: 6) {
-                    HStack {
-                        Text("Photo").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        close
-                    }
-                    .padding(.leading, 12)
-                    VStack(spacing: Theme.gap) {
-                        // First what it needs, and the rest is for what goes on below.
-                        if showsAdjusting { adjust(item).background(Theme.panel, in: Self.shape).edged().fixedSize(horizontal: false, vertical: true).layoutPriority(2) }
-                        if cull.showsTones { tones(item).layoutPriority(1) }
-                        if hasNotes {
-                            scroller {
-                                VStack(spacing: 16) {
-                                    if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
-                                    if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
-                                }
+                .padding(.leading, 12)
+                VStack(spacing: Theme.gap) {
+                    // First what it needs, and the rest is for what goes on below.
+                    if showsAdjusting { adjust(item).background(Theme.panel, in: Self.shape).edged().fixedSize(horizontal: false, vertical: true).layoutPriority(2) }
+                    if cull.showsTones { tones(item, size).frame(height: size == .low ? 150 : nil).layoutPriority(1) }
+                    if hasNotes {
+                        scroller {
+                            VStack(spacing: 16) {
+                                if cull.showsDetails { DetailsCard(item: item).background(Theme.panel, in: Self.shape).edged() }
+                                if hasCloseUps, cull.showsCloseUps { CloseUps(desk: desk, flaws: flaws) }
                             }
-                            // The card lies on its foot and takes no room from the histogram, so nothing moves when it comes.
-                            .safeAreaInset(edge: .bottom, spacing: 0) { onSetCard(item) }
-                            .frame(minHeight: 120)
-                        } else {
-                            Spacer(minLength: 0)
-                            onSetCard(item).layoutPriority(2)
                         }
+                        // The card lies on its foot and takes no room from the histogram, so nothing moves when it comes.
+                        .safeAreaInset(edge: .bottom, spacing: 0) { onSetCard(item) }
+                        .frame(minHeight: 120)
+                    } else {
+                        Spacer(minLength: 0)
+                        onSetCard(item).layoutPriority(2)
                     }
                 }
             }
@@ -557,8 +583,8 @@ struct PhotoColumn: View {
         if let onSet { OnSetCard(onSet: onSet, photo: item.id) }
     }
 
-    private func tones(_ item: CullItem) -> some View {
-        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isAdjusted: desk.adjustment.changesLight && !desk.showsOriginal, isLow: isRow).background(Theme.panel, in: Self.shape).edged()
+    private func tones(_ item: CullItem, _ size: ScopeCard.Size) -> some View {
+        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isAdjusted: desk.adjustment.changesLight && !desk.showsOriginal, size: size).background(Theme.panel, in: Self.shape).edged()
     }
 
     /// What goes on below fades out, so that one can tell.
