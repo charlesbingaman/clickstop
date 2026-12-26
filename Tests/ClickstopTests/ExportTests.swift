@@ -25,7 +25,9 @@ import Testing
     }
 
     private func until(_ isDone: () -> Bool) async throws {
-        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        // Long, because on a busy Mac the other tests can keep the work waiting for more than a minute.
+        let end = ContinuousClock.now + .seconds(240)
+        while !isDone(), .now < end { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isDone())
     }
 

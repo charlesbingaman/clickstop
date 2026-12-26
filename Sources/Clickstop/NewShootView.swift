@@ -68,7 +68,6 @@ struct NewShootView: View {
 
     private var form: some View {
         Form {
-            ImportRow(importer: model.importer) { shoots.isChoosing = false }
             Section {
                 HintField(title: "Shoot name", text: $draft.name, hint: "Untitled shoot", focus: $isNaming)
                 if asksUse {
@@ -94,6 +93,8 @@ struct NewShootView: View {
                     }
                 }
             }
+            // Below the name: it comes once the card has been read, and above, it would take the cursor from someone who is typing.
+            ImportRow(importer: model.importer) { shoots.isChoosing = false }
             Section {
                 Toggle("More options", isOn: $showsOptions)
                 if showsOptions { HintField(title: "First set", text: $draft.set, hint: "Optional: a look, a product, a scene") }
