@@ -1,0 +1,210 @@
+20:52:23 26.7.3
+20:52:23 == first start of a new user
+20:52:32 started 8785
+AXButton||Shadows|0 percent blocked, not shown on the picture
+AXButton||Highlights|0.2 percent blown, not shown on the picture
+AXButton||Show all numbers|
+AXButton||Zoom|
+AXButton||Histogram|
+AXButton||Grid Lines|
+AXButton||Choose other grid lines|
+AXButton||Info|
+AXButton||All Assistants|
+AXButton||File Format|Large Fine JPEG
+AXButton||Focus Mode|One Shot
+AXButton||White Balance|Auto
+AXButton||Rate|
+AXButton||Label|
+AXButton||Take photo|
+AXButton||Customize Dials and Buttons|
+AXButton||Shoot and Sets|
+AXButton||Import Photos|59
+AXButton||Demo camera, 999 left|
+AXButton||Camera Settings|
+AXButton||All Controls|
+AXButton||Import…|
+AXButton||Skip|
+AXButton||Start Shooting|
+pressed Start Shooting (0)
+20:52:49 == export to a folder
+AXButton||Back to Live View|
+AXButton||Zoom to 100%|
+AXButton||Histogram|
+AXButton||Grid Lines|
+AXButton||Choose other grid lines|
+AXButton||Info|
+AXButton||Draw|
+AXButton||All Assistants|
+AXButton||Close the column beside the photo|
+AXButton||Shadows|<0.1 percent blocked, not shown on the picture
+AXButton||Highlights|<0.1 percent blown, not shown on the picture
+AXButton||Add Measuring Point|
+AXButton||Rate|
+AXButton||Label|
+AXButton||2026.12.26_0002|
+AXButton||2026.12.26_0002|
+AXButton||2026.12.26_0001|
+AXButton||2026.12.26_0001|
+AXButton||Take photo|
+AXButton||Shoot and Sets|
+AXButton||Import Photos|59
+AXButton||Demo camera, 997 left|
+AXButton||Camera Settings|
+AXButton||All Controls|
+AXButton||AirDrop|
+AXButton||Mail|
+AXButton||Messages|
+AXButton||Folder|
+AXButton||Lightroom Classic|
+AXPopUpButton|||Smaller JPEG
+AXPopUpButton|||2,048 pixels
+AXTextField||Photographer|
+AXButton||Cancel|
+AXButton||Export|
+pressed exactly Folder (0)
+pressed Choose Folder… (-25204)
+812904 /Users/runner/Desktop/Handed on/2026.12.26_0002.jpg
+  pixelWidth: 2048   pixelHeight: 1365   profile: sRGB IEC61966-2.1   copyright: © 2026 Test Person   artist: Test Person 
+20:53:19 ✓ a JPEG in the chosen folder
+20:53:19 == the sheet again
+AXPopUpButton|||Smaller JPEG
+AXPopUpButton|||2,048 pixels
+20:53:25 == AirDrop
+pressed exactly AirDrop (0)
+pressed exactly Export (0)
+Finder, Clickstop
+AXStaticText|||Turn on Wi-Fi and Bluetooth to share with AirDrop.
+AXButton||Turn on Wi-Fi and Bluetooth|
+pressed exactly Cancel (0)
+20:53:43 == Mail
+pressed exactly Mail (0)
+pressed exactly Export (0)
+Finder, Clickstop, Mail
+20:54:02 == Messages
+pressed exactly Messages (0)
+pressed exactly Export (0)
+Finder, Clickstop
+pressed exactly Cancel (0)
+269C5E47-7D2F-48A8-8AE4-03A0C4130115
+E94C94FC-31F6-4082-9FC4-30907C7AEB12
+F7D26008-DE4D-4081-BA0C-A9584B200B93
+
+/Users/runner/Library/Containers/app.clickstop.Clickstop/Data/tmp/Exports/269C5E47-7D2F-48A8-8AE4-03A0C4130115:
+2026.12.26_0002.jpg
+
+/Users/runner/Library/Containers/app.clickstop.Clickstop/Data/tmp/Exports/E94C94FC-31F6-4082-9FC4-30907C7AEB12:
+2026.12.26_0002.jpg
+
+/Users/runner/Library/Containers/app.clickstop.Clickstop/Data/tmp/Exports/F7D26008-DE4D-4081-BA0C-A9584B200B93:
+2026.12.26_0002.jpg
+20:54:24 == after a restart
+20:54:32 started 12771
+20:54:33 ✘ no button Start Shooting
+AXApplication|Clickstop||
+AXWindow|Untitled shoot – Next: 2026.12.26_XXXX||
+AXGroup||Light and color of the live view|
+AXGroup||Histogram|
+AXButton||Shadows|0 percent blocked, not shown on the picture
+AXMenuButton||View: Histogram|
+AXButton||Highlights|0.2 percent blown, not shown on the picture
+AXButton||Show all numbers|
+AXUnknown||Live view|
+AXButton||Zoom|
+AXButton||Histogram|
+AXButton||Grid Lines|
+AXButton||Choose other grid lines|
+AXButton||Info|
+AXButton||All Assistants|
+AXUnknown||Shutter|
+AXUnknown||Aperture|
+AXUnknown||ISO|
+AXButton||File Format|Large Fine JPEG
+AXButton||Focus Mode|One Shot
+AXButton||White Balance|Auto
+AXUnknown||Resize the photo strip|
+AXButton||Rate|
+AXButton||Label|
+AXButton||2026.12.26_0002|
+AXButton||2026.12.26_0002|
+AXButton||Tab|
+AXButton||2026.12.26_0001|
+AXButton||2026.12.26_0001|
+AXUnknown||Resize the camera controls|
+AXButton||Take photo|
+AXButton||Customize Dials and Buttons|
+AXStaticText|||Take Photo
+AXRadioGroup||Shooting Mode|
+AXRadioButton||M|
+AXRadioButton||Av|
+AXRadioButton||Tv|
+AXRadioButton||P|
+AXRadioButton||Fv|
+AXButton||Shoot and Sets|
+AXRadioGroup||Place|
+AXRadioButton||Shoot|
+AXRadioButton||Library|
+AXButton||Import Photos|59
+AXButton||Demo camera, 999 left|
+AXButton||Camera Settings|
+AXButton||All Controls|
+AXStaticText|||Untitled shoot
+AXStaticText|||Next: 2026.12.26_XXXX
+pressed exactly Folder (0)
+pressed Choose Folder… (-25204)
+812904 /Users/runner/Desktop/Handed on/2026.12.26_0001-2.jpg
+  pixelWidth: 2048   pixelHeight: 1365   profile: sRGB IEC61966-2.1   copyright: © 2026 Test Person   artist: Test Person 
+812904 /Users/runner/Desktop/Handed on/2026.12.26_0002.jpg
+  pixelWidth: 2048   pixelHeight: 1365   profile: sRGB IEC61966-2.1   copyright: © 2026 Test Person   artist: Test Person 
+20:55:04 == what App Review is told to do
+20:55:12 started 13751
+20:55:12 no question to answer
+20:55:13 ✘ no button Skip
+AXApplication|Clickstop||
+AXWindow|No Shoot – Next: 2026.12.26_XXXX||
+AXImage||cable.connector|
+AXStaticText|||Connect a Camera
+AXStaticText|||Plug in the camera with a USB cable and turn it on. Clickstop finds it by itself.
+AXButton||Connect over Wi-Fi…|
+AXStaticText|||What do you mostly shoot?
+AXButton||Products|
+AXButton||Food|
+AXButton||Portraits|
+AXButton||Groups and teams|
+AXButton||Artwork and documents|
+AXButton||Import and choose|
+AXStaticText|||You start with the few controls that it needs. View > All Controls brings the rest.
+AXButton||Take the Tour|
+AXStaticText|||It works without a camera too.
+AXUnknown||Shutter|
+AXUnknown||Aperture|
+AXUnknown||ISO|
+AXButton||File Format|
+AXButton||Focus Mode|
+AXButton||White Balance|
+AXUnknown||Resize the photo strip|
+AXButton||Rate|
+AXStaticText|||No Photos Today
+AXButton||Label|
+AXStaticText|||Photos appear here once a camera is connected.
+AXUnknown||Resize the camera controls|
+AXButton||Take photo|
+AXButton||Customize Dials and Buttons|
+AXStaticText|||Take Photo
+AXButton||Shoot and Sets|
+AXRadioGroup||Place|
+AXRadioButton||Shoot|
+AXRadioButton||Library|
+AXButton||Import Photos|
+AXButton||No Camera|
+AXButton||Camera Settings|
+AXButton||All Controls|
+AXStaticText|||No Shoot
+AXStaticText|||Next: 2026.12.26_XXXX
+menu item Guided Tour of menu Help of menu bar item Help of menu bar 1 of application process Clickstop
+pressed Start with a Pretend Camera (0)
+13751 /Users/runner/work/clickstop/clickstop/dist/store/Clickstop.app/Contents/MacOS/Clickstop
+14205 /Users/runner/work/clickstop/clickstop/dist/store/Clickstop.app/Contents/MacOS/Clickstop
+20:55:33 still running
+  10 deny(1) file-issue-extension target:/Users/runner/work/clickstop/clickstop/dist/store/Clickstop.app extension-class:com.apple.app-sandbox.read
+   4 deny(1) file-read-data /Users/runner/work/clickstop/clickstop/dist/store/Clickstop.app
+   1 deny(1) file-read-xattr /Users/runner/work/clickstop/clickstop/dist/store/Clickstop.app
