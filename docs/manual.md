@@ -1591,18 +1591,27 @@ Every command in one box, in your own words.
 
 `⌘K`, or the magnifying glass in the toolbar, opens a box over the picture. Type what you want, look at the first line, and press `Return`. Nothing happens before that.
 
-#### In a sentence
+Type **?** to see everything you can type, or “? crop” for all about cropping.
+
+#### Several things at once
 
 - “f8, ISO 100, 1/125 and take a photo”
-- “Focus stack, front to back, 20 photos”
-- “Bracket 5 shots one stop apart”
-- “A photo every 10 seconds for an hour”
-- “Take a photo in 10 seconds”
-- “Hide the grid and turn on focus peaking”
-- “New shoot called Autumn menu”
-- “Show my picks”, “photos with 4 stars or more”
+- “RAW, manual focus and hide the grid”
+- “Turn on peaking and histogram”
+- “New shoot called Autumn menu, ISO 100, daylight”
 
 The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named.
+
+#### In your own words
+
+- **Light and color**: “Two stops darker”, “wide open”, “a bit warmer”, “5600”, “set everything to auto”
+- **The camera**: “RAW plus JPEG”, “burst mode”, “eye AF”, “spot metering”, “silent shutter off”
+- **Series**: “Focus stack, front to back, 20 photos”, “a photo every 10 seconds for an hour”, “take a photo in 10 seconds”
+- **On the picture**: “Zebra at 95%”, “red peaking”, “square crop”, “overlay opacity 50%”, “gray background”, “clean view”
+- **Shoots and photos**: “Go to set Pears”, “photos from today over ISO 800”, “4 stars and next photo”, “sort by rating”, “AirDrop this photo”
+- **Questions**: “How much battery is left”, “how many photos left”, “disk space”, “current settings”
+
+“Hide”, “turn off” and “no” always turn something off, however often you say them. “Again” does the last thing once more.
 
 #### By a word
 
@@ -1611,6 +1620,8 @@ Part of a name is enough: “zebra” finds the warning for blown highlights, �
 - **Another line**: `↑` and `↓`, the pointer or a finger.
 - **Keep the box open**: `⇧Return` does it, and you can type the next thing.
 - **Leave**: `Esc` or a click beside the box.
+
+If only some of your words fit, the closest things are listed and none is chosen, so `Return` does nothing by mistake.
 
 A series that was typed is for this one time. After it, the shutter button does what it did before.
 

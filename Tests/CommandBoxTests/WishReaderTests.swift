@@ -82,7 +82,7 @@ import Testing
     @Test func keepsNamesAsTheyAreTyped() {
         #expect(WishReader.read("new shoot Smith & Jones, summer").wishes == [.newShoot("Smith & Jones, summer")])
         #expect(WishReader.read("Start a new shoot called iPhone cases, f8, ISO 100").wishes == [.newShoot("iPhone cases"), .orders([.change(.aperture, "8"), .change(.iso, "100")])])
-        #expect(WishReader.read("new shoot").wishes.isEmpty && WishReader.read("new shoot called").wishes.isEmpty)
+        #expect(WishReader.read("new shoot").wishes == [.command(.newShoot)] && WishReader.read("new shoot called").wishes.isEmpty)
         #expect(WishReader.read("next set called LG TV").wishes == [.orders([.nextSet("LG TV")])])
     }
 
@@ -93,8 +93,8 @@ import Testing
         }
         // These are for one photo.
         #expect(WishReader.read("4 stars").wishes == [.orders([.act(.stars(4))])] && WishReader.read("pick").wishes == [.orders([.act(.flag(.pick))])])
-        #expect(WishReader.read("find dust").wishes == [.orders([.findFlaws])])
-        #expect(WishReader.read("show the last photo").wishes == [.orders([.latest])])
+        #expect(WishReader.read("find dust").wishes == [.command(.findFlaws)])
+        #expect(WishReader.read("show the last photo").wishes == [.command(.newestPhoto)])
     }
 
     @Test func turnsOnAndOff() {

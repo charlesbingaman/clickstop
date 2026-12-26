@@ -114,7 +114,7 @@ public enum SeriesWords {
                         length = time
                     } else if self.stops() != nil { place = start } else if let number = number(), number == number.rounded(), number >= 1, number <= 1000 {
                         bare = Int(number)
-                        _ = skip(["x", "times"])
+                        if !skip(["x", "times"]) { _ = skip(Self.photos) }
                     } else { place = start }
                     continue
                 }

@@ -97,7 +97,7 @@ private struct BoxPanel: View {
             } else {
                 Image(systemName: "magnifyingglass").font(Theme.text(20)).foregroundStyle(.secondary).accessibilityHidden(true)
             }
-            BoxField(box: box, hint: box.scope == nil ? "Type what you want" : "Choose or type a value").frame(height: 30)
+            BoxField(box: box, hint: box.scope == nil ? "Type what you want, like f8, ISO 100" : "Choose or type a value").frame(height: 30)
         }
         .padding(.horizontal, 20)
         .frame(height: 60)
@@ -106,7 +106,7 @@ private struct BoxPanel: View {
     private var hints: some View {
         HStack(spacing: 16) {
             hint("Return", "do it")
-            hint(KeyStroke("Return", .shift).title, "do it and type on")
+            if box.text.isEmpty, box.scope == nil { hint("?", "see everything you can type") } else { hint(KeyStroke("Return", .shift).title, "do it and type on") }
             Spacer(minLength: 0)
             hint("Esc", box.scope == nil ? "close" : "back")
         }
@@ -131,14 +131,9 @@ private struct BoxRows: View {
     var body: some View {
         ScrollViewReader { scroller in
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Array(box.rows.enumerated()), id: \.element.id) { index, row in
-                        if row.group != .found, index == 0 || box.rows[index - 1].group != row.group {
-                            Text(row.group.rawValue).font(Theme.text(12, .medium)).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.top, index == 0 ? 4 : 10).padding(.bottom, 2)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        BoxLine(row: row, isChosen: index == box.selected) { box.run(index, staysOpen: NSEvent.modifierFlags.contains(.shift)) }.id(row.id)
-                    }
+                // Everything there is can be listed, too, and then only what is in sight is made.
+                Group {
+                    if box.rows.count > 40 { LazyVStack(alignment: .leading, spacing: 2) { lines } } else { VStack(alignment: .leading, spacing: 2) { lines } }
                 }
                 .padding(8)
             }
@@ -146,6 +141,16 @@ private struct BoxRows: View {
             .atMost(height: 430)
             .onChange(of: box.selected) { if box.rows.indices.contains(box.selected) { scroller.scrollTo(box.rows[box.selected].id) } }
             .onChange(of: box.rows.first?.id) { if box.rows.indices.contains(box.selected) { scroller.scrollTo(box.rows[box.selected].id, anchor: .center) } }
+        }
+    }
+
+    private var lines: some View {
+        ForEach(Array(box.rows.enumerated()), id: \.element.id) { index, row in
+            if row.group != .found, index == 0 || box.rows[index - 1].group != row.group {
+                Text(row.group.title).font(Theme.text(12, .medium)).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.top, index == 0 ? 4 : 10).padding(.bottom, 2)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            BoxLine(row: row, isChosen: index == box.selected) { box.run(index, staysOpen: NSEvent.modifierFlags.contains(.shift)) }.id(row.id)
         }
     }
 }

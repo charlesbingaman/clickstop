@@ -55,7 +55,7 @@ struct ShootBar: ViewModifier {
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
         ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
         ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
-        boxItem
+        boxItem(isNamed: true)
         ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }
     }
 
@@ -77,16 +77,20 @@ struct ShootBar: ViewModifier {
 
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
-        boxItem
+        boxItem(isNamed: false)
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
         ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }.defaultCustomization(offersSimple ? .visible : .hidden)
     }
 
-    @ToolbarContentBuilder private var boxItem: some CustomizableToolbarContent {
+    /// - Parameter isNamed: whether its name stands beside the symbol. Few buttons leave the room, and who is new here takes a magnifying glass for a search.
+    @ToolbarContentBuilder private func boxItem(isNamed: Bool) -> some CustomizableToolbarContent {
         // In the smallest window it would push others out, and there the menu and the key are left.
         if !isNarrow {
             ToolbarItem(id: "box", placement: .primaryAction) {
-                Button("Type What You Want", systemImage: "magnifyingglass") { settings.box.toggle() }.tip("Type what you want: every command in one box", .commandBox)
+                Button { settings.box.toggle() } label: {
+                    if isNamed { Label("Type What You Want", systemImage: "magnifyingglass").labelStyle(.titleAndIcon) } else { Label("Type What You Want", systemImage: "magnifyingglass") }
+                }
+                .tip("Type what you want: every command in one box", .commandBox)
             }
         }
     }

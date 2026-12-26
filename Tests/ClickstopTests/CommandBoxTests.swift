@@ -2,6 +2,7 @@ import AppKit
 import Cameras
 import CameraSimulator
 import CommandBox
+import LiveTools
 import Shortcuts
 import SwiftUI
 import Testing
@@ -37,7 +38,7 @@ import Testing
     }
 
     @Test func everySymbolExists() {
-        let symbols = Set(KeyCommand.allCases.compactMap { CommandName.of($0)?.symbol })
+        let symbols = Set(KeyCommand.allCases.compactMap { CommandName.of($0)?.symbol } + BoxCatalog.all.map(\.symbol) + BoxCatalog.panes.map(\.entry.symbol))
         let missing = symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
         #expect(missing.isEmpty, "\(missing.sorted())")
     }
@@ -183,5 +184,64 @@ import Testing
         let desk = try await desk(hasCamera: false)
         let actions = AppActions(model: desk.model, settings: desk.settings, openWindow: EnvironmentValues().openWindow)
         for command in KeyCommand.allCases where CommandName.of(command)?.isSwitch == true && command != .sidebar { #expect(actions.isOn(command) != nil, "\(command)") }
+    }
+
+    /// What the catalog promises is there, and says why if it cannot be done.
+    @Test func doesEverythingInTheCatalog() async throws {
+        for hasCamera in [false, true] {
+            let desk = try await desk(hasCamera: hasCamera)
+            let entries = BoxEntries.collect(AppActions(model: desk.model, settings: desk.settings, openWindow: EnvironmentValues().openWindow)) {}
+            let ids = entries.map(\.entry.id)
+            #expect(Set(ids).count == ids.count)
+            #expect(Set(BoxCatalog.all.map(\.id)).subtracting(ids).isEmpty, "\(Set(BoxCatalog.all.map(\.id)).subtracting(ids))")
+            for entry in entries {
+                let isSwitch = if case .turn = entry.deed { true } else { false }
+                #expect((entry.entry.isOn != nil) == isSwitch, "\(entry.entry.id)")
+            }
+        }
+    }
+
+    /// Several of them in one sentence, each with its state.
+    @Test func turnsTheScreenAsTyped() async throws {
+        let desk = try await desk(), settings = desk.settings
+        type("red peaking, square crop, overlay opacity 30%, zebra 90% and histogram at the bottom right", in: desk)
+        try await until { settings.choices.histogramCorner == .bottomRight }
+        #expect(settings.choices.tools.peaking && settings.choices.tools.peakingColor == .red && settings.choices.overlaySet.crop.ratio == FrameRatio(1, 1))
+        #expect(abs(settings.choices.picture.opacity - 0.3) < 0.001 && settings.choices.tools.highlights && settings.choices.tools.highlightLimit == 90)
+        for _ in 0..<2 {
+            type("don\u{2019}t show new photos large", in: desk)
+            try await until { !settings.choices.showsNewPhotos }
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(!settings.choices.showsNewPhotos)
+        }
+        type("clean view", in: desk)
+        try await until { !settings.choices.tools.peaking && !settings.choices.showsHistogram && !settings.choices.showsLastPhoto }
+        let count = settings.setups.count
+        type("save setup as Bench test", in: desk)
+        try await until { settings.setups.count == count + 1 }
+        #expect(settings.setups.last?.name == "Bench test")
+        settings.setups.removeLast()
+        type("raw plus jpeg and burst mode", in: desk)
+        try await until { desk.model.camera.values[.quality]?.name.contains("+") == true && desk.model.camera.isContinuous }
+    }
+
+    /// Return does nothing on a guess, and an answer is told.
+    @Test func guessesNothingAndAnswers() async throws {
+        let desk = try await desk(), box = desk.box
+        box.open()
+        box.text = "lock the focus"
+        #expect(box.rows.first?.group == .guesses && box.selected == -1)
+        box.run()
+        #expect(box.isOpen)
+        box.move(1)
+        #expect(box.selected == 0)
+        box.text = "how much battery is left"
+        #expect(box.rows.first?.title.hasPrefix("Battery: ") == true, "\(box.rows.prefix(2))")
+        box.run()
+        try await until { box.notice?.words.hasPrefix("Battery: ") == true }
+        box.open()
+        box.text = "?"
+        #expect(box.rows.count > 200)
+        box.close()
     }
 }
