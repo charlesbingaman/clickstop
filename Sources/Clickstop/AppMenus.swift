@@ -7,6 +7,8 @@ import SwiftUI
 /// Everything the app can do, in the menu bar. The same items are always there, and dim when
 /// they do not apply.
 struct AppMenus: Commands {
+    private static let privacy = URL(string: "https://github.com/charlesbingaman/clickstop/blob/main/docs/privacy.md")!
+
     @ObservedObject var model: ShootingModel
     @ObservedObject var settings: ScreenSettings
     @ObservedObject private var shoots: ShootBook
@@ -92,6 +94,9 @@ struct AppMenus: Commands {
             item(.practiceKeys, "Practice Shortcuts", "keyboard.badge.eye")
             Divider()
             item(.activityLog, "Activity Log", "list.bullet.rectangle")
+            Divider()
+            // Apple asks for a link in the app. It opens in the browser, so that Clickstop itself still calls no server.
+            Link(destination: Self.privacy) { Label("Privacy Policy", systemImage: "hand.raised") }
         }
     }
 
