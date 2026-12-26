@@ -7,7 +7,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
 - **On Set**: [Watch the set](#set-watch), [Dust and hair](#dust), [Group shots](#group-shots), [Voice control](#voice), [Show it to the client](#client), [Control from Phone or Tablet](#phone), [Night Mode](#night)
-- **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Draw on a photo](#drawing), [Client preview](#client-preview)
+- **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Exposure, white balance and crop](#adjust), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
 - **Handing Photos On**: [Export](#export), [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
 - **Making It Yours**: [Change the shortcuts](#shortcuts), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
@@ -148,7 +148,7 @@ They stand at the top right of the live view, of an open photo, and of each phot
 - **Info**: What the camera is set to, or what it wrote into a photo. `⇧I` over the live view, `I` on photos.
 - **All assistants**: Everything that helps to judge the picture, with its keys. `T` opens it.
 
-Between info and the last button are those that only this picture has: [false color and mono](#light) on the live view, drawing and close-ups on photos.
+Between info and the last button are those that only this picture has: [false color and mono](#light) on the live view, drawing, adjusting and close-ups on photos.
 
 #### The toolbar
 
@@ -1166,6 +1166,45 @@ Everything runs on this Mac. To turn the hints off, use **Culling Options** in t
 
 > The hints have been tried on made-up photos and on few real ones. Look before you reject.
 
+<a id="adjust"></a>
+### Exposure, white balance and crop
+
+Give a photo a first look. The file stays as the camera wrote it.
+
+`V` opens three sliders beside the photo. Drag them, scroll over them, or click a number to type one. Double-click a name to set it back.
+
+- **Exposure**: Five stops either way, with a mark for each. `]` and `[` change it by a third of a stop, as on the camera.
+- **Temp and tint**: The color temperature of a RAW in kelvin and its tint, on the same scale as in Lightroom. They start where the camera had them. `⇧]` and `⇧[` change the temperature.
+- **White balance with a click**: Click the eyedropper, and then something in the photo that should be gray.
+- **Crop**: `⇧C` shows the frame. Drag its edges, corners or inside, choose a shape below, and press `Return`. Scrolling makes it larger or smaller, and `Esc` leaves it as it was.
+- **Compare**: `O` shows exposure and colors as the camera made them, and again as you adjusted them.
+
+#### The same look for more photos
+
+The menu at the top right of the sliders gives the look to the photo’s group or to all photos. While shooting it also has **Use for New Photos**: from then on each photo arrives with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way.
+
+#### What it is, and what it is not
+
+A RAW is developed again from what its sensor saw, so bright skies come back as far as the file has them. The look the camera gave the photo, with its picture style, stays the starting point. What you [export](#export) is made the same way.
+
+A photo that is only a JPEG has no color temperature any more. There, temp and tint go from -100 to 100 from where the colors are, and white that is blown stays white.
+
+#### In Lightroom Classic
+
+Photos that go to [Lightroom Classic](#lightroom) take exposure, temperature, tint and crop along, as normal settings that you can go on changing there. A change here later on sets these four again. Lightroom has its own idea of colors and contrast, so the photo does not look exactly the same there. Of a RAW and JPEG, only the RAW gets them.
+
+> The client’s web page gets the photo as it was taken, without these changes.
+
+| Action | Keys |
+|---|---|
+| Adjust exposure, white balance and crop | V |
+| Crop the photo | ⇧C |
+| Exposure and colors as the camera made them, and back | O |
+| Make the photo brighter | ] |
+| Make the photo darker | [ |
+| Make the photo warmer | ⇧] |
+| Make the photo cooler | ⇧[ |
+
 <a id="drawing"></a>
 ### Draw on a photo
 
@@ -1441,7 +1480,7 @@ Choose photos in the library, open one, or pick them while culling, and press `�
 - **Full-size JPEG**: For printing. Of a RAW, it is the picture that the camera made of it.
 - **Original files**: RAW and JPEG as the camera wrote them. To a folder, they can take your marks along: see [Copy photos to a folder](#copies).
 
-A JPEG is upright, has colors that every screen shows alike, and carries your copyright, caption and keywords. Where it was taken stays out. Your originals stay as they are.
+A JPEG is upright, has colors that every screen shows alike, and carries your copyright, caption and keywords. If you [adjusted or cropped](#adjust) the photo, the JPEG shows it that way. Where it was taken stays out. Your originals stay as they are.
 
 | Action | Keys |
 |---|---|
@@ -1468,6 +1507,7 @@ Turn on **Send photos as I shoot** in New Shoot, under **More options**. Each ph
 
 - **A look from the start**: Choose a develop preset for the shoot. Each photo gets it once, when it is added.
 - **Marks**: Flags, stars and colors go along, and later changes to them too.
+- **Exposure, color and crop**: What you [adjusted](#adjust) arrives as normal develop settings, which you can go on changing in Lightroom.
 
 #### Afterward
 
@@ -1490,6 +1530,7 @@ Choose photos in the library, or pick them while culling, and press `⇧⌘E`. I
 - **Files**: RAW and JPEG, or only one of the two.
 - **Marks**: Flags, stars, colors and captions in an XMP file beside each RAW, for Adobe’s and other programs.
 - **Drawings**: A JPEG with the drawing on it, for each photo you drew on.
+- **Adjusted photos**: A finished JPEG with your [exposure, white balance and crop](#adjust), rotated as on screen.
 - **Folders**: Each shoot in a folder of its own, if you like.
 
 #### Without copying

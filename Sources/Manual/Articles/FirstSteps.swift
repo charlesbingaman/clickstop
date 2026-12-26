@@ -92,7 +92,7 @@ extension Handbook {
             @ info.circle | Info | What the camera is set to, or what it wrote into a photo. {photoInfo@live} over the live view, {photoInfo@photo} on photos.
             @ slider.horizontal.3 | All assistants | Everything that helps to judge the picture, with its keys. {assistants@live} opens it.
 
-            Between info and the last button are those that only this picture has: [false color and mono](light) on the live view, drawing and close-ups on photos.
+            Between info and the last button are those that only this picture has: [false color and mono](light) on the live view, drawing, adjusting and close-ups on photos.
 
             ## The toolbar
             @ folder | Shoot and sets | Start the next set or a new shoot. {changeSet} opens it.

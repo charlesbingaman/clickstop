@@ -56,7 +56,12 @@ struct CullView: View {
     }
 
     private func listen() {
-        input.wantsScroll = { _ in false }
+        input.wantsScroll = { desk.slider(at: $0) != nil }
+        input.onScroll = { steps, place in
+            guard let slider = desk.slider(at: place) else { return false }
+            desk.step(slider, by: steps)
+            return true
+        }
         input.onKey = { keys.press($0, in: .culling, desk, settings, close: library.stopCulling, otherwise: input.run) }
         input.onKeyUp = { keys.release($0, desk) }
     }

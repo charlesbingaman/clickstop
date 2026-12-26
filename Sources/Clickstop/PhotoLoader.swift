@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Library
+import LiveTools
 
 /// Keeps the photos around the one on screen unpacked in memory, so that the next key press shows a picture
 /// that is already there. Reading and unpacking happen in the background.
@@ -49,6 +50,10 @@ final class PhotoLoader {
     private let limit = Int(min(ProcessInfo.processInfo.physicalMemory / 6, 6_000_000_000))
 
     private var thumbnails: [URL: Kept<CGImage>] = [:]
+    private var adjusted: [URL: (look: PhotoAdjustment, plain: CGImage, image: CGImage)] = [:]
+    private var lights: [URL: RawLight?] = [:]
+    /// Where the RAWs are whose small pictures were shown.
+    private var files: [URL: URL] = [:]
     private var openingThumbnails: [URL: Task<CGImage?, Never>] = [:]
     private static let store = ThumbnailStore()
     nonisolated private static let thumbnailPixels = 480
@@ -161,7 +166,34 @@ final class PhotoLoader {
         return image
     }
 
+    /// The large picture of an adjusted RAW was made of the RAW itself, so the small one is taken from it.
+    func keep(_ image: CGImage, of id: URL, _ look: PhotoAdjustment) {
+        guard let plain = thumbnail(id) else { return }
+        if adjusted.count >= Self.mostThumbnails { adjusted.removeAll() }
+        adjusted[id] = (look, plain, image)
+    }
+
+    /// The light of a RAW, for its small picture.
+    private func light(of id: URL) -> RawLight? {
+        if let known = lights[id] { return known }
+        guard let file = files[id] else { return nil }
+        let light = RawPhoto.light(of: file)
+        lights[id] = .some(light)
+        return light
+    }
+
+    /// As the photo is adjusted. So few pixels take no time worth mentioning.
+    func thumbnail(_ id: URL, _ look: PhotoAdjustment) -> CGImage? {
+        guard let plain = thumbnail(id), !look.isEmpty else { return thumbnail(id) }
+        if let known = adjusted[id], known.look == look, known.plain === plain { return known.image }
+        guard let image = Picture(plain)?.adjusted(look, light: look.balance == nil ? nil : light(of: id)).image else { return plain }
+        if adjusted.count >= Self.mostThumbnails { adjusted.removeAll() }
+        adjusted[id] = (look, plain, image)
+        return image
+    }
+
     func loadThumbnail(_ item: CullItem) async -> CGImage? {
+        files[item.id] = item.rawFile
         if let image = thumbnail(item.id) { return image }
         if let task = openingThumbnails[item.id] { return await task.value }
         let store = Self.store

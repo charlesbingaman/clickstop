@@ -91,8 +91,10 @@ import Testing
         copies.copy(pear, marks: PhotoMarks(), drawn: { Data("circle".utf8) }, into: &result)
         #expect(names() == ["P_1 drawing 2.jpg", "P_1 drawing.jpg", "P_1.CR3"] && result.copied == 2)
         #expect(try text("P_1 drawing.jpg") == "arrow" && text("P_1 drawing 2.jpg") == "circle" && text("P_1.CR3") == "raw")
+        copies.copy(pear, marks: PhotoMarks(), adjusted: { Data("brighter".utf8) }, into: &result)
+        #expect(try String(contentsOf: copies.folder.appendingPathComponent("\(pear.name) adjusted.jpg"), encoding: .utf8) == "brighter")
         copies.copy(pear, marks: PhotoMarks(), drawn: { throw CocoaError(.fileReadCorruptFile) }, into: &result)
-        #expect(result.failed == ["P_1"] && names().count == 3)
+        #expect(result.failed == ["P_1"] && names().count == 4)
     }
 
     @Test func bringsNotesAlongAndSaysWhatFailed() throws {

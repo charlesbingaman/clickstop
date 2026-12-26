@@ -87,6 +87,10 @@ final class KeyReader {
         guard let stroke = strokes.first else { return .nothing }
         // With Full Keyboard Access, Tab goes from one control to the next.
         if stroke.withoutShift == KeyStroke("Tab"), NSApplication.shared.isFullKeyboardAccessEnabled { return .nothing }
+        if place != .live, desk?.pressForCrop(event) == true {
+            first = nil
+            return .used
+        }
         /// Most commands happen once, however long the key is held down.
         func reading(_ command: KeyCommand) -> Reading { event.isARepeat && !command.repeats ? .used : .command(command) }
         // A key that is held down is not pressed twice.

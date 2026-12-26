@@ -36,6 +36,7 @@ extension ScreenSettings {
     func focusTool(isPhoto: Bool) -> ShootingTool { tool("Focus Points", .focusAreas, ToolSymbol.focusPoint, isPhoto ? \.cull.showsFocusPoints : \.showsFocus) }
     var falseColorTool: ShootingTool { tool("False Color", .falseColor, "swatchpalette", \.tools.falseColor) }
     var monoTool: ShootingTool { tool("Mono", .mono, "circle.lefthalf.filled", \.tools.mono) }
+    var adjustTool: ShootingTool { tool("Adjust", .adjust, ToolSymbol.adjust, \.cull.showsAdjusting) }
     var closeUpsTool: ShootingTool { tool("Close-Ups", .closeUps, "person.crop.square", \.cull.showsCloseUps) }
 
     var exposureTools: [ShootingTool] {

@@ -46,7 +46,9 @@ public struct PhotoCopies: Sendable {
     ///   - words: the caption and keywords, if they should go along.
     ///   - subfolder: where inside the folder the photo goes. Empty for the folder itself.
     ///   - drawn: makes a JPEG of the photo with the drawing on it, which goes beside the copy.
-    public func copy(_ photo: PhotoRecord, marks: PhotoMarks, words: PhotoDescription? = nil, subfolder: String = "", drawn: (() throws -> Data)? = nil, into result: inout Result) {
+    ///   - adjusted: makes a JPEG of the photo as it is adjusted, which goes beside it too.
+    public func copy(_ photo: PhotoRecord, marks: PhotoMarks, words: PhotoDescription? = nil, subfolder: String = "", drawn: (() throws -> Data)? = nil,
+                     adjusted: (() throws -> Data)? = nil, into result: inout Result) {
         let wanted = photo.files.filter { file in
             switch files {
             case .all: return true
@@ -73,9 +75,9 @@ public struct PhotoCopies: Sendable {
                     if PhotoKinds.isRaw(file) { try addNotes(of: file, marks, words, beside: place) }
                     if result.newest.count < 20 { result.newest.append(place) }
                 }
-                let drawing = try drawn.flatMap { try Self.add($0(), named: "\(name) drawing", in: target) }
-                if let drawing, result.newest.count < 20 { result.newest.append(drawing) }
-                guard states.contains(.free) || drawing != nil else { return result.known += 1 }
+                let made = try [(drawn, "drawing"), (adjusted, "adjusted")].compactMap { make, word in try make.flatMap { try Self.add($0(), named: "\(name) \(word)", in: target) } }
+                result.newest += made.prefix(max(20 - result.newest.count, 0))
+                guard states.contains(.free) || !made.isEmpty else { return result.known += 1 }
                 return result.copied += 1
             }
         } catch {

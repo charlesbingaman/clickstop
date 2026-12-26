@@ -61,7 +61,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     case mode1, mode2, mode3, mode4, mode5, mode6, mode7, mode8, mode9
     // Looking at photos
     case openLarge, nextPhoto, previousPhoto, nextGroup, previousGroup, firstPhoto, lastPhoto, nextUnrated, compare, keepOnly
-    case draw, showDrawings, closeUps, photoInfo, backToLibrary, layOver, sendToLightroom, sendDescription, clientPreview, editMarkingButtons
+    case draw, showDrawings, adjust, crop, showOriginal, darker, brighter, cooler, warmer, closeUps, photoInfo, backToLibrary, layOver, sendToLightroom, sendDescription, clientPreview, editMarkingButtons
     // Flags, stars and colors
     case pick, reject, clearMarks, noStars, star1, star2, star3, star4, star5, red, yellow, green, blue, purple
     // Shoots and library
@@ -112,7 +112,7 @@ extension KeyCommand {
     public var repeats: Bool {
         switch self {
         case .nextPhoto, .previousPhoto, .nextGroup, .previousGroup, .nextUnrated, .valueUp, .valueDown, .largerPhotos, .smallerPhotos,
-             .focusNearer, .focusFarther, .focusMuchNearer, .focusMuchFarther: true
+             .focusNearer, .focusFarther, .focusMuchNearer, .focusMuchFarther, .darker, .brighter, .cooler, .warmer: true
         default: false
         }
     }
@@ -218,6 +218,13 @@ extension KeyCommand {
             only: [("I", KeyPlace.large.union([.grid])), ("⇧I", [.live])]),
         row(.draw, "Draw on the photo", .photos, at: KeyPlace.large, ["D"], menu: true),
         row(.showDrawings, "Show or hide drawings", .photos, at: KeyPlace.large, ["⇧D"], menu: true),
+        row(.adjust, "Adjust exposure, white balance and crop", .photos, at: [.photo, .culling], ["V"], menu: true),
+        row(.crop, "Crop the photo", .photos, at: [.photo, .culling], ["⇧C"], menu: true),
+        row(.showOriginal, "Exposure and colors as the camera made them, and back", .photos, at: [.photo, .culling], ["O"], menu: true),
+        row(.darker, "Make the photo darker", .photos, at: [.photo, .culling], ["["]),
+        row(.brighter, "Make the photo brighter", .photos, at: [.photo, .culling], ["]"]),
+        row(.cooler, "Make the photo cooler", .photos, at: [.photo, .culling], ["⇧["]),
+        row(.warmer, "Make the photo warmer", .photos, at: [.photo, .culling], ["⇧]"]),
         row(.layOver, "Lay the photo over the live view", .photos, at: [.photo], menu: true),
         row(.sendToLightroom, "Send to Lightroom Classic", .photos, at: [.photo, .grid, .culling], menu: true),
         row(.sendDescription, "Send the description to Lightroom Classic", .photos, at: [.photo, .grid, .culling], menu: true),

@@ -11,6 +11,8 @@ struct CullItem: Identifiable {
     /// Its marks are kept under this address.
     var id: URL { record.id }
     var name: String { record.name }
+    /// The RAW that its exposure and white balance come from. Nil if a JPEG stands for the photo, or if it is not a file yet.
+    var rawFile: URL? { picture == nil ? record.shown.flatMap { PhotoKinds.isRaw($0) ? $0 : nil } : nil }
 
     init(_ record: PhotoRecord, picture: (@Sendable (_ maxPixels: Int) async -> CGImage?)? = nil) {
         self.record = record
