@@ -1354,6 +1354,8 @@ A card becomes named shoots, and every copy is checked.
 
 If you choose photos that are on the Mac already, Clickstop asks before it copies them a second time.
 
+> If your Clickstop is from the App Store, macOS wants you to allow each card once: click **Open Card** and then **Choose**. After that the card opens by itself.
+
 Go on working while it copies. `⌘.` stops it, and what is copied stays.
 
 #### Why it is safe
@@ -1425,6 +1427,8 @@ Photos appear in the open catalog as you shoot, in place and without a second co
 1. Click the camera button in the toolbar, or open **Settings > Lightroom**, and choose **Set Up Lightroom Classic**.
 2. Quit Lightroom Classic and open it again.
 3. In Lightroom, **Library > Plug-in Extras > Clickstop Status** says whether it works.
+
+> If your Clickstop is from the App Store, step 1 opens Lightroom’s own folder in a window. Click **Choose** there, so that macOS lets Clickstop add the plug-in.
 
 #### While you shoot
 
