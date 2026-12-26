@@ -33,7 +33,17 @@ final class BoxModel: ObservableObject {
     /// The middle of the bar, from the left edge of the window.
     @Published private(set) var barMiddle: CGFloat?
     /// In steps, so that the bar is not laid out anew for each point.
-    @Published var windowWidth: CGFloat = 1200 { didSet { barHasMoved() } }
+    @Published var windowWidth: CGFloat = 1200 {
+        didSet {
+            barHasMoved()
+            settling?.cancel()
+            settling = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                if !Task.isCancelled { self?.input?.window?.layOutToolbar() }
+            }
+        }
+    }
+    private var settling: Task<Void, Never>?
     weak var bar: CommandBarSeat?
 
     private var list: BoxList?
