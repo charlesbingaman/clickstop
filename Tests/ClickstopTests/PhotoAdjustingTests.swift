@@ -40,7 +40,7 @@ import UniformTypeIdentifiers
         CullItem(PhotoRecord(id: file.deletingPathExtension(), files: [file], size: 1, modified: Date(), facts: PhotoFile(file)?.facts))
     }
 
-    private func patch(_ picture: Picture?, _ x: Double, _ y: Double = 0.5) throws -> Patch { try #require(picture?.color(at: CGPoint(x: x, y: y))).patch }
+    private func patch(_ picture: Clickstop.Picture?, _ x: Double, _ y: Double = 0.5) throws -> Patch { try #require(picture?.color(at: CGPoint(x: x, y: y))).patch }
 
     @Test func changesLightAsItSays() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -151,7 +151,7 @@ import UniformTypeIdentifiers
         let file = try photo(), data = try AdjustedPicture.jpeg(of: file, with: PhotoAdjustment(exposure: 1, crop: PhotoCrop(CGRect(x: 0, y: 0, width: 0.5, height: 1))), turn: .right)
         let source = try #require(CGImageSourceCreateWithData(data as CFData, nil)), image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(image.width == 1280 && image.height == 960)
-        #expect(try patch(Picture(image), 0.5).red > 140)
+        #expect(try patch(Clickstop.Picture(image), 0.5).red > 140)
     }
 
     @Test func itsSymbolsExist() {
@@ -165,7 +165,7 @@ import UniformTypeIdentifiers
         defer { try? FileManager.default.removeItem(at: folder) }
         let full = try #require(PhotoDecoder.surface(of: try photo(8192, 5464), isPreview: false)), screen = try #require(full.shrunk(to: 3456))
         let look = PhotoAdjustment(exposure: 0.7, warmth: 12), clock = ContinuousClock()
-        func median(_ picture: Picture) -> Duration { (0..<9).map { _ in clock.measure { _ = picture.adjusted(look) } }.sorted()[4] }
+        func median(_ picture: Clickstop.Picture) -> Duration { (0..<9).map { _ in clock.measure { _ = picture.adjusted(look) } }.sorted()[4] }
         let (small, large) = (median(screen), median(full))
         print("Adjusting took \(small) for the screen and \(large) for 45 megapixels")
         #expect(small < .milliseconds(100))

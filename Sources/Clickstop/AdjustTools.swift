@@ -217,8 +217,10 @@ struct CropEditor: View {
         context.stroke(Path(area), with: .color(.white), lineWidth: 1)
         let long = min(22, area.width / 3, area.height / 3)
         var corners = Path()
-        for (x, across) in [(area.minX, 1.0), (area.maxX, -1.0)] {
-            for (y, down) in [(area.minY, 1.0), (area.maxY, -1.0)] {
+        // Inside the edge, because a wide photo goes as far as the window's.
+        let inner = area.insetBy(dx: 2, dy: 2)
+        for (x, across) in [(inner.minX, 1.0), (inner.maxX, -1.0)] {
+            for (y, down) in [(inner.minY, 1.0), (inner.maxY, -1.0)] {
                 corners.move(to: CGPoint(x: x, y: y + down * long))
                 corners.addLine(to: CGPoint(x: x, y: y))
                 corners.addLine(to: CGPoint(x: x + across * long, y: y))
