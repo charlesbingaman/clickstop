@@ -18,20 +18,4 @@ if let s = NLEmbedding.sentenceEmbedding(for: .english) {
     out["sentence"] = questions.map { q -> [Double] in guard let x = s.vector(for: q) else { return [] }; return v.map { $0.map { dot(x, $0) }.max() ?? 0 } }
     print("ask", Date().timeIntervalSince(t2))
 } else { print("no sentence embedding") }
-if let c = NLContextualEmbedding(language: .english) {
-    print("assets", c.hasAvailableAssets)
-    if !c.hasAvailableAssets { let g = DispatchSemaphore(value: 0); c.requestAssets { r, e in print("request", r.rawValue, e as Any); g.signal() }; _ = g.wait(timeout: .now() + 120) }
-    do {
-        try c.load()
-        func vec(_ s: String) -> [Double] {
-            guard let r = try? c.embeddingResult(for: s, language: .english) else { return [] }
-            var sum = [Double](repeating: 0, count: c.dimension)
-            r.enumerateTokenVectors(in: s.startIndex..<s.endIndex) { v, _ in for i in v.indices { sum[i] += v[i] }; return true }
-            return sum
-        }
-        let t = Date(); let v = passages.map { pieces($0).map(vec) }
-        print("contextual", Date().timeIntervalSince(t))
-        out["contextual"] = questions.map { q -> [Double] in let x = vec(q); return v.map { $0.map { $0.isEmpty ? 0 : dot(x, $0) }.max() ?? 0 } }
-    } catch { print("contextual failed", error) }
-}
-try! JSONSerialization.data(withJSONObject: out).write(to: URL(fileURLWithPath: "out.json"))
+for (n, row) in (out["sentence"] as! [[Double]]).enumerated() { print("TOP \(n) " + row.enumerated().sorted { $0.element > $1.element }.prefix(40).map { "\($0.offset):\($0.element)" }.joined(separator: ",")) }
