@@ -1,0 +1,4 @@
+total 232656
+-rw-r--r--  1 runner  staff  40632406 Dec 26 21:52 2026.12.26_Samples_0001.CR3
+-rw-r--r--  1 runner  staff  16815190 Dec 26 21:52 2026.12.26_Samples_0002.CR3
+-rw-r--r--  1 runner  staff  60629932 Dec 26 21:52 2026.12.26_Samples_0003.CR2
