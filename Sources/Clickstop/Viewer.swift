@@ -31,12 +31,17 @@ struct Viewer: View {
     }
 
     private var choices: ScreenChoices { settings.choices }
-    private var hasReadouts: Bool { !settings.isEditingLines && !focus.isOpen && desk.current == nil }
+    private var hasReadouts: Bool { !settings.isEditingLines && !focus.isOpen && desk.current == nil && glance == nil }
+    /// The photo that was just taken, for two seconds. Not where the live view is needed for lining something up.
+    private var glance: CGImage? {
+        !settings.isEditingLines && !settings.isPlacingPoint && !choices.showsLastPhoto && desk.current == nil ? model.glance : nil
+    }
 
     var body: some View {
         ZStack {
             if desk.current != nil { Theme.photoGround } else if model.hasFrame || model.lastFrame != nil { Theme.liveGround } else { Theme.panel }
             picture
+            if let glance { GlanceView(photo: glance, open: model.openGlance) }
             if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
@@ -62,8 +67,9 @@ struct Viewer: View {
             }
         }
         .overlay {
-            if model.isConnected, !settings.isEditingLines, desk.current == nil { LiveBar(model: model, settings: settings) }
+            if model.isConnected, !settings.isEditingLines, desk.current == nil, glance == nil { LiveBar(model: model, settings: settings) }
         }
+        .overlay(alignment: .bottomTrailing) { CopyStatus(copier: model.library.copier) }
         .overlay(alignment: .topLeading) {
             // Where the way back is in every window.
             if desk.current != nil {
@@ -267,8 +273,44 @@ struct Viewer: View {
         } else if model.isConnected {
             ContentUnavailableView("Starting Live View", systemImage: "camera.viewfinder", description: Text(model.status))
         } else {
-            ConnectionHelp(model: model, help: settings.help)
+            ConnectionHelp(model: model, help: settings.help, isSimple: !choices.showsAllControls)
         }
+    }
+}
+
+/// The photo that was just taken, over the live view, which goes on below it.
+private struct GlanceView: View {
+    let photo: CGImage
+    let open: () -> Void
+    @Environment(\.keys) private var keys
+
+    var body: some View {
+        Button(action: open) {
+            ZStack {
+                Theme.photoGround
+                Image(decorative: photo, scale: 1).resizable().scaledToFit()
+            }
+            .overlay(alignment: .bottom) {
+                HStack(spacing: 8) {
+                    // Nobody should take it for the live view.
+                    Text("New Photo").fontWeight(.semibold)
+                    if let shortcut = keys.switchKey(isBack: false) {
+                        KeyCaps(shortcut: shortcut)
+                        Text("keeps it open")
+                    } else {
+                        Text("Click to keep it open")
+                    }
+                }
+                .font(Theme.text(13))
+                .padding(.horizontal, 16).frame(height: 44)
+                .floatingGlass(in: Capsule())
+                .padding(16)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("New photo")
+        .accessibilityHint("Keeps it open")
     }
 }
 

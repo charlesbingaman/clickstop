@@ -333,8 +333,10 @@ final class BoxModel: ObservableObject {
 
     private func run(_ command: KeyCommand, _ actions: AppActions) throws {
         guard let action = actions.action(for: command) else { throw Refusal(words: command.obstacle(in: stock(actions).place, isConnected: actions.model.isConnected)) }
-        // What opens from the toolbar of the shooting screen needs that screen first.
-        guard [.series, .cameraSettings].contains(command), actions.library.isOpen else { return action() }
+        // What opens from the toolbar of the shooting screen needs that screen first, and its button there.
+        let isMissing = [.series, .onSet, .shareWithClient].contains(command) && !actions.settings.choices.showsAllControls
+        guard isMissing || [.series, .cameraSettings].contains(command) && actions.library.isOpen else { return action() }
+        if isMissing { actions.settings.choices.showsAllControls = true }
         actions.library.isOpen = false
         Task {
             try? await Task.sleep(for: .milliseconds(700))

@@ -93,6 +93,17 @@ import Testing
         series.plan = before
     }
 
+    /// With few controls on screen the button that the panel hangs on is not there.
+    @Test func bringsTheButtonOfAPanel() async throws {
+        let desk = try await desk()
+        desk.settings.choices.showsAllControls = false
+        type("timelapse", in: desk)
+        try await until { desk.model.series.isOpen }
+        #expect(desk.settings.choices.showsAllControls && desk.model.series.plan.rounds == 0)
+        desk.model.series.isOpen = false
+        try await until { desk.model.series.plan.isJustOnePhoto }
+    }
+
     /// "Hide" hides, however often it is said.
     @Test func neverTurnsTheWrongWay() async throws {
         let desk = try await desk()

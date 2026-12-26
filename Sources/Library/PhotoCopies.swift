@@ -18,15 +18,17 @@ public struct PhotoCopies: Sendable {
         public var failed: [String] = []
         /// The first few new files, for showing them in the Finder.
         public var newest: [URL] = []
+        /// What happened to them, as in "12 photos copied".
+        public var deed = "copied"
         public init() {}
 
         /// "12 photos copied, 3 were there already"
         public var summary: String {
             func photos(_ count: Int) -> String { count == 1 ? "1 photo" : "\(count) photos" }
-            var parts = ["\(photos(copied)) copied"]
+            var parts = ["\(photos(copied)) \(deed)"]
             if known > 0 { parts.append(known == 1 ? "1 was there already" : "\(known) were there already") }
             if missing > 0 { parts.append("\(missing) had no such file") }
-            if !failed.isEmpty { parts.append("\(failed.count) could not be copied") }
+            if !failed.isEmpty { parts.append("\(failed.count) could not be \(deed)") }
             return parts.joined(separator: ", ")
         }
     }
@@ -81,8 +83,9 @@ public struct PhotoCopies: Sendable {
         }
     }
 
-    /// An older drawing stays, and the new one gets a number. Nil if the same one is there already.
-    private static func add(_ picture: Data, named name: String, in folder: URL) throws -> URL? {
+    /// Writes a JPEG that was made here. An older one stays, and the new one gets a number. Nil if the same one is there already.
+    /// - Parameter isSame: whether two files hold the same photo, though not every byte is the same.
+    public static func add(_ picture: Data, named name: String, in folder: URL, isSame: (Data, Data) -> Bool = { $0 == $1 }) throws -> URL? {
         for number in 1... {
             let place = folder.appendingPathComponent(number == 1 ? name : "\(name) \(number)").appendingPathExtension("jpg")
             guard let there = size(of: place) else {
@@ -96,7 +99,7 @@ public struct PhotoCopies: Sendable {
                 }
                 return place
             }
-            if there == picture.count, try Data(contentsOf: place) == picture { return nil }
+            if there == picture.count, try isSame(Data(contentsOf: place), picture) { return nil }
         }
         return nil
     }

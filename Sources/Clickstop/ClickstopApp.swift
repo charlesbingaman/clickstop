@@ -72,7 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// First, because it looks whether anything was saved before.
     let settings: ScreenSettings = {
         FolderAccess.shared.start()
-        return ScreenSettings()
+        let settings = ScreenSettings()
+        settings.beginSimpleIfNew()
+        return settings
     }()
     let model = ShootingModel()
     let input = InputMonitor()

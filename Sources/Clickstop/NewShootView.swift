@@ -1,11 +1,14 @@
 import AppKit
 import Ingest
+import Manual
 import Shoots
 import SwiftUI
 
-/// Names a shoot. The right side shows exactly where the next photo will go.
+/// Asks for the name of a shoot, and for nothing else. Everything that can be set for it waits below, and beside it is then shown
+/// exactly where the next photo will go.
 struct NewShootView: View {
     @ObservedObject var model: ShootingModel
+    @ObservedObject var help: HelpDesk
     @ObservedObject var shoots: ShootBook
     @ObservedObject var lightroom: LightroomLink
 
@@ -13,10 +16,15 @@ struct NewShootView: View {
     /// When the sheet opened, for a folder that is named after the time.
     @ViewState private var began = CameraClock.now
     @ViewState private var showsNaming = false
+    /// Stays while the sheet is open, so that the answer can be changed.
+    @ViewState private var asksUse: Bool
+    /// Someone who needs the options needs them for every shoot.
+    @AppStorage("showsShootOptions", store: Storage.defaults) private var showsOptions = false
     @FocusState private var isNaming: Bool
 
-    init(model: ShootingModel) {
-        self.model = model
+    init(model: ShootingModel, help: HelpDesk) {
+        (self.model, self.help) = (model, help)
+        _asksUse = ViewState(initialValue: help.use == nil)
         shoots = model.shoots
         lightroom = model.lightroom
         _draft = .init(initialValue: model.shoots.draft(sendsToLightroom: model.lightroom.isInstalled))
@@ -24,13 +32,16 @@ struct NewShootView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            form.frame(width: 480)
-            Divider()
-            ScrollView { result.padding(28) }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // Without the options it is as high as what is in it.
+            form.fixedSize(horizontal: false, vertical: !showsOptions).frame(width: 480)
+            if showsOptions {
+                Divider()
+                ScrollView { result.padding(28) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
         }
-        .frame(width: 900, height: 580)
+        .frame(width: showsOptions ? 900 : 480, height: showsOptions ? 580 : nil)
         .navigationTitle("New Shoot")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -42,6 +53,14 @@ struct NewShootView: View {
             }
         }
         .onAppear { isNaming = true }
+        // The sheet that comes by itself can be there before the window takes the keyboard, and the field loses it again.
+        .task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, draft.name.isEmpty, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
+            isNaming = false
+            await Task.yield()
+            isNaming = true
+        }
         .allowsQuitting()
     }
 
@@ -49,27 +68,18 @@ struct NewShootView: View {
 
     private var form: some View {
         Form {
-            ImportRow(importer: model.importer) { shoots.isChoosing = false }
             Section {
                 HintField(title: "Shoot name", text: $draft.name, hint: "Untitled shoot", focus: $isNaming)
-                HintField(title: "First set", text: $draft.set, hint: "Optional: a look, a product, a scene")
-            }
-            Section("Files") {
-                Toggle("Keep RAW and JPEG in separate folders", isOn: $draft.separatesRaw)
-                LabeledContent("Keep shoots in") {
-                    HStack {
-                        Text(Sandbox.short(draft.root)).lineLimit(1).truncationMode(.middle)
-                        Button("Choose…", action: chooseRoot)
+                if asksUse {
+                    Picker("You mostly shoot", selection: $help.use) {
+                        Text("Choose").tag(MainUse?.none)
+                        ForEach(MainUse.allCases.filter { $0 != .importing }) { Text($0.title).tag(MainUse?.some($0)) }
                     }
                 }
-            }
-            Section { PhotoNotesFields(notes: $draft.notes, isInForm: true) } header: { Text("Photo Info") } footer: {
-                Text("The photographer and copyright stay for every shoot until you change them. They are written beside RAW files, and into Lightroom for every photo. A JPEG without Lightroom gets none. {shoot}, {set} and {year} are filled in.")
-                    .formFooter()
-            }
-            Section("Lightroom Classic") {
-                Toggle("Send photos as I shoot", isOn: $draft.sendsToLightroom).disabled(!lightroom.isInstalled)
-                if draft.sendsToLightroom { PresetPicker(preset: $draft.preset, lightroom: lightroom) }
+            } header: {
+                Text("New Shoot")
+            } footer: {
+                if !showsOptions { Text("Photos go to \(Sandbox.short(named.folder)).").formFooter() }
             }
             if !shoots.recent.isEmpty {
                 Section("Continue a Shoot") {
@@ -83,8 +93,35 @@ struct NewShootView: View {
                     }
                 }
             }
+            // Below the name: it comes once the card has been read, and above, it would take the cursor from someone who is typing.
+            ImportRow(importer: model.importer) { shoots.isChoosing = false }
+            Section {
+                Toggle("More options", isOn: $showsOptions)
+                if showsOptions { HintField(title: "First set", text: $draft.set, hint: "Optional: a look, a product, a scene") }
+            }
+            if showsOptions { options }
         }
         .formStyle(.grouped)
+    }
+
+    @ViewBuilder private var options: some View {
+        Section("Files") {
+            Toggle("Keep RAW and JPEG in separate folders", isOn: $draft.separatesRaw)
+            LabeledContent("Keep shoots in") {
+                HStack {
+                    Text(Sandbox.short(draft.root)).lineLimit(1).truncationMode(.middle)
+                    Button("Choose…", action: chooseRoot)
+                }
+            }
+        }
+        Section { PhotoNotesFields(notes: $draft.notes, isInForm: true) } header: { Text("Photo Info") } footer: {
+            Text("The photographer and copyright stay for every shoot until you change them. They are written beside RAW files, into every photo you export, and into Lightroom. {shoot}, {set} and {year} are filled in.")
+                .formFooter()
+        }
+        Section("Lightroom Classic") {
+            Toggle("Send photos as I shoot", isOn: $draft.sendsToLightroom).disabled(!lightroom.isInstalled)
+            if draft.sendsToLightroom { PresetPicker(preset: $draft.preset, lightroom: lightroom) }
+        }
     }
 
     /// The new shoot, with its folder named the way it is set.
@@ -162,7 +199,7 @@ struct NewShootView: View {
 
 /// A row of a form with a text field. The form itself draws the prompt of an empty field like typed text,
 /// so this one draws its own in gray.
-private struct HintField: View {
+struct HintField: View {
     let title: String
     @Binding var text: String
     let hint: String

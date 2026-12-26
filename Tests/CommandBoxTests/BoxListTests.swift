@@ -48,7 +48,7 @@ import Testing
     /// Words that someone might type who does not know what it is called here.
     @Test(arguments: [
         ("zebra", KeyCommand.highlights), ("overexposed", .highlights), ("black and white", .mono), ("onion skin", .pictureOverlay), ("second screen", .clientDisplay), ("external monitor", .clientDisplay), ("ipad", .phoneRemote),
-        ("remote", .phoneRemote), ("wifi", .wireless), ("wi-fi", .wireless), ("export", .copyToFolder), ("lightroom", .sendToLightroom), ("hotkeys", .help), ("tutorial", .tour), ("sd card", .importPhotos),
+        ("remote", .phoneRemote), ("wifi", .wireless), ("wi-fi", .wireless), ("export", .export), ("lightroom", .sendToLightroom), ("hotkeys", .help), ("tutorial", .tour), ("sd card", .importPhotos),
         ("histgram", .histogram), ("foucs peaking", .peaking), ("peak", .peaking), ("gray card", .neutral), ("dof", .depth), ("flip", .mirror), ("annotate", .draw), ("dust", .findFlaws), ("finder", .showInFinder),
         ("qr code", .barcodes), ("rule of thirds", .overlays), ("bracketing", .series), ("intervalometer", .series), ("loupe", .zoom), ("save preset", .saveSetup), ("import", .importPhotos), ("exif", .photoInfo),
     ])

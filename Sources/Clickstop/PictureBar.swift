@@ -63,7 +63,7 @@ struct LiveBar: View {
     @ObservedObject var settings: ScreenSettings
 
     var body: some View {
-        PictureBar(settings: settings, place: .live, zoom: model.zoomTool, extras: [settings.falseColorTool, settings.monoTool]) {
+        PictureBar(settings: settings, place: .live, zoom: model.zoomTool, extras: settings.choices.showsAllControls ? [settings.falseColorTool, settings.monoTool] : []) {
             ToolTray(model: model, settings: settings) { settings.showsAssistants = false }
         }
     }
