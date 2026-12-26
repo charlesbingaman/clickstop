@@ -22,11 +22,9 @@ code() { osascript -e "tell application \"System Events\" to key code $1${2:+ us
 box() { key k "command down" 1; }
 begin() { start "$1" "$2" "$3" '{"showsExposure":false}' "${@:4}"; }
 say() { key a "command down" 0.3; key "$1" "" 0.9; }
-tour() {
-    start 1100 720 "$light" '{"showsExposure":false,"showsAllControls":false,"beganSimple":true}'; shot small-3-narrow; stop
-    start 1512 945 "$light" '{"showsExposure":false}' --practice --tour products --step type; shot tour-1; box; shot tour-1b; key "f4, iso 800"; shot tour-2; shot tour-2b; code 36 "" 2; shot tour-3; sleep 2; shot tour-4; stop
-    begin 1512 945 "$midnight"; box; say "raw plus jpeg, burst mode, 1 stop brighter"; shot live-9-camera; code 36 "" 1.5; shot live-10-done
-    box; shot live-11-recent; say "how much battery is left"; shot live-12-battery; code 36 "" 1; shot live-13-told; box; say "manual focus"; shot live-14-manual; say "don't take a photo"; shot live-15-dont
-    say "photos from this week"; shot live-16-find; code 36 "" 3; shot live-17-found; code 53; box; say "4 stars"; shot live-18-unselected; code 36 "" 1.5; shot live-19-unselected; stop
+edit() {
+    begin 1512 945 '{"appearance":"Dark"}'; code 49 "" 3; code 48 "" 2; box; shot edit-0-empty; say "a stop brighter"; shot edit-1; say "2/3 stop brighter, a bit warmer and tint +10"; shot edit-2; code 36 "" 2; shot edit-3-done
+    box; say "crop to 4x5"; shot edit-4; code 36 "" 2; shot edit-5-crop; code 36 "" 1.5; shot edit-6; box; say "5600 kelvin"; shot edit-7-kelvin; say "?"; shot edit-8-all; say "remove all adjustments"; code 36 "" 1.5; shot edit-9; stop
+    begin 1512 945 "$light"; key 2 "command down" 3; key a "command down" 1; box; say "4 stars"; shot grid-1; code 36 "" 2; shot grid-2; box; say "photos from the last 30 days"; shot grid-3; code 36 "" 2; shot grid-4; stop
 }
 for scene in "$@"; do "$scene"; done
