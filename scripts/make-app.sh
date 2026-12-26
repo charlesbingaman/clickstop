@@ -49,6 +49,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>NSBonjourServices</key><array><string>_ptp._tcp</string></array>
     <key>NSLocalNetworkUsageDescription</key><string>Clickstop looks for your camera on this network, to connect to it over Wi-Fi.</string>
     <key>NSMicrophoneUsageDescription</key><string>Clickstop listens for spoken commands such as “Camera, next set” while voice control is on. The sound stays on this Mac and is not kept.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>macOS counts the card in your camera as a removable volume. Clickstop needs it to control the camera and to copy your photos.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>Clickstop turns spoken commands into camera settings and marks, on this Mac.</string>
 </dict>
 </plist>

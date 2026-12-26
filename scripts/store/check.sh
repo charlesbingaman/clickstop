@@ -22,7 +22,7 @@ check "its hidden name is the final one" [ "$(fact CFBundleIdentifier)" = app.cl
 check "version" isVersion CFBundleShortVersionString
 check "build number" isVersion CFBundleVersion
 for key in LSApplicationCategoryType LSMinimumSystemVersion NSHumanReadableCopyright NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription \
-    NSLocalNetworkUsageDescription NSAppleEventsUsageDescription CFBundleIconName; do check "Info.plist has $key" fact "$key"; done
+    NSLocalNetworkUsageDescription NSRemovableVolumesUsageDescription NSAppleEventsUsageDescription CFBundleIconName; do check "Info.plist has $key" fact "$key"; done
 check "icon" [ -s "$app/Contents/Resources/Assets.car" ]
 check "privacy manifest" plutil -lint "$app/Contents/Resources/PrivacyInfo.xcprivacy"
 [ $faults = 0 ] || { echo "$faults problems for the App Store" >&2; exit 1; }

@@ -237,6 +237,9 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
     /// Once it failed, no camera has to wait for it again until the next start.
     private static var isQuickWayBad = false
 
+    /// Whether macOS has announced a camera. It stays silent until someone allows the app to use removable volumes.
+    var hasFound: Bool { !links.isEmpty }
+
     func start() {
         browser.delegate = self
         browser.browsedDeviceTypeMask = ICDeviceTypeMask(
