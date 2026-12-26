@@ -143,6 +143,11 @@ import Testing
         let blocked = CameraSearch(camera: "Canon EOS R5", seconds: 30, apps: ["EOS Utility 3"])
         #expect(blocked.steps.first?.title == "Quit EOS Utility 3")
         #expect(CameraSearch.holds(camera: "EOS Utility 3") && !CameraSearch.holds(camera: "Finder"))
+        #expect(CameraSearch.holds(camera: "Photos") && !CameraSearch.holds(camera: "PhotosPicker (Messages)"))
+        // macOS waits for an answer to its question about the card.
+        let withheld = CameraSearch(camera: "Canon EOS R5", seconds: 5, isAnnounced: false, apps: ["EOS Utility 3"])
+        #expect(withheld == .withheld("Canon EOS R5") && withheld.steps.first?.title.contains("removable volume") == true)
+        #expect(CameraSearch(camera: "Canon EOS R5", seconds: 3, isAnnounced: false, apps: []) == .opening("Canon EOS R5"))
     }
 
     @Test func knowsAHub() {

@@ -9,12 +9,16 @@ enum CameraSearch: Equatable {
     case opening(String)
     /// The camera is on USB, but does not let the app in.
     case blocked(String, apps: [String])
+    /// The camera is on USB, but macOS keeps it from the app. It asks once for the camera's card, and tells the app nothing about the answer.
+    case withheld(String)
     /// There is a disk of a maker whose cameras are one until they are set to be controlled.
     case disk
 
-    /// - Parameter seconds: how long the camera has been on USB without a connection.
-    init(camera: String?, seconds: TimeInterval, isDisk: Bool = false, apps: @autoclosure () -> [String]) {
-        if camera == nil, isDisk { self = .disk } else if let camera { self = seconds < 12 ? .opening(camera) : .blocked(camera, apps: apps()) } else { self = .unseen }
+    /// - Parameters:
+    ///   - seconds: how long the camera has been on USB without a connection.
+    ///   - isAnnounced: whether macOS has told the app about it.
+    init(camera: String?, seconds: TimeInterval, isDisk: Bool = false, isAnnounced: Bool = true, apps: @autoclosure () -> [String]) {
+        if let camera, !isAnnounced, seconds >= 5 { self = .withheld(camera) } else if camera == nil, isDisk { self = .disk } else if let camera { self = seconds < 12 ? .opening(camera) : .blocked(camera, apps: apps()) } else { self = .unseen }
     }
 
     struct Step: Identifiable, Equatable {
@@ -23,6 +27,8 @@ enum CameraSearch: Equatable {
         let text: String
         var id: String { title }
     }
+
+    var isWithheld: Bool { if case .withheld = self { true } else { false } }
 
     var steps: [Step] {
         let usbSetting = Step(symbol: "gearshape", title: "Check the camera's USB setting",
@@ -46,6 +52,14 @@ enum CameraSearch: Equatable {
                 Step(symbol: "wifi.slash", title: "Turn off Wi-Fi on the camera", text: "While it is on, some EOS cameras ignore the cable."),
                 usbSetting,
             ]
+        case .withheld:
+            return [
+                Step(symbol: "sdcard", title: "If macOS asks about a removable volume, choose Allow",
+                     text: "That is the card in the camera. Without it, macOS does not let any app control the camera."),
+                Step(symbol: "switch.2", title: "If you have already answered",
+                     text: "Open the privacy settings, turn on Removable Volumes under Clickstop, and open Clickstop again."),
+                Step(symbol: "power", title: "Turn the camera off and on", text: "Wait a few seconds in between."),
+            ]
         case .blocked(_, let apps):
             return apps.map {
                 Step(symbol: "xmark.app", title: "Quit \($0)", text: "Only one app at a time can control the camera. This one may be holding it.")
@@ -58,7 +72,8 @@ enum CameraSearch: Equatable {
 
     /// Apps that take hold of a camera, as the Mac shows their names.
     static func holds(camera app: String) -> Bool {
-        ["EOS Utility", "EOS Webcam Utility", "Digital Photo Professional", "Capture One", "Image Capture", "Photos", "Lightroom", "DSLR Assistant",
+        // Many other names have "Photos" in them.
+        app == "Photos" || ["EOS Utility", "EOS Webcam Utility", "Digital Photo Professional", "Capture One", "Image Capture", "Lightroom", "DSLR Assistant",
          "Smart Shooter", "Cascable", "Imaging Edge", "Remote Camera Control", "Camera Live", "Sofortbild", "darktable", "digiKam", "Entangle", "gPhoto"].contains { app.localizedCaseInsensitiveContains($0) }
     }
 }
@@ -71,21 +86,22 @@ final class ConnectionWatch: ObservableObject {
     @Published private(set) var isLate = false
     private var seen: (camera: String, since: Date)?
 
-    func run() async {
+    /// - Parameter isAnnounced: whether macOS has told the app about any camera.
+    func run(isAnnounced: @escaping () -> Bool) async {
         let began = Date()
         (seen, isLate) = (nil, false)
         while !Task.isCancelled {
-            look()
+            look(isAnnounced: isAnnounced())
             if !isLate, Date().timeIntervalSince(began) > 8 { isLate = true }
             try? await Task.sleep(for: .seconds(2))
         }
     }
 
-    private func look() {
+    private func look(isAnnounced: Bool) {
         let camera = CameraBrand.all.lazy.compactMap { brand in USBLink.camera(from: brand).map { $0.product ?? "\(brand.name) camera" } }.first
         if camera != seen?.camera { seen = camera.map { ($0, Date()) } }
         let isDisk = camera == nil && CameraBrand.all.contains(where: USBLink.hasDisk)
-        let new = CameraSearch(camera: camera, seconds: seen.map { Date().timeIntervalSince($0.since) } ?? 0, isDisk: isDisk, apps: Self.apps)
+        let new = CameraSearch(camera: camera, seconds: seen.map { Date().timeIntervalSince($0.since) } ?? 0, isDisk: isDisk, isAnnounced: isAnnounced, apps: Self.apps)
         if new != search { search = new }
     }
 
@@ -111,12 +127,18 @@ struct ConnectionHelp: View {
 
     init(model: ShootingModel, help: HelpDesk) { (self.model, self.help, wireless) = (model, help, model.wireless) }
 
+    private static func openPrivacy() {
+        guard let page = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") else { return }
+        NSWorkspace.shared.open(page)
+    }
+
     private var title: String {
         if wireless.isConnecting { return "Connecting over Wi-Fi" }
         return switch watch.search {
         case .unseen: "Connect a Camera"
         case .opening(let camera): "Opening \(camera)"
         case .blocked(let camera, _): "\(camera) Isn\u{2019}t Responding"
+        case .withheld: "Allow Access to the Camera"
         case .disk: "Set the Camera to PC Remote"
         }
     }
@@ -125,6 +147,7 @@ struct ConnectionHelp: View {
         if wireless.isConnecting { return model.status }
         return switch watch.search {
         case .blocked: "The Mac sees the camera, but Clickstop cannot get through to it."
+        case .withheld(let camera): "The Mac sees \(camera), but macOS has not let Clickstop use it yet."
         case .disk: "A Sony device is connected as a disk. If it is your camera, it first has to be set to be controlled by a computer."
         default: model.status
         }
@@ -136,7 +159,7 @@ struct ConnectionHelp: View {
             content
             ScrollView { content }
         }
-        .task { await watch.run() }
+        .task { await watch.run { model.isCameraAnnounced } }
     }
 
     private var content: some View {
@@ -144,8 +167,9 @@ struct ConnectionHelp: View {
             Image(systemName: wireless.isConnecting ? "wifi" : "cable.connector").font(.system(size: 40)).foregroundStyle(.secondary)
             Text(title).font(.title2.bold())
             Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
-            if watch.isLate || watch.search == .disk, !watch.search.steps.isEmpty, !wireless.isConnecting {
+            if watch.isLate || watch.search == .disk || watch.search.isWithheld, !watch.search.steps.isEmpty, !wireless.isConnecting {
                 ConnectionSteps(steps: watch.search.steps).padding(.top, 10)
+                if watch.search.isWithheld { Button("Open Privacy Settings", action: Self.openPrivacy).controlSize(.large) }
                 if case .blocked = watch.search { Button("Try Again", action: model.lookAgain).controlSize(.large) }
             }
             if watch.search == .unseen || wireless.isConnecting {

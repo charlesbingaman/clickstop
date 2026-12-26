@@ -1725,6 +1725,9 @@ final class ShootingModel: ObservableObject {
         if let place = place(of: setting) { set(setting, to: camera.scale(of: setting)[place]) }
     }
 
+    /// Whether macOS has told the app about a camera on USB. The simulated one needs no permission.
+    var isCameraAnnounced: Bool { Storage.isTryout || finder.hasFound }
+
     /// Starts looking for the camera from the beginning, as unplugging it would.
     func lookAgain() {
         guard session == nil, demo == nil else { return }

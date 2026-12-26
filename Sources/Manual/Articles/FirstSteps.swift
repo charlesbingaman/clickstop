@@ -20,6 +20,7 @@ extension Handbook {
 
             @ power | Wake the camera | Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO.
             @ cable.connector | Use a cable that carries data | Some USB-C cables only charge. The one that came with the camera works.
+            @ sdcard | Allow the removable volume | When macOS asks whether Clickstop may use files on a removable volume, choose Allow. It means the card in the camera, and without it no app can control the camera. To change the answer, open **System Settings > Privacy & Security > Files & Folders** and turn on Removable Volumes under Clickstop.
             @ laptopcomputer | Plug it into the Mac itself | Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow.
             @ wifi.slash | Turn off Wi-Fi on the camera | While it is on, some EOS cameras ignore the cable.
             @ gearshape | Check the camera's USB setting | On a Canon, if its Set-up menu has "Choose USB connection app", choose "Photo Import/Remote Control". On a Sony, USB Connection has to be [PC Remote](sony).
