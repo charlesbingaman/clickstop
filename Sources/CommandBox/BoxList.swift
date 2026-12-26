@@ -10,7 +10,8 @@ public struct BoxRow: Identifiable, Equatable, Sendable {
         case recent = "Recent", examples = "Try", found = ""
     }
 
-    public let id: String
+    /// No two lines of a list have the same.
+    public internal(set) var id: String
     public var title: String
     public var symbol: String
     /// What kind of thing it is, or what it changes: "Now f/5.6".
@@ -23,6 +24,9 @@ public struct BoxRow: Identifiable, Equatable, Sendable {
     public var isPossible = true
     /// Whether the camera is set to this value already.
     public var isNow = false
+
+    /// Whether it was read from a sentence, and not found by its name.
+    public internal(set) var isSentence = false
 
     public var command: KeyCommand? { wishes.count == 1 ? wishes[0].command : nil }
 }
@@ -125,7 +129,7 @@ public struct BoxList: Sendable {
     // MARK: Before anything is typed
 
     private func beginning(_ stock: BoxStock) -> [BoxRow] {
-        let recent = stock.recent.prefix(4).compactMap { memory -> BoxRow? in
+        let recent = stock.recent.prefix(4).enumerated().compactMap { place, memory -> BoxRow? in
             var row: BoxRow?
             switch memory {
             case .text(let text): row = rows(for: text, stock).first
@@ -133,6 +137,8 @@ public struct BoxList: Sendable {
             case .entry(let id): row = stock.entries.first { $0.id == id }.map(self.row)
             }
             row?.group = .recent
+            // Several sentences can be among them.
+            if let id = row?.id { row?.id = "recent \(place) \(id)" }
             return row
         }
         let texts = switch stock.place {
@@ -151,6 +157,7 @@ public struct BoxList: Sendable {
     private func row(_ sentence: WishReader.Sentence, _ text: String, _ stock: BoxStock) -> BoxRow {
         let wishes = sentence.wishes
         var row = BoxRow(id: "sentence", title: Self.sentence(wishes.map(\.words)), symbol: wishes.count == 1 ? Self.symbol(wishes[0]) : "checklist", detail: now(wishes, stock) ?? (wishes.count == 1 ? stock.about(wishes[0]) : nil), wishes: wishes)
+        row.isSentence = true
         if !sentence.unclear.isEmpty { row.note = "Leaves out \(sentence.unclear.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", "))" }
         // One thing that cannot be done now is dim. Of several, the others are done all the same.
         let warnings = wishes.compactMap { obstacle($0, stock) }, refusals = warnings.count(where: \.isRefusal)

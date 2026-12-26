@@ -115,6 +115,13 @@ import Testing
         var stock = Self.stock
         stock.recent = [.text("focus stack 20"), .command("peaking"), .entry("setup 1"), .command("no longer there")]
         let rows = list.rows(for: "", stock)
+        // Two sentences are two lines.
+        stock.recent = [.text("f8, iso 100"), .text("focus stack 20"), .text("f4")]
+        #expect(Set(list.rows(for: "", stock).map(\.id)).count == list.rows(for: "", stock).count && list.rows(for: "", stock).prefix(3).map(\.title) == ["Aperture f/8, ISO 100", "Focus stack, 20 photos, near to far, small steps", "Aperture f/4"])
+        for text in ["f", "s", "raw", "focus", "photo", "grid", "wifi", "timelapse", "f8, focus stack"] {
+            let ids = list.rows(for: text, Self.stock).map(\.id)
+            #expect(Set(ids).count == ids.count, "\(text): \(ids)")
+        }
         #expect(rows.filter { $0.group == .recent }.map(\.title) == ["Focus stack, 20 photos, near to far, small steps", "Turn on Focus Peaking", "Portrait"])
         #expect(rows.contains { $0.group == .examples })
         // Every example is understood.

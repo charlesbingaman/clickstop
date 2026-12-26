@@ -139,7 +139,7 @@ final class BoxModel: ObservableObject {
     private func remember(_ row: BoxRow, _ typed: String) {
         let memory: BoxMemory? = switch row.wishes[0] {
         case .entry(let id): .entry(id)
-        case .command(let command) where row.id == command.rawValue, .turn(let command, _) where row.id == command.rawValue: .command(command.rawValue)
+        case .command(let command) where !row.isSentence, .turn(let command, _) where !row.isSentence: .command(command.rawValue)
         case .value(let setting, let value): .text("\(CommandName.title(of: setting)) \(value.name)")
         case .find, .page, .setUp: nil
         // An example, or what was done before, was not typed.

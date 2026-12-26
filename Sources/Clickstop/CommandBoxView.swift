@@ -145,7 +145,7 @@ private struct BoxRows: View {
             .scrollBounceBehavior(.basedOnSize)
             .atMost(height: 430)
             .onChange(of: box.selected) { if box.rows.indices.contains(box.selected) { scroller.scrollTo(box.rows[box.selected].id) } }
-            .onChange(of: box.rows.first?.id) { if box.rows.indices.contains(box.selected) { scroller.scrollTo(box.rows[box.selected].id) } }
+            .onChange(of: box.rows.first?.id) { if box.rows.indices.contains(box.selected) { scroller.scrollTo(box.rows[box.selected].id, anchor: .center) } }
         }
     }
 }
@@ -159,7 +159,7 @@ private struct BoxLine: View {
     /// What someone has to know comes before what is only good to know.
     private var second: String? { row.note ?? (isWide ? row.detail : nil) }
     /// The line that was read from a sentence has the room to say what it changes.
-    private var isWide: Bool { row.id == "sentence" }
+    private var isWide: Bool { row.isSentence }
 
     var body: some View {
         Button(action: run) {
