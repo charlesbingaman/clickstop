@@ -99,8 +99,8 @@ import Testing
         #expect(model.notCopied.count == 1)
         try lock(false)
         model.copyAgain()
-        try await until { files(in: folder).count == 1 }
-        #expect(model.notCopied.isEmpty && model.photosNotSaved == 0)
+        // The file is there a moment before the app has counted it.
+        try await until { files(in: folder).count == 1 && model.notCopied.isEmpty && model.photosNotSaved == 0 }
         await model.shutDown()
     }
 

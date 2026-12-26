@@ -285,7 +285,7 @@ import Testing
                     continue
                 }
                 #expect(width <= 420 && (width == 84 || width >= BarPlace.least))
-                if width > 84 { #expect(width + 820 <= window) }
+                if width > 84 { #expect(width + 860 <= window) }
             }
             for place in [BarPlace.simple, .library, .culling] { #expect((place.width(in: window) ?? 0) >= 84) }
         }

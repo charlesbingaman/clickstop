@@ -33,7 +33,7 @@ final class BoxModel: ObservableObject {
     /// The middle of the bar, from the left edge of the window.
     @Published private(set) var barMiddle: CGFloat?
     /// In steps, so that the bar is not laid out anew for each point.
-    @Published var windowWidth: CGFloat = 1200
+    @Published var windowWidth: CGFloat = 1200 { didSet { barHasMoved() } }
     weak var bar: CommandBarSeat?
 
     private var list: BoxList?
