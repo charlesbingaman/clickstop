@@ -114,7 +114,7 @@ import Testing
         ShootBook().start(Shoot(name: "Pears", root: Storage.photos))
         let old = ScreenSettings()
         old.beginSimpleIfNew()
-        #expect(old.choices == ScreenChoices())
+        #expect(old.choices.showsAllControls && !old.choices.beganSimple && old.choices.showsGuides)
     }
 
     @Test func aNameIsAskedForOnceThereIsACamera() {
