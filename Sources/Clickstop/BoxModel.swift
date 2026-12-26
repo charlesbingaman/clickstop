@@ -28,6 +28,14 @@ final class BoxModel: ObservableObject {
     /// What was done or not, for a moment.
     @Published private(set) var notice: Notice?
 
+    /// Whether the line to type in is the bar in the title bar, and not one of the box itself.
+    @Published private(set) var isInBar = false
+    /// The middle of the bar, from the left edge of the window.
+    @Published private(set) var barMiddle: CGFloat?
+    /// In steps, so that the bar is not laid out anew for each point.
+    @Published var windowWidth: CGFloat = 1200
+    weak var bar: CommandBarSeat?
+
     private var list: BoxList?
     private var recent: [BoxMemory] { didSet { if recent != oldValue, let data = try? JSONEncoder().encode(recent) { Storage.defaults.set(data, forKey: Self.recentKey) } } }
     private var actions: AppActions?
@@ -79,6 +87,7 @@ final class BoxModel: ObservableObject {
         (scope, text, notice) = (nil, "", nil)
         entries = BoxEntries.collect(actions, openSettings: openSettings)
         look()
+        findBar()
         isOpen = true
     }
 
@@ -87,6 +96,21 @@ final class BoxModel: ObservableObject {
         isOpen = false
         // The keys belong to the screen again.
         input?.window?.makeFirstResponder(nil)
+    }
+
+    /// Each place of the app has a toolbar of its own, and in some there is no bar. What is being typed then goes on in the box.
+    func barHasMoved() {
+        guard isOpen else { return }
+        Task { if isOpen { findBar() } }
+    }
+
+    private func findBar() {
+        let window = input?.window
+        let middle = window?.toolbar?.isVisible == true ? bar?.middle(in: window) : nil
+        // In full screen the bar lies in a window of the Mac that does not get the keyboard for sure.
+        let takesKeys = middle != nil && bar?.isWide == true && bar?.window === window
+        if barMiddle != middle { barMiddle = middle }
+        if isInBar != takesKeys { isInBar = takesKeys }
     }
 
     /// Esc leaves the values of a setting first, and then the box.

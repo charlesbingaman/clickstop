@@ -1630,7 +1630,7 @@ Tips on buttons, the menu bar, this manual and the tour show your keys right awa
 
 Every command in one box, in your own words.
 
-`⌘K`, or the magnifying glass in the toolbar, opens a box over the picture. Type what you want, look at the first line, and press `Return`. Nothing happens before that.
+The command bar is always there, in the middle of the title bar. Click it or press `⌘K`, type what you want, look at the first line below it, and press `Return`. Nothing happens before that.
 
 Type **?** to see everything you can type, or “? crop” for all about cropping.
 
@@ -1659,11 +1659,11 @@ While a photo is large on screen, “a stop brighter” and “warmer” are abo
 
 #### By a word
 
-Part of a name is enough: “zebra” finds the warning for blown highlights, “second screen” the client’s display. The line shows the key that does the same, so you learn it on the way. Choose a camera setting such as the aperture, and the box goes on with its values.
+Part of a name is enough: “zebra” finds the warning for blown highlights, “second screen” the client’s display. The line shows the key that does the same, so you learn it on the way. Choose a camera setting such as the aperture, and the bar goes on with its values.
 
 - **Another line**: `↑` and `↓`, the pointer or a finger.
-- **Keep the box open**: `⇧Return` does it, and you can type the next thing.
-- **Leave**: `Esc` or a click beside the box.
+- **Go on typing**: `⇧Return` does it, and you can type the next thing.
+- **Leave**: `Esc` or a click anywhere else.
 
 If only some of your words fit, the closest things are listed and none is chosen, so `Return` does nothing by mistake.
 

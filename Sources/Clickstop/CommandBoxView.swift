@@ -7,14 +7,22 @@ import SwiftUI
 struct CommandBoxView: View {
     @ObservedObject var box: BoxModel
     @Environment(\.accessibilityReduceMotion) private var movesLess
+    @ViewState private var room = CGRect.zero
+
+    /// How far it goes to the side to be right below the bar.
+    private var aside: CGFloat {
+        guard let middle = box.barMiddle else { return 0 }
+        let most = max((room.width - BoxPanel.width) / 2 - 12, 0)
+        return min(max(middle - room.midX, -most), most)
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color.clear
+            Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { room = $0 }
             if box.isOpen {
                 // A click or a touch beside the box closes it, and does nothing else.
                 Color.clear.contentShape(Rectangle()).onTapGesture { box.close() }.accessibilityHidden(true)
-                BoxPanel(box: box).padding(.top, 28).padding(.horizontal, 20)
+                BoxPanel(box: box).padding(.top, box.barMiddle == nil ? 28 : 8).padding(.horizontal, 20).offset(x: aside)
                     .transition(movesLess ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             } else if let notice = box.notice {
                 // Below what a photo has at the top.
@@ -48,19 +56,22 @@ private struct NoticeLine: View {
 private struct BoxPanel: View {
     @ObservedObject var box: BoxModel
 
+    static let width: CGFloat = 640
     private static let corner: CGFloat = 24
 
     var body: some View {
         VStack(spacing: 0) {
-            entry
+            if !box.isInBar {
+                BoxEntry(box: box, isInBar: false)
+                if !box.rows.isEmpty { line }
+            }
             if !box.rows.isEmpty {
-                line
                 BoxRows(box: box)
                 line
                 hints
             }
         }
-        .frame(maxWidth: 640)
+        .frame(maxWidth: Self.width)
         // Many small words lie on it, over any photo. Glass alone would leave them to what is below.
         .background(Theme.panel.opacity(0.55), in: RoundedRectangle(cornerRadius: Self.corner))
         .clipShape(RoundedRectangle(cornerRadius: Self.corner))
@@ -75,33 +86,6 @@ private struct BoxPanel: View {
     }
 
     private var line: some View { Theme.line.opacity(0.5).frame(height: 1) }
-
-    private var entry: some View {
-        HStack(spacing: 12) {
-            if let scope = box.scope {
-                Button { box.leaveScope() } label: {
-                    HStack(spacing: 6) {
-                        Text(CommandName.title(of: scope))
-                        Image(systemName: "xmark").font(Theme.text(10, .semibold)).foregroundStyle(.secondary)
-                    }
-                    .font(Theme.text(15, .medium))
-                    .padding(.horizontal, 12)
-                    .frame(height: 32)
-                    .background(Theme.ink.opacity(0.12), in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .fixedSize()
-                .help("Back to everything")
-                .accessibilityLabel("\(CommandName.title(of: scope)). Back to everything")
-            } else {
-                Image(systemName: "magnifyingglass").font(Theme.text(20)).foregroundStyle(.secondary).accessibilityHidden(true)
-            }
-            BoxField(box: box, hint: box.scope == nil ? "Type what you want, like f8, ISO 100" : "Choose or type a value").frame(height: 30)
-        }
-        .padding(.horizontal, 20)
-        .frame(height: 60)
-    }
 
     private var hints: some View {
         HStack(spacing: 16) {
@@ -122,6 +106,44 @@ private struct BoxPanel: View {
             KeyCap(key: key)
             Text(words)
         }
+    }
+}
+
+/// The line to type in: large in the box, or as high as the title bar allows.
+struct BoxEntry: View {
+    @ObservedObject var box: BoxModel
+    let isInBar: Bool
+
+    private var hint: String { box.scope != nil ? "Choose or type a value" : isInBar ? "Type what you want" : "Type what you want, like f8, ISO 100" }
+
+    var body: some View {
+        HStack(spacing: isInBar ? 8 : 12) {
+            if let scope = box.scope {
+                Button { box.leaveScope() } label: {
+                    HStack(spacing: 6) {
+                        Text(CommandName.title(of: scope))
+                        Image(systemName: "xmark").font(Theme.text(isInBar ? 8 : 10, .semibold)).foregroundStyle(.secondary)
+                    }
+                    .font(Theme.text(isInBar ? 12 : 15, .medium))
+                    .padding(.horizontal, isInBar ? 9 : 12)
+                    .frame(height: isInBar ? 24 : 32)
+                    .background(Theme.ink.opacity(0.12), in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .help("Back to everything")
+                .accessibilityLabel("\(CommandName.title(of: scope)). Back to everything")
+            } else if isInBar {
+                BarSign()
+            } else {
+                Image(systemName: "magnifyingglass").font(Theme.text(20)).foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            BoxField(box: box, hint: hint, font: isInBar ? .monospacedSystemFont(ofSize: 12.5, weight: .regular) : .systemFont(ofSize: 22)).frame(height: isInBar ? 18 : 30)
+        }
+        .padding(.leading, isInBar ? (box.scope == nil ? 14 : 6) : 20)
+        .padding(.trailing, isInBar ? 14 : 20)
+        .frame(height: isInBar ? 36 : 60)
     }
 }
 
@@ -202,6 +224,7 @@ private struct BoxLine: View {
 private struct BoxField: NSViewRepresentable {
     @ObservedObject var box: BoxModel
     let hint: String
+    let font: NSFont
     @Environment(\.looked) private var looked
 
     /// Takes the cursor as soon as it is in the window.
@@ -282,7 +305,7 @@ private struct BoxField: NSViewRepresentable {
         let field = Field()
         field.delegate = context.coordinator
         (field.isBordered, field.drawsBackground, field.focusRingType) = (false, false, .none)
-        field.font = .systemFont(ofSize: 22)
+        field.font = font
         field.cell?.isScrollable = true
         field.cell?.wraps = false
         field.lineBreakMode = .byClipping
@@ -299,6 +322,6 @@ private struct BoxField: NSViewRepresentable {
             field.currentEditor()?.selectedRange = NSRange(location: (box.text as NSString).length, length: 0)
         }
         field.textColor = NSColor(Color(looked.tones[.ink]))
-        field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.foregroundColor: NSColor(Color(looked.tones[.soft])), .font: NSFont.systemFont(ofSize: 22)])
+        field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.foregroundColor: NSColor(Color(looked.tones[.soft])), .font: font])
     }
 }

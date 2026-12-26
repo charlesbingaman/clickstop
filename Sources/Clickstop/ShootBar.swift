@@ -51,11 +51,10 @@ struct ShootBar: ViewModifier {
 
     @ToolbarContentBuilder private var simple: some CustomizableToolbarContent {
         placeItems
-        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        middle
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
         ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
         ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
-        boxItem(isNamed: true)
         // It holds the panels of the buttons that are missing here, and is the way back to them, so it cannot be taken away.
         ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings).background { MissingPanels(model: model) } }
             .customizationBehavior(.disabled)
@@ -63,7 +62,7 @@ struct ShootBar: ViewModifier {
 
     @ToolbarContentBuilder private var toolbar: some CustomizableToolbarContent {
         placeItems
-        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        middle
         // Keeps the last two at the window's right edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
         ToolbarItem(id: "client", placement: .primaryAction) { ClientButton(model: model, client: model.client) }
@@ -79,22 +78,14 @@ struct ShootBar: ViewModifier {
 
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
-        boxItem(isNamed: false)
         ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
         ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }.defaultCustomization(offersSimple ? .visible : .hidden)
     }
 
-    /// - Parameter isNamed: whether its name stands beside the symbol. Few buttons leave the room, and who is new here takes a magnifying glass for a search.
-    @ToolbarContentBuilder private func boxItem(isNamed: Bool) -> some CustomizableToolbarContent {
-        // Between many buttons in the smallest window it would push others out, and there the menu and the key are left.
-        if isNamed || !isNarrow {
-            ToolbarItem(id: "box", placement: .primaryAction) {
-                Button { settings.box.toggle() } label: {
-                    if isNamed, !isNarrow { Label("Type What You Want", systemImage: "magnifyingglass").labelStyle(.titleAndIcon) } else { Label("Type What You Want", systemImage: "magnifyingglass") }
-                }
-                .tip("Type what you want: every command in one box", .commandBox)
-            }
-        }
+    /// What the camera is set to, and the line for everything else.
+    @ToolbarContentBuilder private var middle: some CustomizableToolbarContent {
+        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        CommandBarItem(box: settings.box, place: isSimple ? .simple : .shooting, model: model)
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
