@@ -69,6 +69,7 @@ struct AdjustCard: View {
             .frame(height: LookSlider.height)
             LookValue(name: slider.name, words: words, isChanged: value != start) { desk.adjust(slider, to: $0); desk.letGo() }
         }
+        .disabled(desk.isFindingLight && slider != .exposure)
         .frame(height: LookSlider.height)
         .contentShape(Rectangle())
         .background(PlaceFinder(place: desk.sliderPlaces[slider]!))
@@ -205,46 +206,41 @@ private struct LookSlider: NSViewRepresentable {
     /// The slider, and its scale below.
     final class Scaled: NSView {
         let slider = Slider()
-        var scale = Scale.stops { didSet { if scale != oldValue { arrange() } } }
+        var scale = Scale.stops { didSet { if scale != oldValue { needsDisplay = true } } }
+        /// The knob's middle stops this far from either end. AppKit has no right answer: `rectOfTickMark` leaves it out since macOS 26.
+        private static let inset: CGFloat = 10
 
         override var isFlipped: Bool { true }
 
         override init(frame: NSRect) {
             super.init(frame: frame)
             addSubview(slider)
-            arrange()
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-        private func arrange() {
-            slider.numberOfTickMarks = scale == .stops ? Int(PhotoAdjustment.exposures.upperBound - PhotoAdjustment.exposures.lowerBound) + 1 : 0
-            slider.tickMarkPosition = .below
-            needsLayout = true
-            needsDisplay = true
-        }
-
         override func layout() {
             super.layout()
-            slider.frame = CGRect(x: 0, y: 0, width: bounds.width, height: scale == .stops ? 30 : 28)
+            slider.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 28)
             needsDisplay = true
         }
 
         override func draw(_ dirtyRect: NSRect) {
             switch scale {
             case .stops:
-                let count = slider.numberOfTickMarks, most = count / 2
-                for index in 0..<count {
-                    let stop = index - most, isZero = stop == 0
+                let most = Int(PhotoAdjustment.exposures.upperBound), step = (bounds.width - 2 * Self.inset) / CGFloat(2 * most)
+                for stop in -most...most {
+                    let isZero = stop == 0, middle = bounds.midX + CGFloat(stop) * step
+                    (isZero ? NSColor.labelColor : .secondaryLabelColor).setFill()
+                    CGRect(x: middle - 0.5, y: 25, width: 1, height: 5).fill()
                     let text = NSAttributedString(string: "\(abs(stop))", attributes: [
                         .font: NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: isZero ? .semibold : .regular),
                         .foregroundColor: isZero ? NSColor.labelColor : .secondaryLabelColor,
                     ])
-                    let size = text.size(), middle = slider.convert(slider.rectOfTickMark(at: index), to: self).midX
-                    text.draw(at: CGPoint(x: middle - size.width / 2, y: 30))
+                    text.draw(at: CGPoint(x: middle - text.size().width / 2, y: 31))
                 }
             case .colors(let low, let high):
-                let line = CGRect(x: 6, y: 31, width: bounds.width - 12, height: 3)
+                let line = CGRect(x: Self.inset, y: 31, width: bounds.width - 2 * Self.inset, height: 3)
                 NSGradient(colors: [low, .init(white: 0.75, alpha: 1), high])?.draw(in: NSBezierPath(roundedRect: line, xRadius: 1.5, yRadius: 1.5), angle: 0)
             }
         }

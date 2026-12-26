@@ -39,6 +39,8 @@ final class PhotoDesk: ObservableObject {
     private var draftName = ""
     /// The light that the RAW on show was taken in. Nil for a JPEG, whose colors only go warmer or cooler.
     @Published private(set) var light: RawLight?
+    /// Until a RAW is open whose notes do not have the light, its temperature and tint are not known.
+    @Published private(set) var isFindingLight = false
     /// The RAW on show, once exposure or white balance need it.
     private var raw: RawPhoto?
     private var openingRaw: Task<Void, Never>?, nextRaw: Task<Void, Never>?
@@ -568,6 +570,7 @@ final class PhotoDesk: ObservableObject {
 
     func words(for slider: Slider) -> String {
         let value = value(of: slider)
+        if isFindingLight, slider != .exposure { return "…" }
         return switch slider {
         case .exposure: PhotoAdjustment.stops(value)
         case .temperature where isRaw: WhiteBalance.words(kelvin: value)
@@ -577,6 +580,7 @@ final class PhotoDesk: ObservableObject {
 
     private func set(_ slider: Slider, to value: Double, in look: inout PhotoAdjustment) {
         guard let light else {
+            guard slider == .exposure || !isFindingLight else { return }
             switch slider {
             case .exposure: look.exposure = value
             case .temperature: look.warmth = value
@@ -659,6 +663,7 @@ final class PhotoDesk: ObservableObject {
     /// Gets the RAW on show ready, so that a slider follows at once. Until then, the camera's picture stands in.
     func openRaw() {
         guard raw == nil, openingRaw == nil, !isOnCard, let current, let file = current.rawFile else { return }
+        isFindingLight = light == nil
         openingRaw = Task {
             // Photos that are only leafed through are not opened.
             if await !RawRoom.shared.has(file) { try? await Task.sleep(for: .milliseconds(120)) }
@@ -667,6 +672,7 @@ final class PhotoDesk: ObservableObject {
             guard !Task.isCancelled else { return }
             (raw, openingRaw) = (found, nil)
             if let found, light != found.light { light = found.light }
+            isFindingLight = false
             if adjustment.changesLight {
                 madeFull = nil
                 develop()
@@ -688,6 +694,7 @@ final class PhotoDesk: ObservableObject {
         openingRaw?.cancel()
         nextRaw?.cancel()
         openingRaw = nil
+        if isFindingLight { isFindingLight = false }
         raw?.dropFull()
         raw = nil
     }

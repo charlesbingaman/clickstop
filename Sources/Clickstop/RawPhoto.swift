@@ -28,7 +28,7 @@ final class RawPhoto: @unchecked Sendable {
 
     /// Reads the white balance alone, which takes a thousandth of a second. Nil if the camera's notes do not have it.
     static func light(of file: URL) -> RawLight? {
-        guard PhotoKinds.isRaw(file), let notes = PhotoFile(file), let neutral = notes.neutral else { return nil }
+        guard PhotoKinds.isRaw(file), let notes = PhotoFile(lightOf: file), let neutral = notes.neutral else { return nil }
         return RawLight(camera: notes.facts.camera, neutral: neutral)
     }
 
