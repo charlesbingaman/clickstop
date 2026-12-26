@@ -43,7 +43,7 @@ for _ in $(seq 60); do [ -n "$(process)" ] && break; sleep 0.5; done
 began=$(process)
 [ -n "$began" ] || { echo "The app did not start" >&2; exit 1; }
 name="Script $(date +%H%M%S)"
-expect "is there" 'version' '0.1*'
+expect "is there" 'version' "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
 expect "a setting" 'recording' 'false'
 expect "waits for the camera" 'take photo without focusing
     camera connected' 'true'
