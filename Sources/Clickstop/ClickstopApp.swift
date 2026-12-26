@@ -62,6 +62,7 @@ struct ClickstopApp: App {
         Window("Keyboard Shortcuts", id: "shortcuts") {
             ShortcutList(model: delegate.model, settings: delegate.settings)
         }
+        .defaultSize(width: 540, height: 720)
         .windowResizability(.contentSize)
         .commandsRemoved()
     }
