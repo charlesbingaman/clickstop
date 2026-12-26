@@ -216,6 +216,8 @@ extension KeyMap {
         /// Whether it can be changed.
         public let isFixed: Bool
 
+        public init(title: String, parts: [Part], isFixed: Bool = false) { (self.title, self.parts, self.isFixed) = (title, parts, isFixed) }
+
         /// "S, or ⇧S while culling"
         var text: String {
             var text = ""
