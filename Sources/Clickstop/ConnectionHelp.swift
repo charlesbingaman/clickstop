@@ -130,7 +130,7 @@ struct ConnectionHelp: View {
     @ViewState private var asksUse: Bool
     @Environment(\.openWindow) private var openWindow
 
-    init(model: ShootingModel, help: HelpDesk, isSimple: Bool) {
+    init(model: ShootingModel, help: HelpDesk, isSimple: Bool = false) {
         (self.model, self.help, self.isSimple, wireless) = (model, help, isSimple, model.wireless)
         _asksUse = ViewState(initialValue: help.use == nil)
     }
