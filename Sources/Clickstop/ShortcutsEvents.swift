@@ -39,8 +39,8 @@ enum ShortcutsEvents {
             choices.addsToRecentItems = false
             _ = try await NSWorkspace.shared.openApplication(at: place, configuration: choices)
         }
-        let message = NSAppleEventDescriptor(eventClass: code(suite), eventID: code(event), targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: id),
-                                             returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        nonisolated(unsafe) let message = NSAppleEventDescriptor(eventClass: code(suite), eventID: code(event), targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: id),
+                                                                returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
         for (name, value) in values { message.setParam(value, forKeyword: code(name)) }
         // It waits until the shortcut has ended, so it needs a thread of its own.
         return try await withCheckedThrowingContinuation { done in

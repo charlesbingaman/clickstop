@@ -39,4 +39,4 @@ jobs:
         run: |
           for _ in $(seq 20); do ls ~/Library/Logs/DiagnosticReports | grep -q Clickstop && break; sleep 2; done
           cat ~/Library/Logs/DiagnosticReports/Clickstop*.ips | cut -c1-300 | head -400 || true
-          log show --last 5m --predicate 'process == "Clickstop Demo" AND (messageType == error OR messageType == fault)' --style compact | cut -c1-400 | tail -30
+          log show --last 5m --predicate 'process BEGINSWITH "Clickstop" AND (messageType == error OR messageType == fault)' --style compact | cut -c1-400 | tail -30
