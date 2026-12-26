@@ -29,7 +29,7 @@ jobs:
           b='https://raw.pixls.us/getfile.php/'
           for u in '4694/nice/Canon%20-%20EOS%20R5%20-%203:2.CR3' '4698/nice/Canon%20-%20EOS%20R5%20-%203:2.CR3' '2974/nice/Canon%20-%20EOS%205DS%20R%20-%20RAW%20(3:2).CR2'; do n=$((n+1)); curl -sL -g --max-time 200 "$b$u" -o "$d/2026.12.26_Samples_000$n.${u##*.}"; done
           ls -l "$d" > shots/files.txt; (cd "$d" && shasum *) > shots/sums.txt
-          check/look.sh shots raws beside bright
+          check/look.sh shots raws bright
           (cd /tmp/library/2026.12.26*/Day && shasum *.CR?) | diff - shots/sums.txt > shots/changed.txt || true
           find /tmp/library "$TMPDIR/Clickstop demo" -name adjustments.json -exec cat {} + > shots/adjustments.txt || true
       - name: Hand over
