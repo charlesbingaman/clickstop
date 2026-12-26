@@ -10,6 +10,17 @@ import Testing
         #expect(facts.focusAreas.count == 2)
     }
 
+    /// The R5 has it behind the pictures, among the notes of the moment.
+    @Test func readsTheWhiteBalanceOfACR3() throws {
+        let data = SampleFiles.cr3(levels: [1659, 1024, 1024, 2315])
+        #expect(PhotoFile(data).neutral == nil && PhotoFile(data).pictures.count == PhotoFile(SampleFiles.cr3()).pictures.count)
+        let neutral = try #require(PhotoFile(lightOf: data).neutral)
+        #expect(abs(neutral.x - 1024 / 1659) < 1e-9 && neutral.y == 1 && abs(neutral.z - 1024 / 2315) < 1e-9)
+        #expect(PhotoFile(lightOf: SampleFiles.cr3()).neutral == nil)
+        // A file that ends too early is not read past its end.
+        for count in stride(from: 100, to: data.count, by: 701) { _ = PhotoFile(lightOf: data.prefix(count)) }
+    }
+
     @Test func readsACR3() throws {
         let data = SampleFiles.cr3()
         let photo = PhotoFile(data)

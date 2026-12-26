@@ -15,12 +15,20 @@ public struct PhotoFile: Sendable {
     public private(set) var pictures: [Picture] = []
     /// False when only macOS can open the file, so there are no notes here either.
     public private(set) var isUnderstood = false
-    /// What the sensor gives for gray in the white balance the camera chose, as red, green and blue. Only from Canon's RAW files.
+    /// What the sensor gives for gray in the white balance the camera chose, as red, green and blue. Only from Canon's RAW files, and from a CR3
+    /// only with `init(lightOf:)`.
     public private(set) var neutral: SIMD3<Double>?
+    private let isLit: Bool
     /// Only if they were asked for.
     private(set) var details: PhotoDetails?
 
     public init?(_ url: URL) { self.init(url, isDetailed: false) }
+
+    /// Reads the white balance too. A CR3 has it far behind, after the pictures.
+    public init?(lightOf url: URL) {
+        guard let source = ByteSource(url) else { return nil }
+        self.init(source, false, isLit: true)
+    }
 
     init?(_ url: URL, isDetailed: Bool) {
         guard let source = ByteSource(url) else { return nil }
@@ -28,9 +36,11 @@ public struct PhotoFile: Sendable {
     }
 
     public init(_ data: Data) { self.init(ByteSource(data), false) }
+    init(lightOf data: Data) { self.init(ByteSource(data), false, isLit: true) }
     init(_ data: Data, isDetailed: Bool) { self.init(ByteSource(data), isDetailed) }
 
-    private init(_ source: ByteSource, _ isDetailed: Bool) {
+    private init(_ source: ByteSource, _ isDetailed: Bool, isLit: Bool = false) {
+        self.isLit = isLit
         if isDetailed { details = PhotoDetails() }
         guard let start = source.read(at: 0, count: 12) else { return }
         if start.starts(with: [0xFF, 0xD8]) {
@@ -203,6 +213,8 @@ public struct PhotoFile: Sendable {
             } else if box.name == "trak", isFirstTrack {
                 isFirstTrack = false
                 readFullSize(box, block, source)
+            } else if box.name == "trak", isLit {
+                readTimed(box, block, source)
             }
         }
     }
@@ -234,21 +246,47 @@ public struct PhotoFile: Sendable {
 
     /// The first track is a JPEG of the whole photo.
     private mutating func readFullSize(_ track: Box, _ block: ByteBlock, _ source: ByteSource) {
-        var inside = track
+        let place = Self.place(of: track, block)
+        add(place.offset, place.count, facts.width.map { max($0, facts.height ?? 0) }, in: source)
+    }
+
+    /// One track has notes of the moment of the shot, as in a movie. Some of them are maker notes, with the white balance.
+    private mutating func readTimed(_ track: Box, _ block: ByteBlock, _ source: ByteSource) {
+        let place = Self.place(of: track, block)
+        guard place.kind == "CTMD", let offset = place.offset, let count = place.count, count < 4_000_000, let data = source.read(at: offset, count: count) else { return }
+        func number(_ place: Int) -> Int { data.count >= place + 4 ? (0..<4).reduce(0) { $0 | Int(data[place + $1]) << (8 * $1) } : 0 }
+        var record = 0
+        while record + 12 <= data.count, neutral == nil {
+            let end = record + number(record), kind = Int(data[record + 4])
+            guard end >= record + 12, end <= data.count else { return }
+            var part = record + 12
+            while (7...9).contains(kind), part + 8 <= end {
+                let next = part + number(part)
+                guard next > part + 8, next <= end else { break }
+                if number(part + 4) == 0x927C, let tiff = TIFFBlock(Data(data[part + 8..<next])) { readNeutral(tiff, tiff.table(at: tiff.firstTable).tags) }
+                part = next
+            }
+            record = end
+        }
+    }
+
+    /// Where the first part of a track is, and what kind it is.
+    private static func place(of track: Box, _ block: ByteBlock) -> (kind: String?, offset: Int?, count: Int?) {
+        var inside = track, kind: String?, offset: Int?, count: Int?
         for name in ["mdia", "minf", "stbl"] {
-            guard let next = Box.list(in: block, from: inside.body, to: inside.end).first(where: { $0.name == name }) else { return }
+            guard let next = Box.list(in: block, from: inside.body, to: inside.end).first(where: { $0.name == name }) else { return (nil, nil, nil) }
             inside = next
         }
-        var offset: Int?, count: Int?
         for box in Box.list(in: block, from: inside.body, to: inside.end) {
             switch box.name {
+            case "stsd": kind = block.text(box.body + 12, 4)
             case "stsz": count = block.u32(box.body + 4).flatMap { $0 > 0 ? $0 : block.u32(box.body + 12) }
             case "co64": offset = block.u64(box.body + 8)
             case "stco": offset = block.u32(box.body + 8)
             default: break
             }
         }
-        add(offset, count, facts.width.map { max($0, facts.height ?? 0) }, in: source)
+        return (kind, offset, count)
     }
 
     /// Takes a picture on only if there really is a JPEG in that place.

@@ -563,7 +563,7 @@ struct PhotoColumn: View {
     }
 
     private func tones(_ item: CullItem) -> some View {
-        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isLow: isRow).background(Theme.panel, in: Self.shape).edged()
+        TonesCard(meter: desk.meter, pointed: desk.pointed, settings: settings, item: item, isAdjusted: desk.adjustment.changesLight && !desk.showsOriginal, isLow: isRow).background(Theme.panel, in: Self.shape).edged()
     }
 
     /// What goes on below fades out, so that one can tell.

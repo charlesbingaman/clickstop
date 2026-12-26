@@ -10,7 +10,8 @@ var targets: [Target] = [
     .target(name: "CanonPTP", dependencies: ["Cameras", "PTP"]),
     .target(name: "SonyPTP", dependencies: ["Cameras", "PTP"]),
     .target(name: "Wireless", dependencies: ["Cameras", "CanonPTP"]),
-    .target(name: "LiveTools"),
+    // It works through every pixel. Unoptimized, that would hold up all other tests for minutes.
+    .target(name: "LiveTools", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
     .target(name: "Looks"),
     .target(name: "Shoots"),
     .target(name: "ClientPage"),
