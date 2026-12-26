@@ -84,11 +84,11 @@ struct ShootBar: ViewModifier {
 
     /// - Parameter isNamed: whether its name stands beside the symbol. Few buttons leave the room, and who is new here takes a magnifying glass for a search.
     @ToolbarContentBuilder private func boxItem(isNamed: Bool) -> some CustomizableToolbarContent {
-        // In the smallest window it would push others out, and there the menu and the key are left.
-        if !isNarrow {
+        // Between many buttons in the smallest window it would push others out, and there the menu and the key are left.
+        if isNamed || !isNarrow {
             ToolbarItem(id: "box", placement: .primaryAction) {
                 Button { settings.box.toggle() } label: {
-                    if isNamed { Label("Type What You Want", systemImage: "magnifyingglass").labelStyle(.titleAndIcon) } else { Label("Type What You Want", systemImage: "magnifyingglass") }
+                    if isNamed, !isNarrow { Label("Type What You Want", systemImage: "magnifyingglass").labelStyle(.titleAndIcon) } else { Label("Type What You Want", systemImage: "magnifyingglass") }
                 }
                 .tip("Type what you want: every command in one box", .commandBox)
             }

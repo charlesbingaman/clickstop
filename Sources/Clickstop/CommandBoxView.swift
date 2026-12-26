@@ -239,7 +239,16 @@ private struct BoxField: NSViewRepresentable {
             // Another window of the app that comes to the front ends it. Another app does not, so one can look something up.
             watching = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
                 let window = note.object as? NSWindow
-                MainActor.assumeIsolated { if let self, let own = self.field?.window, window !== own { self.box.close() } }
+                MainActor.assumeIsolated { self?.leave(for: window) }
+            }
+        }
+
+        /// Only if the keyboard stays there. Some windows of the Mac have it for a blink of an eye.
+        private func leave(for window: NSWindow?) {
+            guard let own = field?.window, window !== own else { return }
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(120))
+                if self?.field?.window === own, let key = NSApp.keyWindow, key !== own { self?.box.close() }
             }
         }
 

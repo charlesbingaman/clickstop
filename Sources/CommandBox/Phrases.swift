@@ -108,11 +108,11 @@ enum Phrases {
     }
 
     static let values: [Value] = [
-        .init(.quality, ["raw", "raw only", "only raw", "shoot raw", "shoot in raw", "just raw", "full raw", "uncompressed raw", "switch to raw"], ["=raw", "raw !craw !jpeg !heif"]),
-        .init(.quality, ["craw", "compressed raw", "small raw", "c-raw", "compact raw"], ["=craw", "craw !jpeg !heif", "compressed !jpeg"]),
-        .init(.quality, ["raw plus jpeg", "raw and jpeg", "raw jpeg", "raw jpg", "raw plus jpg", "raw and jpg", "shoot raw and jpeg", "shoot raw plus jpeg", "jpeg and raw", "jpeg plus raw", "raw with jpeg", "both raw and jpeg"], ["raw jpeg large !craw", "raw jpeg !craw", "raw jpeg"]),
+        .init(.quality, ["raw", "raw only", "only raw", "shoot raw", "shoot in raw", "just raw", "full raw", "uncompressed raw", "switch to raw"], ["=raw", "raw !craw !+"]),
+        .init(.quality, ["craw", "compressed raw", "small raw", "c-raw", "compact raw"], ["=craw", "craw !+", "sraw !+", "mraw !+", "compressed !+"]),
+        .init(.quality, ["raw plus jpeg", "raw and jpeg", "raw jpeg", "raw jpg", "raw plus jpg", "raw and jpg", "shoot raw and jpeg", "shoot raw plus jpeg", "jpeg and raw", "jpeg plus raw", "raw with jpeg", "both raw and jpeg"], ["raw + large fine !craw !mraw !sraw !heif", "raw + !craw !mraw !sraw !heif", "raw + !heif"]),
         .init(.quality, ["jpeg", "jpg", "jpeg only", "jpg only", "only jpeg", "just jpeg", "shoot jpeg", "shoot in jpeg", "shoot jpg", "no raw", "large jpeg", "fine jpeg"], ["jpeg large fine !raw", "jpeg large !raw", "jpeg !raw"]),
-        .init(.quality, ["small jpeg", "small jpeg only"], ["jpeg small !raw", "=jpeg_s"]),
+        .init(.quality, ["small jpeg", "small jpeg only"], ["jpeg small !raw"]),
         .init(.quality, ["heif", "heic", "shoot heif", "heif only"], ["heif large !raw", "heif !raw", "heif"]),
         .init(.drive, ["burst", "burst mode", "burst shooting", "continuous", "continuous shooting", "continuous drive", "rapid fire", "machine gun", "sports mode", "fast burst", "high speed burst", "high speed", "high speed continuous", "continuous high"], ["=continuous_high", "high continuous !silent !+", "high continuous", "continuous !low", "continuous"]),
         .init(.drive, ["fastest burst", "maximum speed", "highest speed", "continuous high plus"], ["high+", "high continuous !silent", "continuous"]),

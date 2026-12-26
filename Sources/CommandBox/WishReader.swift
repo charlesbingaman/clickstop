@@ -14,6 +14,11 @@ public struct WishReader {
         public var isWhole: Bool { !wishes.isEmpty && unclear.isEmpty }
     }
 
+    /// "Don't take a photo": it must start nothing.
+    static func isRefused(_ text: String) -> Bool {
+        text.range(of: #"^(please )?(cancel|stop)\b|\b(don'?t|do not|never|not)\b"#, options: [.regularExpression, .caseInsensitive]) != nil && text.range(of: #"\buntil\b"#, options: [.regularExpression, .caseInsensitive]) == nil
+    }
+
     /// - Parameter lexicon: what has a name now.
     public static func read(_ text: String, _ lexicon: Lexicon = .commands) -> Sentence {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -24,7 +29,7 @@ public struct WishReader {
         }
         let sentence = understood(rewritten(text), lexicon)
         // "Don't take a photo" is no order to take one.
-        let isRefused = text.range(of: #"^(please )?(cancel|stop)\b|\b(don'?t|do not|never|not)\b"#, options: [.regularExpression, .caseInsensitive]) != nil && text.range(of: #"\buntil\b"#, options: [.regularExpression, .caseInsensitive]) == nil
+        let isRefused = Self.isRefused(text)
         return isRefused && sentence.wishes.contains(where: \.takesPhotos) ? Sentence() : sentence
     }
 
