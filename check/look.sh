@@ -28,12 +28,12 @@ edit() {
     begin 1512 945 "$light"; key 2 "command down" 3; key a "command down" 1; box; say "4 stars"; shot grid-1; code 36 "" 2; shot grid-2; box; say "photos from the last 30 days"; shot grid-3; code 36 "" 2; shot grid-4; stop
 }
 keys() {
-    begin 1512 945 '{"appearance":"Dark"}'; code 49 "" 3
+    begin 1512 945 '{"appearance":"Dark"}'; sleep 2; code 53; code 53; code 49 "" 3
     key "?" "" 2; shot keys-1-live; key 2 "command down" 3; shot keys-2-library
     key f "command down" 1; key "cmd e" "" 1; shot keys-3-typed; key a "command down" 0.3; key i "{shift down, command down}" 1.5; shot keys-4-pressed
     key a "command down" 0.3; key "focus" "" 1; shot keys-5-name; key a "command down" 0.3; key "purple" "" 1; shot keys-6-none; key a "command down" 0.3; key "xyzzy" "" 1; shot keys-7-nothing
     key a "command down" 0.3; code 51 "" 1; code 53 "" 1; shot keys-8-cleared; key i "{shift down, command down}" 4; shot keys-9-import; code 53
-    key , "command down" 3; shot keys-10-settings; stop
+    defaults write app.clickstop.tryout settingsPane -string Shortcuts; key , "command down" 3; shot keys-10-settings; stop
     begin 1100 720 "$light"; code 49 "" 3; code 48 "" 2; key "?" "" 2; shot keys-11-photo-light; stop
 }
 for scene in "$@"; do "$scene"; done
