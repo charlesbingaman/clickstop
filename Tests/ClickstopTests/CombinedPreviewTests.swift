@@ -14,6 +14,9 @@ import Testing
     Issue.record("Waited for too long")
 }
 
+/// AppKit has a Picture of its own.
+private typealias Shown = Clickstop.Picture
+
 /// Focus stacks and brackets seen as one photo, without a window.
 @MainActor @Suite struct CombinedPreviewTests {
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -66,8 +69,8 @@ import Testing
         #expect(preview.title == "HDR preview of 3 photos")
         #expect(preview.findings.map(\.words) == ["Highlights hold", "Shadows hold"])
         // The window is white in the middle exposure, and not here.
-        let single = try #require(Clickstop.Picture(Self.picture(stops: 0))), picture = try #require(preview.picture)
-        func white(_ picture: Clickstop.Picture) -> Int { stride(from: 0.7, to: 0.97, by: 0.01).count { (picture.color(at: CGPoint(x: $0, y: 0.5))?.patch.red ?? 0) > 250 } }
+        let single = try #require(Shown(Self.picture(stops: 0))), picture = try #require(preview.picture)
+        func white(_ picture: Shown) -> Int { stride(from: 0.7, to: 0.97, by: 0.01).count { (picture.color(at: CGPoint(x: $0, y: 0.5))?.patch.red ?? 0) > 250 } }
         #expect(white(single) > 5 && white(picture) < white(single) / 2, "\(white(single)) \(white(picture))")
         // Escape goes back to the photo that was open.
         #expect(desk.stepBack() && desk.combined == nil && desk.current?.name == "P1")
@@ -108,7 +111,9 @@ import Testing
         let desk = desk()
         desk.show(at: 0)
         desk.toggleCombined()
+        undo.beginUndoGrouping()
         desk.run(.flag(.pick))
+        undo.endUndoGrouping()
         #expect(desk.items.map { desk.marks[$0.id].flag } == [.pick, .pick, .pick, nil])
         undo.undo()
         #expect(desk.items.allSatisfy { desk.marks[$0.id].isEmpty })

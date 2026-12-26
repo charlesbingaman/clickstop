@@ -216,8 +216,8 @@ extension CombinedPreview {
         // One photo at the end of many covers half a step only. If it has much more, the subject may go on beyond it.
         let much = max(0.25, 1.5 / Double(max(count, 1)))
         if check.hasDetail, count > 2 {
-            for (part, name, place) in [(check.atStart, "first", "before"), (check.atEnd, "last", "after")] where part > much {
-                all.append(Finding(tone: .note, words: "\(percent(part)) of the detail is sharpest in the \(name) photo", advice: "Zoom in there. If it is soft, the stack has to go on \(place) it."))
+            for (part, name, remedy) in [(check.atStart, "first", "Start the stack a little earlier"), (check.atEnd, "last", "Let the stack go on a little further")] where part > much {
+                all.append(Finding(tone: .note, words: "\(percent(part)) of the detail is sharpest in the \(name) photo", advice: "\(remedy) if that end is still soft."))
             }
         }
         return all + left(out: strays, of: count)
