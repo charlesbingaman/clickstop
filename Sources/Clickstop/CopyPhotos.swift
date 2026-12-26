@@ -92,7 +92,8 @@ final class PhotoCopier: ObservableObject {
 
     nonisolated private static func export(_ photo: ExportedPhoto, _ longEdge: Int?, to folder: URL) async throws -> URL? {
         guard let file = photo.record.shown else { throw CocoaError(.fileNoSuchFile) }
-        return try PhotoCopies.add(ExportPicture.jpeg(of: file, longEdge: longEdge, turn: photo.turn, notes: photo.notes), named: photo.record.name, in: folder)
+        return try PhotoCopies.add(ExportPicture.jpeg(of: file, longEdge: longEdge, turn: photo.turn, notes: photo.notes), named: photo.record.name, in: folder,
+                                   isSame: ExportPicture.isSame)
     }
 
     private func begin(_ word: String, _ count: Int) {

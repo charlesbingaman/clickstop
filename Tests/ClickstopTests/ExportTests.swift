@@ -25,10 +25,21 @@ import Testing
     }
 
     private func until(_ isDone: () -> Bool) async throws {
-        // Long, because on a busy Mac the other tests can keep the work waiting for more than a minute.
-        let end = ContinuousClock.now + .seconds(240)
-        while !isDone(), .now < end { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isDone())
+    }
+
+    /// The Mac writes the words in another order now and then, which made a second file of the same photo.
+    @Test func theSamePhotoIsKnownWhateverTheOrderOfItsWords() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = try photo("P_1").files[0]
+        func made(_ caption: String, longEdge: Int = 600) throws -> Data {
+            let notes = PhotoNotes(creator: "A Name", copyright: "© 2026 A Name", caption: caption, keywords: "fruit, still life")
+            return try ExportPicture.jpeg(of: file, longEdge: longEdge, turn: .none, notes: notes)
+        }
+        let first = try made("Pears")
+        #expect(try (0..<30).allSatisfy { _ in try ExportPicture.isSame(first, made("Pears")) })
+        #expect(try !ExportPicture.isSame(first, made("Plums")) && !ExportPicture.isSame(first, made("Pears", longEdge: 500)))
     }
 
     @Test func aSmallerJPEGCarriesTheCopyright() async throws {

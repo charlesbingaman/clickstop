@@ -72,6 +72,29 @@ enum ExportPicture {
             return output as Data
         }
     }
+
+    /// Whether two JPEGs made here are the same photo with the same words. The Mac writes the copyright, name and keywords in another
+    /// order now and then, so their bytes cannot be compared, and the photo would be added again each time.
+    nonisolated static func isSame(_ one: Data, _ other: Data) -> Bool {
+        if one == other { return true }
+        guard let pixels = pixels(of: one), pixels == Self.pixels(of: other), let words = words(of: one), let others = Self.words(of: other) else { return false }
+        return words.isEqual(to: others)
+    }
+
+    /// The coded picture, which comes after all other parts of the file.
+    nonisolated private static func pixels(of jpeg: Data) -> Data? {
+        let bytes = [UInt8](jpeg)
+        var at = 2
+        while at + 3 < bytes.count, bytes[at] == 0xFF {
+            if bytes[at + 1] == 0xDA { return Data(bytes[at...]) }
+            at += 2 + Int(bytes[at + 2]) << 8 + Int(bytes[at + 3])
+        }
+        return nil
+    }
+
+    nonisolated private static func words(of jpeg: Data) -> NSDictionary? {
+        CGImageSourceCreateWithData(jpeg as CFData, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) }
+    }
 }
 
 private extension PhotoNotes {

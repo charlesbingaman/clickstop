@@ -84,7 +84,8 @@ public struct PhotoCopies: Sendable {
     }
 
     /// Writes a JPEG that was made here. An older one stays, and the new one gets a number. Nil if the same one is there already.
-    public static func add(_ picture: Data, named name: String, in folder: URL) throws -> URL? {
+    /// - Parameter isSame: whether two files hold the same photo, though not every byte is the same.
+    public static func add(_ picture: Data, named name: String, in folder: URL, isSame: (Data, Data) -> Bool = { $0 == $1 }) throws -> URL? {
         for number in 1... {
             let place = folder.appendingPathComponent(number == 1 ? name : "\(name) \(number)").appendingPathExtension("jpg")
             guard let there = size(of: place) else {
@@ -98,7 +99,7 @@ public struct PhotoCopies: Sendable {
                 }
                 return place
             }
-            if there == picture.count, try Data(contentsOf: place) == picture { return nil }
+            if there == picture.count, try isSame(Data(contentsOf: place), picture) { return nil }
         }
         return nil
     }
