@@ -73,8 +73,11 @@ public final class Sheet: @unchecked Sendable {
             line += b * across.y
             line += c * across.z
             line += d * across.w
-            least = pointwiseMin(least, pointwiseMin(pointwiseMin(a, b), pointwiseMin(c, d)))
-            most = pointwiseMax(most, pointwiseMax(pointwiseMax(a, b), pointwiseMax(c, d)))
+            // The library's own pointwiseMin takes far longer.
+            least.replace(with: a, where: a .< least); most.replace(with: a, where: a .> most)
+            least.replace(with: b, where: b .< least); most.replace(with: b, where: b .> most)
+            least.replace(with: c, where: c .< least); most.replace(with: c, where: c .> most)
+            least.replace(with: d, where: d .< least); most.replace(with: d, where: d .> most)
             sum += line * down[row]
         }
         // Beside an edge the sum goes too far, and light gray would count as white.
