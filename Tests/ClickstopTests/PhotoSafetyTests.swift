@@ -85,8 +85,9 @@ import Testing
         try await until { !model.isConnected }
         #expect(model.photosOnlyInCamera == 1 && files(ofSize: size) == 0)
         await camera.setUnplugged(false)
-        try await until { files(ofSize: size) == 1 }
-        #expect(model.photosNotSaved == 0 && model.notCopied.isEmpty)
+        // The file is on the disk a moment before the model hears of it.
+        try await until { model.photosNotSaved == 0 }
+        #expect(files(ofSize: size) == 1 && model.notCopied.isEmpty)
         await model.shutDown()
     }
 }

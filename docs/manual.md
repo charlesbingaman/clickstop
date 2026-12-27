@@ -1636,7 +1636,7 @@ Tips on buttons, the menu bar, this manual and the tour show your keys right awa
 
 Every command in one box, in your own words.
 
-The command bar is always there, in the middle of the title bar. Click it or press `⌘K`, type what you want, look at the first line below it, and press `Return`. Nothing happens before that.
+The command bar is in the middle of the title bar while you shoot, in the library and beside a large photo. While you import, or in a very narrow window, the key opens the same box over the window. Click the bar or press `⌘K`, type what you want, look at the first line below it, and press `Return`. Nothing happens before that.
 
 Type **?** to see everything you can type, or “? crop” for all about cropping.
 

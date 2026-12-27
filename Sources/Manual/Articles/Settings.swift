@@ -21,7 +21,7 @@ extension Handbook {
             ! help
             """),
         Article("command-box", "Type what you want", "magnifyingglass", "Every command in one box, in your own words.", words: "command box palette search type sentence natural language find anything commands spotlight", """
-            The command bar is always there, in the middle of the title bar. Click it or press {commandBox}, type what you want, look at the first line below it, and press {=Return}. Nothing happens before that.
+            The command bar is in the middle of the title bar while you shoot, in the library and beside a large photo. While you import, or in a very narrow window, the key opens the same box over the window. Click the bar or press {commandBox}, type what you want, look at the first line below it, and press {=Return}. Nothing happens before that.
 
             Type **?** to see everything you can type, or "? crop" for all about cropping.
 
