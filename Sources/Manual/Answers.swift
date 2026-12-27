@@ -30,6 +30,8 @@ struct Answers: Sendable {
         var asked: [Set<String>] = []
         /// All words of these questions.
         var known: Set<String> = []
+        /// All of them, because most words are in none.
+        var all: Set<String> = []
     }
     private struct Page: Sendable { let title: Set<String>, words: Set<String>, all: Set<String> }
 
@@ -57,6 +59,7 @@ struct Answers: Sendable {
             passages[place].known.formUnion(words)
             known[passages[place].page].formUnion(words)
         }
+        for place in passages.indices { passages[place].all = passages[place].own.union(passages[place].title).union(passages[place].heading).union(passages[place].known) }
         (self.passages, self.pages) = (passages, pages)
         counts = known.reduce(into: [:]) { counts, words in for word in words { counts[word, default: 0] += 1 } }
     }
@@ -150,29 +153,39 @@ struct Answers: Sendable {
         let asked = Set(terms.flatMap(\.words.keys))
         func share(_ words: Set<String>) -> Double { words.isEmpty ? 0 : Double(words.intersection(asked).count) / Double(words.count) }
         let whole = terms.reduce(0) { $0 + $1.weight }
+        // The other way round, since it is asked with each letter: for a word, the terms that it stands for.
+        var meant: [String: [(term: Int, likeness: Double)]] = [:]
+        for (number, term) in terms.enumerated() { for (word, likeness) in term.words { meant[word, default: []].append((number, likeness)) } }
+        let onPages = pages.map { page in
+            terms.map { term in
+                term.words.reduce(0.0) { best, word in
+                    guard page.all.contains(word.key) else { return best }
+                    return max(best, (page.title.contains(word.key) ? 0.85 : page.words.contains(word.key) ? 0.75 : 0.4) * word.value)
+                }
+            }
+        }
         var best: [Int: (passage: Passage, worth: Double)] = [:]
         for passage in passages {
             let page = pages[passage.page]
             let under = passage.heading.count > 1 && share(passage.heading) == 1 ? 1 : 0.75
             var found = 0.0, near = 0.0
-            for term in terms {
-                var worth = 0.0, close = 0.0
-                for (word, likeness) in term.words {
-                    if passage.title.contains(word) { close = max(close, likeness) } else if passage.own.contains(word) { close = max(close, 0.9 * likeness) } else if passage.heading.contains(word) { close = max(close, under * likeness) } else if passage.known.contains(word) { close = max(close, 0.7 * likeness) }
-                    if page.title.contains(word) { worth = max(worth, 0.85 * likeness) } else if page.words.contains(word) { worth = max(worth, 0.75 * likeness) } else if page.all.contains(word) { worth = max(worth, 0.4 * likeness) }
+            for (number, term) in terms.enumerated() {
+                var close = 0.0
+                for (word, likeness) in term.words where passage.all.contains(word) {
+                    let part = passage.title.contains(word) ? 1 : passage.own.contains(word) ? 0.9 : passage.heading.contains(word) ? under : 0.7
+                    close = max(close, part * likeness)
                 }
-                found += max(worth, close) * term.weight
+                found += max(onPages[passage.page][number], close) * term.weight
                 near += close * term.weight
             }
             // The question that comes closest among those written down for it.
             let same = passage.asked.reduce(0.0) { best, known in
-                var hit = 0.0, used: Set<String> = []
-                for term in terms {
-                    guard let word = term.words.filter({ known.contains($0.key) }).max(by: { ($0.value, $1.key) < ($1.value, $0.key) }) else { continue }
-                    hit += word.value * term.weight
-                    used.insert(word.key)
+                var hits: [Int: (word: String, likeness: Double)] = [:]
+                for word in known {
+                    for (term, likeness) in meant[word] ?? [] where hits[term].map({ (likeness, $0.word) > ($0.likeness, word) }) ?? true { hits[term] = (word, likeness) }
                 }
-                guard hit > 0 else { return best }
+                guard !hits.isEmpty else { return best }
+                let hit = hits.reduce(0) { $0 + $1.value.likeness * terms[$1.key].weight }, used = Set(hits.values.map(\.word))
                 return max(best, 2 * hit / (whole + known.reduce(0) { $0 + (used.contains($1) ? 0 : weight(of: $1)) } + hit))
             }
             guard found / whole >= Self.least || same >= Self.alike else { continue }

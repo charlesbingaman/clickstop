@@ -69,9 +69,11 @@ public enum Handbook {
     public struct Index: Sendable {
         private let pages: [(article: Article, title: String, words: String, headings: String, text: String)]
         private let answers: Later<Answers>
+        /// With the keys that the app comes with, once for everyone.
+        private static let usual = Later { Answers(KeyMap()) }
 
         public init(_ keys: KeyMap = KeyMap()) {
-            answers = Later { Answers(keys) }
+            answers = keys == KeyMap() ? Self.usual : Later { Answers(keys) }
             pages = Handbook.articles.map { article in
                 let headings = article.blocks.compactMap { if case .heading(let title) = $0 { title } else { nil } }.joined(separator: " ")
                 let commands = article.commands.map(\.title).joined(separator: " ")
