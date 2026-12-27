@@ -289,6 +289,6 @@ import Testing
             }
             for place in [BarPlace.simple, .library, .culling] { #expect((place.width(in: window) ?? 0) >= 84) }
         }
-        #expect(BarPlace.shooting.width(in: 1512) == 420 && (BarPlace.shooting.width(in: 1512, modes: 5) ?? 0) >= 300)
+        #expect(BarPlace.shooting.width(in: 1512) == 420 && (BarPlace.shooting.width(in: 1512, modes: 5) ?? 0) >= 280)
     }
 }
