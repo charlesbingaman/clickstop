@@ -22,12 +22,17 @@ enum BarPlace {
         case .shooting: 890 + name
         case .simple: 775 + name
         case .culling: 880
-        case .library: 1000
+        // The search field grows by 50 points as soon as someone types in it, and the longest order takes 30 more than the usual one.
+        case .library: 1140
         }
         let room = window - taken - beside
         if room >= Self.least { return min(room, modes == 0 ? 420 : 320) }
         // Every other button there is reached by the key or the menu as well, but not as quickly.
-        return self == .shooting && modes > 0 && window < 1140 ? nil : 84
+        return switch self {
+        case .shooting: modes > 0 && window < 1140 ? nil : 84
+        case .library: window < 1200 ? nil : 84
+        case .simple, .culling: 84
+        }
     }
 }
 

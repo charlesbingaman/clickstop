@@ -289,7 +289,9 @@ import Testing
                 #expect(width <= 420 && (width == 84 || width >= BarPlace.least))
                 if width > 84 { #expect(width + 860 <= window) }
             }
-            for place in [BarPlace.simple, .library, .culling] { #expect((place.width(in: window) ?? 0) >= 84) }
+            for place in [BarPlace.simple, .culling] { #expect((place.width(in: window) ?? 0) >= 84) }
+            // While someone searches the library, its buttons keep their places.
+            if let width = BarPlace.library.width(in: window) { #expect(window >= 1200 && (width == 84 || width + 1130 <= window)) } else { #expect(window < 1200) }
         }
         #expect(BarPlace.shooting.width(in: 1512) == 420 && (BarPlace.shooting.width(in: 1512, modes: 5) ?? 0) >= 280)
     }
