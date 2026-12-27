@@ -18,6 +18,7 @@ struct HelpWindow: View {
             detail.navigationTitle("Clickstop Help")
         }
         .searchable(text: $help.search, placement: .sidebar, prompt: "Search or ask a question")
+        .modifier(FindKey())
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button("Back", systemImage: "chevron.left", action: help.goBack).disabled(help.behind.isEmpty).keyboardShortcut("[").help("Back (\u{2318}[)")
@@ -260,4 +261,19 @@ struct UseButton: View {
 private extension String {
     /// In the middle of a sentence.
     var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
+/// Command-F goes to the search field, as in any window of the Mac that has one.
+private struct FindKey: ViewModifier {
+    @FocusState private var isSearching: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.searchFocused($isSearching).background {
+                Button("Find") { isSearching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
+            }
+        } else {
+            content
+        }
+    }
 }

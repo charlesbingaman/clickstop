@@ -49,7 +49,7 @@ last() {
     code 49 "" 3; code 48 "" 2; shot photo; key 2 "command down" 4; code 36 "" 3; shot culling-1; for w in 1100 1200 1300 1600; do size $w 800; shot "c-$w"; done; box; key "4 stars"; shot culling-2; stop
 }
 ask() {
-    begin 1300 800 "$light"; shot jump-1300; size 1512 900; shot jump-1512; size 1300 800; shot jump-1300b; size 1200 800; shot jump-1200; size 1600 900; shot jump-1600; size 1250 800; shot jump-1250; size 1100 800; shot jump-1100; size 1512 900
-    box; key "how do i get my photos into lightroom" "" 1; shot ask-6; code 36 "" 3; shot ask-7-page; tap 100 58; key "what do the red areas on the picture mean" "" 1.5; shot ask-8-help; tap 100 120; shot ask-9-help; tap 100 58; key a "command down" 0.3; key "how do i order a pizza" "" 1.5; shot ask-10-none; stop
+    begin 1300 800 "$light"; shot jump-1300; size 1512 900; shot jump-1512; size 1300 800; shot jump-1300b; size 1400 800; shot jump-1400; size 1600 900; size 1440 800; shot jump-1440; size 1150 800; size 1280 800; shot jump-1280; size 1512 900
+    box; key "how do i get my photos into lightroom" "" 1; code 36 "" 3; shot ask-7-page; key f "command down" 1; key "what do the red areas on the picture mean" "" 1.5; shot ask-8-help; code 125 "" 1.5; shot ask-9-help; tap 130 74; key a "command down" 0.3; key "how do i order a pizza" "" 1.5; shot ask-10-none; stop
 }
 for scene in "$@"; do "$scene"; done
