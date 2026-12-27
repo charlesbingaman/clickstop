@@ -12,6 +12,8 @@ public struct BoxRow: Identifiable, Equatable, Sendable {
         public init(_ title: String) { self.title = title }
 
         public static let recent = Group("Recent"), examples = Group("Try"), found = Group(""), guesses = Group("Not understood. The closest are")
+        /// For what a sentence asks and the app cannot do.
+        static let leftOut = Group("Help for what is left out"), manual = Group("From the manual")
     }
 
     /// No two lines of a list have the same.
@@ -29,6 +31,8 @@ public struct BoxRow: Identifiable, Equatable, Sendable {
     /// Whether the camera is set to this value already.
     public var isNow = false
 
+    /// Whether it is a passage of the manual, which wants to be read here already.
+    public internal(set) var isAnswer = false
     /// Whether it was read from a sentence, and not found by its name.
     public internal(set) var isSentence = false
 
@@ -135,6 +139,9 @@ public struct BoxList: Sendable {
         let wanted = WordMatch.wanted(text), words = WordMatch.words(text)
         // A command's own name is never read as something else: "Go to Shoot" takes no photo.
         if let own = Self.commands.first(where: { $0.match.title == words && CommandName.settings[$0.command] == nil }), sentence.wishes.first?.command != own.command { sentence = .init() }
+        // "Can I start a timelapse" starts none, and half a question is no order, but "can you take a photo" is only polite.
+        let isQuestion = Handbook.Index.isQuestion(text)
+        if isQuestion, !["can you", "could you", "will you"].contains(words.prefix(2).joined(separator: " ")), !sentence.isWhole || sentence.wishes.contains(where: \.takesPhotos) { sentence = .init() }
         // A setting has its list of values, not a sentence about one that the camera does not offer.
         if case .choose(let setting)? = sentence.wishes.first, stock.choices[setting]?.isEmpty != false, !stock.isConnected { sentence = .init() }
         var rows: [BoxRow] = []
@@ -155,10 +162,17 @@ public struct BoxList: Sendable {
             // First only if nothing has this name.
             rows.insert(row(sentence, text, stock), at: (found.first?.worth ?? 0) > 0.6 ? 1 : 0)
         }
-        let isQuestion = ["how", "why", "what", "where", "when", "help"].contains(text.lowercased().split(separator: " ").first ?? "")
         // Whoever has typed a whole sentence looks for no page about it.
-        let isDone = sentence.isWhole && !isQuestion && words.count > 2
-        let pages = text.count > 2 && !isDone ? help.find(text).prefix(isQuestion ? 3 : 1).map { BoxRow(id: "page \($0.id)", title: $0.title, symbol: "questionmark.circle", detail: "Help", wishes: [.page($0.id)]) } : []
+        let isDone = sentence.isWhole && (!isQuestion || words.count > 2)
+        var hits = text.count > 2 && !isDone && sentence.unclear.isEmpty ? isQuestion ? help.search(text, atMost: 3) : help.find(text).map { Handbook.Index.Hit($0) } : []
+        if hits.isEmpty, rows.isEmpty, words.count > 1 { hits = help.answers(to: text, isSure: true).map { Handbook.Index.Hit($0) } }
+        var pages = hits.prefix(isQuestion || rows.isEmpty ? 3 : 1).map(Self.row)
+        for part in sentence.unclear.prefix(3) {
+            if var answer = help.answers(to: part, atMost: 1, isSure: true).first.map({ Self.row(.init($0)) }), !pages.contains(where: { $0.id == answer.id }) {
+                answer.group = .leftOut
+                pages.append(answer)
+            }
+        }
         let isFinding = sentence.wishes.contains { if case .find = $0 { true } else { false } }
         let finds = !isFinding && !isDone && text.count > 1 && !isQuestion ? [BoxRow(id: "find", title: "Find photos: \(text)", symbol: "magnifyingglass", detail: "Library", wishes: [.find(text)])] : []
         // In the library, words that are nothing else are looked for in the photos.
@@ -172,7 +186,19 @@ public struct BoxList: Sendable {
             }
         }
         if rows.isEmpty, words.count > 1, stock.place != .grid { rows = guesses(wanted, stock).filter { !WishReader.isRefused(text) || !$0.wishes.contains(where: \.takesPhotos) } }
-        return isQuestion && rows.first?.group == .guesses ? pages + rows : rows + pages + finds
+        // To ask how something is done is not to ask for it, so the Return key opens the answer.
+        guard isQuestion, !sentence.isWhole, sentence.wishes.isEmpty else { return rows + pages + finds }
+        if pages.isEmpty { return [BoxRow(id: "no answer", title: "The manual has no answer to this", symbol: "questionmark.circle", wishes: [.page("")], note: "Ask in other words, or look through its pages")] + rows.filter { $0.group != .guesses }.prefix(3) }
+        for place in pages.indices { pages[place].group = .manual }
+        // What fits only by a word or two adds nothing to an answer.
+        return pages + rows.filter { $0.group != .guesses }.prefix(3)
+    }
+
+    private static func row(_ hit: Handbook.Index.Hit) -> BoxRow {
+        guard let answer = hit.answer else { return BoxRow(id: "page \(hit.id)", title: hit.article.title, symbol: "questionmark.circle", detail: "Help", wishes: [.page(hit.id)]) }
+        var row = BoxRow(id: "page \(answer.id)", title: answer.title, symbol: "questionmark.circle", detail: answer.title == answer.article.title ? "Help" : answer.article.title, wishes: [.page(answer.id)], note: answer.text)
+        row.isAnswer = true
+        return row
     }
 
     /// What only some of the words fit. None of it is chosen, so that the Return key does nothing that nobody asked for.
@@ -268,12 +294,17 @@ public struct BoxList: Sendable {
 
     private func row(_ sentence: WishReader.Sentence, _ text: String, _ stock: BoxStock) -> BoxRow {
         let wishes = sentence.wishes
-        var row = BoxRow(id: "sentence", title: Self.sentence(wishes.map(\.words)), symbol: wishes.count == 1 ? Self.symbol(wishes[0], stock) : "checklist", detail: now(wishes, stock) ?? (wishes.count == 1 ? stock.about(wishes[0]) : nil), wishes: wishes)
+        var row = BoxRow(id: "sentence", title: Self.sentence(wishes.map { if case .setUp(let plan) = $0 { "Set up: \(SeriesWords.words(for: plan))" } else { $0.words } }), symbol: wishes.count == 1 ? Self.symbol(wishes[0], stock) : "checklist", detail: now(wishes, stock) ?? (wishes.count == 1 ? stock.about(wishes[0]) : nil), wishes: wishes)
         row.isSentence = true
-        if !sentence.unclear.isEmpty { row.note = "Leaves out \(sentence.unclear.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", "))" }
+        row.note = Self.leftOut(sentence)
         // One thing that cannot be done now is dim. Of several, the others are done all the same.
         let warnings = wishes.compactMap { obstacle($0, stock) }, refusals = warnings.count(where: \.isRefusal)
-        if let first = warnings.first(where: \.isRefusal) ?? warnings.first { (row.note, row.isPossible) = (first.words, refusals < wishes.count) }
+        if let first = warnings.first(where: \.isRefusal) ?? warnings.first {
+            row.isPossible = refusals < wishes.count
+            // Of several, it says which one is not done.
+            let refused = wishes.count > 1 ? wishes.first { obstacle($0, stock)?.isRefusal == true } : nil
+            row.note = [row.note, refused.map { "Leaves out \u{201C}\($0.words)\u{201D}: \(first.words)" } ?? first.words].compactMap { $0 }.joined(separator: ". ")
+        }
         if case .turn(let command, let isOn)? = wishes.first, wishes.count == 1, stock.isOn(command) == isOn { row.note = isOn ? "Already on" : "Already off" }
         if case .turnEntry(let name, let isOn)? = wishes.first, wishes.count == 1, stock.entries.first(where: { $0.id == name.id })?.isOn == isOn { row.note = isOn ? "Already on" : "Already off" }
         if case .choose(let setting)? = wishes.first, row.isPossible {
@@ -283,6 +314,14 @@ public struct BoxList: Sendable {
             row.isPossible = stock.choices[setting]?.isEmpty == false
         }
         return row
+    }
+
+    /// What is not done, and what that means for the photos.
+    private static func leftOut(_ sentence: WishReader.Sentence) -> String? {
+        let parts = sentence.unclear.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
+        let photos = !sentence.holdsBack ? nil : sentence.wishes.contains { if case .setUp = $0 { true } else { false } } ? "it is only set up, and you start it" : "no photo is taken"
+        if parts.isEmpty { return photos.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
+        return "Leaves out \(parts)" + (photos.map { ", so \($0)" } ?? "")
     }
 
     private func obstacle(_ wish: Wish, _ stock: BoxStock) -> BoxStock.Warning? {

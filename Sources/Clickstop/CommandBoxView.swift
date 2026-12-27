@@ -194,7 +194,7 @@ private struct BoxLine: View {
                 Image(systemName: row.symbol).font(Theme.text(16)).frame(width: 26).foregroundStyle(isChosen ? .primary : .secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(Theme.text(15, isWide ? .semibold : .regular)).lineLimit(isWide ? 3 : 1).multilineTextAlignment(.leading)
-                    if let second { Text(second).font(Theme.text(12)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading) }
+                    if let second { Text(second).font(Theme.text(row.isAnswer ? 13 : 12)).foregroundStyle(.secondary).lineLimit(row.isAnswer ? 4 : 2).multilineTextAlignment(.leading) }
                 }
                 Spacer(minLength: 8)
                 if row.isNow { Image(systemName: "checkmark").font(Theme.text(13, .semibold)) } else if !isWide, let detail = row.detail {

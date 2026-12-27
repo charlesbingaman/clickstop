@@ -612,7 +612,7 @@ One press, many photos, and the camera as it was before when they are done.
 - **Bracket**: 3 to 19 photos with different shutter speeds, apertures or ISO values. **Automatic** takes the shutter speed on M and the compensation where the camera sets the exposure.
 - **Focus stack**: Photos from near to far, for a product that has to be sharp all the way.
 - **Bulb**: Exposures as long as you like. Clickstop sets the camera to B and back. A camera with B on a mode dial needs the dial there first.
-- **Repeat**: Any of these again, every few seconds or minutes, a number of times or until you stop it.
+- **Repeat**: A timelapse, or any of these again: every few seconds or minutes, a number of times or until you stop it.
 - **Schedule**: Starts and ends by the clock, also on chosen days of the week. Leave the Mac open and on power.
 
 `Space` starts the series, and `Space` or `Esc` stops it. The Mac stays awake while it runs. The panel says beforehand how long it takes and whether it fits on the card.
@@ -1671,11 +1671,17 @@ Part of a name is enough: “zebra” finds the warning for blown highlights, �
 - **Go on typing**: `⇧Return` does it, and you can type the next thing.
 - **Leave**: `Esc` or a click anywhere else.
 
-If only some of your words fit, the closest things are listed and none is chosen, so `Return` does nothing by mistake.
+#### When not all of it can be done
+
+The part that works is done, and the second line says beforehand what is left out: “f8 and dim the lights” sets the aperture. Below it stands what this manual says about the rest. If the missing part could change the picture, no photo is taken, and a series is only set up for you to start: “Focus stack, 20 photos with the red filter”. If only some of your words fit, the closest things are listed and none is chosen, so `Return` does nothing by mistake.
+
+#### Ask a question
+
+“Why is my live view black” or “how do I get my photos into Lightroom”: the bar shows the passage of this manual that answers it, and `Return` opens the page there. The search in this window and the one in the Help menu understand questions, too. If the manual has no answer, they say so.
 
 A series that was typed is for this one time. After it, the shutter button does what it did before.
 
-> The words are read on this Mac by fixed rules, the same as for [voice control](#voice). Nothing is sent anywhere, and the same words always do the same.
+> The words are read on this Mac by fixed rules, the same as for [voice control](#voice). Nothing is sent anywhere, the same words always do the same, and an answer is always a passage of this manual.
 
 <a id="pointer"></a>
 ### Mouse, trackpad and touch

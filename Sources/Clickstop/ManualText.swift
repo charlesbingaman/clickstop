@@ -105,7 +105,15 @@ struct ManualPage: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(article.blocks.enumerated()), id: \.offset) { index, block in
-                    BlockView(block: block, changeKeys: changeKeys).padding(.top, index == 0 ? 0 : room(above: index))
+                    BlockView(block: block, changeKeys: changeKeys)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background { if help.found?.contains(index) == true {
+                                // The rows of a list are marked as one.
+                                let goesOn = help.found?.contains(index - 1) == true, isLast = help.found?.upperBound == index
+                                UnevenRoundedRectangle(topLeadingRadius: goesOn ? 0 : 8, bottomLeadingRadius: isLast ? 8 : 0, bottomTrailingRadius: isLast ? 8 : 0, topTrailingRadius: goesOn ? 0 : 8)
+                                    .fill(.tint.opacity(0.14)).padding(.horizontal, -10).padding(.top, goesOn ? -room(above: index) : -7).padding(.bottom, isLast ? -7 : 0)
+                            } }
+                        .padding(.top, index == 0 ? 0 : room(above: index))
                 }
             }
             .frame(maxWidth: Self.width, alignment: .leading)

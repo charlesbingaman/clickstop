@@ -17,7 +17,8 @@ struct HelpWindow: View {
         } detail: {
             detail.navigationTitle("Clickstop Help")
         }
-        .searchable(text: $help.search, placement: .sidebar, prompt: "Search the manual")
+        .searchable(text: $help.search, placement: .sidebar, prompt: "Search or ask a question")
+        .modifier(FindKey())
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button("Back", systemImage: "chevron.left", action: help.goBack).disabled(help.behind.isEmpty).keyboardShortcut("[").help("Back (\u{2318}[)")
@@ -36,20 +37,27 @@ struct HelpWindow: View {
 
     // MARK: The list
 
-    private var page: Binding<HelpDesk.Page?> { Binding(get: { help.page }, set: { if let new = $0 { help.go(to: new) } }) }
+    private func page(_ found: [Handbook.Index.Hit]) -> Binding<HelpDesk.Page?> {
+        Binding(get: { help.page }, set: { new in
+            guard let new else { return }
+            help.go(to: new, at: found.first { .article($0.article.id) == new }?.answer)
+        })
+    }
 
     @ViewBuilder private var list: some View {
         let isSearching = !help.search.trimmingCharacters(in: .whitespaces).isEmpty
-        let found = isSearching ? index.find(help.search) : []
-        List(selection: page) {
+        let found = isSearching ? index.search(help.search) : []
+        List(selection: page(found)) {
             if isSearching {
-                ForEach(found) { article in
+                ForEach(found) { hit in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(article.title)
-                        Text(article.summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        Text(hit.answer?.title ?? hit.article.title)
+                        // A passage is shown as it stands on its page, long enough to be the answer already.
+                        Text(hit.answer?.text ?? hit.article.summary).font(.callout).foregroundStyle(.secondary).lineLimit(hit.answer == nil ? 2 : 5)
+                        if let answer = hit.answer, answer.title != hit.article.title { Label(hit.article.title, systemImage: hit.article.symbol).font(.caption).foregroundStyle(.secondary).padding(.top, 2) }
                     }
                     .padding(.vertical, 2)
-                    .tag(HelpDesk.Page.article(article.id))
+                    .tag(HelpDesk.Page.article(hit.article.id))
                 }
             } else {
                 Section {
@@ -64,7 +72,17 @@ struct HelpWindow: View {
             }
         }
         .listStyle(.sidebar)
-        .overlay { if isSearching, found.isEmpty { ContentUnavailableView.search(text: help.search) } }
+        .overlay {
+            if isSearching, found.isEmpty {
+                ContentUnavailableView {
+                    Label("No Answer in the Manual", systemImage: "questionmark.circle")
+                } description: {
+                    Text("Ask in other words, or look through the pages.")
+                } actions: {
+                    Button("Show All Pages") { help.search = "" }
+                }
+            }
+        }
     }
 
     // MARK: The page
@@ -78,7 +96,12 @@ struct HelpWindow: View {
         case .article(let id):
             if let article = Handbook.article(id) {
                 // Every page begins at its top.
-                ScrollView { ManualPage(article: article, help: help, changeKeys: changeKeys) }.id(id)
+                ScrollViewReader { scroller in
+                    ScrollView { ManualPage(article: article, help: help, changeKeys: changeKeys) }
+                        // Every page is laid out before it can go to a place on it.
+                        .task(id: help.found) { if let found = help.found { scroller.scrollTo(found.lowerBound, anchor: UnitPoint(x: 0.5, y: 0.35)) } }
+                }
+                .id(id)
             } else {
                 ContentUnavailableView("This Page Is Gone", systemImage: "questionmark.circle", description: Text("Look for it in the list."))
             }
@@ -238,4 +261,19 @@ struct UseButton: View {
 private extension String {
     /// In the middle of a sentence.
     var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
+/// Command-F goes to the search field, as in any window of the Mac that has one.
+private struct FindKey: ViewModifier {
+    @FocusState private var isSearching: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.searchFocused($isSearching).background {
+                Button("Find") { isSearching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
+            }
+        } else {
+            content
+        }
+    }
 }
