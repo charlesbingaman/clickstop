@@ -39,7 +39,7 @@ struct HelpWindow: View {
     private func page(_ found: [Handbook.Index.Hit]) -> Binding<HelpDesk.Page?> {
         Binding(get: { help.page }, set: { new in
             guard let new else { return }
-            help.go(to: new, at: found.first { .article($0.article.id) == new }?.answer.flatMap { $0.block < 0 ? nil : $0.block })
+            help.go(to: new, at: found.first { .article($0.article.id) == new }?.answer)
         })
     }
 
@@ -98,7 +98,7 @@ struct HelpWindow: View {
                 ScrollViewReader { scroller in
                     ScrollView { ManualPage(article: article, help: help, changeKeys: changeKeys) }
                         // Every page is laid out before it can go to a place on it.
-                        .task(id: help.found) { if let found = help.found { scroller.scrollTo(found, anchor: .center) } }
+                        .task(id: help.found) { if let found = help.found { scroller.scrollTo(found.lowerBound, anchor: UnitPoint(x: 0.5, y: 0.35)) } }
                 }
                 .id(id)
             } else {

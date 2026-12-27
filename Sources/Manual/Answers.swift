@@ -4,16 +4,16 @@ import Shortcuts
 /// A passage of the manual that answers a question. It is shown as it is written, so nothing is said that the manual does not say.
 public struct Answer: Identifiable, Hashable, Sendable {
     public let article: Article
-    /// Where in the page it begins.
-    public let block: Int
+    /// Where in the page it begins and ends.
+    public let block: Int, lastBlock: Int
     /// What it is about: the words before it, or what stands above it.
     public let title: String
     /// The passage itself, with the keys that are set now.
     public let text: String
     /// If it is about one command, whose key stands before it.
     let command: KeyCommand?
-    /// The page, and the place on it: "series#5".
-    public var id: String { block < 0 ? article.id : "\(article.id)#\(block)" }
+    /// The page, and the place on it: "series#5", or "series#5-7" if it is a list.
+    public var id: String { block < 0 ? article.id : lastBlock > block ? "\(article.id)#\(block)-\(lastBlock)" : "\(article.id)#\(block)" }
 }
 
 /// Finds the passage for a question in everyone's own words, by fixed rules and without a language model.
@@ -43,7 +43,7 @@ struct Answers: Sendable {
         for (number, article) in Handbook.articles.enumerated() {
             for piece in Self.pieces(of: article, keys) {
                 let words = piece.text(keys, hasSigns: false)
-                passages.append(Passage(answer: Answer(article: article, block: piece.block, title: piece.title ?? piece.heading ?? article.title, text: piece.text(keys, hasSigns: true), command: piece.command),
+                passages.append(Passage(answer: Answer(article: article, block: piece.block, lastBlock: max(piece.last, piece.block), title: piece.title ?? piece.heading ?? article.title, text: piece.text(keys, hasSigns: true), command: piece.command),
                                         own: Set(Self.stems(words)), title: Set(Self.stems(piece.title ?? "")), heading: Set(Self.stems(piece.heading ?? "")), page: number, length: words.count))
             }
             let title = Set(Self.stems(article.title)), words = Set(Self.stems(article.words + " " + article.summary))
@@ -84,6 +84,7 @@ struct Answers: Sendable {
         let heading: String?
         var command: KeyCommand?
         var lines: [(number: Int?, line: Line)]
+        var last = -1
 
         func text(_ keys: KeyMap, hasSigns: Bool) -> String {
             lines.map { ($0.number.map { "\($0). " } ?? "") + $0.line.plain(keys, hasSigns: hasSigns) }.joined(separator: " ")
@@ -97,7 +98,10 @@ struct Answers: Sendable {
             func goOn(_ number: Int?, _ line: Line) {
                 // What a list of bullets is about stands right before it.
                 let isLed = if case .text? = last, number == nil { true } else { false }
-                if isLed || last.map(block.follows) == true { pieces[pieces.count - 1].lines.append((number, line)) } else { pieces.append(Piece(block: place, heading: heading, lines: [(number, line)])) }
+                if isLed || last.map(block.follows) == true {
+                    pieces[pieces.count - 1].lines.append((number, line))
+                    pieces[pieces.count - 1].last = place
+                } else { pieces.append(Piece(block: place, heading: heading, lines: [(number, line)])) }
             }
             switch block {
             case .heading(let title): heading = title
@@ -123,7 +127,7 @@ struct Answers: Sendable {
     func find(_ question: String, atMost most: Int = 3, isSure: Bool = false) -> [Answer] {
         let all = rank(question)
         // What fits much worse than the first only distracts from it.
-        let least = max((all.first?.worth ?? 0) * 0.55, isSure ? 1.6 : 0)
+        let least = max((all.first?.worth ?? 0) * 0.55, isSure ? 1.8 : 0)
         return all.prefix(most).filter { $0.worth >= least }.map(\.answer)
     }
 

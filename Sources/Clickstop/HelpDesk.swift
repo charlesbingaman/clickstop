@@ -21,8 +21,8 @@ final class HelpDesk: ObservableObject {
     @Published private(set) var behind: [Page] = []
     @Published private(set) var ahead: [Page] = []
     @Published var search = ""
-    /// The block of the open page that answers what was asked.
-    @Published private(set) var found: Int?
+    /// The blocks of the open page that answer what was asked.
+    @Published private(set) var found: ClosedRange<Int>?
     /// Nil until it was chosen.
     @Published var use: MainUse? { didSet { if use != oldValue { store.set(use?.rawValue, forKey: Self.useKey) } } }
     /// The steps of the tour that were done.
@@ -92,16 +92,16 @@ final class HelpDesk: ObservableObject {
         NSApp.activate()
     }
 
-    /// Opens a page at a passage: "series#5". Without one it opens at its top, and without a page at the start.
+    /// Opens a page at a passage: "series#5-7". Without one it opens at its top, and without a page at the start.
     func show(passage id: String) {
-        let halves = id.split(separator: "#").map(String.init)
-        show(halves.first.map(Page.article) ?? .start)
-        found = halves.count > 1 ? Int(halves[1]) : nil
+        let parts = id.split { $0 == "#" }.map(String.init), blocks = parts.count > 1 ? parts[1].split(separator: "-").compactMap { Int($0) } : []
+        show(parts.first.map(Page.article) ?? .start)
+        if let first = blocks.first, let last = blocks.last, first <= last { found = first...last }
     }
 
-    /// - Parameter block: what is marked there, if it answers a question.
-    func go(to page: Page, at block: Int? = nil) {
-        found = block
+    /// - Parameter answer: what is marked there.
+    func go(to page: Page, at answer: Answer? = nil) {
+        found = answer.flatMap { $0.block < 0 ? nil : $0.block...$0.lastBlock }
         guard page != self.page else { return }
         behind.append(self.page)
         (self.page, ahead) = (page, [])

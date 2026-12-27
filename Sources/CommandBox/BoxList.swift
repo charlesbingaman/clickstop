@@ -188,7 +188,7 @@ public struct BoxList: Sendable {
         if rows.isEmpty, words.count > 1, stock.place != .grid { rows = guesses(wanted, stock).filter { !WishReader.isRefused(text) || !$0.wishes.contains(where: \.takesPhotos) } }
         // To ask how something is done is not to ask for it, so the Return key opens the answer.
         guard isQuestion, !sentence.isWhole, sentence.wishes.isEmpty else { return rows + pages + finds }
-        if pages.isEmpty { return [BoxRow(id: "no answer", title: "The manual has no answer to this", symbol: "questionmark.circle", wishes: [.page("")], note: "Ask in other words, or look through its pages")] + rows }
+        if pages.isEmpty { return [BoxRow(id: "no answer", title: "The manual has no answer to this", symbol: "questionmark.circle", wishes: [.page("")], note: "Ask in other words, or look through its pages")] + rows.filter { $0.group != .guesses }.prefix(3) }
         for place in pages.indices { pages[place].group = .manual }
         // What fits only by a word or two adds nothing to an answer.
         return pages + rows.filter { $0.group != .guesses }.prefix(3)
@@ -196,7 +196,7 @@ public struct BoxList: Sendable {
 
     private static func row(_ hit: Handbook.Index.Hit) -> BoxRow {
         guard let answer = hit.answer else { return BoxRow(id: "page \(hit.id)", title: hit.article.title, symbol: "questionmark.circle", detail: "Help", wishes: [.page(hit.id)]) }
-        var row = BoxRow(id: "page \(answer.id)", title: answer.title, symbol: "questionmark.circle", detail: "Help", wishes: [.page(answer.id)], note: answer.text)
+        var row = BoxRow(id: "page \(answer.id)", title: answer.title, symbol: "questionmark.circle", detail: answer.title == answer.article.title ? "Help" : answer.article.title, wishes: [.page(answer.id)], note: answer.text)
         row.isAnswer = true
         return row
     }

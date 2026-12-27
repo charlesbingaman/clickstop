@@ -135,6 +135,17 @@ extension NSWindow {
         }
     }
 
+    /// Whether some buttons are in the menu at the end of the toolbar.
+    private var hidesToolbarItems: Bool { toolbar.map { ($0.visibleItems?.count ?? $0.items.count) < $0.items.count } ?? false }
+
+    /// The Mac takes buttons out of the menu at the end only when the window gets another width. One point does it, and back again.
+    func bringBackToolbarItems() {
+        guard hidesToolbarItems, !styleMask.contains(.fullScreen), !inLiveResize else { return }
+        let frame = frame
+        setFrame(CGRect(x: frame.minX, y: frame.minY, width: frame.width + 1, height: frame.height), display: true)
+        setFrame(frame, display: true)
+    }
+
     /// Whether the toolbar of a window lies in this one. In full screen it does so in another window, together with the title
     /// bar, and that says that it has no toolbar.
     var holdsToolbar: Bool {
