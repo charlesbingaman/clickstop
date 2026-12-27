@@ -39,19 +39,11 @@ final class BoxModel: ObservableObject {
             settling?.cancel()
             settling = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(300))
-                guard !Task.isCancelled, let self else { return }
-                input?.window?.layOutToolbar()
-                // Once for each width, because in a narrow window some of them stay there.
-                guard nudged != windowWidth else { return }
-                try? await Task.sleep(for: .milliseconds(200))
-                guard !Task.isCancelled else { return }
-                nudged = windowWidth
-                input?.window?.bringBackToolbarItems()
+                if !Task.isCancelled { self?.input?.window?.layOutToolbar() }
             }
         }
     }
     private var settling: Task<Void, Never>?
-    private var nudged: CGFloat = 0
     weak var bar: CommandBarSeat?
 
     private var list: BoxList?

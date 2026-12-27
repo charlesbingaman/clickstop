@@ -106,6 +106,7 @@ struct ManualPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(article.blocks.enumerated()), id: \.offset) { index, block in
                     BlockView(block: block, changeKeys: changeKeys)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .background { if help.found?.contains(index) == true {
                                 // The rows of a list are marked as one.
                                 let goesOn = help.found?.contains(index - 1) == true, isLast = help.found?.upperBound == index
