@@ -1,0 +1,54 @@
+01:26:28 26.7.3
+01:26:39 started 9318
+pressed Start Shooting (0)
+01:26:52 Newest First, window 1440
+calm: cull=1 share=1 more=0   1352 + 285 AXTextField '' '' ''
+  1084 + 112 AXMenuButton 'Newest First' 'Sort' 'Newest First'
+typed: cull=1 share=1 more=0   1352 + 285 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1352 + 285 AXTextField '' '' 'steak dinner'
+01:27:04 Newest First, window 1340
+calm: cull=1 share=1 more=0   1210 + 327 AXTextField '' '' ''
+   942 + 112 AXMenuButton 'Newest First' 'Sort' 'Newest First'
+typed: cull=1 share=1 more=0   1210 + 327 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1210 + 327 AXTextField '' '' 'steak dinner'
+01:27:16 Newest First, window 1240
+calm: cull=1 share=1 more=0   1149 + 288 AXTextField '' '' ''
+   881 + 112 AXMenuButton 'Newest First' 'Sort' 'Newest First'
+typed: cull=1 share=1 more=0   1149 + 288 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1149 + 288 AXTextField '' '' 'steak dinner'
+01:27:28 Newest First, window 1220
+calm: cull=1 share=1 more=0   1152 + 265 AXTextField '' '' ''
+   884 + 112 AXMenuButton 'Newest First' 'Sort' 'Newest First'
+typed: cull=1 share=1 more=0   1152 + 265 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1152 + 265 AXTextField '' '' 'steak dinner'
+01:27:39 Newest First, window 1100
+calm: cull=1 share=1 more=0   1055 + 242 AXTextField '' '' ''
+   787 + 112 AXMenuButton 'Newest First' 'Sort' 'Newest First'
+typed: cull=1 share=1 more=0   1055 + 242 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1055 + 242 AXTextField '' '' 'steak dinner'
+01:28:00 started 11885
+01:28:04 Most Stars First, window 1440
+calm: cull=1 share=1 more=0   1372 + 265 AXTextField '' '' ''
+  1085 + 130 AXMenuButton '' 'Sort' 'Most Stars First'
+typed: cull=1 share=1 more=0   1372 + 265 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1372 + 265 AXTextField '' '' 'steak dinner'
+01:28:17 Most Stars First, window 1340
+calm: cull=1 share=1 more=0   1219 + 318 AXTextField '' '' ''
+   932 + 130 AXMenuButton 'Most Stars First' 'Sort' 'Most Stars First'
+typed: cull=1 share=1 more=0   1219 + 318 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1219 + 318 AXTextField '' '' 'steak dinner'
+01:28:29 Most Stars First, window 1240
+calm: cull=1 share=1 more=0   1169 + 268 AXTextField '' '' ''
+   882 + 130 AXMenuButton 'Most Stars First' 'Sort' 'Most Stars First'
+typed: cull=1 share=1 more=0   1169 + 268 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1169 + 268 AXTextField '' '' 'steak dinner'
+01:28:41 Most Stars First, window 1220
+calm: cull=1 share=1 more=0   1172 + 245 AXTextField '' '' ''
+   885 + 130 AXMenuButton 'Most Stars First' 'Sort' 'Most Stars First'
+typed: cull=1 share=1 more=0   1172 + 245 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1172 + 245 AXTextField '' '' 'steak dinner'
+01:28:52 Most Stars First, window 1100
+calm: cull=1 share=1 more=0   1055 + 242 AXTextField '' '' ''
+   768 + 130 AXMenuButton 'Most Stars First' 'Sort' 'Most Stars First'
+typed: cull=1 share=1 more=0   1055 + 242 AXTextField '' '' 'steak dinner'
+sent: cull=1 share=1 more=0   1055 + 242 AXTextField '' '' 'steak dinner'
