@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// How the photo is divided into zones. Each zone is one large button.
 public enum ZoneLayout: String, Codable, CaseIterable, Sendable {
@@ -137,23 +138,23 @@ public struct MarkSet: Equatable, Sendable {
     /// What to call the step from an older version to this one, and whether more of the same belongs to it,
     /// as while typing or dragging.
     public func change(from old: MarkSet) -> (name: String, goesOn: Bool) {
-        if layout != old.layout { return ("Change Layout", false) }
-        if splitX != old.splitX || splitY != old.splitY { return ("Resize Zones", true) }
-        if name != old.name { return ("Rename Button", true) }
-        if symbol != old.symbol { return ("Change Icon", false) }
-        if key != old.key { return ("Change Key", false) }
-        if look.outline != old.look.outline { return ("Change Outline", true) }
-        if look != old.look { return ("Change Look", false) }
+        if layout != old.layout { return (loc("Change Layout"), false) }
+        if splitX != old.splitX || splitY != old.splitY { return (loc("Resize Zones"), true) }
+        if name != old.name { return (loc("Rename Button"), true) }
+        if symbol != old.symbol { return (loc("Change Icon"), false) }
+        if key != old.key { return (loc("Change Key"), false) }
+        if look.outline != old.look.outline { return (loc("Change Outline"), true) }
+        if look != old.look { return (loc("Change Look"), false) }
         let changed = stored.indices.filter { stored[$0] != old.stored[$0] }
-        guard changed.count < 2 else { return ("Swap Zones", false) }
-        guard let index = changed.first else { return ("Change Marking Button", false) }
+        guard changed.count < 2 else { return (loc("Swap Zones"), false) }
+        guard let index = changed.first else { return (loc("Change Marking Button"), false) }
         let (new, old) = (stored[index], old.stored[index])
-        if new.label != old.label { return ("Rename Zone", true) }
-        if new.symbol != old.symbol { return ("Change Icon", false) }
-        if new.tint != old.tint { return ("Change Color", false) }
-        if new.key != old.key { return ("Change Key", false) }
+        if new.label != old.label { return (loc("Rename Zone"), true) }
+        if new.symbol != old.symbol { return (loc("Change Icon"), false) }
+        if new.tint != old.tint { return (loc("Change Color"), false) }
+        if new.key != old.key { return (loc("Change Key"), false) }
         let (now, before) = (new.actions.count + new.hold.count, old.actions.count + old.hold.count)
-        return (now > before ? "Add Action" : now < before ? "Remove Action" : "Change Actions", false)
+        return (now > before ? loc("Add Action") : now < before ? loc("Remove Action") : loc("Change Actions"), false)
     }
 
     // MARK: Ready-made
@@ -164,27 +165,27 @@ public struct MarkSet: Equatable, Sendable {
     public static let library = [rate, colors, fast, client, bursts, stars]
     public static let most = 6
 
-    private static let rate = MarkSet(name: "Rate", symbol: "star", key: "R", buttons: [
+    private static let rate = MarkSet(name: loc("Rate"), symbol: "star", key: "R", buttons: [
         MarkButton(.stepFlag, hold: [.clear], key: "1"), MarkButton(.stars(3), key: "2"),
         MarkButton(.stars(4), key: "3"), MarkButton(.stars(5), key: "4"),
     ])
-    private static let colors = MarkSet(name: "Label", symbol: "tag", key: "B", buttons: [
+    private static let colors = MarkSet(name: loc("Label"), symbol: "tag", key: "B", buttons: [
         MarkButton(.color(.red), key: "1"), MarkButton(.color(.yellow), key: "2"),
         MarkButton(.color(.green), key: "3"), MarkButton(.color(.blue), key: "4"),
     ])
-    private static let fast = MarkSet(name: "Fast Cull", symbol: "bolt", key: "R", layout: .halves, buttons: [
+    private static let fast = MarkSet(name: loc("Fast Cull"), symbol: "bolt", key: "R", layout: .halves, buttons: [
         MarkButton(.flag(.reject), .next, tint: .red, key: "1"), MarkButton(.flag(.pick), .next, hold: [.flag(.pick), .stars(5), .next], tint: .green, key: "2"),
     ])
-    private static let client = MarkSet(name: "Client", symbol: "person.2", key: "R", layout: .feature, buttons: [
-        MarkButton(.flag(.pick), .stars(5), .color(.green), .next, label: "Yes", key: "1"),
-        MarkButton(.stars(3), .color(.yellow), .next, label: "Maybe", key: "2"),
-        MarkButton(.flag(.reject), .color(.red), .next, label: "No", key: "3"),
+    private static let client = MarkSet(name: loc("Client"), symbol: "person.2", key: "R", layout: .feature, buttons: [
+        MarkButton(.flag(.pick), .stars(5), .color(.green), .next, label: loc("Yes"), key: "1"),
+        MarkButton(.stars(3), .color(.yellow), .next, label: loc("Maybe"), key: "2"),
+        MarkButton(.flag(.reject), .color(.red), .next, label: loc("No"), key: "3"),
     ])
-    private static let bursts = MarkSet(name: "Bursts", symbol: "square.stack.3d.down.right", key: "R", buttons: [
-        MarkButton(.keepOnly, .nextGroup, label: "Keep This One", tint: .green, key: "1"), MarkButton(.flag(.pick), .next, tint: .green, key: "2"),
+    private static let bursts = MarkSet(name: loc("Bursts"), symbol: "square.stack.3d.down.right", key: "R", buttons: [
+        MarkButton(.keepOnly, .nextGroup, label: loc("Keep This One"), tint: .green, key: "1"), MarkButton(.flag(.pick), .next, tint: .green, key: "2"),
         MarkButton(.previousGroup, key: "3"), MarkButton(.nextGroup, key: "4"),
     ])
-    private static let stars = MarkSet(name: "Stars", symbol: "star.leadinghalf.filled", key: "R", layout: .sixths, splitX: 1.0 / 3, buttons:
+    private static let stars = MarkSet(name: loc("Stars"), symbol: "star.leadinghalf.filled", key: "R", layout: .sixths, splitX: 1.0 / 3, buttons:
         (1...5).map { MarkButton(.stars($0), .next, key: "\($0)") } + [MarkButton(.flag(.reject), .next, tint: .red, key: "6")])
 }
 

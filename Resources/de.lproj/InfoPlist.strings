@@ -1,0 +1,6 @@
+"NSAppleEventsUsageDescription" = "Clickstop startet die Kurzbefehle, die du unter „Einstellungen“ > „Automation“ wählst.";
+"NSLocalNetworkUsageDescription" = "Clickstop sucht deine Kamera in diesem Netzwerk, um sich über WLAN mit ihr zu verbinden.";
+"NSMicrophoneUsageDescription" = "Clickstop hört auf gesprochene Befehle wie „Camera, next set“, solange die Sprachsteuerung an ist. Der Ton bleibt auf diesem Mac und wird nicht aufbewahrt.";
+"NSRemovableVolumesUsageDescription" = "macOS behandelt die Karte in deiner Kamera als Wechselmedium. Clickstop braucht den Zugriff, um die Kamera zu steuern und deine Fotos zu kopieren.";
+"NSSpeechRecognitionUsageDescription" = "Clickstop macht aus gesprochenen Befehlen Kameraeinstellungen und Markierungen, auf diesem Mac.";
+"NSHumanReadableCopyright" = "© 2026 Charles Bingaman. Alle Rechte vorbehalten.";

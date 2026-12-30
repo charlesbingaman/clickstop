@@ -1,5 +1,6 @@
 import Foundation
 import Library
+import Words
 
 /// Finds small things on smooth surfaces that may be dust, lint or a hair. It measures only, so it cannot know
 /// whether a speck belongs to the product. That is for a closer look to decide.
@@ -346,5 +347,5 @@ public enum LabelTilt {
         return isAgreed && abs(middle) >= (long.count < 3 ? 2 : 0.5) && abs(middle) <= 7 ? middle : nil
     }
 
-    public static func words(_ angle: Double) -> String { "The label is tilted \(SetCheck.tenths(abs(angle)))° \(angle > 0 ? "clockwise" : "counterclockwise")" }
+    public static func words(_ angle: Double) -> String { loc("The label is tilted \(SetCheck.tenths(abs(angle)))° \(angle > 0 ? loc("clockwise") : loc("counterclockwise"))") }
 }

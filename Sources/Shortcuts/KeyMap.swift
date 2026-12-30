@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// Which keys do what: the app's own shortcuts and what someone has changed about them.
 public struct KeyMap: Sendable {
@@ -198,11 +199,11 @@ extension KeyMap {
     public static func limit(of binding: KeyBinding, for command: KeyCommand) -> String? {
         guard binding.places != command.places else { return nil }
         switch binding.places {
-        case [.live]: return "in the live view"
-        case [.photo]: return "beside the live view"
-        case [.live, .photo]: return "while shooting"
-        case [.culling, .card]: return "while culling"
-        case [.photo, .culling, .card]: return "with a photo open"
+        case [.live]: return loc("in the live view")
+        case [.photo]: return loc("beside the live view")
+        case [.live, .photo]: return loc("while shooting")
+        case [.culling, .card]: return loc("while culling")
+        case [.photo, .culling, .card]: return loc("with a photo open")
         default: return nil
         }
     }
@@ -215,6 +216,8 @@ extension KeyMap {
         public let parts: [Part]
         /// Whether it can be changed.
         public let isFixed: Bool
+
+        public init(title: String, parts: [Part], isFixed: Bool = false) { (self.title, self.parts, self.isFixed) = (title, parts, isFixed) }
 
         /// "S, or ⇧S while culling"
         var text: String {
@@ -231,8 +234,8 @@ extension KeyMap {
 
     /// Commands whose keys go on from digit to digit, which are one line as long as they do.
     private static let runs: [(title: String, commands: [KeyCommand])] = [
-        ("Choose the shooting mode, in the order shown", KeyCommand.modes), ("1 to 5 stars", Array(KeyCommand.stars.dropFirst())),
-        ("Red, yellow, green or blue label", [.red, .yellow, .green, .blue]), ("Bring back a saved setup", KeyCommand.setups),
+        (loc("Choose the shooting mode, in the order shown"), KeyCommand.modes), (loc("1 to 5 stars"), Array(KeyCommand.stars.dropFirst())),
+        (loc("Red, yellow, green or blue label"), [.red, .yellow, .green, .blue]), (loc("Bring back a saved setup"), KeyCommand.setups),
     ]
 
     private func run(_ commands: [KeyCommand]) -> (first: Shortcut, last: Shortcut)? {
@@ -245,24 +248,34 @@ extension KeyMap {
     /// What has a key in this section, for Help and the README.
     /// - Parameter onlyMain: leaves out what is listed in another section already.
     public func lines(in section: KeySection, onlyMain: Bool = false) -> [Line] {
+        lines(for: KeyCommand.allCases.filter { onlyMain ? $0.sections.first == section : $0.sections.contains(section) })
+            + FixedKeys.all.filter { $0.section == section }.map(\.line)
+    }
+
+    /// Without those that have no key.
+    func lines(for commands: [KeyCommand]) -> [Line] {
         var lines: [Line] = []
-        for command in KeyCommand.allCases where onlyMain ? command.sections.first == section : command.sections.contains(section) {
+        for command in commands {
             if let run = Self.runs.first(where: { $0.commands.contains(command) }), let ends = self.run(run.commands) {
                 if command == run.commands.first { lines.append(Line(title: run.title, parts: [.key(ends.first), .word("to"), .key(ends.last)], isFixed: false)) }
                 continue
             }
-            let parts = bindings(of: command).flatMap { binding -> [Line.Part] in
-                [.key(binding.shortcut)] + (Self.limit(of: binding, for: command).map { [.word($0)] } ?? [])
-            }
-            if !parts.isEmpty { lines.append(Line(title: command.title, parts: parts, isFixed: false)) }
+            let line = line(for: command, command.title)
+            if !line.parts.isEmpty { lines.append(line) }
         }
-        return lines + FixedKeys.all.filter { $0.section == section }.map { Line(title: $0.title, parts: $0.shortcuts.map(Line.Part.key), isFixed: true) }
+        return lines
+    }
+
+    func line(for command: KeyCommand, _ title: String) -> Line {
+        Line(title: title, parts: bindings(of: command).flatMap { binding -> [Line.Part] in
+            [.key(binding.shortcut)] + (Self.limit(of: binding, for: command).map { [.word($0)] } ?? [])
+        }, isFixed: false)
     }
 
     /// The tables for the README, which a test compares, so that they cannot fall behind.
     public var markdown: String {
         KeySection.allCases.map { section in
-            let rows = lines(in: section, onlyMain: true).map { "| \($0.title) | \($0.text)\($0.isFixed ? " (always)" : "") |" }
+            let rows = lines(in: section, onlyMain: true).map { "| \($0.title) | \($0.text)\($0.isFixed ? loc(" (always)") : "") |" }
             return "**\(section.rawValue)**\n\n| Action | Keys |\n|---|---|\n" + rows.joined(separator: "\n")
         }
         .joined(separator: "\n\n")

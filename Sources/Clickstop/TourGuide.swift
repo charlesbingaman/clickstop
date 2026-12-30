@@ -4,6 +4,7 @@ import Combine
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The guided tour. It says what to do, looks whether it was done, and goes on by itself. Nothing is locked meanwhile.
 @MainActor
@@ -134,7 +135,7 @@ final class TourGuide: ObservableObject {
 
     private func finishChapter() {
         (stage, isNew) = (.end, true)
-        AccessibilityNotification.Announcement("End of the chapter").post()
+        AccessibilityNotification.Announcement(loc("End of the chapter")).post()
     }
 
     // MARK: Looking

@@ -506,15 +506,17 @@ public actor SonySession: RemoteCamera {
         try await press(.halfPress, SonyControl.down, busyRetries: 60)
         guard !isManualFocus else { return .unknown }
         let end = ContinuousClock.now + atMost
-        while .now < end {
+        while true {
+            // Read once more after the time is up, because a busy Mac may have slept through the answer.
+            let isLast = ContinuousClock.now >= end
             try await read()
             switch value(.focusState) {
             case 2, 6: return .focused
             case 3, 7: return .notFocused
-            default: try await Task.sleep(for: .milliseconds(15))
+            default: if isLast { return .unknown }
             }
+            try await Task.sleep(for: .milliseconds(15))
         }
-        return .unknown
     }
 
     public func focus(at place: CGPoint) async throws -> FocusResult {

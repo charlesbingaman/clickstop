@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 /// What the client sees and says: on a second display, and on phones and tablets in the studio.
 @MainActor
@@ -58,7 +59,7 @@ final class ClientReview: ObservableObject {
             try FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(feedback).write(to: Self.file, options: .atomic)
         } catch {
-            problem = "The client's remarks are not saved. \(error.localizedDescription)"
+            problem = loc("The client's remarks are not saved. \(error.localizedDescription)")
         }
     }
 
@@ -91,9 +92,14 @@ final class ClientReview: ObservableObject {
         if let window { isDisplaying(in: window) }
     }
 
+    func hide() { window?.close() }
+
     // MARK: Page
 
-    func share() { page.start(ClientPageServer(source: ClientDesk(review: self)), isOneTime: false) }
+    func share() {
+        guard model?.purchases.allows() != false else { return }
+        page.start(ClientPageServer(source: ClientDesk(review: self)), isOneTime: false)
+    }
 
     // MARK: Answers for the page
 
@@ -109,7 +115,7 @@ final class ClientReview: ObservableObject {
         let photos = model.desk.items.prefix(500).map { photo in
             ClientPhoto(id: Self.id(of: photo), name: photo.name, isLoved: self[photo].isLoved, notes: self[photo].notes)
         }
-        return ClientState(title: model.shoots.current?.title ?? "Photos", photos: photos, hasLiveView: model.hasFrame,
+        return ClientState(title: model.shoots.current?.title ?? loc("Photos"), photos: photos, hasLiveView: model.hasFrame,
                            shown: model.desk.current.map(Self.id))
     }
 
@@ -259,7 +265,7 @@ struct ClientPins: View {
                     .background(Theme.accent, in: Circle())
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                     .help(note.text)
-                    .accessibilityLabel("Client's note \(index + 1): \(note.text)")
+                    .accessibilityLabel(loc("Client's note \(index + 1): \(note.text)"))
                     .position(x: place.x * space.size.width, y: place.y * space.size.height)
             }
         }
@@ -297,7 +303,7 @@ struct ClientPanel: View {
                     client.display(isOn, open: openWindow)
                 }))
                 Group {
-                    Picker("Shows", selection: choice(\.source)) { ForEach(ClientReview.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    Picker("Shows", selection: choice(\.source)) { ForEach(ClientReview.Source.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
                         .pickerStyle(.segmented)
                     Toggle("File name", isOn: choice(\.showsNames))
                     Toggle("Crop preview", isOn: choice(\.showsCrop))
@@ -307,9 +313,9 @@ struct ClientPanel: View {
                 .foregroundStyle(client.isDisplaying ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.soft.opacity(0.6)))
             }
             Section {
-                PageShareRows(page: client.page, title: "Share on this network", share: client.share)
+                PageShareRows(page: client.page, title: loc("Share on this network"), share: client.share)
                 if let problem = client.problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert) }
-                Picker("A heart gives", selection: choice(\.loveMark)) { ForEach(ClientReview.LoveMark.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Picker("A heart gives", selection: choice(\.loveMark)) { ForEach(ClientReview.LoveMark.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
             } header: {
                 Text("Phones and Tablets")
             } footer: {
@@ -329,7 +335,7 @@ struct ClientPanel: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.keyed(.plain))
                     }
                 }
             }

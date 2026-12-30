@@ -29,8 +29,9 @@ public struct PhotoGroups: Equatable, Sendable {
     private static func belong(_ a: PhotoRecord, _ b: PhotoRecord, _ pause: Double?) -> Bool {
         // Without the camera's own time there is only the time the file was written, which says how fast the cable is.
         guard let pause, let first = a.facts?.taken, let second = b.facts?.taken else { return false }
-        return a.facts?.camera == b.facts?.camera && a.id.deletingLastPathComponent() == b.id.deletingLastPathComponent()
-            && abs(second.timeIntervalSince(first)) <= pause
+        // The folders take longest to compare, so they come last. A shoot of thousands is gone through for each new photo.
+        return abs(second.timeIntervalSince(first)) <= pause && a.facts?.camera == b.facts?.camera
+            && a.id.deletingLastPathComponent() == b.id.deletingLastPathComponent()
     }
 
     public func group(of photo: Int) -> Range<Int>? { groupOfPhoto.indices.contains(photo) ? groups[groupOfPhoto[photo]] : nil }

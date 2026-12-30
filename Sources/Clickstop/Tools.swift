@@ -2,6 +2,7 @@ import AppKit
 import LiveTools
 import Shortcuts
 import SwiftUI
+import Words
 
 /// One assistant: its name, the command for its key, and what it switches.
 struct ShootingTool: Identifiable {
@@ -32,36 +33,36 @@ extension ScreenSettings {
     }
 
     // The live view and photos remember on their own what is shown.
-    func histogramTool(isPhoto: Bool) -> ShootingTool { tool("Histogram", .histogram, ToolSymbol.histogram, isPhoto ? \.cull.showsTones : \.showsHistogram) }
-    func gridTool(isPhoto: Bool) -> ShootingTool { tool("Grid Lines", .overlays, ToolSymbol.grid, isPhoto ? \.cull.showsGuides : \.showsGuides) }
-    func infoTool(isPhoto: Bool) -> ShootingTool { tool("Info", .photoInfo, ToolSymbol.info, isPhoto ? \.cull.showsDetails : \.showsExposure) }
-    func focusTool(isPhoto: Bool) -> ShootingTool { tool("Focus Points", .focusAreas, ToolSymbol.focusPoint, isPhoto ? \.cull.showsFocusPoints : \.showsFocus) }
-    var falseColorTool: ShootingTool { tool("False Color", .falseColor, "swatchpalette", \.tools.falseColor) }
-    var monoTool: ShootingTool { tool("Mono", .mono, "circle.lefthalf.filled", \.tools.mono) }
-    var adjustTool: ShootingTool { tool("Adjust", .adjust, ToolSymbol.adjust, \.cull.showsAdjusting) }
-    var closeUpsTool: ShootingTool { tool("Close-Ups", .closeUps, "person.crop.square", \.cull.showsCloseUps) }
+    func histogramTool(isPhoto: Bool) -> ShootingTool { tool(loc("Histogram"), .histogram, ToolSymbol.histogram, isPhoto ? \.cull.showsTones : \.showsHistogram) }
+    func gridTool(isPhoto: Bool) -> ShootingTool { tool(loc("Grid Lines"), .overlays, ToolSymbol.grid, isPhoto ? \.cull.showsGuides : \.showsGuides) }
+    func infoTool(isPhoto: Bool) -> ShootingTool { tool(loc("Info"), .photoInfo, ToolSymbol.info, isPhoto ? \.cull.showsDetails : \.showsExposure) }
+    func focusTool(isPhoto: Bool) -> ShootingTool { tool(loc("Focus Points"), .focusAreas, ToolSymbol.focusPoint, isPhoto ? \.cull.showsFocusPoints : \.showsFocus) }
+    var falseColorTool: ShootingTool { tool(loc("False Color"), .falseColor, "swatchpalette", \.tools.falseColor) }
+    var monoTool: ShootingTool { tool(loc("Mono"), .mono, "circle.lefthalf.filled", \.tools.mono) }
+    var adjustTool: ShootingTool { tool(loc("Adjust"), .adjust, ToolSymbol.adjust, \.cull.showsAdjusting) }
+    var closeUpsTool: ShootingTool { tool(loc("Close-Ups"), .closeUps, "person.crop.square", \.cull.showsCloseUps) }
 
     var exposureTools: [ShootingTool] {
         [histogramTool(isPhoto: false), infoTool(isPhoto: false), falseColorTool,
-         tool("Highlights", .highlights, "square.lefthalf.filled", \.tools.highlights),
-         tool("Shadows", .shadows, "square.righthalf.filled", \.tools.shadows),
+         tool(loc("Highlights"), .highlights, "square.lefthalf.filled", \.tools.highlights),
+         tool(loc("Shadows"), .shadows, "square.righthalf.filled", \.tools.shadows),
          monoTool]
     }
 
     var framingTools: [ShootingTool] {
         [gridTool(isPhoto: false),
          focusTool(isPhoto: false),
-         tool("Peaking", .peaking, "scope", \.tools.peaking),
-         tool("Picture", .pictureOverlay, "square.on.square", \.showsLastPhoto),
-         tool("Mirror", .mirror, "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
-         tool("Focus Before Shot", .focusBeforeShot, ToolSymbol.autofocus, \.usesAutofocus)]
+         tool(loc("Peaking"), .peaking, "scope", \.tools.peaking),
+         tool(loc("Picture"), .pictureOverlay, "square.on.square", \.showsLastPhoto),
+         tool(loc("Mirror"), .mirror, "arrow.left.and.right.righttriangle.left.righttriangle.right", \.isMirrored),
+         tool(loc("Focus Before Shot"), .focusBeforeShot, ToolSymbol.autofocus, \.usesAutofocus)]
     }
 
     /// The same for photos that have been taken.
     var photoExposureTools: [ShootingTool] {
         [histogramTool(isPhoto: true), infoTool(isPhoto: true),
-         tool("Highlights", .highlights, "square.lefthalf.filled", \.cull.showsHighlights),
-         tool("Shadows", .shadows, "square.righthalf.filled", \.cull.showsShadows)]
+         tool(loc("Highlights"), .highlights, "square.lefthalf.filled", \.cull.showsHighlights),
+         tool(loc("Shadows"), .shadows, "square.righthalf.filled", \.cull.showsShadows)]
     }
 
     var photoFramingTools: [ShootingTool] {
@@ -71,14 +72,14 @@ extension ScreenSettings {
 
 extension ShootingModel {
     var zoomTool: ShootingTool {
-        ShootingTool(name: isZoomed ? "Zoom \(Int(zoomFactor))×" : "Zoom", command: .zoom, symbol: nextZoom == nil ? "minus.magnifyingglass" : "plus.magnifyingglass",
+        ShootingTool(name: isZoomed ? loc("Zoom \(Int(zoomFactor))×") : loc("Zoom"), command: .zoom, symbol: nextZoom == nil ? "minus.magnifyingglass" : "plus.magnifyingglass",
                      isOn: isZoomed) { [weak self] in self?.toggleZoom() }
     }
 
     /// Nil when the camera cannot do it from the computer.
     var depthTool: ShootingTool? {
         guard camera.abilities.contains(.depthPreview) else { return nil }
-        return ShootingTool(name: "Depth of Field", command: .depth, symbol: "camera.aperture", isOn: showsDepth) { [weak self] in self?.toggleDepth() }
+        return ShootingTool(name: loc("Depth of Field"), command: .depth, symbol: "camera.aperture", isOn: showsDepth) { [weak self] in self?.toggleDepth() }
     }
 }
 
@@ -106,7 +107,7 @@ struct GridPanel: View {
             HStack {
                 Text("Shift-click shows several at once.").font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
-                if canCustomize { Button("Customize…") { settings.showsInspector = true; close() }.tip("Colors, thickness, sets and crops", .inspector) }
+                if canCustomize { Button("Customize…") { settings.showsInspector = true; close() }.tip(loc("Colors, thickness, sets and crops"), .inspector) }
             }
         }
         .padding(16)
@@ -128,13 +129,13 @@ struct GridPanel: View {
                 .frame(width: 108, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.control))
                 .overlay { if isShown { RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 3) } }
-                Text(kind.rawValue).font(Theme.text(12, isShown ? .semibold : .regular)).lineLimit(1)
+                Text(loc(key: kind.rawValue)).font(Theme.text(12, isShown ? .semibold : .regular)).lineLimit(1)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .dimmed(isEmpty && isPhoto)
-        .accessibilityLabel(kind.rawValue)
+        .accessibilityLabel(loc(key: kind.rawValue))
         .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 
@@ -155,7 +156,7 @@ struct GridItems: View {
         let isOn = isPhoto ? settings.choices.cull.showsGuides : settings.choices.showsGuides
         let shown = settings.choices.overlaySet.shown
         ForEach(Overlay.Kind.allCases, id: \.self) { kind in
-            Toggle(kind.rawValue, isOn: Binding(get: { isOn && shown.contains(kind) }, set: { _ in settings.showGrid(kind, isPhoto: isPhoto) }))
+            Toggle(loc(key: kind.rawValue), isOn: Binding(get: { isOn && shown.contains(kind) }, set: { _ in settings.showGrid(kind, isPhoto: isPhoto) }))
                 .disabled(isPhoto && kind == .lines && settings.choices.lines.isEmpty)
         }
     }
@@ -174,21 +175,21 @@ struct ToolTray: View {
             Section("Focus and Framing") { ToolGrid(tools: [model.zoomTool] + settings.framingTools + [model.depthTool].compactMap { $0 }, place: .live) }
             Section("Live View") {
                 GridSetPicker(settings: settings, isPhoto: false)
-                CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly)
+                CropPicker(settings: settings, title: loc("Crop preview")).labelStyle(.titleOnly)
                 Picker("Rotated", selection: Binding(get: { model.followsCamera ? nil : model.turn }, set: { settings.rotate(model, to: $0) })) {
                     Text("With the Camera").tag(LiveTurn?.none)
                     Divider()
                     ForEach(LiveTurn.allCases, id: \.self) { Text($0.name).tag(LiveTurn?.some($0)) }
                 }
-                .help("Upright by itself when the camera is held vertically, or always the same (left \(keys.shortcut(for: .rotateLeft)?.title ?? "in the View menu"), right \(keys.shortcut(for: .rotateRight)?.title ?? "in the View menu"))")
+                .help(loc("Upright by itself when the camera is held vertically, or always the same (left \(keys.shortcut(for: .rotateLeft)?.title ?? loc("in the View menu")), right \(keys.shortcut(for: .rotateRight)?.title ?? loc("in the View menu")))"))
                 HStack {
-                    Button(settings.choices.lines.isEmpty ? "Place Your Own Lines" : "Edit Your Own Lines", systemImage: "line.diagonal",
+                    Button(settings.choices.lines.isEmpty ? loc("Place Your Own Lines") : loc("Edit Your Own Lines"), systemImage: "line.diagonal",
                            action: settings.editLines)
                         .disabled(!model.hasFrame)
-                        .tip("Lines at any place and angle", .ownLines)
+                        .tip(loc("Lines at any place and angle"), .ownLines)
                     Spacer()
                     Button("Customize…") { settings.showsInspector = true; close() }
-                        .tip("Colors, grids, crops, pictures and limits", .inspector)
+                        .tip(loc("Colors, grids, crops, pictures and limits"), .inspector)
                 }
             }
             Section { NightRows(night: settings.night) }
@@ -211,13 +212,13 @@ struct PhotoTray: View {
             Section("Exposure") { ToolGrid(tools: settings.photoExposureTools, place: place) }
             Section("Focus and Framing") { ToolGrid(tools: [zoom] + settings.photoFramingTools + extras, place: place) }
             Section("Photo") {
-                Picker("Histogram view", selection: $settings.choices.scopes.kind) { ForEach(ScopeKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Picker("Histogram view", selection: $settings.choices.scopes.kind) { ForEach(ScopeKind.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
                 GridSetPicker(settings: settings, isPhoto: true)
-                CropPicker(settings: settings, title: "Crop preview").labelStyle(.titleOnly).disabled(!settings.choices.cull.showsGuides)
+                CropPicker(settings: settings, title: loc("Crop preview")).labelStyle(.titleOnly).disabled(!settings.choices.cull.showsGuides)
                 LabeledContent("Rotate") {
                     HStack {
-                        Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }.tip("Rotate left", .rotateLeft)
-                        Button("Rotate Right", systemImage: "rotate.right") { desk.turn(by: 90) }.tip("Rotate right", .rotateRight)
+                        Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }.tip(loc("Rotate left"), .rotateLeft)
+                        Button("Rotate Right", systemImage: "rotate.right") { desk.turn(by: 90) }.tip(loc("Rotate right"), .rotateRight)
                     }
                     .labelStyle(.iconOnly)
                 }
@@ -239,7 +240,7 @@ private struct TrayForm: ViewModifier {
 struct GridSetPicker: View {
     @ObservedObject var settings: ScreenSettings
     let isPhoto: Bool
-    var title = "Grid line set"
+    var title = loc("Grid line set")
 
     var body: some View {
         let path: WritableKeyPath<ScreenChoices, Bool> = isPhoto ? \.cull.showsGuides : \.showsGuides

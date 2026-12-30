@@ -1,6 +1,7 @@
 import AppKit
 import Looks
 import SwiftUI
+import Words
 
 /// Settings > Appearance. Every change shows at once, in the pictures at the top and in the window behind.
 struct AppearancePane: View {
@@ -39,7 +40,7 @@ struct AppearancePane: View {
             } footer: {
                 Text("Black turns the pixels of an OLED display off, and gives any other display its deepest black.").formFooter()
             }
-            Section(look.isPerPlace ? "Colors of \(place.rawValue)" : "Colors") {
+            Section(look.isPerPlace ? loc("Colors of \(place.rawValue)") : loc("Colors")) {
                 // A large photo has the background of the view that it was opened in.
                 if !look.isPerPlace || place != .photo { TintRow(tint: tint) }
                 if !look.isPerPlace || place != .library { SurroundRow(surround: surround, tones: looked(place).tones, place: place) }
@@ -82,11 +83,13 @@ struct AppearancePane: View {
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
                             .padding(4)
                             .overlay { if isChosen { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3) } }
-                        Text(each.rawValue).font(.callout).fontWeight(isChosen ? .semibold : .regular)
+                        Text(loc(key: each.rawValue)).font(.callout).fontWeight(isChosen ? .semibold : .regular)
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain, corner: 12))
+                .keyChoice("place", isChosen: isChosen)
+                .environment(\.walksByKeys, look.isPerPlace)
                 .allowsHitTesting(look.isPerPlace)
                 .accessibilityHidden(!look.isPerPlace)
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -107,12 +110,13 @@ struct AppearancePane: View {
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
                             .padding(4)
                             .overlay { if isChosen { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3) } }
-                        Text(each.rawValue).font(.callout).fontWeight(isChosen ? .semibold : .regular)
+                        Text(each == .light ? loc("Light", "appearance") : loc(key: each.rawValue)).font(.callout).fontWeight(isChosen ? .semibold : .regular)
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help(each == .auto ? "As the Mac" : each.rawValue)
+                .buttonStyle(.keyed(.plain, corner: 12))
+                .keyChoice("appearance", isChosen: isChosen)
+                .help(each == .auto ? loc("As the Mac") : each.rawValue)
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
@@ -155,10 +159,10 @@ struct AppearancePane: View {
 
     @ViewBuilder private var glassRow: some View {
         Picker(selection: isOpaque ? .constant(.solid) : $looks.look.glass) {
-            ForEach(Look.Glass.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            ForEach(Look.Glass.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
         } label: {
             Text("Liquid Glass")
-            Text(isOpaque ? "The Mac\u{2019}s Reduce Transparency is on." : "Of pop-ups, and of the controls that float over the picture")
+            Text(isOpaque ? loc("The Mac\u{2019}s Reduce Transparency is on.") : loc("Of pop-ups, and of the controls that float over the picture"))
         }
         .pickerStyle(.segmented)
         .disabled(isOpaque)
@@ -187,6 +191,8 @@ private struct HardTopEdge: ViewModifier {
 /// A swatch with its name, and a ring if it is the one.
 private struct Swatch<Fill: View>: View {
     let name: String
+    /// The swatches among which it is one.
+    let group: String
     let isOn: Bool
     let action: () -> Void
     @ViewBuilder let fill: Fill
@@ -204,7 +210,8 @@ private struct Swatch<Fill: View>: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain, corner: 8))
+        .keyChoice(group, isChosen: isOn)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -231,7 +238,8 @@ private struct OwnColor: View {
             ColorPicker("Custom", selection: Binding(get: { Color(shade ?? start) }, set: { if let new = Shade($0) { choose(new) } }), supportsOpacity: false)
                 .labelsHidden()
                 .frame(width: 44, height: 38)
-            SwatchName(name: "Custom", isOn: shade != nil)
+                .colorByKeys()
+            SwatchName(name: loc("Custom"), isOn: shade != nil)
         }
     }
 }
@@ -246,7 +254,7 @@ private struct TintRow: View {
             Text("Background")
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Look.Tint.all, id: \.self) { each in
-                    Swatch(name: each.name, isOn: tint == each) { tint = each } fill: { Color(each.swatch) }
+                    Swatch(name: each.name, group: "tint", isOn: tint == each) { tint = each } fill: { Color(each.swatch) }
                 }
                 OwnColor(shade: own, start: tint.swatch) { tint = .own($0) }
             }
@@ -277,7 +285,7 @@ private struct SurroundRow: View {
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Look.Surround.all, id: \.self) { each in
-                    Swatch(name: each.name, isOn: surround == each) { surround = each } fill: { Color(each.shade ?? tones[each == .toolbar ? .bar : .ground]) }
+                    Swatch(name: each.name, group: "surround", isOn: surround == each) { surround = each } fill: { Color(each.shade ?? tones[each == .toolbar ? .bar : .ground]) }
                 }
                 OwnColor(shade: own, start: around) { surround = .own($0) }
             }
@@ -468,7 +476,7 @@ struct LookItems: View {
     @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Appearance"
 
     var body: some View {
-        Picker("Appearance", selection: $looks.look.appearance) { ForEach(Look.Appearance.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        Picker("Appearance", selection: $looks.look.appearance) { ForEach(Look.Appearance.allCases, id: \.self) { Text($0 == .light ? loc("Light", "appearance") : loc(key: $0.rawValue)).tag($0) } }
             .pickerStyle(.inline).labelsHidden()
         Divider()
         Button("Appearance Settings\u{2026}") { pane = "Appearance"; openSettings() }

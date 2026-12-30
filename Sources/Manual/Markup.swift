@@ -1,5 +1,6 @@
 import Foundation
 import Shortcuts
+import Words
 
 /// Quotes as they are printed. The first of a pair opens, and the next one closes. What is in braces is a key and stays.
 func curled(_ text: String) -> String {
@@ -75,13 +76,15 @@ public struct Line: Hashable, Sendable {
     }
 
     /// Without any looks, for searching and for reading aloud.
-    public func plain(_ keys: KeyMap) -> String {
-        parts.map { part in
+    /// - Parameter hasSigns: writes keys as on the keyboard, to be read by the eye: "⇧⌘E".
+    public func plain(_ keys: KeyMap, hasSigns: Bool = false) -> String {
+        func name(_ shortcut: Shortcut) -> String { hasSigns ? shortcut.title : shortcut.words }
+        return parts.map { part in
             switch part {
             case .text(let words), .strong(let words), .link(let words, _): words
-            case .key(let command, let place): keys.shortcut(for: command, in: place)?.words ?? "a key of your choice"
-            case .run(let commands): Self.ends(of: commands, keys).map { "\($0.words) to \($1.words)" } ?? "keys of your choice"
-            case .fixed(let shortcut): shortcut.words
+            case .key(let command, let place): keys.shortcut(for: command, in: place).map(name) ?? loc("a key of your choice")
+            case .run(let commands): Self.ends(of: commands, keys).map { loc("\(name($0)) to \(name($1))") } ?? loc("keys of your choice")
+            case .fixed(let shortcut): name(shortcut)
             }
         }.joined()
     }
@@ -167,19 +170,19 @@ public enum Block: Hashable, Sendable {
     }
 
     private static func block(_ line: String) -> Block {
-        if let (number, text) = number(line) { return .step(number, Line(text)) }
+        if let (number, text) = number(line) { return .step(number, Line(loc(help: text))) }
         let rest = String(line.dropFirst(2))
         switch line.prefix(2) {
-        case "##": return .heading(curled(String(rest.dropFirst())))
-        case "- ": return .bullet(Line(rest))
-        case "> ": return .tip(Line(rest))
+        case "##": return .heading(curled(loc(help: String(rest.dropFirst()))))
+        case "- ": return .bullet(Line(loc(help: rest)))
+        case "> ": return .tip(Line(loc(help: rest)))
         case "$ ": return .script(rest)
         case "! ": return .keys(rest.split(separator: " ").compactMap { KeyCommand(rawValue: String($0)) })
         case "@ ":
             let parts = rest.split(separator: "|", maxSplits: 2).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count == 3 else { return .text(Line(line)) }
-            return .row(symbol: parts[0], title: Line(parts[1]), Line(parts[2]))
-        default: return .text(Line(line))
+            return .row(symbol: parts[0], title: Line(loc(help: parts[1])), Line(loc(help: parts[2])))
+        default: return .text(Line(loc(help: line)))
         }
     }
 

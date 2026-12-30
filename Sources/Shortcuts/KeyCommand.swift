@@ -1,3 +1,5 @@
+import Words
+
 /// Where a key is pressed. The same key may do something else in another place.
 public enum KeyPlace: String, CaseIterable, Sendable {
     /// The live view.
@@ -29,6 +31,8 @@ public enum KeySection: String, CaseIterable, Sendable {
     case onSet = "On Set"
     case setups = "Setups"
     case app = "Windows and Display"
+
+    public var title: String { loc(key: rawValue) }
 
     public var symbol: String {
         switch self {
@@ -73,7 +77,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     // Setups
     case saveSetup, setup1, setup2, setup3, setup4, setup5, setup6, setup7, setup8, setup9
     // Windows and display
-    case inspector, sidebar, clientDisplay, shareWithClient, phoneRemote, wireless, nightMode, help, activityLog
+    case commandBox, inspector, sidebar, clientDisplay, shareWithClient, phoneRemote, wireless, nightMode, help, activityLog
     case manual, tour, practiceKeys
 
     public static let modes: [KeyCommand] = [.mode1, .mode2, .mode3, .mode4, .mode5, .mode6, .mode7, .mode8, .mode9]
@@ -100,7 +104,7 @@ extension KeyCommand {
     }
 
     /// Says what it does, as a row in Settings.
-    public var title: String { facts.title }
+    public var title: String { loc(key: facts.title) }
     public var sections: [KeySection] { facts.sections }
     /// Where it can be used at all.
     public var places: Set<KeyPlace> { facts.places }
@@ -199,7 +203,7 @@ extension KeyCommand {
         row(.cameraSettings, "All camera settings", .camera, at: KeyPlace.shooting, only: [("X", [.live])], menu: true),
         row(.customizeControls, "Choose the dials and buttons", .camera, at: [.live], ["⇧X"], menu: true),
         row(.allControls, "All controls, or only what every photo needs", .camera, at: KeyPlace.shooting, ["⌥⌘A"], menu: true),
-    ] + modes.enumerated().map { index, mode in row(mode, "Shooting mode \(index + 1)", .camera, at: [.live], [Shortcut(KeyStroke("\(index + 1)"))]) }
+    ] + modes.enumerated().map { index, mode in row(mode, loc("Shooting mode \(index + 1)"), .camera, at: [.live], [Shortcut(KeyStroke("\(index + 1)"))]) }
 
     private static let photoRows: [Row] = [
         row(.nextPhoto, "Next photo", .photos, at: KeyPlace.large, ["Right"], menu: true),
@@ -236,7 +240,7 @@ extension KeyCommand {
     private static let markRows: [Row] = {
         let places = KeyPlace.large.union([.grid])
         let stars = KeyCommand.stars.enumerated().map { count, star in
-            row(star, count == 0 ? "No stars" : count == 1 ? "1 star" : "\(count) stars", .marks, at: places, [Shortcut(KeyStroke("\(count)"))])
+            row(star, count == 0 ? "No stars" : count == 1 ? "1 star" : loc("\(count) stars"), .marks, at: places, [Shortcut(KeyStroke("\(count)"))])
         }
         return [
             row(.pick, "Pick", .marks, at: places, ["P"]),
@@ -289,9 +293,10 @@ extension KeyCommand {
     ]
 
     private static let setupRows: [Row] = [row(.saveSetup, "Save the current setup", .setups, at: KeyPlace.everywhere, menu: true)]
-        + setups.enumerated().map { index, setup in row(setup, "Setup \(index + 1)", .setups, at: KeyPlace.everywhere, [Shortcut(KeyStroke("\(index + 1)", .option))], menu: true) }
+        + setups.enumerated().map { index, setup in row(setup, loc("Setup \(index + 1)"), .setups, at: KeyPlace.everywhere, [Shortcut(KeyStroke("\(index + 1)", .option))], menu: true) }
 
     private static let appRows: [Row] = [
+        row(.commandBox, "Type what you want: every command in one box", .app, at: KeyPlace.everywhere, ["⌘K"], menu: true),
         row(.inspector, "Inspector", .app, at: KeyPlace.everywhere, ["⌥⌘I"], menu: true),
         row(.sidebar, "Sidebar", .app, at: KeyPlace.everywhere, ["⌃⌘S"], menu: true),
         row(.clientDisplay, "Second display for the client", .app, at: KeyPlace.everywhere, ["⇧⌘D"], menu: true),

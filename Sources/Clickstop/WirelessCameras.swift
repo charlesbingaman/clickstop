@@ -4,6 +4,7 @@ import CanonPTP
 import Foundation
 import Network
 import Wireless
+import Words
 
 /// Connects cameras over Wi-Fi. It tells the shooting model the same things as the finder on USB does, so that live view,
 /// settings, copying and everything else do not know the difference.
@@ -197,13 +198,13 @@ final class WirelessCameras: ObservableObject {
     func connect(_ id: String) {
         guard let camera = self[id], links[id] == nil else { return }
         guard isOnCable?(camera.name) != true else {
-            return change(id) { $0.stage = .failed("It is connected by cable. Unplug the cable first: the camera uses either one or the other.", canPass: false) }
+            return change(id) { $0.stage = .failed(loc("It is connected by cable. Unplug the cable first: the camera uses either one or the other."), canPass: false) }
         }
         resting.remove(id)
         let link = Link()
         links[id] = link
         change(id) { $0.stage = .calling }
-        onStatus?(camera.name, "Connecting to \(camera.name) over Wi-Fi…")
+        onStatus?(camera.name, loc("Connecting to \(camera.name) over Wi-Fi…"))
         link.task = Task {
             do {
                 welcome(try await call(id, at: camera.address, patience: .seconds(120)), id, link)
@@ -222,7 +223,7 @@ final class WirelessCameras: ObservableObject {
             Task { @MainActor in
                 guard let self, let camera = self[id], self.links[id]?.transport == nil, self.links[id] != nil else { return }
                 self.change(id) { $0.stage = .asking }
-                self.onStatus?(camera.name, "If the camera asks, choose OK on its screen.")
+                self.onStatus?(camera.name, loc("If the camera asks, choose OK on its screen."))
             }
         }
     }
@@ -287,7 +288,7 @@ final class WirelessCameras: ObservableObject {
         return true
     }
 
-    static let outOfReach = "The camera does not answer over Wi-Fi. You can go on shooting onto the card. Clickstop connects again when it is back, and copies those photos then."
+    static let outOfReach = loc("The camera does not answer over Wi-Fi. You can go on shooting onto the card. Clickstop connects again when it is back, and copies those photos then.")
 
     /// The network can have given it another address meanwhile.
     private func place(of id: String) async -> CameraAddress {
@@ -336,7 +337,7 @@ final class WirelessCameras: ObservableObject {
             links[id] = nil
             let wasConnected = camera.stage == .away
             change(id) { $0.stage = wasConnected ? .away : .ready }
-            if wasConnected { onDisconnect?(camera.name) } else { onStatus?(camera.name, "Looking for the camera…") }
+            if wasConnected { onDisconnect?(camera.name) } else { onStatus?(camera.name, loc("Looking for the camera…")) }
             return
         }
         change(id) { $0.stage = .ending }
@@ -352,6 +353,11 @@ final class WirelessCameras: ObservableObject {
             change(id) { $0.stage = .ready }
             search()
         }
+    }
+
+    /// It does not connect by itself until `lookAgain`.
+    func rest(_ name: CameraID) {
+        if let camera = cameras.first(where: { $0.name == name }) { disconnect(camera.id) }
     }
 
     /// The camera has to be asked again after this.

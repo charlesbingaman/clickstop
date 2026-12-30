@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 /// Where exported photos go.
 enum ExportTarget: String, CaseIterable {
@@ -141,8 +142,8 @@ final class ShareDesk: NSObject, NSSharingServiceDelegate {
     func share(_ files: [URL], with target: ExportTarget) {
         guard let name = target.service, !files.isEmpty else { return }
         guard let service = NSSharingService(named: name), service.canPerform(withItems: files) else {
-            let reason = target == .airDrop ? "Turn on Wi-Fi and Bluetooth, and try again." : "Set up an account in \(target.rawValue) first."
-            onProblem?("\(target.rawValue) cannot take the photos now. \(reason)")
+            let reason = target == .airDrop ? loc("Turn on Wi-Fi and Bluetooth, and try again.") : loc("Set up an account in \(target.rawValue) first.")
+            onProblem?(loc("\(target.rawValue) cannot take the photos now. \(reason)"))
             return
         }
         (self.service, self.target) = (service, target)
@@ -154,7 +155,7 @@ final class ShareDesk: NSObject, NSSharingServiceDelegate {
         // Closing the window is an answer and not a fault.
         if (error as NSError).code == NSUserCancelledError { return }
         let reason = error.localizedDescription
-        Task { @MainActor in onProblem?("\(target.rawValue) did not send the photos. \(reason)") }
+        Task { @MainActor in onProblem?(loc("\(target.rawValue) did not send the photos. \(reason)")) }
     }
 }
 
@@ -171,7 +172,13 @@ struct ExportSheet: View {
     @ViewState private var name = ""
     /// Stays while the sheet is open, so that the field does not vanish while someone types.
     @ViewState private var asksName: Bool
+    @FocusState private var hasKeys: Bool
+    @ViewState private var spot = Spot.target
     @Environment(\.dismiss) private var dismiss
+
+    /// What the arrow keys change. Tab goes from one to the next. For the Mac all three are one place, because its own order
+    /// of controls stops at each button and loses the size when that row goes and comes back.
+    private enum Spot { case target, kind, edge }
 
     static let edges = [1500, 2048, 3000, 4096]
 
@@ -188,8 +195,14 @@ struct ExportSheet: View {
             Section {
                 HStack(spacing: 8) { ForEach(ExportTarget.allCases, id: \.self, content: button) }
                     .accessibilityElement(children: .contain).accessibilityLabel("Export to")
+                    .contentShape(Rectangle())
+                    .focusable(interactions: .edit)
+                    .focused($hasKeys)
+                    .focusEffectDisabled()
+                    .modifier(KeyRing(isOn: rings(.target)))
+                    .onKeyPress(phases: [.down, .repeat], action: press)
             } header: {
-                Text(request.photos.count == 1 ? "Export “\(request.photos[0].name)”" : "Export \(request.photos.count) Photos")
+                Text(request.photos.count == 1 ? loc("Export “\(request.photos[0].name)”") : loc("Export \(request.photos.count) Photos"))
             } footer: {
                 if !lightroom.isInstalled { Text("Lightroom Classic can be set up in Settings > Lightroom.").formFooter() }
             }
@@ -197,14 +210,20 @@ struct ExportSheet: View {
                 Section { Text("The original files stay where they are, and appear in the open catalog with your marks.").foregroundStyle(.secondary) }
             } else {
                 Section {
-                    Picker("Format", selection: $kind) { ForEach(ExportKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                    if kind == .small { Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text("\($0.formatted()) pixels").tag($0) } } }
+                    Picker("Format", selection: $kind) { ForEach(ExportKind.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
+                        .focusable(false)
+                        .modifier(KeyRing(isOn: rings(.kind)))
+                    if kind == .small {
+                        Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text(loc("\($0.formatted()) pixels")).tag($0) } }
+                            .focusable(false)
+                            .modifier(KeyRing(isOn: rings(.edge)))
+                    }
                     if kind != .original {
-                        if asksName { HintField(title: "Photographer", text: $name, hint: "Your name, for the copyright") } else { LabeledContent("Copyright", value: line.isEmpty ? "None" : line) }
+                        if asksName { HintField(title: loc("Photographer"), text: $name, hint: loc("Your name, for the copyright")) } else { LabeledContent("Copyright", value: line.isEmpty ? loc("None") : line) }
                     }
                 } footer: {
-                    Text(kind == .original ? "The files as the camera wrote them. Their copyright and marks are in files beside them only when you export to a folder."
-                        : "Upright, in sRGB, with the copyright and caption in each photo. Your originals stay as they are.").formFooter()
+                    Text(kind == .original ? loc("The files as the camera wrote them. Their copyright and marks are in files beside them only when you export to a folder.")
+                        : loc("Upright, in sRGB, with the copyright and caption in each photo. Your originals stay as they are.")).formFooter()
                 }
             }
         }
@@ -215,18 +234,65 @@ struct ExportSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.borderedProminent)
+                Button(target == .folder ? loc("Choose Folder…") : loc("Export"), action: export).buttonStyle(.keyed(.borderedProminent))
             }
+        }
+        .onAppear { InputMonitor.tabsBack = false }
+        .background { KeyRows(step: move) }
+        .onChange(of: hasKeys) { _, isHere in
+            // Shift-Tab comes from below, so it starts at the last one.
+            if isHere { spot = InputMonitor.tabsBack ? spots.last ?? .target : .target }
+        }
+        .defaultFocus($hasKeys, true)
+        .task {
+            // The sheet takes the keyboard only once it is on screen, and would give it to the photographer's name.
+            try? await Task.sleep(for: .milliseconds(50))
+            hasKeys = true
         }
         .allowsQuitting()
     }
 
+    /// Those that can be chosen now.
+    private var targets: [ExportTarget] { ExportTarget.allCases.filter { $0 != .lightroom || lightroom.isInstalled } }
+
+    /// Those that are on screen now.
+    private var spots: [Spot] { target == .lightroom ? [.target] : kind == .small ? [.target, .kind, .edge] : [.target, .kind] }
+    private func rings(_ each: Spot) -> Bool { hasKeys && spot == each }
+
+    private func press(_ press: KeyPress) -> KeyPress.Result {
+        let arrows: [KeyEquivalent: Int] = [.leftArrow: -1, .upArrow: -1, .rightArrow: 1, .downArrow: 1]
+        if let step = arrows[press.key] {
+            switch spot {
+            case .target: saved = Self.step(from: target, by: step, in: targets)
+            case .kind: kind = Self.step(from: kind, by: step, in: ExportKind.allCases)
+            case .edge: longEdge = Self.step(from: longEdge, by: step, in: Self.edges)
+            }
+            return .handled
+        }
+        // Shift-Tab arrives as a character of its own. Before the first and after the last, the Mac goes on.
+        let isBack = press.characters == "\u{19}" || press.modifiers.contains(.shift)
+        return (press.key == .tab || press.characters == "\u{19}") && move(isBack ? -1 : 1) ? .handled : .ignored
+    }
+
+    /// - Returns: false where there is no other row in this direction.
+    private func move(_ step: Int) -> Bool {
+        guard hasKeys, let index = spots.firstIndex(of: spot), spots.indices.contains(index + step) else { return false }
+        spot = spots[index + step]
+        return true
+    }
+
+    /// The one before or after it. It ends at the last one, as a menu does.
+    nonisolated static func step<Value: Equatable>(from value: Value, by step: Int, in all: [Value]) -> Value {
+        guard let index = all.firstIndex(of: value) else { return all.first ?? value }
+        return all[min(max(index + step, 0), all.count - 1)]
+    }
+
     private func button(_ each: ExportTarget) -> some View {
         let isChosen = target == each, isMissing = each == .lightroom && !lightroom.isInstalled
-        return Button { saved = each } label: {
+        return Button { (saved, hasKeys, spot) = (each, true, .target) } label: {
             VStack(spacing: 6) {
                 Image(systemName: each.symbol).font(.system(size: 20)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(height: 26)
-                Text(each == .lightroom ? "Lightroom" : each.rawValue).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
+                Text(each == .lightroom ? loc("Lightroom") : loc(key: each.rawValue)).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, minHeight: 68)
@@ -235,9 +301,11 @@ struct ExportSheet: View {
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
+        // With Keyboard Navigation on, Tab would stop at each of them. They are one stop, and the arrows go through them.
+        .focusable(false)
         .disabled(isMissing).opacity(isMissing ? 0.45 : 1)
-        .help(isMissing ? "Set up Lightroom Classic in Settings > Lightroom" : "")
-        .accessibilityLabel(each.rawValue)
+        .help(isMissing ? loc("Set up Lightroom Classic in Settings > Lightroom") : "")
+        .accessibilityLabel(loc(key: each.rawValue))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
@@ -253,8 +321,14 @@ struct ExportSheet: View {
 extension ShootingModel {
     /// Opens the sheet for these photos.
     func export(_ photos: [CullItem]) {
+        finishEdits()
         let photos = photos.filter { !$0.record.files.isEmpty }
         if !photos.isEmpty { exported = ExportRequest(photos: photos) }
+    }
+
+    func finishEdits() {
+        desk.finishEdits()
+        library.desk.finishEdits()
     }
 
     /// What is written into a copy of the photo: the photographer and copyright, and the caption and keywords of its shoot or its own.
@@ -276,12 +350,12 @@ extension ShootingModel {
     func export(_ photos: [CullItem], to target: ExportTarget, as kind: ExportKind, longEdge: Int) -> Bool {
         let copier = library.copier
         guard copier.progress == nil else {
-            report("The last photos are still being copied. Export these when they are done.")
+            report(loc("The last photos are still being copied. Export these when they are done."))
             return true
         }
         if target == .lightroom {
             library.sendToLightroom(photos.map(\.record))
-            library.copier.say(photos.count == 1 ? "1 photo sent to Lightroom" : "\(photos.count) photos sent to Lightroom")
+            library.copier.say(photos.count == 1 ? loc("1 photo sent to Lightroom") : loc("\(photos.count) photos sent to Lightroom"))
             return true
         }
         let sharing = library.sharing
@@ -289,7 +363,7 @@ extension ShootingModel {
         if target == .folder {
             if kind == .original { return library.copy(photos) }
             let last = Storage.defaults.string(forKey: "exportFolder").map { URL(fileURLWithPath: $0, isDirectory: true) }
-            guard let folder = ImportModel.pickFolder(from: last, message: "Choose a folder for the exported photos. Nothing in it is replaced.") else { return false }
+            guard let folder = ImportModel.pickFolder(from: last, message: loc("Choose a folder for the exported photos. Nothing in it is replaced.")) else { return false }
             Storage.defaults.set(folder.path, forKey: "exportFolder")
             copier.export(exported(photos), longEdge: kind == .small ? longEdge : nil, to: folder)
         } else if kind == .original {
@@ -298,7 +372,7 @@ extension ShootingModel {
             do {
                 copier.export(exported(photos), longEdge: kind == .small ? longEdge : nil, to: try ShareDesk.makeFolder()) { sharing.share($0, with: target) }
             } catch {
-                report("The photos could not be prepared. \(error.localizedDescription)")
+                report(loc("The photos could not be prepared. \(error.localizedDescription)"))
             }
         }
         return true
@@ -306,5 +380,16 @@ extension ShootingModel {
 
     private func exported(_ photos: [CullItem]) -> [ExportedPhoto] {
         photos.map { ExportedPhoto(record: $0.record, turn: marks.turn(of: $0.id), notes: exportNotes(for: $0), look: marks.adjustment(of: $0.id)) }
+    }
+}
+
+/// The Mac's ring around the row that the arrow keys change. The Mac draws its own only around a whole control.
+private struct KeyRing: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if isOn { RoundedRectangle(cornerRadius: 12).strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-5).allowsHitTesting(false) }
+        }
     }
 }

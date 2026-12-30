@@ -192,6 +192,24 @@ private enum Scene {
         #expect(bracket.check().moved < 0.01)
     }
 
+    /// Hard edges between light and dark, as with branches before the sky, are neither movement nor white.
+    @Test(arguments: [Move(), Move(degrees: 0.2, x: 0.004, y: 0.003)]) func edgesAreNotFaults(_ move: Move) {
+        func squares(_ stops: Double, _ move: Move) -> Sheet {
+            let middle = (Double(Scene.width - 1) / 2, Double(Scene.height - 1) / 2), long = Double(Scene.width)
+            return Scene.sheet { x, y in
+                let place = move.place(SIMD2(Float((Double(x) - middle.0) / long), Float((Double(y) - middle.1) / long)))
+                let across = Int(Double(place.x) * long + middle.0 + 120) / 12, down = Int(Double(place.y) * long + middle.1 + 120) / 12
+                let shade = 0.05 + Double((across * 7919 + down * 104_729) % 256) / 256 * 0.35
+                return pow(min(shade * (across > 50 ? 9 : 1) * pow(2, stops), 1), 1 / 2.2)
+            }
+        }
+        let bracket = Bracket()
+        bracket.add(squares(0, Move()))
+        for stops in [-2.0, 2] { #expect(bracket.add(squares(stops, move)) != nil) }
+        let check = bracket.check()
+        #expect(check.burnt < 0.001 && check.moved < 0.005, "\(check)")
+    }
+
     @Test func holdsHandheldPhotosTogether() throws {
         let bracket = Bracket(), moved = Move(scale: 1, degrees: 0.4, x: 0.012, y: 0.007)
         bracket.add(photo(stops: 0))

@@ -1,6 +1,7 @@
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Help > Clickstop Help: the manual, the way into the guided tour, and practice for the keys.
 struct HelpWindow: View {
@@ -17,7 +18,8 @@ struct HelpWindow: View {
         } detail: {
             detail.navigationTitle("Clickstop Help")
         }
-        .searchable(text: $help.search, placement: .sidebar, prompt: "Search the manual")
+        .searchable(text: $help.search, placement: .sidebar, prompt: "Search or ask a question")
+        .modifier(FindKey())
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button("Back", systemImage: "chevron.left", action: help.goBack).disabled(help.behind.isEmpty).keyboardShortcut("[").help("Back (\u{2318}[)")
@@ -36,25 +38,32 @@ struct HelpWindow: View {
 
     // MARK: The list
 
-    private var page: Binding<HelpDesk.Page?> { Binding(get: { help.page }, set: { if let new = $0 { help.go(to: new) } }) }
+    private func page(_ found: [Handbook.Index.Hit]) -> Binding<HelpDesk.Page?> {
+        Binding(get: { help.page }, set: { new in
+            guard let new else { return }
+            help.go(to: new, at: found.first { .article($0.article.id) == new }?.answer)
+        })
+    }
 
     @ViewBuilder private var list: some View {
         let isSearching = !help.search.trimmingCharacters(in: .whitespaces).isEmpty
-        let found = isSearching ? index.find(help.search) : []
-        List(selection: page) {
+        let found = isSearching ? index.search(help.search) : []
+        List(selection: page(found)) {
             if isSearching {
-                ForEach(found) { article in
+                ForEach(found) { hit in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(article.title)
-                        Text(article.summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        Text(hit.answer?.title ?? hit.article.title)
+                        // A passage is shown as it stands on its page, long enough to be the answer already.
+                        Text(hit.answer?.text ?? hit.article.summary).font(.callout).foregroundStyle(.secondary).lineLimit(hit.answer == nil ? 2 : 5)
+                        if let answer = hit.answer, answer.title != hit.article.title { Label(hit.article.title, systemImage: hit.article.symbol).font(.caption).foregroundStyle(.secondary).padding(.top, 2) }
                     }
                     .padding(.vertical, 2)
-                    .tag(HelpDesk.Page.article(article.id))
+                    .tag(HelpDesk.Page.article(hit.article.id))
                 }
             } else {
                 Section {
-                    ListLabel(title: "Guided Tour", symbol: "signpost.right").tag(HelpDesk.Page.start)
-                    ListLabel(title: "Practice Shortcuts", symbol: "keyboard").tag(HelpDesk.Page.practice)
+                    ListLabel(title: loc("Guided Tour"), symbol: "signpost.right").tag(HelpDesk.Page.start)
+                    ListLabel(title: loc("Practice Shortcuts"), symbol: "keyboard").tag(HelpDesk.Page.practice)
                 }
                 ForEach(Handbook.parts) { part in
                     Section(part.title) {
@@ -64,7 +73,18 @@ struct HelpWindow: View {
             }
         }
         .listStyle(.sidebar)
-        .overlay { if isSearching, found.isEmpty { ContentUnavailableView.search(text: help.search) } }
+        .disclosureGroupStyle(.automatic)
+        .overlay {
+            if isSearching, found.isEmpty {
+                ContentUnavailableView {
+                    Label("No Answer in the Manual", systemImage: "questionmark.circle")
+                } description: {
+                    Text("Ask in other words, or look through the pages.")
+                } actions: {
+                    Button("Show All Pages") { help.search = "" }
+                }
+            }
+        }
     }
 
     // MARK: The page
@@ -78,7 +98,12 @@ struct HelpWindow: View {
         case .article(let id):
             if let article = Handbook.article(id) {
                 // Every page begins at its top.
-                ScrollView { ManualPage(article: article, help: help, changeKeys: changeKeys) }.id(id)
+                ScrollViewReader { scroller in
+                    ScrollView { ManualPage(article: article, help: help, changeKeys: changeKeys) }
+                        // Every page is laid out before it can go to a place on it.
+                        .task(id: help.found) { if let found = help.found { scroller.scrollTo(found.lowerBound, anchor: UnitPoint(x: 0.5, y: 0.35)) } }
+                }
+                .id(id)
             } else {
                 ContentUnavailableView("This Page Is Gone", systemImage: "questionmark.circle", description: Text("Look for it in the list."))
             }
@@ -112,22 +137,22 @@ private struct StartPage: View {
 
     var body: some View {
         VStack(spacing: 32) {
-            PageHead(symbol: "signpost.right", title: "Guided Tour",
-                     text: "It walks you through the app while you use it, and goes on when you have done a step. Take it as often as you like.") { EmptyView() }
+            PageHead(symbol: "signpost.right", title: loc("Guided Tour"),
+                     text: loc("It walks you through the app while you use it, and goes on when you have done a step. Take it as often as you like.")) { EmptyView() }
             VStack(alignment: .leading, spacing: 12) {
-                title("What do you mostly shoot?")
+                title(loc("What do you mostly shoot?"))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                     ForEach(MainUse.allCases) { use in UseButton(use: use, isChosen: help.mainUse == use) { help.use = use } }
                 }
             }
             begin
             VStack(alignment: .leading, spacing: 12) {
-                title("What it covers")
+                title(loc("What it covers"))
                 chapters
             }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    title("The keys for \(help.mainUse.title.lowercasedFirst)")
+                    title(loc("The keys for \(help.mainUse.title.startInSentence)"))
                     Spacer()
                     Button("Practice These") { help.go(to: .practice) }
                 }
@@ -144,17 +169,17 @@ private struct StartPage: View {
 
     // MARK: Starting
 
-    private var word: String { help.hasFinished ? "Start Again" : help.hasBegun ? "Continue" : "Start" }
+    private var word: String { help.hasFinished ? loc("Start Again") : help.hasBegun ? loc("Continue") : loc("Start") }
 
     @ViewBuilder private var begin: some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 if Storage.isTryout {
-                    Button(word) { help.startHere(at: nil) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    Button(word) { help.startHere(at: nil) }.buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
                 } else {
-                    Button("\(word) with a Pretend Camera") { help.startPractice(at: help.firstStep(for: help.mainUse)) }
-                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                    if help.hasCamera { Button("\(word) with My Camera") { help.startHere(at: nil) } }
+                    Button(loc("\(word) with a Pretend Camera")) { help.startPractice(at: help.firstStep(for: help.mainUse)) }
+                        .buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
+                    if help.hasCamera { Button(loc("\(word) with My Camera")) { help.startHere(at: nil) } }
                 }
             }
             .controlSize(.large)
@@ -202,9 +227,9 @@ private struct ChapterRow: View {
             if isDone {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Done")
             } else {
-                Text(learned == 0 ? "\(chapter.steps.count) steps" : "\(learned) of \(chapter.steps.count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                Text(learned == 0 ? loc("\(chapter.steps.count) steps") : loc("\(learned) of \(chapter.steps.count)")).font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
-            let word = isDone ? "Start Again" : learned > 0 ? "Continue" : "Start"
+            let word = isDone ? loc("Start Again") : learned > 0 ? loc("Continue") : loc("Start")
             Button(word, action: start).accessibilityLabel("\(word): \(chapter.title)")
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
@@ -230,7 +255,8 @@ struct UseButton: View {
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), lineWidth: isChosen ? 2 : 1) }
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain, corner: 12))
+        .keyChoice("use", isChosen: isChosen)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
@@ -238,4 +264,19 @@ struct UseButton: View {
 private extension String {
     /// In the middle of a sentence.
     var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
+/// Command-F goes to the search field, as in any window of the Mac that has one.
+private struct FindKey: ViewModifier {
+    @FocusState private var isSearching: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.searchFocused($isSearching).background {
+                Button("Find") { isSearching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
+            }
+        } else {
+            content
+        }
+    }
 }

@@ -101,17 +101,24 @@ public final class Bracket {
                 return place.0 < 0 || place.1 < 0 || place.0 >= photo.width || place.1 >= photo.height || photo.pixels[place.1 * photo.width + place.0].w > 0.98
             }
         }
+        /// What the other one usually has where the first one has this.
+        func level(_ first: Float) -> (value: Float, spread: Float)? { usual[Int(min(max(first, 0), 1) * 63)] }
         rows(a.height) { y in
             for i in y * width..<(y + 1) * width {
-                let level = Int(min(max(one[i], 0), 1) * 63)
                 // What is white or black in the first one says nothing about the other.
-                guard one[i] > 0.04, one[i] < 0.96, other[i] > 0.004, let (value, spread) = usual[level], isThere(i - y * width, y) else { continue }
-                target[i] = min(max(abs(other[i] - value) - spread * 3, 0) * 12, 1)
+                guard one[i] > 0.04, one[i] < 0.96, other[i] > 0.004, let spread = level(one[i])?.spread, isThere(i - y * width, y) else { continue }
+                // At an edge a pixel is a mix of both sides, and each exposure mixes them in its own way. Anything between the two sides is right there.
+                var (least, most) = (one[i], one[i])
+                for down in max(y - 1, 0)...min(y + 1, a.height - 1) {
+                    for x in max(i - y * width - 1, 0)...min(i - y * width + 1, width - 1) { (least, most) = (min(least, one[down * width + x]), max(most, one[down * width + x])) }
+                }
+                let low = least > 0.04 ? level(least)?.value ?? 0 : 0, high = most < 0.96 ? level(most)?.value ?? 1 : 1
+                target[i] = min(max(max(low - other[i], other[i] - high) - spread * 3, 0) * 12, 1)
             }
         }
-        let soft = miss.blurred(4), marked = GrayMap(a.width, a.height), (level, mark) = (soft.levels, marked.levels)
+        let soft = miss.blurred(4), marked = GrayMap(a.width, a.height), (found, mark) = (soft.levels, marked.levels)
         var isAny = false
-        for i in 0..<a.count where level[i] > 0.4 { (mark[i], isAny) = (1, true) }
+        for i in 0..<a.count where found[i] > 0.4 { (mark[i], isAny) = (1, true) }
         guard isAny else { return nil }
         // A little more than was found, with a soft edge.
         let wide = marked.blurred(7), wider = wide.levels
@@ -136,7 +143,11 @@ public final class Bracket {
         rows(height) { y in
             for x in 0..<width {
                 let i = y * width + x, color = source[i]
-                guard color.w > 0.98 else { continue }
+                guard color.w > 0.98 else {
+                    // Past the edge of one photo nobody knows what it would have held, so nothing is said to be lost there.
+                    (low[i], high[i]) = (0, 1)
+                    continue
+                }
                 let level = color.brightness, brightest = max(color.x, color.y, color.z)
                 func beside(_ place: Int) -> Float { source[place].w > 0.98 ? source[place].brightness : level }
                 let sides = beside(x > 0 ? i - 1 : i) + beside(x < width - 1 ? i + 1 : i)

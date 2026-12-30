@@ -1,5 +1,6 @@
 import Cameras
 import Foundation
+import Words
 
 /// Brings a whole folder to another place. On the same drive only its address changes. To another drive every file is
 /// copied, read back and compared, and the original stays until all copies are found to be good.
@@ -9,10 +10,10 @@ public struct FolderMove: Sendable {
 
         public var errorDescription: String? {
             switch self {
-            case .taken: "There is a folder with this name already."
-            case .disconnected(let drive): "Connect the drive \u{201C}\(drive)\u{201D} and try again."
-            case .changed: "Something in the folder changed while it was copied."
-            case .damaged(let name): "The copy of \u{201C}\(name)\u{201D} differs from the original. The drive may be faulty."
+            case .taken: loc("There is a folder with this name already.")
+            case .disconnected(let drive): loc("Connect the drive \u{201C}\(drive)\u{201D} and try again.")
+            case .changed: loc("Something in the folder changed while it was copied.")
+            case .damaged(let name): loc("The copy of \u{201C}\(name)\u{201D} differs from the original. The drive may be faulty.")
             }
         }
     }

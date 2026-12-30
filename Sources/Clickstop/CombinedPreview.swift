@@ -5,6 +5,7 @@ import Merging
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Several photos seen as the one they were taken for: a focus stack that is sharp throughout, or a bracket that shows its light and its dark parts.
 /// It answers on the set whether anything is missing. The photos stay as they are, and nothing is written until someone asks for a copy.
@@ -57,8 +58,12 @@ final class CombinedPreview: ObservableObject {
 
     /// "HDR preview of 5 photos"
     var title: String {
-        let name = kind == .bracket ? "HDR preview" : "Focus stack preview"
-        return isDone ? "\(name) of \(items.count) photos" : "\(name), \(count) of \(items.count) photos"
+        switch (kind, isDone) {
+        case (.bracket, true): loc("HDR preview of \(items.count) photos")
+        case (.bracket, false): loc("HDR preview, \(count) of \(items.count) photos")
+        case (.stack, true): loc("Focus stack preview of \(items.count) photos")
+        case (.stack, false): loc("Focus stack preview, \(count) of \(items.count) photos")
+        }
     }
 
     private func start() {
@@ -200,24 +205,27 @@ extension CombinedPreview {
 
     nonisolated private static func left(out strays: Int, of count: Int) -> [Finding] {
         guard strays > 0 else { return [] }
-        return [Finding(tone: .missing, words: strays == 1 ? "1 photo was left out" : "\(strays) photos were left out",
-                        advice: "\(strays == 1 ? "It does" : "They do") not show the same thing as the others, or could not be opened.")]
+        return [Finding(tone: .missing, words: strays == 1 ? loc("1 photo was left out") : loc("\(strays) photos were left out"),
+                        advice: strays == 1 ? loc("It does not show the same thing as the others, or could not be opened.") : loc("They do not show the same thing as the others, or could not be opened."))]
     }
 
     nonisolated static func findings(_ check: FocusStack.Check, count: Int, strays: Int) -> [Finding] {
         var all: [Finding] = []
         if !check.hasDetail {
-            all.append(Finding(tone: .note, words: "The focus cannot be judged here", advice: "There is too little fine detail that gets sharp and soft. Zoom in to see for yourself."))
+            all.append(Finding(tone: .note, words: loc("The focus cannot be judged here"), advice: loc("There is too little fine detail that gets sharp and soft. Zoom in to see for yourself.")))
         } else if let wanted = check.wanted {
-            all.append(Finding(tone: .missing, words: "Gaps in focus between the photos", advice: "It gets soft halfway from one to the next. Take about \(wanted) photos over the same distance instead of \(count - strays), with smaller steps."))
+            all.append(Finding(tone: .missing, words: loc("Gaps in focus between the photos"), advice: loc("It gets soft halfway from one to the next. Take about \(wanted) photos over the same distance instead of \(count - strays), with smaller steps.")))
         } else if check.between != nil {
-            all.append(Finding(tone: .good, words: "No gaps in focus"))
+            all.append(Finding(tone: .good, words: loc("No gaps in focus")))
         }
         // One photo at the end of many covers half a step only. If it has much more, the subject may go on beyond it.
         let much = max(0.25, 1.5 / Double(max(count, 1)))
         if check.hasDetail, count > 2 {
-            for (part, name, remedy) in [(check.atStart, "first", "Start the stack a little earlier"), (check.atEnd, "last", "Let the stack go on a little further")] where part > much {
-                all.append(Finding(tone: .note, words: "\(percent(part)) of the detail is sharpest in the \(name) photo", advice: "\(remedy) if that end is still soft."))
+            if check.atStart > much {
+                all.append(Finding(tone: .note, words: loc("\(percent(check.atStart)) of the detail is sharpest in the first photo"), advice: loc("Start the stack a little earlier if that end is still soft.")))
+            }
+            if check.atEnd > much {
+                all.append(Finding(tone: .note, words: loc("\(percent(check.atEnd)) of the detail is sharpest in the last photo"), advice: loc("Let the stack go on a little further if that end is still soft.")))
             }
         }
         return all + left(out: strays, of: count)
@@ -227,10 +235,10 @@ extension CombinedPreview {
         // A glint or a lamp is always white.
         let little = 0.001
         var all = [
-            check.burnt > little ? Finding(tone: .missing, words: "\(percent(check.burnt)) is white in every photo", advice: "Take a darker one too, unless it is a lamp or a glint.") : Finding(tone: .good, words: "Highlights hold"),
-            check.blocked > little ? Finding(tone: .missing, words: "\(percent(check.blocked)) is black in every photo", advice: "Take a brighter one too if there should be something to see.") : Finding(tone: .good, words: "Shadows hold"),
+            check.burnt > little ? Finding(tone: .missing, words: loc("\(percent(check.burnt)) is white in every photo"), advice: loc("Take a darker one too, unless it is a lamp or a glint.")) : Finding(tone: .good, words: loc("Highlights hold")),
+            check.blocked > little ? Finding(tone: .missing, words: loc("\(percent(check.blocked)) is black in every photo"), advice: loc("Take a brighter one too if there should be something to see.")) : Finding(tone: .good, words: loc("Shadows hold")),
         ]
-        if check.moved > 0.01 { all.append(Finding(tone: .note, words: "Something moved in \(percent(check.moved))", advice: "There, the preview shows the photo with the middle exposure.")) }
+        if check.moved > 0.01 { all.append(Finding(tone: .note, words: loc("Something moved in \(percent(check.moved))"), advice: loc("There, the preview shows the photo with the middle exposure."))) }
         return all + left(out: strays, of: count)
     }
 }
@@ -251,8 +259,8 @@ extension PhotoDesk {
 
     func toggleCombined() {
         if combined != nil { return combined = nil }
-        guard !isOnCard else { return say("Import the photos first, then you can combine them", canUndo: false) }
-        guard let series else { return say("This photo has no others taken right before or after it", canUndo: false) }
+        guard !isOnCard else { return say(loc("Import the photos first, then you can combine them"), canUndo: false) }
+        guard let series else { return say(loc("This photo has no others taken right before or after it"), canUndo: false) }
         combine(series.items, as: series.kind)
     }
 
@@ -264,9 +272,9 @@ extension PhotoDesk {
         Task {
             do {
                 let file = try await combined.save(in: folder, turn: turn)
-                say("Saved as \(file.lastPathComponent)", canUndo: false)
+                say(loc("Saved as \(file.lastPathComponent)"), canUndo: false)
             } catch {
-                onProblem("The preview was not saved. \(error.localizedDescription)")
+                onProblem(loc("The preview was not saved. \(error.localizedDescription)"))
             }
         }
     }
@@ -344,13 +352,13 @@ struct CombinedBar: View {
             .pickerStyle(.segmented).labelsHidden().controlSize(.large).fixedSize().padding(.horizontal, 6)
             .help("How the photos are combined")
             BarDivider()
-            BarButton(name: preview.kind == .stack ? "Show which photo is sharp where" : "Show where light is lost", symbol: ToolSymbol.combinedMap, isOn: preview.showsMap) { preview.showsMap.toggle() }
+            BarButton(name: preview.kind == .stack ? loc("Show which photo is sharp where") : loc("Show where light is lost"), symbol: ToolSymbol.combinedMap, isOn: preview.showsMap) { preview.showsMap.toggle() }
                 .dimmed(preview.paint == nil)
             BarDivider()
-            words(preview.saved == nil ? "Save JPEG" : "Show in Finder", weight: .regular, action: desk.saveCombined)
-                .help(preview.saved == nil ? "Save a copy for the client, 2,560 pixels wide. Your photos stay as they are" : "Show the copy in Finder")
+            words(preview.saved == nil ? loc("Save JPEG") : loc("Show in Finder"), weight: .regular, action: desk.saveCombined)
+                .help(preview.saved == nil ? loc("Save a copy for the client, 2,560 pixels wide. Your photos stay as they are") : loc("Show the copy in Finder"))
                 .dimmed(!preview.isDone || preview.isSaving)
-            words("Done", weight: .semibold, action: desk.toggleCombined).help("Back to the single photo (Esc)")
+            words(loc("Done"), weight: .semibold, action: desk.toggleCombined).help("Back to the single photo (Esc)")
         }
         .padding(.horizontal, 10)
         .frame(height: 56)
@@ -358,7 +366,7 @@ struct CombinedBar: View {
     }
 
     private func words(_ title: String, weight: Font.Weight, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(Theme.text(13, weight)).lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: action) { Text(title).font(Theme.text(13, weight)).lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }.buttonStyle(.keyed(.plain))
     }
 }
 
@@ -368,7 +376,7 @@ struct CombinedCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(preview.kind == .bracket ? "Bracket" : "Focus Stack").font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
+            Text(preview.kind == .bracket ? loc("Bracket") : loc("Focus Stack")).font(Theme.text(13, .semibold)).accessibilityAddTraits(.isHeader)
             if preview.isDone {
                 ForEach(preview.findings) { finding in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -420,9 +428,9 @@ struct CombinedCard: View {
             .accessibilityElement(children: .combine)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                line(Color(.sRGB, red: 1, green: 0.15, blue: 0.1), "White in every photo")
-                line(Color(.sRGB, red: 0.15, green: 0.4, blue: 1), "Black in every photo")
-                line(Color(.sRGB, red: 1, green: 0.8, blue: 0.1), "Something moved")
+                line(Color(.sRGB, red: 1, green: 0.15, blue: 0.1), loc("White in every photo"))
+                line(Color(.sRGB, red: 0.15, green: 0.4, blue: 1), loc("Black in every photo"))
+                line(Color(.sRGB, red: 1, green: 0.8, blue: 0.1), loc("Something moved"))
             }
         }
     }

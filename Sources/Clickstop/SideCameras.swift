@@ -2,6 +2,7 @@ import Cameras
 import Ingest
 import Shoots
 import SwiftUI
+import Words
 
 /// A camera that is connected beside the one on screen. It takes photos with the others, and what it takes is copied too.
 @MainActor
@@ -61,16 +62,20 @@ final class SideCamera: ObservableObject, Identifiable {
         await watcher?.value
         if isLost {
             isLinkLost = true
-            // Announced in the last moment, and not taken over yet.
-            for object in await session.takePendingObjects() where !object.isMovie {
-                if let place = place?(object, self) { waiting.append(Waiting(object: object, place: place, isReturning: true)) }
-            }
+            let last = await lastPhotos()
+            waiting += last
         }
         while !waiting.isEmpty, !isLinkLost { try? await Task.sleep(for: .milliseconds(50)) }
         copier?.cancel()
         await copier?.value
         defer { waiting = [] }
         return waiting
+    }
+
+    /// Announced in the last moment, and not taken over yet.
+    func lastPhotos() async -> [Waiting] {
+        guard let place else { return [] }
+        return await session.takePendingObjects().filter { !$0.isMovie }.map { Waiting(object: $0, place: place($0, self), isReturning: true) }
     }
 
     /// Photos that waited while the camera was away.
@@ -200,9 +205,9 @@ private struct SideCameraRow: View {
     let canSwitch: Bool
 
     private var state: String {
-        guard side.isReady else { return "Connecting…" }
-        let parts = [side.camera.battery.map { "Battery \($0)%" }, side.camera.photosLeft.map { "\($0.formatted()) photos left" },
-                     side.waiting.isEmpty ? nil : "copying \(side.waiting.count)"]
+        guard side.isReady else { return loc("Connecting…") }
+        let parts = [side.camera.battery.map { loc("Battery \($0)%") }, side.camera.photosLeft.map { loc("\($0.formatted()) photos left") },
+                     side.waiting.isEmpty ? nil : loc("copying \(side.waiting.count)")]
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 

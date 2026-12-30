@@ -9,12 +9,15 @@ struct PhotoHandle<Items: View>: NSViewRepresentable {
     let picture: () -> CGImage?
     /// The keys that are held, and how many clicks.
     let click: (NSEvent.ModifierFlags, Int) -> Void
+    /// Told where the photo is on screen.
+    var seat: (PhotoHandleView) -> Void = { _ in }
     @ViewBuilder let menu: () -> Items
 
     func makeNSView(context: Context) -> PhotoHandleView { PhotoHandleView() }
 
     func updateNSView(_ view: PhotoHandleView, context: Context) {
         view.files = files
+        seat(view)
         view.picture = picture
         view.click = click
         view.menuMaker = {
@@ -62,6 +65,27 @@ final class PhotoHandleView: NSView, NSDraggingSource {
         }
         guard !items.isEmpty else { return }
         beginDraggingSession(with: Array(items), event: pressed, source: self).draggingFormation = .pile
+    }
+
+    /// Scrolls as little as it takes to show all of the photo, and this much above it. False if it is not on screen just now.
+    func bringIntoSight(roomAbove: CGFloat) -> Bool {
+        guard window != nil, let page = enclosingScrollView?.documentView, bounds.height > 0 else { return false }
+        var place = page.convert(bounds, from: self)
+        place.size.height += roomAbove
+        if page.isFlipped { place.origin.y -= roomAbove }
+        page.scrollToVisible(place)
+        return true
+    }
+
+    var pageHeight: CGFloat { enclosingScrollView?.contentView.bounds.height ?? 0 }
+
+    /// Brings what is this far below the photo to the middle of the page.
+    func scroll(by distance: CGFloat) {
+        guard let scroll = enclosingScrollView, let page = scroll.documentView else { return }
+        let place = page.convert(bounds, from: self), seen = scroll.contentView.bounds
+        let y = (page.isFlipped ? place.midY + distance : place.midY - distance) - seen.height / 2
+        scroll.contentView.scroll(to: NSPoint(x: seen.minX, y: min(max(y, page.frame.minY), max(page.frame.minY, page.frame.maxY - seen.height))))
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { menuMaker() }

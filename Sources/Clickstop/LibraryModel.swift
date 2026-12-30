@@ -5,6 +5,7 @@ import Combine
 import Ingest
 import Library
 import Shoots
+import Words
 
 /// Which photos of the grid are selected. Apart from the library, so that selecting one draws only the photos in view again.
 @MainActor
@@ -398,7 +399,8 @@ final class LibraryModel: ObservableObject {
         var list = records[shoot.folder] ?? []
         if let index = list.firstIndex(where: { $0.id == record.id }) { list[index] = record } else { list.append(record) }
         records[shoot.folder] = list
-        save(shoot)
+        // What is kept holds the whole shoot, so writing it for each photo would take ever longer.
+        saveSoon(shoot.folder)
         Task { await describer.know([record], of: shoot) }
         if isOpen { arrange(after: 0.2) }
     }
@@ -455,13 +457,13 @@ final class LibraryModel: ObservableObject {
     /// Names what is shown, in the grid and while culling.
     var title: String {
         switch source {
-        case .all: return "All Photos"
-        case .lastImport: return "Last Import"
-        case .picks: return "Picks"
-        case .unrated: return "Unrated"
-        case .rejected: return "Rejected"
+        case .all: return loc("All Photos")
+        case .lastImport: return loc("Last Import")
+        case .picks: return loc("Picks")
+        case .unrated: return loc("Unrated")
+        case .rejected: return loc("Rejected")
         case .shoot(let folder), .folder(let folder): return ShootFolder(folder: folder).title
-        case .saved(let id): return saved.first { $0.id == id }?.name ?? "Search"
+        case .saved(let id): return saved.first { $0.id == id }?.name ?? loc("Search")
         }
     }
 
@@ -488,16 +490,22 @@ final class LibraryModel: ObservableObject {
         if hasLooked { refresh() }
     }
 
+    /// The free version keeps the photos that are here, and gets no new ones.
+    @Published var isBasic = false
+    /// Opens the window that sells Premium.
+    var offer: () -> Void = {}
+
     func addFolder() {
+        guard !isBasic else { return offer() }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
-        panel.message = "Choose a folder of photos to look through, cull and rate in the library."
+        panel.prompt = loc("Add")
+        panel.message = loc("Choose a folder of photos to look through, cull and rate in the library.")
         // Never remembered: photos only leave their place if that is asked for each time.
-        let moves = NSButton(checkboxWithTitle: "Move the folder into your Clickstop folder", target: nil, action: nil)
-        let hint = NSTextField(labelWithString: "It goes to \(rootName). Otherwise the photos stay where they are.")
+        let moves = NSButton(checkboxWithTitle: loc("Move the folder into your Clickstop folder"), target: nil, action: nil)
+        let hint = NSTextField(labelWithString: loc("It goes to \(rootName). Otherwise the photos stay where they are."))
         hint.textColor = .secondaryLabelColor
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         // Under the words, not under the box.
@@ -524,6 +532,7 @@ final class LibraryModel: ObservableObject {
     /// - Parameter moves: whether to ask right away under which name each should move into the folder for shoots.
     func add(_ folders: [URL], moves: Bool = false) {
         guard onlyRoot == nil, !folders.isEmpty else { return }
+        guard !isBasic else { return offer() }
         FolderAccess.shared.keep(folders)
         stopCulling()
         filter = PhotoFilter()
@@ -576,7 +585,7 @@ final class LibraryModel: ObservableObject {
         // What is inside another folder goes first.
         for shoot in shoots.sorted(by: { $0.folder.path.count > $1.folder.path.count }) where isElsewhere(shoot.folder) {
             let left = shoot.inside(known).filter { inner in !shoots.contains(inner) }
-            if let reason = FolderMoves.reasonToStay(shoot.folder, root: root, current: book.current?.folder) ?? (left.isEmpty ? nil : "It holds \u{201C}\(left[0].title)\u{201D}, which the library shows by itself. Move that one first.") {
+            if let reason = FolderMoves.reasonToStay(shoot.folder, root: root, current: book.current?.folder) ?? (left.isEmpty ? nil : loc("It holds \u{201C}\(left[0].title)\u{201D}, which the library shows by itself. Move that one first.")) {
                 moves.staying.append(.init(name: shoot.folder.lastPathComponent, reason: reason))
                 continue
             }
@@ -610,7 +619,7 @@ final class LibraryModel: ObservableObject {
                 self.offer(moved, isBack: !isBack)
             }
         }
-        marks.undo?.setActionName(moved.steps.count == 1 ? "Move Folder" : "Move \(moved.steps.count) Folders")
+        marks.undo?.setActionName(moved.steps.count == 1 ? loc("Move Folder") : loc("Move \(moved.steps.count) Folders"))
     }
 
     /// - Parameters:
@@ -635,7 +644,7 @@ final class LibraryModel: ObservableObject {
                     report.isStopped = true
                     break
                 } catch {
-                    report.problems.append("\u{201C}\(step.old.lastPathComponent)\u{201D} is still where it was. \(error.localizedDescription)")
+                    report.problems.append(loc("\u{201C}\(step.old.lastPathComponent)\u{201D} is still where it was. \(error.localizedDescription)"))
                 }
             }
             if !done.isEmpty {
@@ -887,7 +896,7 @@ final class LibraryModel: ObservableObject {
         style.timeZone = TimeZone(identifier: "UTC")!
         let taken = photos.compactMap(\.facts?.taken)
         guard let first = taken.min()?.formatted(style), let last = taken.max()?.formatted(style) else { return title(ofDay: day) }
-        return "\(title(ofDay: day)), \(first == last ? first : "\(first) to \(last)")"
+        return "\(title(ofDay: day)), \(first == last ? first : loc("\(first) to \(last)"))"
     }
 
     /// "December 24" or "Thursday, December 24, 2026", in the Mac's own way of writing.
@@ -938,7 +947,7 @@ final class LibraryModel: ObservableObject {
         marks.undo?.registerUndo(withTarget: self) { library in
             MainActor.assumeIsolated { library.bringBack(search, at: place) }
         }
-        marks.undo?.setActionName("Remove Search")
+        marks.undo?.setActionName(loc("Remove Search"))
     }
 
     private func bringBack(_ search: Saved, at place: Int) {
@@ -947,7 +956,7 @@ final class LibraryModel: ObservableObject {
         marks.undo?.registerUndo(withTarget: self) { library in
             MainActor.assumeIsolated { library.removeSaved(search.id) }
         }
-        marks.undo?.setActionName("Remove Search")
+        marks.undo?.setActionName(loc("Remove Search"))
     }
 
     private func keepSaved() { if let data = try? JSONEncoder().encode(saved) { keep(data, "savedSearches") } }
@@ -1024,7 +1033,8 @@ final class LibraryModel: ObservableObject {
     // MARK: Marking
 
     /// Runs one action on every selected photo, as a single step to undo.
-    func run(_ action: MarkAction) {
+    /// - Parameter isExact: whether a mark stays that is there already.
+    func run(_ action: MarkAction, isExact: Bool = false) {
         let photos = selectedItems
         guard !photos.isEmpty else { return }
         if action == .lightroom { return sendToLightroom(photos.map(\.record)) }
@@ -1032,9 +1042,9 @@ final class LibraryModel: ObservableObject {
         guard action.marks else { return }
         let button = MarkButton(action)
         // If all have it already, it is taken away, as with one photo.
-        let takesAway = photos.allSatisfy { button.press(on: marks[$0.id]).marks != MarkButton.run([action], on: marks[$0.id]).marks }
+        let takesAway = !isExact && photos.allSatisfy { button.press(on: marks[$0.id]).marks != MarkButton.run([action], on: marks[$0.id]).marks }
         let new = photos.map { ($0.id, MarkButton.run([action], on: marks[$0.id], takesAway: takesAway).marks) }
-        marks.set(Dictionary(new) { $1 }, name: photos.count == 1 ? action.title : "\(action.title), \(photos.count) Photos")
+        marks.set(Dictionary(new) { $1 }, name: photos.count == 1 ? action.title : loc("\(action.title), \(photos.count) Photos"))
     }
 
     /// Turns the selected photos on screen. Their files stay as they are.
@@ -1047,7 +1057,7 @@ final class LibraryModel: ObservableObject {
             change(&marks)
             new[photo] = marks
         }
-        marks.set(new, name: new.count == 1 ? name : "\(name), \(new.count) Photos")
+        marks.set(new, name: new.count == 1 ? name : loc("\(name), \(new.count) Photos"))
     }
 
     // MARK: Culling
@@ -1138,6 +1148,63 @@ final class LibraryModel: ObservableObject {
         copier.copy(photos, marks: marks, words: { describer[$0] }) { [weak self] in self?.shoot(of: $0)?.folder.lastPathComponent ?? "" }
     }
 
+    // MARK: Copy and paste
+
+    /// Puts photos on the clipboard as files, which any app can take: a RAW together with its JPEG.
+    func putOnClipboard(_ photos: [CullItem], _ board: NSPasteboard = .general) {
+        let files = photos.flatMap(\.record.files)
+        guard !files.isEmpty else { return }
+        board.clearContents()
+        board.writeObjects(files as [NSURL])
+        copier.say(photos.count == 1 ? loc("1 photo ready to paste") : loc("\(photos.count) photos ready to paste"))
+    }
+
+    static func holdsFiles(_ board: NSPasteboard = .general) -> Bool { board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) }
+
+    /// Copies what is on the clipboard into a shoot. The originals stay where they are, and no photo there is replaced.
+    /// - Parameter folder: nil for the shoot that shows.
+    func paste(into folder: URL? = nil, from board: NSPasteboard = .general) {
+        guard !isBasic else { return offer() }
+        guard copier.progress == nil, !isMoving else { return NSSound.beep() }
+        let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        var target = folder
+        if target == nil, case .shoot(let shown) = source { target = shown }
+        guard let target else { return copier.say(loc("Choose a shoot in the sidebar, then paste")) }
+        Task {
+            let photos = await Self.photos(from: files)
+            guard !photos.isEmpty else { return copier.say(loc("There are no photos on the clipboard")) }
+            copier.paste(photos, into: target) { [weak self] in await self?.took($0, into: target) }
+        }
+    }
+
+    nonisolated private static func photos(from files: [URL]) async -> [PhotoRecord] { PhotoRecord.photos(from: files) }
+
+    private func took(_ result: PhotoCopies.Result, into folder: URL) async {
+        guard !result.files.isEmpty else { return }
+        marks.share(result.arrived)
+        await describer.share(result.arrived, in: ShootFolder(folder: folder))
+        marks.undo?.registerUndo(withTarget: copier) { [weak self] _ in MainActor.assumeIsolated { self?.takeBack(result) } }
+        marks.undo?.setActionName(result.copied == 1 ? loc("Paste Photo") : loc("Paste \(result.copied) Photos"))
+        refresh(onlyLists: true)
+        await looking?.value
+        await arranging?.value
+        let new = Set(result.arrived.values.map(\.path))
+        if source == .shoot(folder), !isCulling { select(Set(items.map(\.id).filter { new.contains($0.path) })) }
+        // Then what the camera wrote, which can take longer.
+        refresh()
+    }
+
+    /// Only the copies go, and to the Trash.
+    private func takeBack(_ result: PhotoCopies.Result) {
+        var left: [URL] = []
+        for file in result.files where FileManager.default.fileExists(atPath: file.path) {
+            do { try FileManager.default.trashItem(at: file, resultingItemURL: nil) } catch { left.append(file.deletingPathExtension()) }
+        }
+        marks.forget(copies: result.arrived.values.filter { copy in !left.contains { $0.path == copy.path } })
+        copier.say(left.isEmpty ? loc("The copies are in the Trash") : loc("Some copies could not be moved to the Trash"))
+        refresh()
+    }
+
     // MARK: Suggestions
 
     /// Learns from the marks of every shoot in the library.
@@ -1153,15 +1220,18 @@ final class LibraryModel: ObservableObject {
 
     func learned(_ check: PhotoCheck, of item: CullItem) {
         checks[item.id] = check
-        guard let shoot = shoot(of: item.id) else { return }
-        // Many come in a row, and are written together.
-        checksToKeep.insert(shoot.folder)
+        if let shoot = shoot(of: item.id) { saveSoon(shoot.folder) }
+    }
+
+    /// Many come in a row, and are written together.
+    private func saveSoon(_ folder: URL) {
+        checksToKeep.insert(folder)
         guard keepingChecks == nil else { return }
         keepingChecks = Task {
             try? await Task.sleep(for: .seconds(5))
-            for folder in checksToKeep { save(ShootFolder(folder: folder)) }
-            checksToKeep = []
-            keepingChecks = nil
+            let folders = checksToKeep
+            (checksToKeep, keepingChecks) = ([], nil)
+            for folder in folders { save(ShootFolder(folder: folder)) }
         }
     }
 }

@@ -66,21 +66,28 @@ public final class Sheet: @unchecked Sendable {
             return SIMD4(-t + 2 * t2 - t3, 2 - 5 * t2 + 3 * t3, t + 4 * t2 - 3 * t3, t3 - t2) * 0.5
         }
         let across = parts(x - Float(left)), down = parts(y - Float(top))
-        var sum = Pixel.zero
+        var sum = Pixel.zero, least = Pixel.one, most = Pixel.zero
         for row in 0..<4 {
-            let place = pixels + (top + row - 1) * width + left
-            var line = place[-1] * across.x
-            line += place[0] * across.y
-            line += place[1] * across.z
-            line += place[2] * across.w
+            let place = pixels + (top + row - 1) * width + left, (a, b, c, d) = (place[-1], place[0], place[1], place[2])
+            var line = a * across.x
+            line += b * across.y
+            line += c * across.z
+            line += d * across.w
+            // The library's own pointwiseMin takes far longer.
+            least.replace(with: a, where: a .< least); most.replace(with: a, where: a .> most)
+            least.replace(with: b, where: b .< least); most.replace(with: b, where: b .> most)
+            least.replace(with: c, where: c .< least); most.replace(with: c, where: c .> most)
+            least.replace(with: d, where: d .< least); most.replace(with: d, where: d .> most)
             sum += line * down[row]
         }
-        return sum.clamped(lowerBound: .zero, upperBound: .one)
+        // Beside an edge the sum goes too far, and light gray would count as white.
+        return sum.clamped(lowerBound: least, upperBound: most)
     }
 
     /// As it would look from where the first photo was taken. Pixels that this one does not have count nothing.
     func moved(_ move: Move) -> Sheet {
-        guard move != Move() else { return self }
+        // Less than a twentieth of a pixel is nothing but a guess, as with a tripod.
+        guard move.reach * Double(max(width, height)) > 0.05 else { return self }
         let result = Sheet(width, height), pixels = result.pixels, width = width
         let long = Float(max(width, height)), middle = SIMD2(Float(width - 1), Float(height - 1)) / 2
         let step = SIMD2(Float(move.across), Float(move.down))

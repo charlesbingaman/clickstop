@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import LiveTools
 import Shoots
+import Words
 
 extension LiveTurn: KeptForPhotos {
     public init() { self = .none }
@@ -68,7 +69,7 @@ final class MarkBook: ObservableObject {
     private func remember(_ name: String, _ photos: [URL], _ takeBack: @escaping @MainActor (MarkBook) -> Bool) {
         undo?.registerUndo(withTarget: self) { book in
             MainActor.assumeIsolated {
-                let text = book.undo?.isRedoing == true ? "Redone: \(name)" : "Undone: \(name)"
+                let text = book.undo?.isRedoing == true ? loc("Redone: \(name)") : loc("Undone: \(name)")
                 guard takeBack(book) else { return }
                 book.onUndo(photos, text)
                 book.undone.send()
@@ -107,7 +108,7 @@ final class MarkBook: ObservableObject {
     @discardableResult
     func turn(_ photos: [URL], by degrees: Int) -> Bool {
         let new = Dictionary(photos.map { ($0, turn(of: $0).turned(by: degrees)) }) { first, _ in first }
-        return turn(new, name: "Rotate \(degrees < 0 ? "Left" : "Right")")
+        return turn(new, name: degrees < 0 ? loc("Rotate Left") : loc("Rotate Right"))
     }
 
     private func turn(_ new: [URL: LiveTurn], name: String) -> Bool {
@@ -163,6 +164,35 @@ final class MarkBook: ObservableObject {
         do { try store.set([photo.path: marks]) } catch { onProblem(error) }
         changed.send([photo])
         onChange([photo])
+    }
+
+    // MARK: Photos that were copied
+
+    /// What is kept for photos counts for their copies too. A copy that has marks of its own keeps them.
+    func share(_ copies: [URL: URL]) {
+        change(copies.values) {
+            try store.share(copies)
+            try sketches.share(copies)
+            try turns.share(copies)
+            try adjustments.share(copies)
+        }
+    }
+
+    /// For copies that were taken back. Another photo that gets the same name later must not find their marks.
+    func forget(copies: [URL]) {
+        change(copies) {
+            try store.forget(copies: copies)
+            try sketches.forget(copies: copies)
+            try turns.forget(copies: copies)
+            try adjustments.forget(copies: copies)
+        }
+    }
+
+    private func change(_ photos: some Collection<URL>, _ change: () throws -> Void) {
+        guard !photos.isEmpty else { return }
+        objectWillChange.send()
+        do { try change() } catch { onProblem(error) }
+        changed.send(Array(photos))
     }
 
     // MARK: Folders that move

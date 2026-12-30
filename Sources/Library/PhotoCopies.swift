@@ -1,5 +1,6 @@
 import Foundation
 import Shoots
+import Words
 
 /// Copies chosen photos to another folder, for a client, a drive or another program.
 /// The photos in the library stay as they are, and nothing in the other folder is replaced.
@@ -18,17 +19,21 @@ public struct PhotoCopies: Sendable {
         public var failed: [String] = []
         /// The first few new files, for showing them in the Finder.
         public var newest: [URL] = []
+        /// Where each photo that was copied is now, both without an ending, as marks are kept.
+        public var arrived: [URL: URL] = [:]
+        /// Every file that is new, for taking all of it back.
+        public var files: [URL] = []
         /// What happened to them, as in "12 photos copied".
         public var deed = "copied"
         public init() {}
 
         /// "12 photos copied, 3 were there already"
         public var summary: String {
-            func photos(_ count: Int) -> String { count == 1 ? "1 photo" : "\(count) photos" }
-            var parts = ["\(photos(copied)) \(deed)"]
-            if known > 0 { parts.append(known == 1 ? "1 was there already" : "\(known) were there already") }
-            if missing > 0 { parts.append("\(missing) had no such file") }
-            if !failed.isEmpty { parts.append("\(failed.count) could not be \(deed)") }
+            // "1 photo exported": a whole sentence for each deed, because the words change places in other languages.
+            var parts = [copied == 1 ? loc(key: "1 photo \(deed)") : loc(key: "%@ photos \(deed)", "\(copied)")]
+            if known > 0 { parts.append(known == 1 ? loc("1 was there already") : loc("\(known) were there already")) }
+            if missing > 0 { parts.append(loc("\(missing) had no such file")) }
+            if !failed.isEmpty { parts.append(loc(key: "%@ could not be \(deed)", "\(failed.count)")) }
             return parts.joined(separator: ", ")
         }
     }
@@ -71,13 +76,17 @@ public struct PhotoCopies: Sendable {
                     continue
                 }
                 for ((file, place), state) in zip(zip(wanted, places), states) where state == .free {
+                    // Notes first: if they fail, as on a full drive, the next try makes both. A RAW that is there would pass for done.
+                    let notes = PhotoKinds.isRaw(file) ? try addNotes(of: file, marks, words, beside: place) : nil
                     try Self.copy(file, to: place)
-                    if PhotoKinds.isRaw(file) { try addNotes(of: file, marks, words, beside: place) }
+                    result.files += [place, notes].compactMap { $0 }
                     if result.newest.count < 20 { result.newest.append(place) }
                 }
                 let made = try [(drawn, "drawing"), (adjusted, "adjusted")].compactMap { make, word in try make.flatMap { try Self.add($0(), named: "\(name) \(word)", in: target) } }
                 result.newest += made.prefix(max(20 - result.newest.count, 0))
+                result.files += made
                 guard states.contains(.free) || !made.isEmpty else { return result.known += 1 }
+                result.arrived[photo.id] = target.appendingPathComponent(name)
                 return result.copied += 1
             }
         } catch {
@@ -133,13 +142,18 @@ public struct PhotoCopies: Sendable {
     }
 
     /// Notes that are there already say more than the marks alone, so they come along as they are.
-    private func addNotes(of file: URL, _ marks: PhotoMarks, _ words: PhotoDescription?, beside copy: URL) throws {
+    private func addNotes(of file: URL, _ marks: PhotoMarks, _ words: PhotoDescription?, beside copy: URL) throws -> URL? {
         let notes = copy.deletingPathExtension().appendingPathExtension("xmp")
-        guard !FileManager.default.fileExists(atPath: notes.path) else { return }
+        guard !FileManager.default.fileExists(atPath: notes.path) else { return nil }
         let own = file.deletingPathExtension().appendingPathExtension("xmp")
-        if FileManager.default.fileExists(atPath: own.path) { return try Self.copy(own, to: notes) }
-        guard writesMarks, !marks.isEmpty || words?.isEmpty == false else { return }
-        try Data(marks.xmp(with: words).utf8).write(to: notes, options: .withoutOverwriting)
+        // The sandbox opens only the files that were pasted, and not what lies beside them.
+        if FileManager.default.isReadableFile(atPath: own.path) {
+            try Self.copy(own, to: notes)
+            return notes
+        }
+        guard writesMarks, !marks.isEmpty || words?.isEmpty == false else { return nil }
+        try Data(marks.xmp(with: words).utf8).writeNew(to: notes)
+        return notes
     }
 }
 

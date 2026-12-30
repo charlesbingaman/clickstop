@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// The ways to draw the light and the colors of a picture.
 public enum ScopeKind: String, Codable, CaseIterable, Sendable {
@@ -204,10 +205,10 @@ public struct GrayLean: Equatable, Sendable {
     public var isKnown: Bool { share >= 0.01 }
 
     public var text: String {
-        guard isKnown else { return "No grays" }
+        guard isKnown else { return loc("No grays") }
         let (warm, tint) = (Int(warmth.rounded()), Int(green.rounded()))
         let parts = [warm == 0 ? nil : "\(abs(warm)) \(warm > 0 ? "warm" : "cool")", tint == 0 ? nil : "\(abs(tint)) \(tint > 0 ? "green" : "magenta")"]
-        return parts.compactMap { $0 }.isEmpty ? "Neutral" : parts.compactMap { $0 }.joined(separator: ", ")
+        return parts.compactMap { $0 }.isEmpty ? loc("Neutral") : parts.compactMap { $0 }.joined(separator: ", ")
     }
 }
 

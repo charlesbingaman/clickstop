@@ -4,6 +4,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 struct SettingsView: View {
     @ObservedObject var model: ShootingModel
@@ -42,7 +43,7 @@ struct SettingsView: View {
                 }
                 ControlSections(settings: settings, values: model.camera.values)
             }
-            tab("Files", "folder") {
+            tab("Files", "folder", note: loc("Saving photos on this Mac needs Premium.")) {
                 Section {
                     ShootsFolderRow(model: model, shoots: model.shoots)
                 } footer: {
@@ -60,9 +61,9 @@ struct SettingsView: View {
             }
             MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
             ShortcutsPane(model: model, settings: settings).tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag("Shortcuts")
-            SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
+            SetupsPane(model: model, settings: settings).premiumNote(model.purchases, loc("Setups need Premium. The ones you have saved are kept.")).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             SuggestionsPane(model: model, library: model.library).tabItem { Label("Suggestions", systemImage: "sparkles") }.tag("Suggestions")
-            AutomationPane(events: events, help: settings.help).tabItem { Label("Automation", systemImage: "gearshape.2") }.tag("Automation")
+            AutomationPane(events: events, help: settings.help).premiumNote(model.purchases, loc("Shortcuts and scripts need Premium.")).tabItem { Label("Automation", systemImage: "gearshape.2") }.tag("Automation")
             tab("Lightroom", "photo.stack") {
                 Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
                 Section { SendsWords(describer: model.library.describer) }
@@ -76,7 +77,7 @@ struct SettingsView: View {
                         LabeledContent("Mechanical shutter", value: range(mechanical))
                         if model.photoTotal == nil { LabeledContent("All photos", value: range(total)) }
                     case nil:
-                        Text(model.isConnected ? "This camera has not given its shutter count." : "Connect a camera to see its shutter count.")
+                        Text(model.isConnected ? loc("This camera has not given its shutter count.") : loc("Connect a camera to see its shutter count."))
                             .foregroundStyle(.secondary)
                     }
                     if let total = model.photoTotal {
@@ -89,7 +90,8 @@ struct SettingsView: View {
                 .monospacedDigit()
             }
         }
-        .frame(width: 720)
+        // Longer words above the pages. Ten of them have to fit.
+        .frame(width: WordTable.shared.isEnglish ? 720 : 820)
         .fixedSize(horizontal: false, vertical: true)
         .environment(\.keys, settings.keys)
     }
@@ -97,17 +99,18 @@ struct SettingsView: View {
     /// A shoot that began now would get these names.
     private func nameExample() -> String {
         var shoot = Shoot(name: model.shoots.current?.name ?? "", set: model.shoots.current?.set ?? "", root: model.shoots.root)
-        if shoot.name.isEmpty { shoot.name = "Pears" }
+        if shoot.name.isEmpty { shoot.name = loc("Pears") }
         shoot.nameFolder(by: model.shoots.naming, began: CameraClock.now, camera: model.cameraName)
         return "\(shoot.folderTitle) / \(model.nextName(in: shoot)).\(model.rawEnding)"
     }
 
-    private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
+    private func tab<Content: View>(_ name: String, _ symbol: String, note: String = "", @ViewBuilder _ content: () -> Content) -> some View {
         Form(content: content)
             .formStyle(.grouped)
+            .modifier(PaneNote(purchases: model.purchases, text: note))
             // The longest one is higher than the display of a laptop.
             .atMost(height: 700)
-            .tabItem { Label(name, systemImage: symbol) }
+            .tabItem { Label(loc(key: name), systemImage: symbol) }
             .tag(name)
     }
 
@@ -126,13 +129,14 @@ struct SettingsView: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 3))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain, corner: Theme.panelCorner))
+        .keyChoice("layout", isChosen: isOn)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     /// The camera rounds up to the next thousand, so the true number lies in a range.
     private func range(_ upper: UInt32) -> String {
-        upper < 1000 ? upper.formatted() : "\((upper - 999).formatted()) to \(upper.formatted())"
+        upper < 1000 ? upper.formatted() : loc("\((upper - 999).formatted()) to \(upper.formatted())")
     }
 }
 
@@ -144,7 +148,7 @@ private struct ShootsFolderRow: View {
     var body: some View {
         LabeledContent {
             Button("Choose…") {
-                if let folder = ImportModel.pickFolder(from: shoots.root, message: "Choose where new shoots are kept.") { model.keepShoots(in: folder) }
+                if let folder = ImportModel.pickFolder(from: shoots.root, message: loc("Choose where new shoots are kept.")) { model.keepShoots(in: folder) }
             }
         } label: {
             Text("Shoots are kept in")
@@ -174,4 +178,12 @@ private struct LayoutPicture: View {
         case .bottom: VStack(spacing: 4) { picture; controls.frame(height: 16) }
         }
     }
+}
+
+/// Only where there is something to say.
+private struct PaneNote: ViewModifier {
+    let purchases: Purchases
+    let text: String
+
+    @ViewBuilder func body(content: Content) -> some View { if text.isEmpty { content } else { content.premiumNote(purchases, text) } }
 }

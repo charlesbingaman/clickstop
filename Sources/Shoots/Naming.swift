@@ -1,10 +1,13 @@
 import Foundation
+import Words
 
 /// Something a name can be made of, which is filled in for each photo.
 public enum NameToken: String, CaseIterable, Sendable {
     case shoot, set, date, year, month, day, time, hours, minutes, seconds, camera, number, file, counter, iso, shutter, aperture
 
-    public var title: String {
+    public var title: String { loc(key: english) }
+
+    private var english: String {
         switch self {
         case .shoot: "Shoot Name"
         case .set: "Set"

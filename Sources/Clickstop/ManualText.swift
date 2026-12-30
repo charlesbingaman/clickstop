@@ -2,6 +2,7 @@ import AppKit
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// A line of the manual, with the keys as they are now drawn as keys.
 struct ManualLine: View {
@@ -30,12 +31,12 @@ struct ManualLine: View {
         case .key(let command, let place):
             guard let shortcut = keys.shortcut(for: command, in: place) else {
                 // Without a key there is still its name, and Settings has a place for one.
-                return Text("\u{201C}\(command.title)\u{201D} (no key)").fontWeight(.medium)
+                return Text(loc("\u{201C}\(command.title)\u{201D} (no key)")).fontWeight(.medium)
             }
             return caps(shortcut)
         case .run(let commands):
-            guard let ends = Line.ends(of: commands, keys) else { return Text("(no keys)") }
-            return caps(ends.first) + Text(" to ") + caps(ends.last)
+            guard let ends = Line.ends(of: commands, keys) else { return Text(loc("(no keys)")) }
+            return caps(ends.first) + Text(loc(" to ")) + caps(ends.last)
         case .fixed(let shortcut): return caps(shortcut)
         }
     }
@@ -43,7 +44,7 @@ struct ManualLine: View {
     private func caps(_ shortcut: Shortcut) -> Text {
         shortcut.strokes.enumerated().reduce(Text("")) { text, stroke in
             let cap = Text(Image(nsImage: KeyArt.cap(stroke.element, size, isDark: scheme == .dark))).baselineOffset(-size * 0.3)
-            return text + (stroke.offset > 0 ? Text(" then ") : Text("")) + cap
+            return text + (stroke.offset > 0 ? Text(loc(" then ")) : Text("")) + cap
         }
     }
 }
@@ -100,12 +101,20 @@ struct ManualPage: View {
                 if let step = article.step {
                     Button("Show Me", systemImage: "signpost.right") { help.showMe(step) }
                         .controlSize(.large)
-                        .help(help.hasCamera ? "Starts the guided tour at this place" : "Starts the guided tour at this place, with a pretend camera")
+                        .help(help.hasCamera ? loc("Starts the guided tour at this place") : loc("Starts the guided tour at this place, with a pretend camera"))
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(article.blocks.enumerated()), id: \.offset) { index, block in
-                    BlockView(block: block, changeKeys: changeKeys).padding(.top, index == 0 ? 0 : room(above: index))
+                    BlockView(block: block, changeKeys: changeKeys)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background { if help.found?.contains(index) == true {
+                                // The rows of a list are marked as one.
+                                let goesOn = help.found?.contains(index - 1) == true, isLast = help.found?.upperBound == index
+                                UnevenRoundedRectangle(topLeadingRadius: goesOn ? 0 : 8, bottomLeadingRadius: isLast ? 8 : 0, bottomTrailingRadius: isLast ? 8 : 0, topTrailingRadius: goesOn ? 0 : 8)
+                                    .fill(.tint.opacity(0.14)).padding(.horizontal, -10).padding(.top, goesOn ? -room(above: index) : -7).padding(.bottom, isLast ? -7 : 0)
+                            } }
+                        .padding(.top, index == 0 ? 0 : room(above: index))
                 }
             }
             .frame(maxWidth: Self.width, alignment: .leading)
@@ -122,7 +131,7 @@ struct ManualPage: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .frame(maxWidth: Self.width)
             }
         }
@@ -194,7 +203,7 @@ private struct BlockView: View {
         case .keys(let commands):
             VStack(alignment: .trailing, spacing: 8) {
                 KeyTable(commands: commands)
-                Button("Change Shortcuts\u{2026}", action: changeKeys).buttonStyle(.link).font(.callout)
+                Button("Change Shortcuts\u{2026}", action: changeKeys).buttonStyle(.keyed(.link)).font(.callout)
             }
         case .script(let script):
             VStack(alignment: .trailing, spacing: 8) {
@@ -206,7 +215,7 @@ private struct BlockView: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(script, forType: .string)
                 }
-                .buttonStyle(.link).font(.callout).accessibilityLabel("Copy the script")
+                .buttonStyle(.keyed(.link)).font(.callout).accessibilityLabel("Copy the script")
             }
         }
     }

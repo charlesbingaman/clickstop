@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// One of the buttons over a photo, as the user has set it up.
 public struct MarkButton: Equatable, Sendable {
@@ -78,15 +79,15 @@ public struct MarkButton: Equatable, Sendable {
         var parts = actions.filter { !$0.moves }.map { action -> String in
             switch action {
             case .stepFlag: return marks.flag.map { MarkAction.flag($0).title } ?? action.title
-            case .stepStars: return marks.stars > 0 ? MarkAction.stars(marks.stars).title : "Stars"
-            case .stepColor: return marks.color.map { MarkAction.color($0).title } ?? "Color"
+            case .stepStars: return marks.stars > 0 ? MarkAction.stars(marks.stars).title : loc("Stars")
+            case .stepColor: return marks.color.map { MarkAction.color($0).title } ?? loc("Color")
             default: return action.title
             }
         }
         // Where it goes next matters only if it does nothing else.
         if parts.isEmpty { parts = actions.map(\.title) }
-        guard let first = parts.first else { return "Does nothing" }
-        return ([first] + parts.dropFirst().map { $0 == "Send to Lightroom" ? "send to Lightroom" : $0.lowercased() }).joined(separator: ", ")
+        guard let first = parts.first else { return loc("Does nothing") }
+        return ([first] + parts.dropFirst().map { $0 == loc("Send to Lightroom") ? loc("send to Lightroom") : $0.inSentence }).joined(separator: ", ")
     }
 }
 

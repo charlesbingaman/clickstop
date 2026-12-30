@@ -1,8 +1,10 @@
+import Words
+
 /// The remote's page, in one piece, so that it needs nothing from the internet.
 enum RemotePageHTML {
     static func text(key: String) -> String { #"""
     <!DOCTYPE html>
-    <html lang="en">
+    <html lang="\#(WordTable.shared.language)">
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,7 +12,7 @@ enum RemotePageHTML {
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="key" content="\#(key)">
-    <title>Clickstop Remote</title>
+    <title>\#(word("Clickstop Remote"))</title>
     <style>
     :root { color-scheme: dark; --ground: #101215; --panel: #1d2025; --raised: #343942; --ink: #f4f5f6; --soft: #a9b0b9; --blue: #1a50ff; }
     * { box-sizing: border-box; }
@@ -121,43 +123,45 @@ enum RemotePageHTML {
     <body>
     <div id="app">
       <header>
-        <div><div id="camera">Connecting…</div><div id="shoot"></div></div>
+        <div><div id="camera">\#(word("Connecting…"))</div><div id="shoot"></div></div>
         <div id="left"></div>
       </header>
       <main id="view">
-        <p id="none">Waiting for the live view</p>
-        <img id="live" alt="Live view. Tap to focus." hidden>
+        <p id="none">\#(word("Waiting for the live view"))</p>
+        <img id="live" alt="\#(word("Live view. Tap to focus."))" hidden>
         <div id="aim" hidden></div>
         <div id="count" role="timer" hidden></div>
-        <div id="recording" hidden>Recording</div>
+        <div id="recording" hidden>\#(word("Recording"))</div>
         <div id="news" role="status" hidden></div>
       </main>
-      <nav id="strip" aria-label="Last photos"></nav>
-      <section id="controls" aria-label="Camera controls">
+      <nav id="strip" aria-label="\#(word("Last photos"))"></nav>
+      <section id="controls" aria-label="\#(word("Camera controls"))">
         <div id="dials"></div>
         <div id="settings"></div>
         <div id="bar">
-          <button id="last" aria-label="Photos" disabled></button>
-          <button id="shutter" aria-label="Take photo" disabled></button>
-          <div id="side"><button id="timer" aria-label="Timer: off">Timer</button><button id="more" aria-label="More settings">More</button></div>
+          <button id="last" aria-label="\#(word("Photos"))" disabled></button>
+          <button id="shutter" aria-label="\#(word("Take photo"))" disabled></button>
+          <div id="side"><button id="timer" aria-label="\#(word("Timer: off"))">\#(word("Timer"))</button><button id="more" aria-label="\#(word("More settings"))">\#(word("More"))</button></div>
         </div>
       </section>
     </div>
-    <dialog id="sheet"><h2 tabindex="-1" autofocus>Camera</h2><div id="lists"></div>
-      <button class="wide" id="unfocused">Take Photo Without Focusing</button>
-      <button class="wide" id="movie">Record Movie</button>
-      <button class="wide main" id="done">Done</button>
+    <dialog id="sheet"><h2 tabindex="-1" autofocus>\#(word("Camera"))</h2><div id="lists"></div>
+      <button class="wide" id="unfocused">\#(word("Take Photo Without Focusing"))</button>
+      <button class="wide" id="movie">\#(word("Record Movie"))</button>
+      <button class="wide main" id="done">\#(word("Done"))</button>
     </dialog>
-    <section id="photos" aria-label="Photos" hidden>
-      <header><button id="back">Back</button><div id="name"></div><div><button id="older" aria-label="Older photo">‹</button> <button id="newer" aria-label="Newer photo">›</button></div></header>
+    <section id="photos" aria-label="\#(word("Photos"))" hidden>
+      <header><button id="back">\#(word("Back"))</button><div id="name"></div><div><button id="older" aria-label="\#(word("Older photo"))">‹</button> <button id="newer" aria-label="\#(word("Newer photo"))">›</button></div></header>
       <img id="large" alt="">
       <div id="marks"></div>
     </section>
     \#(PageLockHTML.entry)
-    <div id="offline" role="alert" hidden>The Mac does not answer. Is this device on its network, and the remote still on?</div>
+    <div id="offline" role="alert" hidden>\#(word("The Mac does not answer. Is this device on its network, and the remote still on?"))</div>
     <script>
     \#(PageLockHTML.script)
     const $ = id => document.getElementById(id), { ask, show } = Door;
+    // Puts values into a text: "%@" takes the next one, and "%2$@" the second.
+    const fill = (text, ...values) => { let next = 0; return text.replace(/%(?:(\d)\$)?@/g, (_, place) => values[place ? place - 1 : next++]); };
     let state = { dials: [], lists: [], photos: [] }, chosen = null, open = null;
     // The newest wish for each setting. Until the camera has it, the screen shows the wish and not the older value.
     const wishes = new Map(), sending = new Set();
@@ -166,9 +170,9 @@ enum RemotePageHTML {
     async function act(kind, more = {}) {
       try {
         const r = await ask('POST', '/do', { id: newID(), kind, ...more });
-        if (r.status === 409) say('Not possible right now.');
+        if (r.status === 409) say('\#(word("Not possible right now."))');
         return r.ok;
-      } catch { say('Not sent. The Mac did not answer.'); return false; }
+      } catch { say('\#(word("Not sent. The Mac did not answer."))'); return false; }
     }
     let saying = 0;
     function say(text) { $('news').textContent = text; $('news').hidden = false; clearTimeout(saying); saying = setTimeout(() => { saying = 0; news(); }, 3000); }
@@ -199,7 +203,7 @@ enum RemotePageHTML {
     let dials = [];
     function makeDial(fixed) {
       const box = document.createElement('div'), canvas = document.createElement('canvas'), name = document.createElement('span'), now = document.createElement('div'), auto = document.createElement('button');
-      box.className = 'dial'; box.setAttribute('role', 'slider'); box.tabIndex = 0; name.className = 'title'; now.className = 'now'; auto.className = 'auto'; auto.textContent = 'Auto';
+      box.className = 'dial'; box.setAttribute('role', 'slider'); box.tabIndex = 0; name.className = 'title'; now.className = 'now'; auto.className = 'auto'; auto.textContent = '\#(word("Auto"))';
       box.append(canvas, name, now, auto);
       let at = 0, drag = null, isMoving = false;
       const current = () => { const found = state.dials.find(d => d.id === (fixed || chosen)); return found && shown(found); };
@@ -276,7 +280,7 @@ enum RemotePageHTML {
         draw() {
           const setting = current(); box.hidden = !setting; if (!setting) return;
           name.textContent = setting.title; now.textContent = setting.value;
-          auto.hidden = !setting.canBeAuto; auto.classList.toggle('on', setting.isAuto); auto.setAttribute('aria-pressed', setting.isAuto); auto.setAttribute('aria-label', setting.title + ': Auto');
+          auto.hidden = !setting.canBeAuto; auto.classList.toggle('on', setting.isAuto); auto.setAttribute('aria-pressed', setting.isAuto); auto.setAttribute('aria-label', setting.title + ': \#(word("Auto"))');
           box.setAttribute('aria-label', setting.title); box.setAttribute('aria-valuetext', setting.value);
           box.setAttribute('aria-valuemin', 0); box.setAttribute('aria-valuemax', Math.max(setting.choices.length - 1, 0)); box.setAttribute('aria-valuenow', setting.place ?? 0);
           move();
@@ -299,7 +303,7 @@ enum RemotePageHTML {
     function stopCount() { clearInterval(counting); counting = null; $('count').hidden = true; draw(); }
     function press(more) {
       if (counting) return stopCount();
-      if (!wait || state.isRecording || state.shutter === 'Stop Series') return act('shutter', more);
+      if (!wait || state.isRecording || state.shutter === '\#(word("Stop Series"))') return act('shutter', more);
       const end = Date.now() + wait * 1000;
       const tick = () => {
         const left = Math.ceil((end - Date.now()) / 1000);
@@ -361,9 +365,9 @@ enum RemotePageHTML {
       };
       const mark = (kind, change) => async () => { Object.assign(photo, change); drawPhoto(); await act(kind, { photo: photo.id, ...change }); };
       $('marks').replaceChildren(
-        button('Reject', 'Reject', photo.flag === 'reject', mark('flag', { flag: photo.flag === 'reject' ? null : 'reject' }), 'word'),
-        ...[1, 2, 3, 4, 5].map(n => button(n <= photo.stars ? '★' : '☆', n + (n === 1 ? ' star' : ' stars'), false, mark('stars', { stars: n === photo.stars ? 0 : n }))),
-        button('Pick', 'Pick', photo.flag === 'pick', mark('flag', { flag: photo.flag === 'pick' ? null : 'pick' }), 'word'));
+        button('\#(word("Reject"))', '\#(word("Reject"))', photo.flag === 'reject', mark('flag', { flag: photo.flag === 'reject' ? null : 'reject' }), 'word'),
+        ...[1, 2, 3, 4, 5].map(n => button(n <= photo.stars ? '★' : '☆', n === 1 ? '\#(word("1 star"))' : fill('\#(word("%@ stars"))', n), false, mark('stars', { stars: n === photo.stars ? 0 : n }))),
+        button('\#(word("Pick"))', '\#(word("Pick"))', photo.flag === 'pick', mark('flag', { flag: photo.flag === 'pick' ? null : 'pick' }), 'word'));
     }
     $('last').onclick = () => { if (state.photos[0]) look(state.photos[0].id); };
     $('back').onclick = () => { open = null; $('photos').hidden = true; };
@@ -382,8 +386,8 @@ enum RemotePageHTML {
           one = document.createElement('button'); const image = new Image(), mark = document.createElement('span'); image.alt = '';
           one.append(image, mark); one.onclick = () => look(photo.id); show(image, address(photo.id, 300)); small.set(photo.id, one);
         }
-        one.className = photo.flag === 'reject' ? 'rejected' : ''; one.setAttribute('aria-label', photo.name + (photo.stars ? ', ' + photo.stars + ' stars' : ''));
-        const mark = one.lastChild; mark.textContent = photo.flag === 'reject' ? 'Rejected' : (photo.flag === 'pick' ? 'Pick ' : '') + '★'.repeat(photo.stars); mark.hidden = !mark.textContent;
+        one.className = photo.flag === 'reject' ? 'rejected' : ''; one.setAttribute('aria-label', photo.name + (photo.stars ? ', ' + (photo.stars === 1 ? '\#(word("1 star"))' : fill('\#(word("%@ stars"))', photo.stars)) : ''));
+        const mark = one.lastChild; mark.textContent = photo.flag === 'reject' ? '\#(word("Rejected"))' : (photo.flag === 'pick' ? '\#(word("Pick")) ' : '') + '★'.repeat(photo.stars); mark.hidden = !mark.textContent;
         return one;
       }));
     }
@@ -409,9 +413,9 @@ enum RemotePageHTML {
 
     function draw() {
       const isOn = !!state.camera;
-      $('camera').textContent = state.camera || 'No camera'; $('shoot').textContent = state.shoot || '';
-      $('left').textContent = [state.photosLeft == null ? null : state.photosLeft + ' left', state.battery == null ? null : state.battery + '%'].filter(Boolean).join(' · ');
-      if (!state.hasLiveView) { $('live').hidden = true; $('none').hidden = false; $('none').textContent = isOn ? 'Waiting for the live view' : 'Connect the camera to the Mac'; $('aim').hidden = true; }
+      $('camera').textContent = state.camera || '\#(word("No camera"))'; $('shoot').textContent = state.shoot || '';
+      $('left').textContent = [state.photosLeft == null ? null : fill('\#(word("%@ left"))', state.photosLeft), state.battery == null ? null : state.battery + '%'].filter(Boolean).join(' · ');
+      if (!state.hasLiveView) { $('live').hidden = true; $('none').hidden = false; $('none').textContent = isOn ? '\#(word("Waiting for the live view"))' : '\#(word("Connect the camera to the Mac"))'; $('aim').hidden = true; }
       if (!state.dials.some(d => d.id === chosen)) chosen = state.dials[0]?.id ?? null;
       drawDials();
       const key = JSON.stringify([chosen, state.dials.map(shown).map(d => [d.id, d.value, d.isAuto])]);
@@ -420,20 +424,20 @@ enum RemotePageHTML {
         $('settings').replaceChildren(...state.dials.map(shown).map(d => {
           const b = document.createElement('button'), name = document.createElement('small'), value = document.createElement('b');
           name.textContent = d.title; value.textContent = d.value; if (d.isAuto) { const dot = document.createElement('i'); value.prepend(dot); }
-          b.append(name, value); b.dataset.setting = d.id; b.setAttribute('aria-pressed', d.id === chosen); b.setAttribute('aria-label', d.title + ' ' + d.value + (d.isAuto ? ', automatic' : ''));
+          b.append(name, value); b.dataset.setting = d.id; b.setAttribute('aria-pressed', d.id === chosen); b.setAttribute('aria-label', d.title + ' ' + d.value + (d.isAuto ? ', \#(word("automatic"))' : ''));
           b.onclick = () => { chosen = d.id; const place = shown(d).place; if (place != null) dials[0]?.jump(place); draw(); }; return b;
         }));
         if (held) $('settings').querySelector('[data-setting="' + held + '"]')?.focus();
       }
-      const stops = state.isRecording || state.shutter === 'Stop Series' || counting;
+      const stops = state.isRecording || state.shutter === '\#(word("Stop Series"))' || counting;
       $('shutter').disabled = !isOn; $('shutter').classList.toggle('stop', !!stops); $('shutter').classList.toggle('busy', !!state.isShooting);
-      $('shutter').textContent = stops ? '■' : ''; $('shutter').setAttribute('aria-label', counting ? 'Stop the timer' : state.isRecording ? 'Stop recording' : state.shutter || 'Take photo');
-      $('timer').textContent = wait ? wait + ' s' : 'Timer'; $('timer').classList.toggle('on', !!wait); $('timer').setAttribute('aria-label', wait ? 'Timer: ' + wait + ' seconds' : 'Timer: off');
+      $('shutter').textContent = stops ? '■' : ''; $('shutter').setAttribute('aria-label', counting ? '\#(word("Stop the timer"))' : state.isRecording ? '\#(word("Stop recording"))' : state.shutter || '\#(word("Take photo"))');
+      $('timer').textContent = wait ? wait + ' s' : '\#(word("Timer"))'; $('timer').classList.toggle('on', !!wait); $('timer').setAttribute('aria-label', wait ? fill('\#(word("Timer: %@ seconds"))', wait) : '\#(word("Timer: off"))');
       $('recording').hidden = !state.isRecording;
-      $('movie').hidden = !state.canRecord && !state.isRecording; $('movie').textContent = state.isRecording ? 'Stop Recording' : 'Record Movie';
+      $('movie').hidden = !state.canRecord && !state.isRecording; $('movie').textContent = state.isRecording ? '\#(word("Stop Recording"))' : '\#(word("Record Movie"))';
       $('unfocused').disabled = !isOn; $('more').disabled = !isOn;
       const newest = state.photos[0]; $('last').disabled = !newest;
-      if (newest && !tablet.matches && $('last').dataset.id !== newest.id) { $('last').dataset.id = newest.id; const small = new Image(); small.alt = 'Newest photo'; show(small, address(newest.id, 300)); $('last').replaceChildren(small); }
+      if (newest && !tablet.matches && $('last').dataset.id !== newest.id) { $('last').dataset.id = newest.id; const small = new Image(); small.alt = '\#(word("Newest photo"))'; show(small, address(newest.id, 300)); $('last').replaceChildren(small); }
       if (!newest) { $('last').replaceChildren(); delete $('last').dataset.id; }
       if (tablet.matches) drawStrip();
       if (Date.now() - tapped > 400 && !$('live').hidden) aim(state.focus || null);

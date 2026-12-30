@@ -49,7 +49,7 @@ extension Handbook {
     ]
 
     private static let afterSony: [Article] = [
-        Article("wireless", "Connect over Wi-Fi", "wifi", "Shoot without a cable, when it would be in the way.", words: "wireless wlan network pair pairing eos utility cable free ip address smartphone", """
+        Article("wireless", "Connect over Wi-Fi", "wifi", "Shoot without a cable, when it would be in the way.", words: "wifi wireless wlan network pair pairing eos utility cable free ip address smartphone", """
             Open **Camera > Connect over Wi-Fi** and follow its steps on the camera. The names below are those of an EOS R5.
             1. Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi.
             2. In the camera's menu, open the wireless features. Under Wi-Fi settings, choose **Enable**.
@@ -106,6 +106,28 @@ extension Handbook {
 
             Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to
             go back. Six arrangements of the panels are in [Settings > Layout](layout).
+            """),
+        Article("trial", "The free trial and Premium", "star", "Everything for 14 days. After that, a free version, or one payment and no subscription.", words: "premium label star upgrade basic buy purchase price cost unlock license full version app store restore refund expired ended subscription", """
+            Clickstop from the App Store begins with a free trial of 14 days. It has all of Clickstop Premium in it. When your camera is connected, click **Start Free Trial**
+            and confirm it in the App Store's window. It costs nothing, and it ends by itself.
+
+            ## When the trial ends
+            Clickstop goes on for free, with less in it. What then needs Premium has a small label that says so, or a star. Click it to read more.
+
+            @ camera | What is free | The live view, focus, every setting of the camera, and the shutter.
+            @ photo.on.rectangle.angled | Your photos | Every photo from the trial stays in the library. Stars and flags, adjusting, export and Lightroom go on working with them.
+            @ sdcard | New photos | They stay on the camera's card. Clickstop shows each one for a moment and does not save it on the Mac. Without a card in the camera there is no photo.
+            @ star | What needs Premium | Saving and importing photos, shoots and sets, series, movies, assistants on the live view, On Set, voice control, client screen, phone remote, setups and scripts.
+
+            > A shoot is never cut off. If the trial ends while a camera is connected, everything goes on until you disconnect it or quit Clickstop.
+
+            ## Get Clickstop Premium
+            Choose **Clickstop > Get Clickstop Premium** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription.
+            It counts on every Mac that uses your Apple Account.
+
+            @ arrow.clockwise | On another Mac | Clickstop finds the purchase by itself. If not, click **Restore Purchase** in the same window.
+            @ wifi.slash | Without internet | You need it once, to start the trial or to buy. After that Clickstop works without it.
+            @ arrow.uturn.backward | Money back | Apple decides about that, at **reportaproblem.apple.com**.
             """),
         Article("learn", "Learn at your own pace", "graduationcap", "A tour that you can start again at any time, and practice for your fingers.",
                 words: "tutorial walkthrough onboarding refresher training teach", """

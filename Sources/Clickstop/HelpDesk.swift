@@ -1,6 +1,8 @@
 import AppKit
 import Combine
 import Manual
+import Words
+import os
 import Shortcuts
 import SwiftUI
 
@@ -20,6 +22,8 @@ final class HelpDesk: ObservableObject {
     @Published private(set) var behind: [Page] = []
     @Published private(set) var ahead: [Page] = []
     @Published var search = ""
+    /// The blocks of the open page that answer what was asked.
+    @Published private(set) var found: ClosedRange<Int>?
     /// Nil until it was chosen.
     @Published var use: MainUse? { didSet { if use != oldValue { store.set(use?.rawValue, forKey: Self.useKey) } } }
     /// The steps of the tour that were done.
@@ -37,6 +41,8 @@ final class HelpDesk: ObservableObject {
     private var connection: AnyCancellable?
     private var practice: NSRunningApplication?
     private let menuSearch = HelpSearch()
+    private weak var purchases: Purchases?
+    private var isBasic: Bool { purchases?.isBasic == true }
 
     /// - Parameter store: where it keeps what was learned.
     init(store: UserDefaults = Storage.lessons) {
@@ -54,7 +60,8 @@ final class HelpDesk: ObservableObject {
     func begin(_ model: ShootingModel, _ settings: ScreenSettings, _ input: InputMonitor) {
         connection = model.$cameraName.map { $0 != nil }.removeDuplicates().sink { [weak self] in self?.hasCamera = $0 }
         tour.follow(model, settings, input)
-        menuSearch.open = { [weak self] id in self?.show(.article(id)) }
+        purchases = model.purchases
+        menuSearch.open = { [weak self] id in self?.show(passage: id) }
         menuSearch.openAll = { [weak self] words in
             self?.show(.start)
             self?.search = words
@@ -89,7 +96,16 @@ final class HelpDesk: ObservableObject {
         NSApp.activate()
     }
 
-    func go(to page: Page) {
+    /// Opens a page at a passage: "series#5-7". Without one it opens at its top, and without a page at the start.
+    func show(passage id: String) {
+        let parts = id.split { $0 == "#" }.map(String.init), blocks = parts.count > 1 ? parts[1].split(separator: "-").compactMap { Int($0) } : []
+        show(parts.first.map(Page.article) ?? .start)
+        if let first = blocks.first, let last = blocks.last, first <= last { found = first...last }
+    }
+
+    /// - Parameter answer: what is marked there.
+    func go(to page: Page, at answer: Answer? = nil) {
+        found = answer.flatMap { $0.block < 0 ? nil : $0.block...$0.lastBlock }
         guard page != self.page else { return }
         behind.append(self.page)
         (self.page, ahead) = (page, [])
@@ -97,12 +113,14 @@ final class HelpDesk: ObservableObject {
 
     func goBack() {
         guard let last = behind.popLast() else { return }
+        found = nil
         ahead.append(page)
         page = last
     }
 
     func goForward() {
         guard let next = ahead.popLast() else { return }
+        found = nil
         behind.append(page)
         page = next
     }
@@ -157,30 +175,35 @@ final class HelpDesk: ObservableObject {
                 if Sandbox.isOn { try Sandbox.leave(options.arguments) }
                 practice = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: options)
             } catch {
-                problem = "The practice window could not be opened. \(error.localizedDescription)"
+                problem = loc("The practice window could not be opened. \(error.localizedDescription)")
             }
         }
     }
 
     /// Shows a page's step in the app itself: here if there is a camera for it, or else in the practice copy.
     func showMe(_ step: String) {
-        if Tour.step(step)?.needs != nil, !hasCamera { startPractice(at: step) } else { startHere(at: step) }
+        // The free version lacks much of what the tour shows.
+        if Tour.step(step)?.needs != nil, !hasCamera || isBasic { startPractice(at: step) } else { startHere(at: step) }
     }
 }
 
-/// Lets the search field in the Help menu find the pages of the manual.
+/// Lets the search field in the Help menu find the pages of the manual, and the answer to a question.
 final class HelpSearch: NSObject, NSUserInterfaceItemSearching {
     @MainActor var open: (String) -> Void = { _ in }
     @MainActor var openAll: (String) -> Void = { _ in }
     private let index = Handbook.Index()
+    /// Of what was found. The Mac asks for them on a thread of its own.
+    private let titles = OSAllocatedUnfairLock(initialState: [String: String]())
 
     func searchForItems(withSearch searchString: String, resultLimit: Int, matchedItemHandler handleMatchedItems: @escaping ([Any]) -> Void) {
-        handleMatchedItems(index.find(searchString).prefix(max(resultLimit, 1)).map(\.id))
+        let hits = index.search(searchString)
+        titles.withLock { titles in for hit in hits { titles[hit.id] = hit.title } }
+        handleMatchedItems(hits.prefix(max(resultLimit, 1)).map(\.id))
     }
 
     func localizedTitles(forItem item: Any) -> [String] {
-        guard let id = item as? String, let article = Handbook.article(id) else { return [] }
-        return [article.title]
+        guard let id = item as? String, let title = titles.withLock({ $0[id] }) else { return [] }
+        return [title]
     }
 
     func performAction(forItem item: Any) {

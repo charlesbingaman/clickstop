@@ -1,5 +1,6 @@
 import Foundation
 import Shoots
+import Words
 
 /// A shoot as it is found on disk, or any other folder of photos. This only ever reads folders.
 public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
@@ -10,8 +11,8 @@ public struct ShootFolder: Identifiable, Hashable, Codable, Sendable {
     public let day: String?
 
     public var id: URL { folder }
-    public var title: String { name.isEmpty ? "Without a Shoot" : name }
-    public var year: String { day.map { String($0.prefix(4)) } ?? "Other Folders" }
+    public var title: String { name.isEmpty ? loc("Without a Shoot") : name }
+    public var year: String { day.map { String($0.prefix(4)) } ?? loc("Other Folders") }
 
     public init(folder: URL) {
         self.folder = folder

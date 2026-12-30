@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// How far the live view is turned on screen, clockwise, for a camera that is held upright or hangs over a table.
 /// Places are fractions of the picture. Everything on screen counts in the turned picture, the camera in its own.
@@ -7,10 +8,10 @@ public enum LiveTurn: Int, Codable, CaseIterable, Sendable {
 
     public var name: String {
         switch self {
-        case .none: "As the Camera Sends It"
-        case .right: "Rotated Right"
-        case .half: "Upside Down"
-        case .left: "Rotated Left"
+        case .none: loc("As the Camera Sends It")
+        case .right: loc("Rotated Right")
+        case .half: loc("Upside Down")
+        case .left: loc("Rotated Left")
         }
     }
 

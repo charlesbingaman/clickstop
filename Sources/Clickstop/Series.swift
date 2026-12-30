@@ -1,5 +1,6 @@
 import Cameras
 import SwiftUI
+import Words
 
 /// Holds the plan for the next press of the shutter and carries it out.
 @MainActor
@@ -7,8 +8,11 @@ final class SeriesControl: ObservableObject {
     private static let key = "series"
 
     @Published var plan: SeriesPlan {
-        didSet { if plan != oldValue, let data = try? JSONEncoder().encode(plan) { Storage.defaults.set(data, forKey: Self.key) } }
+        didSet { if plan != oldValue, usual == nil { keep() } }
     }
+    /// What the shutter does otherwise, while a plan is there for one time only.
+    private var usual: SeriesPlan?
+    private var once: SeriesPlan?
     /// Nil while nothing is being shot.
     @Published private(set) var progress: SeriesProgress? {
         didSet { if (oldValue == nil) != (progress == nil) { onChange?() } }
@@ -19,7 +23,10 @@ final class SeriesControl: ObservableObject {
     var onPress: (() -> Void)?
     @Published private(set) var isStopping = false
     /// Whether the series panel is open.
-    @Published var isOpen = false
+    @Published var isOpen = false {
+        // Closed without a start, a plan for one time is over too. Start closes the panel just before it starts.
+        didSet { if oldValue, !isOpen { Task { if !isOpen, !isRunning { planAsBefore() } } } }
+    }
 
     private var task: Task<Void, Never>?
 
@@ -27,18 +34,41 @@ final class SeriesControl: ObservableObject {
         plan = Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SeriesPlan.self, from: $0) } ?? SeriesPlan()
     }
 
+    private func keep() { if let data = try? JSONEncoder().encode(plan) { Storage.defaults.set(data, forKey: Self.key) } }
+
     var isRunning: Bool { progress != nil }
+
+    /// Plans the next series and no other. It is not saved, so after a crash the shutter does what it always did.
+    func planOnce(_ plan: SeriesPlan) {
+        usual = usual ?? self.plan
+        once = plan
+        self.plan = plan
+    }
+
+    /// Whoever goes on working with a plan wants to keep it.
+    func keepPlan() {
+        (usual, once) = (nil, nil)
+        keep()
+    }
+
+    /// Back to what the shutter did before, unless the plan was changed by hand since.
+    func planAsBefore() {
+        guard let before = usual else { return }
+        let isUnchanged = plan == once
+        (usual, once) = (nil, nil)
+        if isUnchanged { plan = before } else { keep() }
+    }
 
     /// A few words for the shutter button.
     var summary: String {
         let round = switch plan.shot {
-        case .single: plan.rounds == 1 ? "1 photo" : ""
+        case .single: plan.rounds == 1 ? loc("1 photo") : ""
         case .bracket: "\(plan.bracketCount) × \(Self.stops(plan.bracketStops))"
-        case .stack: "Stack of \(plan.stackCount)"
-        case .bulb: "Bulb \(Self.time(plan.bulbSeconds))"
+        case .stack: loc("Stack of \(plan.stackCount)")
+        case .bulb: loc("Bulb \(Self.time(plan.bulbSeconds))")
         }
-        let rounds = plan.rounds == 0 ? "until stopped" : plan.rounds == 1 ? "" : plan.shot == .single ? "\(plan.rounds) photos" : "\(plan.rounds) times"
-        let delay = plan.schedule.map { "at \(SeriesSchedule.name(of: $0.start))" } ?? (plan.delay > 0 && plan.rounds == 1 ? "in \(Self.time(plan.delay))" : "")
+        let rounds = plan.rounds == 0 ? loc("until stopped") : plan.rounds == 1 ? "" : plan.shot == .single ? loc("\(plan.rounds) photos") : loc("\(plan.rounds) times")
+        let delay = plan.schedule.map { loc("at \(SeriesSchedule.name(of: $0.start))") } ?? (plan.delay > 0 && plan.rounds == 1 ? loc("in \(Self.time(plan.delay))") : "")
         return [round, rounds, delay].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
@@ -55,6 +85,7 @@ final class SeriesControl: ObservableObject {
             progress = nil
             isStopping = false
             task = nil
+            planAsBefore()
             ended(last, fault)
         }
     }
@@ -72,14 +103,14 @@ final class SeriesControl: ObservableObject {
         task?.cancel()
     }
 
-    static func stops(_ stops: Double) -> String { "\(stops.formatted(.number.precision(.fractionLength(0...1)))) EV" }
+    static func stops(_ stops: Double) -> String { loc("\(stops.formatted(.number.precision(.fractionLength(0...1)))) EV") }
 
     static func time(_ seconds: Double) -> String {
         guard seconds >= 60 else { return "\(seconds.formatted(.number.precision(.fractionLength(0...1)))) s" }
         let whole = Int(seconds.rounded())
         let hours = whole / 3600, minutes = whole / 60 % 60
-        if hours > 0 { return "\(hours) h \(minutes) min" }
-        return whole % 60 == 0 ? "\(minutes) min" : "\(minutes) min \(whole % 60) s"
+        if hours > 0 { return loc("\(hours) h \(minutes) min") }
+        return whole % 60 == 0 ? loc("\(minutes) min") : loc("\(minutes) min \(whole % 60) s")
     }
 }
 
@@ -123,7 +154,7 @@ struct SeriesPanel: View {
         Form {
             Section {
                 Picker("Each time", selection: $series.plan.shot) {
-                    ForEach(shots, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(shots, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -132,17 +163,17 @@ struct SeriesPanel: View {
             Section("Repeat") {
                 Picker("How often", selection: $series.plan.rounds) {
                     Text("Once").tag(1)
-                    ForEach(numbers(2, 3, 5, 10, 20, 50, 100, 200, 500, including: series.plan.rounds), id: \.self) { Text("\($0) times").tag($0) }
+                    ForEach(numbers(2, 3, 5, 10, 20, 50, 100, 200, 500, including: series.plan.rounds), id: \.self) { Text(loc("\($0) times")).tag($0) }
                     Text("Until stopped").tag(0)
                 }
-                if series.plan.rounds != 1 { seconds("Every", $series.plan.interval, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600) }
-                if series.plan.schedule == nil { seconds("Start after", $series.plan.delay, 0, 2, 5, 10, 20, 30, 60) }
+                if series.plan.rounds != 1 { seconds(loc("Every"), $series.plan.interval, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600) }
+                if series.plan.schedule == nil { seconds(loc("Start after"), $series.plan.delay, 0, 2, 5, 10, 20, 30, 60) }
             }
             Section("Schedule") { ScheduleRows(schedule: $series.plan.schedule) }
             Section {
                 if let photos = series.plan.photos { LabeledContent("Photos", value: photos.formatted()) }
                 if let time = series.plan.duration(on: model.camera), time > 1 { LabeledContent("Takes about", value: SeriesControl.time(time)) }
-                if let left = model.camera.photosLeft { LabeledContent("Room on the card", value: "\(left.formatted()) photos") }
+                if let left = model.camera.photosLeft { LabeledContent("Room on the card", value: loc("\(left.formatted()) photos")) }
             }
         }
         .formStyle(.grouped)
@@ -163,7 +194,7 @@ struct SeriesPanel: View {
                     Button("Stop", role: .destructive, action: series.stop)
                 } else {
                     Button("Start") { series.isOpen = false; model.pressShutter() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.keyed(.borderedProminent))
                         .disabled(!model.isConnected || problem != nil)
                 }
             }
@@ -188,23 +219,24 @@ struct SeriesPanel: View {
                     Text(SeriesControl.stops(stops)).tag(stops)
                 }
             }
-            ownFolder("Each bracket in its own folder")
+            ownFolder(loc("Each bracket in its own folder"))
         case .stack:
-            NumberRow(title: "Photos", value: $series.plan.stackCount, range: 2...300)
-            Picker("Lens step", selection: $series.plan.stackStep) { ForEach(FocusStep.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            NumberRow(title: "Steps between photos", value: $series.plan.stackSpacing, range: 1...20)
+            NumberRow(title: loc("Photos"), value: $series.plan.stackCount, range: 2...300)
+            Picker("Lens step", selection: $series.plan.stackStep) { ForEach(FocusStep.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
+            NumberRow(title: loc("Steps between photos"), value: $series.plan.stackSpacing, range: 1...20)
             Picker("Direction", selection: $series.plan.stackDirection) {
                 Text("Near to far").tag(FocusDirection.far)
                 Text("Far to near").tag(FocusDirection.near)
             }
             Button("Set the Range on the Live View…") {
+                series.keepPlan()
                 series.isOpen = false
                 model.focus.isOpen = true
             }
             .disabled(!model.focus.canMove)
-            ownFolder("Each stack in its own folder")
+            ownFolder(loc("Each stack in its own folder"))
         case .bulb:
-            seconds("Exposure", $series.plan.bulbSeconds, 1, 2, 5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 300, 600, 900, 1800, 3600)
+            seconds(loc("Exposure"), $series.plan.bulbSeconds, 1, 2, 5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 300, 600, 900, 1800, 3600)
         }
     }
 
@@ -221,7 +253,7 @@ struct SeriesPanel: View {
                 TextField(title, value: value, format: .number).labelsHidden().multilineTextAlignment(.trailing).frame(width: 64)
                 Text("s").foregroundStyle(.secondary)
                 Menu("Usual times", systemImage: "clock") {
-                    ForEach(usual, id: \.self) { time in Button(time == 0 ? "At once" : SeriesControl.time(time)) { value.wrappedValue = time } }
+                    ForEach(usual, id: \.self) { time in Button(time == 0 ? loc("At once") : SeriesControl.time(time)) { value.wrappedValue = time } }
                 }
                 .menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize()
             }
@@ -261,7 +293,7 @@ private struct ScheduleRows: View {
             DatePicker("Starts", selection: time(\.start, now), displayedComponents: .hourAndMinute)
             Toggle("End at a time", isOn: Binding(get: { now.end != nil }, set: { schedule?.end = $0 ? (now.start + 60) % 1440 : nil }))
             if let end = now.end {
-                DatePicker(end <= now.start ? "Ends the next day" : "Ends", selection: Binding(
+                DatePicker(end <= now.start ? loc("Ends the next day") : loc("Ends"), selection: Binding(
                     get: { Self.date(end) }, set: { schedule?.end = Self.minutes($0) }), displayedComponents: .hourAndMinute)
             }
             LabeledContent("Repeats") {
@@ -276,8 +308,8 @@ private struct ScheduleRows: View {
                 }
             }
             if let next = now.next(at: Date()) {
-                Text("\(now.days.isEmpty ? "Runs once. " : "")The next start is \(next.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute())). "
-                    + "Press Start to arm it, and leave the Mac open and on power.")
+                Text(loc("\(now.days.isEmpty ? loc("Runs once. ") : "")The next start is \(next.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute())). ")
+                    + loc("Press Start to arm it, and leave the Mac open and on power."))
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -308,12 +340,12 @@ struct ShutterButton: View {
             Button(action: model.shutterClicked) { face }
                 .buttonStyle(HoldStyle { isDown in if isDown { model.shutterHeld() } else { model.shutterLetGo() } })
                 .disabled(!model.isConnected || (model.isShooting && !model.isHolding) || series.isStopping)
-                .accessibilityLabel(series.isRunning ? "Stop" : "Take photo")
+                .accessibilityLabel(series.isRunning ? loc("Stop") : loc("Take photo"))
                 .accessibilityValue(series.isRunning ? caption(at: .now) : series.plan.isJustOnePhoto ? "" : series.summary)
             HStack(spacing: 8) {
                 TimelineView(.periodic(from: .now, by: series.isRunning ? 0.5 : 60)) { Text(caption(at: $0.date)).monospacedDigit() }
                     .font(Theme.text(14)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
-                if series.isRunning { KeyCap(key: "Esc") } else { CommandKey(command: .takePhoto) }
+                if series.isRunning { KeyCap(key: loc("Esc")) } else { CommandKey(command: .takePhoto) }
             }
         }
         .opacity(model.isConnected ? 1 : 0.45)
@@ -341,13 +373,13 @@ struct ShutterButton: View {
     }
 
     private func caption(at now: Date) -> String {
-        if series.isStopping { return "Stopping" }
+        if series.isStopping { return loc("Stopping") }
         guard let progress = series.progress else {
-            if model.isShooting { return "Shooting" }
-            if model.camera.isRecording { return "Stop Recording" }
-            return series.plan.isJustOnePhoto ? "Take Photo" : series.summary
+            if model.isShooting { return loc("Shooting") }
+            if model.camera.isRecording { return loc("Stop Recording") }
+            return series.plan.isJustOnePhoto ? loc("Take Photo") : series.summary
         }
-        let count = progress.total.map { "\(progress.taken) of \($0)" } ?? "\(progress.taken)"
+        let count = progress.total.map { loc("\(progress.taken) of \($0)") } ?? "\(progress.taken)"
         switch progress.phase {
         case .waiting(let until), .exposing(let until):
             let left = until.timeIntervalSince(now)
