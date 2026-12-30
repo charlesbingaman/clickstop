@@ -14,6 +14,8 @@ import Wireless
 
     init() { Storage.defaults.removeObject(forKey: "wirelessCameras") }
 
+    private static func block(_ time: Double) { Thread.sleep(forTimeInterval: time) }
+
     private func until(_ isDone: () -> Bool, _ place: SourceLocation = #_sourceLocation) async throws {
         for _ in 0..<1500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isDone(), sourceLocation: place)
@@ -31,6 +33,7 @@ import Wireless
     /// Finds the camera and connects to it, as someone does in the window.
     private func connected(_ photo: Data) async throws -> (model: ShootingModel, camera: SimulatedWirelessCamera) {
         let model = ShootingModel(), camera = try SimulatedWirelessCamera(SimulatedCamera(photo: photo, frame: frame))
+        if let hog = Double(ProcessInfo.processInfo.environment["HOG"] ?? "") { Task { while !Task.isCancelled { Self.block(hog); try? await Task.sleep(for: .milliseconds(1)) } } }
         model.startDemo(with: camera)
         model.wireless.show(true)
         try await until { model.wireless.cameras.first?.stage == .ready }

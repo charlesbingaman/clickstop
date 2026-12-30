@@ -1,0 +1,28 @@
+name: Keyboard lab
+on:
+  push:
+    branches: [keyboard-lab]
+permissions:
+  contents: write
+concurrency:
+  group: keyboard-lab
+  cancel-in-progress: true
+jobs:
+  new:
+    runs-on: macos-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --build-tests
+      - run: |
+          set +e; swift test --skip-build --filter WirelessCameraTests 2>&1 | grep "✘\|Test run with\|✔ Test"
+          for h in 0.15 0.15 0.2 0.2 0.2 0.3; do echo "== held up $h"; HOG=$h swift test --skip-build --filter 'WirelessCameraTests.(theCable|aPhotoInThe)' 2>&1 | grep "✘\|Test run with"; done
+          for n in 1 2; do echo "== all $n"; swift test --skip-build 2>&1 | grep "✘\|Test run with"; done; true
+  old:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q --depth 1 origin 7c048a68bd50ac4c6c2000fa60cfbce9d1fc3d8d && git checkout FETCH_HEAD -- Sources/Clickstop && swift build --build-tests
+      - run: |
+          set +e; for n in 1 2 3; do swift test --skip-build --filter 'WirelessCameraTests.(theCable|aPhotoInThe)' 2>&1 | grep "✘\|Test run with\|✔ Test"; done; true
