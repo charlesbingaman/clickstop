@@ -145,8 +145,8 @@ struct DrillView: View {
             }
             .equallyWide()
             .fixedSize()
-            Button(loc("Start with \(commands.count) Keys")) { start(commands) }
-                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction).disabled(commands.isEmpty)
+            Button("Start with \(commands.count) Keys") { start(commands) }
+                .buttonStyle(.keyed(.borderedProminent)).controlSize(.large).keyboardShortcut(.defaultAction).disabled(commands.isEmpty)
         }
     }
 
@@ -220,7 +220,7 @@ struct DrillView: View {
                 if drill.missed.isEmpty {
                     Button("Again") { start(keys.commands) }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button(isOne ? loc("Practice It Again") : loc("Practice These \(drill.missed.count) Again")) { start(drill.missed) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    Button(isOne ? "Practice It Again" : "Practice These \(drill.missed.count) Again") { start(drill.missed) }.buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
                 }
             }
             .controlSize(.large)

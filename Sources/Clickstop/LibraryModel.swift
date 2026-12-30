@@ -490,7 +490,13 @@ final class LibraryModel: ObservableObject {
         if hasLooked { refresh() }
     }
 
+    /// The free version keeps the photos that are here, and gets no new ones.
+    @Published var isBasic = false
+    /// Opens the window that sells Premium.
+    var offer: () -> Void = {}
+
     func addFolder() {
+        guard !isBasic else { return offer() }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -526,6 +532,7 @@ final class LibraryModel: ObservableObject {
     /// - Parameter moves: whether to ask right away under which name each should move into the folder for shoots.
     func add(_ folders: [URL], moves: Bool = false) {
         guard onlyRoot == nil, !folders.isEmpty else { return }
+        guard !isBasic else { return offer() }
         FolderAccess.shared.keep(folders)
         stopCulling()
         filter = PhotoFilter()
@@ -1148,6 +1155,7 @@ final class LibraryModel: ObservableObject {
     /// Copies what is on the clipboard into a shoot. The originals stay where they are, and no photo there is replaced.
     /// - Parameter folder: nil for the shoot that shows.
     func paste(into folder: URL? = nil, from board: NSPasteboard = .general) {
+        guard !isBasic else { return offer() }
         guard copier.progress == nil, !isMoving else { return NSSound.beep() }
         let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         var target = folder

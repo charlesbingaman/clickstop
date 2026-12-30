@@ -27,8 +27,8 @@ enum Questions {
         wireless/The network: camera not found over wifi; which network do i need; shoot on location without wifi; does it need the internet
 
         trial: how long is the free trial; is there a free trial; how many days are left; is it free; how much does it cost; is it a subscription; what is the price
-        trial/When the trial ends: what happens after the trial; do i lose my photos when the trial ends; my trial has expired; does the trial stop in the middle of a shoot
-        trial/Unlock Clickstop: how do i buy clickstop; how do i unlock the full version; get a license
+        trial/When the trial ends: what happens after the trial; do i lose my photos when the trial ends; my trial has expired; does the trial stop in the middle of a shoot; what is free; can i use clickstop for free; why is there a star on the button; why are my new photos not saved; where are my photos in the free version; what does the premium label mean
+        trial/Get Clickstop Premium: how do i buy clickstop; how do i get premium; what is clickstop premium; how do i unlock the full version; get a license
         trial/On another Mac: restore my purchase; use my license on a second mac; i already paid
 
         screen: what do the buttons do; explain the screen; what is on the screen; what is this button

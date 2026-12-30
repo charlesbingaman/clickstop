@@ -41,8 +41,14 @@ struct AppActions {
         return true
     }
 
+    /// Whether the free version leaves it out. It then opens the window that sells Premium.
+    func isLocked(_ command: KeyCommand) -> Bool {
+        model.purchases.isBasic && command.needsPremium(isPhoto: isLarge || (command == .inspector && library.isOpen))
+    }
+
     /// Nil if it cannot be done now, or only by the screen that is on.
     func action(for command: KeyCommand) -> (() -> Void)? {
+        if isLocked(command) { return model.purchases.offer }
         func when(_ isPossible: Bool, _ action: @escaping () -> Void) -> (() -> Void)? { isPossible ? action : nil }
         func flip(_ path: WritableKeyPath<ScreenChoices, Bool>) -> () -> Void { { settings.choices[keyPath: path].toggle() } }
         /// For the photo that is large, or else for the live view.

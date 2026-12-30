@@ -194,7 +194,7 @@ struct SeriesPanel: View {
                     Button("Stop", role: .destructive, action: series.stop)
                 } else {
                     Button("Start") { series.isOpen = false; model.pressShutter() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.keyed(.borderedProminent))
                         .disabled(!model.isConnected || problem != nil)
                 }
             }

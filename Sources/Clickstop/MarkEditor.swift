@@ -176,8 +176,8 @@ struct MarkEditor: View {
                         Button(each.look.places.isEmpty ? loc("Show \(each.name)") : loc("Hide \(each.name)"), systemImage: each.look.places.isEmpty ? "eye.slash" : "eye") {
                             change(each.look.places.isEmpty ? loc("Show Button") : loc("Hide Button")) { $0[index].look.places = each.look.places.isEmpty ? Set(MarkLook.Place.allCases) : [] }
                         }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
-                        .help(each.look.places.isEmpty ? loc("Show this button beside the photos") : loc("Hide this button"))
+                        .labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
+                        .help(each.look.places.isEmpty ? "Show this button beside the photos" : "Hide this button")
                     }
                     .tag(index)
                     .contextMenu {
@@ -196,12 +196,13 @@ struct MarkEditor: View {
             }
         }
         .listStyle(.sidebar)
+        .disclosureGroupStyle(.automatic)
         .onDeleteCommand { remove(index) }
         .safeAreaInset(edge: .bottom, alignment: .leading) {
             Menu("Add Marking Button", systemImage: "plus") {
                 ForEach(MarkSet.library, id: \.name) { ready in Button(ready.name, systemImage: ready.symbol) { insert(ready) } }
             }
-            .menuStyle(.button).buttonStyle(.borderless).fixedSize()
+            .menuStyle(.button).buttonStyle(.bordered).fixedSize()
             .disabled(sets.count >= MarkSet.most)
             .help(sets.count >= MarkSet.most ? loc("There is room for \(MarkSet.most) buttons.") : loc("Add another button beside the photos"))
             .padding(12)
@@ -333,9 +334,10 @@ struct MarkEditor: View {
                         .frame(width: 26, height: 28)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help(loc(key: color.rawValue.capitalized))
-                .accessibilityLabel(loc(key: color.rawValue.capitalized))
+                .buttonStyle(.keyed(.plain))
+                .keyChoice("color", isChosen: isOn, follows: false)
+                .help(color.rawValue.capitalized)
+                .accessibilityLabel(color.rawValue.capitalized)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
@@ -401,7 +403,7 @@ private struct ActionList: View {
                     }
                     Button("Remove", systemImage: "minus.circle") { actions.remove(at: index) }
                 }
-                .labelStyle(.iconOnly).buttonStyle(.borderless)
+                .labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
                 .accessibilityElement(children: .contain)
             }
             Menu("Add Action") {
@@ -474,6 +476,8 @@ private struct ZoneEditor: View {
             .overlay(alignment: place.corner) { MarkLabel(button: button, marks: marks, look: set.look).padding(12) }
             .contentShape(Rectangle())
             .onTapGesture { zone = index }
+            .pressedByKeys(corner: 10) { zone = index }
+            .keyChoice("zone", isChosen: isChosen)
             .draggable("zone \(index)") { MarkLabel(button: button, marks: PhotoMarks(), look: set.look) }
             .dropDestination(for: String.self) { items, _ in
                 guard let from = items.first?.split(separator: " ").last.flatMap({ Int($0) }), set.buttons.indices.contains(from), from != index else { return false }
@@ -498,6 +502,15 @@ private struct ZoneEditor: View {
             .frame(width: 44, height: 44)
             .floatingGlass(in: Circle(), isInteractive: true)
             .contentShape(Circle())
+            .pressedByKeys(corner: 22) { arrow, _ in
+                let step = 0.05 * Double(arrow == .up || arrow == .left ? -1 : 1)
+                if arrow == .left || arrow == .right {
+                    if layout.splitsAcross { set.splitX = min(max(set.splitX + step, 0.2), 0.8) }
+                } else if layout.splitsDown {
+                    set.splitY = min(max(set.splitY + step, 0.2), 0.8)
+                }
+                return true
+            } press: { (set.splitX, set.splitY) = layout.evenSplit }
             .position(x: x * room.width, y: y * room.height)
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("zones")).onChanged { drag in
                 func snapped(_ value: Double) -> Double {
@@ -511,7 +524,7 @@ private struct ZoneEditor: View {
                 if layout.splitsDown { set.splitY = snapped(drag.location.y / room.height) }
             })
             .onTapGesture(count: 2) { (set.splitX, set.splitY) = layout.evenSplit }
-            .help("Drag to resize the zones. Double-click to make them even.")
+            .help("Drag to resize the zones, or use the arrow keys. Double-click to make them even.")
             .accessibilityLabel("Size of the zones")
             .accessibilityValue(loc("\(Int(set.splitX * 100)) percent across, \(Int(set.splitY * 100)) percent down"))
             .accessibilityAdjustableAction { direction in

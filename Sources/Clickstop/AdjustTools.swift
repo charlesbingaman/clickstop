@@ -119,7 +119,7 @@ private struct AdjustButtons: View, Equatable {
                 .background { if isOn { Circle().fill(Theme.ink.opacity(0.85)).frame(width: 28, height: 28) } }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .help(command.map { keys.tip(name, $0, in: .photo) } ?? name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -151,6 +151,7 @@ private struct AdjustFoot: View, Equatable {
             Button("Reset") { desk.resetAdjustment() }.disabled(shown.isEmpty)
                 .help("Remove exposure, white balance and crop")
         }
+        .buttonStyle(.keyed(.automatic))
     }
 }
 
@@ -245,8 +246,8 @@ private struct LookValue: View {
                     Text(words).monospacedDigit().foregroundStyle(isChanged ? Theme.ink : Theme.soft).lineLimit(1).fixedSize()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(loc("Type a number for \(name)")).accessibilityValue(words)
+                .buttonStyle(.keyed(.plain))
+                .accessibilityLabel("Type a number for \(name)").accessibilityValue(words)
             }
         }
         .frame(width: 58, height: 28)
@@ -482,7 +483,7 @@ struct CropBar: View {
     }
 
     private func words(_ title: String, weight: Font.Weight, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(Theme.text(13, weight)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: action) { Text(title).font(Theme.text(13, weight)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }.buttonStyle(.keyed(.plain))
     }
 }
 
@@ -494,7 +495,7 @@ struct GrayPrompt: View {
         HStack(spacing: 12) {
             Image(systemName: ToolSymbol.gray)
             Text("Click something that should be gray").lineLimit(1)
-            Button("Cancel") { desk.isPickingGray = false }.buttonStyle(.plain).underline().fontWeight(.semibold).help("Esc")
+            Button("Cancel") { desk.isPickingGray = false }.buttonStyle(.keyed(.plain)).underline().fontWeight(.semibold).help("Esc")
         }
         .font(Theme.text(13))
         .padding(.horizontal, 16).frame(height: 36)

@@ -318,7 +318,7 @@ private struct SaidLabel: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(said.text).lineLimit(1)
-            if said.canUndo { Button("Undo", action: undo).buttonStyle(.plain).foregroundStyle(.primary).underline().fontWeight(.semibold).help("Undo (⌘Z)") }
+            if said.canUndo { Button("Undo", action: undo).buttonStyle(.keyed(.plain)).foregroundStyle(.primary).underline().fontWeight(.semibold).help("Undo (⌘Z)") }
         }
         .font(Theme.text(13))
         .padding(.horizontal, 16).frame(height: 36)
@@ -601,7 +601,7 @@ struct PhotoColumn: View {
             Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
                 .frame(width: 32, height: 32).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .help(closeTip)
         .accessibilityLabel("Close the column beside the photo")
     }
@@ -679,7 +679,7 @@ private struct CloseUps: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .help("Look at this spot at 100%")
         .accessibilityLabel(words)
     }
@@ -724,7 +724,7 @@ private struct FlawList: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.keyed(.plain))
             .help("Look at this place at 100%")
             .contextMenu { Button("Ignore This Spot") { flaws.dismiss(flaw, on: item.id) } }
         } else {

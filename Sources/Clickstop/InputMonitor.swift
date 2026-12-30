@@ -72,6 +72,8 @@ final class InputMonitor {
         if event.type == .keyUp { return onKeyUp(event) }
         if event.type == .keyDown, event.modifierFlags.contains(.command) { Self.refreshMenus() }
         guard let window, let source = event.window, window.attachedSheet == nil else { return false }
+        // Space, the arrows and Tab belong to the control that someone went to with Tab.
+        if event.type == .keyDown, !isCovered(), KeyWalk.shared.owns(event) { return false }
         if isCovered() { return event.type == .keyDown && source === window && !(source.firstResponder is NSText) && onEarlyKey(event) }
         if event.type == .keyDown {
             // The sidebar keeps the keyboard after a click on a shoot, and would take Select All for itself.
@@ -81,7 +83,9 @@ final class InputMonitor {
             if NSApp.isFullKeyboardAccessEnabled, source.firstResponder !== source, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
                 return false
             }
-            return onKey(event)
+            if onKey(event) { return true }
+            // Where Tab has nothing else to do, it goes to the first control.
+            return KeyWalk.step(for: event).map { !NSApp.isFullKeyboardAccessEnabled && KeyWalk.shared.go($0, in: source) } ?? false
         }
         let controls = settings?.controls ?? Controls()
         guard source === window, controls.scrolls else { return false }

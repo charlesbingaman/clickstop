@@ -62,7 +62,8 @@ struct ShootingView: View {
         Panels(settings: settings, layout: layout) { viewer } photos: { photos } controls: { controls }
         .padding(Theme.gap)
         .background(Theme.ground)
-        .onAppear { if !library.isOpen { listen() } }
+        // It can appear once more just when Import or the marking buttons open over it, and must not take their keys then.
+        .onAppear { if !library.isOpen, !model.importer.isOpen, settings.editedMarkSet == nil { listen() } }
         .onChange(of: desk.current != nil && settings.choices.cull.showsCloseUps, initial: true) { _, shows in desk.showsFaces = shows }
         // Not watched, or all panels would be drawn anew just when they show again.
         .onReceive(library.shown.$isOpen.dropFirst()) { if !$0 { listen() } }
@@ -81,7 +82,18 @@ struct ShootingView: View {
             .tourSpot(.picture)
     }
 
-    private var photos: some View {
+    @ViewBuilder private var photos: some View {
+        if desk.items.isEmpty, settings.isBasic {
+            // There is nothing to mark either.
+            PremiumNote(purchases: model.purchases, text: "New photos stay on the camera\u{2019}s card. Premium saves each one here, named and in its folder.", isTall: layout.photos != .bottom)
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            strip
+        }
+    }
+
+    private var strip: some View {
         PhotoStrip(desk: desk, settings: settings, place: .shooting, layout: layout)
             .overlay {
                 if desk.items.isEmpty {
@@ -292,6 +304,7 @@ struct ShootingView: View {
 
     /// Does what only this screen can. The rest is done as from the menu bar.
     private func perform(_ command: KeyCommand, _ event: NSEvent) -> Bool {
+        if settings.isLocked(command, in: desk.current == nil ? .live : .photo) { return input.run(command) }
         if let mode = KeyCommand.modes.firstIndex(of: command) {
             guard model.shootingModes.indices.contains(mode) else { return false }
             model.set(.mode, to: model.shootingModes[mode])

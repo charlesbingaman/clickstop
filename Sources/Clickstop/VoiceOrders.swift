@@ -82,8 +82,7 @@ struct VoiceOrders {
 
     /// Waits without holding anything up. Throws if "stop" was said meanwhile.
     private func until(_ seconds: Double, _ isDone: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(seconds)
-        while !isDone(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
+        try await Patience.wait(.seconds(seconds), until: isDone)
     }
 
     // MARK: Settings
@@ -157,6 +156,7 @@ struct VoiceOrders {
         var problems: [String] = []
         for command in commands {
             switch command {
+            case _ where model.purchases.isBasic && command.needsPremium: problems.append(Premium.needed)
             // Kelvin come only with a white balance of their own, which is chosen on the way.
             case .change(let setting, let text) where setting != .kelvin:
                 do { _ = try value(text, of: setting) } catch { problems.append(error.localizedDescription) }
@@ -219,6 +219,7 @@ struct VoiceOrders {
     // MARK: Everything else
 
     private func obey(_ command: SpokenCommand, waits: Bool, _ report: inout VoiceReport) async throws {
+        if model.purchases.isBasic, command.needsPremium { throw Refusal(Premium.needed) }
         switch command {
         case .focus:
             guard model.isConnected, model.hasFrame else { throw Refusal(loc("Focusing needs the live view")) }
@@ -338,5 +339,15 @@ extension ShootingModel {
             throw Refusal(errorDescription: loc("\(setting.title) goes no further than \(now.title)"))
         }
         return (setting, target)
+    }
+}
+
+private extension SpokenCommand {
+    /// Whether the free version leaves it out.
+    var needsPremium: Bool {
+        switch self {
+        case .record, .nextSet, .makeReference, .findFlaws, .speakUp: true
+        default: false
+        }
     }
 }

@@ -107,19 +107,22 @@ extension Handbook {
             Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to
             go back. Six arrangements of the panels are in [Settings > Layout](layout).
             """),
-        Article("trial", "The free trial", "lock.open", "Everything for 14 days, then one payment and no subscription.", words: "buy purchase price cost unlock license full version app store restore refund expired ended subscription", """
-            Clickstop from the App Store begins with a free trial of 14 days. It has everything in it. When your camera is connected, click **Start Free Trial**
+        Article("trial", "The free trial and Premium", "star", "Everything for 14 days. After that, a free version, or one payment and no subscription.", words: "premium label star upgrade basic buy purchase price cost unlock license full version app store restore refund expired ended subscription", """
+            Clickstop from the App Store begins with a free trial of 14 days. It has all of Clickstop Premium in it. When your camera is connected, click **Start Free Trial**
             and confirm it in the App Store's window. It costs nothing, and it ends by itself.
 
             ## When the trial ends
-            @ photo.on.rectangle.angled | What stays | Every photo that you have taken, where it is. The library, stars and flags, adjusting, export and Lightroom go on working.
-            @ sdcard | Photos on the card | What you took before the trial ended can still be imported, with a card reader.
-            @ lock | What stops | Controlling a camera, and importing photos that you took later.
+            Clickstop goes on for free, with less in it. What then needs Premium has a small label that says so, or a star. Click it to read more.
 
-            > A shoot is never cut off. If the trial ends while you work, you can go on for up to 12 hours, or until you quit Clickstop.
+            @ camera | What is free | The live view, focus, every setting of the camera, and the shutter.
+            @ photo.on.rectangle.angled | Your photos | Every photo from the trial stays in the library. Stars and flags, adjusting, export and Lightroom go on working with them.
+            @ sdcard | New photos | They stay on the camera's card. Clickstop shows each one for a moment and does not save it on the Mac. Without a card in the camera there is no photo.
+            @ star | What needs Premium | Saving and importing photos, shoots and sets, series, movies, assistants on the live view, On Set, voice control, client screen, phone remote, setups and scripts.
 
-            ## Unlock Clickstop
-            Choose **Clickstop > Unlock Clickstop** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription.
+            > A shoot is never cut off. If the trial ends while a camera is connected, everything goes on until you disconnect it or quit Clickstop.
+
+            ## Get Clickstop Premium
+            Choose **Clickstop > Get Clickstop Premium** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription.
             It counts on every Mac that uses your Apple Account.
 
             @ arrow.clockwise | On another Mac | Clickstop finds the purchase by itself. If not, click **Restore Purchase** in the same window.

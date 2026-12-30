@@ -10,6 +10,7 @@ struct MainView: View {
     @ObservedObject private var importer: ImportModel
     @ObservedObject private var place: ShownPlace
     @ObservedObject private var desk: PhotoDesk
+    @ObservedObject private var purchases: Purchases
     private let library: LibraryModel
     private let client: ClientReview
 
@@ -34,7 +35,7 @@ struct MainView: View {
         shoots = model.shoots
         importer = model.importer
         place = model.library.shown
-        desk = model.desk
+        (desk, purchases) = (model.desk, model.purchases)
         (library, client) = (model.library, model.client)
         _hasLibraryBar = ViewState(initialValue: model.library.isOpen)
     }
@@ -42,9 +43,9 @@ struct MainView: View {
     var body: some View {
         ZStack {
             if importer.isOpen {
-                ImportView(importer: importer, settings: settings, input: input)
+                ImportView(importer: importer, settings: settings, input: input).walksByKeys()
             } else if settings.editedMarkSet != nil {
-                MarkEditor(model: model, settings: settings, input: input)
+                MarkEditor(model: model, settings: settings, input: input).walksByKeys()
             } else {
                 places
             }
@@ -59,6 +60,7 @@ struct MainView: View {
         .inked()
         .background(WindowFinder {
             input.window = $0
+            KeyWalk.shared.main = $0
             if let window = $0 {
                 client.close(with: window)
                 input.clipboard.join(window)
@@ -68,14 +70,14 @@ struct MainView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).walksByKeys().inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         // With the panel at the side: the toolbar goes over both.
         .onGeometryChange(for: CGFloat.self) { ($0.size.width / 20).rounded(.down) * 20 } action: { settings.box.windowWidth = $0 }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
-        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help) }
-        .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
+        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help).walksByKeys() }
+        .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !purchases.isBasic && !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
         .modifier(PreviewSheet(model: model))
         .modifier(ExportSheets(model: model))
         .task {
@@ -85,6 +87,8 @@ struct MainView: View {
         }
         .onAppear {
             useUndo(undoManager)
+            purchases.offer = { [openWindow] in openWindow(id: Purchases.window) }
+            (settings.offer, library.offer) = (purchases.offer, purchases.offer)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
             input.clipboard.actions = actions
@@ -101,6 +105,7 @@ struct MainView: View {
             if input.window?.firstResponder is NSText { input.window?.makeFirstResponder(nil) }
             PlaceItem.afterSlide { hasLibraryBar = library.isOpen }
         }
+        .onChange(of: purchases.isBasic, initial: true) { _, isBasic in (settings.isBasic, library.isBasic) = (isBasic, isBasic) }
         .onChange(of: undoManager) { _, manager in useUndo(manager) }
         .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
@@ -124,7 +129,7 @@ struct MainView: View {
             Color.clear.modifier(LibraryBar(model: model, library: library, choice: library.choice, input: input, box: settings.box))
         } else {
             Color.clear
-                .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, room: titleRoom))
+                .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, purchases: purchases, room: titleRoom))
                 .modifier(ShootBar(model: model, settings: settings, isNarrow: isNarrow, isSimple: !settings.choices.showsAllControls, offersSimple: settings.choices.beganSimple))
         }
         if !place.isOpen || isShootingBuilt {
@@ -183,12 +188,12 @@ private struct PreviewSheet: ViewModifier {
     @ObservedObject var model: ShootingModel
 
     func body(content: Content) -> some View {
-        content.sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: model.desk.loader, folder: model.previewFolder(of: $0.id)) }
+        content.sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: model.desk.loader, folder: model.previewFolder(of: $0.id)).walksByKeys() }
     }
 }
 
 private struct ExportSheets: ViewModifier {
     @ObservedObject var model: ShootingModel
 
-    func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0) } }
+    func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0).walksByKeys() } }
 }

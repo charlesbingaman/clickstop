@@ -85,9 +85,9 @@ final class ImportModel: ObservableObject {
     @Published private(set) var source: ImportSource?
     /// Cards in a reader that the sandbox keeps closed until someone chooses them.
     @Published private(set) var closedCards: [URL] = []
-    /// Up to when photos were taken that may be imported, after the trial. Nil if there is no limit.
-    var limit: (_ isDemo: Bool) -> Date? = { _ in nil }
-    /// How many photos and movies on the card are later than that.
+    /// Whether nothing may be imported, because the trial has not begun or has ended.
+    var isLocked: (_ isDemo: Bool) -> Bool = { _ in false }
+    /// How many photos and movies are on the card then.
     @Published private(set) var lockedCount = 0
     /// The camera that is connected and does not show its card.
     @Published var cardlessCamera: String?
@@ -419,9 +419,9 @@ final class ImportModel: ObservableObject {
                 elsewhere = found
                 cardCamera = camera
                 keep()
-                let limit = limit(source.isDemo), locked = limit.map { limit in contents.files.filter { $0.taken > limit } } ?? []
-                lockedCount = CardShot.shots(from: locked).count
-                files = limit.map { limit in contents.files.filter { $0.taken <= limit } } ?? contents.files
+                let isLocked = isLocked(source.isDemo)
+                lockedCount = isLocked ? CardShot.shots(from: contents.files).count : 0
+                files = isLocked ? [] : contents.files
                 movies = files.count(where: \.isMovie)
                 phase = .ready
                 if source.kind == .camera {

@@ -347,8 +347,14 @@ final class ShootingModel: ObservableObject {
             }
         }
         joinWireless()
-        importer.limit = { [purchases] isDemo in isDemo && !purchases.holdsDemo ? nil : purchases.importLimit }
+        importer.isLocked = { [purchases] isDemo in !purchases.isOpen && !(isDemo && !purchases.holdsDemo) }
         purchases.onOpen = { [weak self] in self?.letIn() }
+        purchases.onBasic = { [weak self] in self?.goBasic() }
+        purchases.isAtWork = { [weak self] in
+            guard let self else { return false }
+            return session != nil || !others.isEmpty || importer.phase == .copying || !toCopy.isEmpty
+        }
+        if purchases.isBasic { goBasic() }
         let arguments = Sandbox.arguments
         if arguments.contains("--demo") {
             let isWireless = arguments.contains("--demo-wifi")
@@ -517,7 +523,7 @@ final class ShootingModel: ObservableObject {
 
     private func mayConnect(_ driver: CameraDriver) -> Bool {
         purchases.look()
-        return purchases.isOpen || (driver.isDemo && !purchases.holdsDemo)
+        return purchases.isOpen || purchases.isBasic || (driver.isDemo && !purchases.holdsDemo)
     }
 
     /// Leaves the camera to itself and to other apps, until it may be connected.
@@ -525,11 +531,36 @@ final class ShootingModel: ObservableObject {
         if driver.isWireless { wireless.rest(name) } else { finder.release(name) }
         (shown, lastFrame, reconnects) = (nil, nil, 0)
         heldCamera = name
-        status = loc("\(name) is there, and waits for the full version of Clickstop.")
+        status = "\(name) is there, and waits for the free trial of Clickstop."
     }
 
     private func letIn() {
+        series.planAsBefore()
+        loadPhotos()
         importer.read()
+        // From the free version, in the middle of a shoot: from now on, photos are saved here.
+        if let session, let name = cameraName, let shown, session.showsCard { importer.connect(session, camera: name, isDemo: shown.driver.isDemo) }
+        letInHeld()
+    }
+
+    /// Ends what the free version does not have. No camera is connected now, and what was set up for it comes back with Premium.
+    private func goBasic() {
+        voice.stop()
+        client.page.stop()
+        client.hide()
+        phone.page.stop()
+        stopLiveRecording()
+        (codes.isOn, firesAll, shoots.isChoosing, isChoosingSet, importer.isOpen) = (false, false, false, false, false)
+        (series.isOpen, client.isOpen, onSet.isOpen) = (false, false, false)
+        series.planOnce(SeriesPlan())
+        // Photos from the trial are in the library. None would ever follow them here.
+        desk.close()
+        desk.fill([])
+        // The trial had been used before.
+        letInHeld()
+    }
+
+    private func letInHeld() {
         guard heldCamera != nil else { return }
         heldCamera = nil
         if let demo { connect("Demo camera", demo) } else { lookAgain() }
@@ -557,6 +588,10 @@ final class ShootingModel: ObservableObject {
             do {
                 if open == nil { try await session.open() }
                 timings.add(.connect, since: began)
+                // Nothing is copied then, so a camera that sends its photos only to the Mac has to change that.
+                if purchases.isBasic {
+                    do { try await session.keepOnCard() } catch where !CameraError.isLinkLost(error) { log.add(.problem, "New photos could not be sent to the card. \(error.localizedDescription)") }
+                }
                 let first = (await session.status, await session.notes)
                 // It was disconnected while it was still starting. By now it has the photos that the lost session kept.
                 guard isWanted(session) else {
@@ -584,7 +619,10 @@ final class ShootingModel: ObservableObject {
                 guard isWanted(session) else { return }
                 watch(session, since: began)
                 copyWaiting(from: session)
-                if session.showsCard { importer.connect(session, camera: name, isDemo: driver.isDemo) } else { importer.cardlessCamera = name }
+                if purchases.isBasic {
+                    // What was taken without the cable stays on the card too.
+                    lostAt = nil
+                } else if session.showsCard { importer.connect(session, camera: name, isDemo: driver.isDemo) } else { importer.cardlessCamera = name }
             } catch {
                 await recover(session, from: error)
             }
@@ -603,7 +641,7 @@ final class ShootingModel: ObservableObject {
     func found(_ id: CameraID, _ driver: CameraDriver) {
         // While the camera on screen is away, another one takes its place, as after a change of the body.
         guard session != nil, shown?.name != id else { return connect(id, driver) }
-        guard mayConnect(driver) else { return driver.isWireless ? wireless.rest(id) : finder.release(id) }
+        guard mayConnect(driver), !purchases.isBasic else { return driver.isWireless ? wireless.rest(id) : finder.release(id) }
         add(SideCamera(id: id, name: id, driver: driver, session: driver.connect(lostSessions[id]), isOpen: false))
         log.add(.event, "\(id) is connected beside \(shown?.name ?? "another camera")")
     }
@@ -919,8 +957,9 @@ final class ShootingModel: ObservableObject {
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera, of name: String?) {
         for object in objects { log.add(.photo, "The camera announced \(object.fileName), \(object.size / 1_000_000) MB") }
-        for movie in objects where movie.isMovie { copy(movie: movie, from: session, of: name) }
-        let objects = objects.filter { !$0.isMovie }
+        let wanted = purchases.isBasic ? leave(objects, of: session) : objects
+        for movie in wanted where movie.isMovie { copy(movie: movie, from: session, of: name) }
+        let objects = wanted.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
         for object in objects { coming.arrived(object.fileName) }
         if !series.isRunning { awake.used() }
@@ -930,6 +969,47 @@ final class ShootingModel: ObservableObject {
             queue(WaitingPhoto(object: object, place: place, camera: name, isFromLostConnection: self.session !== session))
         }
         copyWaiting(from: self.session ?? session)
+    }
+
+    /// In the free version, photos stay on the camera's card. A new one is only shown for a moment.
+    /// - Returns: what is on no card. That is saved like any photo, because it would be lost.
+    private func leave(_ objects: [CameraObject], of session: any RemoteCamera) -> [CameraObject] {
+        let left = objects.filter { !$0.isHeldForHost }
+        for object in left {
+            // Whoever buys it now gets the next photos, and imports these.
+            shotNames.insert(object.fileName)
+            if !object.isMovie { coming.arrived(object.fileName) }
+            log.add(.event, "\(object.fileName) stays on the memory card")
+        }
+        if !left.isEmpty {
+            shutterTimes.removeAll()
+            awake.used()
+        }
+        if let photo = left.filter({ !$0.isMovie }).min(by: { $0.size < $1.size }) { peek(at: photo, of: session) }
+        return objects.filter(\.isHeldForHost)
+    }
+
+    /// Shows a photo that stays on the card. Of a pair, the JPEG is enough.
+    private func peek(at photo: CameraObject, of session: any RemoteCamera) {
+        let name = (photo.fileName as NSString).deletingPathExtension
+        if let peeked, peeked.name == name, peeked.size <= photo.size { return }
+        // A RAW takes long over Wi-Fi, and by then the next photo is due.
+        guard showsNewPhotos, camera.isSingle, !isHolding, !isWireless || photo.size < 12_000_000 else { return }
+        peeked = (name, photo.size)
+        peeker?.cancel()
+        peeker = Task {
+            // The JPEG can be announced right after the RAW.
+            try? await Task.sleep(for: .milliseconds(150))
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("New photo \(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            do {
+                let file = try await PhotoStore.save(photo, from: session, in: folder, as: photo.fileName, turn: { try Task.checkCancellation() })
+                guard let picture = await Self.picture(of: file), !Task.isCancelled, self.session === session else { return }
+                glance(at: picture)
+            } catch where !(error is CancellationError) {
+                log.add(.event, "\(photo.fileName) could not be shown. \(error.localizedDescription)")
+            } catch {}
+        }
     }
 
     /// Movies are large, so they wait whenever a photo has to be copied. They stay on the card in any case.
@@ -1232,6 +1312,10 @@ final class ShootingModel: ObservableObject {
     private var glanceEnd: Task<Void, Never>?
     private static let glanceTime = Duration.seconds(2)
 
+    /// The photo on the card that is fetched for it, and the last one that was.
+    private var peeker: Task<Void, Never>?
+    private var peeked: (name: String, size: Int)?
+
     /// Not where the next photo is already on its way, nor where the live view is needed at once.
     private var hasTimeToGlance: Bool {
         showsNewPhotos && !library.isOpen && !importer.isOpen && desk.current == nil && !series.isRunning && !isShooting && !isHolding && camera.isSingle
@@ -1388,10 +1472,11 @@ final class ShootingModel: ObservableObject {
 
     /// Shows the photos the shoot already has, or those of today without one, so that marking can go on another time.
     private func loadPhotos() {
+        guard !purchases.isBasic else { return }
         let folder = shoots.mainFolder
         Task {
             let found = await library.photos(in: folder)
-            guard shoots.mainFolder == folder else { return }
+            guard shoots.mainFolder == folder, !purchases.isBasic else { return }
             // Photos that arrived in the meantime are newer.
             let known = Set(found.map(\.id))
             desk.know(library.checks)
@@ -1463,10 +1548,11 @@ final class ShootingModel: ObservableObject {
         if camera.isRecording { return toggleMovie() }
         if series.isRunning { return series.stop() }
         guard !isQuitting else { return }
-        if series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
+        if purchases.isBasic || series.plan.isJustOnePhoto { takePhoto(autofocus: autofocus) } else { startSeries(autofocus: autofocus) }
     }
 
     func startSeries(autofocus: Bool?) {
+        guard purchases.allows() else { return }
         guard let session, isConnected, !isShooting, !focus.isMoving else { return }
         if let reason = series.plan.problem(on: camera) {
             problem = loc("The series did not start. \(reason)")
@@ -1675,11 +1761,7 @@ final class ShootingModel: ObservableObject {
                     timings.add(.setting, since: began)
                     // The camera confirms with an event. Without one, its own value counts. What is on screen can be older
                     // than the answer, so there is always time for the news to get here.
-                    let sent = ContinuousClock.now
-                    while wanted[setting] == next, camera.values[setting] != next,
-                          ContinuousClock.now - sent < .milliseconds(500) {
-                        try await Task.sleep(for: .milliseconds(10))
-                    }
+                    try await Patience.wait(.milliseconds(500), every: .milliseconds(10)) { wanted[setting] != next || camera.values[setting] == next }
                     guard wanted[setting] == next else { continue }
                     // Said without a message on screen, because some values follow a moment later.
                     if camera.values[setting] != next {
@@ -1942,7 +2024,8 @@ final class ShootingModel: ObservableObject {
     private func lookAtSpace() { space.look(at: [shoots.current?.root ?? shoots.root] + (importer.secondRoot.map { [$0] } ?? [])) }
 
     private func report(less room: DriveRoom) {
-        let photos = room.photos == 1 ? loc("1 more photo") : loc("\(room.photos.formatted()) more photos")
+        guard !purchases.isBasic else { return }
+        let photos = room.photos == 1 ? "1 more photo" : "\(room.photos.formatted()) more photos"
         problem = room.level == .almostFull
             ? loc("\(room.name) is almost full, with room for \(photos). After that, photos stay on the memory card only.")
             : loc("\(room.name) has room for about \(photos).")
@@ -2059,9 +2142,10 @@ final class ShootingModel: ObservableObject {
         problem = error.localizedDescription
     }
 
-    private static let unplugged = loc("Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later.")
-    private static let unpluggedWithoutCard = loc("Check the cable. You can go on shooting onto the card, and import those photos from it later.")
-    private static let ended = loc("The Wi-Fi connection was ended. Choose Camera > Connect over Wi-Fi to start it again.")
+    private static let unplugged = "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later."
+    private static let unpluggedWithoutCard = "Check the cable. You can go on shooting onto the card, and import those photos from it later."
+    private static let unpluggedInBasic = "Check the cable. You can go on shooting onto the card."
+    private static let ended = "The Wi-Fi connection was ended. Choose Camera > Connect over Wi-Fi to start it again."
 
     /// A camera on the cable. If it was on Wi-Fi until now, it changes over once nothing would be cut off: the cable is faster,
     /// and a camera must never be led from two sides.
@@ -2106,7 +2190,7 @@ final class ShootingModel: ObservableObject {
         guard isOnScreen(id) else { return }
         reconnects = 0
         shown = nil
-        let words = isWireless ? Self.ended : session?.showsCard == false ? Self.unpluggedWithoutCard : Self.unplugged
+        let words = isWireless ? Self.ended : purchases.isBasic ? Self.unpluggedInBasic : session?.showsCard == false ? Self.unpluggedWithoutCard : Self.unplugged
         guard let session else {
             goAway(words)
             return

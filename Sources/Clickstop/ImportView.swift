@@ -39,9 +39,6 @@ struct ImportView: View {
     var body: some View {
         card
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if importer.lockedCount > 0, importer.allCount > 0, !cull.isOpen { LockedPhotos(importer: importer, isAll: false) }
-            }
             .inspector(isPresented: Binding { importer.showsInspector && !cull.isOpen } set: { if !cull.isOpen { importer.showsInspector = $0 } }) {
                 ImportPlan(importer: importer, lightroom: importer.lightroom, pauseFrame: $pauseFrame)
                     .matchedPane(Theme.panel)
@@ -122,20 +119,17 @@ struct ImportView: View {
 
     private var overview: String {
         // Never left out: this is what people read before they erase the card.
-        let locked = importer.lockedCount > 0 ? importer.allCount > 0 ? loc("\(importer.lockedCount.formatted()) more not imported") : loc("\(importer.lockedCount.formatted()) not imported") : ""
-        guard importer.allCount > 0 else { return locked.isEmpty ? importer.sourceName : "\(importer.sourceName): \(locked)" }
-        if isCopying { return loc("\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied") }
+        let locked = importer.lockedCount
+        guard importer.allCount > 0 else { return importer.sourceName + (locked > 0 ? ": \(locked.formatted()) not imported" : "") }
+        if isCopying { return "\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied" }
         let all = importer.allCount, left = importer.uncopiedCount, chosen = importer.chosenCount, gone = importer.goneCount
         // Everything that is only on the card, also what was left out: this is what people read before they erase it.
         let news = (left > 0 ? loc("\(left.formatted()) of \(all.formatted()) not copied yet") : loc("All \(all.formatted()) copied"))
             + (gone > 0 ? loc(", \(gone.formatted()) since moved or deleted") : "")
         // A long name must not push the numbers out of the window.
         let name = importer.sourceName, short = name.count > 26 ? "\(name.prefix(14))…\(name.suffix(10))" : name
-        return "\(short): \(news)\(locked.isEmpty ? "" : ", \(locked)")\(chosen > 0 ? loc(", \(chosen.formatted()) to import") : "")"
+        return "\(short): \(news)\(chosen > 0 ? ", \(chosen.formatted()) to import" : "")"
     }
-
-    /// A camera that is connected now would only wait.
-    private var isAfterTrial: Bool { importer.limit(false).map { $0 != .distantPast } ?? false }
 
     @ViewBuilder private var card: some View {
         switch importer.phase {
@@ -143,8 +137,8 @@ struct ImportView: View {
             ContentUnavailableView {
                 Label("No Camera or Card", systemImage: "camera")
             } description: {
-                Text(isAfterTrial ? loc("Put the memory card into a reader. Photos from your free trial can still be imported. Importing straight from the camera needs the full version.") : importer.cardlessCamera.map { loc("The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves.") }
-                    ?? loc("Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves."))
+                Text(importer.cardlessCamera.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
+                    ?? "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves.")
             } actions: {
                 ForEach(importer.closedCards, id: \.self) { card in Button(loc("Open Card \(card.lastPathComponent)…")) { importer.openCard(card) } }
                 Button("Choose Folder…", action: importer.chooseFolder)
@@ -161,7 +155,7 @@ struct ImportView: View {
             }
         default:
             if importer.shoots.isEmpty, importer.movies == 0, importer.lockedCount > 0 {
-                LockedPhotos(importer: importer, isAll: true)
+                LockedPhotos(importer: importer)
             } else if importer.shoots.isEmpty, importer.movies > 0 {
                 ContentUnavailableView {
                     Label("Only Movies Here", systemImage: "video")
@@ -306,6 +300,8 @@ struct ImportView: View {
                 Toggle("Import this shoot", isOn: Binding { isChosen } set: { _ in activate(shoot.id); importer.toggle(shoot) })
                     .toggleStyle(.checkbox)
                     .labelsHidden()
+                    .frame(width: 28, height: 28)
+                    .pressedByKeys { activate(shoot.id); importer.toggle(shoot) }
                     .frame(width: 44, height: 44)
                     .disabled(isCopying)
                 TextField("Shoot name", text: name(of: shoot), prompt: Text(importer.suggestedName(of: shoot)))
@@ -929,7 +925,9 @@ private struct ShotPicture: View, Equatable {
                         .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
+                // Tab goes to the photos of a shoot once, and the arrow keys from photo to photo.
+                .keyChoice("photos of \(shoot.id)", isChosen: false, follows: false)
                 .disabled(isCopying)
                 .help(isIn ? loc("Leave out (Space)") : loc("Include (Space)"))
             }
@@ -972,35 +970,18 @@ struct ImportButton: View {
     }
 }
 
-/// Photos on the card that need the trial or the full version. They are said to be there, so that nobody erases them.
+/// Photos on the card before the trial has begun. They are said to be there, so that nobody erases them.
 private struct LockedPhotos: View {
     @ObservedObject var importer: ImportModel
-    let isAll: Bool
     @Environment(\.openWindow) private var openWindow
 
-    private var isBefore: Bool { importer.limit(importer.source?.isDemo == true) == .distantPast }
-    private var title: String { loc("\(count(importer.lockedCount, isAll ? "photo" : "more photo")) on \(importer.sourceName)") }
-    private var text: String {
-        isBefore ? loc("They are not on this Mac. Start your free trial to import them.")
-            : loc("Taken after your free trial, and not on this Mac. Unlock Clickstop to import them, or copy them in Finder.")
-    }
-    private var button: some View { Button(isBefore ? loc("Free Trial\u{2026}") : loc("Unlock\u{2026}")) { openWindow(id: Purchases.window) } }
-
     var body: some View {
-        if isAll {
-            ContentUnavailableView { Label(title, systemImage: "lock") } description: { Text(text) } actions: { button }
-        } else {
-            HStack(spacing: 12) {
-                Image(systemName: "lock").foregroundStyle(.secondary).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).fontWeight(.medium).monospacedDigit()
-                    Text(text).font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                button
-            }
-            .padding(.horizontal, 24).padding(.vertical, 12)
-            .background(Theme.panel)
+        ContentUnavailableView {
+            Label("\(count(importer.lockedCount, "photo")) on \(importer.sourceName)", systemImage: "lock")
+        } description: {
+            Text("They are not on this Mac. Start your free trial to import them.")
+        } actions: {
+            Button("Free Trial\u{2026}") { openWindow(id: Purchases.window) }
         }
     }
 }

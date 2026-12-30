@@ -208,7 +208,7 @@ struct CopyStatus: View {
                 if !result.newest.isEmpty {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(result.newest) }.modifier(StripButton())
                 }
-                Button("Close", systemImage: "xmark", action: copier.dismiss).labelStyle(.iconOnly).buttonStyle(.borderless)
+                Button("Close", systemImage: "xmark", action: copier.dismiss).labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
             }
         } else if let remark = copier.remark {
             StatusStrip {
@@ -235,5 +235,5 @@ struct StatusStrip<Content: View>: View {
 
 /// A button in such a line, which must not read like a part of the sentence before it.
 struct StripButton: ViewModifier {
-    func body(content: Content) -> some View { content.buttonStyle(.bordered).buttonBorderShape(.capsule) }
+    func body(content: Content) -> some View { content.buttonStyle(.keyed(.bordered)).buttonBorderShape(.capsule) }
 }
