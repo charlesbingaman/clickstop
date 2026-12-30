@@ -1,5 +1,6 @@
 import Cameras
 import CameraSimulator
+import Combine
 import Foundation
 import Ingest
 import Testing
@@ -79,10 +80,13 @@ import Wireless
     @Test func theCableTakesOver() async throws {
         let photo = photo(ofSize: 1_444_009), (model, camera) = try await connected(photo)
         try await until { model.hasFrame }
-        // A photo is on its way while the cable goes in.
-        camera.setRadio(.init(bytesPerSecond: 3_000_000))
+        var stages: Set<String> = []
+        let watching = model.wireless.$cameras.sink { $0.forEach { stages.insert("\($0.stage)") } }
+        // A photo is on its way while the cable goes in, and so slowly that the search goes on meanwhile.
+        camera.setRadio(.init(bytesPerSecond: 300_000))
         model.pressShutter(autofocus: false)
-        try await until { !model.isShooting && files(ofSize: photo.count).isEmpty }
+        try await until { !model.isShooting }
+        stages = []
         model.plugged("Canon EOS R5", .demo(camera.camera))
         try await until { model.isConnected && !model.isWireless }
         try await until { files(ofSize: photo.count).count == 1 }
@@ -91,6 +95,20 @@ import Wireless
         try await until { model.wireless.cameras.first?.stage == .ready }
         try await Task.sleep(for: .seconds(1))
         #expect(model.wireless.cameras.first?.stage == .ready && !model.isWireless && camera.visits == 1)
+        // Not even for a moment, while it was on neither.
+        #expect(stages.isDisjoint(with: ["calling", "asking"]), "\(stages)")
+        watching.cancel()
+        await model.shutDown()
+    }
+
+    /// The camera announces it only when it is asked for news the last time.
+    @Test func aPhotoInTheLastMomentIsNotForgotten() async throws {
+        let photo = photo(ofSize: 1_477_013), (model, camera) = try await connected(photo)
+        try await until { model.hasFrame }
+        await camera.camera.pressButtonAtGoodbye()
+        model.plugged("Canon EOS R5", .demo(camera.camera))
+        try await until { model.isConnected && !model.isWireless }
+        try await until { files(ofSize: photo.count).count == 1 }
         await model.shutDown()
     }
 
