@@ -277,7 +277,8 @@ public struct PhotoNames: Sendable {
 
     /// Another photo can have the same name already. Both files of the new one then get "-2", so they stay a pair.
     private mutating func freeName(_ name: String, in folder: URL) -> String {
-        var names = used[folder] ?? Self.names(in: folder)
+        // Taken out while it changes. Otherwise every photo would copy the names of all others.
+        var names = used.removeValue(forKey: folder) ?? Self.names(in: folder)
         let key = "\(folder.path)/\(name.lowercased())"
         var free = name, copy = copies[key] ?? 1
         // The Mac takes "a" and "A" for the same file.
