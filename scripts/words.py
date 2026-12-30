@@ -126,11 +126,36 @@ def wanted():
 # Modules whose choices are shown under their raw values.
 SHOWN = {"Clickstop", "Assist", "Cameras", "Ingest", "Library", "LiveTools", "Looks", "Shoots", "Shortcuts", "Wireless"}
 # Files whose names are shown through loc(key:), too.
-TABLES = []
+TABLES = [
+    ("Shortcuts/KeyCommand.swift", r'\brow\(\.\w+, "([^"]+)"'),
+    ("Shortcuts/KeyCommand.swift", r'FixedKeys\(title: "([^"]+)"'),
+    ("Shortcuts/Shortcut.swift", r'\("([A-Z][^"]+)", "([^"]+)"\)'),
+    ("Shortcuts/Shortcut.swift", r'", "([A-Z][^"]+)"\)'),
+    ("CommandBox/CommandNames.swift", r': \.init\("([^"]+)"'),
+    ("CommandBox/Wish.swift", r'\.\w+: \("([^"]+)", "'),
+    ("CommandBox/BoxCatalog.swift", r'\.init\("[^"]*", "([^"\\]*(?:\\u\{\w+\}[^"\\]*)*)", "[^"]+", "([^"]+)"'),
+    ("CommandBox/BoxCatalog.swift", r'\.init\("[^"]*", loc\(.*?\)\)?, "[^"]+", "([^"]+)"'),
+    ("CommandBox/BoxCatalog.swift", r'\("([A-Z][^"]+)", \["'),
+    ("CanonPTP/CanonValue.swift", r'\b\w+: "([^"]+)"'),
+    ("SonyPTP/SonyValue.swift", r'\b\w+: "([A-Z][^"]+)"'),
+    ("Shoots/Naming.swift", r'case \.\w+: "([A-Z][^"]+)"'),
+    ("Manual/MainUse.swift", r'case \.\w+: "([A-Z][^"]+)"'),
+]
 # Texts that are put together, one for each word that can come.
-MORE = []
+MORE = [
+    "Red", "Yellow", "Green", "Blue", "Purple", "White", "Pick", "Reject", "On", "Off", "Never", "Hold",
+    "small steps", "medium steps", "large steps", "by aperture", "by ISO", "by shutter speed", "exposure", "temperature", "tint", "crop",
+    "1 photo copied", "%@ photos copied", "%@ could not be copied", "1 photo exported", "%@ photos exported", "%@ could not be exported",
+    *[f"Photo {much}{way}" for much in ("", "a bit ", "much ") for way in ("warmer", "cooler")],
+    *[f"{place}{side}" for place in ("second from the ", "third from the ", "fourth from the ", "fifth from the ", "%@th from the ") for side in ("left", "right")],
+    *[f"at the {place}" for place in ("top", "bottom", "top left", "top right", "bottom left", "bottom right")], "on the left", "on the right", "in the middle",
+    *[each for word in ("photo", "Photo", "movie", "Movie", "RAW file", "star", "file", "new photo", "more photo", "more folder", "more problem") for each in (f"1 {word}", f"%@ {word}s")],
+    *[size + fine for size in ("Large", "Medium", "Small", "Medium 1", "Medium 2", "Small 1", "Small 2", "Small 3") for fine in ("", " Normal", " Fine")],
+]
 # The same in every language.
-NAMES = set()
+NAMES = {"%@: %@", "%@: %@.", "%@", "%@ EV", "ISO %@", "ISO", "Av", "Tv", "Fv", "SCN", "CA", "A+", "RAW", "JPEG", "HSB", "Lab", "RGB", "sRGB", "Adobe RGB", "Display P3", "Clickstop", "AirDrop", "Lightroom",
+         "Lightroom Classic", "PC 1", "PC 2", "PC 3", "PC 4", "PC 5", "AF-S", "AF-C", "DMF", "C1", "C2", "C3", " Normal", " Fine", "Tab", "Rec. 709", "DRO", "DRO+", "DRO Auto", "HDR Auto", "AF-A", "AF-D"}
+NAMES |= {f"DRO {each}" for each in range(1, 6)} | {f"HDR {each} EV" for each in range(1, 7)}
 
 
 def table(path):
