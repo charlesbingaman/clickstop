@@ -30,6 +30,11 @@ private func bytes(of object: CameraObject, from session: SonySession) async thr
     return received.data
 }
 
+private actor Released {
+    private(set) var isSo = false
+    func happened() { isSo = true }
+}
+
 private final class Received: @unchecked Sendable {
     private(set) var data = Data()
     func add(_ part: Data) { data.append(part) }
@@ -366,11 +371,14 @@ private final class Received: @unchecked Sendable {
         let (camera, session) = try await connected()
         try await session.set(.drive, to: SettingValue("Continuous High"))
         try await session.holdShutter(autofocus: true)
+        let released = Released()
         let found = try await withThrowingTaskGroup(of: [CameraObject].self) { group in
             for _ in 0..<4 {
                 group.addTask {
-                    var found: [CameraObject] = []
-                    for _ in 0..<150 {
+                    var found: [CameraObject] = [], left = 100
+                    // Until the shutter is up, and then for as long as the last photos may take.
+                    while left > 0 {
+                        if await released.isSo { left -= 1 }
                         try await session.pollEvents()
                         _ = try await session.liveFrame()
                         found += await session.takePendingObjects()
@@ -379,8 +387,10 @@ private final class Received: @unchecked Sendable {
                     return found
                 }
             }
-            try await Task.sleep(for: .milliseconds(400))
+            // By the photos and not by the clock, because a slow machine takes fewer in the same time.
+            for _ in 0..<2000 where await camera.exposures.count < 4 { try await Task.sleep(for: .milliseconds(5)) }
             await session.letGo()
+            await released.happened()
             return try await group.reduce(into: []) { $0 += $1 }
         }
         #expect(await !camera.hasCrashed)
