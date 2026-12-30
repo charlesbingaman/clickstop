@@ -60,7 +60,11 @@ final class InputMonitor {
         return strokes.contains(where: keys.isUsed) && !strokes.contains(where: keys.isInMenu)
     }
 
+    /// Whether the last key was Shift-Tab. By the time a view hears that it has the keyboard, Shift may be up again.
+    static var tabsBack = false
+
     private func handle(_ event: NSEvent) -> Bool {
+        if event.type == .keyDown { Self.tabsBack = event.keyCode == 48 && event.modifierFlags.contains(.shift) }
         if event.type == .keyDown, event.keyCode == 53, event.isPlain, interrupts() { return true }
         // Never held back by a sheet or a text field, or something held down would stay down.
         if event.type == .keyUp { return onKeyUp(event) }

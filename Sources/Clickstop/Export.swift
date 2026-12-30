@@ -236,9 +236,10 @@ struct ExportSheet: View {
                 Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.borderedProminent)
             }
         }
+        .onAppear { InputMonitor.tabsBack = false }
         .onChange(of: hasKeys) { _, isHere in
             // Shift-Tab comes from below, so it starts at the last one.
-            if isHere { spot = NSApp.currentEvent.map { $0.type == .keyDown && $0.keyCode == 48 && $0.modifierFlags.contains(.shift) } == true ? spots.last ?? .target : .target }
+            if isHere { spot = InputMonitor.tabsBack ? spots.last ?? .target : .target }
         }
         .defaultFocus($hasKeys, true)
         .task {
