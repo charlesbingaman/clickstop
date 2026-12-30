@@ -628,6 +628,50 @@ private func picture(_ width: Int, _ height: Int, gray: CGFloat = 0.5) -> CGImag
         try await until { names(library) == ["Plums_0002", "Plums_0001"] }
     }
 
+    @Test func pastesPhotosIntoAnotherShoot() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try await library(), board = NSPasteboard.withUniqueName(), undo = UndoManager()
+        defer { board.releaseGlobally() }
+        let apples = library.shelves[0].items, pears = library.shelves[1].items.map(\.id), shoot = try #require(library.shoots.first { $0.name == "Pears" })
+        let photo = apples[0].id
+        marks.set(PhotoMarks(stars: 4), for: photo)
+        marks.adjust(PhotoAdjustment(exposure: 1), for: photo)
+        marks.undo = undo
+        library.putOnClipboard(Array(apples.prefix(2)), board)
+        #expect(LibraryModel.holdsFiles(board))
+        // It is not clear where they should go as long as all shoots show.
+        library.paste(from: board)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(library.counts.all == 8 && library.copier.progress == nil)
+
+        library.source = .shoot(shoot.folder)
+        library.paste(from: board)
+        try await until { library.selection.count == 2 }
+        let copy = shoot.folder.appendingPathComponent(photo.lastPathComponent)
+        #expect(marks[copy].stars == 4 && marks.adjustment(of: copy).exposure == 1)
+        #expect(FileManager.default.fileExists(atPath: copy.path + ".jpg") && FileManager.default.fileExists(atPath: photo.path + ".jpg"))
+        try await until { library.counts.all == 10 && library.copier.result?.copied == 2 }
+
+        library.paste(from: board)
+        try await until { library.copier.result?.known == 2 }
+        #expect(library.copier.result?.files == [])
+
+        undo.undo()
+        try await until { library.counts.all == 8 }
+        #expect(!FileManager.default.fileExists(atPath: copy.path + ".jpg") && marks[copy].isEmpty && marks[photo].stars == 4)
+        #expect(FileManager.default.fileExists(atPath: photo.path + ".jpg") && pears.allSatisfy { FileManager.default.fileExists(atPath: $0.path + ".jpg") })
+    }
+
+    @Test func copyAndPasteComeAfterTheWindow() {
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+        let clipboard = PhotoClipboard(), before = window.nextResponder
+        clipboard.join(window)
+        clipboard.join(window)
+        #expect(window.nextResponder === clipboard && clipboard.nextResponder === before)
+        #expect(clipboard.responds(to: #selector(NSText.copy(_:))) && clipboard.responds(to: #selector(NSText.paste(_:))))
+        #expect(!clipboard.validateMenuItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")), "There is nothing to copy")
+    }
+
     @Test func leavesPhotosAlone() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         func contents() throws -> [String: Date] {

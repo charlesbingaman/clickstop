@@ -10,6 +10,8 @@ final class InputMonitor {
     weak var window: NSWindow?
     /// Which keys someone has chosen, and how scrolling behaves.
     var settings: ScreenSettings?
+    /// Copy and Paste for photos.
+    let clipboard = PhotoClipboard()
     /// Does what a command says that is not about the screen itself. False if it cannot be done now.
     var run: (KeyCommand) -> Bool = { _ in false }
 

@@ -18,6 +18,10 @@ public struct PhotoCopies: Sendable {
         public var failed: [String] = []
         /// The first few new files, for showing them in the Finder.
         public var newest: [URL] = []
+        /// Where each photo that was copied is now, both without an ending, as marks are kept.
+        public var arrived: [URL: URL] = [:]
+        /// Every file that is new, for taking all of it back.
+        public var files: [URL] = []
         /// What happened to them, as in "12 photos copied".
         public var deed = "copied"
         public init() {}
@@ -72,12 +76,15 @@ public struct PhotoCopies: Sendable {
                 }
                 for ((file, place), state) in zip(zip(wanted, places), states) where state == .free {
                     try Self.copy(file, to: place)
-                    if PhotoKinds.isRaw(file) { try addNotes(of: file, marks, words, beside: place) }
+                    result.files.append(place)
+                    if PhotoKinds.isRaw(file), let notes = try addNotes(of: file, marks, words, beside: place) { result.files.append(notes) }
                     if result.newest.count < 20 { result.newest.append(place) }
                 }
                 let made = try [(drawn, "drawing"), (adjusted, "adjusted")].compactMap { make, word in try make.flatMap { try Self.add($0(), named: "\(name) \(word)", in: target) } }
                 result.newest += made.prefix(max(20 - result.newest.count, 0))
+                result.files += made
                 guard states.contains(.free) || !made.isEmpty else { return result.known += 1 }
+                result.arrived[photo.id] = target.appendingPathComponent(name)
                 return result.copied += 1
             }
         } catch {
@@ -133,13 +140,18 @@ public struct PhotoCopies: Sendable {
     }
 
     /// Notes that are there already say more than the marks alone, so they come along as they are.
-    private func addNotes(of file: URL, _ marks: PhotoMarks, _ words: PhotoDescription?, beside copy: URL) throws {
+    private func addNotes(of file: URL, _ marks: PhotoMarks, _ words: PhotoDescription?, beside copy: URL) throws -> URL? {
         let notes = copy.deletingPathExtension().appendingPathExtension("xmp")
-        guard !FileManager.default.fileExists(atPath: notes.path) else { return }
+        guard !FileManager.default.fileExists(atPath: notes.path) else { return nil }
         let own = file.deletingPathExtension().appendingPathExtension("xmp")
-        if FileManager.default.fileExists(atPath: own.path) { return try Self.copy(own, to: notes) }
-        guard writesMarks, !marks.isEmpty || words?.isEmpty == false else { return }
+        // The sandbox opens only the files that were pasted, and not what lies beside them.
+        if FileManager.default.isReadableFile(atPath: own.path) {
+            try Self.copy(own, to: notes)
+            return notes
+        }
+        guard writesMarks, !marks.isEmpty || words?.isEmpty == false else { return nil }
         try Data(marks.xmp(with: words).utf8).write(to: notes, options: .withoutOverwriting)
+        return notes
     }
 }
 

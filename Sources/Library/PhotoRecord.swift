@@ -19,6 +19,26 @@ public struct PhotoRecord: Identifiable, Equatable, Sendable {
         self.facts = facts
     }
 
+    /// The photos that these files are, in the same order. A RAW and its JPEG are one. What is no photo is left out.
+    public static func photos(from files: [URL]) -> [PhotoRecord] {
+        var places: [URL: Int] = [:], photos: [PhotoRecord] = []
+        for file in files where PhotoKinds.isPhoto(file) {
+            guard let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]), values.isRegularFile == true else { continue }
+            let id = ShootFiles.setFolder(of: file).appendingPathComponent(file.deletingPathExtension().lastPathComponent)
+            let date = values.contentModificationDate ?? .distantPast, size = values.fileSize ?? 0
+            if let place = places[id] {
+                guard !photos[place].files.contains(file) else { continue }
+                photos[place].files.append(file)
+                photos[place].size += size
+                photos[place].modified = min(photos[place].modified, date)
+            } else {
+                places[id] = photos.count
+                photos.append(PhotoRecord(id: id, files: [file], size: size, modified: date))
+            }
+        }
+        return photos
+    }
+
     public var name: String { id.lastPathComponent }
     /// When it was taken, or else when its file was written.
     public var date: Date { facts?.taken ?? modified }
