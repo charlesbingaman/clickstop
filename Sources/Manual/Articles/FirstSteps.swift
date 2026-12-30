@@ -113,7 +113,7 @@ extension Handbook {
 
             ## When the trial ends
             @ photo.on.rectangle.angled | What stays | Every photo that you have taken, where it is. The library, stars and flags, adjusting, export and Lightroom go on working.
-            @ sdcard | Photos on the card | What you took before the trial ended can still be imported.
+            @ sdcard | Photos on the card | What you took before the trial ended can still be imported, with a card reader.
             @ lock | What stops | Controlling a camera, and importing photos that you took later.
 
             > A shoot is never cut off. If the trial ends while you work, you can go on for up to 12 hours, or until you quit Clickstop.

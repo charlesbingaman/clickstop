@@ -173,7 +173,7 @@ Clickstop from the App Store begins with a free trial of 14 days. It has everyth
 #### When the trial ends
 
 - **What stays**: Every photo that you have taken, where it is. The library, stars and flags, adjusting, export and Lightroom go on working.
-- **Photos on the card**: What you took before the trial ended can still be imported.
+- **Photos on the card**: What you took before the trial ended can still be imported, with a card reader.
 - **What stops**: Controlling a camera, and importing photos that you took later.
 
 > A shoot is never cut off. If the trial ends while you work, you can go on for up to 12 hours, or until you quit Clickstop.

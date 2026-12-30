@@ -37,7 +37,7 @@ struct OfferView: View {
         let isOver = if case .ended = purchases.stage { true } else { false }
         return [
             .init(symbol: "photo.on.rectangle.angled", title: isOver ? "Still yours" : "What stays when the trial ends",
-                  text: "Every photo you have taken, with the library, stars, adjusting, export and Lightroom. Photos from the trial that are still on the card can be imported."),
+                  text: "Every photo you have taken, with the library, stars, adjusting, export and Lightroom. Photos from the trial can still be imported from the card, with a card reader."),
             .init(symbol: "lock", title: isOver ? "Needs the full version" : "What then needs the full version", text: "Controlling a camera, and importing photos that were taken later."),
         ]
     }

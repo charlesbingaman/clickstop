@@ -133,13 +133,16 @@ struct ImportView: View {
         return "\(short): \(news)\(locked.isEmpty ? "" : ", \(locked)")\(chosen > 0 ? ", \(chosen.formatted()) to import" : "")"
     }
 
+    /// A camera that is connected now would only wait.
+    private var isAfterTrial: Bool { importer.limit(false).map { $0 != .distantPast } ?? false }
+
     @ViewBuilder private var card: some View {
         switch importer.phase {
         case .noSource where importer.shoots.isEmpty:
             ContentUnavailableView {
                 Label("No Camera or Card", systemImage: "camera")
             } description: {
-                Text(importer.cardlessCamera.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
+                Text(isAfterTrial ? "Put the memory card into a reader. Photos from your free trial can still be imported. Importing straight from the camera needs the full version." : importer.cardlessCamera.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
                     ?? "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves.")
             } actions: {
                 ForEach(importer.closedCards, id: \.self) { card in Button("Open Card \(card.lastPathComponent)…") { importer.openCard(card) } }
