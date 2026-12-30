@@ -255,6 +255,8 @@ struct ExportSheet: View {
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
+        // With Keyboard Navigation on, Tab would stop at each of them. They are one stop, and the arrows go through them.
+        .focusable(false)
         .disabled(isMissing).opacity(isMissing ? 0.45 : 1)
         .help(isMissing ? "Set up Lightroom Classic in Settings > Lightroom" : "")
         .accessibilityLabel(each.rawValue)
