@@ -320,6 +320,11 @@ extension PhotoDesk {
     /// Does what a command says to the photo on show. False if the command is about something else.
     @discardableResult
     func perform(_ command: KeyCommand, _ settings: ScreenSettings) -> Bool {
+        // Keys come here straight from the photo page.
+        if settings.isLocked(command, in: .photo) {
+            settings.offer()
+            return true
+        }
         if let mark = command.mark {
             run(mark)
             return true

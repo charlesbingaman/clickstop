@@ -90,6 +90,19 @@ private typealias Shown = Clickstop.Picture
         #expect(desk.combined == nil && desk.said != nil)
     }
 
+    /// The key goes another way than the button and the menu.
+    @Test func theFreeVersionOffersPremium() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let desk = desk(), settings = ScreenSettings()
+        var offers = 0
+        settings.offer = { offers += 1 }
+        settings.isBasic = true
+        desk.show(at: 0)
+        #expect(desk.perform(.combine, settings) && desk.combined == nil && offers == 1)
+        settings.isBasic = false
+        #expect(desk.perform(.combine, settings) && desk.combined != nil && offers == 1)
+    }
+
     @Test func savesCopiesAndNeverReplacesOne() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let desk = desk()
