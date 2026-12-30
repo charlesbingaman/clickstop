@@ -155,7 +155,8 @@ extension PhotoSource {
             guard let long = reader.bigEndian(8, bytes: 8) else { return nil }
             size = long
         }
-        guard size >= 8 else { return nil }
+        // A damaged file can give any number, and adding to the largest ones would end the app.
+        guard (8...Int.max / 2).contains(size) else { return nil }
         return (String(decoding: name, as: UTF8.self), size, reader.bytes(8, 16) ?? Data())
     }
 }

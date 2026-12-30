@@ -76,7 +76,7 @@ public struct PhotoNotes: Codable, Equatable, Sendable {
         guard !isEmpty, ShootFiles.raw.contains(photo.pathExtension.lowercased()) else { return nil }
         let sidecar = photo.deletingPathExtension().appendingPathExtension("xmp")
         guard !FileManager.default.fileExists(atPath: sidecar.path) else { return nil }
-        try Data(filled(for: shoot).xmp.utf8).write(to: sidecar, options: .withoutOverwriting)
+        try Data(filled(for: shoot).xmp.utf8).writeNew(to: sidecar)
         return sidecar
     }
 

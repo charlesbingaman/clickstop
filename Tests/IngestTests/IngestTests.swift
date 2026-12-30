@@ -456,6 +456,34 @@ private func flurry(_ from: String, count: Int, firstHandle: UInt32) -> [CardSho
         let card = [file("OLD.JPG", 100), file("NEW.JPG", 1000)]
         #expect(MissedPhotos.find(on: card, shot: [], lostAt: Date(timeIntervalSince1970: 1010)) { _ in false }.map(\.name) == ["NEW.JPG"])
     }
+
+    /// After 9999 photos the camera begins again at 0001. In a long shoot the new ones were taken for the first ones, and left out.
+    @Test func findsAPhotoWhoseNameWasUsedBefore() {
+        func name(_ number: Int) -> String { String(format: "IMG_%04d.JPG", (number - 1) % 9999 + 1) }
+        var recent = RecentNames()
+        for number in 1...10_050 { recent.insert(name(number)) }
+        #expect((2000...4000).contains(recent.names.count) && recent.names.contains(name(10_050)))
+        let card = (1...10_060).map { file(name($0), Double($0) * 10) }
+        let missed = MissedPhotos.find(on: card, shot: recent.names, lostAt: Date(timeIntervalSince1970: 100_505)) { _ in false }
+        #expect(missed.map(\.name) == (10_051...10_060).map(name))
+    }
+
+    /// A movie or RAW whose parts claim to be endless ended the app.
+    @Test func readsADamagedCard() async throws {
+        let card = FileManager.default.temporaryDirectory.appendingPathComponent("card \(UUID())", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: card) }
+        try FileManager.default.createDirectory(at: card, withIntermediateDirectories: true)
+        let start = Data([0, 0, 0, 16]) + Data("ftypcrx ".utf8) + Data(count: 4)
+        let endless = Data([0, 0, 0, 1]) + Data("free".utf8) + Data([0x7F]) + Data(repeating: 0xFF, count: 7) + Data(count: 100)
+        for name in ["IMG_0001.CR3", "MVI_0002.MP4"] { try (start + endless).write(to: card.appendingPathComponent(name)) }
+        let source = CardFolder(root: card), files = try await source.contents().files
+        #expect(files.count == 2)
+        for file in files {
+            #expect(try await source.stars(of: file) == 0)
+            #expect(try await !source.isWhole(movie: file))
+            if !file.isMovie { await #expect(throws: (any Error).self) { try await source.preview(of: file) } }
+        }
+    }
 }
 
 @Suite struct RawHoldTests {

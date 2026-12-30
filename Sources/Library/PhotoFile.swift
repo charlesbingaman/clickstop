@@ -310,6 +310,8 @@ public struct PhotoFile: Sendable {
                 guard let long = block.u64(place + 8) else { return nil }
                 (size, header) = (long, 16)
             }
+            // A damaged file can give any number, and adding to the largest ones would end the app.
+            guard size <= .max / 2 else { return nil }
             (self.name, start, self.header, self.size) = (name, place, header, size)
         }
 
