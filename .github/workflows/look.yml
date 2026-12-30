@@ -7,7 +7,7 @@ permissions:
 concurrency:
   group: languages-look
   cancel-in-progress: true
-env: { SCENES: "buy basic" }
+env: { SCENES: "basic" }
 jobs:
   build:
     runs-on: macos-latest
