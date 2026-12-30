@@ -170,14 +170,12 @@ struct ConnectionHelp: View {
             whole
             ScrollView { whole }
         }
+        .walksByKeys()
         .task { await watch.run { model.isCameraAnnounced } }
     }
 
-    /// Before the trial, first the camera: the question comes once there is something to try. After it, there is no use in looking for one.
-    private var isOffering: Bool {
-        if case .ended = purchases.stage { return true }
-        return model.heldCamera != nil && !purchases.isOpen
-    }
+    /// Before the trial, first the camera: the question comes once there is something to try.
+    private var isOffering: Bool { model.heldCamera != nil && !purchases.isOpen }
 
     @ViewBuilder private var whole: some View {
         if isOffering { OfferView(purchases: purchases, camera: model.heldCamera) } else { content }

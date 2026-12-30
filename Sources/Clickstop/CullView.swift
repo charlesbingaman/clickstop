@@ -96,7 +96,9 @@ struct CullTools: ViewModifier {
             LeadingButton("Back to Library", systemImage: "chevron.left", action: library.stopCulling).help("Back to all photos (Esc)")
         }
         PlaceItem(library: library)
-        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
+        ToolbarItem(placement: .navigation) {
+            PremiumGate(purchases: model.purchases, title: loc("Import Photos"), symbol: "square.and.arrow.down") { ImportButton(importer: model.importer) }
+        }
         CommandBarItem(box: settings.box, place: .culling)
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }

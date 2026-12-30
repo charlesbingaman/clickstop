@@ -72,6 +72,14 @@ struct ScreenChoices: Codable, Equatable {
 
     init() {}
 
+    /// With what lies over the live view as it was before, or with nothing there.
+    func with(_ before: ScreenChoices?) -> ScreenChoices {
+        var new = self
+        (new.showsHistogram, new.showsGuides, new.showsLastPhoto) = (before?.showsHistogram ?? false, before?.showsGuides ?? false, before?.showsLastPhoto ?? false)
+        (new.isMirrored, new.tools) = (before?.isMirrored ?? false, before?.tools ?? ImageTools())
+        return new
+    }
+
     /// How overlays were saved before there were sets.
     private enum OldKeys: String, CodingKey { case guides, crop, lines }
 
@@ -177,11 +185,34 @@ final class ScreenSettings: ObservableObject {
 
     @Published var choices: ScreenChoices {
         didSet {
-            guard choices != oldValue, let data = try? JSONEncoder().encode(choices) else { return }
+            guard choices != oldValue, let data = try? JSONEncoder().encode(full.map { choices.with($0) } ?? choices) else { return }
             defaults.set(data, forKey: Self.key)
             picture.load(choices.picture)
         }
     }
+
+    /// Whether this is the free version, in which nothing lies over the live view.
+    @Published var isBasic = false {
+        didSet {
+            guard isBasic != oldValue else { return }
+            // Undo would bring back what is switched off.
+            undo?.removeAllActions(withTarget: self)
+            if isBasic {
+                (showsInspector, showsAssistants, isEditingLines, isPlacingPoint) = (false, false, false, false)
+                full = choices
+                choices = choices.with(nil)
+            } else if let before = full {
+                full = nil
+                choices = choices.with(before)
+            }
+        }
+    }
+    /// What the screen had before that. It is kept, and comes back with Premium.
+    private var full: ScreenChoices?
+    /// Opens the window that sells Premium.
+    var offer: () -> Void = {}
+
+    func isLocked(_ command: KeyCommand, in place: KeyPlace) -> Bool { isBasic && command.needsPremium(isPhoto: place != .live) }
 
     /// Whether the overlay inspector is beside the live view.
     @Published var showsInspector = false

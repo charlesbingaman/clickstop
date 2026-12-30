@@ -131,7 +131,7 @@ struct GridPanel: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .dimmed(isEmpty && isPhoto)
         .accessibilityLabel(loc(key: kind.rawValue))
         .accessibilityAddTraits(isShown ? .isSelected : [])

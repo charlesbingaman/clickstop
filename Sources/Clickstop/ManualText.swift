@@ -131,7 +131,7 @@ struct ManualPage: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .frame(maxWidth: Self.width)
             }
         }
@@ -203,7 +203,7 @@ private struct BlockView: View {
         case .keys(let commands):
             VStack(alignment: .trailing, spacing: 8) {
                 KeyTable(commands: commands)
-                Button("Change Shortcuts\u{2026}", action: changeKeys).buttonStyle(.link).font(.callout)
+                Button("Change Shortcuts\u{2026}", action: changeKeys).buttonStyle(.keyed(.link)).font(.callout)
             }
         case .script(let script):
             VStack(alignment: .trailing, spacing: 8) {
@@ -215,7 +215,7 @@ private struct BlockView: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(script, forType: .string)
                 }
-                .buttonStyle(.link).font(.callout).accessibilityLabel("Copy the script")
+                .buttonStyle(.keyed(.link)).font(.callout).accessibilityLabel("Copy the script")
             }
         }
     }

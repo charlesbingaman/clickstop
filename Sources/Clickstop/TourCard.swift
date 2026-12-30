@@ -40,7 +40,7 @@ struct TourCard: View {
                 Button(action: tour.end) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22).background(.quaternary, in: Circle()).contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .help("End the tour. You can start it again from the Help menu.")
                 .accessibilityLabel("End the Tour")
             }
@@ -76,13 +76,13 @@ struct TourCard: View {
         .allowsHitTesting(false)
         state(of: step)
         HStack(spacing: 14) {
-            Button("Back", action: tour.back).buttonStyle(.plain).foregroundStyle(.secondary).disabled(tour.index == 0).opacity(tour.index == 0 ? 0 : 1)
+            Button("Back", action: tour.back).buttonStyle(.keyed(.plain)).foregroundStyle(.secondary).disabled(tour.index == 0).opacity(tour.index == 0 ? 0 : 1)
             Spacer()
-            Button("Learn More") { tour.help?.show(.article(step.article)) }.buttonStyle(.plain).foregroundStyle(.secondary)
+            Button("Learn More") { tour.help?.show(.article(step.article)) }.buttonStyle(.keyed(.plain)).foregroundStyle(.secondary)
             if canGoOn(step) {
-                Button("Next", action: tour.next).buttonStyle(.borderedProminent)
+                Button("Next", action: tour.next).buttonStyle(.keyed(.borderedProminent))
             } else {
-                Button("Skip", action: tour.next).buttonStyle(.bordered)
+                Button("Skip", action: tour.next).buttonStyle(.keyed(.bordered))
             }
         }
     }
@@ -159,17 +159,17 @@ struct TourCard: View {
         }
         .allowsHitTesting(false)
         HStack(spacing: 10) {
-            Button("Back", action: tour.back).buttonStyle(.plain).foregroundStyle(.secondary)
+            Button("Back", action: tour.back).buttonStyle(.keyed(.plain)).foregroundStyle(.secondary)
             Spacer()
             if Storage.isPractice {
-                Button("Quit Practice") { NSApp.terminate(nil) }.buttonStyle(.bordered)
+                Button("Quit Practice") { NSApp.terminate(nil) }.buttonStyle(.keyed(.bordered))
             } else if next != nil {
-                Button("Stop Here", action: tour.end).buttonStyle(.bordered)
+                Button("Stop Here", action: tour.end).buttonStyle(.keyed(.bordered))
             }
             if next != nil {
-                Button("Continue", action: tour.next).buttonStyle(.borderedProminent)
+                Button("Continue", action: tour.next).buttonStyle(.keyed(.borderedProminent))
             } else if !Storage.isPractice {
-                Button("Done", action: tour.end).buttonStyle(.borderedProminent)
+                Button("Done", action: tour.end).buttonStyle(.keyed(.borderedProminent))
             }
         }
     }

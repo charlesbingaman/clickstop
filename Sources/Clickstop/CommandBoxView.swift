@@ -131,7 +131,7 @@ struct BoxEntry: View {
                     .background(Theme.ink.opacity(0.12), in: Capsule())
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .fixedSize()
                 .help("Back to everything")
                 .accessibilityLabel(loc("\(CommandName.title(of: scope)). Back to everything"))
@@ -211,7 +211,7 @@ private struct BoxLine: View {
             .background(isChosen ? Theme.ink.opacity(0.14) : isPointedAt ? Theme.ink.opacity(0.06) : Theme.ink.opacity(0), in: RoundedRectangle(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         // Only shown, and not chosen: a box that opens below the pointer must not change what the Return key does.
         .onHover { isPointedAt = $0 }
         .accessibilityLabel([row.title, row.note, row.detail, row.isNow ? loc("now") : nil].compactMap { $0 }.joined(separator: ", "))

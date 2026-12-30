@@ -180,7 +180,7 @@ struct LiveScopePanel: View {
                 Button { settings.choices.showsScopeDetails = true } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .help("Show all numbers and the measuring points")
                 .accessibilityLabel("Show all numbers")
             }
@@ -302,7 +302,7 @@ struct ScopeCard: View {
                             Button(action: shrink) {
                                 Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.keyed(.plain))
                             .help("Make it small again")
                             .accessibilityLabel("Make it small again")
                         }
@@ -433,7 +433,7 @@ private struct ScopeWarningButton: View {
         .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: loc(" percent"))) \(isHighlights ? loc("blown") : loc("blocked"))" },
                              isOn.wrappedValue ? loc("shown on the picture") : loc("not shown on the picture")].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-        if isSmall { button.buttonStyle(.plain).font(Theme.text(12)) } else { button.buttonStyle(.bordered) }
+        if isSmall { button.buttonStyle(.keyed(.plain)).font(Theme.text(12)) } else { button.buttonStyle(.keyed(.bordered)) }
     }
 }
 
@@ -506,11 +506,11 @@ private struct PointRows: View {
                 HStack {
                     Text("Click the place in the picture").font(Theme.text(12))
                     Spacer(minLength: 4)
-                    Button("Cancel") { settings.isPlacingPoint = false }.controlSize(.small)
+                    Button("Cancel") { settings.isPlacingPoint = false }.controlSize(.small).buttonStyle(.keyed(.automatic))
                 }
             } else if settings.choices.scopes.canAddPoint {
                 Button("Add Measuring Point", systemImage: "plus.viewfinder") { settings.isPlacingPoint = true }
-                    .buttonStyle(.borderless).font(Theme.text(12))
+                    .buttonStyle(.keyed(.borderless)).font(Theme.text(12))
                     .disabled(!isWhole)
                     .help(isWhole ? loc("Reads the light and color of a place all the time, here and on the next photos. Two of them show the light ratio in stops.")
                           : loc("Zoom out first. Points belong to the whole picture."))
@@ -543,10 +543,11 @@ private struct PointRows: View {
             Text(patch.map { Light.text($0.stops) } ?? "–")
             Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "–").minimumScaleFactor(0.75)
             Text(patch.flatMap { patch in first.map { Light.text(patch.stops - $0.stops) } } ?? "")
-            Button(loc("Remove Point \(point.letter)"), systemImage: "xmark") { settings.choices.scopes.removePoint(point.id) }
-                .labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                .frame(width: 18, height: 18).contentShape(Rectangle())
-                .help("Remove this point")
+            Button { settings.choices.scopes.removePoint(point.id) } label: {
+                Label(loc("Remove Point \(point.letter)"), systemImage: "xmark").labelStyle(.iconOnly).frame(width: 18, height: 18).contentShape(Rectangle())
+            }
+            .buttonStyle(.keyed(.plain)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
+            .help("Remove this point")
         }
         .accessibilityElement(children: .combine)
     }

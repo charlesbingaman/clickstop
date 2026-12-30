@@ -92,9 +92,14 @@ final class ClientReview: ObservableObject {
         if let window { isDisplaying(in: window) }
     }
 
+    func hide() { window?.close() }
+
     // MARK: Page
 
-    func share() { page.start(ClientPageServer(source: ClientDesk(review: self)), isOneTime: false) }
+    func share() {
+        guard model?.purchases.allows() != false else { return }
+        page.start(ClientPageServer(source: ClientDesk(review: self)), isOneTime: false)
+    }
 
     // MARK: Answers for the page
 
@@ -328,7 +333,7 @@ struct ClientPanel: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.keyed(.plain))
                     }
                 }
             }

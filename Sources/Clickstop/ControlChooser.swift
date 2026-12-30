@@ -101,7 +101,7 @@ struct ShutterPanel: View {
                 .edged(size / 2)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .tip(loc("Customize Dials and Buttons"), .customizeControls)
         .accessibilityLabel("Customize Dials and Buttons")
     }
@@ -109,6 +109,8 @@ struct ShutterPanel: View {
 
 /// Which dials and buttons are beside the live view, and in which order. Each change shows there at once.
 private struct ControlChooser: View {
+    static let order = loc("Drag to change the order, or hold Option and press an arrow key.")
+
     @ObservedObject var settings: ScreenSettings
     let values: [CameraSetting: SettingValue]
     let fits: Int
@@ -139,7 +141,7 @@ private struct ControlChooser: View {
             ControlGrid(settings: settings, values: values, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged).padding(.top, 8)
             Text("Buttons").font(.headline).padding(.top, 18)
             ControlGrid(settings: settings, values: values, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged).padding(.top, 8)
-            Text(fits < tiles.count ? loc("Drag to change the order. There is room for the first \(fits) buttons, and More leads to the others.") : loc("Drag to change the order."))
+            Text(fits < tiles.count ? loc("\(Self.order) There is room for the first \(fits) buttons, and More leads to the others.") : Self.order)
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
         }
     }
@@ -177,7 +179,7 @@ struct ControlSections: View {
         } header: {
             Text("Buttons")
         } footer: {
-            Text("Drag to change the order. All settings are in Camera Settings and in the Camera menu.").formFooter()
+            Text(loc("\(ControlChooser.order) All settings are in Camera Settings and in the Camera menu.")).formFooter()
         }
     }
 }
@@ -249,6 +251,12 @@ private struct ControlGrid: View {
         .overlay { if !isOn { RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary) } }
         .contentShape(Rectangle())
         .onTapGesture { if !isLast { toggle(setting) } }
+        .pressedByKeys(corner: 8) { arrow, isMoving in
+            guard isMoving else { return false }
+            let step = arrow == .up ? -columns : arrow == .down ? columns : arrow.step
+            if canMove(setting, step) { move(setting, step) }
+            return true
+        } press: { toggle(setting) }
         .disabled(isLast)
         .help(isLast ? loc("One dial always stays.") : "")
         .opacity(target != nil && dragged == setting ? 0.4 : 1)

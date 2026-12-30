@@ -46,8 +46,16 @@ final class Purchases: ObservableObject {
     @Published private(set) var note: String?
     /// The simulated camera counts as a real one, to try out what happens without a trial.
     let holdsDemo: Bool
-    /// Called when a camera may be connected that had to wait.
+    /// The copy of the app for practice has everything, but only a simulated camera.
+    private let isPractice: Bool
+    /// Called when everything may be used.
     var onOpen: () -> Void = {}
+    /// Called when only the free version is left.
+    var onBasic: () -> Void = {}
+    /// Whether someone is at work, so that nothing may be switched off now.
+    var isAtWork: () -> Bool = { false }
+    /// Opens the window that sells it.
+    var offer: () -> Void = {}
 
     private let shop: (any Shop)?
     private let began: Date
@@ -58,8 +66,8 @@ final class Purchases: ObservableObject {
     private var tasks: [Task<Void, Never>] = []
 
     /// - Parameter now: the clock, which a test can turn.
-    init(shop: (any Shop)? = nil, holdsDemo: Bool = false, now: @escaping () -> Date = Date.init) {
-        (self.shop, self.holdsDemo, self.now, began) = (shop, holdsDemo, now, now())
+    init(shop: (any Shop)? = nil, holdsDemo: Bool = false, isPractice: Bool = false, now: @escaping () -> Date = Date.init) {
+        (self.shop, self.holdsDemo, self.isPractice, self.now, began) = (shop, holdsDemo, isPractice, now, now())
         access = shop == nil ? Access() : Storage.defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Access.self, from: $0) } ?? Access()
         stage = .bought
         look()
@@ -67,7 +75,7 @@ final class Purchases: ObservableObject {
 
     static func usual() -> Purchases {
 #if APPSTORE
-        return Purchases(shop: AppStoreShop())
+        return Purchases(shop: AppStoreShop(), isPractice: Storage.isTryout)
 #else
         // To look at the trial without the App Store: --demo --trial new, running, ending, over, bought or offline.
         let arguments = Sandbox.arguments
@@ -79,14 +87,21 @@ final class Purchases: ObservableObject {
     /// Whether there is anything to buy.
     var isLimited: Bool { shop != nil }
     var isOpen: Bool { stage.isOpen }
+    /// The free version: the live view, the camera's controls and the photos from before.
+    var isBasic: Bool { if case .ended = stage { !isPractice } else { false } }
     var daysLeft: Int? {
         guard isLimited, case .trial(let end) = stage else { return nil }
         return Access.daysLeft(until: end, at: now())
     }
     /// In words, for menus and beside the button.
     var timeLeft: String? { daysLeft.map { $0 == 1 ? loc("Last day of your free trial") : loc("\($0) days left in your free trial") } }
-    /// By the clocks that photos are dated by. Nil if every photo can be imported.
-    var importLimit: Date? { Access.importLimit(in: stage, shift: Double(TimeZone.current.secondsFromGMT())) }
+
+    /// For what only the full version does.
+    /// - Returns: false in the free version, and then its window opens.
+    func allows() -> Bool {
+        if isBasic { offer() }
+        return !isBasic
+    }
 
     /// - Parameter go: called once it is known whether a camera may be connected. At once if that was known the last time.
     func begin(then go: @escaping () -> Void) {
@@ -125,9 +140,15 @@ final class Purchases: ObservableObject {
     func look() {
         let new = shop == nil ? .bought : access.stage(at: now(), since: began)
         guard new != stage else { return }
-        let wasOpen = isOpen
+        // Nothing is switched off under someone's hands: a camera that is connected goes on until it is not.
+        if case .ended(let end) = new, isOpen, isAtWork() {
+            if case .trial = stage { stage = .overtime(until: end) }
+            return
+        }
+        let wasOpen = isOpen, wasBasic = isBasic
         stage = new
         if isOpen, !wasOpen { onOpen() }
+        if isBasic, !wasBasic { onBasic() }
     }
 
     private func ask() async {
@@ -165,7 +186,7 @@ final class Purchases: ObservableObject {
         work { [self] shop in
             try await shop.restore()
             await ask()
-            if stage != .bought { note = loc("The App Store has no purchase of Clickstop for this Apple Account.") }
+            if stage != .bought { note = loc("The App Store has no purchase of Clickstop Premium for this Apple Account.") }
         }
     }
 

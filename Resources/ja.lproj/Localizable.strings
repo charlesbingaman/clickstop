@@ -21,6 +21,7 @@
 "%@ %@ of %@" = "%1$@：%2$@/%3$@";
 "%@ (default)" = "%@（デフォルト）";
 "%@ (not connected)" = "%@（未接続）";
+"%@ All settings are in Camera Settings and in the Camera menu." = "%@すべての設定は「カメラ設定」と「カメラ」メニューにあります。";
 "%@ Appearance" = "外観：%@";
 "%@ Days" = "%@日";
 "%@ Files Are " = "%@個のファイルが";
@@ -36,6 +37,7 @@
 "%@ Seconds" = "%@秒";
 "%@ Settings" = "設定：%@";
 "%@ Shoots" = "撮影%@件";
+"%@ There is room for the first %@ buttons, and More leads to the others." = "%@最初の%@個のボタンが表示され、残りは「その他」から開けます。";
 "%@ alone is used for “%@”, and does not wait for a second key." = "%@は単独で「%@」に使われており、2つ目のキーを待ちません。";
 "%@ already on this Mac" = "%@はすでにこのMacにあります";
 "%@ also shows and hides %@. While the zones are up, it will mark." = "%@は%@の表示と非表示にも使われます。ゾーンの表示中はマークに使われます。";
@@ -81,7 +83,6 @@
 "%@ is %@ lighter" = "%@が%@明るくなっています";
 "%@ is almost full, with room for %@. After that, photos stay on the memory card only." = "%@の空きがほとんどありません（%@）。その後の写真はメモリーカードにだけ残ります。";
 "%@ is always used for “%@”." = "%@は常に「%@」に使われます。";
-"%@ is connected and waits. " = "%@が接続され、待機しています。";
 "%@ is copied" = "%@を";
 "%@ is copied, but has no second copy. %@" = "%@はコピーされましたが、2つ目のコピーはありません。%@";
 "%@ is copied, but its copyright and caption are not saved. %@" = "%@はコピーされましたが、著作権とキャプションは保存されていません。%@";
@@ -97,7 +98,7 @@
 "%@ is the key of the marking button %@." = "%@はマークボタン%@のキーです。";
 "%@ is the key of zone %@ already." = "%@はすでにゾーン%@のキーです。";
 "%@ is the reference" = "%@が基準です";
-"%@ is there, and waits for the full version of Clickstop." = "%@が接続されています。使うにはClickstopの製品版が必要です。";
+"%@ is there, and waits for the free trial of Clickstop." = "%@が接続されています。使うにはClickstopの無料トライアルを開始してください。";
 "%@ is up to the camera in %@" = "%2$@では%1$@をカメラが決めます";
 "%@ is used for “%@”." = "%@は「%@」に使われています。";
 "%@ kelvin" = "%@ケルビン";
@@ -110,7 +111,6 @@
 "%@ minutes" = "%@分";
 "%@ more are waiting" = "ほかに%@件が待機中";
 "%@ more folders" = "%@個のフォルダ";
-"%@ more not imported" = "ほか%@は未読み込み";
 "%@ more photos" = "あと%@枚";
 "%@ more photos look like this one" = "似た写真がほかに%@枚あります";
 "%@ more problems" = "ほか%@件の問題";
@@ -124,7 +124,6 @@
 "%@ not copied yet. " = "%@は未コピーです。";
 "%@ not described yet and may be missing here." = "%@まだ説明がなく、ここに表示されない可能性があります。";
 "%@ not described yet and may be missing here. %@." = "%@まだ説明がなく、ここに表示されない可能性があります。%@。";
-"%@ not imported" = "%@は未読み込み";
 "%@ notes" = "メモ%@件";
 "%@ of %@" = "%1$@/%2$@";
 "%@ of %@ Right Away" = "%2$@個中%1$@個を即答";
@@ -202,6 +201,7 @@
 "%@, %@ is brighter" = "%@、%@の方が明るい";
 "%@, %@ left" = "%@、残り%@";
 "%@, Auto" = "%@、オート";
+"%@, Premium" = "%@、Premium";
 "%@, about %@" = "%@、約%@";
 "%@, all copied before" = "%@、すべてコピー済み";
 "%@, already on this Mac" = "%@、すでにこのMacにあります";
@@ -210,7 +210,7 @@
 "%@, zone %@: %@" = "%@、ゾーン%@：%@";
 "%@. Back to everything" = "%@。すべてに戻る";
 "%@. The camera, its connection and Lightroom Classic" = "%@。カメラ、接続、Lightroom Classicの状態";
-"%@. To go on after that, it is %@. It is not a subscription." = "%@。その後も使うには%@です。サブスクリプションではありません。";
+"%@. To keep everything after that, it is %@. It is not a subscription." = "%@。その後もすべて使うには%@です。サブスクリプションではありません。";
 "%@: mark photos (%@). Control-click to change it." = "%@：写真にマーク（%@）。Controlキーを押しながらクリックすると変更できます。";
 "%@The next start is %@. " = "%@次の開始は%@です。";
 "%@The originals are untouched." = "%@オリジナルはそのままです。";
@@ -274,6 +274,7 @@
 "3 Stars" = "星3つ";
 "4 Stars" = "星4つ";
 "5 Stars" = "星5つ";
+": %@ not imported" = "：%@は未読み込み";
 "A Sony device is connected as a disk. If it is your camera, it first has to be set to be controlled by a computer." = "ソニー製の機器がディスクとして接続されています。カメラの場合は、先にコンピュータから操作できる設定にする必要があります。";
 "A Sound" = "サウンド";
 "A USB 3 cable and port copy photos faster." = "USB 3のケーブルとポートを使うと、より速くコピーできます。";
@@ -358,6 +359,7 @@
 "Always the Same" = "常に同じ";
 "Always there in automatic modes" = "自動モードでは常に表示";
 "Always there on Kelvin" = "色温度指定時は常に表示";
+"Always yours" = "ずっと使えるもの";
 "And %@." = "ほか%@。";
 "And now the second key" = "続けて2つ目のキー";
 "Another photo was opened" = "別の写真が開かれました";
@@ -519,6 +521,7 @@
 "Check it in the Series panel first" = "先に連続撮影パネルで確認してください";
 "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later." = "ケーブルを確認してください。カードへの撮影は続けられます。写真はあとでClickstopがコピーします。";
 "Check the cable. You can go on shooting onto the card, and import those photos from it later." = "ケーブルを確認してください。カードへの撮影は続けられます。写真はあとでカードから読み込んでください。";
+"Check the cable. You can go on shooting onto the card." = "ケーブルを確認してください。カードへの撮影は続けられます。";
 "Check the camera's USB setting" = "カメラのUSB設定を確認する";
 "Check the internet connection and try again." = "インターネット接続を確認して、もう一度お試しください。";
 "Choose" = "選択";
@@ -582,10 +585,10 @@
 "Click to change it. Control-click to remove it." = "クリックで変更、Controlキーを押しながらクリックで取り除きます。";
 "Click to keep it open" = "クリックすると開いたままになります";
 "Clickstop Help" = "Clickstopヘルプ";
-"Clickstop Is Unlocked" = "Clickstopはロック解除済みです";
-"Clickstop Is Yours" = "Clickstopをご購入済みです";
+"Clickstop Premium" = "Clickstop Premium";
+"Clickstop Premium Is Yours" = "Clickstop Premiumを使えます";
+"Clickstop Premium…" = "Clickstop Premium…";
 "Clickstop Remote" = "Clickstopリモコン";
-"Clickstop Trial and Purchase" = "Clickstopのトライアルと購入";
 "Clickstop has not been tried with the %@ yet. You can go on: it offers what the camera says it can do%@. Take a few test photos first." = "Clickstopは%@での動作確認がまだです。このまま使えます。カメラが対応を示す機能だけを表示します%@。先に数枚テスト撮影をしてください。";
 "Clickstop learns when you mark one photo of a group better than another. After %@ groups it begins to suggest by it. Nothing is ever marked for you." = "グループの中で写真に差を付けてマークすると学習します。%@グループを超えると、それをもとに提案を始めます。自動でマークが付くことはありません。";
 "Clickstop may not use the microphone." = "Clickstopにマイクの使用が許可されていません。";
@@ -688,7 +691,6 @@
 "Control from Phone or Tablet…" = "スマートフォンやタブレットから操作…";
 "Control from phone or tablet" = "スマートフォンやタブレットから操作";
 "Control-click it" = "Controlキーを押しながらクリック";
-"Controlling a camera, and importing photos that were taken later." = "カメラの操作と、その後に撮影した写真の読み込み。";
 "Controls Left, Photos Below" = "コントロールは左、写真は下";
 "Controls Left, Photos Right" = "コントロールは左、写真は右";
 "Controls Right, Photos Below" = "コントロールは右、写真は下";
@@ -805,10 +807,8 @@
 "Download speed" = "転送速度";
 "Drag a line to change where the warning starts" = "線をドラッグすると、警告が始まる位置が変わります";
 "Drag its edge, or double-click it to reset" = "端をドラッグ、ダブルクリックで元に戻す";
-"Drag to change the order." = "ドラッグして順番を変えます。";
-"Drag to change the order. All settings are in Camera Settings and in the Camera menu." = "ドラッグして順番を変えます。すべての設定は「カメラ設定」と「カメラ」メニューにあります。";
-"Drag to change the order. There is room for the first %@ buttons, and More leads to the others." = "ドラッグして順番を変えます。最初の%@個のボタンが表示され、残りは「その他」から開けます。";
-"Drag to resize the zones. Double-click to make them even." = "ドラッグしてゾーンのサイズを変更。ダブルクリックで均等になります。";
+"Drag to change the order, or hold Option and press an arrow key." = "ドラッグして順番を変えるか、Optionキーを押しながら矢印キーを押します。";
+"Drag to resize the zones, or use the arrow keys. Double-click to make them even." = "ドラッグまたは矢印キーでゾーンのサイズを変更。ダブルクリックで均等になります。";
 "Drag to resize. Double-click to reset." = "ドラッグでサイズ変更、ダブルクリックで元に戻します。";
 "Drag, scroll over the picture, or press comma and period. Shift takes large steps." = "ドラッグ、画像の上でスクロール、またはコンマとピリオドを押します。Shiftを押すと大きく動きます。";
 "Draw" = "描く";
@@ -824,6 +824,7 @@
 "Each Color on Its Own" = "色ごと";
 "Each bracket in its own folder" = "ブラケットごとに別のフォルダ";
 "Each copy was read back and checked." = "すべてのコピーを読み直して確認しました。";
+"Each new photo saved on this Mac and named, import, shoots, series, assistants on the live view, voice control, client screen and phone remote." = "新しい写真のMacへの保存と名前付け、読み込み、撮影の整理、連続撮影、ライブビューのアシスト、音声コントロール、クライアント用ディスプレイ、スマートフォンのリモコン。";
 "Each one will start right after the last." = "前の撮影が終わると、すぐに次が始まります。";
 "Each stack in its own folder" = "深度合成ごとに別のフォルダ";
 "Each time" = "1回ごとに";
@@ -858,9 +859,10 @@
 "Every Photo Is Rated" = "すべての写真を評価済みです";
 "Every command gets back the keys that Clickstop came with. The keys of your marking buttons stay." = "すべてのコマンドが最初のキーに戻ります。マークボタンのキーはそのままです。";
 "Every folder starts with the date" = "フォルダ名は必ず日付で始まります";
+"Every photo from your trial stays here, with all you can do with it. New ones need Premium." = "トライアル中の写真はすべてここに残り、これまでどおり使えます。新しい写真にはPremiumが必要です。";
 "Every photo has a flag or stars" = "すべての写真に採否か星が付いています";
 "Every photo is copied to one place only" = "写真は1か所にだけコピーされます";
-"Every photo you have taken, with the library, stars, adjusting, export and Lightroom. Photos from the trial can still be imported from the card, with a card reader." = "撮影したすべての写真と、ライブラリ、星、調整、書き出し、Lightroom連携。トライアル中の写真は、カードリーダーで引き続きカードから読み込めます。";
+"Every photo that is in your library, with stars, adjusting, export and Lightroom." = "ライブラリにあるすべての写真と、星、調整、書き出し、Lightroomへの送信。";
 "Everyone has a good photo, but not in the same one" = "全員によい写真がありますが、同じ1枚ではありません";
 "Everyone in every photo of the group" = "グループの全写真の全員";
 "Everyone in every photo of this group, side by side" = "このグループの全写真の全員を並べて表示します";
@@ -992,6 +994,7 @@
 "Focus point, at 100%" = "フォーカスポイント、100%";
 "Focus points" = "フォーカスポイント";
 "Focus stack" = "深度合成";
+"Focus stacks. %@" = "深度合成。%@";
 "Focus where you last tapped, or in the middle" = "最後にタップした場所、または中央にピントを合わせます";
 "Focusing needs the live view" = "ピント合わせにはライブビューが必要です";
 "Folder" = "フォルダ";
@@ -1017,8 +1020,9 @@
 "Frame" = "フレーム";
 "Frame %@" = "フレーム%@";
 "Free" = "自由";
-"Free Trial and Purchase…" = "無料トライアルと購入…";
 "Free Trial…" = "無料トライアル…";
+"Free after the trial" = "トライアル後も無料";
+"Free|price" = "無料";
 "From something gray" = "グレーの部分から";
 "From the Client" = "クライアントから";
 "From the darkest to the brightest parts, without the last hundredth at both ends" = "両端の1%を除いた、最も暗い部分から最も明るい部分までの幅";
@@ -1027,6 +1031,12 @@
 "Full Picture" = "画像全体";
 "Full Screen" = "フルスクリーン";
 "Full-Size JPEG" = "フルサイズのJPEG";
+"Get Clickstop Premium" = "Clickstop Premiumを入手";
+"Get Clickstop Premium (%@ Left)…" = "Clickstop Premiumを入手（残り%@）…";
+"Get Clickstop Premium…" = "Clickstop Premiumを入手…";
+"Get Premium" = "Premiumを購入";
+"Get Premium for %@" = "Premiumを%@で購入";
+"Get Premium…" = "Premiumを購入…";
 "Gets all photos of the series" = "連続撮影のすべての写真を受け取ります";
 "Gets the folder" = "フォルダを受け取ります";
 "Gets the name of the camera" = "カメラの名前を受け取ります";
@@ -1055,6 +1065,7 @@
 "Go to Set “%@”" = "セット「%@」へ";
 "Go to Shoot" = "「撮影」へ";
 "Go to library" = "ライブラリへ";
+"Goes back to the live view" = "ライブビューに戻ります";
 "Goes on through all shoots" = "すべての撮影で通し番号";
 "Golden Ratio" = "黄金比";
 "Golden Spiral" = "黄金らせん";
@@ -1209,6 +1220,7 @@
 "It is connected by cable. Unplug the cable first: the camera uses either one or the other." = "ケーブルで接続されています。カメラはどちらか一方しか使えないため、先にケーブルを抜いてください。";
 "It is like this already." = "すでにそうなっています。";
 "It is on a memory card, which Clickstop never changes. Import copies its photos to the Mac." = "メモリーカード上にあります。Clickstopはカードを変更しません。「読み込む」で写真をMacにコピーできます。";
+"It is on the camera’s card" = "カメラのカードにあります";
 "It is one of the Mac’s own folders." = "Mac自体のフォルダです。";
 "It is only in Clickstop's memory, so save it before you quit." = "Clickstopのメモリ内にしかないため、終了する前に保存してください。";
 "It is over 4 GB, which this camera cannot send whole." = "4 GBを超えているため、このカメラからはまとめて送信できません。";
@@ -1483,11 +1495,11 @@
 "Nearer" = "手前へ";
 "Nearer (comma)" = "手前へ（コンマ）";
 "Nearly white" = "ほぼ白";
+"Needs Clickstop Premium" = "Clickstop Premiumが必要です";
 "Needs a camera" = "カメラが必要です";
 "Needs a photo" = "写真が必要です";
 "Needs a picture" = "画像が必要です";
 "Needs attention" = "確認が必要です";
-"Needs the full version" = "製品版が必要なもの";
 "Neutral" = "ニュートラル";
 "Neutral has no color." = "ニュートラルには色がありません。";
 "Never" = "しない";
@@ -1502,6 +1514,7 @@
 "New photos are being saved in it." = "新しい写真がここに保存されています。";
 "New photos arrive on the shooting screen" = "新しい写真は撮影画面に届きます";
 "New photos get %@" = "新しい写真に適用：%@";
+"New photos stay on the camera’s card. Premium saves each one here, named and in its folder." = "新しい写真はカメラのカードに残ります。Premiumなら、1枚ごとに名前を付けてここのフォルダに保存されます。";
 "New set" = "新規セット";
 "New set “%@”" = "新規セット「%@」";
 "New shoot" = "新規撮影";
@@ -1758,6 +1771,8 @@
 "Photos go to a folder for today, named by the date and the camera's number." = "写真は今日のフォルダに入り、日付とカメラの番号が名前になります。";
 "Photos go to the Mac and the second drive. The camera keeps none on its card." = "写真はMacと2台目のドライブに保存されます。カメラのカードには残りません。";
 "Photos left on the card" = "カードの残り撮影枚数";
+"Photos stay on the camera’s card. Premium saves each one on this Mac." = "写真はカメラのカードに残ります。Premiumなら、1枚ごとにこのMacに保存されます。";
+"Photos stay on the card" = "写真はカードに残ります";
 "Photos that you pick appear here." = "採用した写真がここに表示されます。";
 "Photos wait here and are added when Lightroom Classic opens." = "写真はここで待機し、Lightroom Classicを開くと追加されます。";
 "Photos with the same name get -2, -3 and so on. A camera number or a counter tells them apart." = "同じ名前の写真には -2、-3 などが付きます。カメラの番号かカウンタを入れると区別できます。";
@@ -1796,6 +1811,7 @@
 "Practice These" = "これらを練習";
 "Practice These %@ Again" = "この%@個をもう一度練習";
 "Practice the shortcuts" = "ショートカットを練習";
+"Premium" = "Premium";
 "Preparing" = "準備中";
 "Preset" = "プリセット";
 "Press %@ %@" = "%1$@を押して%2$@";
@@ -1824,7 +1840,6 @@
 "Purple Label" = "パープルのラベル";
 "Purple label" = "パープルのラベル";
 "Put both on one network" = "両方を同じネットワークにつなぐ";
-"Put the memory card into a reader. Photos from your free trial can still be imported. Importing straight from the camera needs the full version." = "メモリーカードをリーダーに入れてください。無料トライアル中の写真は引き続き読み込めます。カメラから直接読み込むには製品版が必要です。";
 "Quarters" = "4分割";
 "Quick" = "クイック";
 "Quit %@" = "%@を終了";
@@ -1971,6 +1986,7 @@
 "Saved" = "保存しました";
 "Saved Search" = "保存した検索条件";
 "Saved Searches" = "保存した検索条件";
+"Saving photos on this Mac needs Premium." = "このMacに写真を保存するにはPremiumが必要です。";
 "Saving the Last %@ Photos" = "最後の%@枚を保存中";
 "Saving the Last Photo" = "最後の写真を保存中";
 "Say something" = "何か話してください";
@@ -2065,6 +2081,7 @@
 "Setup %@" = "セットアップ%@";
 "Setup “%@” saved" = "セットアップ「%@」を保存しました";
 "Setups" = "セットアップ";
+"Setups need Premium. The ones you have saved are kept." = "セットアップにはPremiumが必要です。保存したものは残ります。";
 "Shade" = "日陰";
 "Shadow" = "影";
 "Shadow Warning Limit" = "シャドウ警告の範囲";
@@ -2099,6 +2116,7 @@
 "Short" = "短い";
 "Shortcut" = "ショートカット";
 "Shortcuts" = "ショートカット";
+"Shortcuts and scripts need Premium." = "ショートカットとスクリプトにはPremiumが必要です。";
 "Shortcuts of Two Keys" = "2つのキーのショートカット";
 "Shortcuts run one after the other beside Clickstop, so shooting never waits for them. What a shortcut does in Clickstop does not start another one." = "ショートカットはClickstopとは別に1つずつ実行されるため、撮影が待たされることはありません。ショートカットがClickstopで行った操作で、別のショートカットが始まることもありません。";
 "Shortcuts that you change appear here." = "変更したショートカットがここに表示されます。";
@@ -2255,7 +2273,6 @@
 "Step" = "ステップ";
 "Step by Step" = "1段ずつ";
 "Steps between photos" = "写真の間のステップ数";
-"Still yours" = "引き続き使えるもの";
 "Stop" = "停止";
 "Stop Comparing" = "比較を終了";
 "Stop Drawing" = "描画を終了";
@@ -2318,7 +2335,6 @@
 "Take photos with all cameras" = "すべてのカメラで撮る";
 "Take the Tour" = "ツアーを始める";
 "Taken" = "撮影日時";
-"Taken after your free trial, and not on this Mac. Unlock Clickstop to import them, or copy them in Finder." = "無料トライアル終了後に撮影され、このMacにはありません。読み込むにはClickstopのロックを解除するか、Finderでコピーしてください。";
 "Taken while the %@. They go into %@." = "%@間に撮影されました。%@に保存します。";
 "Takes about" = "所要時間の目安";
 "Taking Photos" = "撮影";
@@ -2343,7 +2359,7 @@
 "The %@ sends its photos only to the Mac while Clickstop controls it. They are not on its memory card. Settings > Files can save each one to a second drive too." = "%@は、Clickstopで操作している間、写真をMacにだけ送ります。メモリーカードには残りません。「設定」>「ファイル」で、2台目のドライブにも保存できます。";
 "The App Store cannot be reached. Check the internet connection." = "App Storeに接続できません。インターネット接続を確認してください。";
 "The App Store could not do that. %@" = "App Storeで処理できませんでした。%@";
-"The App Store has no purchase of Clickstop for this Apple Account." = "このApple AccountでのClickstopの購入は、App Storeに見つかりません。";
+"The App Store has no purchase of Clickstop Premium for this Apple Account." = "このApple AccountでのClickstop Premiumの購入は、App Storeに見つかりません。";
 "The Card Could Not Be Read" = "カードを読み取れませんでした";
 "The Clickstop plug-in is installed but does not answer. In Lightroom Classic, choose Library > Plug-in Extras > Clickstop Status to start it." = "Clickstopプラグインはインストールされていますが、応答しません。Lightroom Classicで「ライブラリ」>「プラグインエクストラ」>「Clickstop Status」を選ぶと動作します。";
 "The Clickstop plug-in is new. Quit and reopen Lightroom Classic once to start it." = "Clickstopプラグインは新しく追加されました。Lightroom Classicを一度終了して開き直すと動作します。";
@@ -2448,6 +2464,7 @@
 "The list appears once Lightroom Classic has run with the Clickstop plug-in." = "Clickstopプラグインを入れたLightroom Classicを一度起動すると、一覧が表示されます。";
 "The live view and the dials change to this camera" = "ライブビューとダイヤルをこのカメラに切り替えます";
 "The live view stopped." = "ライブビューが停止しました。";
+"The live view, focus, all camera settings and the shutter. New photos stay on the camera’s card." = "ライブビュー、ピント合わせ、すべてのカメラ設定、シャッター。新しい写真はカメラのカードに残ります。";
 "The manual has no answer to this" = "マニュアルに答えがありません";
 "The mark is not saved. %@" = "マークが保存されていません。%@";
 "The mark was not saved" = "マークは保存されませんでした";
@@ -2473,6 +2490,7 @@
 "The photographer and copyright stay for every shoot until you change them. They are written beside RAW files, into every photo you export, and into Lightroom. {shoot}, {set} and {year} are filled in." = "撮影者と著作権は、変更するまですべての撮影に使われます。RAWファイルの横、書き出す写真、Lightroomに書き込まれます。{shoot}、{set}、{year}は自動で置き換わります。";
 "The photos could not be prepared. %@" = "写真を準備できませんでした。%@";
 "The photos were not sent to Lightroom. %@" = "写真をLightroomに送れませんでした。%@";
+"The photos you take stay on the camera’s card." = "撮った写真はカメラのカードに残ります。";
 "The picture could not be used. %@" = "画像を使用できませんでした。%@";
 "The practice window could not be opened. %@" = "練習用ウインドウを開けませんでした。%@";
 "The pretend camera opens in a window of its own. Your photos, your settings and your camera are left alone." = "練習用カメラは専用のウインドウで開きます。写真、設定、カメラには影響しません。";
@@ -2498,6 +2516,7 @@
 "The white balance was not changed. %@" = "ホワイトバランスは変更されませんでした。%@";
 "The whole photo" = "写真全体";
 "Then Go To" = "続けて移動";
+"Then only with Premium" = "その後はPremiumが必要なもの";
 "There are as many as there can be" = "これ以上追加できません";
 "There are no files on the clipboard" = "クリップボードにファイルがありません";
 "There are no others" = "ほかの写真はありません";
@@ -2575,7 +2594,6 @@
 "Tip" = "ヒント";
 "To %@" = "%@との差";
 "To copy photos from its card instead" = "代わりにカードから写真をコピーするには";
-"To go on shooting, unlock Clickstop with %@. It is not a subscription." = "撮影を続けるには、Clickstopのロックを解除してください（%@）。サブスクリプションではありません。";
 "To stop it" = "止めるとき";
 "Too bright, too dark or too colorful. Choose something gray or off-white" = "明るすぎるか、暗すぎるか、色が強すぎます。グレーかオフホワイトの部分を選んでください";
 "Too many wrong numbers were entered. Scan the code, or make a new one." = "間違った番号が何度も入力されました。コードをスキャンするか、新しいコードを作成してください。";
@@ -2626,11 +2644,6 @@
 "Undone" = "取り消しました";
 "Undone: %@" = "取り消しました：%@";
 "Unflagged" = "採否なし";
-"Unlock" = "ロック解除";
-"Unlock Clickstop (%@ Left)…" = "Clickstopのロックを解除（残り%@）…";
-"Unlock Clickstop…" = "Clickstopのロックを解除…";
-"Unlock for %@" = "%@でロック解除";
-"Unlock…" = "ロック解除…";
 "Unplug the USB cable" = "USBケーブルを抜く";
 "Unplug the cable and plug it in again" = "ケーブルを抜いて差し直す";
 "Unrated" = "未評価";
@@ -2657,8 +2670,8 @@
 "Use Standard Names" = "標準の名前を使う";
 "Use This Photo" = "この写真を使う";
 "Use a cable that carries data" = "データ転送できるケーブルを使う";
+"Use all of Clickstop Premium with your own camera for %@ days. To keep all of it after that, it is %@. The trial costs nothing, ends by itself, and is not a subscription." = "お使いのカメラで、Clickstop Premiumのすべてを%@日間使えます。その後もすべて使うには%@です。トライアルは無料で、自動で終了し、サブスクリプションではありません。";
 "Use as Reference" = "基準にする";
-"Use everything with your own camera for %@ days. To go on after that, it is %@. The trial costs nothing, ends by itself, and is not a subscription." = "お使いのカメラで、すべての機能を%@日間使えます。その後も使うには%@です。トライアルは無料で、自動で終了し、サブスクリプションではありません。";
 "Use for New Photos" = "新しい写真にも使う";
 "Use photo as reference" = "写真を基準にする";
 "Use the photo as reference" = "写真を基準にする";
@@ -2714,10 +2727,8 @@
 "What color is judged against in print and film" = "印刷や映像で色を判断する際の基準です";
 "What do you mostly shoot?" = "主に何を撮りますか？";
 "What it covers" = "内容";
-"What stays when the trial ends" = "トライアル終了後も使えるもの";
 "What the camera wrote" = "カメラが記録した情報";
 "What the chosen zone does" = "選択したゾーンの動作";
-"What then needs the full version" = "その後、製品版が必要なもの";
 "What you can say" = "話せるコマンド";
 "When Pointing at It" = "ポインタを合わせたとき";
 "When Tapped" = "タップしたとき";
@@ -2747,6 +2758,7 @@
 "Wide" = "ワイド";
 "Width" = "幅";
 "Windows and Display" = "ウインドウと表示";
+"With Premium" = "Premiumで使えるもの";
 "With the Camera" = "カメラに合わせる";
 "Without a Shoot" = "撮影なし";
 "Without it, talk on the set can set something off." = "オフにすると、現場の会話に反応することがあります。";
@@ -2766,16 +2778,17 @@
 "Yellow Label" = "イエローのラベル";
 "Yellow label" = "イエローのラベル";
 "Yes" = "はい";
+"You Have Clickstop Premium" = "Clickstop Premiumを利用中";
 "You Know Them All" = "すべて覚えました";
 "You mostly shoot" = "主に撮るもの";
 "You start with the few controls that it needs. View > All Controls brings the rest." = "必要な最小限のコントロールから始まります。残りは「表示」>「すべてのコントロール」で表示できます。";
 "You tend to pick" = "選ぶ傾向";
 "Your Clickstop folder is inside it." = "Clickstopフォルダがこの中にあります。";
 "Your Free Trial" = "無料トライアル中";
-"Your Free Trial Has Ended" = "無料トライアルが終了しました";
 "Your Own Lines" = "自分のライン";
 "Your Taste" = "あなたの好み";
 "Your color sets the hue. How light or dark each part is follows from the appearance, so that everything stays readable." = "選んだ色が色相になります。各部分の明るさは外観に従うため、すべて読みやすいままです。";
+"Your free trial has ended. Clickstop goes on for free with the live view and the camera’s controls. Premium brings back the rest with %@. It is not a subscription." = "無料トライアルは終了しました。ライブビューとカメラの操作は、引き続き無料で使えます。残りの機能はPremiumで使えます（%@）。サブスクリプションではありません。";
 "Your name, for the copyright" = "著作権表示に使うあなたの名前";
 "Your next photo will be" = "次の写真の名前";
 "Your note" = "メモの内容";
@@ -2783,7 +2796,8 @@
 "Your photos and marks stay as they are. Clickstop starts learning again with the next photos you mark." = "写真とマークはそのままです。次にマークを付けた写真から、もう一度学習を始めます。";
 "Your photos are in 2 places" = "写真は2か所に保存されています";
 "Your taste does not beat the usual rules yet, so sharp photos with open eyes are suggested." = "まだ通常のルールのほうが正確なため、目が開いていてシャープな写真を提案しています。";
-"Your trial has ended, but nobody interrupts a shoot: this one goes on until you quit Clickstop. After that, it is %@." = "トライアルは終了しましたが、撮影は中断されません。Clickstopを終了するまでこの撮影を続けられます。その後は%@です。";
+"Your trial has ended, but nobody interrupts a shoot: this one goes on until you disconnect the camera or quit Clickstop. To keep everything after that, it is %@." = "トライアルは終了しましたが、撮影は中断されません。カメラの接続を切るかClickstopを終了するまで、この撮影を続けられます。その後もすべて使うには%@です。";
+"Your trial has ended. The live view and the camera’s controls stay free. New photos stay on the camera’s card." = "トライアルは終了しました。ライブビューとカメラの操作は引き続き無料です。新しい写真はカメラのカードに残ります。";
 "Your trial with this Apple Account ended on %@. It can be used once." = "このApple Accountでのトライアルは%@に終了しました。利用できるのは1回だけです。";
 "Zone" = "ゾーン";
 "Zone %@" = "ゾーン%@";

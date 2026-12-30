@@ -44,7 +44,20 @@ struct BoxEntries {
         entries.addLook()
         entries.addHelpers()
         entries.addApp()
-        return entries.all
+        guard actions.model.purchases.isBasic else { return entries.all }
+        let isPhoto = actions.isLarge
+        return entries.all.map { needsPremium($0.entry, isPhoto: isPhoto) ? Entry(entry: $0.entry.with(obstacle: Premium.needed), deed: $0.deed) : $0 }
+    }
+
+    /// Whether the free version leaves it out.
+    private static func needsPremium(_ entry: BoxStock.Entry, isPhoto: Bool) -> Bool {
+        switch entry.detail {
+        case "On Set", loc("Voice Control"), loc("Client"), loc("Files"), loc("Overlay"), loc("Setup"), loc("Shoots"), loc("Sets of This Shoot"): return true
+        case "Grid Lines", loc("Crop Lines"), loc("Histogram View"): return !isPhoto
+        default: break
+        }
+        if ["highlight limit", "shadow limit"].contains(entry.id) { return !isPhoto }
+        return ["stack start", "stack end", "look new", "paste", "next name", "drive"].contains(entry.id) || entry.id.hasPrefix("peaking ")
     }
 
     private init(actions: AppActions, openSettings: @escaping () -> Void) { (self.actions, self.openSettings) = (actions, openSettings) }

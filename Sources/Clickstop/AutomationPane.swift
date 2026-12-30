@@ -67,7 +67,7 @@ struct AutomationPane: View {
             } footer: {
                 HStack {
                     Spacer()
-                    Button("Learn More\u{2026}") { help.show(.article("automation")) }.buttonStyle(.link)
+                    Button("Learn More\u{2026}") { help.show(.article("automation")) }.buttonStyle(.keyed(.link))
                 }
             }
         }
@@ -114,7 +114,7 @@ private struct EventRow: View {
                     }
                 if events.chosen[event] != nil {
                     Button("Remove", systemImage: "xmark.circle.fill") { events.choose(nil, for: event) }
-                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                        .labelStyle(.iconOnly).buttonStyle(.keyed(.plain)).foregroundStyle(.secondary)
                         .help(loc("Run nothing when \(event.title.startInSentence)"))
                 }
             }

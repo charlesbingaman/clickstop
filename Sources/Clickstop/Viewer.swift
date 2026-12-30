@@ -42,7 +42,7 @@ struct Viewer: View {
         ZStack {
             if desk.current != nil { Theme.photoGround } else if model.hasFrame || model.lastFrame != nil { Theme.liveGround } else { Theme.panel }
             picture
-            if let glance { GlanceView(photo: glance, open: model.openGlance) }
+            if let glance { GlanceView(photo: glance, isOnCard: settings.isBasic, open: model.openGlance) }
             if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
@@ -50,7 +50,7 @@ struct Viewer: View {
         // Where other apps for photos have it: a right click beside the picture.
         .contextMenu { SurroundItems(looks: settings.looks, place: .shooting) }
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first else { return false }
+            guard let url = urls.first, model.purchases.allows() else { return false }
             do { try settings.overlay(url) } catch { model.report(loc("The picture could not be used. \(error.localizedDescription)")) }
             return true
         } isTargeted: { isDropping = $0 }
@@ -126,7 +126,7 @@ struct Viewer: View {
         HStack(spacing: 12) {
             Circle().fill(.red).frame(width: 12, height: 12)
             if let since = model.recordingSince { Text(since, style: .timer).monospacedDigit() } else { Text("Recording") }
-            Button("Stop", action: model.toggleMovie).buttonStyle(.borderless).disabled(model.isSwitchingMovie)
+            Button("Stop", action: model.toggleMovie).buttonStyle(.keyed(.borderless)).disabled(model.isSwitchingMovie)
         }
         .font(Theme.text(13))
         .padding(.horizontal, 16).frame(height: 44)
@@ -138,7 +138,7 @@ struct Viewer: View {
         HStack(spacing: 12) {
             Image(systemName: "barcode.viewfinder")
             Text(codes.last.map { loc("The set is now \($0)") } ?? loc("Hold a barcode or QR code in the picture")).lineLimit(1).truncationMode(.middle)
-            Button("Done") { codes.isOn = false }.buttonStyle(.borderless)
+            Button("Done") { codes.isOn = false }.buttonStyle(.keyed(.borderless))
         }
         .font(Theme.text(13))
         .padding(.horizontal, 16).frame(height: 44)
@@ -149,7 +149,7 @@ struct Viewer: View {
         HStack(spacing: 12) {
             if neutral.isWorking { ProgressView().controlSize(.small) } else { Image(systemName: "eyedropper") }
             Text(neutral.isWorking ? loc("Setting the color temperature") : loc("Tap something gray or white in the picture"))
-            if neutral.isPicking { Button("Cancel") { neutral.isPicking = false }.buttonStyle(.borderless) }
+            if neutral.isPicking { Button("Cancel") { neutral.isPicking = false }.buttonStyle(.keyed(.borderless)) }
         }
         .font(Theme.text(13))
         .padding(.horizontal, 16).frame(height: 44)
@@ -171,11 +171,11 @@ struct Viewer: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !isHere {
                     Button("Close", systemImage: "xmark", action: model.dismissNotCopied)
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                        .labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
                 }
             }
             HStack {
-                if !isHere { Button("Import…") { model.importer.isOpen = true } }
+                if !isHere, !settings.isBasic { Button("Import…") { model.importer.isOpen = true } }
                 if model.canCopyAgain { copyAgain }
             }
             .controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
@@ -188,7 +188,7 @@ struct Viewer: View {
     }
 
     private var copyAgain: some View {
-        Button("Try Again", action: model.copyAgain).buttonStyle(.borderedProminent)
+        Button("Try Again", action: model.copyAgain).buttonStyle(.keyed(.borderedProminent))
             .help("Copy again, into the shoot they were taken for")
     }
 
@@ -198,11 +198,11 @@ struct Viewer: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.alert)
                 Text(problem).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Close", systemImage: "xmark", action: model.dismissProblem)
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
             }
             if model.canSkipFocus {
                 Button("Take It Without Focusing") { model.takePhoto(autofocus: false) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.keyed(.borderedProminent)).controlSize(.large)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             } else if model.isAboutCopy, model.canCopyAgain {
                 copyAgain.controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
@@ -238,7 +238,7 @@ struct Viewer: View {
                         if choices.showsGuides {
                             OverlayDrawing(overlays: choices.overlaySet.overlays.filter { !settings.isEditingLines || $0.kind != .lines })
                         }
-                        CropDrawing(crop: choices.overlaySet.crop)
+                        if !settings.isBasic { CropDrawing(crop: choices.overlaySet.crop) }
                         if settings.isEditingLines { GuideEditor(settings: settings) }
                         if hasReadouts, choices.showsHistogram { LiveMeterMarks(settings: settings, live: model.live) }
                     }
@@ -263,6 +263,8 @@ struct Viewer: View {
 /// The photo that was just taken, over the live view, which goes on below it.
 private struct GlanceView: View {
     let photo: CGImage
+    /// Whether it is not on this Mac, so that it cannot stay open.
+    let isOnCard: Bool
     let open: () -> Void
     @Environment(\.keys) private var keys
 
@@ -276,7 +278,9 @@ private struct GlanceView: View {
                 HStack(spacing: 8) {
                     // Nobody should take it for the live view.
                     Text("New Photo").fontWeight(.semibold)
-                    if let shortcut = keys.switchKey(isBack: false) {
+                    if isOnCard {
+                        Text("It is on the camera\u{2019}s card")
+                    } else if let shortcut = keys.switchKey(isBack: false) {
                         KeyCaps(shortcut: shortcut)
                         Text("keeps it open")
                     } else {
@@ -290,9 +294,9 @@ private struct GlanceView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .accessibilityLabel("New photo")
-        .accessibilityHint("Keeps it open")
+        .accessibilityHint(isOnCard ? loc("Goes back to the live view") : loc("Keeps it open"))
     }
 }
 
@@ -307,7 +311,7 @@ private struct LiveRecording: View {
                 Circle().fill(.red).frame(width: 12, height: 12)
                 Text("Live View")
                 Text(since, style: .timer).monospacedDigit()
-                Button("Stop", action: stop).buttonStyle(.borderless)
+                Button("Stop", action: stop).buttonStyle(.keyed(.borderless))
             }
             .font(Theme.text(13))
             .padding(.horizontal, 16).frame(height: 44)
@@ -403,7 +407,7 @@ private struct LiveInfo: View {
         let all: [(String, String?)] = [
             (loc("Files"), model.inUse(.quality).map { PhotoFormat($0).name }), (loc("White balance"), balance), (loc("Focus"), model.inUse(.focusMode)?.title), (loc("Drive"), model.inUse(.drive)?.title),
             (loc("Battery"), model.camera.battery.map { loc("About \($0)%") }), (loc("Card"), model.camera.photosLeft.map { loc("\($0.formatted()) left") } ?? (model.camera.keepsPhotosOnCard ? nil : loc("Not used"))),
-            (loc("Next photo"), model.nextName),
+            (loc("Next photo"), model.purchases.isBasic ? nil : model.nextName),
         ]
         return all.compactMap { name, value in value.map { (name, $0) } }
     }

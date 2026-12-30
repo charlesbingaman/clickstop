@@ -138,7 +138,7 @@ struct DrawBar: View {
                             .overlay { if color == each { Circle().strokeBorder(.primary, lineWidth: 2).padding(-4) } }
                             .frame(width: 34, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.keyed(.plain))
                     .help(loc(key: each.rawValue.capitalized))
                     .accessibilityLabel(loc(key: each.rawValue.capitalized))
                     .accessibilityAddTraits(color == each ? .isSelected : [])
@@ -149,7 +149,7 @@ struct DrawBar: View {
                     .dimmed(marks.sketch(on: current.id).isEmpty)
                 BarDivider()
                 Button(action: desk.toggleDrawing) { Text("Done").font(Theme.text(13, .semibold)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.keyed(.plain))
                     .tip(loc("Stop drawing"), .draw)
             }
             .padding(.horizontal, 10)
@@ -169,20 +169,22 @@ struct BarButton: View {
     var place: KeyPlace?
     var width: CGFloat = 44
     var isOn = false
+    /// Whether it opens the window that sells Premium.
+    var isLocked = false
     let action: () -> Void
     @Environment(\.keys) private var keys
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).premiumStar(isLocked)
                 .foregroundStyle(isOn ? AnyShapeStyle(Theme.ground) : AnyShapeStyle(.primary))
                 .frame(width: width, height: 44)
                 .background { if isOn { Circle().fill(Theme.ink.opacity(0.85)).frame(width: 36, height: 36) } }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help(command.map { keys.tip(name, $0, in: place) } ?? name)
-        .accessibilityLabel(name)
+        .buttonStyle(.keyed(.plain))
+        .help(isLocked ? "\(name). \(Premium.needed)" : command.map { keys.tip(name, $0, in: place) } ?? name)
+        .accessibilityLabel(isLocked ? loc("\(name), Premium") : name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
