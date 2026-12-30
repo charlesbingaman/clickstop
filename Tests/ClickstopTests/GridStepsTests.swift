@@ -6,8 +6,9 @@ import Testing
 @testable import Clickstop
 
 /// The arrow keys in the library, in a window that never comes on screen.
+/// Not beside the other tests: a whole window with 800 photos is laid out after each key, and tests with a camera run out of time meanwhile.
 @MainActor
-@Suite(.serialized) struct GridStepsTests {
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["WINDOWS"] != nil, "It needs a run of its own: WINDOWS=1 swift test --filter GridStepsTests")) struct GridStepsTests {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("Grid \(UUID())", isDirectory: true)
 
     /// Two shoots of this many photos each.

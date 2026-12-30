@@ -18,7 +18,7 @@ jobs:
         run: swift test
       - name: Every window by keyboard
         if: ${{ !cancelled() }}
-        run: WINDOWS=1 swift test --skip-build --filter KeyWalkTests
+        run: WINDOWS=1 swift test --skip-build --no-parallel --filter 'KeyWalkTests|GridStepsTests'
       - run: scripts/make-app.sh
       - name: What the App Store asks for
         run: scripts/make-app.sh --store && scripts/store/check.sh
