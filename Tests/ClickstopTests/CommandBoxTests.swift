@@ -266,7 +266,7 @@ import Testing
         // Exported while the crop is still drawn, it goes along.
         model.desk.toggleCropping()
         model.desk.chooseCropRatio(FrameRatio(4, 5))
-        model.desk.export(model.desk.items)
+        model.export(model.desk.items)
         let crop = try #require(model.desk.current.flatMap { model.desk.marks.adjustment(of: $0.id).crop })
         #expect(model.desk.cropping == nil && model.exported != nil && crop != look.crop)
         model.exported = nil
