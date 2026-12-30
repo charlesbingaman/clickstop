@@ -72,6 +72,7 @@ struct HelpWindow: View {
             }
         }
         .listStyle(.sidebar)
+        .disclosureGroupStyle(.automatic)
         .overlay {
             if isSearching, found.isEmpty {
                 ContentUnavailableView {

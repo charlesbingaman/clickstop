@@ -290,7 +290,6 @@ private struct ClashLine: View {
             }
         }
         .font(.callout)
-        .controlSize(.small)
     }
 }
 

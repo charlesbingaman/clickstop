@@ -505,7 +505,7 @@ private struct PointRows: View {
                 HStack {
                     Text("Click the place in the picture").font(Theme.text(12))
                     Spacer(minLength: 4)
-                    Button("Cancel") { settings.isPlacingPoint = false }.controlSize(.small)
+                    Button("Cancel") { settings.isPlacingPoint = false }.controlSize(.small).buttonStyle(.keyed(.automatic))
                 }
             } else if settings.choices.scopes.canAddPoint {
                 Button("Add Measuring Point", systemImage: "plus.viewfinder") { settings.isPlacingPoint = true }
@@ -542,10 +542,11 @@ private struct PointRows: View {
             Text(patch.map { Light.text($0.stops) } ?? "–")
             Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "–").minimumScaleFactor(0.75)
             Text(patch.flatMap { patch in first.map { Light.text(patch.stops - $0.stops) } } ?? "")
-            Button("Remove Point \(point.letter)", systemImage: "xmark") { settings.choices.scopes.removePoint(point.id) }
-                .labelStyle(.iconOnly).buttonStyle(.keyed(.plain)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                .frame(width: 18, height: 18).contentShape(Rectangle())
-                .help("Remove this point")
+            Button { settings.choices.scopes.removePoint(point.id) } label: {
+                Label("Remove Point \(point.letter)", systemImage: "xmark").labelStyle(.iconOnly).frame(width: 18, height: 18).contentShape(Rectangle())
+            }
+            .buttonStyle(.keyed(.plain)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
+            .help("Remove this point")
         }
         .accessibilityElement(children: .combine)
     }

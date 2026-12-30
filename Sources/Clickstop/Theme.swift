@@ -252,7 +252,7 @@ private struct ProminentInToolbar: ViewModifier {
 
     func body(content: Content) -> some View {
         // The Mac takes the blue away while another app is in front, and dims the words of a button that is off by itself.
-        content.buttonStyle(.keyed(.borderedProminent)).foregroundStyle(isEnabled && state != .inactive ? Theme.onAccent : Theme.ink)
+        content.buttonStyle(.borderedProminent).foregroundStyle(isEnabled && state != .inactive ? Theme.onAccent : Theme.ink)
     }
 }
 

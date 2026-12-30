@@ -195,6 +195,7 @@ struct MarkEditor: View {
             }
         }
         .listStyle(.sidebar)
+        .disclosureGroupStyle(.automatic)
         .onDeleteCommand { remove(index) }
         .safeAreaInset(edge: .bottom, alignment: .leading) {
             Menu("Add Marking Button", systemImage: "plus") {

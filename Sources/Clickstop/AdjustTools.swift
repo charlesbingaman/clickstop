@@ -150,6 +150,7 @@ private struct AdjustFoot: View, Equatable {
             Button("Reset") { desk.resetAdjustment() }.disabled(shown.isEmpty)
                 .help("Remove exposure, white balance and crop")
         }
+        .buttonStyle(.keyed(.automatic))
     }
 }
 

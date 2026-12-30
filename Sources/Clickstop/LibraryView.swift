@@ -379,6 +379,7 @@ private struct LibrarySidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .disclosureGroupStyle(.automatic)
         .safeAreaInset(edge: .bottom, alignment: .leading) {
             Button("Add Folder…", systemImage: "plus", action: library.addFolder)
                 .buttonStyle(.keyed(.borderless))

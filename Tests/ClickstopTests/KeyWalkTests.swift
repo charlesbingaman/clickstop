@@ -33,11 +33,15 @@ import Testing
     }
 
     private func open(_ view: some View, _ size: CGSize? = nil) async throws -> NSWindow {
-        _ = NSApplication.shared
+        // As when VoiceOver starts. Before that, SwiftUI has no names for anything.
+        NSApplication.shared.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
         let host = NSHostingView(rootView: view.walksByKeys())
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size ?? host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
+        // The Mac's own controls take the focus only on screen. Nobody should see it there.
+        (window.alphaValue, window.ignoresMouseEvents) = (0, true)
+        window.orderBack(nil)
         for _ in 0..<3 {
             try await Task.sleep(for: .milliseconds(120))
             host.layoutSubtreeIfNeeded()
@@ -47,6 +51,7 @@ import Testing
 
     /// Everything that is wrong with a window.
     private func faults(_ name: String, _ window: NSWindow, enough: Int) -> [String] {
+        defer { window.orderOut(nil) }
         let stops = KeyWalk.stops(in: window), places = stops.map { $0.convert($0.bounds, to: nil) }
         // The others of a group are reached with the arrows.
         var spots: [KeyStop.Spot] = []
@@ -60,7 +65,7 @@ import Testing
             if control.isEnabled, !reached.contains(where: { $0.insetBy(dx: -6, dy: -6).contains(middle) || control.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }) { faults.append("\(name): Tab does not reach \(control.words)") }
             if control.name.isEmpty { faults.append("\(name): no name on \(control.words)") }
         }
-        for spot in spots where spot.bounds.height < 20 && spot.bounds.width < 20 { faults.append("\(name): small, \(Int(spot.bounds.width))x\(Int(spot.bounds.height)) at \(Int(spot.convert(spot.bounds, to: nil).minX)),\(Int(spot.convert(spot.bounds, to: nil).minY))") }
+        for spot in spots where min(TouchReach().path(in: spot.bounds).boundingRect.width, TouchReach().path(in: spot.bounds).boundingRect.height) < 20 { faults.append("\(name): small, \(Int(spot.bounds.width))x\(Int(spot.bounds.height)) at \(Int(spot.convert(spot.bounds, to: nil).minX)),\(Int(spot.convert(spot.bounds, to: nil).minY))") }
         // Tab goes through all of them once and comes back to the first.
         window.makeFirstResponder(nil)
         var way: [NSView] = []

@@ -296,6 +296,7 @@ extension EnvironmentValues {
 
 extension View {
     /// For a window, a sheet or a panel: Tab goes to its buttons too.
+    /// A sidebar inside needs `.disclosureGroupStyle(.automatic)`, because its headings are such groups and belong to the arrow keys of the list.
     func walksByKeys() -> some View { buttonStyle(.keyed(.automatic)).disclosureGroupStyle(KeyedDisclosure()).environment(\.walksByKeys, true) }
 
     /// For a button that is one of several, of which one is always chosen.
@@ -348,27 +349,21 @@ struct KeyedButtonStyle<Look: PrimitiveButtonStyle>: PrimitiveButtonStyle {
         let configuration: PrimitiveButtonStyleConfiguration
         let look: Look
         let corner: CGFloat
-        @Environment(\.walksByKeys) private var walks
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
-            let button = Button(configuration).buttonStyle(look)
-            if walks {
-                button
-                    .background { if isEnabled { Color.clear.contentShape(TouchReach()).onTapGesture(perform: configuration.trigger).accessibilityHidden(true) } }
-                    .pressedByKeys(corner: corner, press: configuration.trigger)
-            } else {
-                button
-            }
+            Button(configuration).buttonStyle(look)
+                .background { if isEnabled { Color.clear.contentShape(TouchReach()).onTapGesture(perform: configuration.trigger).accessibilityHidden(true) } }
+                .pressedByKeys(corner: corner, press: configuration.trigger)
         }
     }
 }
 
-/// As large as Apple's guidelines ask for on the Mac, where the button is smaller. To the sides only a little, so that it stays off the next one.
+/// As large as Apple's guidelines ask for on the Mac, where the button is smaller. Only a little beside it, so that it stays off the next one.
 struct TouchReach: Shape {
     static let side: CGFloat = 28
 
-    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: -min(max(Self.side - rect.width, 0) / 2, 4), dy: -max(Self.side - rect.height, 0) / 2)) }
+    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: -min(max(Self.side - rect.width, 0) / 2, 4), dy: -min(max(Self.side - rect.height, 0) / 2, 5))) }
 }
 
 extension PrimitiveButtonStyle {
