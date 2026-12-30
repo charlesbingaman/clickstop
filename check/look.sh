@@ -102,7 +102,7 @@ arrows() { # <name> <keyboard navigation: 0 or 2>
     code 124 "" 0.4; code 124 "" 0.4; shot "$1-1-right-twice"; code 123 "" 0.4; shot "$1-2-left"
     code 48; shot "$1-3-tab"; code 125 "" 0.6; shot "$1-4-down"; code 126 "" 0.6
     code 48; shot "$1-5-tab"; code 125 "" 0.6; shot "$1-6-down"
-    code 48; shot "$1-7-tab"; code 48; shot "$1-8-tab"; code 48 "shift down"; shot "$1-9-back"; code 53; shot "$1-a-closed"
+    code 48; shot "$1-7-tab"; code 48; shot "$1-8-tab"; code 48; shot "$1-8b-tab"; code 48; shot "$1-8c-tab"; code 48 "shift down"; shot "$1-9-back"; code 53; shot "$1-a-closed"
     key e "command down" 2; code 124 "" 0.4; code 124 "" 0.4; shot "$1-b-folder"; code 36 "" 3; shot "$1-c-return"; stop
 }
 keys() { arrows on 2; }
