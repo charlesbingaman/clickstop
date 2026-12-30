@@ -748,7 +748,7 @@
 "Cull, or open the photo large" = "Seleziona, o apri la foto in grande";
 "Culling" = "Selezione";
 "Culling Options" = "Opzioni di selezione";
-"Custom" = "Personalizzato";
+"Custom" = "Su misura";
 "Custom 1" = "Personalizzato 1";
 "Custom 2" = "Personalizzato 2";
 "Custom 3" = "Personalizzato 3";
@@ -1395,7 +1395,7 @@
 "Marks go on to Lightroom Classic for shoots that use it. Rejecting never deletes a photo." = "I contrassegni passano a Lightroom Classic per le sessioni che lo usano. Rifiutare non elimina mai una foto.";
 "Marks removed" = "Contrassegni rimossi";
 "Match Background" = "Come lo sfondo";
-"Match Toolbar" = "Come la barra strumenti";
+"Match Toolbar" = "Come la barra";
 "Maybe" = "Forse";
 "Measure" = "Misura";
 "Measured on the %@ file." = "Misurato sul file %@.";
