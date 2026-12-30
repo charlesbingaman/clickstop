@@ -66,7 +66,7 @@ final class PhotoCopier: ObservableObject {
         guard work == nil else { return }
         // Marks go along inside the library and need no file. One that lies beside a RAW does come.
         let copies = PhotoCopies(folder: folder, writesMarks: false)
-        begin("Copying", photos.count)
+        begin(loc("Copying"), photos.count)
         work = Task {
             var result = PhotoCopies.Result()
             for (index, photo) in photos.enumerated() {

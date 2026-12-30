@@ -1140,7 +1140,7 @@ final class LibraryModel: ObservableObject {
         guard !files.isEmpty else { return }
         board.clearContents()
         board.writeObjects(files as [NSURL])
-        copier.say(photos.count == 1 ? "1 photo ready to paste" : "\(photos.count) photos ready to paste")
+        copier.say(photos.count == 1 ? loc("1 photo ready to paste") : loc("\(photos.count) photos ready to paste"))
     }
 
     static func holdsFiles(_ board: NSPasteboard = .general) -> Bool { board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) }
@@ -1152,10 +1152,10 @@ final class LibraryModel: ObservableObject {
         let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         var target = folder
         if target == nil, case .shoot(let shown) = source { target = shown }
-        guard let target else { return copier.say("Choose a shoot in the sidebar, then paste") }
+        guard let target else { return copier.say(loc("Choose a shoot in the sidebar, then paste")) }
         Task {
             let photos = await Self.photos(from: files)
-            guard !photos.isEmpty else { return copier.say("There are no photos on the clipboard") }
+            guard !photos.isEmpty else { return copier.say(loc("There are no photos on the clipboard")) }
             copier.paste(photos, into: target) { [weak self] in await self?.took($0, into: target) }
         }
     }
@@ -1167,7 +1167,7 @@ final class LibraryModel: ObservableObject {
         marks.share(result.arrived)
         await describer.share(result.arrived, in: ShootFolder(folder: folder))
         marks.undo?.registerUndo(withTarget: copier) { [weak self] _ in MainActor.assumeIsolated { self?.takeBack(result) } }
-        marks.undo?.setActionName(result.copied == 1 ? "Paste Photo" : "Paste \(result.copied) Photos")
+        marks.undo?.setActionName(result.copied == 1 ? loc("Paste Photo") : loc("Paste \(result.copied) Photos"))
         refresh(onlyLists: true)
         await looking?.value
         await arranging?.value
@@ -1184,7 +1184,7 @@ final class LibraryModel: ObservableObject {
             do { try FileManager.default.trashItem(at: file, resultingItemURL: nil) } catch { left.append(file.deletingPathExtension()) }
         }
         marks.forget(copies: result.arrived.values.filter { copy in !left.contains { $0.path == copy.path } })
-        copier.say(left.isEmpty ? "The copies are in the Trash" : "Some copies could not be moved to the Trash")
+        copier.say(left.isEmpty ? loc("The copies are in the Trash") : loc("Some copies could not be moved to the Trash"))
         refresh()
     }
 

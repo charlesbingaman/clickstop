@@ -205,7 +205,7 @@ public struct BoxCatalog: Sendable {
     }
 
     public static func appearance(_ name: String) -> BoxStock.Entry {
-        .init("look \(name)", loc("\(loc(key: name)) Appearance"), ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: loc("Appearance"), words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
+        .init("look \(name)", loc("\(name == "Light" ? loc("Light", "appearance") : loc(key: name)) Appearance"), ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: loc("Appearance"), words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
     }
 
     public static func layout(_ id: String, _ title: String) -> BoxStock.Entry { .init("layout \(id)", title, "rectangle.split.2x1", detail: loc("Layout"), words: "panels arrange screen", says: ["layout \(title)", "\(title) layout"]) }

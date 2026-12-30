@@ -71,7 +71,7 @@
 "%@ h %@ min" = "%@ h %@ min";
 "%@ had no such file" = "%@ no tenían ese archivo";
 "%@ has no Auto in %@" = "%@ no tiene Auto en %@";
-"%@ has no effect in %@" = "%@ no tiene efecto en %@";
+"%@ has no effect in %@" = "%@ sin efecto en %@";
 "%@ has no second copy yet. %@" = "%@ aún no tiene segunda copia. %@";
 "%@ has room for about %@ photos." = "%@ tiene espacio para unas %@ fotos.";
 "%@ has room for about %@." = "%@ tiene espacio para unas %@.";
@@ -149,6 +149,7 @@
 "%@ photos copied" = "%@ fotos copiadas";
 "%@ photos exported" = "%@ fotos exportadas";
 "%@ photos left" = "quedan %@ fotos";
+"%@ photos ready to paste" = "%@ fotos listas para pegar";
 "%@ photos sent to Lightroom" = "%@ fotos enviadas a Lightroom";
 "%@ photos taken in one go" = "%@ fotos tomadas de una vez";
 "%@ photos were taken without the cable. Choose Import from Camera to sort them." = "Se hicieron %@ fotos sin el cable. Elige Importar de la cámara para ordenarlas.";
@@ -259,6 +260,7 @@
 "1 photo is not saved" = "1 foto no está guardada";
 "1 photo isn’t on the Mac yet" = "1 foto aún no está en el Mac";
 "1 photo left" = "Queda 1 foto";
+"1 photo ready to paste" = "1 foto lista para pegar";
 "1 photo sent to Lightroom" = "1 foto enviada a Lightroom";
 "1 place to check" = "1 punto por revisar";
 "1 second" = "1 segundo";
@@ -537,6 +539,7 @@
 "Choose a photo in the library, or several with Shift" = "Elegir una foto en la fototeca, o varias con Mayúsculas";
 "Choose a picture to put behind the subject." = "Elige una imagen para poner detrás del sujeto.";
 "Choose a shoot" = "Elegir una sesión";
+"Choose a shoot in the sidebar, then paste" = "Elige una sesión en la barra lateral y después pega";
 "Choose an app to open %@ photos." = "Elige una app para abrir %@ fotos.";
 "Choose an app to open “%@”." = "Elige una app para abrir «%@».";
 "Choose colors for each view" = "Elegir colores para cada vista";
@@ -698,6 +701,7 @@
 "Copy Only the JPEG" = "Copiar solo el JPEG";
 "Copy Photos to Folder" = "Copiar fotos a una carpeta";
 "Copy Photos to Folder…" = "Copiar fotos a una carpeta…";
+"Copy Photos to the Clipboard" = "Copiar fotos al portapapeles";
 "Copy Timing Report" = "Copiar informe de tiempos";
 "Copy again, into the shoot they were taken for" = "Copiar otra vez, a la sesión para la que se hicieron";
 "Copy it before you format the card." = "Cópialo antes de formatear la tarjeta.";
@@ -961,7 +965,7 @@
 "Focus" = "Enfoque";
 "Focus Area" = "Zona de enfoque";
 "Focus Before Each Shot" = "Enfocar antes de cada disparo";
-"Focus Before Shot" = "Enfocar antes del disparo";
+"Focus Before Shot" = "Enfocar antes";
 "Focus Controls" = "Controles de enfoque";
 "Focus Farther" = "Enfocar más lejos";
 "Focus Mode" = "Modo de enfoque";
@@ -1065,7 +1069,7 @@
 "Grid" = "Cuadrícula";
 "Grid Design" = "Diseño de las guías";
 "Grid Line Set" = "Conjunto de guías";
-"Grid Lines" = "Líneas de guía";
+"Grid Lines" = "Guías";
 "Grid Lines for the Client" = "Guías para el cliente";
 "Grid line set" = "Conjunto de guías";
 "Grid lines" = "Líneas de guía";
@@ -1303,6 +1307,7 @@
 "Lightroom Classic is not on this Mac." = "Lightroom Classic no está en este Mac.";
 "Lightroom Classic is opening." = "Lightroom Classic se está abriendo.";
 "Lightroom Classic needs a small plug-in from Clickstop, once." = "Lightroom Classic necesita, una sola vez, un pequeño módulo de Clickstop.";
+"Light|appearance" = "Claro";
 "Limit for highlights" = "Límite de las altas luces";
 "Limit for shadows" = "Límite de las sombras";
 "Lines at any place and angle" = "Líneas en cualquier lugar y ángulo";
@@ -1530,6 +1535,7 @@
 "Next unrated photo" = "Siguiente foto sin valorar";
 "Next: " = "Siguiente: ";
 "Next: **%@**. %@" = "Siguiente: **%@**. %@";
+"Next|photo" = "Siguiente";
 "Night" = "Noche";
 "Night Mode" = "Modo noche";
 "Night Mode Brightness" = "Brillo del modo noche";
@@ -1665,6 +1671,7 @@
 "Open With" = "Abrir con";
 "Open a photo" = "Abrir una foto";
 "Open a photo first" = "Abre antes una foto";
+"Open a shoot in the library first" = "Primero abre una sesión en la fototeca";
 "Open newest photo" = "Abrir la foto más reciente";
 "Open the Practice Window" = "Abrir la ventana de práctica";
 "Open the Setup menu on the camera" = "Abre el menú Ajustes de la cámara";
@@ -1703,6 +1710,10 @@
 "Panel sizes" = "Tamaño de los paneles";
 "Partial" = "Parcial";
 "Parts of the subject may be missing here, because it is hard to tell from the background. Look at its edge before you send this." = "Quizá falten partes del sujeto, porque cuesta distinguirlo del fondo. Mira su borde antes de enviarlo.";
+"Paste %@ Photos" = "Pegar %@ fotos";
+"Paste Photo" = "Pegar foto";
+"Paste Photos" = "Pegar fotos";
+"Paste Photos into This Shoot" = "Pegar fotos en esta sesión";
 "Peaking" = "Peaking";
 "Peaking color" = "Color del peaking";
 "Peaking strength" = "Intensidad del peaking";
@@ -1995,6 +2006,7 @@
 "Select Them" = "Seleccionarlas";
 "Select a shoot to see its folder." = "Selecciona una sesión para ver su carpeta.";
 "Select a shoot, or leave out the selected photos" = "Seleccionar una sesión, u omitir las fotos seleccionadas";
+"Select or open a photo first" = "Primero selecciona o abre una foto";
 "Select photos first" = "Selecciona antes fotos";
 "Selects the %@ with stars, in every shoot, and leaves out all others" = "Selecciona %@ con estrellas, en todas las sesiones, y omite las demás";
 "Send" = "Enviar";
@@ -2190,6 +2202,7 @@
 "Softer than its group" = "Menos nítida que su grupo";
 "Solid" = "Opaco";
 "Some USB-C cables only charge. The one that came with the camera works." = "Algunos cables USB-C solo cargan. El que venía con la cámara funciona.";
+"Some copies could not be moved to the Trash" = "Algunas copias no se pudieron trasladar a la Papelera";
 "Some networks keep devices from finding each other. The camera shows its IP address under Wi-Fi settings, or use the camera’s own network instead." = "Algunas redes impiden que los dispositivos se encuentren. La cámara muestra su dirección IP en los ajustes Wi-Fi, o usa la red de la propia cámara.";
 "Some photos were not copied. Click to see why" = "Algunas fotos no se han copiado. Haz clic para ver por qué";
 "Something changed %@" = "Algo ha cambiado %@";
@@ -2414,6 +2427,7 @@
 "The client's remarks are not saved. %@" = "Los comentarios del cliente no se han guardado. %@";
 "The color under the pointer, averaged over 5 by 5 pixels of the photo" = "El color bajo el puntero, promediado en 5 × 5 píxeles de la foto";
 "The copies are in" = "Las copias están en";
+"The copies are in the Trash" = "Las copias están en la Papelera";
 "The copy is in" = "La copia está en";
 "The copy of “%@” differs from the original. The drive may be faulty." = "La copia de «%@» es distinta del original. Puede que el disco falle.";
 "The copy was not saved. %@" = "La copia no se ha guardado. %@";
@@ -2485,8 +2499,10 @@
 "The whole photo" = "La foto completa";
 "Then Go To" = "Después ir a";
 "There are as many as there can be" = "No caben más";
+"There are no files on the clipboard" = "No hay archivos en el portapapeles";
 "There are no others" = "No hay otras";
 "There are no photos from a camera on %@." = "No hay fotos de una cámara en %@.";
+"There are no photos on the clipboard" = "No hay fotos en el portapapeles";
 "There are no photos yet." = "Aún no hay fotos.";
 "There are none" = "No hay ninguno";
 "There is a folder with this name already." = "Ya hay una carpeta con este nombre.";
@@ -2785,6 +2801,7 @@
 "a bigger smile" = "una sonrisa mayor";
 "a calmer face" = "un rostro más tranquilo";
 "a close subject" = "un sujeto cercano";
+"a key of your choice" = "una tecla que elijas";
 "a less usual picture" = "una imagen menos habitual";
 "a looser expression" = "una expresión más relajada";
 "a more balanced picture" = "una imagen más equilibrada";
@@ -2850,6 +2867,7 @@
 "in the photo" = "en la foto";
 "it is only set up, and you start it" = "solo se configura, y tú la inicias";
 "keeps it open" = "la deja abierta";
+"keys of your choice" = "teclas que elijas";
 "large steps" = "pasos grandes";
 "last %@" = "último %@";
 "late in the series" = "al final de la serie";

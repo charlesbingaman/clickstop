@@ -149,6 +149,7 @@
 "%@ photos copied" = "%@枚の写真をコピーしました";
 "%@ photos exported" = "%@枚の写真を書き出しました";
 "%@ photos left" = "残り%@枚";
+"%@ photos ready to paste" = "%@枚の写真をペーストできます";
 "%@ photos sent to Lightroom" = "%@枚の写真をLightroomに送りました";
 "%@ photos taken in one go" = "続けて撮った%@枚";
 "%@ photos were taken without the cable. Choose Import from Camera to sort them." = "ケーブルなしで%@枚撮影されました。「カメラから読み込む」で整理してください。";
@@ -259,6 +260,7 @@
 "1 photo is not saved" = "1枚の写真が保存されていません";
 "1 photo isn’t on the Mac yet" = "1枚の写真がまだMacにありません";
 "1 photo left" = "残り1枚";
+"1 photo ready to paste" = "1枚の写真をペーストできます";
 "1 photo sent to Lightroom" = "1枚の写真をLightroomに送りました";
 "1 place to check" = "確認したい箇所が1か所";
 "1 second" = "1秒";
@@ -537,6 +539,7 @@
 "Choose a photo in the library, or several with Shift" = "ライブラリの写真を選ぶ、Shiftで複数";
 "Choose a picture to put behind the subject." = "被写体の後ろに置く画像を選んでください。";
 "Choose a shoot" = "撮影を選ぶ";
+"Choose a shoot in the sidebar, then paste" = "サイドバーで撮影を選んでからペーストしてください";
 "Choose an app to open %@ photos." = "%@枚の写真を開くアプリを選んでください。";
 "Choose an app to open “%@”." = "「%@」を開くアプリを選んでください。";
 "Choose colors for each view" = "表示ごとに色を選ぶ";
@@ -698,6 +701,7 @@
 "Copy Only the JPEG" = "JPEGだけをコピー";
 "Copy Photos to Folder" = "写真をフォルダにコピー";
 "Copy Photos to Folder…" = "写真をフォルダにコピー…";
+"Copy Photos to the Clipboard" = "写真をクリップボードにコピー";
 "Copy Timing Report" = "所要時間レポートをコピー";
 "Copy again, into the shoot they were taken for" = "撮影した当時の撮影フォルダに、もう一度コピーします";
 "Copy it before you format the card." = "カードを初期化する前にコピーしてください。";
@@ -961,7 +965,7 @@
 "Focus" = "フォーカス";
 "Focus Area" = "フォーカスエリア";
 "Focus Before Each Shot" = "撮影のたびにピントを合わせる";
-"Focus Before Shot" = "撮影前にピントを合わせる";
+"Focus Before Shot" = "撮影前にAF";
 "Focus Controls" = "フォーカス操作";
 "Focus Farther" = "ピントを奥へ";
 "Focus Mode" = "フォーカスモード";
@@ -1303,6 +1307,7 @@
 "Lightroom Classic is not on this Mac." = "このMacにLightroom Classicはありません。";
 "Lightroom Classic is opening." = "Lightroom Classicを開いています。";
 "Lightroom Classic needs a small plug-in from Clickstop, once." = "Lightroom Classicには、最初に一度だけClickstopの小さなプラグインが必要です。";
+"Light|appearance" = "ライト";
 "Limit for highlights" = "ハイライトの範囲";
 "Limit for shadows" = "シャドウの範囲";
 "Lines at any place and angle" = "好きな位置と角度にラインを置けます";
@@ -1530,6 +1535,7 @@
 "Next unrated photo" = "次の未評価の写真";
 "Next: " = "次：";
 "Next: **%@**. %@" = "次：**%@**。%@";
+"Next|photo" = "次";
 "Night" = "夜";
 "Night Mode" = "ナイトモード";
 "Night Mode Brightness" = "ナイトモードの明るさ";
@@ -1665,6 +1671,7 @@
 "Open With" = "このアプリケーションで開く";
 "Open a photo" = "写真を開く";
 "Open a photo first" = "先に写真を開いてください";
+"Open a shoot in the library first" = "先にライブラリで撮影を開いてください";
 "Open newest photo" = "最新の写真を開く";
 "Open the Practice Window" = "練習用ウインドウを開く";
 "Open the Setup menu on the camera" = "カメラのセットアップメニューを開く";
@@ -1703,6 +1710,10 @@
 "Panel sizes" = "パネルのサイズ";
 "Partial" = "部分";
 "Parts of the subject may be missing here, because it is hard to tell from the background. Look at its edge before you send this." = "背景と見分けにくいため、被写体の一部が欠けている可能性があります。送る前に輪郭を確認してください。";
+"Paste %@ Photos" = "%@枚の写真をペースト";
+"Paste Photo" = "写真をペースト";
+"Paste Photos" = "写真をペースト";
+"Paste Photos into This Shoot" = "写真をこの撮影にペースト";
 "Peaking" = "ピーキング";
 "Peaking color" = "ピーキングの色";
 "Peaking strength" = "ピーキングの強さ";
@@ -1995,6 +2006,7 @@
 "Select Them" = "選択する";
 "Select a shoot to see its folder." = "撮影を選ぶとフォルダが表示されます。";
 "Select a shoot, or leave out the selected photos" = "撮影を選択、または選択した写真を除外";
+"Select or open a photo first" = "先に写真を選択するか開いてください";
 "Select photos first" = "先に写真を選択してください";
 "Selects the %@ with stars, in every shoot, and leaves out all others" = "すべての撮影から星付きの%@を選び、ほかはすべて除外します";
 "Send" = "送信";
@@ -2190,6 +2202,7 @@
 "Softer than its group" = "グループの中でピントが甘い";
 "Solid" = "不透明";
 "Some USB-C cables only charge. The one that came with the camera works." = "充電専用のUSB-Cケーブルもあります。カメラに付属のケーブルなら使えます。";
+"Some copies could not be moved to the Trash" = "一部のコピーをゴミ箱に移動できませんでした";
 "Some networks keep devices from finding each other. The camera shows its IP address under Wi-Fi settings, or use the camera’s own network instead." = "機器同士を見つけられないネットワークもあります。カメラのWi-Fi設定に表示されるIPアドレスを入力するか、カメラ自体のネットワークを使ってください。";
 "Some photos were not copied. Click to see why" = "コピーできなかった写真があります。クリックすると理由を表示します";
 "Something changed %@" = "%@で何かが変わりました";
@@ -2414,6 +2427,7 @@
 "The client's remarks are not saved. %@" = "クライアントのコメントが保存されていません。%@";
 "The color under the pointer, averaged over 5 by 5 pixels of the photo" = "ポインタの下の色（写真の5×5ピクセルの平均）";
 "The copies are in" = "コピーの場所：";
+"The copies are in the Trash" = "コピーはゴミ箱にあります";
 "The copy is in" = "コピーの場所：";
 "The copy of “%@” differs from the original. The drive may be faulty." = "「%@」のコピーがオリジナルと一致しません。ドライブに問題がある可能性があります。";
 "The copy was not saved. %@" = "コピーは保存されませんでした。%@";
@@ -2485,8 +2499,10 @@
 "The whole photo" = "写真全体";
 "Then Go To" = "続けて移動";
 "There are as many as there can be" = "これ以上追加できません";
+"There are no files on the clipboard" = "クリップボードにファイルがありません";
 "There are no others" = "ほかの写真はありません";
 "There are no photos from a camera on %@." = "%@にカメラの写真はありません。";
+"There are no photos on the clipboard" = "クリップボードに写真がありません";
 "There are no photos yet." = "まだ写真がありません。";
 "There are none" = "ありません";
 "There is a folder with this name already." = "同じ名前のフォルダがすでにあります。";
@@ -2785,6 +2801,7 @@
 "a bigger smile" = "笑顔が大きい";
 "a calmer face" = "落ち着いた表情";
 "a close subject" = "近い被写体";
+"a key of your choice" = "好きなキー";
 "a less usual picture" = "より個性的な構図";
 "a looser expression" = "くだけた表情";
 "a more balanced picture" = "よりバランスのよい構図";
@@ -2850,6 +2867,7 @@
 "in the photo" = "写真の中";
 "it is only set up, and you start it" = "設定だけ行い、開始は自分でします";
 "keeps it open" = "で開いたままにする";
+"keys of your choice" = "好きなキー";
 "large steps" = "大ステップ";
 "last %@" = "前回 %@";
 "late in the series" = "連続撮影の後半";

@@ -286,7 +286,7 @@ struct ExportSheet: View {
         return Button { (saved, hasKeys, spot) = (each, true, .target) } label: {
             VStack(spacing: 6) {
                 Image(systemName: each.symbol).font(.system(size: 20)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(height: 26)
-                Text(each == .lightroom ? loc("Lightroom") : each.rawValue).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
+                Text(each == .lightroom ? loc("Lightroom") : loc(key: each.rawValue)).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, minHeight: 68)

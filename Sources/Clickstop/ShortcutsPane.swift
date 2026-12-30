@@ -33,7 +33,7 @@ struct ShortcutsPane: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                SearchField(text: $search, prompt: "Search by name or key")
+                SearchField(text: $search, prompt: loc("Search by name or key"))
                 Picker("Show", selection: $showsOnlyChanged) {
                     Text("All").tag(false)
                     Text("Changed").tag(true)
@@ -122,7 +122,7 @@ struct ShortcutsPane: View {
             if !fixed.isEmpty {
                 Section {
                     ForEach(fixed, id: \.self) { keys in
-                        LabeledContent(keys.title) { HStack(spacing: 4) { ForEach(keys.shortcuts, id: \.self) { KeyCaps(shortcut: $0) } } }
+                        LabeledContent(loc(key: keys.title)) { HStack(spacing: 4) { ForEach(keys.shortcuts, id: \.self) { KeyCaps(shortcut: $0) } } }
                     }
                 } header: {
                     Text("Always the Same")
