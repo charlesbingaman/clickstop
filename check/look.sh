@@ -37,5 +37,12 @@ windows() {
     stop
 }
 buy() { start 1512 945 "$light" '{}' --trial new; sleep 2; shot 50-trial; stop; start 1512 945 "$light" '{}' --trial over; sleep 2; shot 51-over; stop; }
-first() { start 1512 945 "$midnight" '{}' --tour products; sleep 2; shot 60-tour; stop; }
+help() {
+    start 1512 945 "$light" '{}'
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to get name of every menu item of menu 1 of last menu bar item of menu bar 1" >> "$out/errors.txt" 2>&1
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to click menu item 1 of menu 1 of last menu bar item of menu bar 1" 2>> "$out/errors.txt" || true
+    sleep 2.5; shot 41-help; code 125 "" 1.5; shot 42-help; code 125; code 125 "" 1.5; shot 43-help
+    for n in 1 2 3 4 5 6 7 8 9 10; do code 125 "" 0.4; done; sleep 1; shot 44-help; for n in 1 2 3 4 5 6 7 8 9 10; do code 125 "" 0.4; done; sleep 1; shot 45-help; stop
+}
+first() { start 1512 945 "$midnight" '{}' --tour products; sleep 2; shot 60-tour; code 124 "" 1; for n in 1 2 3; do code 36 "" 1.5; shot 6$n-tour; done; stop; }
 for scene in "$@"; do "$scene"; done

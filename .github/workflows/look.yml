@@ -7,6 +7,7 @@ permissions:
 concurrency:
   group: languages-look
   cancel-in-progress: true
+env: { SCENES: "help first windows" }
 jobs:
   build:
     runs-on: macos-latest
@@ -33,7 +34,7 @@ jobs:
           mkdir -p app shots; tar -xzf app.tgz -C app
           for tool in mode; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
           /tmp/mode > shots/modes.txt; sleep 2; defaults write com.apple.dock autohide -bool true; killall Dock
-          check/look.sh shots ${{ matrix.lang }} main windows buy first
+          check/look.sh shots ${{ matrix.lang }} ${{ env.SCENES }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.lang }}", path: shots, retention-days: 1 }
