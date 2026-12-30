@@ -107,6 +107,25 @@ extension Handbook {
             Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to
             go back. Six arrangements of the panels are in [Settings > Layout](layout).
             """),
+        Article("trial", "The free trial", "lock.open", "Everything for 14 days, then one payment and no subscription.", words: "buy purchase price cost unlock license full version app store restore refund expired ended subscription", """
+            Clickstop from the App Store begins with a free trial of 14 days. It has everything in it. When your camera is connected, click **Start Free Trial**
+            and confirm it in the App Store's window. It costs nothing, and it ends by itself.
+
+            ## When the trial ends
+            @ photo.on.rectangle.angled | What stays | Every photo that you have taken, where it is. The library, stars and flags, adjusting, export and Lightroom go on working.
+            @ sdcard | Photos on the card | What you took before the trial ended can still be imported.
+            @ lock | What stops | Controlling a camera, and importing photos that you took later.
+
+            > A shoot is never cut off. If the trial ends while you work, you can go on for up to 12 hours, or until you quit Clickstop.
+
+            ## Unlock Clickstop
+            Choose **Clickstop > Unlock Clickstop** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription.
+            It counts on every Mac that uses your Apple Account.
+
+            @ arrow.clockwise | On another Mac | Clickstop finds the purchase by itself. If not, click **Restore Purchase** in the same window.
+            @ wifi.slash | Without internet | You need it once, to start the trial or to buy. After that Clickstop works without it.
+            @ arrow.uturn.backward | Money back | Apple decides about that, at **reportaproblem.apple.com**.
+            """),
         Article("learn", "Learn at your own pace", "graduationcap", "A tour that you can start again at any time, and practice for your fingers.",
                 words: "tutorial walkthrough onboarding refresher training teach", """
             @ figure.walk | Guided tour | A small card walks beside your work, points at the real control, and moves on when you have done it. The first chapter takes about three minutes. Leave whenever you like: it goes on where you stopped.

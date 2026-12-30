@@ -288,6 +288,7 @@ struct BoxEntries {
         }
         add("settings", openSettings)
         add("quit") { NSApp.terminate(nil) }
+        add("purchase", unless: model.purchases.isLimited ? nil : "This copy of Clickstop has no trial and no limits") { [openWindow = actions.openWindow] in openWindow(id: Purchases.window) }
         add("full screen") { NSApp.mainWindow?.toggleFullScreen(nil) }
         add("toolbar") { NSApp.mainWindow?.runToolbarCustomizationPalette(nil) }
         add("demo", unless: model.isConnected ? "A camera is connected" : nil) { model.startDemo() }

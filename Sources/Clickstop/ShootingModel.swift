@@ -163,6 +163,11 @@ final class ShootingModel: ObservableObject {
     /// Copies photos that are already on the card.
     private(set) lazy var importer = ImportModel(shoots: shoots, lightroom: lightroom)
 
+    /// The trial, in the version from the App Store.
+    let purchases: Purchases
+    /// The camera that is there and may only be connected once the trial has begun or Clickstop is bought.
+    @Published private(set) var heldCamera: CameraID?
+
     private let finder = CameraFinder()
     let wireless = WirelessCameras()
     private var demo: CameraDriver?
@@ -271,7 +276,7 @@ final class ShootingModel: ObservableObject {
         didSet { if rotation.isFollowing != followsCamera { followsCamera = rotation.isFollowing } }
     }
     /// The camera that was measured last.
-    private var heldCamera: CameraID?
+    private var turnedCamera: CameraID?
     /// What the last photos said about how the camera was held, for the timing report.
     private var photoTurns: [String] = []
     private var hasWarnedOfBattery = false
@@ -287,7 +292,8 @@ final class ShootingModel: ObservableObject {
     /// The camera, for the parts of the app that talk to it themselves.
     var remote: (any RemoteCamera)? { isConnected ? session : nil }
 
-    init() {
+    init(purchases: Purchases = .usual()) {
+        self.purchases = purchases
         let marks = MarkBook(), loader = PhotoLoader()
         self.marks = marks
         desk = PhotoDesk(marks: marks, loader: loader)
@@ -340,14 +346,20 @@ final class ShootingModel: ObservableObject {
             }
         }
         joinWireless()
+        importer.limit = { [purchases] isDemo in isDemo && !purchases.holdsDemo ? nil : purchases.importLimit }
+        purchases.onOpen = { [weak self] in self?.letIn() }
         let arguments = Sandbox.arguments
         if arguments.contains("--demo") {
-            startDemo(isWireless: arguments.contains("--demo-wifi"))
+            let isWireless = arguments.contains("--demo-wifi")
+            purchases.begin { [weak self] in if self?.purchases.holdsDemo == true { self?.startDemo(isWireless: isWireless) } }
+            if !purchases.holdsDemo { startDemo(isWireless: isWireless) }
         } else if !Storage.isTryout {
             // A second copy that is only being tried out would take the camera from the one in use.
-            finder.start()
-            wireless.start()
-            importer.watchCards()
+            purchases.begin { [weak self] in
+                self?.finder.start()
+                self?.wireless.start()
+                self?.importer.watchCards()
+            }
         }
         // A folder that stands in for a memory card, for trying the import without one.
         if let index = arguments.firstIndex(of: "--card"), arguments.indices.contains(index + 1) {
@@ -500,11 +512,36 @@ final class ShootingModel: ObservableObject {
         }
     }
 
+    // MARK: The trial
+
+    private func mayConnect(_ driver: CameraDriver) -> Bool {
+        purchases.look()
+        return purchases.isOpen || (driver.isDemo && !purchases.holdsDemo)
+    }
+
+    /// Leaves the camera to itself and to other apps, until it may be connected.
+    private func hold(_ name: CameraID, _ driver: CameraDriver) {
+        if driver.isWireless { wireless.rest(name) } else { finder.release(name) }
+        (shown, lastFrame, reconnects) = (nil, nil, 0)
+        heldCamera = name
+        status = "\(name) is there, and waits for the full version of Clickstop."
+    }
+
+    private func letIn() {
+        importer.read()
+        guard heldCamera != nil else { return }
+        heldCamera = nil
+        if let demo { connect("Demo camera", demo) } else { lookAgain() }
+    }
+
     /// - Parameter open: the session, if the camera was already connected beside another one.
     private func connect(_ name: String, _ driver: CameraDriver, open: (any RemoteCamera)? = nil) {
         guard session == nil else { return }
-        if heldCamera != name { rotation.forget() }
-        heldCamera = name
+        // One that is only changing its place on screen was let in before.
+        guard open != nil || mayConnect(driver) else { return hold(name, driver) }
+        heldCamera = nil
+        if turnedCamera != name { rotation.forget() }
+        turnedCamera = name
         // The camera may still have settings that were changed over the lost connection.
         let session = open ?? driver.connect(lostSessions[name])
         self.session = session
@@ -565,6 +602,7 @@ final class ShootingModel: ObservableObject {
     func found(_ id: CameraID, _ driver: CameraDriver) {
         // While the camera on screen is away, another one takes its place, as after a change of the body.
         guard session != nil, shown?.name != id else { return connect(id, driver) }
+        guard mayConnect(driver) else { return driver.isWireless ? wireless.rest(id) : finder.release(id) }
         add(SideCamera(id: id, name: id, driver: driver, session: driver.connect(lostSessions[id]), isOpen: false))
         log.add(.event, "\(id) is connected beside \(shown?.name ?? "another camera")")
     }
@@ -2057,6 +2095,7 @@ final class ShootingModel: ObservableObject {
             lose(side)
             return
         }
+        if heldCamera == id { heldCamera = nil }
         guard isOnScreen(id) else { return }
         reconnects = 0
         shown = nil
