@@ -77,6 +77,8 @@ final class PhotoHandleView: NSView, NSDraggingSource {
         return true
     }
 
+    var pageHeight: CGFloat { enclosingScrollView?.contentView.bounds.height ?? 0 }
+
     /// Brings what is this far below the photo to the middle of the page.
     func scroll(by distance: CGFloat) {
         guard let scroll = enclosingScrollView, let page = scroll.documentView else { return }

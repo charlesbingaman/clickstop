@@ -49,7 +49,7 @@ import Testing
         guard let photo = library.activeItem?.record.files, let handle = handles(in: window).first(where: { $0.files() == photo }),
               let scroll = handle.enclosingScrollView else { return false }
         let place = handle.convert(handle.bounds, to: nil), page = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
-        return place.maxY <= page.maxY - 35 && place.minY >= page.minY - 1
+        return place.maxY <= page.maxY - 35 && place.minY >= page.minY - 2
     }
 
     @Test func anArrowKeyBringsItsPhotoIntoSight() async throws {

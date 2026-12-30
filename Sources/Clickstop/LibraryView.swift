@@ -635,9 +635,12 @@ private struct PhotoGrid: View, Equatable {
                 guard !inSight.show(id) else { return }
                 going = Task {
                     // Where it must be is known well enough to go there. Then the grid makes it, and it is shown exactly.
+                    // The next row is near enough for SwiftUI, which scrolls no further than it has to.
                     for _ in 0..<12 {
                         guard let place = library.place(of: id), let (known, view) = inSight.any, let from = library.place(of: known) else { break }
-                        view.scroll(by: top(of: place, count, view.bounds.height) - top(of: from, count, view.bounds.height))
+                        let way = top(of: place, count, view.bounds.height) - top(of: from, count, view.bounds.height)
+                        guard abs(way) > 2 * view.pageHeight else { break }
+                        view.scroll(by: way)
                         try? await Task.sleep(for: .milliseconds(16))
                         if Task.isCancelled || inSight.show(id) { return }
                     }
