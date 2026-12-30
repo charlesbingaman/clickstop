@@ -270,7 +270,7 @@ struct OverlayInspector: View {
                         Divider()
                         Button("Delete", systemImage: "trash", role: .destructive, action: settings.removeSet).disabled(settings.choices.overlaySets.count < 2)
                     }
-                    .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+                    .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.bordered).menuIndicator(.hidden).fixedSize()
                     .help("Rename, duplicate or delete this set")
                 }
             }
@@ -447,7 +447,7 @@ private struct OverlayRow: View {
                 Button(overlay.lines.isEmpty ? "Place Lines" : "Edit Lines", action: settings.editLines).disabled(!canEditLines)
             default: EmptyView()
             }
-            ColorPicker("Color", selection: Binding(get: { Color(hex: overlay.color) }, set: { overlay.color = $0.hex }), supportsOpacity: false)
+            ColorPicker("Color", selection: Binding(get: { Color(hex: overlay.color) }, set: { overlay.color = $0.hex }), supportsOpacity: false).colorByKeys()
             SliderRow(title: "Opacity", value: $overlay.opacity, range: 0.05...1, text: "\(Int((overlay.opacity * 100).rounded()))%")
             SliderRow(title: "Thickness", value: $overlay.width, range: 0.5...8, text: "\(overlay.width.formatted(.number.precision(.fractionLength(1)))) pt")
             Toggle("Dashed", isOn: $overlay.isDashed)

@@ -201,7 +201,7 @@ struct MarkEditor: View {
             Menu("Add Marking Button", systemImage: "plus") {
                 ForEach(MarkSet.library, id: \.name) { ready in Button(ready.name, systemImage: ready.symbol) { insert(ready) } }
             }
-            .menuStyle(.button).buttonStyle(.borderless).fixedSize()
+            .menuStyle(.button).buttonStyle(.bordered).fixedSize()
             .disabled(sets.count >= MarkSet.most)
             .help(sets.count >= MarkSet.most ? "There is room for \(MarkSet.most) buttons." : "Add another button beside the photos")
             .padding(12)

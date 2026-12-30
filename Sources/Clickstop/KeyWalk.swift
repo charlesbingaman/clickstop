@@ -13,6 +13,9 @@ final class KeyWalk {
     private var monitor: Any?
     /// The shooting window has keys of its own, and Tab is one of them. It asks for a step where Tab has nothing else to do.
     weak var main: NSWindow?
+    /// For a control with several rows in it, such as the choices in the Export window: true while there is another row in it to go to.
+    /// Its menus are no stops of their own then.
+    var rows: (window: () -> NSWindow?, step: (Int) -> Bool)?
 
     func start() {
         guard monitor == nil else { return }
@@ -24,8 +27,14 @@ final class KeyWalk {
     /// Whether a key belongs to the control that has the focus, and to no command.
     func owns(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, let window = event.window, !NSApplication.shared.isFullKeyboardAccessEnabled else { return false }
-        if Self.step(for: event) != nil { return takesTab(in: window) }
+        if Self.step(for: event) != nil { return takesTab(in: window) || Self.panel(of: window) != nil }
         return isWalking(in: window) && (Self.arrow(for: event) != nil || Self.isPress(event))
+    }
+
+    /// A panel that hangs on something in the window. The window often keeps the keys when it opens.
+    private static func panel(of window: NSWindow) -> NSWindow? {
+        guard window.attachedSheet == nil else { return nil }
+        return window.childWindows?.last { $0.isVisible && $0.canBecomeKey && !stops(in: $0).isEmpty }
     }
 
     /// In the shooting window only once someone is on the way from control to control, or in a field of it.
@@ -61,10 +70,31 @@ final class KeyWalk {
             walked = nil
             return false
         }
-        if let step = Self.step(for: event) { return takesTab(in: window) && go(step, in: window) }
+        if turnsPage(event, in: window) { return true }
+        if let step = Self.step(for: event) {
+            // Before the control hears that it has the keys, Shift may be up again.
+            InputMonitor.tabsBack = step < 0
+            if let rows, rows.window() === window, rows.step(step) { return true }
+            if let panel = Self.panel(of: window) {
+                panel.makeKey()
+                return go(step, in: panel)
+            }
+            return takesTab(in: window) && go(step, in: window)
+        }
         guard isWalking(in: window) else { return false }
         if let spot = window.firstResponder as? KeyStop.Spot, let arrow = KeyArrow(rawValue: event.keyCode), spot.turn?(arrow, event.modifierFlags.contains(.option)) == true { return true }
         return Self.arrow(for: event).map { turn($0, in: window) } ?? false
+    }
+
+    /// Control-Tab goes to the next page of a window with pages in its toolbar, as in all tabs of the Mac.
+    private func turnsPage(_ event: NSEvent, in window: NSWindow) -> Bool {
+        guard event.keyCode == 48, event.modifierFlags.contains(.control), event.modifierFlags.isDisjoint(with: [.command, .option]),
+              let toolbar = window.toolbar, let chosen = toolbar.selectedItemIdentifier else { return false }
+        let pages = toolbar.items.filter { $0.action != nil }
+        guard let now = pages.firstIndex(where: { $0.itemIdentifier == chosen }) else { return false }
+        let next = pages[(now + (event.modifierFlags.contains(.shift) ? -1 : 1) + pages.count) % pages.count]
+        toolbar.selectedItemIdentifier = next.itemIdentifier
+        return NSApplication.shared.sendAction(next.action!, to: next.target, from: next)
     }
 
     // MARK: From control to control
@@ -99,37 +129,42 @@ final class KeyWalk {
         return window.firstResponder as? NSView
     }
 
-    /// Everything that can take the focus, in the order of the window. A group of choices is one stop.
+    /// Everything that can take the focus, as one reads it: from the top, line by line, and one column or list after the other.
+    /// A group of choices is one stop. The window's own order leaves out whatever SwiftUI has not told it about.
     static func stops(in window: NSWindow) -> [NSView] {
         guard let content = window.contentView else { return [] }
-        var all: [NSView] = [], seen = Set<ObjectIdentifier>(), view: NSView? = content
-        while let next = view, seen.insert(ObjectIdentifier(next)).inserted {
-            if next.window === window, takesFocus(next) { all.append(next) }
-            view = next.nextKeyView
-        }
-        // What the window has not put in its order, and the toolbar, which it leaves out.
-        func collect(_ view: NSView, _ isWanted: (NSView) -> Bool) {
-            if !seen.contains(ObjectIdentifier(view)), isWanted(view), takesFocus(view) { all.append(view) }
-            if !view.isHidden { view.subviews.forEach { collect($0, isWanted) } }
-        }
-        collect(content) { $0 is KeyStop.Spot }
+        var all = Place.inOrder(places(in: content))
+        // The toolbar comes last. That of the shooting window has a key for everything in it.
         if window !== shared.main, let frame = content.superview {
             let own = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
-            for other in frame.subviews where other !== content { collect(other) { view in (view is KeyStop.Spot || view is NSControl) && !own.contains { $0 === view } } }
+            all += Place.inOrder(frame.subviews.filter { $0 !== content }.flatMap(places)).filter { view in (view is KeyStop.Spot || view is NSControl) && !own.contains { $0 === view } }
         }
+        if let rows = shared.rows, rows.window() === window { all.removeAll { $0 is NSPopUpButton } }
         let holder = holder(in: window), spots = all.compactMap { $0 as? KeyStop.Spot }
         let groups = Dictionary(grouping: spots.filter { $0.group != nil }, by: \.group)
         return all.filter { view in
             // Some buttons take the focus by themselves as well.
-            guard let spot = view as? KeyStop.Spot else { return !(view is NSButton && !(view is NSPopUpButton) && spots.contains { $0.stands(for: view) }) }
+            guard let spot = view as? KeyStop.Spot else { return !(view is NSColorWell || (view is NSButton && !(view is NSPopUpButton))) || !spots.contains { $0.stands(for: view) } }
             guard spot.group != nil, let group = groups[spot.group] else { return true }
             return spot === (group.first { $0 === holder } ?? group.first(where: \.isChosen) ?? group.first)
         }
     }
 
+    /// Where the controls are. What scrolls counts as one place, with everything in it.
+    private static func places(in view: NSView) -> [Place<NSView>] {
+        guard !view.isHidden else { return [] }
+        let isStop = takesFocus(view), frame = view.convert(view.bounds, to: nil)
+        if isStop, view is NSControl, !(view is NSTableView) { return [Place(frame, [view])] }
+        let inside = view.subviews.flatMap(places)
+        if view is NSScrollView || view is NSTableView { return isStop || !inside.isEmpty ? [Place(frame, isStop ? [view] : [], inside)] : [] }
+        return (isStop && (view.subviews.isEmpty || view is NSTextView) ? [Place(frame, [view])] : []) + inside
+    }
+
     private static func takesFocus(_ view: NSView) -> Bool {
         guard view.acceptsFirstResponder, !view.isHiddenOrHasHiddenAncestor, view.bounds.width > 0, view.bounds.height > 0 else { return false }
         if view is KeyStop.Spot { return true }
+        if view is NSScroller { return false }
+        if let text = view as? NSTextView { return text.isEditable && !text.isFieldEditor }
         if let field = view as? NSTextField { return field.isEditable && field.isEnabled }
         if let control = view as? NSControl { return control.isEnabled }
         return view.canBecomeKeyView
@@ -173,6 +208,39 @@ final class KeyWalk {
         let from = spot.convert(spot.bounds, to: nil)
         let places = all.map { $0.convert($0.bounds, to: nil) }
         return arrow.nearest(to: from, in: places).map { all[$0] }
+    }
+}
+
+/// A part of a window with what is in it, to bring all into the order in which one reads. Measured from the bottom left.
+struct Place<Thing> {
+    let frame: CGRect
+    let things: [Thing]
+    let inside: [Place]
+
+    init(_ frame: CGRect, _ things: [Thing], _ inside: [Place] = []) { (self.frame, self.things, self.inside) = (frame, things, inside) }
+
+    static func inOrder(_ places: [Place]) -> [Thing] { sorted(places).flatMap { $0.things + inOrder($0.inside) } }
+
+    /// Lines first. Where something reaches over several lines, columns, and then the lines of each.
+    private static func sorted(_ places: [Place]) -> [Place] {
+        guard places.count > 1 else { return places }
+        for parts in [cut(places) { (-$0.maxY, -$0.minY) }, cut(places) { ($0.minX, $0.maxX) }] where parts.count > 1 { return parts.flatMap(sorted) }
+        return places.sorted { ($0.frame.maxY, $1.frame.minX) > ($1.frame.maxY, $0.frame.minX) }
+    }
+
+    /// Apart where nothing lies across. A few points over each other do not count.
+    private static func cut(_ places: [Place], _ ends: (CGRect) -> (CGFloat, CGFloat)) -> [[Place]] {
+        let all = places.map { place in
+            let (start, end) = ends(place.frame), spare = min((end - start) / 4, 6)
+            return (start: start + spare, end: end - spare, place: place)
+        }.sorted { $0.start < $1.start }
+        var parts: [[Place]] = [], reach = -CGFloat.infinity
+        for each in all {
+            if each.start >= reach { parts.append([]) }
+            parts[parts.count - 1].append(each.place)
+            reach = max(reach, each.end)
+        }
+        return parts
     }
 }
 
@@ -244,7 +312,7 @@ struct KeyStop: NSViewRepresentable {
         /// Whether the other view is the button in front of it.
         func stands(for view: NSView) -> Bool {
             let place = convert(bounds, to: nil), other = view.convert(view.bounds, to: nil)
-            return place.insetBy(dx: -4, dy: -4).contains(CGPoint(x: other.midX, y: other.midY)) && place.width < other.width + 12
+            return place.insetBy(dx: -4, dy: -4).contains(CGPoint(x: other.midX, y: other.midY)) && (view is NSColorWell || place.width < other.width + 12)
         }
 
         override func keyDown(with event: NSEvent) {
@@ -267,6 +335,14 @@ struct KeyStop: NSViewRepresentable {
         spot.isEnabled = isEnabled
         if !isEnabled, spot.window?.firstResponder === spot { spot.window?.makeFirstResponder(nil) }
     }
+}
+
+/// Behind a control that goes through its own rows with Tab.
+struct KeyRows: NSViewRepresentable {
+    let step: (Int) -> Bool
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) { KeyWalk.shared.rows = ({ [weak view] in view?.window }, step) }
 }
 
 // MARK: Buttons
@@ -302,6 +378,16 @@ extension View {
     /// For a button that is one of several, of which one is always chosen.
     /// - Parameter follows: false where trying one after the other would do too much, as with settings of the camera.
     func keyChoice(_ group: String, isChosen: Bool, follows: Bool = true) -> some View { environment(\.keyChoice, KeyChoice(group: group, isChosen: isChosen, follows: follows)) }
+
+    /// For a color picker. The Mac gives it no ring.
+    func colorByKeys() -> some View {
+        pressedByKeys(corner: 8) {
+            guard let window = NSApplication.shared.keyWindow, let spot = window.firstResponder as? KeyStop.Spot else { return }
+            func well(in view: NSView) -> NSColorWell? { (view as? NSColorWell).flatMap { spot.stands(for: $0) ? $0 : nil } ?? view.subviews.lazy.compactMap(well).first }
+            window.contentView.flatMap(well)?.activate(true)
+            NSColorPanel.shared.makeKeyAndOrderFront(nil)
+        }
+    }
 
     /// For what is pressed like a button and is none: Tab goes to it, and Space presses it.
     func pressedByKeys(corner: CGFloat = 6, turn: ((KeyArrow, Bool) -> Bool)? = nil, press: @escaping () -> Void) -> some View {
@@ -353,7 +439,7 @@ struct KeyedButtonStyle<Look: PrimitiveButtonStyle>: PrimitiveButtonStyle {
 
         var body: some View {
             Button(configuration).buttonStyle(look)
-                .background { if isEnabled { Color.clear.contentShape(TouchReach()).onTapGesture(perform: configuration.trigger).accessibilityHidden(true) } }
+                .background { if isEnabled { Color.clear.contentShape(TouchReach()).gesture(TapGesture().onEnded(configuration.trigger)).accessibilityHidden(true) } }
                 .pressedByKeys(corner: corner, press: configuration.trigger)
         }
     }

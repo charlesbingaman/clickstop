@@ -312,7 +312,7 @@ struct ClientPreviewSheet: View {
                 case .clean, .blur:
                     Slider(value: $maker.backdrop.smoothness, in: 0...1) { Text(maker.backdrop.kind == .clean ? "Smoothness" : "Blur") }
                 case .plain:
-                    ColorPicker("Color", selection: $maker.backdrop.color, supportsOpacity: false)
+                    ColorPicker("Color", selection: $maker.backdrop.color, supportsOpacity: false).colorByKeys()
                     Slider(value: $maker.backdrop.shadow, in: 0...1) { Text("Shadow") }
                 case .picture:
                     LabeledContent(maker.picture?.lastPathComponent ?? "No picture yet") { Button("Choose…", action: maker.choosePicture) }

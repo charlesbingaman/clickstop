@@ -1627,7 +1627,7 @@ Tips on buttons, the menu bar, this manual and the tour show your keys right awa
 
 #### From control to control
 
-In every window, sheet and panel, `Tab` goes from one control to the next and `⇧Tab` goes back. A blue ring shows where you are. `Space` presses a button, switches a switch and opens a menu, and the arrow keys choose in a menu, a row of pictures or a slider. In the live view and beside a photo `Tab` has its own meaning, until you are in one of the panels.
+In every window, sheet and panel, `Tab` goes from one control to the next and `⇧Tab` goes back. A blue ring shows where you are. `Space` presses a button, switches a switch and opens a menu, and the arrow keys choose in a menu, a row of pictures or a slider. In the live view and beside a photo `Tab` has its own meaning, until you are in one of the panels. In Settings, `⌃Tab` opens the next page.
 
 **Settings > Layout** puts dials and buttons in another order while you hold Option and press an arrow key. If **Keyboard navigation** is on in System Settings > Keyboard, the Mac does all this in its own way.
 

@@ -237,6 +237,7 @@ private struct OwnColor: View {
             ColorPicker("Custom", selection: Binding(get: { Color(shade ?? start) }, set: { if let new = Shade($0) { choose(new) } }), supportsOpacity: false)
                 .labelsHidden()
                 .frame(width: 44, height: 38)
+                .colorByKeys()
             SwatchName(name: "Custom", isOn: shade != nil)
         }
     }

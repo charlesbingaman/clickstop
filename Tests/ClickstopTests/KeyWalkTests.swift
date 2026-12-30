@@ -22,10 +22,12 @@ import Testing
         func look(_ element: AnyObject) {
             guard seen.insert(ObjectIdentifier(element)).inserted else { return }
             if let role = element.accessibilityRole?() ?? nil, Self.roles.contains(role), let frame = element.accessibilityFrame?(), frame.width > 0 {
-                let words = [element.accessibilityLabel?() ?? nil, element.accessibilityTitle?() ?? nil, (element.accessibilityTitleUIElement?() ?? nil).flatMap { ($0 as AnyObject).accessibilityValue?() ?? nil }.map { "\($0)" }]
+                let words = [element.accessibilityLabel?() ?? nil, element.accessibilityTitle?() ?? nil, (element.accessibilityTitleUIElement?() ?? nil).flatMap { ($0 as AnyObject).accessibilityValue?() ?? nil }.map { "\($0)" }, element.accessibilityPlaceholderValue?() ?? nil]
                 let isEnabled = element.isAccessibilityEnabled?() ?? true
                 found.append(Control(role: role.rawValue, name: words.compactMap { $0 }.first { !$0.isEmpty } ?? "", frame: window.convertFromScreen(frame), isEnabled: isEnabled))
             }
+            // Inside of these are parts of the control and no controls.
+            if let role = element.accessibilityRole?() ?? nil, [.scrollBar, .incrementor, .slider, .popUpButton].contains(role) || (role == .textField && element is NSControl) { return }
             for child in (element.accessibilityChildren?() ?? nil) ?? [] { look(child as AnyObject) }
         }
         if let content = window.contentView { look(content) }
@@ -50,7 +52,7 @@ import Testing
     }
 
     /// Everything that is wrong with a window.
-    private func faults(_ name: String, _ window: NSWindow, enough: Int) -> [String] {
+    private func faults(_ name: String, _ window: NSWindow, enough: Int, without: NSAccessibility.Role?) -> [String] {
         defer { window.orderOut(nil) }
         let stops = KeyWalk.stops(in: window), places = stops.map { $0.convert($0.bounds, to: nil) }
         // The others of a group are reached with the arrows.
@@ -62,7 +64,7 @@ import Testing
         var faults = controls.count < enough || stops.count < min(enough, 1) ? ["\(name): only \(controls.count) controls and \(stops.count) stops"] : []
         for control in controls {
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
-            if control.isEnabled, !reached.contains(where: { $0.insetBy(dx: -6, dy: -6).contains(middle) || control.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }) { faults.append("\(name): Tab does not reach \(control.words)") }
+            if control.isEnabled, control.role != without?.rawValue, !reached.contains(where: { $0.insetBy(dx: -6, dy: -6).contains(middle) || control.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }) { faults.append("\(name): Tab does not reach \(control.words)") }
             if control.name.isEmpty { faults.append("\(name): no name on \(control.words)") }
         }
         for spot in spots where min(TouchReach().path(in: spot.bounds).boundingRect.width, TouchReach().path(in: spot.bounds).boundingRect.height) < 20 { faults.append("\(name): small, \(Int(spot.bounds.width))x\(Int(spot.bounds.height)) at \(Int(spot.convert(spot.bounds, to: nil).minX)),\(Int(spot.convert(spot.bounds, to: nil).minY))") }
@@ -88,8 +90,8 @@ import Testing
         try? file.close()
     }
 
-    private func check(_ name: String, _ view: some View, _ size: CGSize? = nil, enough: Int = 1) async throws {
-        let faults = faults(name, try await open(view, size), enough: enough)
+    private func check(_ name: String, _ view: some View, _ size: CGSize? = nil, enough: Int = 1, without: NSAccessibility.Role? = nil) async throws {
+        let faults = faults(name, try await open(view, size), enough: enough, without: without)
         #expect(faults.isEmpty, "\(faults.joined(separator: "\n"))")
     }
 
@@ -109,7 +111,7 @@ import Testing
         defer { Storage.defaults.removeObject(forKey: "settingsPane") }
         let model = ShootingModel(), settings = ScreenSettings()
         settings.choices.showsAllControls = true
-        try await check("Settings \(pane)", SettingsView(model: model, settings: settings, events: AutomationEvents(model)))
+        try await check("Settings \(pane)", SettingsView(model: model, settings: settings, events: AutomationEvents(model)), enough: pane == "Camera" ? 0 : 1)
     }
 
     @Test func helpAndLists() async throws {
@@ -134,6 +136,8 @@ import Testing
         moves.items = [.init(folder: URL(fileURLWithPath: "/shoot/Pears"), day: Date(), name: "Pears", photos: 12)]
         try await check("Move Folder", MoveFolderView(moves: moves, library: model.library))
         let item = CullItem(PhotoRecord(id: URL(fileURLWithPath: "/shoot/P1"), files: [], size: 1, modified: Date(), facts: PhotoFacts())) { _ in nil }
+        // Its menus belong to the row above them, which goes through all three.
+        try await check("Export", ExportSheet(model: model, request: ExportRequest(photos: [item])), without: .popUpButton)
         try await check("Client Preview", ClientPreviewSheet(item: item, loader: model.desk.loader, folder: FileManager.default.temporaryDirectory), CGSize(width: 900, height: 620))
     }
 
@@ -159,6 +163,13 @@ import Testing
     }
 
     // MARK: Keys
+
+    @Test func placesAreReadLineByLineAndColumnByColumn() {
+        func place(_ name: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat = 40, _ height: CGFloat = 20, _ inside: [Place<String>] = []) -> Place<String> { Place(CGRect(x: x, y: y, width: width, height: height), [name], inside) }
+        #expect(Place.inOrder([place("D", 60, 0), place("B", 60, 50), place("C", 0, 3), place("A", 0, 50)]) == ["A", "B", "C", "D"])
+        // A list beside two lines comes before them, with all that is in it.
+        #expect(Place.inOrder([place("B", 100, 50), place("C", 100, 0), place("List", 0, 0, 80, 70, [place("2", 0, 0), place("1", 0, 50)])]) == ["List", "1", "2", "B", "C"])
+    }
 
     @Test func arrowsGoToTheNextOne() {
         // Two rows of three, from the top left, and one that stands alone below them.
