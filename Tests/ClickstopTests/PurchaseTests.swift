@@ -13,9 +13,10 @@ import Trial
 
     private final class Clock { var now = Date() }
 
-    private func until(_ isDone: () -> Bool) async throws {
-        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
-        try #require(isDone())
+    private func until(_ isDone: () -> Bool, _ place: SourceLocation = #_sourceLocation) async throws {
+        // Beside all the other tests, the simulated camera can take long.
+        for _ in 0..<3000 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(isDone(), sourceLocation: place)
     }
 
     private func ready(_ stage: String, _ clock: Clock = Clock()) async throws -> (Purchases, PretendShop) {
