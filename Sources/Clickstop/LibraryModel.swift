@@ -398,7 +398,8 @@ final class LibraryModel: ObservableObject {
         var list = records[shoot.folder] ?? []
         if let index = list.firstIndex(where: { $0.id == record.id }) { list[index] = record } else { list.append(record) }
         records[shoot.folder] = list
-        save(shoot)
+        // What is kept holds the whole shoot, so writing it for each photo would take ever longer.
+        saveSoon(shoot.folder)
         Task { await describer.know([record], of: shoot) }
         if isOpen { arrange(after: 0.2) }
     }
@@ -1145,15 +1146,18 @@ final class LibraryModel: ObservableObject {
 
     func learned(_ check: PhotoCheck, of item: CullItem) {
         checks[item.id] = check
-        guard let shoot = shoot(of: item.id) else { return }
-        // Many come in a row, and are written together.
-        checksToKeep.insert(shoot.folder)
+        if let shoot = shoot(of: item.id) { saveSoon(shoot.folder) }
+    }
+
+    /// Many come in a row, and are written together.
+    private func saveSoon(_ folder: URL) {
+        checksToKeep.insert(folder)
         guard keepingChecks == nil else { return }
         keepingChecks = Task {
             try? await Task.sleep(for: .seconds(5))
-            for folder in checksToKeep { save(ShootFolder(folder: folder)) }
-            checksToKeep = []
-            keepingChecks = nil
+            let folders = checksToKeep
+            (checksToKeep, keepingChecks) = ([], nil)
+            for folder in folders { save(ShootFolder(folder: folder)) }
         }
     }
 }

@@ -244,7 +244,7 @@ final class ShootingModel: ObservableObject {
     private var isLiveViewResting = false
     private var liveViewSwitch: Task<Void, Never>?
     /// The photos that were copied while shooting, by the camera's own names.
-    private var shotNames: Set<String> = []
+    private var shotNames = RecentNames()
     private var notes: [String] = []
     private var sending: Set<CameraSetting> = []
     private var seriesFolders: SeriesFolders?
@@ -680,7 +680,7 @@ final class ShootingModel: ObservableObject {
             } catch {
                 // It waits for the camera to come back.
                 if CameraError.isLinkLost(error) { throw error }
-                if error is UnknownPhoto || attempt == 3 {
+                if error is UnknownPhoto || attempt == 3 || Self.isFull(error) {
                     tellNotCopied(WaitingPhoto(object: object, place: place, camera: side.name), of: side.name, isHere: await side.session.isHere(object),
                                   because: error.localizedDescription)
                     throw error
@@ -749,7 +749,7 @@ final class ShootingModel: ObservableObject {
             }
             coming = side.coming
             // The names of the other camera's photos say nothing about this one's.
-            shotNames = []
+            shotNames = RecentNames()
             connect(side.name, side.driver, open: side.session)
             while !isConnected, session != nil { try? await Task.sleep(for: .milliseconds(20)) }
         }
@@ -995,7 +995,7 @@ final class ShootingModel: ObservableObject {
         lostAt = nil
         // Another camera can have photos of the same names.
         let waiting = Set((toCopy + rawHold.items).filter { $0.camera == cameraName }.map(\.object.fileName))
-        let missed = MissedPhotos.find(on: card, shot: shotNames, lostAt: since) { waiting.contains($0.name) || importer.isKnown($0) }
+        let missed = MissedPhotos.find(on: card, shot: shotNames.names, lostAt: since) { waiting.contains($0.name) || importer.isKnown($0) }
         guard !missed.isEmpty else { return }
         // After a long break they may belong to another shoot, and that is for the photographer to say.
         guard CameraClock.now.timeIntervalSince(since) < 1800, missed.count <= 200 else {
@@ -1101,12 +1101,15 @@ final class ShootingModel: ObservableObject {
                     await recover(session, from: error)
                     return false
                 }
-                if attempt == 3 { return giveUp(waiting, isHere: isHere, because: error.localizedDescription) }
+                if attempt == 3 || Self.isFull(error) { return giveUp(waiting, isHere: isHere, because: error.localizedDescription) }
                 try? await Task.sleep(for: .milliseconds(300))
             }
         }
         return true
     }
+
+    /// A full drive is as full a moment later, and reading the photo again would only keep the camera busy.
+    private static func isFull(_ error: any Error) -> Bool { (error as? CocoaError)?.code == .fileWriteOutOfSpace }
 
     private func giveUp(_ waiting: WaitingPhoto, isHere: Bool, because reason: String) -> Bool {
         toCopy.removeAll { $0.id == waiting.id }
@@ -1613,6 +1616,7 @@ final class ShootingModel: ObservableObject {
                                               timeZone: .current, calendar: .current))
         let place = shoots.place(for: "Live \(time).mov", camera: "Live view")
         let name = place.slot == nil ? place.fileName : shoots.name(of: place, NameDetails(taken: Date(), camera: cameraName))
+        recorder.onFault = { [weak self] in self?.stopLiveRecording() }
         recorder.start(in: place.folder, as: name, turnedBy: turn.rawValue)
         stayAwake()
     }
@@ -1622,9 +1626,10 @@ final class ShootingModel: ObservableObject {
         let shoot = shoots.current
         Task {
             do {
-                if let url = try await recorder.stop() {
+                if let (url, fault) = try await recorder.stop() {
                     log.add(.event, "The live view is saved as \(url.lastPathComponent)")
                     copies.add(url, of: shoot)
+                    if let fault { problem = "The recording of the live view ended early. What was recorded until then is saved as \(url.lastPathComponent). \(fault.localizedDescription)" }
                 }
             } catch {
                 problem = "The recording of the live view was not saved. \(error.localizedDescription)"
