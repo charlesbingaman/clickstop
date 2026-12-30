@@ -60,6 +60,7 @@ struct AppMenus: Commands {
     }
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) { PurchaseItem(purchases: model.purchases) }
         CommandGroup(replacing: .newItem) {
             item(.newShoot, "New Shoot…", "folder.badge.plus")
             item(.newSet, "New Set…", "plus.rectangle.on.folder")
