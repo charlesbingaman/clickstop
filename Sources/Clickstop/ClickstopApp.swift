@@ -9,7 +9,7 @@ struct ClickstopApp: App {
 
     init() {
         // Otherwise the folder after --library counts as a document to open, and the app starts without a window.
-        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": loc("NO")])
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
     }
 
     var body: some Scene {

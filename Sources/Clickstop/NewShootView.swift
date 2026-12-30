@@ -165,10 +165,10 @@ struct NewShootView: View {
                     folder(loc("RAW"), level: level + 1)
                     file("\(name).\(model.rawEnding)", level: level + 2)
                     folder(loc("JPEG"), level: level + 1)
-                    file(name + loc(".JPG"), level: level + 2)
+                    file(name + ".JPG", level: level + 2)
                 } else {
                     file("\(name).\(model.rawEnding)", level: level + 1)
-                    file(name + loc(".JPG"), level: level + 1)
+                    file(name + ".JPG", level: level + 1)
                 }
             }
             if draft.sendsToLightroom {

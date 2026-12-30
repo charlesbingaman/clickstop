@@ -35,8 +35,8 @@ struct ManualLine: View {
             }
             return caps(shortcut)
         case .run(let commands):
-            guard let ends = Line.ends(of: commands, keys) else { return Text("(no keys)") }
-            return caps(ends.first) + Text(" to ") + caps(ends.last)
+            guard let ends = Line.ends(of: commands, keys) else { return Text(loc("(no keys)")) }
+            return caps(ends.first) + Text(loc(" to ")) + caps(ends.last)
         case .fixed(let shortcut): return caps(shortcut)
         }
     }
@@ -44,7 +44,7 @@ struct ManualLine: View {
     private func caps(_ shortcut: Shortcut) -> Text {
         shortcut.strokes.enumerated().reduce(Text("")) { text, stroke in
             let cap = Text(Image(nsImage: KeyArt.cap(stroke.element, size, isDark: scheme == .dark))).baselineOffset(-size * 0.3)
-            return text + (stroke.offset > 0 ? Text(" then ") : Text("")) + cap
+            return text + (stroke.offset > 0 ? Text(loc(" then ")) : Text("")) + cap
         }
     }
 }

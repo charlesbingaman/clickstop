@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Every text of the app that people see, and whether each language has it.
+
+  scripts/words.py            says what is missing or wrong, and fails if anything is
+  scripts/words.py --missing de   prints the English texts that German still needs, as JSON
+
+A text is written in the code in English, inside loc("…") or right in a control of SwiftUI, as in Text("…"). The translations are in
+Resources/<language>.lproj/Localizable.strings, found by the English text, with %@ for each value in it."""
+import glob, json, os, re, sys
+
+LANGUAGES = ["de", "fr", "es", "it", "ja"]
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONTROLS = r'(?:Text|Button|Label|Toggle|Section|Picker|Menu|LabeledContent|TextField|SecureField|Link|CommandMenu|Stepper|Slider|DisclosureGroup|ContentUnavailableView|Window|WindowGroup|ProgressView|Gauge|GroupBox|\.help|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.navigationTitle|\.navigationSubtitle|\.alert|\.confirmationDialog|\.accessibilityAction\(named:|\.badge|prompt:)\(?\s*'
+ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "'": "'", "0": "\0"}
+
+
+def literals(s):
+    """Every text literal of Swift, as (start, end, parts). A part is a text, or a tuple with the code of a value."""
+    found = []
+
+    def text(i):
+        start, wide = i, s.startswith('"""', i)
+        i += 3 if wide else 1
+        parts, now = [], ""
+        while True:
+            if s.startswith('"""' if wide else '"', i):
+                i += 3 if wide else 1
+                break
+            if s[i] == "\\":
+                if s[i + 1] == "(":
+                    end = code(i + 2, True)
+                    parts += [now, (s[i + 2:end - 1],)]
+                    now, i = "", end
+                    continue
+                if s[i + 1] == "u":
+                    end = s.index("}", i)
+                    now += chr(int(s[i + 3:end], 16))
+                    i = end + 1
+                    continue
+                now += ESCAPES.get(s[i + 1], "")
+                i += 2
+                continue
+            now += s[i]
+            i += 1
+        found.append((start, i, parts + [now]))
+        return i
+
+    def code(i, inside=False):
+        depth = 0
+        while i < len(s):
+            if s.startswith("//", i):
+                i = s.find("\n", i) % (len(s) + 1)
+            elif s.startswith("/*", i):
+                i = s.index("*/", i) + 2
+            elif raw := re.compile(r'(#+)("""|"|/)').match(s, i):
+                i = s.index(raw[2] + raw[1], raw.end()) + len(raw[0])
+            elif s[i] == "/" and re.search(r"[(,=:]\s*$", s[max(0, i - 20):i]) and (pattern := re.compile(r"/[^\s/*](?:[^/\\\n]|\\.)*/").match(s, i)):
+                i = pattern.end()
+            elif s[i] == '"':
+                i = text(i)
+            elif inside and s[i] == ")" and depth == 0:
+                return i + 1
+            else:
+                depth += (s[i] == "(") - (s[i] == ")")
+                i += 1
+        return i
+
+    code(0)
+    return sorted(found, key=lambda each: each[0])
+
+
+def key(parts):
+    if len(parts) == 1:
+        return parts[0]
+    return "".join("%@" if isinstance(part, tuple) else part.replace("%", "%%") for part in parts)
+
+
+def is_text(name):
+    return re.search(r"[A-Za-z]{2}", name) and not re.fullmatch(r"[a-z]+[A-Za-z0-9.]*", name)
+
+
+def wanted():
+    """Each English text, and the places where it is."""
+    keys = {}
+
+    def add(name, place):
+        if name:
+            keys.setdefault(name, []).append(place)
+
+    for path in sorted(glob.glob(f"{root}/Sources/**/*.swift", recursive=True)):
+        s, name = open(path, encoding="utf-8").read(), os.path.relpath(path, f"{root}/Sources")
+        if name.startswith(("Words/", "ClientPage/", "Automation/", "CameraSimulator/")):
+            continue
+        try:
+            all_texts = literals(s)
+        except (IndexError, ValueError):
+            sys.exit(f"{path} cannot be read")
+        for start, end, parts in all_texts:
+            line = s[s.rfind("\n", 0, start) + 1:start]
+            place = f"{name}:{s.count(chr(10), 0, start) + 1}"
+            if re.search(r"\bloc\($", line):
+                context = re.match(r',\s*"([^"]+)"\)', s[end:])
+                add(key(parts) + (f"|{context[1]}" if context else ""), place)
+            elif re.search(r"\bloc\(key: $", line):
+                if len(parts) == 1:
+                    add(parts[0], place)
+            elif len(parts) == 1 and is_text(parts[0]):
+                if re.search(CONTROLS + "$", line) and "Clickstop/" in name and not re.search(r"\bverbatim: $", line):
+                    add(parts[0], place)
+                # The raw values of a choice are its names, and are shown through loc(key:).
+                elif re.search(r"^\s*(?:public |private )?(?:enum [^{]*\{ )?case (?:\w+(?: = \"[^\"]*\")?, )*\w+ = $", line) and re.match(r"[A-Z0-9]", parts[0]) and name.split("/")[0] in SHOWN:
+                    add(parts[0], place)
+    for name, pattern in TABLES:
+        s = open(f"{root}/Sources/{name}", encoding="utf-8").read()
+        for match in re.finditer(pattern, s, re.M):
+            for each in match.groups():
+                if each and re.search(r"[A-Za-z]{2}", each):
+                    add(re.sub(r"\\u\{(\w+)\}", lambda code: chr(int(code[1], 16)), each), name)
+    for each in MORE:
+        add(each, "scripts/words.py")
+    for each in NAMES:
+        keys.pop(each, None)
+    return keys
+
+
+# Modules whose choices are shown under their raw values.
+SHOWN = {"Clickstop", "Assist", "Cameras", "Ingest", "Library", "LiveTools", "Looks", "Shoots", "Shortcuts", "Wireless"}
+# Files whose names are shown through loc(key:), too.
+TABLES = []
+# Texts that are put together, one for each word that can come.
+MORE = []
+# The same in every language.
+NAMES = set()
+
+
+def table(path):
+    s = open(path, encoding="utf-8").read()
+    found = {}
+    for left, right in re.findall(r'^"((?:[^"\\]|\\.)*)" = "((?:[^"\\]|\\.)*)";$', s, re.M):
+        unquote = lambda text: re.sub(r"\\(.)", lambda sign: ESCAPES.get(sign[1], sign[1]), text)
+        if unquote(left) in found:
+            sys.exit(f"{path}: twice: {left}")
+        found[unquote(left)] = unquote(right)
+    lines = [line for line in s.split("\n") if line.startswith('"')]
+    if len(lines) != len(found):
+        sys.exit(f"{path}: {len(lines) - len(found)} lines cannot be read")
+    return found
+
+
+def values(text):
+    """How many values a text takes, and whether it names a place that is not there."""
+    text = text.replace("%%", "")
+    return len(re.findall(r"%@", text)), sorted(int(each) for each in re.findall(r"%(\d+)\$@", text))
+
+
+def main():
+    keys = wanted()
+    if len(sys.argv) > 1 and sys.argv[1] == "--missing":
+        path = f"{root}/Resources/{sys.argv[2]}.lproj/Localizable.strings"
+        have = table(path) if os.path.exists(path) else {}
+        return print(json.dumps({each: keys[each][0] for each in keys if each not in have}, ensure_ascii=False, indent=0))
+    problems = []
+    for language in LANGUAGES:
+        have = table(f"{root}/Resources/{language}.lproj/Localizable.strings")
+        problems += [f"{language}: no translation of “{each}” ({keys[each][0]})" for each in keys if each not in have]
+        problems += [f"{language}: “{each}” is not in the app any more" for each in have if each not in keys]
+        for each, text in have.items():
+            (count, _), (free, placed) = values(each), values(text)
+            if count and not (free == count and not placed or not free and placed == list(range(1, count + 1))):
+                problems.append(f"{language}: “{each}” has {count} values, and its translation “{text}” does not")
+            if not text.strip():
+                problems.append(f"{language}: “{each}” is empty")
+    print("\n".join(problems[:200]) or f"{len(keys)} texts, each in {len(LANGUAGES) + 1} languages")
+    sys.exit(bool(problems))
+
+
+if __name__ == "__main__":
+    main()

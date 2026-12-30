@@ -15,13 +15,13 @@ enum ShortcutsEvents {
             return object("prop", "prop", NSAppleEventDescriptor(typeCode: code(property)), in: shortcuts)
         }
         let names = texts(try await send("core", "getd", [("----", all("pnam"))], limit: 30))
-        let ids = texts(try await send("core", "getd", [("----", all(loc("ID  ")))], limit: 30))
+        let ids = texts(try await send("core", "getd", [("----", all("ID  "))], limit: 30))
         guard names.count == ids.count else { throw Failure(errorDescription: loc("The shortcuts could not be read.")) }
         return zip(ids, names).map { AutomationEvents.AppleShortcut(id: $0, name: $1) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     static func run(_ shortcut: String, with files: [URL], limit: TimeInterval) async throws {
-        let which = object("srct", loc("ID  "), NSAppleEventDescriptor(string: shortcut), in: .null())
+        let which = object("srct", "ID  ", NSAppleEventDescriptor(string: shortcut), in: .null())
         var input = files.map { NSAppleEventDescriptor(fileURL: $0) }
         if input.count > 1 {
             let list = NSAppleEventDescriptor.list()

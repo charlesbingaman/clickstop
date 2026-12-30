@@ -169,7 +169,7 @@ enum PreviewStudio {
         guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for number in 1... {
-            let file = folder.appendingPathComponent(name + ShootFiles.previewEnding + (number == 1 ? "" : " \(number)") + loc(".jpg"))
+            let file = folder.appendingPathComponent(name + ShootFiles.previewEnding + (number == 1 ? "" : " \(number)") + ".jpg")
             do {
                 try (data as Data).write(to: file, options: .withoutOverwriting)
                 return file
