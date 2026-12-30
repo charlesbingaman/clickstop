@@ -38,34 +38,50 @@ import XCTest
         XCTAssertEqual(answer, Access.Answer())
     }
 
+    private func bought(_ item: ShopItem) async throws -> Access.Answer {
+        guard case .done(let answer) = try await shop.get(item, in: NSApp.windows.first) else { throw CancellationError() }
+        return answer
+    }
+
     func testTheTrialBeginsNow() async throws {
-        let result = try await shop.get(.trial, in: NSApp.windows.first)
-        XCTAssertEqual(result, .done)
-        let answer = await shop.answer(), began = try XCTUnwrap(answer.trialBegan)
+        let answer = try await bought(.trial), began = try XCTUnwrap(answer.trialBegan)
         XCTAssertLessThan(abs(began.timeIntervalSinceNow), 60)
         XCTAssertFalse(answer.isBought)
+        // Its own list follows a moment later.
+        try await until { await shop.answer() == answer }
     }
 
     func testTheTrialCannotBeginAgain() async throws {
-        _ = try await shop.get(.trial, in: NSApp.windows.first)
-        let first = await shop.answer().trialBegan
+        let first = try await bought(.trial)
+        try await until { await shop.answer() == first }
         try await Task.sleep(for: .seconds(2))
         _ = try? await shop.get(.trial, in: NSApp.windows.first)
-        let second = await shop.answer().trialBegan
-        XCTAssertNotNil(first)
+        try await Task.sleep(for: .seconds(1))
+        let second = await shop.answer()
         XCTAssertEqual(first, second)
     }
 
     func testBuyingAndGivingBack() async throws {
-        let result = try await shop.get(.unlock, in: NSApp.windows.first)
-        XCTAssertEqual(result, .done)
-        var answer = await shop.answer()
+        let answer = try await bought(.unlock)
         XCTAssertTrue(answer.isBought)
+        try await until { await shop.answer().isBought }
         let bought = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == ShopItem.unlock.rawValue })
         try session.refundTransaction(identifier: bought.identifier)
-        try await until { await !shop.answer().isBought }
-        answer = await shop.answer()
-        XCTAssertTrue(answer.isRefunded)
+        try await until { await shop.answer().isRefunded }
+        let last = await shop.answer()
+        XCTAssertFalse(last.isBought)
+    }
+
+    func testStartingTheTrialOpensTheApp() async throws {
+        let purchases = Purchases(shop: shop)
+        purchases.begin {}
+        try await until { purchases.price != nil }
+        purchases.get(.trial, in: NSApp.windows.first)
+        try await until { purchases.isOpen }
+        XCTAssertEqual(purchases.daysLeft, 14)
+        try await until { !purchases.isBusy }
+        XCTAssertNil(purchases.note)
+        purchases.stop()
     }
 
     func testTheAppOpensByItselfWhenItIsBoughtElsewhere() async throws {

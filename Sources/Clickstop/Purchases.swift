@@ -22,7 +22,11 @@ enum ShopItem: String, CaseIterable {
     case unlock = "app.clickstop.Clickstop.unlock"
 }
 
-enum ShopResult { case done, waiting, cancelled }
+enum ShopResult: Equatable {
+    /// What was bought comes along: for a moment after it, the App Store's own list does not have it yet.
+    case done(Access.Answer)
+    case waiting, cancelled
+}
 
 /// Whether the trial runs, has ended, or is over because Clickstop was bought. Only the version from the App Store has any
 /// limits: without a shop everything is open.
@@ -127,7 +131,10 @@ final class Purchases: ObservableObject {
 
     private func ask() async {
         guard let shop else { return }
-        let answer = await shop.answer()
+        hear(await shop.answer())
+    }
+
+    private func hear(_ answer: Access.Answer) {
         access = access.hearing(answer, at: now())
         look()
         if stage == .bought { note = nil }
@@ -142,8 +149,8 @@ final class Purchases: ObservableObject {
     func get(_ item: ShopItem, in window: NSWindow?) {
         work { [self] shop in
             switch try await shop.get(item, in: window) {
-            case .done:
-                await ask()
+            case .done(let answer):
+                hear(answer)
                 if case .ended(let end) = stage, item == .trial {
                     note = "Your trial with this Apple Account ended on \(end.formatted(date: .long, time: .omitted)). It can be used once."
                 }
@@ -180,15 +187,18 @@ struct AppStoreShop: Shop {
     func answer() async -> Access.Answer {
         var answer = Access.Answer()
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result else { continue }
-            switch ShopItem(rawValue: transaction.productID) {
-            case .trial: answer.trialBegan = transaction.originalPurchaseDate
-            case .unlock: answer.isBought = true
-            case nil: break
-            }
+            if case .verified(let transaction) = result { Self.add(transaction, to: &answer) }
         }
         if !answer.isBought, case .verified(let last)? = await Transaction.latest(for: ShopItem.unlock.rawValue) { answer.isRefunded = last.revocationDate != nil }
         return answer
+    }
+
+    private static func add(_ transaction: Transaction, to answer: inout Access.Answer) {
+        switch ShopItem(rawValue: transaction.productID) {
+        case .trial: answer.trialBegan = transaction.originalPurchaseDate
+        case .unlock: answer.isBought = true
+        case nil: break
+        }
     }
 
     func price() async -> String? { try? await product(.unlock).displayPrice }
@@ -205,7 +215,9 @@ struct AppStoreShop: Shop {
         case .success(let result):
             let transaction = try result.payloadValue
             await transaction.finish()
-            return .done
+            var answer = Access.Answer()
+            Self.add(transaction, to: &answer)
+            return .done(answer)
         case .pending: return .waiting
         case .userCancelled: return .cancelled
         @unknown default: return .cancelled
@@ -232,8 +244,8 @@ struct AppStoreShop: Shop {
 actor PretendShop: Shop {
     private var known: Access.Answer
     private let cost: String?
-    /// What it answers next.
-    private var result = ShopResult.done
+    /// What it answers next in place of selling.
+    private var result: ShopResult?
 
     init(_ answer: Access.Answer, price: String? = "$19.99") { (known, cost) = (answer, price) }
 
@@ -258,9 +270,9 @@ actor PretendShop: Shop {
 
     private func sell(_ item: ShopItem) throws -> ShopResult {
         guard cost != nil else { throw AppStoreShop.Unavailable() }
-        guard result == .done else { return result }
+        if let result { return result }
         if item == .unlock { known.isBought = true } else if known.trialBegan == nil { known.trialBegan = Date() }
-        return .done
+        return .done(known)
     }
 
     func restore() {}

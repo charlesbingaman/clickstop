@@ -1,0 +1,23 @@
+# Buys, waits and gives back with Apple's StoreKit test: no money and no account. Only when something of that has changed, or by hand.
+name: Try the shop
+on:
+  pull_request:
+    paths:
+      - Sources/Clickstop/Purchases.swift
+      - Sources/Trial/**
+      - scripts/store/shop/**
+      - .github/workflows/shop.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shop:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install -q xcodegen && xcodegen generate -s scripts/store/shop/project.yml
+      - run: xcodebuild test -project scripts/store/shop/ShopTest.xcodeproj -scheme ShopTests -destination platform=macOS
