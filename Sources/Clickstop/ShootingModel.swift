@@ -1450,6 +1450,7 @@ final class ShootingModel: ObservableObject {
 
     /// Photos the photographer has chosen, from any shoot, with their marks.
     private func sendToLightroom(_ photos: [PhotoRecord]) {
+        finishEdits()
         var notes: [URL: PhotoMarks] = [:]
         do {
             for photo in photos {

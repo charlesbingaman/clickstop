@@ -321,8 +321,14 @@ struct ExportSheet: View {
 extension ShootingModel {
     /// Opens the sheet for these photos.
     func export(_ photos: [CullItem]) {
+        finishEdits()
         let photos = photos.filter { !$0.record.files.isEmpty }
         if !photos.isEmpty { exported = ExportRequest(photos: photos) }
+    }
+
+    func finishEdits() {
+        desk.finishEdits()
+        library.desk.finishEdits()
     }
 
     /// What is written into a copy of the photo: the photographer and copyright, and the caption and keywords of its shoot or its own.

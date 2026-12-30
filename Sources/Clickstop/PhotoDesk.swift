@@ -832,10 +832,15 @@ final class PhotoDesk: ObservableObject {
         develop()
     }
 
-    /// Before another photo is shown.
-    private func finishAdjusting() {
+    /// Before the photo goes anywhere else, so that a crop still being drawn or a slider just moved goes along.
+    func finishEdits() {
         if cropping != nil { finishCrop() }
         settle()
+    }
+
+    /// Before another photo is shown.
+    private func finishAdjusting() {
+        finishEdits()
         if showsOriginal { showsOriginal = false }
         if isPickingGray { isPickingGray = false }
     }
