@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// What the app can do that has no command, and how photographers ask for it. The app adds what each does and whether it is on.
 public struct BoxCatalog: Sendable {
@@ -10,7 +11,10 @@ public struct BoxCatalog: Sendable {
         let percent: ClosedRange<Double>?
 
         init(_ id: String, _ title: String, _ symbol: String, _ detail: String, _ words: String = "", says: [String] = [], isSwitch: Bool = false, percent: ClosedRange<Double>? = nil) {
-            (self.id, self.title, self.symbol, self.detail, self.words, self.says, self.isSwitch, self.percent) = (id, title, symbol, detail, words, says, isSwitch, percent)
+            (self.id, self.symbol, self.says, self.isSwitch, self.percent) = (id, symbol, says, isSwitch, percent)
+            (self.title, self.detail) = (loc(key: title), loc(key: detail))
+            self.words = WordTable.shared.isEnglish ? words : "\(title) \(words)"
+       
         }
 
         /// - Parameters:
@@ -116,15 +120,15 @@ public struct BoxCatalog: Sendable {
         .init("stack start", "Set Stack Start", "square.stack.3d.down.right", "Focus", "near point mark focus stacking begin", says: ["set stack start", "stack start", "set near", "set near point", "mark near", "set near focus", "set start of stack", "set first focus point"]),
         .init("stack end", "Set Stack End", "square.stack.3d.down.right", "Focus", "far point mark focus stacking", says: ["set stack end", "stack end", "set far", "set far point", "mark far", "set far focus", "set end of stack", "set last focus point", "set end"]),
     ]
-    private static let steps: [Item] = each(["Small", "Medium", "Large"]) { size in .init("focus step \(size)", "\(size) Focus Steps", "arrow.left.and.right", "Focus", "size lens", says: ["\(size) focus steps", "\(size) focus step", "focus steps \(size)", "focus step \(size)", "focus step size \(size)"]) }
+    private static let steps: [Item] = each(["Small", "Medium", "Large"]) { size in .init("focus step \(size)", loc("\(loc(key: size)) Focus Steps"), "arrow.left.and.right", "Focus", "size lens", says: ["\(size) focus steps", "\(size) focus step", "focus steps \(size)", "focus step \(size)", "focus step size \(size)"]) }
     private static let peaking: [Item] = colors + strengths
-    private static let colors: [Item] = each(["Green", "Red", "Yellow", "Blue", "White"]) { color in .init("peaking \(color)", "\(color) Focus Peaking", "scope", "Focus Peaking", "color colour", says: ["\(color) peaking", "peaking \(color)", "peaking color \(color)", "peaking colour \(color)", "focus peaking \(color)", "focus peaking color \(color)", "make peaking \(color)"]) }
-    private static let strengths: [Item] = each(["Low", "Medium", "High"]) { strength in .init("peaking \(strength)", "Focus Peaking Sensitivity \(strength)", "scope", "Focus Peaking", "strength amount", says: ["peaking \(strength)", "\(strength) peaking", "peaking sensitivity \(strength)", "peaking strength \(strength)", "\(strength) peaking sensitivity", strength == "High" ? "more peaking" : strength == "Low" ? "less peaking" : "medium peaking"]) }
+    private static let colors: [Item] = each(["Green", "Red", "Yellow", "Blue", "White"]) { color in .init("peaking \(color)", loc("\(loc(key: color)) Focus Peaking"), "scope", "Focus Peaking", "color colour", says: ["\(color) peaking", "peaking \(color)", "peaking color \(color)", "peaking colour \(color)", "focus peaking \(color)", "focus peaking color \(color)", "make peaking \(color)"]) }
+    private static let strengths: [Item] = each(["Low", "Medium", "High"]) { strength in .init("peaking \(strength)", loc("Focus Peaking Sensitivity \(loc(key: strength))"), "scope", "Focus Peaking", "strength amount", says: ["peaking \(strength)", "\(strength) peaking", "peaking sensitivity \(strength)", "peaking strength \(strength)", "\(strength) peaking sensitivity", strength == "High" ? "more peaking" : strength == "Low" ? "less peaking" : "medium peaking"]) }
     private static let limits: [Item] = [.init("highlight limit", "Highlight Warning Limit", "sun.max.trianglebadge.exclamationmark", "Live View", "zebra clipping level threshold", says: ["zebra", "zebras", "zebra level", "zebra limit", "highlight limit", "highlight warning", "highlight warning at", "clipping level", "blown highlights"], percent: 60...100),
                                          .init("shadow limit", "Shadow Warning Limit", "moon", "Live View", "clipping level threshold", says: ["shadow limit", "shadow warning", "shadow warning at", "blocked shadows"], percent: 0...30)]
     private static let corners: [Item] = each(["Top Left", "Bottom Left", "Bottom Right"]) { corner in
         let other = corner.replacingOccurrences(of: "Top", with: "Upper").replacingOccurrences(of: "Bottom", with: "Lower")
-        return .init("corner \(corner)", "Histogram at the \(corner)", "chart.bar.fill", "Histogram View", "move corner position place", says: [corner, other].flatMap { corner in ["histogram \(corner)", "histogram to \(corner)", "histogram at \(corner)", "histogram in \(corner)", "move histogram to \(corner)", "move histogram \(corner)", "put histogram \(corner)", "put histogram in \(corner)", "put histogram at \(corner)", "move histogram to \(corner) corner", "histogram in \(corner) corner"] })
+        return .init("corner \(corner)", loc("Histogram at the \(loc(key: corner))"), "chart.bar.fill", "Histogram View", "move corner position place", says: [corner, other].flatMap { corner in ["histogram \(corner)", "histogram to \(corner)", "histogram at \(corner)", "histogram in \(corner)", "move histogram to \(corner)", "move histogram \(corner)", "put histogram \(corner)", "put histogram in \(corner)", "put histogram at \(corner)", "move histogram to \(corner) corner", "histogram in \(corner) corner"] })
     }
     private static let scopes: [Item] = [
         .init("channels Colors and Brightness", "Histogram with Colors and Brightness", "chart.bar.fill", "Histogram View", "rgb channels", says: ["rgb histogram", "color histogram", "colour histogram"]),
@@ -140,23 +144,23 @@ public struct BoxCatalog: Sendable {
         .init("crop border", "Crop Border", "crop", "Crop Lines", "outline frame", says: ["crop border", "crop outline"], isSwitch: true),
     ]
     private static let shapes: [Item] = crops.map { shape, others in
-        .init("crop \(shape)", "Crop Lines \(shape)", "crop", "Crop Lines", "frame format shape ratio aspect " + others.joined(separator: " "), says: ([shape] + others).flatMap { ["crop \($0)", "\($0) crop", "crop to \($0)", "crop lines \($0)", "\($0) crop lines", "\($0) frame", "crop for \($0)", "\($0) format", "show \($0) crop"] })
+        .init("crop \(shape)", loc("Crop Lines \(shape)"), "crop", "Crop Lines", "frame format shape ratio aspect " + others.joined(separator: " "), says: ([shape] + others).flatMap { ["crop \($0)", "\($0) crop", "crop to \($0)", "crop lines \($0)", "\($0) crop lines", "\($0) frame", "crop for \($0)", "\($0) format", "show \($0) crop"] })
     }
     private static let overlay: [Item] = [
         .init("overlay last", "Lay the Last Photo over the Live View", "photo.on.rectangle", "Overlay", "onion skin ghost newest", says: ["overlay last photo", "overlay previous photo", "last photo overlay", "last photo as overlay", "onion skin last photo", "overlay last shot"]),
         .init("overlay file", "Choose Overlay Picture\u{2026}", "photo.badge.plus", "Overlay", "load layout file png comp magazine cover", says: ["load overlay", "load overlay picture", "load overlay image", "choose overlay", "choose overlay picture", "import overlay", "open overlay", "add overlay picture", "load layout", "choose layout picture", "overlay file", "overlay logo", "magazine cover"]),
         .init("overlay opacity", "Overlay Opacity", "circle.lefthalf.filled", "Overlay", "transparency transparent strength onion skin", says: ["overlay opacity", "opacity", "opacity of overlay", "overlay transparency", "onion skin opacity", "picture opacity", "overlay strength", "overlay"], percent: 5...100),
     ]
-    private static let blends: [Item] = each(["Normal", "Multiply", "Screen", "Difference"]) { blend in .init("blend \(blend)", "Overlay Blending: \(blend)", "square.on.square", "Overlay", "blend mode", says: ["blend \(blend)", "\(blend) blending", "overlay \(blend)", "\(blend) overlay", "blend mode \(blend)", "overlay blend \(blend)", "overlay blending \(blend)"]) }
+    private static let blends: [Item] = each(["Normal", "Multiply", "Screen", "Difference"]) { blend in .init("blend \(blend)", loc("Overlay Blending: \(loc(key: blend))"), "square.on.square", "Overlay", "blend mode", says: ["blend \(blend)", "\(blend) blending", "overlay \(blend)", "\(blend) overlay", "blend mode \(blend)", "overlay blend \(blend)", "overlay blending \(blend)"]) }
     private static let tints: [Item] = each(["Graphite", "Neutral", "Midnight", "Forest", "Umber", "Plum"]) { tint in
         let color = ["Graphite": "standard", "Neutral": "gray", "Midnight": "blue", "Forest": "green", "Umber": "brown", "Plum": "purple"][tint] ?? ""
-        return .init("tint \(tint)", "App Tint: \(tint)", "paintpalette", "Appearance", "color colour theme app window \(color)", says: [tint, color].flatMap { ["tint \($0)", "\($0) tint", "\($0) theme", "\($0) app color", "make app \($0)", "\($0) window"] })
+        return .init("tint \(tint)", loc("App Tint: \(loc(key: tint))"), "paintpalette", "Appearance", "color colour theme app window \(color)", says: [tint, color].flatMap { ["tint \($0)", "\($0) tint", "\($0) theme", "\($0) app color", "make app \($0)", "\($0) window"] })
     }
     private static let around: [(String, [String])] = [("Match Toolbar", ["toolbar"]), ("Match Background", ["window"]), ("White", ["white"]), ("Light Gray", ["light gray", "light grey"]), ("Middle Gray", ["middle gray", "middle grey", "gray", "grey", "18% gray", "18% grey", "neutral gray", "medium gray", "medium grey", "mid gray"]), ("Dark Gray", ["dark gray", "dark grey"]), ("Black", ["black"])]
     private static let surrounds: [Item] = around.map { name, colors in
-        .init("surround \(name)", "\(name) around the Picture", "square.inset.filled", "Appearance", "background surround color", says: colors.flatMap { ["\($0) background", "background \($0)", "make background \($0)", "\($0) surround", "surround \($0)", "\($0) around photo", "\($0) around picture", "background color \($0)", "set background to \($0)"] })
+        .init("surround \(name)", loc("\(loc(key: name)) around the Picture"), "square.inset.filled", "Appearance", "background surround color", says: colors.flatMap { ["\($0) background", "background \($0)", "make background \($0)", "\($0) surround", "surround \($0)", "\($0) around photo", "\($0) around picture", "background color \($0)", "set background to \($0)"] })
     }
-    private static let glasses: [Item] = each(["Clear", "Standard", "Tinted", "Solid"]) { glass in .init("glass \(glass)", "\(glass) Glass", "square.on.circle", "Appearance", "liquid transparency transparent controls", says: ["glass \(glass)", "\(glass) glass", "liquid glass \(glass)"] + (glass == "Solid" ? ["no glass", "glass off", "turn off glass", "no transparency", "turn off liquid glass", "liquid glass off"] : [])) }
+    private static let glasses: [Item] = each(["Clear", "Standard", "Tinted", "Solid"]) { glass in .init("glass \(glass)", loc("\(loc(key: glass)) Glass"), "square.on.circle", "Appearance", "liquid transparency transparent controls", says: ["glass \(glass)", "\(glass) glass", "liquid glass \(glass)"] + (glass == "Solid" ? ["no glass", "glass off", "turn off glass", "no transparency", "turn off liquid glass", "liquid glass off"] : [])) }
     private static let looks: [Item] = [
         .init("night brightness", "Night Mode Brightness", "moon", "Appearance", "dim darker red", says: ["night brightness", "night mode brightness", "night mode"], percent: 15...100),
         .init("night all", "Night Mode on All Displays", "moon", "Appearance", "client second screen", says: ["night mode everywhere"], isSwitch: true),
@@ -189,35 +193,35 @@ public struct BoxCatalog: Sendable {
     // MARK: What has a name of its own
 
     public static func shoot(_ id: String, _ title: String, obstacle: String? = nil) -> BoxStock.Entry {
-        .init("shoot \(id)", "Open Shoot \u{201C}\(title)\u{201D}", "folder", detail: "Shoots", words: "go back continue session project job last", says: ["shoot \(title)", "\(title) shoot", title], obstacle: obstacle)
+        .init("shoot \(id)", loc("Open Shoot \u{201C}\(title)\u{201D}"), "folder", detail: loc("Shoots"), words: "go back continue session project job last", says: ["shoot \(title)", "\(title) shoot", title], obstacle: obstacle)
     }
 
     public static func set(_ title: String, obstacle: String? = nil) -> BoxStock.Entry {
-        .init("set \(title)", "Go to Set \u{201C}\(title)\u{201D}", "folder", detail: "Sets of This Shoot", words: "switch change look product", says: ["set \(title)", "\(title) set", title], obstacle: obstacle)
+        .init("set \(title)", loc("Go to Set \u{201C}\(title)\u{201D}"), "folder", detail: loc("Sets of This Shoot"), words: "switch change look product", says: ["set \(title)", "\(title) set", title], obstacle: obstacle)
     }
 
     public static func setup(_ id: String, _ title: String) -> BoxStock.Entry {
-        .init("setup \(id)", title, "bookmark", detail: "Setup", words: "preset", says: ["\(title) setup", "setup \(title)", "\(title) preset", "preset \(title)"])
+        .init("setup \(id)", title, "bookmark", detail: loc("Setup"), words: "preset", says: ["\(title) setup", "setup \(title)", "\(title) preset", "preset \(title)"])
     }
 
     public static func appearance(_ name: String) -> BoxStock.Entry {
-        .init("look \(name)", "\(name) Appearance", ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: "Appearance", words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
+        .init("look \(name)", loc("\(name == "Light" ? loc("Light", "appearance") : loc(key: name)) Appearance"), ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: loc("Appearance"), words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
     }
 
-    public static func layout(_ id: String, _ title: String) -> BoxStock.Entry { .init("layout \(id)", title, "rectangle.split.2x1", detail: "Layout", words: "panels arrange screen", says: ["layout \(title)", "\(title) layout"]) }
+    public static func layout(_ id: String, _ title: String) -> BoxStock.Entry { .init("layout \(id)", title, "rectangle.split.2x1", detail: loc("Layout"), words: "panels arrange screen", says: ["layout \(title)", "\(title) layout"]) }
 
     public static func grid(_ name: String) -> BoxStock.Entry {
         let others = ["Thirds": ["rule of thirds", "thirds grid"], "Golden Ratio": ["golden ratio", "phi grid", "golden mean"], "Golden Spiral": ["golden spiral", "fibonacci", "fibonacci spiral", "spiral"], "Golden Triangles": ["triangles"], "Diagonals": ["diagonal", "diagonal lines"],
                       "Center": ["center lines", "center cross", "crosshair", "cross hair", "center mark"], "Safe Area": ["title safe", "action safe", "safe areas"], "Your Own Lines": ["my own lines", "custom lines"]][name] ?? []
-        return .init("grid \(name)", name.hasSuffix("Lines") || name == "Grid" || name == "Frame" ? "Lines: \(name)" : name, "grid", detail: "Grid Lines", words: "overlay rule composition guides", says: ["\(name) grid", "\(name) overlay", "\(name) lines", "\(name) guides"] + (name == "Grid" || name == "Frame" || name == "Center" ? [] : [name]) + others)
+        return .init("grid \(name)", name.hasSuffix("Lines") || name == "Grid" || name == "Frame" ? loc("Lines: \(loc(key: name))") : loc(key: name), "grid", detail: loc("Grid Lines"), words: "overlay rule composition guides", says: ["\(name) grid", "\(name) overlay", "\(name) lines", "\(name) guides"] + (name == "Grid" || name == "Frame" || name == "Center" ? [] : [name]) + others)
     }
 
     public static func scope(_ name: String, _ symbol: String) -> BoxStock.Entry {
         let others = ["Waveform": ["wave form", "luma waveform"], "Parade": ["rgb parade", "color parade"], "Vectorscope": ["vector scope", "color scope"], "Zones": ["zone system", "ansel adams"]][name] ?? []
-        return .init("scope \(name)", name, symbol, detail: "Histogram View", words: "scope exposure", says: [name, "\(name) view", "\(name) scope"] + others)
+        return .init("scope \(name)", loc(key: name), symbol, detail: loc("Histogram View"), words: "scope exposure", says: [name, "\(name) view", "\(name) scope"] + others)
     }
 
-    public static func search(_ id: String, _ name: String) -> BoxStock.Entry { .init("search \(id)", name, "folder.badge.gearshape", detail: "Saved Search", words: "smart album", says: ["search \(name)", "\(name) album"]) }
+    public static func search(_ id: String, _ name: String) -> BoxStock.Entry { .init("search \(id)", name, "folder.badge.gearshape", detail: loc("Saved Search"), words: "smart album", says: ["search \(name)", "\(name) album"]) }
 
     /// Pages of Settings and what is on them.
     public static let panes: [(name: String, entry: BoxStock.Entry)] = [
@@ -226,6 +230,6 @@ public struct BoxCatalog: Sendable {
     ].map { name, symbol, words in
         let others = ["Files": ["file names", "change file name", "change file names", "file naming", "rename files", "naming", "naming template", "folder names", "where photos are saved", "change folder", "shoots folder", "change save location"], "Shortcuts": ["change shortcuts", "customize shortcuts", "customise shortcuts", "edit shortcuts", "change keys"],
                       "Setups": ["edit setups", "manage setups", "manage presets", "rename setup", "delete setup"], "Appearance": ["change colors", "change colours", "change theme", "theme", "themes"], "Automation": ["automation", "applescript", "scripts"]][name] ?? []
-        return (name, .init("pane \(name)", "\(name) Settings", symbol, detail: "Settings", words: "preferences options " + words, says: ["\(name) preferences", "\(name) settings", "\(name) options"] + others))
+        return (name, .init("pane \(name)", loc("\(loc(key: name)) Settings"), symbol, detail: loc("Settings"), words: "preferences options " + words, says: ["\(name) preferences", "\(name) settings", "\(name) options"] + others))
     }
 }

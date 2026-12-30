@@ -3,6 +3,7 @@ import Automation
 import Combine
 import Library
 import Shoots
+import Words
 
 /// Runs the photographer's own shortcuts when something happens. They run beside the app, one after the other, so that a slow
 /// or broken one holds nothing up.
@@ -14,22 +15,22 @@ final class AutomationEvents: ObservableObject {
 
         var title: String {
             switch self {
-            case .photo: "A photo is saved"
-            case .pick: "A photo is picked"
-            case .series: "A series is finished"
-            case .set: "A set starts"
-            case .shoot: "A shoot starts"
-            case .camera: "A camera connects"
+            case .photo: loc("A photo is saved")
+            case .pick: loc("A photo is picked")
+            case .series: loc("A series is finished")
+            case .set: loc("A set starts")
+            case .shoot: loc("A shoot starts")
+            case .camera: loc("A camera connects")
             }
         }
 
         /// What the shortcut gets as its input.
         var input: String {
             switch self {
-            case .photo, .pick: "Gets the photo: its JPEG, or else its RAW"
-            case .series: "Gets all photos of the series"
-            case .set, .shoot: "Gets the folder"
-            case .camera: "Gets the name of the camera"
+            case .photo, .pick: loc("Gets the photo: its JPEG, or else its RAW")
+            case .series: loc("Gets all photos of the series")
+            case .set, .shoot: loc("Gets the folder")
+            case .camera: loc("Gets the name of the camera")
             }
         }
     }
@@ -205,7 +206,7 @@ final class AutomationEvents: ObservableObject {
             return model.log.add(.event, "The shortcut \u{201C}\(job.shortcut.name)\u{201D} ran, because \(job.event.title.lowercased())")
         }
         let reason = said.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = "The shortcut \u{201C}\(job.shortcut.name)\u{201D} did not finish. \(reason.isEmpty ? "Try it in the Shortcuts app." : reason)"
+        let text = loc("The shortcut \u{201C}\(job.shortcut.name)\u{201D} did not finish. \(reason.isEmpty ? loc("Try it in the Shortcuts app.") : reason)")
         // Said once, not with each photo of a burst. The log has them all.
         if fault == nil { model.report(text) } else { model.log.add(.problem, text) }
         fault = text
@@ -214,7 +215,7 @@ final class AutomationEvents: ObservableObject {
     /// Reads which shortcuts there are.
     func look() async {
         if Sandbox.isOn {
-            do { all = try await ShortcutsEvents.list() } catch { fault = "The shortcuts could not be read. \(error.localizedDescription)" }
+            do { all = try await ShortcutsEvents.list() } catch { fault = loc("The shortcuts could not be read. \(error.localizedDescription)") }
             return
         }
         let (status, text, _) = await call(["list", "--show-identifiers"], isJob: false)

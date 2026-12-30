@@ -1,0 +1,6 @@
+"NSAppleEventsUsageDescription" = "Clickstopは、「設定」＞「オートメーション」で選んだショートカットを実行します。";
+"NSLocalNetworkUsageDescription" = "Clickstopは、Wi-Fiで接続するために、このネットワークでカメラを探します。";
+"NSMicrophoneUsageDescription" = "Clickstopは、音声コントロールがオンの間、「Camera, next set」のような音声コマンドを聞き取ります。音声はこのMacから出ることはなく、保存もされません。";
+"NSRemovableVolumesUsageDescription" = "macOSは、カメラ内のカードをリムーバブルボリュームとして扱います。Clickstopは、カメラの操作と写真のコピーのためにアクセスを必要とします。";
+"NSSpeechRecognitionUsageDescription" = "Clickstopは、このMac上で、音声コマンドをカメラの設定やマークに変換します。";
+"NSHumanReadableCopyright" = "© 2026 Charles Bingaman. All rights reserved.";

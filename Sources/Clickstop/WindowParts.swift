@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import Words
 
 /// The first place of every toolbar in the main window. It is there in each mode, so what follows it never moves.
 struct MarkItem: CustomizableToolbarContent {
@@ -403,7 +404,7 @@ struct SidebarEdge: View {
             .help("Drag to resize. Double-click to reset.")
             .accessibilityElement()
             .accessibilityLabel("Resize the sidebar")
-            .accessibilityValue("\(Int(shown)) points")
+            .accessibilityValue(loc("\(Int(shown)) points"))
             .accessibilityAdjustableAction { set(shown + ($0 == .increment ? 20 : -20)) }
     }
 
@@ -460,7 +461,7 @@ struct SidebarButton: View {
     init(_ place: SidebarPlace) { _isShown = AppStorage(wrappedValue: true, place.shows, store: Storage.defaults) }
 
     var body: some View {
-        LeadingButton(isShown ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left") { isShown.toggle() }
-            .help("\(isShown ? "Hide" : "Show") the list on the left (⌃⌘S)")
+        LeadingButton(isShown ? loc("Hide Sidebar") : loc("Show Sidebar"), systemImage: "sidebar.left") { isShown.toggle() }
+            .help(loc("\(isShown ? loc("Hide") : loc("Show")) the list on the left (⌃⌘S)"))
     }
 }

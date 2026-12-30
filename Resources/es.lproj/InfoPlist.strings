@@ -1,0 +1,6 @@
+"NSAppleEventsUsageDescription" = "Clickstop ejecuta los atajos que eliges en Ajustes > Automatización.";
+"NSLocalNetworkUsageDescription" = "Clickstop busca tu cámara en esta red para conectarse a ella por Wi-Fi.";
+"NSMicrophoneUsageDescription" = "Clickstop escucha órdenes habladas, como «Camera, next set», mientras el control por voz está activado. El sonido se queda en este Mac y no se guarda.";
+"NSRemovableVolumesUsageDescription" = "macOS trata la tarjeta de tu cámara como un volumen extraíble. Clickstop la necesita para controlar la cámara y copiar tus fotos.";
+"NSSpeechRecognitionUsageDescription" = "Clickstop convierte las órdenes habladas en ajustes de la cámara y marcas, en este Mac.";
+"NSHumanReadableCopyright" = "© 2026 Charles Bingaman. Todos los derechos reservados.";

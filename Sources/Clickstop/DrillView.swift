@@ -2,6 +2,7 @@ import AppKit
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Names a command and waits for its key. While it runs, the keys do nothing else.
 @MainActor
@@ -130,13 +131,13 @@ struct DrillView: View {
 
     private var choice: some View {
         VStack(spacing: 28) {
-            PageHead(symbol: "keyboard", title: "Practice Shortcuts",
-                     text: "Clickstop names a command, and you press its key. Nothing happens to your photos or your camera, and what you miss comes again.") { EmptyView() }
+            PageHead(symbol: "keyboard", title: loc("Practice Shortcuts"),
+                     text: loc("Clickstop names a command, and you press its key. Nothing happens to your photos or your camera, and what you miss comes again.")) { EmptyView() }
             Form {
                 Picker("Practice", selection: $subject) {
-                    Text("Keys for \(help.mainUse.title)").tag(Subject.use)
+                    Text(loc("Keys for \(help.mainUse.title)")).tag(Subject.use)
                     Divider()
-                    ForEach(KeySection.allCases, id: \.self) { Text($0.rawValue).tag(Subject.section($0)) }
+                    ForEach(KeySection.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag(Subject.section($0)) }
                 }
                 Picker("You mostly shoot", selection: Binding(get: { help.mainUse }, set: { help.use = $0 })) {
                     ForEach(MainUse.allCases) { Text($0.title).tag($0) }
@@ -144,7 +145,7 @@ struct DrillView: View {
             }
             .equallyWide()
             .fixedSize()
-            Button("Start with \(commands.count) Keys") { start(commands) }
+            Button(loc("Start with \(commands.count) Keys")) { start(commands) }
                 .buttonStyle(.keyed(.borderedProminent)).controlSize(.large).keyboardShortcut(.defaultAction).disabled(commands.isEmpty)
         }
     }
@@ -195,7 +196,7 @@ struct DrillView: View {
             switch keys.reply {
             case .half: Text("And now the second key").foregroundStyle(.secondary)
             case .wrong(let other):
-                Label(other.map { "That is \u{201C}\($0.title)\u{201D}." } ?? "Not this one. Try again.", systemImage: "xmark.circle").foregroundStyle(Theme.alert)
+                Label(other.map { loc("That is \u{201C}\($0.title)\u{201D}.") } ?? loc("Not this one. Try again."), systemImage: "xmark.circle").foregroundStyle(Theme.alert)
             case .none where !drill.isRevealed: Text("Press the key").foregroundStyle(.secondary)
             case .none: Text("Press it once now. It comes again in a moment.").foregroundStyle(.secondary)
             case .right: EmptyView()
@@ -208,9 +209,9 @@ struct DrillView: View {
     private func result(_ drill: Drill) -> some View {
         let isOne = drill.missed.count == 1
         return VStack(spacing: 24) {
-            PageHead(symbol: drill.missed.isEmpty ? "checkmark.seal" : "keyboard", title: drill.missed.isEmpty ? "You Know Them All" : "\(drill.knownAtOnce) of \(drill.count) Right Away",
-                     text: drill.missed.isEmpty ? "Try another part of the app, or come back in a few days."
-                         : isOne ? "This one took a second look. It comes first the next time." : "These took a second look. They come first the next time.") { EmptyView() }
+            PageHead(symbol: drill.missed.isEmpty ? "checkmark.seal" : "keyboard", title: drill.missed.isEmpty ? loc("You Know Them All") : loc("\(drill.knownAtOnce) of \(drill.count) Right Away"),
+                     text: drill.missed.isEmpty ? loc("Try another part of the app, or come back in a few days.")
+                         : isOne ? loc("This one took a second look. It comes first the next time.") : loc("These took a second look. They come first the next time.")) { EmptyView() }
             if !drill.missed.isEmpty {
                 ScrollView { KeyTable(commands: drill.missed) }.frame(maxWidth: ManualPage.width, maxHeight: CGFloat(min(drill.missed.count, 7)) * 35)
             }
@@ -219,7 +220,7 @@ struct DrillView: View {
                 if drill.missed.isEmpty {
                     Button("Again") { start(keys.commands) }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button(isOne ? "Practice It Again" : "Practice These \(drill.missed.count) Again") { start(drill.missed) }.buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
+                    Button(isOne ? loc("Practice It Again") : loc("Practice These \(drill.missed.count) Again")) { start(drill.missed) }.buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
                 }
             }
             .controlSize(.large)

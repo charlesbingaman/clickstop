@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// Where the photo strip and the camera controls sit around the live view. The names are in people's settings.
 public enum PanelLayout: String, Codable, CaseIterable, Sendable {
@@ -26,12 +27,12 @@ public enum PanelLayout: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .photosLeft: "Photos Left, Controls Below"
-        case .photosRight: "Photos Right, Controls Below"
-        case .controlsLeft: "Controls Left, Photos Below"
-        case .controlsRight: "Controls Right, Photos Below"
-        case .sidesControlsRight: "Photos Left, Controls Right"
-        case .sidesControlsLeft: "Controls Left, Photos Right"
+        case .photosLeft: loc("Photos Left, Controls Below")
+        case .photosRight: loc("Photos Right, Controls Below")
+        case .controlsLeft: loc("Controls Left, Photos Below")
+        case .controlsRight: loc("Controls Right, Photos Below")
+        case .sidesControlsRight: loc("Photos Left, Controls Right")
+        case .sidesControlsLeft: loc("Controls Left, Photos Right")
         }
     }
 

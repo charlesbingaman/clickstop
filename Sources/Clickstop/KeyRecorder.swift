@@ -2,6 +2,7 @@ import AppKit
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Listens for the next keys, and makes a shortcut of them.
 @MainActor
@@ -121,7 +122,7 @@ final class KeyRecorder: ObservableObject {
         case .zone(let zone, let index):
             guard sets.indices.contains(index), let key = shortcut.single?.key else { return nil }
             if let other = sets[index].buttons.indices.first(where: { $0 != zone && sets[index].buttons[$0].key == key }) {
-                (words, canTake) = (["\(key) is the key of zone \(other + 1) already."], false)
+                (words, canTake) = ([loc("\(key) is the key of zone \(other + 1) already.")], false)
             }
         }
         return words.isEmpty ? nil : Clash(target: target, shortcut: shortcut, words: words.prefix(3).joined(separator: " "), canTake: canTake)
@@ -129,13 +130,13 @@ final class KeyRecorder: ObservableObject {
 
     static func words(for conflict: KeyMap.Conflict, _ shortcut: Shortcut) -> String {
         switch conflict {
-        case .command(let other, let theirs) where theirs == shortcut: "\(shortcut.title) is used for \u{201C}\(other.title)\u{201D}."
+        case .command(let other, let theirs) where theirs == shortcut: loc("\(shortcut.title) is used for \u{201C}\(other.title)\u{201D}.")
         case .command(let other, let theirs) where theirs.strokes.count < shortcut.strokes.count:
-            "\(theirs.title) alone is used for \u{201C}\(other.title)\u{201D}, and does not wait for a second key."
-        case .command(let other, let theirs): "\(shortcut.title) begins \(theirs.title), which is used for \u{201C}\(other.title)\u{201D}."
-        case .marking(let name): "\(shortcut.title) is the key of the marking button \(name)."
-        case .fixed(let fixed): "\(shortcut.title) is always used for \u{201C}\(fixed.title)\u{201D}."
-        case .system: "The Mac uses \(shortcut.title) itself."
+            loc("\(theirs.title) alone is used for \u{201C}\(other.title)\u{201D}, and does not wait for a second key.")
+        case .command(let other, let theirs): loc("\(shortcut.title) begins \(theirs.title), which is used for \u{201C}\(other.title)\u{201D}.")
+        case .marking(let name): loc("\(shortcut.title) is the key of the marking button \(name).")
+        case .fixed(let fixed): loc("\(shortcut.title) is always used for \u{201C}\(fixed.title)\u{201D}.")
+        case .system: loc("The Mac uses \(shortcut.title) itself.")
         }
     }
 
@@ -144,7 +145,7 @@ final class KeyRecorder: ObservableObject {
     private func give(_ shortcut: Shortcut, to target: Target) {
         switch target {
         case .command(let command, let old):
-            settings.changeKeys("Change Shortcut", undo: undo) { $0.give(shortcut, to: command, insteadOf: old) }
+            settings.changeKeys(loc("Change Shortcut"), undo: undo) { $0.give(shortcut, to: command, insteadOf: old) }
         case .marking(let index):
             guard let key = shortcut.single?.key, settings.choices.markSets.indices.contains(index) else { return }
             var keys = settings.keys

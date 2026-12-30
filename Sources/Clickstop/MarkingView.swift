@@ -2,6 +2,7 @@ import AppKit
 import LiveTools
 import Shoots
 import SwiftUI
+import Words
 
 extension PhotoMarks.Color {
     /// The colors Lightroom uses for its labels.
@@ -83,10 +84,10 @@ struct MarkSwitches: View {
         }
         .buttonStyle(PanelButton(isOn: isOn))
         .disabled(desk.items.isEmpty)
-        .help("\(set.name): mark photos (\(set.key)). Control-click to change it.")
+        .help(loc("\(set.name): mark photos (\(set.key)). Control-click to change it."))
         .accessibilityLabel(set.name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-        .contextMenu { Button("Edit \(set.name)…", systemImage: "pencil") { settings.editedMarkSet = index } }
+        .contextMenu { Button(loc("Edit \(set.name)…"), systemImage: "pencil") { settings.editedMarkSet = index } }
     }
 }
 
@@ -135,7 +136,7 @@ private struct StripZones: View {
             MarkZones(desk: desk, marks: desk.marks, set: set, item: item)
                 .frame(width: place.width, height: place.height)
                 .contextMenu {
-                    Button("Edit \(set.name)…", systemImage: "pencil") { settings.editedMarkSet = index }
+                    Button(loc("Edit \(set.name)…"), systemImage: "pencil") { settings.editedMarkSet = index }
                     Button("Stop Marking") { desk.stopMarking() }
                 }
                 .offset(x: place.minX, y: place.minY)
@@ -417,7 +418,7 @@ struct MarkLabel: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(Theme.text(look.size == .large ? 17 : 15, .semibold))
                     if look.labels == .full, look.size != .compact {
-                        Text("Key \(button.key)").font(Theme.text(11)).opacity(0.75)
+                        Text(loc("Key \(button.key)")).font(Theme.text(11)).opacity(0.75)
                     }
                 }
                 .lineLimit(1)
@@ -451,9 +452,9 @@ extension MarkButton {
     /// "Pick, 5 stars, next photo. Press and hold: reject." The zone itself has only the name or the icon and the key on it.
     var words: String {
         // Only the first letter, because of Lightroom.
-        func list(_ actions: [MarkAction]) -> String { actions.map { $0.title.prefix(1).lowercased() + $0.title.dropFirst() }.joined(separator: ", ") }
+        func list(_ actions: [MarkAction]) -> String { actions.map { $0.title.startInSentence }.joined(separator: ", ") }
         let tapped = list(actions)
-        return [actions.isEmpty ? nil : "\(tapped.prefix(1).uppercased())\(tapped.dropFirst()).", hold.isEmpty ? nil : "Press and hold: \(list(hold))."].compactMap { $0 }.joined(separator: " ")
+        return [actions.isEmpty ? nil : "\(tapped.prefix(1).uppercased())\(tapped.dropFirst()).", hold.isEmpty ? nil : loc("Press and hold: \(list(hold)).")].compactMap { $0 }.joined(separator: " ")
     }
 }
 
@@ -530,7 +531,7 @@ struct MarkBadge: View {
             .frame(height: hasGround ? 20 : 14)
             .background { if hasGround { Capsule().fill(.regularMaterial) } }
             .accessibilityElement()
-            .accessibilityLabel([marks.spoken, isDrawnOn ? "with a drawing" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityLabel([marks.spoken, isDrawnOn ? loc("with a drawing") : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         }
     }
 }
@@ -538,7 +539,7 @@ struct MarkBadge: View {
 extension PhotoMarks {
     /// "pick, 3 stars, red"
     var spoken: String {
-        [flag?.rawValue, stars > 0 ? (stars == 1 ? "1 star" : "\(stars) stars") : nil, color?.rawValue].compactMap { $0 }.joined(separator: ", ")
+        [flag.map { loc(key: $0.rawValue) }, stars > 0 ? (stars == 1 ? loc("1 star") : loc("\(stars) stars")) : nil, color.map { loc(key: $0.rawValue) }].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

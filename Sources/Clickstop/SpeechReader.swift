@@ -2,17 +2,18 @@ import Assist
 import AVFoundation
 import Foundation
 import Speech
+import Words
 
 enum VoiceFault: LocalizedError {
     case forbidden, language, noMicrophone, busy(String), ended
 
     var errorDescription: String? {
         switch self {
-        case .forbidden: "Clickstop may not use the microphone."
-        case .language: "This Mac has no speech recognition for English yet."
-        case .noMicrophone: "No microphone is connected."
-        case .busy(let name): "\u{201C}\(name)\u{201D} cannot be used now."
-        case .ended: "The speech recognition stopped."
+        case .forbidden: loc("Clickstop may not use the microphone.")
+        case .language: loc("This Mac has no speech recognition for English yet.")
+        case .noMicrophone: loc("No microphone is connected.")
+        case .busy(let name): loc("\u{201C}\(name)\u{201D} cannot be used now.")
+        case .ended: loc("The speech recognition stopped.")
         }
     }
 }

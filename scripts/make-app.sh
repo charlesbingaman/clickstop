@@ -28,6 +28,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <!-- Each has a folder in Resources, but English, whose texts are the ones in the code. -->
+    <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>fr</string><string>es</string><string>it</string><string>ja</string></array>
     <key>CFBundleExecutable</key><string>Clickstop</string>
     <!-- The layered icon for macOS 26 and later, and the plain one for older versions. -->
     <key>CFBundleIconName</key><string>Clickstop</string>

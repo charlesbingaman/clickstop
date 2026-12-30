@@ -2,6 +2,7 @@ import AppKit
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// A line of the manual, with the keys as they are now drawn as keys.
 struct ManualLine: View {
@@ -30,12 +31,12 @@ struct ManualLine: View {
         case .key(let command, let place):
             guard let shortcut = keys.shortcut(for: command, in: place) else {
                 // Without a key there is still its name, and Settings has a place for one.
-                return Text("\u{201C}\(command.title)\u{201D} (no key)").fontWeight(.medium)
+                return Text(loc("\u{201C}\(command.title)\u{201D} (no key)")).fontWeight(.medium)
             }
             return caps(shortcut)
         case .run(let commands):
-            guard let ends = Line.ends(of: commands, keys) else { return Text("(no keys)") }
-            return caps(ends.first) + Text(" to ") + caps(ends.last)
+            guard let ends = Line.ends(of: commands, keys) else { return Text(loc("(no keys)")) }
+            return caps(ends.first) + Text(loc(" to ")) + caps(ends.last)
         case .fixed(let shortcut): return caps(shortcut)
         }
     }
@@ -43,7 +44,7 @@ struct ManualLine: View {
     private func caps(_ shortcut: Shortcut) -> Text {
         shortcut.strokes.enumerated().reduce(Text("")) { text, stroke in
             let cap = Text(Image(nsImage: KeyArt.cap(stroke.element, size, isDark: scheme == .dark))).baselineOffset(-size * 0.3)
-            return text + (stroke.offset > 0 ? Text(" then ") : Text("")) + cap
+            return text + (stroke.offset > 0 ? Text(loc(" then ")) : Text("")) + cap
         }
     }
 }
@@ -100,7 +101,7 @@ struct ManualPage: View {
                 if let step = article.step {
                     Button("Show Me", systemImage: "signpost.right") { help.showMe(step) }
                         .controlSize(.large)
-                        .help(help.hasCamera ? "Starts the guided tour at this place" : "Starts the guided tour at this place, with a pretend camera")
+                        .help(help.hasCamera ? loc("Starts the guided tour at this place") : loc("Starts the guided tour at this place, with a pretend camera"))
                 }
             }
             VStack(alignment: .leading, spacing: 0) {

@@ -2,6 +2,7 @@ import Cameras
 import Ingest
 import Shoots
 import SwiftUI
+import Words
 
 /// A camera that is connected beside the one on screen. It takes photos with the others, and what it takes is copied too.
 @MainActor
@@ -200,9 +201,9 @@ private struct SideCameraRow: View {
     let canSwitch: Bool
 
     private var state: String {
-        guard side.isReady else { return "Connecting…" }
-        let parts = [side.camera.battery.map { "Battery \($0)%" }, side.camera.photosLeft.map { "\($0.formatted()) photos left" },
-                     side.waiting.isEmpty ? nil : "copying \(side.waiting.count)"]
+        guard side.isReady else { return loc("Connecting…") }
+        let parts = [side.camera.battery.map { loc("Battery \($0)%") }, side.camera.photosLeft.map { loc("\($0.formatted()) photos left") },
+                     side.waiting.isEmpty ? nil : loc("copying \(side.waiting.count)")]
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 

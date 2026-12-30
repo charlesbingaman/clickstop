@@ -1,16 +1,21 @@
 import Shortcuts
+import Words
 
 /// What a command is called in the command box, and what else people call it. The titles on the Shortcuts page say more, but
 /// they are sentences, and nobody types those.
 public struct CommandName: Sendable {
-    public let title: String
+    /// In English, as it can always be typed, too.
+    let english: String
+    public var title: String { loc(key: english) }
     public let symbol: String
     /// Other words for it, as other apps and photographers say them.
     let words: String
     /// How it is said when it is on or off: "Turn on Focus Peaking". False for what is only done once.
     public let isSwitch: Bool
 
-    private init(_ title: String, _ symbol: String, _ words: String, isSwitch: Bool = false) { (self.title, self.symbol, self.words, self.isSwitch) = (title, symbol, words, isSwitch) }
+    private init(_ title: String, _ symbol: String, _ words: String, isSwitch: Bool = false) { (self.english, self.symbol, self.isSwitch) = (title, symbol, isSwitch)
+        self.words = WordTable.shared.isEnglish ? words : "\(title) \(words)"
+    }
 
     public static func of(_ command: KeyCommand) -> CommandName? { all[command] }
 
@@ -171,18 +176,18 @@ extension KeyCommand {
     /// - Parameter place: what is on screen.
     public func obstacle(in place: KeyPlace, isConnected: Bool) -> String {
         let camera: Set<KeySection> = [.shooting, .camera]
-        if !isConnected, camera.contains(sections[0]) || sections[0] == .live && self != .newestPhoto { return "Needs a camera" }
+        if !isConnected, camera.contains(sections[0]) || sections[0] == .live && self != .newestPhoto { return loc("Needs a camera") }
         if places.contains(place) {
             switch sections[0] {
-            case .photos, .marks: return "Needs a photo"
-            case .camera: return "Not in this shooting mode"
-            case .setups, .shooting: return "Not possible right now"
-            default: return "Not right now"
+            case .photos, .marks: return loc("Needs a photo")
+            case .camera: return loc("Not in this shooting mode")
+            case .setups, .shooting: return loc("Not possible right now")
+            default: return loc("Not right now")
             }
         }
-        if places.contains(.live) { return "Only while shooting" }
-        if places == [.importing] || places == [.importing, .card] { return "Only during an import" }
-        if places.contains(.photo) { return "Open a photo first" }
-        return places.contains(.grid) ? "Only in the library" : "Only while culling"
+        if places.contains(.live) { return loc("Only while shooting") }
+        if places == [.importing] || places == [.importing, .card] { return loc("Only during an import") }
+        if places.contains(.photo) { return loc("Open a photo first") }
+        return places.contains(.grid) ? loc("Only in the library") : loc("Only while culling")
     }
 }

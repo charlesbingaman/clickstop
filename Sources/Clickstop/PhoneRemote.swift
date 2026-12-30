@@ -1,6 +1,7 @@
 import Cameras
 import ClientPage
 import SwiftUI
+import Words
 
 /// Controls the camera from the browser of any phone or tablet, through this Mac.
 @MainActor
@@ -39,7 +40,7 @@ final class PhoneRemote: ObservableObject {
         state.canRecord = model.canRecord
         state.isShooting = model.isShooting
         state.isRecording = camera.isRecording
-        if model.series.isRunning { state.shutter = "Stop Series" } else if !model.series.plan.isJustOnePhoto { state.shutter = "Start Series" }
+        if model.series.isRunning { state.shutter = loc("Stop Series") } else if !model.series.plan.isJustOnePhoto { state.shutter = loc("Start Series") }
         state.focus = model.focus.target.map { target in
             let result = switch target.result {
             case .working: "working"
@@ -54,7 +55,7 @@ final class PhoneRemote: ObservableObject {
     private func dial(_ setting: CameraSetting) -> RemoteSetting {
         guard let model else { return RemoteSetting(id: setting.rawValue, title: setting.title, value: "", choices: [], place: nil) }
         let scale = model.camera.canTurn(setting) ? model.camera.scale(of: setting) : []
-        return RemoteSetting(id: setting.rawValue, title: setting.title, value: model.inUse(setting)?.name ?? "\u{2013}", choices: scale.map(\.name),
+        return RemoteSetting(id: setting.rawValue, title: setting.title, value: model.inUse(setting)?.title ?? "\u{2013}", choices: scale.map(\.title),
                              place: scale.isEmpty ? nil : model.place(of: setting),
                              stops: scale.indices.filter { scale[$0].isFullStop(in: setting) },
                              isAuto: model.isAutomatic(setting), canBeAuto: model.camera.canBeAuto(setting))
@@ -62,7 +63,7 @@ final class PhoneRemote: ObservableObject {
 
     private func list(_ setting: CameraSetting) -> RemoteSetting? {
         guard let model, let choices = model.camera.choices[setting], choices.count > 1, let value = model.value(of: setting) else { return nil }
-        return RemoteSetting(id: setting.rawValue, title: setting.rowTitle, value: value.name, choices: choices.map(\.name), place: choices.firstIndex(of: value))
+        return RemoteSetting(id: setting.rawValue, title: setting.rowTitle, value: value.title, choices: choices.map(\.title), place: choices.firstIndex(of: value))
     }
 
     /// Turned as it is on the Mac, and without the assistants.
@@ -129,7 +130,7 @@ struct PhoneRemoteView: View {
     var body: some View {
         Form {
             Section {
-                PageShareRows(page: remote.page, title: "Control from phone or tablet", share: remote.share)
+                PageShareRows(page: remote.page, title: loc("Control from phone or tablet"), share: remote.share)
             } footer: {
                 Text("Works in the browser of any phone or tablet on the same network, without an app. A code lets in one device and is then used up. Whoever is in can take photos and change settings until you remove them here or turn this off. Everything is encrypted.")
                     .formFooter()

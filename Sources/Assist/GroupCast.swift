@@ -1,5 +1,6 @@
 import Foundation
 import Library
+import Words
 
 /// The people of a group shot, followed through all photos of the group.
 public struct GroupCast: Equatable, Sendable {
@@ -128,15 +129,15 @@ public struct GroupCast: Equatable, Sendable {
     private static func places(_ middles: [Double]) -> [String] {
         switch middles.count {
         case 0: return []
-        case 1: return ["in the photo"]
-        case 2: return ["on the left", "on the right"]
-        case 3: return ["on the left", "in the middle", "on the right"]
+        case 1: return [loc("in the photo")]
+        case 2: return [loc("on the left"), loc("on the right")]
+        case 3: return [loc("on the left"), loc("in the middle"), loc("on the right")]
         default:
             return middles.indices.map { index in
-                if index == 0 { return "on the far left" }
-                if index == middles.count - 1 { return "on the far right" }
+                if index == 0 { return loc("on the far left") }
+                if index == middles.count - 1 { return loc("on the far right") }
                 let isLeft = index < middles.count / 2, count = isLeft ? index + 1 : middles.count - index
-                return "\(["", "", "second", "third", "fourth", "fifth"].indices.contains(count) ? ["", "", "second", "third", "fourth", "fifth"][count] : "\(count)th") from the \(isLeft ? "left" : "right")"
+                return loc(key: "\(["", "", "second", "third", "fourth", "fifth"].indices.contains(count) ? ["", "", "second", "third", "fourth", "fifth"][count] : "%@th") from the \(isLeft ? "left" : "right")", "\(count)")
             }
         }
     }
@@ -147,13 +148,13 @@ public struct GroupCast: Equatable, Sendable {
     /// - Parameter name: gives the name of a photo.
     public func words(name: (Int) -> String) -> String? {
         guard people.count > 1, photos > 0, let best else { return nil }
-        if isDone { return "Everyone looks good in \(name(best))" }
+        if isDone { return loc("Everyone looks good in \(name(best))") }
         let missing = people.filter { !$0.hasGoodPhoto }
         switch missing.count {
-        case 0: return "Everyone has a good photo, but not in the same one"
-        case 1: return "The person \(missing[0].place) may have closed eyes or look away\(photos > 1 ? " in every photo" : "")"
-        case people.count: return "Nobody seems to have a good photo yet"
-        default: return "\(missing.count) of \(people.count) people seem to have no good photo yet"
+        case 0: return loc("Everyone has a good photo, but not in the same one")
+        case 1: return photos > 1 ? loc("The person \(missing[0].place) may have closed eyes or look away in every photo") : loc("The person \(missing[0].place) may have closed eyes or look away")
+        case people.count: return loc("Nobody seems to have a good photo yet")
+        default: return loc("\(missing.count) of \(people.count) people seem to have no good photo yet")
         }
     }
 }

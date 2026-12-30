@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// What the camera wrote about a photo.
 public struct PhotoFacts: Codable, Equatable, Sendable {
@@ -62,7 +63,7 @@ public struct PhotoFacts: Codable, Equatable, Sendable {
 
     /// "1/250 s", "f/2.8", "ISO 400", "50 mm", in the order photographers say them.
     public var exposure: [String] {
-        [shutter.map(Self.shutterText), aperture.map { "f/\(Self.short($0))" }, iso.map { "ISO \($0)" },
+        [shutter.map(Self.shutterText), aperture.map { "f/\(Self.short($0))" }, iso.map { loc("ISO \($0)") },
          focalLength.map { "\(Self.short($0)) mm" }].compactMap { $0 }
     }
 

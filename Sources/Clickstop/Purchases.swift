@@ -1,6 +1,7 @@
 import AppKit
 import StoreKit
 import Trial
+import Words
 
 /// Where the trial and the full version come from: the App Store, or a stand-in to try out what the app says.
 protocol Shop: Sendable {
@@ -93,7 +94,7 @@ final class Purchases: ObservableObject {
         return Access.daysLeft(until: end, at: now())
     }
     /// In words, for menus and beside the button.
-    var timeLeft: String? { daysLeft.map { $0 == 1 ? "Last day of your free trial" : "\($0) days left in your free trial" } }
+    var timeLeft: String? { daysLeft.map { $0 == 1 ? loc("Last day of your free trial") : loc("\($0) days left in your free trial") } }
 
     /// For what only the full version does.
     /// - Returns: false in the free version, and then its window opens.
@@ -173,9 +174,9 @@ final class Purchases: ObservableObject {
             case .done(let answer):
                 hear(answer)
                 if case .ended(let end) = stage, item == .trial {
-                    note = "Your trial with this Apple Account ended on \(end.formatted(date: .long, time: .omitted)). It can be used once."
+                    note = loc("Your trial with this Apple Account ended on \(end.formatted(date: .long, time: .omitted)). It can be used once.")
                 }
-            case .waiting: note = "Waiting for approval. Clickstop opens by itself as soon as it is given."
+            case .waiting: note = loc("Waiting for approval. Clickstop opens by itself as soon as it is given.")
             case .cancelled: break
             }
         }
@@ -185,7 +186,7 @@ final class Purchases: ObservableObject {
         work { [self] shop in
             try await shop.restore()
             await ask()
-            if stage != .bought { note = "The App Store has no purchase of Clickstop Premium for this Apple Account." }
+            if stage != .bought { note = loc("The App Store has no purchase of Clickstop Premium for this Apple Account.") }
         }
     }
 
@@ -194,7 +195,7 @@ final class Purchases: ObservableObject {
         (isBusy, note) = (true, nil)
         Task {
             defer { isBusy = false }
-            do { try await body(shop) } catch StoreKitError.userCancelled {} catch { note = "The App Store could not do that. \(error.localizedDescription)" }
+            do { try await body(shop) } catch StoreKitError.userCancelled {} catch { note = loc("The App Store could not do that. \(error.localizedDescription)") }
         }
     }
 }
@@ -202,7 +203,7 @@ final class Purchases: ObservableObject {
 /// Apple's App Store. macOS speaks to it, not Clickstop.
 struct AppStoreShop: Shop {
     struct Unavailable: LocalizedError {
-        var errorDescription: String? { "Check the internet connection and try again." }
+        var errorDescription: String? { loc("Check the internet connection and try again.") }
     }
 
     func answer() async -> Access.Answer {

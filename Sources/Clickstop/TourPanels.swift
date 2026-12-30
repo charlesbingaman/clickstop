@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Words
 
 /// The card of the tour, and a ring around what it speaks of. Both float over the shooting window and never take the keyboard,
 /// so that every key does what it always does.
@@ -163,7 +164,7 @@ final class TourPanels {
         (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, true)
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
-        panel.title = "Guided Tour"
+        panel.title = loc("Guided Tour")
         let ground = NSVisualEffectView()
         (ground.material, ground.blendingMode, ground.state) = (.popover, .behindWindow, .active)
         ground.maskImage = Self.mask(TourCard.corner)

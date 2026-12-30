@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// What the Mac noticed about a photo. It only ever suggests; a mark is always the photographer's.
 public struct PhotoCheck: Codable, Equatable, Sendable {
@@ -84,11 +85,11 @@ public struct PhotoCheck: Codable, Equatable, Sendable {
     /// "Sharp, eyes open"
     /// - Parameter isSofter: whether another photo of the group shows this face sharper.
     public func words(for face: Face, isSofter: Bool = false) -> String {
-        if face.hasClosedEyes { return "Eyes closed" }
+        if face.hasClosedEyes { return loc("Eyes closed") }
         if isSofter { return Remark.softer.rawValue }
-        guard let sharpest, let sharpness = face.sharpness else { return face.eyes == nil ? "Face" : "Eyes open" }
-        if sharpest < Self.soft || sharpest > Self.clearlySharp && sharpness < sharpest * 0.25 { return "Soft" }
-        return face.eyes == nil ? "Sharp" : "Sharp, eyes open"
+        guard let sharpest, let sharpness = face.sharpness else { return face.eyes == nil ? loc("Face") : loc("Eyes open") }
+        if sharpest < Self.soft || sharpest > Self.clearlySharp && sharpness < sharpest * 0.25 { return loc("Soft") }
+        return face.eyes == nil ? loc("Sharp") : loc("Sharp, eyes open")
     }
 
     static let clearlySharp = 12.0

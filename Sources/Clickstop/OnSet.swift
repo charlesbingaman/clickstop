@@ -4,6 +4,7 @@ import Combine
 import Library
 import LiveTools
 import Shoots
+import Words
 
 /// Looks at each new photo while the shoot goes on: whether the set is still as approved, whether something is dirty,
 /// and whether everyone in a group shot has a good frame. It tells, and never marks, moves or changes a photo.
@@ -205,7 +206,7 @@ final class OnSet: ObservableObject {
         guard let file = item.record.shown else { return }
         guard let reference = reference(for: item.id), reference.id != item.id, let other = Self.file(of: reference.record, like: file) else {
             // Without a reference, the panel says how to get one.
-            return put(chosen == item.id ? Note(kind: .set, symbol: "scope", words: "This is the reference", photo: item.id) : nil, .set)
+            return put(chosen == item.id ? Note(kind: .set, symbol: "scope", words: loc("This is the reference"), photo: item.id) : nil, .set)
         }
         if watched != reference.id { (watched, watch) = (reference.id, SetWatch()) }
         let choices = choices, known = plates[other]
@@ -231,18 +232,18 @@ final class OnSet: ObservableObject {
 
     private func tell(_ check: SetCheck, about item: CullItem, from reference: CullItem, isNews: Bool) {
         let news = watch.add(check), name = Self.number(reference.name)
-        var note = Note(kind: .set, symbol: "checkmark.circle", words: "Set as in \(name)", photo: item.id)
+        var note = Note(kind: .set, symbol: "checkmark.circle", words: loc("Set as in \(name)"), photo: item.id)
         if !check.isSameSet {
-            note = Note(kind: .set, symbol: "scope", words: "Another view than \(name), so nothing was compared", photo: item.id)
+            note = Note(kind: .set, symbol: "scope", words: loc("Another view than \(name), so nothing was compared"), photo: item.id)
         } else if !news.all.isEmpty {
             note.symbol = "exclamationmark.triangle"
             note.words = news.all.prefix(2).map(\.words).joined(separator: ". ")
             note.isAlert = true
             note.areas = news.all.flatMap(\.areas)
         } else if !check.isSameSubject {
-            note.words = "Camera and light as in \(name)"
+            note.words = loc("Camera and light as in \(name)")
         } else if watch.isHandheld {
-            note.words = "Set as in \(name), camera held by hand"
+            note.words = loc("Set as in \(name), camera held by hand")
         }
         put(note, .set)
         if isNews, !news.new.isEmpty {
@@ -313,10 +314,10 @@ final class OnSet: ObservableObject {
         // Without an approved photo, many places are the product itself: small lights, seams, print.
         let words: String
         switch (found.count, isNew) {
-        case (1, true): words = "New: \(first.lowercased())"
+        case (1, true): words = loc("New: \(first.inSentence)")
         case (1, false): words = first
-        case (6..., false): words = "\(found.count) small places to check. Pick a clean photo, and only new ones are shown."
-        default: words = "\(found.count) \(isNew ? "new " : "")places to check, such as \(first.lowercased())"
+        case (6..., false): words = loc("\(found.count) small places to check. Pick a clean photo, and only new ones are shown.")
+        default: words = isNew ? loc("\(found.count) new places to check, such as \(first.inSentence)") : loc("\(found.count) places to check, such as \(first.inSentence)")
         }
         // Orange is for what needs a hand now.
         let isAlert = isNew || found.contains { $0.kind == .label || $0.kind == .lens }
@@ -326,7 +327,7 @@ final class OnSet: ObservableObject {
     /// Looks at the photo on show, or else at the newest.
     func findFlaws() {
         guard let desk, let item = desk.current ?? desk.items.first else { return }
-        if desk.current != nil { desk.say("Looking for dust and hair", canUndo: false) }
+        if desk.current != nil { desk.say(loc("Looking for dust and hair"), canUndo: false) }
         Task {
             isLooking = true
             let found = await flaws.look(at: item, desk.loader)

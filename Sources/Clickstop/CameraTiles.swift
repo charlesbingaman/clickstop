@@ -1,6 +1,7 @@
 import Cameras
 import Shortcuts
 import SwiftUI
+import Words
 
 extension CameraSetting {
     /// What can have a button beside the dials. These are words and change rarely, so they are chosen from a grid.
@@ -128,7 +129,7 @@ struct CameraTiles: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.keyed(.plain))
-        .tip("All Camera Settings", .cameraSettings)
+        .tip(loc("All Camera Settings"), .cameraSettings)
         .contextMenu { customizeItem }
         .accessibilityLabel("More Camera Settings")
     }
@@ -140,10 +141,10 @@ struct CameraTiles: View {
         switch setting {
         // As on the camera's own screen: L, M and S1.
         case .quality where row != nil || !settings.hasWideTile:
-            PhotoFormat(value).name.replacingOccurrences(of: "Large", with: "L").replacingOccurrences(of: "Medium ", with: "M ").replacingOccurrences(of: "Small ", with: "S")
+            PhotoFormat(value).shortName
         case .quality: PhotoFormat(value).name
-        case .shutterType: value.name.replacingOccurrences(of: "Elec. ", with: "")
-        default: value.name
+        case .shutterType: value.name == "Elec. 1st Curtain" ? loc("1st Curtain") : value.title
+        default: value.title
         }
     }
 
@@ -153,7 +154,7 @@ struct CameraTiles: View {
             HStack(spacing: 8) {
                 Image(systemName: setting.symbol(for: value)).font(.system(size: 15)).foregroundStyle(Theme.soft).frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(setting.shortTitle).font(Theme.text(11)).foregroundStyle(Theme.soft)
+                    Text(setting.shortTitle).font(Theme.text(11)).foregroundStyle(Theme.soft).minimumScaleFactor(0.8)
                     Text(value.map { shortName($0, of: setting) } ?? "–")
                         .font(Theme.text(13, .medium)).foregroundStyle(Theme.ink).minimumScaleFactor(0.77)
                 }
@@ -169,7 +170,7 @@ struct CameraTiles: View {
         .modifier(SettingTip(setting: setting))
         .contextMenu { customizeItem }
         .accessibilityLabel(setting.title)
-        .accessibilityValue(value?.name ?? "")
+        .accessibilityValue(value?.title ?? "")
         .matchedPopover(isPresented: Binding(get: { open == setting }, set: { if !$0, open == setting { open = nil } }), arrowEdge: row != nil ? .top : .leading) {
             ChoicePopover(model: model, setting: setting) { open = nil }
         }
@@ -227,7 +228,7 @@ private struct ChoiceGrid: View {
     var body: some View {
         LazyVGrid(columns: ChoiceButton.columns, spacing: 8) {
             ForEach(model.camera.choices[setting] ?? [], id: \.self) { value in
-                ChoiceButton(title: value.name, symbol: setting.symbol(for: value), group: setting.title, isChosen: model.value(of: setting) == value) { model.set(setting, to: value) }
+                ChoiceButton(title: value.title, symbol: setting.symbol(for: value), group: setting.title, isChosen: model.value(of: setting) == value) { model.set(setting, to: value) }
             }
         }
     }
@@ -243,9 +244,9 @@ struct FormatGrid: View {
             let format = PhotoFormat(value)
             VStack(alignment: .leading, spacing: 8) {
                 Text("RAW").font(.subheadline).foregroundStyle(.secondary)
-                grid("RAW", [nil] + PhotoFormat.raws(in: offered), now: format.raw) { format.with(raw: $0, in: offered) }
+                grid(loc("RAW"), [nil] + PhotoFormat.raws(in: offered), now: format.raw) { format.with(raw: $0, in: offered) }
                 Text("JPEG").font(.subheadline).foregroundStyle(.secondary).padding(.top, 4)
-                grid("JPEG", [nil] + PhotoFormat.jpegs(in: offered), now: format.jpeg) { format.with(jpeg: $0, in: offered) }
+                grid(loc("JPEG"), [nil] + PhotoFormat.jpegs(in: offered), now: format.jpeg) { format.with(jpeg: $0, in: offered) }
             }
         } else {
             Text("The camera did not say which formats it has.").foregroundStyle(.secondary)
@@ -256,11 +257,11 @@ struct FormatGrid: View {
         LazyVGrid(columns: ChoiceButton.columns, spacing: 8) {
             ForEach(names, id: \.self) { name in
                 let value = choose(name)
-                ChoiceButton(title: name ?? "Off", symbol: nil, group: title, isChosen: name == now) {
+                ChoiceButton(title: name.map { loc(key: $0) } ?? loc("Off"), symbol: nil, group: title, isChosen: name == now) {
                     if let value { model.set(.quality, to: value) }
                 }
                 .dimmed(value == nil)
-                .help(value == nil ? "This camera has no JPEG of this size together with a RAW." : "")
+                .help(value == nil ? loc("This camera has no JPEG of this size together with a RAW.") : "")
             }
         }
     }
@@ -308,11 +309,11 @@ struct CameraSettingsPanel: View {
                 if let value = model.value(of: .quality), !offered.isEmpty {
                     let format = PhotoFormat(value)
                     Picker("RAW", selection: choice(format.raw) { format.with(raw: $0, in: offered) }) {
-                        ForEach([nil] + PhotoFormat.raws(in: offered), id: \.self) { Text($0 ?? "Off").tag($0) }
+                        ForEach([nil] + PhotoFormat.raws(in: offered), id: \.self) { Text($0.map { loc(key: $0) } ?? loc("Off")).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     Picker("JPEG", selection: choice(format.jpeg) { format.with(jpeg: $0, in: offered) }) {
-                        ForEach([nil] + PhotoFormat.jpegs(in: offered), id: \.self) { Text($0 ?? "Off").tag($0) }
+                        ForEach([nil] + PhotoFormat.jpegs(in: offered), id: \.self) { Text($0.map { loc(key: $0) } ?? loc("Off")).tag($0) }
                     }
                 } else {
                     SettingPicker(model: model, setting: .quality)

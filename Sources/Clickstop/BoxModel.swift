@@ -8,6 +8,7 @@ import Looks
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The one box for everything: what is typed there, what the app offers for it, and what comes of it.
 @MainActor
@@ -244,27 +245,27 @@ final class BoxModel: ObservableObject {
             switch wish {
             // Marks in the grid are for what is selected there.
             case .orders(let commands) where actions.isGrid && commands.allSatisfy { if case .act(let action) = $0 { action.marks } else { false } }:
-                return model.library.selection.isEmpty ? .init("Select photos first", isRefusal: true) : nil
+                return model.library.selection.isEmpty ? .init(loc("Select photos first"), isRefusal: true) : nil
             case .orders(let commands): return orders.doubt(commands).map { .init($0.words, isRefusal: $0.isRefusal) }
             case .command(.takePhoto): return orders.doubt([.shoot]).map { .init($0.words, isRefusal: $0.isRefusal) }
             case .series(let plan):
-                if model.series.isRunning { return .init("A series is running", isRefusal: true) }
+                if model.series.isRunning { return .init(loc("A series is running"), isRefusal: true) }
                 if let problem = plan.problem(on: model.camera) { return .init(problem, isRefusal: true) }
                 return (plan.warning(on: model.camera) ?? model.doubts(about: plan).first).map { .init($0, isRefusal: false) }
             case .edit(.kelvin), .edit(.kelvinBy):
-                return actions.isLarge && actions.shown.current?.rawFile == nil ? .init("Only a RAW has a color temperature. Type warmer or cooler", isRefusal: true) : nil
-            case .newShoot: return model.series.isRunning ? .init("A series is running", isRefusal: true) : nil
+                return actions.isLarge && actions.shown.current?.rawFile == nil ? .init(loc("Only a RAW has a color temperature. Type warmer or cooler"), isRefusal: true) : nil
+            case .newShoot: return model.series.isRunning ? .init(loc("A series is running"), isRefusal: true) : nil
             default: return nil
             }
         }
         stock.about = { wish in
             if case .edit = wish, actions.isLarge {
                 let look = actions.shown.adjustment.words
-                return look.isEmpty ? "The photo is as it was taken" : "Now \(look)"
+                return look.isEmpty ? loc("The photo is as it was taken") : loc("Now \(look)")
             }
             guard case .series(let plan) = wish else { return nil }
-            guard let photos = plan.photos, let time = plan.duration(on: model.camera) else { return "Esc stops it" }
-            return "\(photos == 1 ? "1 photo" : "\(photos.formatted()) photos"), about \(SeriesControl.time(max(time.rounded(), 1)))"
+            guard let photos = plan.photos, let time = plan.duration(on: model.camera) else { return loc("Esc stops it") }
+            return loc("\(photos == 1 ? loc("1 photo") : loc("\(photos.formatted()) photos")), about \(SeriesControl.time(max(time.rounded(), 1)))")
         }
         return stock
     }
@@ -307,7 +308,7 @@ final class BoxModel: ObservableObject {
             // In the grid, a mark is for what is selected there, and not for the newest photo.
             let marks = commands.compactMap { if case .act(let action) = $0, action.marks { action } else { nil } }
             if actions.isGrid, !marks.isEmpty, marks.count == commands.count {
-                guard !library.selection.isEmpty else { throw Refusal(words: "Select photos first") }
+                guard !library.selection.isEmpty else { throw Refusal(words: loc("Select photos first")) }
                 for mark in marks { library.run(mark, isExact: true) }
                 break
             }
@@ -316,8 +317,8 @@ final class BoxModel: ObservableObject {
         case .command(let command): try run(command, actions)
         case .turn(let command, let isOn): if actions.isOn(command) != isOn { try run(command, actions) }
         case .series(let plan):
-            guard model.isConnected else { throw Refusal(words: "No camera is connected") }
-            guard !model.series.isRunning else { throw Refusal(words: "A series is running") }
+            guard model.isConnected else { throw Refusal(words: loc("No camera is connected")) }
+            guard !model.series.isRunning else { throw Refusal(words: loc("A series is running")) }
             if let problem = plan.problem(on: model.camera) { throw Refusal(words: problem) }
             // It is watched in the live view.
             library.isOpen = false
@@ -325,7 +326,7 @@ final class BoxModel: ObservableObject {
             model.startSeries(autofocus: nil)
             guard model.series.isRunning else {
                 model.series.planAsBefore()
-                throw Refusal(words: model.problem ?? "The camera is busy")
+                throw Refusal(words: model.problem ?? loc("The camera is busy"))
             }
             if !isLast {
                 var isStopped = false
@@ -341,9 +342,9 @@ final class BoxModel: ObservableObject {
             // Closed again without a start, it must not leave a shutter that takes photos without end.
             model.series.planOnce(fitted(plan, model))
         case .newShoot(let name):
-            guard !model.series.isRunning else { throw Refusal(words: "A series is running") }
+            guard !model.series.isRunning else { throw Refusal(words: loc("A series is running")) }
             model.startShoot(model.shoot(named: name))
-            report.add("Shoot \u{201C}\(model.shoots.current?.title ?? name)\u{201D} started", spoken: name)
+            report.add(loc("Shoot \u{201C}\(model.shoots.current?.title ?? name)\u{201D} started"), spoken: name)
         case .find(let text):
             library.isOpen = true
             library.stopCulling()
@@ -367,17 +368,17 @@ final class BoxModel: ObservableObject {
             if let obstacle = entry.entry.obstacle { throw Refusal(words: "\(name.title): \(obstacle)") }
             set(isOn)
             // Most of these change nothing that is on screen.
-            report.add("\(name.title): \(isOn ? "on" : "off")", spoken: "")
+            report.add("\(name.title): \(isOn ? loc("on") : loc("off"))", spoken: "")
         case .amount(let name, let percent):
             if case .amount(let set)? = entries.first(where: { $0.entry.id == name.id })?.deed { set(percent) }
         case .edit(let edit):
-            guard actions.isLarge, !model.importer.isOpen else { throw Refusal(words: "Open a photo first") }
+            guard actions.isLarge, !model.importer.isOpen else { throw Refusal(words: loc("Open a photo first")) }
             if let problem = await actions.shown.edit(edit) { throw Refusal(words: problem) }
             // It can be seen, and the sliders show the numbers.
             settings.choices.cull.showsAdjusting = true
         case .saveSetup(let name):
             settings.saveSetup(named: name, from: model)
-            report.add("Setup \u{201C}\(name)\u{201D} saved", spoken: name)
+            report.add(loc("Setup \u{201C}\(name)\u{201D} saved"), spoken: name)
         case .page(let id): settings.help.show(passage: id)
         case .choose, .type: break
         }

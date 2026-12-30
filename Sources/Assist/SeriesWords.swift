@@ -1,4 +1,5 @@
 import Cameras
+import Words
 import Foundation
 
 /// Reads a series from words: "focus stack, front to back, 20 photos", "bracket 5 shots one stop apart",
@@ -254,27 +255,27 @@ public enum SeriesWords {
     public static func words(for plan: SeriesPlan) -> String {
         func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String((value * 10).rounded() / 10) }
         func time(_ seconds: Double) -> String {
-            if seconds >= 3600, seconds.truncatingRemainder(dividingBy: 3600) == 0 { return seconds == 3600 ? "1 hour" : "\(number(seconds / 3600)) hours" }
-            if seconds >= 60, seconds.truncatingRemainder(dividingBy: 30) == 0 { return seconds == 60 ? "1 minute" : "\(number(seconds / 60)) minutes" }
-            return seconds == 1 ? "1 second" : "\(number(seconds)) seconds"
+            if seconds >= 3600, seconds.truncatingRemainder(dividingBy: 3600) == 0 { return seconds == 3600 ? loc("1 hour") : loc("\(number(seconds / 3600)) hours") }
+            if seconds >= 60, seconds.truncatingRemainder(dividingBy: 30) == 0 { return seconds == 60 ? loc("1 minute") : loc("\(number(seconds / 60)) minutes") }
+            return seconds == 1 ? loc("1 second") : loc("\(number(seconds)) seconds")
         }
         var parts: [String]
         switch plan.shot {
-        case .single: parts = [plan.rounds == 0 ? "Photos" : plan.rounds == 1 ? "1 photo" : "\(plan.rounds) photos"]
+        case .single: parts = [plan.rounds == 0 ? loc("Photos") : plan.rounds == 1 ? loc("1 photo") : loc("\(plan.rounds) photos")]
         case .stack:
-            parts = ["Focus stack", "\(plan.stackCount) photos", plan.stackDirection == .far ? "near to far" : "far to near", "\(plan.stackStep.rawValue.lowercased()) steps"]
-            if plan.stackSpacing > 1 { parts.append("\(plan.stackSpacing) steps apart") }
+            parts = [loc("Focus stack"), loc("\(plan.stackCount) photos"), plan.stackDirection == .far ? loc("near to far") : loc("far to near"), loc(key: "\(plan.stackStep.rawValue.lowercased()) steps")]
+            if plan.stackSpacing > 1 { parts.append(loc("\(plan.stackSpacing) steps apart")) }
         case .bracket:
-            parts = ["Bracket", "\(plan.bracketCount) photos", "\(SetCheck.stops(plan.bracketStops)) apart"]
-            if let setting = plan.bracketSetting { parts.append("by \([CameraSetting.aperture: "aperture", .iso: "ISO"][setting] ?? "shutter speed")") }
-        case .bulb: parts = ["Bulb", time(plan.bulbSeconds)]
+            parts = [loc("Bracket"), loc("\(plan.bracketCount) photos"), loc("\(SetCheck.stops(plan.bracketStops)) apart")]
+            if let setting = plan.bracketSetting { parts.append(loc(key: "by \([CameraSetting.aperture: "aperture", .iso: "ISO"][setting] ?? "shutter speed")")) }
+        case .bulb: parts = [loc("Bulb"), time(plan.bulbSeconds)]
         }
         if plan.rounds != 1 {
-            let every = "every \(time(plan.interval))"
+            let every = loc("every \(time(plan.interval))")
             if plan.shot == .single { parts[0] += " \(every)" } else { parts.append(every) }
-            if plan.rounds == 0 { parts.append("until stopped") } else if plan.shot != .single { parts.append("\(plan.rounds) times") }
+            if plan.rounds == 0 { parts.append(loc("until stopped")) } else if plan.shot != .single { parts.append(loc("\(plan.rounds) times")) }
         }
-        if plan.delay > 0 { parts.append("starts in \(time(plan.delay))") }
+        if plan.delay > 0 { parts.append(loc("starts in \(time(plan.delay))")) }
         return parts.joined(separator: ", ")
     }
 }

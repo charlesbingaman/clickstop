@@ -7,6 +7,7 @@ import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
 import Vision
+import Words
 
 /// What goes behind the product or person in a rough preview for the client.
 struct Backdrop: Codable, Equatable {
@@ -214,12 +215,12 @@ final class PreviewMaker: ObservableObject {
     var canSave: Bool { cut != nil && !isBusy && (backdrop.kind != .picture || picture != nil) }
 
     func open() async {
-        guard let photo = await loader.load(item, .screen) else { return fail("The photo could not be opened.") }
+        guard let photo = await loader.load(item, .screen) else { return fail(loc("The photo could not be opened.")) }
         let (cut, original) = await Task.detached(priority: .userInitiated) {
             (PreviewStudio.cut(photo), PreviewStudio.render(CIImage(cvPixelBuffer: photo.buffer), CGColorSpace(name: CGColorSpace.sRGB)!))
         }.value
         self.original = original
-        guard let cut else { return fail("Nothing stands out from the background here, so there is nothing to put another one behind.") }
+        guard let cut else { return fail(loc("Nothing stands out from the background here, so there is nothing to put another one behind.")) }
         self.cut = cut
         isUnsure = cut.isUnsure
         draw()
@@ -251,7 +252,7 @@ final class PreviewMaker: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         let (backdrop, picture, folder, name) = (backdrop, picture, folder, item.name)
-        guard let photo = await loader.load(item, .full) else { return fail("The photo could not be opened.") }
+        guard let photo = await loader.load(item, .full) else { return fail(loc("The photo could not be opened.")) }
         do {
             saved = try await Task.detached(priority: .userInitiated) {
                 guard let cut = PreviewStudio.cut(photo), let image = PreviewStudio.render(PreviewStudio.compose(cut, backdrop, picture: Self.open(picture)), cut.colors) else { throw CocoaError(.fileWriteUnknown) }
@@ -259,15 +260,15 @@ final class PreviewMaker: ObservableObject {
             }.value
             problem = nil
         } catch {
-            problem = "The copy was not saved. \(error.localizedDescription)"
+            problem = loc("The copy was not saved. \(error.localizedDescription)")
         }
     }
 
     func choosePicture() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.prompt = "Use"
-        panel.message = "Choose a picture to put behind the subject."
+        panel.prompt = loc("Use")
+        panel.message = loc("Choose a picture to put behind the subject.")
         if panel.runModal() == .OK { picture = panel.url }
     }
 }
@@ -290,14 +291,14 @@ struct ClientPreviewSheet: View {
             }
             .frame(minWidth: 420, maxWidth: .infinity, minHeight: 420, maxHeight: .infinity)
             .accessibilityElement()
-            .accessibilityLabel("Preview of \(maker.item.name)")
+            .accessibilityLabel(loc("Preview of \(maker.item.name)"))
             Divider()
             choices.frame(width: 320)
         }
         .frame(minWidth: 860, idealWidth: 1080, minHeight: 540, idealHeight: 680)
         .navigationTitle("Client Preview")
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button(maker.saved == nil ? "Cancel" : "Done") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { Button(maker.saved == nil ? loc("Cancel") : loc("Done")) { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save Copy") { Task { await maker.save() } }.buttonStyle(.keyed(.borderedProminent)).disabled(!maker.canSave || maker.saved != nil)
             }
@@ -308,15 +309,15 @@ struct ClientPreviewSheet: View {
     private var choices: some View {
         Form {
             Section {
-                Picker("Background", selection: $maker.backdrop.kind) { ForEach(Backdrop.Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Picker("Background", selection: $maker.backdrop.kind) { ForEach(Backdrop.Kind.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
                 switch maker.backdrop.kind {
                 case .clean, .blur:
-                    Slider(value: $maker.backdrop.smoothness, in: 0...1) { Text(maker.backdrop.kind == .clean ? "Smoothness" : "Blur") }
+                    Slider(value: $maker.backdrop.smoothness, in: 0...1) { Text(maker.backdrop.kind == .clean ? loc("Smoothness") : loc("Blur")) }
                 case .plain:
                     ColorPicker("Color", selection: $maker.backdrop.color, supportsOpacity: false).colorByKeys()
                     Slider(value: $maker.backdrop.shadow, in: 0...1) { Text("Shadow") }
                 case .picture:
-                    LabeledContent(maker.picture?.lastPathComponent ?? "No picture yet") { Button("Choose…", action: maker.choosePicture) }
+                    LabeledContent(maker.picture?.lastPathComponent ?? loc("No picture yet")) { Button("Choose…", action: maker.choosePicture) }
                     Slider(value: $maker.backdrop.shadow, in: 0...1) { Text("Shadow") }
                 }
                 Toggle("Show original", isOn: $showsOriginal)

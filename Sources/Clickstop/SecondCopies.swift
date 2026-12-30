@@ -3,6 +3,7 @@ import Cameras
 import Combine
 import Shoots
 import SwiftUI
+import Words
 
 /// Puts every photo of the shoot on a second drive as well, a moment after it is safe on the
 /// first. While that drive is away the photos wait, and follow when it is back.
@@ -135,8 +136,8 @@ final class SecondCopies: ObservableObject {
                     guard !isAway else { break }
                     // A full drive will not take the others either, and each try would write as much as fits.
                     isFull = (error as? CocoaError)?.code == .fileWriteOutOfSpace
-                    let words = isFull ? "The drive for second copies is full. \(left == 1 ? "1 file waits" : "\(left) files wait") until it has room."
-                        : "\(file.url.lastPathComponent) has no second copy yet. \(error.localizedDescription)"
+                    let words = isFull ? loc("The drive for second copies is full. \(left == 1 ? loc("1 file waits") : loc("\(left) files wait")) until it has room.")
+                        : loc("\(file.url.lastPathComponent) has no second copy yet. \(error.localizedDescription)")
                     if fault != words { fault = words }
                     if isFull { break }
                     hasFailed = true
@@ -204,17 +205,17 @@ struct SecondCopyStatus: View {
     var body: some View {
         LabeledContent {
             HStack {
-                Button(importer.secondRoot == nil ? "Choose…" : "Change…", action: importer.chooseSecondRoot)
+                Button(importer.secondRoot == nil ? loc("Choose…") : loc("Change…"), action: importer.chooseSecondRoot)
                 if importer.secondRoot != nil { Button("Turn Off", action: importer.stopSecondCopies) }
             }
         } label: {
             Text("Second copy")
-            Text(importer.secondRoot.map { Sandbox.short($0) } ?? "Off").lineLimit(1).truncationMode(.middle)
+            Text(importer.secondRoot.map { Sandbox.short($0) } ?? loc("Off")).lineLimit(1).truncationMode(.middle)
         }
         if copies.isOn {
-            let count = copies.left, photos = count == 1 ? "1 file waits" : "\(count) files wait"
+            let count = copies.left, photos = count == 1 ? loc("1 file waits") : loc("\(count) files wait")
             if copies.isAway {
-                Label(count == 0 ? "The second drive is not connected." : "The second drive is not connected. \(photos) for it.", systemImage: "exclamationmark.triangle")
+                Label(count == 0 ? loc("The second drive is not connected.") : loc("The second drive is not connected. \(photos) for it."), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.alert)
             } else if let fault = copies.fault {
                 Label(fault, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
@@ -222,7 +223,7 @@ struct SecondCopyStatus: View {
                 Label("This folder is on the same drive. Choose another drive to be safe if one fails.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.alert)
             } else if count > 0 {
-                Label(count == 1 ? "Copying 1 file" : "Copying \(count) files", systemImage: "arrow.triangle.2.circlepath")
+                Label(count == 1 ? loc("Copying 1 file") : loc("Copying \(count) files"), systemImage: "arrow.triangle.2.circlepath")
             } else {
                 Label("Your photos are in 2 places", systemImage: "checkmark.circle")
             }

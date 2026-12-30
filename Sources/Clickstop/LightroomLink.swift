@@ -1,6 +1,7 @@
 import AppKit
 import Library
 import Shoots
+import Words
 
 /// Hands photos to Lightroom Classic through the small plug-in that comes with the app.
 @MainActor
@@ -66,10 +67,10 @@ final class LightroomLink: ObservableObject {
         guard !Storage.isTryout else { return }
         problem = nil
         if !Self.mayUseFolder {
-            let message = "Choose Lightroom\u{2019}s own folder, named Lightroom, to add the plug-in there. It is already open here."
+            let message = loc("Choose Lightroom\u{2019}s own folder, named Lightroom, to add the plug-in there. It is already open here.")
             guard let folder = ImportModel.pickFolder(from: Self.adobe, message: message) else { return }
             guard folder.standardizedFileURL.path == Self.adobe.path else {
-                problem = "That was another folder. The plug-in belongs into \(Sandbox.short(Self.adobe))."
+                problem = loc("That was another folder. The plug-in belongs into \(Sandbox.short(Self.adobe)).")
                 return
             }
         }
@@ -81,7 +82,7 @@ final class LightroomLink: ObservableObject {
                 bringNotes(from: Self.ownFolder)
             }
         } catch {
-            problem = "The Lightroom plug-in could not be added. \(error.localizedDescription)"
+            problem = loc("The Lightroom plug-in could not be added. \(error.localizedDescription)")
         }
         refresh()
     }
@@ -137,7 +138,7 @@ final class LightroomLink: ObservableObject {
                 let (marks, looks) = (marksToSend, looksToSend)
                 (marksToSend, looksToSend) = ([:], [:])
                 if let error = await Self.write(marks, looks, to: inbox) {
-                    problem = "The marks and adjustments were not sent to Lightroom. \(error.localizedDescription)"
+                    problem = loc("The marks and adjustments were not sent to Lightroom. \(error.localizedDescription)")
                 }
             }
             marking = nil

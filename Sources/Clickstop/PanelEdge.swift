@@ -1,6 +1,7 @@
 import AppKit
 import LiveTools
 import SwiftUI
+import Words
 
 /// The bar between a panel and the picture. Drag it to resize the panel,
 /// double-click it to go back to the default size.
@@ -40,7 +41,7 @@ struct PanelEdge: View {
             )
             .zIndex(1)
             .help("Drag to resize. Double-click to reset.")
-            .accessibilityLabel(panel == .photos ? "Resize the filmstrip" : "Resize the column of controls")
+            .accessibilityLabel(panel == .photos ? loc("Resize the filmstrip") : loc("Resize the column of controls"))
     }
 
     private func growth(_ move: CGSize) -> Double {

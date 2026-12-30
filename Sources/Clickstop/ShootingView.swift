@@ -4,6 +4,7 @@ import Combine
 import LiveTools
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The shooting screen: live view in the middle, photos and camera controls around it.
 struct ShootingView: View {
@@ -84,7 +85,7 @@ struct ShootingView: View {
     @ViewBuilder private var photos: some View {
         if desk.items.isEmpty, settings.isBasic {
             // There is nothing to mark either.
-            PremiumNote(purchases: model.purchases, text: "New photos stay on the camera\u{2019}s card. Premium saves each one here, named and in its folder.", isTall: layout.photos != .bottom)
+            PremiumNote(purchases: model.purchases, text: loc("New photos stay on the camera\u{2019}s card. Premium saves each one here, named and in its folder."), isTall: layout.photos != .bottom)
                 .padding(16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -98,7 +99,7 @@ struct ShootingView: View {
                 if desk.items.isEmpty {
                     VStack(spacing: 4) {
                         Text(emptyTitle).font(.headline)
-                        Text(model.isConnected ? "Press the shutter, or Space." : "Photos appear here once a camera is connected.").foregroundStyle(.secondary)
+                        Text(model.isConnected ? loc("Press the shutter, or Space.") : loc("Photos appear here once a camera is connected.")).foregroundStyle(.secondary)
                     }
                     .font(Theme.text(13))
                     .multilineTextAlignment(.center)
@@ -108,8 +109,8 @@ struct ShootingView: View {
     }
 
     private var emptyTitle: String {
-        guard let shoot = shoots.current else { return "No Photos Today" }
-        return "No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)"
+        guard let shoot = shoots.current else { return loc("No Photos Today") }
+        return loc("No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)")
     }
 
     private var controls: some View {
@@ -182,7 +183,7 @@ struct ShootingView: View {
                 return true
             }
             if fadesPicture(at: place) {
-                settings.change("Fade Picture") { $0.picture.opacity = min(max($0.picture.opacity + Double(steps) * 0.05, 0.05), 1) }
+                settings.change(loc("Fade Picture")) { $0.picture.opacity = min(max($0.picture.opacity + Double(steps) * 0.05, 0.05), 1) }
                 return true
             }
             guard let setting = dial(at: place) else { return false }

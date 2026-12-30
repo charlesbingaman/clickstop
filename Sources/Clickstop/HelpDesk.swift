@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Manual
+import Words
 import os
 import Shortcuts
 import SwiftUI
@@ -174,7 +175,7 @@ final class HelpDesk: ObservableObject {
                 if Sandbox.isOn { try Sandbox.leave(options.arguments) }
                 practice = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: options)
             } catch {
-                problem = "The practice window could not be opened. \(error.localizedDescription)"
+                problem = loc("The practice window could not be opened. \(error.localizedDescription)")
             }
         }
     }

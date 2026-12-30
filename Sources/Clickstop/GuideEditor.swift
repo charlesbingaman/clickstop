@@ -1,10 +1,11 @@
 import LiveTools
 import SwiftUI
+import Words
 
 extension ScreenSettings {
     /// Starts with one line, ready to be dragged.
     func editLines() {
-        change("Add Line") {
+        change(loc("Add Line")) {
             if $0.lines.isEmpty { $0.lines = [.vertical(at: 1 / 3)] }
             if let index = $0.overlaySet.overlays.firstIndex(where: { $0.kind == .lines }) { $0.overlaySet.overlays[index].isOn = true }
             $0.showsGuides = true
@@ -19,7 +20,7 @@ extension ScreenSettings {
     }
 
     func addLine(_ line: GuideLine) {
-        change("Add Line") { $0.lines.append(line) }
+        change(loc("Add Line")) { $0.lines.append(line) }
         selectedLine = line.id
     }
 
@@ -31,14 +32,14 @@ extension ScreenSettings {
 
     func removeLine() {
         let id = selectedLine
-        change("Remove Line") { $0.lines.removeAll { $0.id == id } }
+        change(loc("Remove Line")) { $0.lines.removeAll { $0.id == id } }
         selectedLine = choices.lines.last?.id
     }
 
     func changeLine(_ body: (GuideLine) -> GuideLine) {
         guard let index = choices.lines.firstIndex(where: { $0.id == selectedLine }) else { return }
         let line = body(choices.lines[index])
-        change("Move Line") { $0.lines[index] = line }
+        change(loc("Move Line")) { $0.lines[index] = line }
     }
 
     func turnLine(by degrees: Double) { changeLine { $0.turned(by: degrees, in: pictureSize) } }
@@ -161,7 +162,7 @@ struct GuideBar: View {
                 Button("Diagonal") { settings.addLine(.init(from: CGPoint(x: 0.3, y: 0.7), to: CGPoint(x: 0.7, y: 0.3))) }
                 if !settings.choices.lines.isEmpty {
                     Divider()
-                    Button("Remove All Lines", role: .destructive) { settings.change("Remove All Lines") { $0.lines.removeAll() } }
+                    Button("Remove All Lines", role: .destructive) { settings.change(loc("Remove All Lines")) { $0.lines.removeAll() } }
                 }
             }
             .menuStyle(.button)
@@ -192,6 +193,6 @@ struct GuideBar: View {
             Image(systemName: symbol).frame(width: 36, height: 44).contentShape(Rectangle())
         }
         .buttonRepeatBehavior(.enabled)
-        .accessibilityLabel(degrees > 0 ? "Rotate left a little" : "Rotate right a little")
+        .accessibilityLabel(degrees > 0 ? loc("Rotate left a little") : loc("Rotate right a little"))
     }
 }

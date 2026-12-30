@@ -4,6 +4,7 @@ import Shoots
 import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 /// What the pointer draws with.
 struct Pen: Equatable {
@@ -16,7 +17,7 @@ struct Pen: Equatable {
     @MainActor static func toggleShown(_ desk: PhotoDesk) {
         let isShown = !(Storage.defaults.object(forKey: shows) as? Bool ?? true)
         Storage.defaults.set(isShown, forKey: shows)
-        desk.say(isShown ? "Drawings shown" : "Drawings hidden", canUndo: false)
+        desk.say(isShown ? loc("Drawings shown") : loc("Drawings hidden"), canUndo: false)
     }
 }
 
@@ -128,7 +129,7 @@ struct DrawBar: View {
         if let current = desk.current {
             HStack(spacing: 2) {
                 ForEach(Sketch.Tool.allCases, id: \.self) { each in
-                    BarButton(name: each.rawValue, symbol: each.symbol, isOn: tool == each) { tool = each }
+                    BarButton(name: loc(key: each.rawValue), symbol: each.symbol, isOn: tool == each) { tool = each }
                 }
                 BarDivider()
                 ForEach(PhotoMarks.Color.allCases, id: \.self) { each in
@@ -138,18 +139,18 @@ struct DrawBar: View {
                             .frame(width: 34, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.keyed(.plain))
-                    .help(each.rawValue.capitalized)
-                    .accessibilityLabel(each.rawValue.capitalized)
+                    .help(loc(key: each.rawValue.capitalized))
+                    .accessibilityLabel(loc(key: each.rawValue.capitalized))
                     .accessibilityAddTraits(color == each ? .isSelected : [])
                 }
                 BarDivider()
-                BarButton(name: "Undo", symbol: "arrow.uturn.backward") { marks.undo?.undo() }.dimmed(marks.undo?.canUndo != true)
-                BarButton(name: "Remove the whole drawing", symbol: "trash") { marks.draw(Sketch(), on: current.id, name: "Remove Drawing") }
+                BarButton(name: loc("Undo"), symbol: "arrow.uturn.backward") { marks.undo?.undo() }.dimmed(marks.undo?.canUndo != true)
+                BarButton(name: loc("Remove the whole drawing"), symbol: "trash") { marks.draw(Sketch(), on: current.id, name: loc("Remove Drawing")) }
                     .dimmed(marks.sketch(on: current.id).isEmpty)
                 BarDivider()
                 Button(action: desk.toggleDrawing) { Text("Done").font(Theme.text(13, .semibold)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }
                     .buttonStyle(.keyed(.plain))
-                    .tip("Stop drawing", .draw)
+                    .tip(loc("Stop drawing"), .draw)
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
@@ -183,7 +184,7 @@ struct BarButton: View {
         }
         .buttonStyle(.keyed(.plain))
         .help(isLocked ? "\(name). \(Premium.needed)" : command.map { keys.tip(name, $0, in: place) } ?? name)
-        .accessibilityLabel(isLocked ? "\(name), Premium" : name)
+        .accessibilityLabel(isLocked ? loc("\(name), Premium") : name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

@@ -1,4 +1,5 @@
 import Assist
+import Words
 import Cameras
 import Foundation
 import Shoots
@@ -113,25 +114,27 @@ public enum Wish: Equatable, Sendable {
         switch self {
         case .orders(let orders): Self.words(orders)
         case .command(let command): CommandName.of(command)?.title ?? command.title
-        case .turn(let command, let isOn): "Turn \(isOn ? "on" : "off") \(CommandName.of(command)?.title ?? command.title)"
+        case .turn(let command, let isOn): Self.turned(CommandName.of(command)?.title ?? command.title, isOn)
         case .series(let plan): SeriesWords.words(for: plan)
-        case .setUp: "Check it in the Series panel first"
-        case .newShoot(let name): "New shoot \u{201C}\(name)\u{201D}"
-        case .find(let text): "Find photos: \(text)"
-        case .value(let setting, let value): "\(Self.sentence(CommandName.title(of: setting))) \(value.name)"
+        case .setUp: loc("Check it in the Series panel first")
+        case .newShoot(let name): loc("New shoot \u{201C}\(name)\u{201D}")
+        case .find(let text): loc("Find photos: \(text)")
+        case .value(let setting, let value): "\(Self.sentence(CommandName.title(of: setting))) \(value.title)"
         case .choose(let setting): CommandName.title(of: setting)
         case .entry(let name): name.title
-        case .turnEntry(let name, let isOn): "Turn \(isOn ? "on" : "off") \(name.title)"
+        case .turnEntry(let name, let isOn): Self.turned(name.title, isOn)
         case .amount(let name, let percent): "\(name.title) \(Int(percent.rounded()))%"
-        case .saveSetup(let name): "Save setup \u{201C}\(name)\u{201D}"
+        case .saveSetup(let name): loc("Save setup \u{201C}\(name)\u{201D}")
         case .edit(let edit): edit.words
         case .page(let name), .type(let name): name
         }
     }
 
+    private static func turned(_ name: String, _ isOn: Bool) -> String { isOn ? loc("Turn on \(name)") : loc("Turn off \(name)") }
+
     /// "White balance", as the words from a sentence are written.
     private static func sentence(_ title: String) -> String {
-        title.split(separator: " ").enumerated().map { $0 > 0 && $1 != $1.uppercased() ? $1.lowercased() : String($1) }.joined(separator: " ")
+        !WordTable.shared.isEnglish ? title : title.split(separator: " ").enumerated().map { $0 > 0 && $1 != $1.uppercased() ? $1.lowercased() : String($1) }.joined(separator: " ")
     }
 
     /// Ten photos are one thing to do, not ten.
@@ -141,7 +144,7 @@ public enum Wish: Equatable, Sendable {
             if order == .shoot {
                 photos += 1
                 if orders.dropFirst(place + 1).first != .shoot {
-                    parts.append(photos == 1 ? "Take photo" : "Take \(photos) photos")
+                    parts.append(photos == 1 ? loc("Take photo") : loc("Take \(photos) photos"))
                     photos = 0
                 }
             } else { parts.append(order.boxWords) }
@@ -154,19 +157,19 @@ extension SpokenCommand {
     /// Before it is done, "Recording ended" would be wrong.
     var boxWords: String {
         switch self {
-        case .record(let isOn): isOn ? "Start recording" : "Stop recording"
-        case .leave(let action): action == .zoom ? "Show whole photo" : "Stop comparing"
-        case .nextSet(let name): name.map { "New set \u{201C}\($0)\u{201D}" } ?? "Next set"
-        case .stops(.aperture, let stops) where stops >= 10: "Aperture wide open"
-        case .halt: "Stop"
-        case .beQuiet: "Silent answers"
-        case .speakUp: "Spoken answers"
-        case .stopListening: "Turn off Voice Control"
-        case .latest: "Open newest photo"
-        case .showLiveView: "Back to live view"
-        case .showPhotos: "Go to library"
-        case .makeReference: "Use photo as reference"
-        case .findFlaws: "Look for dust and hair"
+        case .record(let isOn): isOn ? loc("Start recording") : loc("Stop recording")
+        case .leave(let action): action == .zoom ? loc("Show whole photo") : loc("Stop comparing")
+        case .nextSet(let name): name.map { loc("New set \u{201C}\($0)\u{201D}") } ?? loc("Next set")
+        case .stops(.aperture, let stops) where stops >= 10: loc("Aperture wide open")
+        case .halt: loc("Stop")
+        case .beQuiet: loc("Silent answers")
+        case .speakUp: loc("Spoken answers")
+        case .stopListening: loc("Turn off Voice Control")
+        case .latest: loc("Open newest photo")
+        case .showLiveView: loc("Back to live view")
+        case .showPhotos: loc("Go to library")
+        case .makeReference: loc("Use photo as reference")
+        case .findFlaws: loc("Look for dust and hair")
         default: words
         }
     }
@@ -182,7 +185,12 @@ extension CommandName {
 
     public static func title(of setting: CameraSetting) -> String {
         if let command = commands[setting], let name = all[command] { return name.title }
-        return others[setting]?.title ?? setting.rawValue
+        return others[setting].map { loc(key: $0.title) } ?? setting.rawValue
+    }
+
+    /// In the language of the app, and in English.
+    static func names(of setting: CameraSetting) -> Set<String> {
+        [title(of: setting), commands[setting].flatMap { all[$0]?.english } ?? others[setting]?.title ?? setting.rawValue]
     }
 
     static let commands: [CameraSetting: KeyCommand] = [

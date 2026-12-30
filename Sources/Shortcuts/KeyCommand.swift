@@ -1,3 +1,5 @@
+import Words
+
 /// Where a key is pressed. The same key may do something else in another place.
 public enum KeyPlace: String, CaseIterable, Sendable {
     /// The live view.
@@ -29,6 +31,8 @@ public enum KeySection: String, CaseIterable, Sendable {
     case onSet = "On Set"
     case setups = "Setups"
     case app = "Windows and Display"
+
+    public var title: String { loc(key: rawValue) }
 
     public var symbol: String {
         switch self {
@@ -100,7 +104,7 @@ extension KeyCommand {
     }
 
     /// Says what it does, as a row in Settings.
-    public var title: String { facts.title }
+    public var title: String { loc(key: facts.title) }
     public var sections: [KeySection] { facts.sections }
     /// Where it can be used at all.
     public var places: Set<KeyPlace> { facts.places }
@@ -199,7 +203,7 @@ extension KeyCommand {
         row(.cameraSettings, "All camera settings", .camera, at: KeyPlace.shooting, only: [("X", [.live])], menu: true),
         row(.customizeControls, "Choose the dials and buttons", .camera, at: [.live], ["⇧X"], menu: true),
         row(.allControls, "All controls, or only what every photo needs", .camera, at: KeyPlace.shooting, ["⌥⌘A"], menu: true),
-    ] + modes.enumerated().map { index, mode in row(mode, "Shooting mode \(index + 1)", .camera, at: [.live], [Shortcut(KeyStroke("\(index + 1)"))]) }
+    ] + modes.enumerated().map { index, mode in row(mode, loc("Shooting mode \(index + 1)"), .camera, at: [.live], [Shortcut(KeyStroke("\(index + 1)"))]) }
 
     private static let photoRows: [Row] = [
         row(.nextPhoto, "Next photo", .photos, at: KeyPlace.large, ["Right"], menu: true),
@@ -235,7 +239,7 @@ extension KeyCommand {
     private static let markRows: [Row] = {
         let places = KeyPlace.large.union([.grid])
         let stars = KeyCommand.stars.enumerated().map { count, star in
-            row(star, count == 0 ? "No stars" : count == 1 ? "1 star" : "\(count) stars", .marks, at: places, [Shortcut(KeyStroke("\(count)"))])
+            row(star, count == 0 ? "No stars" : count == 1 ? "1 star" : loc("\(count) stars"), .marks, at: places, [Shortcut(KeyStroke("\(count)"))])
         }
         return [
             row(.pick, "Pick", .marks, at: places, ["P"]),
@@ -288,7 +292,7 @@ extension KeyCommand {
     ]
 
     private static let setupRows: [Row] = [row(.saveSetup, "Save the current setup", .setups, at: KeyPlace.everywhere, menu: true)]
-        + setups.enumerated().map { index, setup in row(setup, "Setup \(index + 1)", .setups, at: KeyPlace.everywhere, [Shortcut(KeyStroke("\(index + 1)", .option))], menu: true) }
+        + setups.enumerated().map { index, setup in row(setup, loc("Setup \(index + 1)"), .setups, at: KeyPlace.everywhere, [Shortcut(KeyStroke("\(index + 1)", .option))], menu: true) }
 
     private static let appRows: [Row] = [
         row(.commandBox, "Type what you want: every command in one box", .app, at: KeyPlace.everywhere, ["⌘K"], menu: true),

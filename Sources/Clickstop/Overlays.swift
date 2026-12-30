@@ -4,6 +4,7 @@ import ImageIO
 import LiveTools
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 /// A picture laid over the live view: the last photo, or a layout that the photo has to fit.
 struct PictureOverlay: Codable, Equatable {
@@ -48,7 +49,7 @@ final class OverlayPicture: ObservableObject {
     /// Copies a file into the app's own folder and returns the name of the copy.
     static func keep(_ url: URL) throws -> String {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0 else {
-            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "“\(url.lastPathComponent)” is not a picture."])
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: loc("“\(url.lastPathComponent)” is not a picture.")])
         }
         let name = UUID().uuidString + "." + url.pathExtension.lowercased()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -162,10 +163,10 @@ private extension ScreenChoices {
 }
 
 extension ScreenSettings {
-    func chooseCrop(_ ratio: FrameRatio?) { change("Change Crop") { $0.overlaySet.crop.ratio = ratio } }
+    func chooseCrop(_ ratio: FrameRatio?) { change(loc("Change Crop")) { $0.overlaySet.crop.ratio = ratio } }
 
     func addOverlay(_ kind: Overlay.Kind) {
-        change("Add Grid Lines") {
+        change(loc("Add Grid Lines")) {
             $0.overlaySet.overlays.append(Overlay(kind))
             $0.showsGuides = true
         }
@@ -175,14 +176,14 @@ extension ScreenSettings {
     /// - Parameter isPhoto: whether it is wanted on a photo or on the live view, which are switched on apart from each other.
     func showGrid(_ kind: Overlay.Kind, adds: Bool = false, isPhoto: Bool) {
         if kind == .lines, choices.lines.isEmpty { return isPhoto ? () : editLines() }
-        change("Change Grid Lines", isStep: true) {
+        change(loc("Change Grid Lines"), isStep: true) {
             $0.overlaySet.show(kind, adds: adds)
             $0.turnOnGrid(isPhoto)
         }
     }
 
     func showNextGrid(isPhoto: Bool) {
-        change("Change Grid Lines", isStep: true) {
+        change(loc("Change Grid Lines"), isStep: true) {
             // The first press brings back what was there.
             if isPhoto ? $0.cull.showsGuides : $0.showsGuides { $0.overlaySet.showNext() }
             $0.turnOnGrid(isPhoto)
@@ -190,8 +191,8 @@ extension ScreenSettings {
     }
 
     func addSet() {
-        change("Add Grid Line Set") {
-            let name = "Set \($0.overlaySets.count + 1)"
+        change(loc("Add Grid Line Set")) {
+            let name = loc("Set \($0.overlaySets.count + 1)")
             $0.overlaySets.append($0.overlaySet.copy(named: name))
             $0.overlayIndex = $0.overlaySets.count - 1
         }
@@ -199,7 +200,7 @@ extension ScreenSettings {
 
     func removeSet() {
         guard choices.overlaySets.count > 1 else { return }
-        change("Delete Grid Line Set") {
+        change(loc("Delete Grid Line Set")) {
             $0.overlaySets.remove(at: $0.overlayIndex)
             $0.overlayIndex = max(0, $0.overlayIndex - 1)
         }
@@ -214,7 +215,7 @@ extension ScreenSettings {
     func overlay(_ image: CGImage, title: String) throws { usePicture(try OverlayPicture.keep(image), title: title) }
 
     private func usePicture(_ name: String, title: String) {
-        change("Add Picture") {
+        change(loc("Add Picture")) {
             $0.picture.source = .file
             $0.picture.file = name
             $0.picture.title = title
@@ -226,8 +227,8 @@ extension ScreenSettings {
     func choosePicture() throws {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image, .pdf]
-        panel.message = "Choose a layout or a photo to lay over the live view."
-        panel.prompt = "Use Picture"
+        panel.message = loc("Choose a layout or a photo to lay over the live view.")
+        panel.prompt = loc("Use Picture")
         if panel.runModal() == .OK, let url = panel.url { try overlay(url) }
     }
 }
@@ -278,7 +279,7 @@ struct OverlayInspector: View {
                 TextField("Name", text: $name)
                 Button("Rename") {
                     let new = name.trimmingCharacters(in: .whitespaces)
-                    if !new.isEmpty { settings.change("Rename Grid Line Set") { $0.overlaySet.name = new } }
+                    if !new.isEmpty { settings.change(loc("Rename Grid Line Set")) { $0.overlaySet.name = new } }
                 }
                 .keyboardShortcut(.defaultAction)
                 Button("Cancel", role: .cancel) {}
@@ -294,7 +295,7 @@ struct OverlayInspector: View {
                 OverlayRow(settings: settings, overlay: Binding(
                     get: { settings.choices.overlaySet.overlays.first { $0.id == overlay.id } ?? overlay },
                     set: { new in
-                        settings.change("Change Grid Lines") { choices in
+                        settings.change(loc("Change Grid Lines")) { choices in
                             guard let index = choices.overlaySet.overlays.firstIndex(where: { $0.id == overlay.id }) else { return }
                             choices.overlaySet.overlays[index] = new
                         }
@@ -302,7 +303,7 @@ struct OverlayInspector: View {
             }
             Menu("Add Grid Lines", systemImage: "plus") {
                 ForEach(Overlay.Kind.allCases, id: \.self) { kind in
-                    Button(kind.rawValue) { settings.addOverlay(kind) }
+                    Button(loc(key: kind.rawValue)) { settings.addOverlay(kind) }
                         // One set of own lines is edited at a time.
                         .disabled(kind == .lines && settings.choices.overlaySet.overlays.contains { $0.kind == .lines })
                 }
@@ -315,11 +316,11 @@ struct OverlayInspector: View {
 
     private var crop: some View {
         Section("Crop Preview") {
-            CropPicker(settings: settings, title: "Shape")
+            CropPicker(settings: settings, title: loc("Shape"))
             if settings.choices.overlaySet.crop.ratio != nil {
                 RatioFields(ratio: Binding(get: { settings.choices.overlaySet.crop.ratio ?? FrameRatio(1, 1) }, set: settings.chooseCrop))
-                percent("Darkness", settings.edit(\.overlaySet.crop.darkness, "Change Crop"), 0...1)
-                Toggle("Border", isOn: settings.edit(\.overlaySet.crop.hasBorder, "Change Crop"))
+                percent(loc("Darkness"), settings.edit(\.overlaySet.crop.darkness, loc("Change Crop")), 0...1)
+                Toggle("Border", isOn: settings.edit(\.overlaySet.crop.hasBorder, loc("Change Crop")))
             }
         }
     }
@@ -330,24 +331,24 @@ struct OverlayInspector: View {
         Section {
             Toggle("Show picture", isOn: $settings.choices.showsLastPhoto)
             if settings.choices.showsLastPhoto {
-                Picker("Picture", selection: settings.edit(\.picture.source, "Change Picture")) {
-                    ForEach(PictureOverlay.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker("Picture", selection: settings.edit(\.picture.source, loc("Change Picture"))) {
+                    ForEach(PictureOverlay.Source.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
                 }
                 if settings.choices.picture.source == .file {
-                    LabeledContent(settings.choices.picture.title ?? "None") {
+                    LabeledContent(settings.choices.picture.title ?? loc("None")) {
                         Button("Choose…") {
-                            do { try settings.choosePicture() } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
+                            do { try settings.choosePicture() } catch { model.report(loc("The picture could not be used. \(error.localizedDescription)")) }
                         }
                     }
                 }
-                percent("Opacity", settings.edit(\.picture.opacity, "Change Picture"), 0...1)
-                percent("Size", settings.edit(\.picture.size, "Change Picture"), 0.1...3)
-                percent("Across", settings.edit(\.picture.x, "Change Picture"), -1...1)
-                percent("Down", settings.edit(\.picture.y, "Change Picture"), -1...1)
-                Picker("Blend", selection: settings.edit(\.picture.blend, "Change Picture")) {
-                    ForEach(PictureOverlay.Blend.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                percent(loc("Opacity"), settings.edit(\.picture.opacity, loc("Change Picture")), 0...1)
+                percent(loc("Size"), settings.edit(\.picture.size, loc("Change Picture")), 0.1...3)
+                percent(loc("Across"), settings.edit(\.picture.x, loc("Change Picture")), -1...1)
+                percent(loc("Down"), settings.edit(\.picture.y, loc("Change Picture")), -1...1)
+                Picker("Blend", selection: settings.edit(\.picture.blend, loc("Change Picture"))) {
+                    ForEach(PictureOverlay.Blend.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
                 }
-                Button("Reset Position") { settings.change("Reset Picture") { ($0.picture.x, $0.picture.y, $0.picture.size) = (0, 0, 1) } }
+                Button("Reset Position") { settings.change(loc("Reset Picture")) { ($0.picture.x, $0.picture.y, $0.picture.size) = (0, 0, 1) } }
             }
         } header: {
             Text("Picture")
@@ -360,20 +361,20 @@ struct OverlayInspector: View {
 
     private var limits: some View {
         Section("Exposure and Focus Marks") {
-            amount("Highlights", settings.edit(\.tools.highlightLimit, "Change Highlights"), 60...100)
-            amount("Shadows", settings.edit(\.tools.shadowLimit, "Change Shadows"), 0...30)
-            Picker("Peaking color", selection: settings.edit(\.tools.peakingColor, "Change Peaking")) {
-                ForEach(ImageTools.PeakingColor.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            amount(loc("Highlights"), settings.edit(\.tools.highlightLimit, loc("Change Highlights")), 60...100)
+            amount(loc("Shadows"), settings.edit(\.tools.shadowLimit, loc("Change Shadows")), 0...30)
+            Picker("Peaking color", selection: settings.edit(\.tools.peakingColor, loc("Change Peaking"))) {
+                ForEach(ImageTools.PeakingColor.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
             }
-            Picker("Peaking strength", selection: settings.edit(\.tools.peakingStrength, "Change Peaking")) {
-                ForEach(ImageTools.PeakingStrength.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker("Peaking strength", selection: settings.edit(\.tools.peakingStrength, loc("Change Peaking"))) {
+                ForEach(ImageTools.PeakingStrength.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
             }
-            Picker("Histogram view", selection: settings.edit(\.scopes.kind, "Change Histogram")) {
-                ForEach(ScopeKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker("Histogram view", selection: settings.edit(\.scopes.kind, loc("Change Histogram"))) {
+                ForEach(ScopeKind.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
             }
-            Toggle("Info, with the exposure in large type", isOn: settings.edit(\.showsExposure, "Change Info"))
-            Picker("Place of the readouts", selection: settings.edit(\.histogramCorner, "Change Histogram")) {
-                ForEach(ScreenChoices.Corner.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Toggle("Info, with the exposure in large type", isOn: settings.edit(\.showsExposure, loc("Change Info")))
+            Picker("Place of the readouts", selection: settings.edit(\.histogramCorner, loc("Change Histogram"))) {
+                ForEach(ScreenChoices.Corner.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
             }
         }
     }
@@ -431,10 +432,10 @@ private struct OverlayRow: View {
         DisclosureGroup(isExpanded: $isOpen) {
             switch overlay.kind {
             case .grid:
-                NumberRow(title: "Columns", value: $overlay.columns, range: 1...40)
-                NumberRow(title: "Rows", value: $overlay.rows, range: 1...40)
+                NumberRow(title: loc("Columns"), value: $overlay.columns, range: 1...40)
+                NumberRow(title: loc("Rows"), value: $overlay.rows, range: 1...40)
             case .safeArea:
-                SliderRow(title: "Margin", value: $overlay.inset, range: 1...40, text: "\(Int(overlay.inset.rounded()))%")
+                SliderRow(title: loc("Margin"), value: $overlay.inset, range: 1...40, text: "\(Int(overlay.inset.rounded()))%")
             case .frame:
                 Picker("Shape", selection: $overlay.ratio) {
                     ForEach(FrameRatio.usual.contains(overlay.ratio) ? FrameRatio.usual : FrameRatio.usual + [overlay.ratio], id: \.self) { Text($0.name).tag($0) }
@@ -444,16 +445,16 @@ private struct OverlayRow: View {
                 Toggle("Flip across", isOn: $overlay.flipsAcross)
                 Toggle("Flip down", isOn: $overlay.flipsDown)
             case .lines:
-                Button(overlay.lines.isEmpty ? "Place Lines" : "Edit Lines", action: settings.editLines).disabled(!canEditLines)
+                Button(overlay.lines.isEmpty ? loc("Place Lines") : loc("Edit Lines"), action: settings.editLines).disabled(!canEditLines)
             default: EmptyView()
             }
             ColorPicker("Color", selection: Binding(get: { Color(hex: overlay.color) }, set: { overlay.color = $0.hex }), supportsOpacity: false).colorByKeys()
-            SliderRow(title: "Opacity", value: $overlay.opacity, range: 0.05...1, text: "\(Int((overlay.opacity * 100).rounded()))%")
-            SliderRow(title: "Thickness", value: $overlay.width, range: 0.5...8, text: "\(overlay.width.formatted(.number.precision(.fractionLength(1)))) pt")
+            SliderRow(title: loc("Opacity"), value: $overlay.opacity, range: 0.05...1, text: "\(Int((overlay.opacity * 100).rounded()))%")
+            SliderRow(title: loc("Thickness"), value: $overlay.width, range: 0.5...8, text: "\(overlay.width.formatted(.number.precision(.fractionLength(1)))) pt")
             Toggle("Dashed", isOn: $overlay.isDashed)
             Button("Remove", role: .destructive) {
                 let id = overlay.id
-                settings.change("Remove Grid Lines") { $0.overlaySet.overlays.removeAll { $0.id == id } }
+                settings.change(loc("Remove Grid Lines")) { $0.overlaySet.overlays.removeAll { $0.id == id } }
             }
         } label: {
             Toggle(overlay.title, isOn: $overlay.isOn)
@@ -468,9 +469,9 @@ private struct RatioFields: View {
     var body: some View {
         LabeledContent("Own shape") {
             HStack(spacing: 4) {
-                side("Width", $ratio.width)
+                side(loc("Width"), $ratio.width)
                 Text(":")
-                side("Height", $ratio.height)
+                side(loc("Height"), $ratio.height)
                 Button("Rotate", systemImage: "rotate.right") { ratio = ratio.turned }.labelStyle(.iconOnly).help("Swap width and height")
             }
         }
@@ -485,7 +486,7 @@ private struct RatioFields: View {
 struct CropPicker: View {
     @ObservedObject var settings: ScreenSettings
     /// Shorter where a heading already says that this is the crop.
-    var title = "Crop Preview"
+    var title = loc("Crop Preview")
 
     var body: some View {
         let now = settings.choices.overlaySet.crop.ratio

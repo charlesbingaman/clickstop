@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// Everything else the camera wrote about a photo, read only when someone asks for it.
 /// `PhotoFacts` holds what every photo in the library needs at any time.
@@ -28,19 +29,19 @@ public struct PhotoDetails: Equatable, Sendable {
 
     /// The numbers are the ones Exif uses.
     public static func program(_ number: Int) -> String? {
-        [1: "Manual (M)", 2: "Program (P)", 3: "Aperture priority (Av)", 4: "Shutter priority (Tv)", 9: "Bulb (B)"][number]
+        [1: loc("Manual (M)"), 2: loc("Program (P)"), 3: loc("Aperture priority (Av)"), 4: loc("Shutter priority (Tv)"), 9: loc("Bulb (B)")][number]
     }
 
     public static func metering(_ number: Int) -> String? {
-        [1: "Average", 2: "Center-weighted", 3: "Spot", 4: "Multi-spot", 5: "Evaluative", 6: "Partial"][number]
+        [1: loc("Average"), 2: loc("Center-weighted"), 3: loc("Spot"), 4: loc("Multi-spot"), 5: loc("Evaluative"), 6: loc("Partial")][number]
     }
 
     public static func flash(_ bits: Int) -> String {
-        if bits & 1 == 1 { return "Fired" }
-        return bits & 0x20 != 0 ? "None" : "Did not fire"
+        if bits & 1 == 1 { return loc("Fired") }
+        return bits & 0x20 != 0 ? loc("None") : loc("Did not fire")
     }
 
-    public static func whiteBalance(isManual: Bool) -> String { isManual ? "Set by hand" : "Auto" }
+    public static func whiteBalance(isManual: Bool) -> String { isManual ? loc("Set by hand") : loc("Auto") }
 
     /// Canon cameras and most others write 65,535 for Adobe RGB. An editor means a profile of its own with it.
     public static func colorSpace(_ number: Int, isFromCamera: Bool) -> String? {
@@ -84,7 +85,7 @@ public struct PhotoDetails: Equatable, Sendable {
             guard let entry = tags[tag], entry.type == 3 || entry.type == 8, index < entry.count else { return nil }
             return block.bytes.s16(entry.place + index * 2)
         }
-        let programs = [1: "Program (P)", 2: "Shutter priority (Tv)", 3: "Aperture priority (Av)", 4: "Manual (M)", 7: "Bulb (B)", 8: "Flexible priority (Fv)"]
+        let programs = [1: loc("Program (P)"), 2: loc("Shutter priority (Tv)"), 3: loc("Aperture priority (Av)"), 4: loc("Manual (M)"), 7: loc("Bulb (B)"), 8: loc("Flexible priority (Fv)")]
         program = value(0x0001, 20).flatMap { programs[$0] } ?? program
         let kelvin = value(0x00A0, 9)
         // The R5 leaves the first place at -1 and fills in only the second.
@@ -97,13 +98,13 @@ public struct PhotoDetails: Equatable, Sendable {
     }
 
     private static let whiteBalances: [Int: String] = [
-        0: "Auto", 1: "Daylight", 2: "Cloudy", 3: "Tungsten", 4: "Fluorescent", 5: "Flash", 6: "Custom", 8: "Shade", 9: "Color temperature",
-        14: "Daylight fluorescent", 15: "Custom 1", 16: "Custom 2", 17: "Underwater", 18: "Custom 3", 19: "Custom 4", 23: "Auto, white priority",
+        0: loc("Auto"), 1: loc("Daylight"), 2: loc("Cloudy"), 3: loc("Tungsten"), 4: loc("Fluorescent"), 5: loc("Flash"), 6: loc("Custom"), 8: loc("Shade"), 9: loc("Color temperature"),
+        14: loc("Daylight fluorescent"), 15: loc("Custom 1"), 16: loc("Custom 2"), 17: loc("Underwater"), 18: loc("Custom 3"), 19: loc("Custom 4"), 23: loc("Auto, white priority"),
     ]
 
     private static let pictureStyles: [Int: String] = [
-        0x21: "User defined 1", 0x22: "User defined 2", 0x23: "User defined 3", 0x81: "Standard", 0x82: "Portrait", 0x83: "Landscape",
-        0x84: "Neutral", 0x85: "Faithful", 0x86: "Monochrome", 0x87: "Auto", 0x88: "Fine Detail",
+        0x21: loc("User defined 1"), 0x22: loc("User defined 2"), 0x23: loc("User defined 3"), 0x81: loc("Standard"), 0x82: loc("Portrait"), 0x83: loc("Landscape"),
+        0x84: loc("Neutral"), 0x85: loc("Faithful"), 0x86: loc("Monochrome"), 0x87: loc("Auto"), 0x88: loc("Fine Detail"),
     ]
 }
 

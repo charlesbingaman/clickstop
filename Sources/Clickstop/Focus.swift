@@ -1,5 +1,6 @@
 import Cameras
 import SwiftUI
+import Words
 
 /// Focusing from the Mac: at a place in the picture, or in small steps of the lens.
 @MainActor
@@ -54,7 +55,7 @@ final class FocusControl: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 target = (place, .failed)
-                model.report("The camera did not focus there. \(error.localizedDescription)")
+                model.report(loc("The camera did not focus there. \(error.localizedDescription)"))
             }
             try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled { target = nil }
@@ -96,7 +97,7 @@ final class FocusControl: ObservableObject {
             position += move.direction == .far ? 1 : -1
             return true
         } catch {
-            model.report("The lens did not move. Set its switch to AF, so that the camera can turn it. \(error.localizedDescription)")
+            model.report(loc("The lens did not move. Set its switch to AF, so that the camera can turn it. \(error.localizedDescription)"))
             return false
         }
     }
@@ -273,7 +274,7 @@ struct FocusBar: View {
     var body: some View {
         HStack(spacing: 14) {
             Picker("Step", selection: $focus.step) {
-                ForEach(FocusStep.allCases, id: \.self) { Text($0.rawValue.prefix(1)).tag($0).accessibilityLabel($0.rawValue) }
+                ForEach(FocusStep.allCases, id: \.self) { Text($0.rawValue.prefix(1)).tag($0).accessibilityLabel(loc(key: $0.rawValue)) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             .help("How far the lens moves with each step: small, medium or large")
@@ -286,7 +287,7 @@ struct FocusBar: View {
                 Button("Autofocus", systemImage: ToolSymbol.autofocus, action: focus.focusAgain).fixedSize().help("Focus where you last tapped, or in the middle")
             }
             if model.purchases.isBasic {
-                Button(action: model.purchases.offer) { HStack(spacing: 6) { Text("Focus Stack"); PremiumLabel() } }.fixedSize().help("Focus stacks. \(Premium.needed)")
+                Button(action: model.purchases.offer) { HStack(spacing: 6) { Text("Focus Stack"); PremiumLabel() } }.fixedSize().help(loc("Focus stacks. \(Premium.needed)"))
             } else {
                 stackButton.fixedSize()
             }
@@ -309,7 +310,7 @@ struct FocusBar: View {
 
     @ViewBuilder private var stackButton: some View {
         if let near = focus.nearMark {
-            Button("Set End (\(abs(focus.position - near)))", action: focus.markFar).monospacedDigit()
+            Button(loc("Set End (\(abs(focus.position - near)))"), action: focus.markFar).monospacedDigit()
                 .disabled(focus.position == near)
                 .help("Move the lens to the last sharp plane, then press this. The stack covers everything in between.")
         } else {
@@ -321,7 +322,7 @@ struct FocusBar: View {
     private func stepButton(_ name: String, _ symbol: String, _ steps: Int) -> some View {
         Button { focus.move(steps) } label: { Image(systemName: symbol).frame(width: 36, height: 44).contentShape(Rectangle()) }
             .buttonRepeatBehavior(.enabled)
-            .help(steps < 0 ? "Nearer (comma)" : "Farther (period)")
+            .help(steps < 0 ? loc("Nearer (comma)") : loc("Farther (period)"))
             .accessibilityLabel(name)
     }
 }
@@ -377,10 +378,10 @@ struct SettingPicker: View {
         let choices = model.camera.choices[setting] ?? []
         let title = isInMenu ? setting.title : setting.rowTitle
         if choices.isEmpty {
-            if let value = model.value(of: setting) { LabeledContent(title, value: value.name) }
+            if let value = model.value(of: setting) { LabeledContent(title, value: value.title) }
         } else {
             Picker(title, selection: model.choice(of: setting)) {
-                ForEach(choices, id: \.self) { Text($0.name).tag(SettingValue?.some($0)) }
+                ForEach(choices, id: \.self) { Text($0.title).tag(SettingValue?.some($0)) }
             }
         }
     }

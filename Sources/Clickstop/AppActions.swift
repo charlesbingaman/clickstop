@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Does what a command says, for the menu bar and for keys. A screen does by itself what only it can, and leaves the rest to this.
 @MainActor
@@ -235,9 +236,9 @@ struct AppActions {
     private func sendDescription() {
         let items = isGrid ? library.selectedItems : [shown.current].compactMap { $0 }
         if model.describe(items.map(\.record)) == 0 {
-            model.report("These photos are not described yet. The Mac does that in the library when nothing else is going on.")
+            model.report(loc("These photos are not described yet. The Mac does that in the library when nothing else is going on."))
         } else if isLarge {
-            shown.say("Description sent to Lightroom", canUndo: false)
+            shown.say(loc("Description sent to Lightroom"), canUndo: false)
         }
     }
 
@@ -251,7 +252,7 @@ struct AppActions {
                 try settings.overlay(image, title: item.name)
                 desk.close()
             } catch {
-                model.report("The photo could not be used. \(error.localizedDescription)")
+                model.report(loc("The photo could not be used. \(error.localizedDescription)"))
             }
         }
     }
@@ -351,8 +352,8 @@ extension PhotoDesk {
         case .rotateRight: turn(by: 90)
         case .histogram: toggle(\.showsTones)
         case .nextScope: settings.nextScope(isPhoto: true)
-        case .highlights: toggle(\.showsHighlights, "Highlights from \(Int(limits.highlights))% are red")
-        case .shadows: toggle(\.showsShadows, "Shadows up to \(Int(limits.shadows))% are blue")
+        case .highlights: toggle(\.showsHighlights, loc("Highlights from \(Int(limits.highlights))% are red"))
+        case .shadows: toggle(\.showsShadows, loc("Shadows up to \(Int(limits.shadows))% are blue"))
         case .photoInfo: toggle(\.showsDetails)
         case .focusAreas: toggle(\.showsFocusPoints)
         case .overlays: toggle(\.showsGuides)

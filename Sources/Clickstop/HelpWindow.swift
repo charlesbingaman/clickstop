@@ -1,6 +1,7 @@
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Help > Clickstop Help: the manual, the way into the guided tour, and practice for the keys.
 struct HelpWindow: View {
@@ -61,8 +62,8 @@ struct HelpWindow: View {
                 }
             } else {
                 Section {
-                    ListLabel(title: "Guided Tour", symbol: "signpost.right").tag(HelpDesk.Page.start)
-                    ListLabel(title: "Practice Shortcuts", symbol: "keyboard").tag(HelpDesk.Page.practice)
+                    ListLabel(title: loc("Guided Tour"), symbol: "signpost.right").tag(HelpDesk.Page.start)
+                    ListLabel(title: loc("Practice Shortcuts"), symbol: "keyboard").tag(HelpDesk.Page.practice)
                 }
                 ForEach(Handbook.parts) { part in
                     Section(part.title) {
@@ -136,22 +137,22 @@ private struct StartPage: View {
 
     var body: some View {
         VStack(spacing: 32) {
-            PageHead(symbol: "signpost.right", title: "Guided Tour",
-                     text: "It walks you through the app while you use it, and goes on when you have done a step. Take it as often as you like.") { EmptyView() }
+            PageHead(symbol: "signpost.right", title: loc("Guided Tour"),
+                     text: loc("It walks you through the app while you use it, and goes on when you have done a step. Take it as often as you like.")) { EmptyView() }
             VStack(alignment: .leading, spacing: 12) {
-                title("What do you mostly shoot?")
+                title(loc("What do you mostly shoot?"))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                     ForEach(MainUse.allCases) { use in UseButton(use: use, isChosen: help.mainUse == use) { help.use = use } }
                 }
             }
             begin
             VStack(alignment: .leading, spacing: 12) {
-                title("What it covers")
+                title(loc("What it covers"))
                 chapters
             }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    title("The keys for \(help.mainUse.title.lowercasedFirst)")
+                    title(loc("The keys for \(help.mainUse.title.startInSentence)"))
                     Spacer()
                     Button("Practice These") { help.go(to: .practice) }
                 }
@@ -168,7 +169,7 @@ private struct StartPage: View {
 
     // MARK: Starting
 
-    private var word: String { help.hasFinished ? "Start Again" : help.hasBegun ? "Continue" : "Start" }
+    private var word: String { help.hasFinished ? loc("Start Again") : help.hasBegun ? loc("Continue") : loc("Start") }
 
     @ViewBuilder private var begin: some View {
         VStack(spacing: 10) {
@@ -176,9 +177,9 @@ private struct StartPage: View {
                 if Storage.isTryout {
                     Button(word) { help.startHere(at: nil) }.buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
                 } else {
-                    Button("\(word) with a Pretend Camera") { help.startPractice(at: help.firstStep(for: help.mainUse)) }
+                    Button(loc("\(word) with a Pretend Camera")) { help.startPractice(at: help.firstStep(for: help.mainUse)) }
                         .buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
-                    if help.hasCamera { Button("\(word) with My Camera") { help.startHere(at: nil) } }
+                    if help.hasCamera { Button(loc("\(word) with My Camera")) { help.startHere(at: nil) } }
                 }
             }
             .controlSize(.large)
@@ -226,9 +227,9 @@ private struct ChapterRow: View {
             if isDone {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Done")
             } else {
-                Text(learned == 0 ? "\(chapter.steps.count) steps" : "\(learned) of \(chapter.steps.count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                Text(learned == 0 ? loc("\(chapter.steps.count) steps") : loc("\(learned) of \(chapter.steps.count)")).font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
-            let word = isDone ? "Start Again" : learned > 0 ? "Continue" : "Start"
+            let word = isDone ? loc("Start Again") : learned > 0 ? loc("Continue") : loc("Start")
             Button(word, action: start).accessibilityLabel("\(word): \(chapter.title)")
         }
         .padding(.horizontal, 12).padding(.vertical, 9)

@@ -28,7 +28,7 @@ public struct Lexicon: Sendable {
         for (command, says) in Phrases.commands { for text in says { add(text, .command(command), to: \.phrases) } }
         for (command, says) in Phrases.turningOff { for text in says { add(text, .off(command), to: \.phrases) } }
         for command in KeyCommand.allCases where !CommandName.leftOut.contains(command) && CommandName.settings[command] == nil {
-            if let name = CommandName.of(command) { add(name.title, .command(command), to: \.names) }
+            if let name = CommandName.of(command) { for title in Set([name.title, name.english]) { add(title, .command(command), to: \.names) } }
         }
     }
 
@@ -50,13 +50,12 @@ public struct Lexicon: Sendable {
             }
         }
         for (setting, offered) in choices {
-            let title = CommandName.title(of: setting)
-            for value in offered where value.amount == nil {
+            for value in offered where value.amount == nil { for (title, name) in Set([value.name, value.title]).flatMap({ name in CommandName.names(of: setting).map { ($0, name) } }) {
                 let target = Target.value(setting, value)
                 // "On" and "Standard" say nothing without their setting.
-                if !["on", "off", "auto", "standard", "normal", "none"].contains(value.name.lowercased()) { add(value.name, target, to: \.names) }
-                for text in ["\(title) \(value.name)", "\(value.name) \(title)", "\(title) to \(value.name)"] { add(text, target, to: \.names) }
-            }
+                if !["on", "off", "auto", "standard", "normal", "none"].contains(value.name.lowercased()) { add(name, target, to: \.names) }
+                for text in ["\(title) \(name)", "\(name) \(title)", "\(title) to \(name)"] { add(text, target, to: \.names) }
+            } }
         }
     }
 

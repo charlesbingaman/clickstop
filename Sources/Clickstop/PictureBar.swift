@@ -1,6 +1,7 @@
 import LiveTools
 import Shortcuts
 import SwiftUI
+import Words
 
 /// How much of a view the bar takes.
 enum BarSize {
@@ -44,10 +45,10 @@ struct PictureBar<Panel: View>: View {
             Divider().frame(width: 28).padding(.vertical, 4)
             if settings.isLocked(.assistants, in: place) {
                 // One star for all of them is enough.
-                BarButton(name: "All Assistants", symbol: ToolSymbol.assistants, isLocked: true, action: settings.offer)
+                BarButton(name: loc("All Assistants"), symbol: ToolSymbol.assistants, isLocked: true, action: settings.offer)
             } else {
                 ForEach(extras) { button($0) }
-                BarButton(name: "All Assistants", symbol: ToolSymbol.assistants, command: .assistants, place: place, isOn: settings.showsAssistants) {
+                BarButton(name: loc("All Assistants"), symbol: ToolSymbol.assistants, command: .assistants, place: place, isOn: settings.showsAssistants) {
                     settings.showsAssistants.toggle()
                 }
                 .matchedPopover(isPresented: $settings.showsAssistants, arrowEdge: .leading, content: panel)
@@ -85,10 +86,10 @@ struct PhotoBar: View {
     let hasCloseUps: Bool
 
     var body: some View {
-        let zoomTool = ShootingTool(name: zoom.isZoomed ? "Show the Whole Photo" : "Zoom to 100%", command: .zoom,
+        let zoomTool = ShootingTool(name: zoom.isZoomed ? loc("Show the Whole Photo") : loc("Zoom to 100%"), command: .zoom,
                                     symbol: zoom.isZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass", isOn: zoom.isZoomed) { [desk] in desk.toggleZoom() }
         // A photo on a card has no place yet where a drawing could be kept.
-        let draw = desk.isOnCard ? nil : ShootingTool(name: "Draw", command: .draw, symbol: "pencil.tip.crop.circle", isOn: desk.isDrawing,
+        let draw = desk.isOnCard ? nil : ShootingTool(name: loc("Draw"), command: .draw, symbol: "pencil.tip.crop.circle", isOn: desk.isDrawing,
                                                       isAvailable: !desk.isComparing) { [desk] in desk.toggleDrawing() }
         let extras = [draw, desk.isOnCard ? nil : settings.adjustTool, hasCloseUps ? settings.closeUpsTool : nil].compactMap { $0 }
         PictureBar(settings: settings, place: place, zoom: zoomTool, extras: extras) {
@@ -116,7 +117,7 @@ private struct GridBarButton: View {
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 44, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.keyed(.plain))
-            .help("Choose other grid lines" + (keys.shortcut(for: .nextGrid, in: place).map { ". The next design (\($0.title))" } ?? ""))
+            .help("Choose other grid lines" + (keys.shortcut(for: .nextGrid, in: place).map { loc(". The next design (\($0.title))") } ?? ""))
             .accessibilityLabel("Choose other grid lines")
             .matchedPopover(isPresented: $isChoosing, arrowEdge: .leading) {
                 GridPanel(settings: settings, isPhoto: isPhoto, canCustomize: place == .live || place == .photo) { isChoosing = false }

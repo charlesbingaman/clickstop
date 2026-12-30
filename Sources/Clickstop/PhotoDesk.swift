@@ -5,6 +5,7 @@ import CommandBox
 import Library
 import LiveTools
 import Shoots
+import Words
 
 /// A row of photos being looked at and judged: which one is on show, its marks, its group,
 /// and the pictures around it, ready before they are asked for.
@@ -305,7 +306,7 @@ final class PhotoDesk: ObservableObject {
         // The photo at every pixel comes with it, so zooming in never waits.
         let sharp = await loader.load(item, .screen)
         guard current?.id == item.id, !Task.isCancelled else { return }
-        if let sharp { plain = sharp; develop(); if adjustment.changesLight { openRaw() } } else if picture == nil { onProblem("\(item.name) could not be opened. It may have been moved.") }
+        if let sharp { plain = sharp; develop(); if adjustment.changesLight { openRaw() } } else if picture == nil { onProblem(loc("\(item.name) could not be opened. It may have been moved.")) }
         let full = await loader.load(item, .full)
         if current?.id == item.id { plainFull = full; develop() }
     }
@@ -335,7 +336,7 @@ final class PhotoDesk: ObservableObject {
     /// Turns the photo on screen. Its file stays as it is.
     func turn(by degrees: Int) {
         guard let current else { return }
-        guard !isOnCard else { return say("Import the photo first, then you can rotate it", canUndo: false) }
+        guard !isOnCard else { return say(loc("Import the photo first, then you can rotate it"), canUndo: false) }
         settle()
         guard marks.turn([current.id], by: degrees) else { return }
         if let cropping {
@@ -344,7 +345,7 @@ final class PhotoDesk: ObservableObject {
         }
         // Up close, the same spot stays in the middle.
         if zoom.isZoomed { zoom.look(at: LiveTurn.none.turned(by: degrees).shown(zoom.center)) }
-        say(degrees < 0 ? "Rotated left" : "Rotated right")
+        say(degrees < 0 ? loc("Rotated left") : loc("Rotated right"))
     }
 
     func next(_ offset: Int) {
@@ -366,7 +367,7 @@ final class PhotoDesk: ObservableObject {
         // On from here, and then from the start again.
         let order = Array(items.indices.dropFirst(place + 1)) + Array(items.indices.prefix(place))
         guard let target = order.first(where: { marks[items[$0].id].flag == nil && marks[items[$0].id].stars == 0 }) else {
-            say("Every photo has a flag or stars", canUndo: false)
+            say(loc("Every photo has a flag or stars"), canUndo: false)
             return
         }
         show(at: target)
@@ -465,7 +466,7 @@ final class PhotoDesk: ObservableObject {
     /// Drawing needs the pointer and the whole photo, so it takes the place of comparing.
     func toggleDrawing() {
         guard current != nil else { return }
-        guard !isOnCard else { return say("Import the photo first, then you can draw on it", canUndo: false) }
+        guard !isOnCard else { return say(loc("Import the photo first, then you can draw on it"), canUndo: false) }
         if !isDrawing { compared = [] }
         if cropping != nil { finishCrop() }
         isPickingGray = false
@@ -496,7 +497,7 @@ final class PhotoDesk: ObservableObject {
     private func run(_ result: (marks: PhotoMarks, then: [MarkAction]), named title: String, takesAway: Bool = false) {
         guard let current else { return }
         var changes = [current.id: result.marks]
-        var name = takesAway ? "Remove \(title)" : title
+        var name = takesAway ? loc("Remove \(title)") : title
         if result.then.contains(.keepOnly) {
             let group = group(of: current.id)
             for item in group {
@@ -504,12 +505,12 @@ final class PhotoDesk: ObservableObject {
                 marks.flag = item.id == current.id ? .pick : .reject
                 changes[item.id] = marks
             }
-            name = group.count > 1 ? "Keep One of \(group.count)" : "Pick"
+            name = group.count > 1 ? loc("Keep One of \(group.count)") : loc("Pick")
         }
         let isMarked = changes.contains { marks[$0.key] != $0.value }
         guard marks.set(changes, name: name) else { return }
         if isMarked {
-            say(takesAway ? "\(title) removed" : result.marks.isEmpty && !result.then.contains(.keepOnly) ? "Marks removed" : name)
+            say(takesAway ? loc("\(title) removed") : result.marks.isEmpty && !result.then.contains(.keepOnly) ? loc("Marks removed") : name)
         }
         for action in result.then {
             switch action {
@@ -520,10 +521,10 @@ final class PhotoDesk: ObservableObject {
             case .previousGroup: nextGroup(-1)
             case .zoom: toggleZoom()
             case .compare: toggleCompare()
-            case .lightroom where isOnCard: say("Import the photo first, then it can go to Lightroom", canUndo: false)
+            case .lightroom where isOnCard: say(loc("Import the photo first, then it can go to Lightroom"), canUndo: false)
             case .lightroom:
                 sendToLightroom([current])
-                say("Sent to Lightroom", canUndo: false)
+                say(loc("Sent to Lightroom"), canUndo: false)
             case .finder: NSWorkspace.shared.activateFileViewerSelecting(current.record.files)
             default: break
             }
@@ -573,7 +574,7 @@ final class PhotoDesk: ObservableObject {
         case exposure = "Exposure", temperature = "Temp", tint = "Tint"
 
         /// For VoiceOver.
-        var name: String { self == .temperature ? "Temperature" : rawValue }
+        var name: String { self == .temperature ? loc("Temperature") : loc(key: rawValue) }
     }
 
     /// Whether temperatures are in kelvin.
@@ -798,7 +799,7 @@ final class PhotoDesk: ObservableObject {
     /// Changes in quick succession become one step to undo.
     private func change(_ name: String, isHeld: Bool = false, _ body: (inout PhotoAdjustment) -> Void) {
         guard current != nil else { return }
-        guard !isOnCard else { return say("Import the photo first, then you can adjust it", canUndo: false) }
+        guard !isOnCard else { return say(loc("Import the photo first, then you can adjust it"), canUndo: false) }
         if draftName != name { settle() }
         var new = adjustment
         body(&new)
@@ -841,17 +842,17 @@ final class PhotoDesk: ObservableObject {
 
     func resetAdjustment(_ slider: Slider? = nil) {
         guard let current else { return }
-        if let slider { return change("Reset \(slider.name)") { set(slider, to: start(of: slider), in: &$0) } }
+        if let slider { return change(loc("Reset \(slider.name)")) { set(slider, to: start(of: slider), in: &$0) } }
         settle()
         if cropping != nil { cancelCrop() }
-        if !adjustment.isEmpty, marks.adjust([current.id: PhotoAdjustment()], name: "Reset Adjustments") { say("Adjustments removed") }
+        if !adjustment.isEmpty, marks.adjust([current.id: PhotoAdjustment()], name: loc("Reset Adjustments")) { say(loc("Adjustments removed")) }
     }
 
     /// As it was typed.
     /// - Returns: why it could not be done.
     func edit(_ edit: PhotoEdit) async -> String? {
-        guard let photo = current?.id else { return "Open a photo first" }
-        guard !isOnCard else { return "Import the photo first, then you can adjust it" }
+        guard let photo = current?.id else { return loc("Open a photo first") }
+        guard !isOnCard else { return loc("Import the photo first, then you can adjust it") }
         if cropping != nil { finishCrop() }
         // The white balance of a RAW begins at the one that it was shot with, which is in the file.
         let needsLight = switch edit {
@@ -861,16 +862,16 @@ final class PhotoDesk: ObservableObject {
         if needsLight {
             openRaw()
             for _ in 0..<250 where light == nil && openingRaw != nil && current?.id == photo { try? await Task.sleep(for: .milliseconds(20)) }
-            guard current?.id == photo else { return "Another photo was opened" }
+            guard current?.id == photo else { return loc("Another photo was opened") }
         }
         switch edit {
         case .exposure(let stops): adjust(.exposure, to: stops)
         case .exposureBy(let stops): adjust(.exposure, to: ((value(of: .exposure) + stops) * 100).rounded() / 100)
         case .kelvin(let kelvin):
-            guard isRaw else { return "Only a RAW has a color temperature. Type warmer or cooler" }
+            guard isRaw else { return loc("Only a RAW has a color temperature. Type warmer or cooler") }
             adjust(.temperature, to: kelvin)
         case .kelvinBy(let kelvin):
-            guard isRaw else { return "Only a RAW has a color temperature. Type warmer or cooler" }
+            guard isRaw else { return loc("Only a RAW has a color temperature. Type warmer or cooler") }
             adjust(.temperature, to: value(of: .temperature) + kelvin)
         case .warmerBy(let steps): step(.temperature, by: steps)
         case .magentaBy(let steps): step(.tint, by: steps)
@@ -885,7 +886,7 @@ final class PhotoDesk: ObservableObject {
                 case .exposure: resetAdjustment(.exposure)
                 case .temperature: resetAdjustment(.temperature)
                 case .tint: resetAdjustment(.tint)
-                case .crop: change("Crop") { $0.crop = nil }
+                case .crop: change(loc("Crop")) { $0.crop = nil }
                 }
             }
         }
@@ -894,15 +895,15 @@ final class PhotoDesk: ObservableObject {
 
     func toggleOriginal() {
         guard current != nil else { return }
-        guard showsOriginal || adjustment.changesLight else { return say("Exposure and colors are as the camera made them", canUndo: false) }
+        guard showsOriginal || adjustment.changesLight else { return say(loc("Exposure and colors are as the camera made them"), canUndo: false) }
         settle()
         showsOriginal.toggle()
         develop()
-        say(showsOriginal ? "Original" : "Adjusted", canUndo: false)
+        say(showsOriginal ? loc("Original") : loc("Adjusted"), canUndo: false)
     }
 
     func togglePickingGray() {
-        guard !isOnCard else { return say("Import the photo first, then you can adjust it", canUndo: false) }
+        guard !isOnCard else { return say(loc("Import the photo first, then you can adjust it"), canUndo: false) }
         if cropping != nil { finishCrop() }
         (isDrawing, compared) = (false, [])
         isPickingGray.toggle()
@@ -917,7 +918,7 @@ final class PhotoDesk: ObservableObject {
             if let openingRaw {
                 Task {
                     await openingRaw.value
-                    if self.current?.id == current.id, isPickingGray { raw == nil ? say("This RAW cannot be measured", canUndo: false) : pickGray(at: place) }
+                    if self.current?.id == current.id, isPickingGray { raw == nil ? say(loc("This RAW cannot be measured"), canUndo: false) : pickGray(at: place) }
                 }
             }
             return
@@ -935,11 +936,11 @@ final class PhotoDesk: ObservableObject {
                 isDone = new.neutralize(patch, PhotoAdjustment.Curve(picture.colors))
             }
         }
-        guard isDone else { return say("Too bright, too dark or too colorful. Choose something gray or off-white", canUndo: false) }
+        guard isDone else { return say(loc("Too bright, too dark or too colorful. Choose something gray or off-white"), canUndo: false) }
         isPickingGray = false
-        change("White Balance") { $0 = new }
+        change(loc("White Balance")) { $0 = new }
         settle()
-        say(new.balance.map { "White balance set to \(WhiteBalance.words(kelvin: $0.kelvin)), tint \(PhotoAdjustment.points($0.tint))" } ?? "White balance set")
+        say(new.balance.map { loc("White balance set to \(WhiteBalance.words(kelvin: $0.kelvin)), tint \(PhotoAdjustment.points($0.tint))") } ?? loc("White balance set"))
     }
 
     /// Gives other photos the look of this one. A crop only fits photos held the same way.
@@ -950,8 +951,8 @@ final class PhotoDesk: ObservableObject {
         let new = Dictionary(items.filter { $0.id != current.id }.map { item in
             (item.id, (item.record.isWide == isWide ? look : look.light).suited(toRaw: item.rawFile != nil))
         }) { first, _ in first }
-        guard !new.isEmpty, marks.adjust(new, name: "Adjust \(new.count) \(new.count == 1 ? "Photo" : "Photos")") else { return }
-        say(new.count == 1 ? "1 more photo looks like this one" : "\(new.count) more photos look like this one")
+        guard !new.isEmpty, marks.adjust(new, name: loc("Adjust \(new.count) \(new.count == 1 ? loc("Photo") : loc("Photos"))")) else { return }
+        say(new.count == 1 ? loc("1 more photo looks like this one") : loc("\(new.count) more photos look like this one"))
     }
 
     /// What a photo gets that has just arrived.
@@ -971,7 +972,7 @@ final class PhotoDesk: ObservableObject {
     func toggleCropping() {
         guard let current else { return }
         guard cropping == nil else { return finishCrop() }
-        guard !isOnCard else { return say("Import the photo first, then you can crop it", canUndo: false) }
+        guard !isOnCard else { return say(loc("Import the photo first, then you can crop it"), canUndo: false) }
         settle()
         (isDrawing, isPickingGray, compared, markSet) = (false, false, [], nil)
         zoom.zoom(to: nil)
@@ -984,7 +985,7 @@ final class PhotoDesk: ObservableObject {
         guard let current, let box = cropping else { return }
         let new = PhotoCrop(marks.turn(of: current.id).sent(box.area))
         cropping = nil
-        change("Crop") { $0.crop = new }
+        change(loc("Crop")) { $0.crop = new }
         settle()
     }
 

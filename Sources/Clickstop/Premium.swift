@@ -1,13 +1,14 @@
 import Shortcuts
 import SwiftUI
+import Words
 
 /// After the trial, Clickstop goes on for free with the live view and the camera's controls. Everything else says that it needs
 /// Clickstop Premium: a small label where there is room for a word, and a star on a button without words. Nobody sees either
 /// during the trial, or after buying.
 enum Premium {
-    static let name = "Clickstop Premium"
+    static let name = loc("Clickstop Premium")
     /// Where a feature says why it does nothing.
-    static let needed = "Needs Clickstop Premium"
+    static let needed = loc("Needs Clickstop Premium")
 }
 
 extension KeyCommand {
@@ -75,7 +76,7 @@ struct PremiumGate<Content: View>: View {
                 Label { Text(title) } icon: { Image(systemName: symbol).frame(width: 22).premiumStar() }
             }
             .help("\(title). \(Premium.needed)")
-            .accessibilityLabel("\(title), Premium")
+            .accessibilityLabel(loc("\(title), Premium"))
         } else {
             content()
         }

@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// The assistants that redraw the live view itself.
 public struct ImageTools: Codable, Equatable, Sendable {
@@ -69,8 +70,8 @@ public enum FalseColor {
     ]
 
     public static let legend: [(name: String, color: (UInt8, UInt8, UInt8))] = [
-        ("Black", bands[0].color), ("Very dark", bands[1].color), ("Middle gray", bands[3].color),
-        ("Light skin", bands[5].color), ("Very bright", bands[7].color), ("Nearly white", bands[8].color),
+        (loc("Black"), bands[0].color), (loc("Very dark"), bands[1].color), (loc("Middle gray"), bands[3].color),
+        (loc("Light skin"), bands[5].color), (loc("Very bright"), bands[7].color), (loc("Nearly white"), bands[8].color),
     ]
 
     static let table: [(UInt8, UInt8, UInt8)] = (0..<256).map { level in

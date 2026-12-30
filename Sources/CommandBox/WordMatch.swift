@@ -21,6 +21,9 @@ struct WordMatch: Sendable {
         return big.isEmpty ? all : big
     }
 
+    /// Japanese puts no space between words, so a word can stand anywhere.
+    private static func isUnspaced(_ word: String) -> Bool { word.unicodeScalars.contains { (0x3040...0x9FFF).contains($0.value) } }
+
     /// How well it fits, from 0 to about 1. Nil if any word is missing.
     /// - Parameter isOpen: whether the last word may still grow.
     func worth(_ wanted: [String], isOpen: Bool = true) -> Double? {
@@ -31,7 +34,7 @@ struct WordMatch: Sendable {
             let mayGrow = isOpen && place == wanted.count - 1 || word.count >= 3
             var best = 0.0, at: Int?
             for (index, own) in title.enumerated() {
-                let worth = own == word ? 1 : mayGrow && own.hasPrefix(word) ? 0.86 : Self.isSlip(word, own) ? 0.6 : 0
+                let worth = own == word ? 1 : mayGrow && own.hasPrefix(word) || Self.isUnspaced(word) && own.contains(word) ? 0.86 : Self.isSlip(word, own) ? 0.6 : 0
                 if worth > best { (best, at) = (worth, index) }
             }
             for own in others where best < 0.75 {

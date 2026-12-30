@@ -2,6 +2,7 @@ import AppKit
 import CommandBox
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Where the command bar stands in the title bar. How much room it has there depends on what stands beside it.
 enum BarPlace {
@@ -99,7 +100,7 @@ private struct BarLabel: View {
         HStack(spacing: 8) {
             BarSign()
             if width >= BarPlace.least {
-                Text(width >= 370 ? "Type what you want, like f8, ISO 100" : width >= 230 ? "Type what you want" : "Type a command").font(BarSign.font).foregroundStyle(.secondary).lineLimit(1)
+                Text(width >= 370 ? loc("Type what you want, like f8, ISO 100") : width >= 230 ? loc("Type what you want") : loc("Type a command")).font(BarSign.font).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
             }
             CommandKey(command: .commandBox)
@@ -146,7 +147,7 @@ private struct BarSeat: NSViewRepresentable {
 
     func updateNSView(_ seat: SeatView, context: Context) {
         (seat.isWide, seat.isTyping) = (isWide, isTyping)
-        let words = "Type what you want: every command in one line"
+        let words = loc("Type what you want: every command in one line")
         seat.toolTip = isTyping ? nil : keys.shortcut(for: .commandBox).map { "\(words) (\($0.title))" } ?? words
     }
 

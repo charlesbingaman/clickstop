@@ -1,5 +1,6 @@
 import SwiftUI
 import Trial
+import Words
 
 /// Says what the trial is, or that it has ended, and sells Clickstop Premium. It stands in place of the live view when a camera
 /// has to wait for it, and in a window of its own that the Clickstop menu opens.
@@ -13,34 +14,34 @@ struct OfferView: View {
 
     private var title: String {
         switch purchases.stage {
-        case .notStarted: "Try Clickstop Free for \(days) Days"
-        case .trial, .overtime: "Your Free Trial"
-        case .ended: "Get Clickstop Premium"
-        case .bought: "Clickstop Premium Is Yours"
+        case .notStarted: loc("Try Clickstop Free for \(days) Days")
+        case .trial, .overtime: loc("Your Free Trial")
+        case .ended: loc("Get Clickstop Premium")
+        case .bought: loc("Clickstop Premium Is Yours")
         }
     }
 
-    private var cost: String { purchases.price.map { "one payment of \($0)" } ?? "one payment" }
+    private var cost: String { purchases.price.map { loc("one payment of \($0)") } ?? loc("one payment") }
 
     private var text: String {
         switch purchases.stage {
         case .notStarted:
-            (camera.map { "\($0) is ready. " } ?? "") + "Use all of Clickstop Premium with your own camera for \(days) days. To keep all of it after that, it is \(cost). The trial costs nothing, ends by itself, and is not a subscription."
-        case .trial: "\(purchases.timeLeft ?? ""). To keep everything after that, it is \(cost). It is not a subscription."
-        case .overtime: "Your trial has ended, but nobody interrupts a shoot: this one goes on until you disconnect the camera or quit Clickstop. To keep everything after that, it is \(cost)."
-        case .ended: "Your free trial has ended. Clickstop goes on for free with the live view and the camera\u{2019}s controls. Premium brings back the rest with \(cost). It is not a subscription."
-        case .bought: "Thank you. Everything is unlocked, on every Mac with your Apple Account."
+            (camera.map { loc("\($0) is ready. ") } ?? "") + loc("Use all of Clickstop Premium with your own camera for \(days) days. To keep all of it after that, it is \(cost). The trial costs nothing, ends by itself, and is not a subscription.")
+        case .trial: loc("\(purchases.timeLeft ?? ""). To keep everything after that, it is \(cost). It is not a subscription.")
+        case .overtime: loc("Your trial has ended, but nobody interrupts a shoot: this one goes on until you disconnect the camera or quit Clickstop. To keep everything after that, it is \(cost).")
+        case .ended: loc("Your free trial has ended. Clickstop goes on for free with the live view and the camera\u{2019}s controls. Premium brings back the rest with \(cost). It is not a subscription.")
+        case .bought: loc("Thank you. Everything is unlocked, on every Mac with your Apple Account.")
         }
     }
 
     private var steps: [CameraSearch.Step] {
         let isOver = purchases.isBasic
         return [
-            .init(symbol: "camera", title: isOver ? "Free" : "Free after the trial",
-                  text: "The live view, focus, all camera settings and the shutter. New photos stay on the camera\u{2019}s card."),
-            .init(symbol: "photo.on.rectangle.angled", title: "Always yours", text: "Every photo that is in your library, with stars, adjusting, export and Lightroom."),
-            .init(symbol: "star.fill", title: isOver ? "With Premium" : "Then only with Premium",
-                  text: "Each new photo saved on this Mac and named, import, shoots, series, assistants on the live view, voice control, client screen and phone remote."),
+            .init(symbol: "camera", title: isOver ? loc("Free", "price") : loc("Free after the trial"),
+                  text: loc("The live view, focus, all camera settings and the shutter. New photos stay on the camera\u{2019}s card.")),
+            .init(symbol: "photo.on.rectangle.angled", title: loc("Always yours"), text: loc("Every photo that is in your library, with stars, adjusting, export and Lightroom.")),
+            .init(symbol: "star.fill", title: isOver ? loc("With Premium") : loc("Then only with Premium"),
+                  text: loc("Each new photo saved on this Mac and named, import, shoots, series, assistants on the live view, voice control, client screen and phone remote.")),
         ]
     }
 
@@ -84,7 +85,7 @@ struct OfferView: View {
     }
 
     private var unlock: some View {
-        Button(purchases.price.map { "Get Premium for \($0)" } ?? "Get Premium") { purchases.get(.unlock, in: window) }
+        Button(purchases.price.map { loc("Get Premium for \($0)") } ?? loc("Get Premium")) { purchases.get(.unlock, in: window) }
     }
 }
 
@@ -95,7 +96,7 @@ struct TrialNote: View {
 
     var body: some View {
         if purchases.isBasic {
-            PremiumNote(purchases: purchases, text: "Your trial has ended. The live view and the camera\u{2019}s controls stay free. New photos stay on the camera\u{2019}s card.", isTall: true).frame(maxWidth: 420)
+            PremiumNote(purchases: purchases, text: loc("Your trial has ended. The live view and the camera\u{2019}s controls stay free. New photos stay on the camera\u{2019}s card."), isTall: true).frame(maxWidth: 420)
         } else if let left = purchases.timeLeft {
             HStack(spacing: 8) {
                 Text(left).foregroundStyle(.secondary)
@@ -119,10 +120,10 @@ struct PurchaseItem: View {
 
     private var title: String {
         switch purchases.stage {
-        case .notStarted: "Start Free Trial\u{2026}"
-        case .trial: "Get Clickstop Premium (\(purchases.daysLeft == 1 ? "1 Day" : "\(purchases.daysLeft ?? 0) Days") Left)\u{2026}"
-        case .overtime, .ended: "Get Clickstop Premium\u{2026}"
-        case .bought: "You Have Clickstop Premium"
+        case .notStarted: loc("Start Free Trial\u{2026}")
+        case .trial: loc("Get Clickstop Premium (\(purchases.daysLeft == 1 ? loc("1 Day") : loc("\(purchases.daysLeft ?? 0) Days")) Left)\u{2026}")
+        case .overtime, .ended: loc("Get Clickstop Premium\u{2026}")
+        case .bought: loc("You Have Clickstop Premium")
         }
     }
 }

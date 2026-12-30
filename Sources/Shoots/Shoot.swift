@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// A named shoot: decides which folder a photo goes to and what it is called.
 public struct Shoot: Codable, Equatable, Identifiable, Sendable {
@@ -36,7 +37,7 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public var id: URL { folder }
     public var title: String {
         let name = Self.folderName(name)
-        return name.isEmpty ? "Untitled shoot" : name
+        return name.isEmpty ? loc("Untitled shoot") : name
     }
     public var setTitle: String { Self.folderName(set) }
     /// Every folder the app makes starts with the date, as in "2026.12.24 Winter still life".

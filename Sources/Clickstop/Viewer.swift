@@ -2,6 +2,7 @@ import Cameras
 import LiveTools
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The live view, or a photo being looked at, with the chosen assistants on top.
 struct Viewer: View {
@@ -50,7 +51,7 @@ struct Viewer: View {
         .contextMenu { SurroundItems(looks: settings.looks, place: .shooting) }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first, model.purchases.allows() else { return false }
-            do { try settings.overlay(url) } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
+            do { try settings.overlay(url) } catch { model.report(loc("The picture could not be used. \(error.localizedDescription)")) }
             return true
         } isTargeted: { isDropping = $0 }
         .overlay {
@@ -73,19 +74,19 @@ struct Viewer: View {
         .overlay(alignment: .top) {
             VStack(spacing: 10) {
                 if let left = model.finishing {
-                    strip(left > 1 ? "Saving the Last \(left) Photos" : "Saving the Last Photo", "Clickstop quits as soon as \(left > 1 ? "they are" : "it is") on the Mac.", "square.and.arrow.down", Theme.ink)
+                    strip(left > 1 ? loc("Saving the Last \(left) Photos") : loc("Saving the Last Photo"), left > 1 ? loc("Clickstop quits as soon as they are on the Mac.") : loc("Clickstop quits as soon as it is on the Mac."), "square.and.arrow.down", Theme.ink)
                 } else if !model.isConnected, !model.isSwitchingCamera, model.lastFrame != nil, desk.current == nil {
-                    strip("Camera Disconnected", model.status, model.isWireless ? "wifi.slash" : "cable.connector.slash", Theme.alert)
+                    strip(loc("Camera Disconnected"), model.status, model.isWireless ? "wifi.slash" : "cable.connector.slash", Theme.alert)
                 } else if model.isSilent, model.isConnected {
-                    strip("Weak Wi-Fi", "The camera has not answered for a moment. Bring it and the Mac closer together.", "wifi.exclamationmark", Theme.alert)
+                    strip(loc("Weak Wi-Fi"), loc("The camera has not answered for a moment. Bring it and the Mac closer together."), "wifi.exclamationmark", Theme.alert)
                 } else if model.collecting > 0 {
-                    strip(model.collecting == 1 ? "Copying 1 Photo" : "Copying \(model.collecting) Photos",
-                          "Taken while the \(model.isWireless ? "camera was out of reach" : "cable was out"). They go into \(shoots.current?.setTitle ?? "the photo folder").", "square.and.arrow.down", Theme.ink)
+                    strip(model.collecting == 1 ? loc("Copying 1 Photo") : loc("Copying \(model.collecting) Photos"),
+                          loc("Taken while the \(model.isWireless ? loc("camera was out of reach") : loc("cable was out")). They go into \(shoots.current?.setTitle ?? loc("the photo folder"))."), "square.and.arrow.down", Theme.ink)
                 }
                 if model.camera.isRecording { recording }
                 LiveRecording(recorder: model.recorder, stop: model.toggleLiveRecording)
                 if let movie = model.moviePart {
-                    strip("Copying \(movie.name)", "\(movie.percent)%. Photos go first.", "film", Theme.ink)
+                    strip(loc("Copying \(movie.name)"), loc("\(movie.percent)%. Photos go first."), "film", Theme.ink)
                 }
                 if codes.isOn, model.hasFrame, desk.current == nil { codeHint }
                 if let problem = model.problem { notice(problem) } else if !model.notCopied.isEmpty { onlyOnCard }
@@ -136,7 +137,7 @@ struct Viewer: View {
     private var codeHint: some View {
         HStack(spacing: 12) {
             Image(systemName: "barcode.viewfinder")
-            Text(codes.last.map { "The set is now \($0)" } ?? "Hold a barcode or QR code in the picture").lineLimit(1).truncationMode(.middle)
+            Text(codes.last.map { loc("The set is now \($0)") } ?? loc("Hold a barcode or QR code in the picture")).lineLimit(1).truncationMode(.middle)
             Button("Done") { codes.isOn = false }.buttonStyle(.keyed(.borderless))
         }
         .font(Theme.text(13))
@@ -147,7 +148,7 @@ struct Viewer: View {
     private var neutralHint: some View {
         HStack(spacing: 12) {
             if neutral.isWorking { ProgressView().controlSize(.small) } else { Image(systemName: "eyedropper") }
-            Text(neutral.isWorking ? "Setting the color temperature" : "Tap something gray or white in the picture")
+            Text(neutral.isWorking ? loc("Setting the color temperature") : loc("Tap something gray or white in the picture"))
             if neutral.isPicking { Button("Cancel") { neutral.isPicking = false }.buttonStyle(.keyed(.borderless)) }
         }
         .font(Theme.text(13))
@@ -162,9 +163,9 @@ struct Viewer: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: isHere ? "exclamationmark.triangle.fill" : "sdcard.fill").foregroundStyle(Theme.alert)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text((names.count == 1 ? "1 File Is " : "\(names.count) Files Are ") + (isHere ? "Not Saved Yet" : "Only on the Memory Card")).fontWeight(.semibold)
-                    Text(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "") + ". "
-                        + (isHere ? "The camera did not keep a copy. Save before you quit." : "Copy \(names.count == 1 ? "it" : "them") before you format the card."))
+                    Text((names.count == 1 ? loc("1 File Is ") : loc("\(names.count) Files Are ")) + (isHere ? loc("Not Saved Yet") : loc("Only on the Memory Card"))).fontWeight(.semibold)
+                    Text(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? loc(" and \(names.count - 3) more") : "") + ". "
+                        + (isHere ? loc("The camera did not keep a copy. Save before you quit.") : names.count == 1 ? loc("Copy it before you format the card.") : loc("Copy them before you format the card.")))
                         .foregroundStyle(Theme.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -217,7 +218,7 @@ struct Viewer: View {
     @ViewBuilder private var picture: some View {
         if desk.current != nil {
             PhotoStage(desk: desk, marks: model.marks, settings: settings, place: .photo,
-                       note: desk.current.map { copies.hasBoth($0.record.files) } == true ? "in 2 places" : nil)
+                       note: desk.current.map { copies.hasBoth($0.record.files) } == true ? loc("in 2 places") : nil)
                 .overlay { ClientRemarks(desk: desk, zoom: desk.zoom, client: client) }
         } else if model.hasFrame {
             LiveFrame(live: model.live)
@@ -295,7 +296,7 @@ private struct GlanceView: View {
         }
         .buttonStyle(.keyed(.plain))
         .accessibilityLabel("New photo")
-        .accessibilityHint(isOnCard ? "Goes back to the live view" : "Keeps it open")
+        .accessibilityHint(isOnCard ? loc("Goes back to the live view") : loc("Keeps it open"))
     }
 }
 
@@ -399,14 +400,14 @@ private struct LiveInfo: View {
 
     private func name(_ setting: CameraSetting) -> String? { model.inUse(setting).map(\.name) }
 
-    private var exposure: [String] { [name(.shutterSpeed), name(.aperture), name(.iso).map { "ISO \($0)" }].compactMap { $0 } }
+    private var exposure: [String] { [name(.shutterSpeed), name(.aperture), name(.iso).map { loc("ISO \($0)") }].compactMap { $0 } }
 
     private var lines: [(name: String, value: String)] {
-        let balance = name(.whiteBalance).map { $0 == "Kelvin" ? name(.kelvin) ?? $0 : $0 }
+        let balance = model.inUse(.whiteBalance).map { $0.name == "Kelvin" ? name(.kelvin) ?? $0.title : $0.title }
         let all: [(String, String?)] = [
-            ("Files", name(.quality)), ("White balance", balance), ("Focus", name(.focusMode)), ("Drive", name(.drive)),
-            ("Battery", model.camera.battery.map { "About \($0)%" }), ("Card", model.camera.photosLeft.map { "\($0.formatted()) left" } ?? (model.camera.keepsPhotosOnCard ? nil : "Not used")),
-            ("Next photo", model.purchases.isBasic ? nil : model.nextName),
+            (loc("Files"), model.inUse(.quality).map { PhotoFormat($0).name }), (loc("White balance"), balance), (loc("Focus"), model.inUse(.focusMode)?.title), (loc("Drive"), model.inUse(.drive)?.title),
+            (loc("Battery"), model.camera.battery.map { loc("About \($0)%") }), (loc("Card"), model.camera.photosLeft.map { loc("\($0.formatted()) left") } ?? (model.camera.keepsPhotosOnCard ? nil : loc("Not used"))),
+            (loc("Next photo"), model.purchases.isBasic ? nil : model.nextName),
         ]
         return all.compactMap { name, value in value.map { (name, $0) } }
     }

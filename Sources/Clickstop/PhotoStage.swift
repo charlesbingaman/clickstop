@@ -4,6 +4,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The photo being judged, as large as it gets, or several side by side: the same beside the live view, in the library and on a card. The marking buttons are on the filmstrip, so that nothing is in the way here.
 struct PhotoStage: View {
@@ -119,7 +120,7 @@ struct PhotoStage: View {
     }
 
     private func spoken(_ item: CullItem) -> String {
-        let drawing = marks.sketch(on: item.id).isEmpty ? "" : "with a drawing"
+        let drawing = marks.sketch(on: item.id).isEmpty ? "" : loc("with a drawing")
         return [item.name, marks[item.id].spoken, drawing].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
@@ -127,7 +128,7 @@ struct PhotoStage: View {
         var sketch = marks.sketch(on: photo)
         // As thick on the whole photo as it looks on what is left of it.
         sketch.lines.append(desk.current.map { line.outside(desk.crop(of: $0), of: $0.record.pictureSize ?? CGSize(width: 3, height: 2)) } ?? line)
-        return marks.draw(sketch, on: photo, name: "Draw \(line.tool == .pen ? "Line" : line.tool.rawValue)")
+        return marks.draw(sketch, on: photo, name: loc(key: "Draw \(line.tool == .pen ? "Line" : line.tool.rawValue)"))
     }
 }
 
@@ -244,10 +245,10 @@ private struct PhotoCaption: View {
 
     /// Only ever words, never a mark.
     private var hint: (symbol: String, words: String)? {
-        let remarks = desk.remarks(on: item.id), words = remarks.map(\.rawValue)
+        let remarks = desk.remarks(on: item.id), words = remarks.map { loc(key: $0.rawValue) }
         if desk.suggestedBest(of: item.id) == item.id {
             let why = desk.reasons(for: item.id)
-            return ("sparkles", (["Suggested best of \(desk.group(of: item.id).count)" + (why.isEmpty ? "" : ": \(why.joined(separator: ", "))")] + words).joined(separator: ", "))
+            return ("sparkles", ([loc("Suggested best of \(desk.group(of: item.id).count)") + (why.isEmpty ? "" : ": \(why.joined(separator: ", "))")] + words).joined(separator: ", "))
         }
         return remarks.first.map { ($0.symbol, words.joined(separator: ", ")) }
     }
@@ -264,7 +265,7 @@ private struct PhotoCaption: View {
                 // A long name goes on in the next line after one of its parts.
                 Text(item.name.replacingOccurrences(of: "_", with: "_\u{200B}")).truncationMode(.middle).fontWeight(.semibold).lineLimit(2)
                 MarkBadge(marks: marks[item.id], hasGround: false)
-                let place = desk.currentPlace.map { "\($0 + 1) of \(desk.items.count)" }, percent = zoom.percent.map { "\($0)%" }
+                let place = desk.currentPlace.map { loc("\($0 + 1) of \(desk.items.count)") }, percent = zoom.percent.map { "\($0)%" }
                 let kind = info == .exposure && !item.record.files.isEmpty ? item.record.kind : nil
                 let facts: [String?] = [place, kind, note, percent]
                 Text(facts.compactMap { $0 }.joined(separator: ", ")).foregroundStyle(quiet)
@@ -288,7 +289,7 @@ private struct PhotoCaption: View {
                 if info != .none {
                     MarkBadge(marks: marks[item.id], hasGround: false)
                     Text(item.name).truncationMode(.middle).fontWeight(.semibold)
-                    if hasPlace, let place = desk.currentPlace { Text("\(place + 1) of \(desk.items.count)").foregroundStyle(quiet) }
+                    if hasPlace, let place = desk.currentPlace { Text(loc("\(place + 1) of \(desk.items.count)")).foregroundStyle(quiet) }
                     if hasExposure, !item.record.files.isEmpty { Text(item.record.kind).foregroundStyle(quiet) }
                     if hasExposure, let exposure { Text(exposure).foregroundStyle(quiet) }
                     if let note { Text(note).foregroundStyle(quiet) }
@@ -384,7 +385,7 @@ private struct ComparedPhoto: View {
                     MarkBadge(marks: marks[item.id], hasGround: false)
                     // The number at the end of a name tells photos apart, so it is never what is cut.
                     Text(item.name).truncationMode(.head).layoutPriority(1)
-                    let remarks = desk.remarks(on: item.id).map(\.rawValue).joined(separator: ", ")
+                    let remarks = desk.remarks(on: item.id).map { loc(key: $0.rawValue) }.joined(separator: ", ")
                     if !remarks.isEmpty { Text(remarks) }
                 }
                 .font(Theme.text(12)).lineLimit(1)
@@ -424,15 +425,15 @@ private struct CullBar: View {
     /// "Color label (6, 7, 8, 9)"
     private var colorTip: String {
         let all = [KeyCommand.red, .yellow, .green, .blue, .purple].compactMap { keys.shortcut(for: $0)?.title }
-        return all.isEmpty ? "Color label" : "Color label (\(all.joined(separator: ", ")))"
+        return all.isEmpty ? loc("Color label") : loc("Color label (\(all.joined(separator: ", ")))")
     }
 
     var body: some View {
         if let current = desk.current {
             let marks = marks[current.id]
             HStack(spacing: 2) {
-                BarButton(name: "Reject", symbol: "xmark", command: .reject, isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
-                BarButton(name: "Pick", symbol: "flag.fill", command: .pick, isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
+                BarButton(name: loc("Reject"), symbol: "xmark", command: .reject, isOn: marks.flag == .reject) { desk.run(.flag(.reject)) }
+                BarButton(name: loc("Pick"), symbol: "flag.fill", command: .pick, isOn: marks.flag == .pick) { desk.run(.flag(.pick)) }
                 BarDivider()
                 ForEach(1...5, id: \.self) { star in
                     BarButton(name: MarkAction.stars(star).title, symbol: marks.stars >= star ? "star.fill" : "star", command: KeyCommand.stars[star], width: 34) { desk.run(.stars(star)) }
@@ -440,7 +441,7 @@ private struct CullBar: View {
                 BarDivider()
                 Menu {
                     ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
-                        Toggle(color.rawValue.capitalized, isOn: Binding(get: { marks.color == color }, set: { _ in desk.run(.color(color)) }))
+                        Toggle(loc(key: color.rawValue.capitalized), isOn: Binding(get: { marks.color == color }, set: { _ in desk.run(.color(color)) }))
                     }
                 } label: {
                     Circle().fill(marks.color?.shade ?? .clear).overlay(Circle().strokeBorder(.primary.opacity(0.6), lineWidth: 1.5))
@@ -451,9 +452,9 @@ private struct CullBar: View {
                 .accessibilityLabel("Color label")
                 BarDivider()
                 if desk.group(of: current.id).count > 1 {
-                    BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
+                    BarButton(name: loc("Keep this, reject others"), symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
                 }
-                BarButton(name: desk.isComparing ? "Stop comparing" : "Compare", symbol: "rectangle.split.2x1", command: .compare, isOn: desk.isComparing) { desk.toggleCompare() }
+                BarButton(name: desk.isComparing ? loc("Stop comparing") : loc("Compare"), symbol: "rectangle.split.2x1", command: .compare, isOn: desk.isComparing) { desk.toggleCompare() }
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
@@ -589,7 +590,7 @@ struct PhotoColumn: View {
     /// "Close. H or I brings it back."
     private var closeTip: String {
         let back = [KeyCommand.histogram, .photoInfo, .adjust].compactMap { keys.shortcut(for: $0, in: desk.isOnCard ? .card : .photo)?.title }
-        return back.isEmpty ? "Close" : "Close. \(back.formatted(.list(type: .or).locale(Locale(identifier: "en_US")))) brings it back."
+        return back.isEmpty ? loc("Close") : loc("Close. \(back.formatted(.list(type: .or).locale(Locale(identifier: WordTable.shared.language)))) brings it back.")
     }
 
     private var close: some View {
@@ -659,7 +660,7 @@ private struct CloseUps: View {
             let point = item.record.facts?.focusPoint
             // Two pixels for each point show every pixel on a Retina screen.
             let side = isLow ? half : width, pixels = 2 * side * picture.size.width / (item.record.pictureSize?.width ?? picture.size.width)
-            closeUp(picture, at: point.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.5), pixels, side, point == nil ? "Middle, at 100%" : "Focus point, at 100%")
+            closeUp(picture, at: point.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.5), pixels, side, point == nil ? loc("Middle, at 100%") : loc("Focus point, at 100%"))
         }
     }
 
@@ -671,7 +672,7 @@ private struct CloseUps: View {
             VStack(alignment: .leading, spacing: 6) {
                 PictureCrop(picture: picture, area: area, turn: turn).frame(width: side, height: side).clipShape(RoundedRectangle(cornerRadius: 10))
                 HStack(spacing: 5) {
-                    if ["Eyes closed", "Soft", PhotoCheck.Remark.softer.rawValue].contains(words) { Image(systemName: "exclamationmark.triangle") }
+                    if [loc("Eyes closed"), loc("Soft"), loc(key: PhotoCheck.Remark.softer.rawValue)].contains(words) { Image(systemName: "exclamationmark.triangle") }
                     Text(words)
                 }
                 .font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1)
@@ -696,7 +697,7 @@ private struct FlawList: View {
             if flaws.busy.contains(item.id) {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking for dust and hair") }.foregroundStyle(Theme.soft)
             } else if let found = flaws.found[item.id] {
-                Text(found.isEmpty ? flaws.nothing(in: item.id) : found.count == 1 ? "1 place to check" : "\(found.count) places to check").font(Theme.text(13, .semibold))
+                Text(found.isEmpty ? flaws.nothing(in: item.id) : found.count == 1 ? loc("1 place to check") : loc("\(found.count) places to check")).font(Theme.text(13, .semibold))
                 LazyVGrid(columns: [GridItem(.fixed(side), spacing: 12), GridItem(.fixed(side))], alignment: .leading, spacing: 12) {
                     ForEach(found) { flaw in place(flaw) }
                 }

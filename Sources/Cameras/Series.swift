@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// Several photos from one press: a bracket, a focus stack or a timed exposure, once or
 /// again and again, after a delay if wanted.
@@ -100,8 +101,8 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
         let round = roundDuration(on: status)
         guard round > interval else { return nil }
         func time(_ seconds: Double) -> String { "\(seconds.formatted(.number.precision(.fractionLength(0...1)))) s" }
-        return "\(photosInRound == 1 ? "A photo" : "A round") takes about \(time(round)), longer than the \(time(interval)) between two starts. "
-            + "Each one will start right after the last."
+        return loc("\(photosInRound == 1 ? loc("A photo") : loc("A round")) takes about \(time(round)), longer than the \(time(interval)) between two starts. ")
+            + loc("Each one will start right after the last.")
     }
 
     /// Why this cannot start, in words for the photographer.
@@ -111,12 +112,12 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
         case .bracket:
             do { _ = try bracket(on: status) } catch { return error.localizedDescription }
         case .stack:
-            if !status.abilities.contains(.focusSteps) { return "This camera cannot move the lens from the computer." }
-            if status.values[.focusMode]?.name == "Manual", !status.movesLensOnManual { return "Switch the lens to AF, so that the camera can move it." }
+            if !status.abilities.contains(.focusSteps) { return loc("This camera cannot move the lens from the computer.") }
+            if status.values[.focusMode]?.name == "Manual", !status.movesLensOnManual { return loc("Switch the lens to AF, so that the camera can move it.") }
         case .bulb:
-            if !status.abilities.contains(.bulb) { return "This camera cannot hold the shutter open from the computer." }
+            if !status.abilities.contains(.bulb) { return loc("This camera cannot hold the shutter open from the computer.") }
         }
-        if let photos, let left = status.photosLeft, photos > left { return "The card has room for only \(left) photos." }
+        if let photos, let left = status.photosLeft, photos > left { return loc("The card has room for only \(left) photos.") }
         return nil
     }
 
@@ -137,14 +138,14 @@ public struct SeriesPlan: Codable, Equatable, Sendable {
             if values.count == bracketOffsets.count { return (setting, values) }
         }
         if let bracketSetting {
-            let name = [CameraSetting.aperture: "aperture", .iso: "ISO", .shutterSpeed: "shutter speed"][bracketSetting] ?? "value"
+            let name = [CameraSetting.aperture: "aperture", .iso: "ISO", .shutterSpeed: loc("shutter speed")][bracketSetting] ?? "value"
             throw Problem(errorDescription: status.isAutomatic(bracketSetting)
-                ? "The camera chooses the \(name) itself in this shooting mode. Set it by hand first."
-                : "The bracket goes past what the camera and lens offer for the \(name).")
+                ? loc("The camera chooses the \(name) itself in this shooting mode. Set it by hand first.")
+                : loc("The bracket goes past what the camera and lens offer for the \(name)."))
         }
         throw Problem(errorDescription: status.isManual
-            ? "The bracket goes past the camera's fastest or slowest shutter speed."
-            : "The bracket goes past what the camera offers in this shooting mode.")
+            ? loc("The bracket goes past the camera's fastest or slowest shutter speed.")
+            : loc("The bracket goes past what the camera offers in this shooting mode."))
     }
 }
 
@@ -302,13 +303,13 @@ public struct SeriesRunner: Sendable {
         do { try await camera.setAndWait(.mode, to: SettingValue("Bulb")) } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
             // It may have changed late, and only said so.
             if let mode, mode.name != "Bulb" { try? await camera.set(.mode, to: mode) }
-            throw SeriesPlan.Problem(errorDescription: "The camera did not go to B. Set it to B on the camera itself, and start again.")
+            throw SeriesPlan.Problem(errorDescription: loc("The camera did not go to B. Set it to B on the camera itself, and start again."))
         }
         try await restoring {
             progress.started += 1
             await report(progress)
             do { try await camera.startBulb() } catch CameraError.notSupported {
-                throw SeriesPlan.Problem(errorDescription: "This camera cannot hold the shutter open from the computer.")
+                throw SeriesPlan.Problem(errorDescription: loc("This camera cannot hold the shutter open from the computer."))
             }
             let end = ContinuousClock.now + .seconds(plan.bulbSeconds)
             progress.phase = .exposing(until: Date(timeIntervalSinceNow: plan.bulbSeconds))

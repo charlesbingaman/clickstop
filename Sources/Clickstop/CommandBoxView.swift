@@ -2,6 +2,7 @@ import AppKit
 import CommandBox
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The box itself, over whatever is on screen. The live view stays in sight, because what is typed often changes it.
 struct CommandBoxView: View {
@@ -89,10 +90,10 @@ private struct BoxPanel: View {
 
     private var hints: some View {
         HStack(spacing: 16) {
-            hint("Return", "do it")
-            if box.text.isEmpty, box.scope == nil { hint("?", "see everything you can type") } else { hint(KeyStroke("Return", .shift).title, "do it and type on") }
+            hint(loc("Return"), loc("do it"))
+            if box.text.isEmpty, box.scope == nil { hint("?", loc("see everything you can type")) } else { hint(KeyStroke("Return", .shift).title, loc("do it and type on")) }
             Spacer(minLength: 0)
-            hint("Esc", box.scope == nil ? "close" : "back")
+            hint(loc("Esc"), box.scope == nil ? loc("close") : loc("back"))
         }
         .font(Theme.text(12))
         .foregroundStyle(.secondary)
@@ -114,7 +115,7 @@ struct BoxEntry: View {
     @ObservedObject var box: BoxModel
     let isInBar: Bool
 
-    private var hint: String { box.scope != nil ? "Choose or type a value" : isInBar ? "Type what you want" : "Type what you want, like f8, ISO 100" }
+    private var hint: String { box.scope != nil ? loc("Choose or type a value") : isInBar ? loc("Type what you want") : loc("Type what you want, like f8, ISO 100") }
 
     var body: some View {
         HStack(spacing: isInBar ? 8 : 12) {
@@ -133,7 +134,7 @@ struct BoxEntry: View {
                 .buttonStyle(.keyed(.plain))
                 .fixedSize()
                 .help("Back to everything")
-                .accessibilityLabel("\(CommandName.title(of: scope)). Back to everything")
+                .accessibilityLabel(loc("\(CommandName.title(of: scope)). Back to everything"))
             } else if isInBar {
                 BarSign()
             } else {
@@ -213,7 +214,7 @@ private struct BoxLine: View {
         .buttonStyle(.keyed(.plain))
         // Only shown, and not chosen: a box that opens below the pointer must not change what the Return key does.
         .onHover { isPointedAt = $0 }
-        .accessibilityLabel([row.title, row.note, row.detail, row.isNow ? "now" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([row.title, row.note, row.detail, row.isNow ? loc("now") : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
