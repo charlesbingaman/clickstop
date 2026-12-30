@@ -49,7 +49,20 @@ Clickstop connects by itself as soon as it finds a camera, and again after the c
 
 #### Which cameras
 
-The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects.
+Clickstop has been tried with one real camera so far, the EOS R5. Support for the others below is built from what is known about them, and nobody has tried them with Clickstop yet.
+
+- **Tried**: EOS R5.
+- **Mirrorless, not tried yet**: EOS R1, R3, R5 Mark II, R5 C, R6 Mark III, R6 Mark II, R6, R7, R8 Mark II, R8, R10, R50 V, R50, R100, R and RP.
+- **With a mirror, not tried yet**: EOS-1D X Mark III, 1D X Mark II, 1D X, 1D Mark IV, 5DS R, 5DS, 5D Mark IV, 5D Mark III, 5D Mark II, 6D Mark II, 6D, 7D Mark II, 7D, 90D, 80D, 77D, 70D, 60D, 50D, 850D, 800D, 760D, 750D, 700D, 650D, 600D, 550D, 500D, 250D, 200D, 100D, 2000D, 1300D, 1200D, 1100D and 4000D.
+- **EOS M, not tried yet**: EOS M6 Mark II, M50 Mark II, M50, M200, M100, M10, M6, M5, M3 and M2. They always focus before a photo, and cannot take long exposures from the Mac.
+- **Older cameras, not tried yet**: EOS 40D, 450D and 1000D. They take one photo at a time, and always focus first.
+- **Cannot be controlled**: The first EOS M. Its photos can still be imported from the card.
+
+Rebel and Kiss cameras are listed by their other name. The Rebel T7i, for example, is the 800D, and the Rebel SL3 is the 250D.
+
+With a camera that has not been tried, Clickstop says so once when it connects, and always in the panel behind the camera’s name. Take a few test photos before a real shoot.
+
+Some cameras with a mode dial let Clickstop choose the shooting mode. After that, their dial does nothing until you quit Clickstop or unplug the camera.
 
 [Sony cameras](#sony) are next. The A5100 has been tried: live view, settings and photos work. Other models have only been tried with a simulated camera.
 

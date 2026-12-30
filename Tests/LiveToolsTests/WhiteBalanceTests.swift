@@ -25,6 +25,15 @@ import Testing
         #expect(light.asShot.kelvin.truncatingRemainder(dividingBy: 50) == 0)
     }
 
+    /// A photo of an R6 Mark II says "R6m2", and one from America says "REBEL".
+    @Test(arguments: [("Canon EOS R6m2", "Canon EOS R6 Mark II"), ("Canon EOS REBEL T7i", "Canon EOS 800D")])
+    func knowsTheColorsOfACameraByEachOfItsNames(_ reported: String, _ name: String) throws {
+        let gray = SIMD3(0.5, 1, 0.6)
+        let one = try #require(RawLight(camera: reported, neutral: gray)), other = try #require(RawLight(camera: name, neutral: gray))
+        #expect(one.asShot == other.asShot)
+        #expect(one.asShot != RawLight(camera: "Canon EOS R5", neutral: gray)?.asShot)
+    }
+
     @Test func changesNothingForTheLightAsShot() throws {
         let light = RawLight(camera: "Canon EOS R5", chromaticity: Chromaticity(x: 0.3457, y: 0.3585)), same = light.change(to: light.asShot)
         for (row, wanted) in zip(same.rows, [SIMD3<Double>(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)]) { #expect(abs((row - wanted).sum()) < 1e-9) }

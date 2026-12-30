@@ -2133,7 +2133,8 @@ final class ShootingModel: ObservableObject {
             return
         }
         // Over Wi-Fi it can be away for as long as someone walks around with it.
-        if (reconnects <= 6 || CameraError.isLinkLost(error)) && wireless.reopen(id, after: wait) || reconnects <= 6 && finder.reopen(id, after: wait) {
+        let isHopeless = error as? CameraError == .notControllable
+        if !isHopeless, (reconnects <= 6 || CameraError.isLinkLost(error)) && wireless.reopen(id, after: wait) || reconnects <= 6 && finder.reopen(id, after: wait) {
             goAway(loc("Reconnecting to the camera…"))
             return
         }
@@ -2141,7 +2142,7 @@ final class ShootingModel: ObservableObject {
         wireless.release(id)
         shown = nil
         reconnects = 0
-        goAway(isWireless ? loc("Connection lost. Turn the camera off and on, and choose Camera > Connect over Wi-Fi.")
+        goAway(isHopeless ? loc("This camera cannot be controlled.") : isWireless ? loc("Connection lost. Turn the camera off and on, and choose Camera > Connect over Wi-Fi.")
             : loc("Connection lost. Unplug the camera and plug it in again."))
         problem = error.localizedDescription
     }

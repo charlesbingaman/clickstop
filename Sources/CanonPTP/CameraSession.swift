@@ -47,6 +47,10 @@ public actor CameraSession: RemoteCamera {
     private var isZoomed = false
     private var isDepthShown = false
     private var isInMovieMode = false
+    /// Whether the computer has taken the place of the mode dial.
+    var isDialOverruled = false
+    /// An EOS M is led in another way than all other EOS cameras.
+    private(set) var isCompact = false
     /// Whether the shutter button is held, and whether it is held halfway only to wake the meter.
     private var isPressed = false, isFocusing = false
     private var measuring: Task<Void, Never>?
@@ -89,13 +93,18 @@ public actor CameraSession: RemoteCamera {
             openSteps.append((step, ContinuousClock.now - mark))
             mark = .now
         }
+        var refusal: CameraError?
         do {
             try await run(CanonOperation.setRemoteMode, [1])
         } catch CameraError.refused where transport.isWireless {
             // Some newer bodies want this one over a network.
             try await run(CanonOperation.setRemoteMode, [5])
+        } catch let error as CameraError {
+            // An EOS M may want another one, which is known only once it has told its name.
+            guard case .refused = error else { throw error }
+            refusal = error
         }
-        isOpen = true
+        isOpen = refusal == nil
         // The connection was lost during a long exposure, and the shutter may still be open.
         if let leftOpen {
             bulb = leftOpen
@@ -106,6 +115,18 @@ public actor CameraSession: RemoteCamera {
         // Without this the camera still works, and is only asked for less.
         info = (try? await run(PTPOperation.getDeviceInfo).data).flatMap(DeviceInfo.init) ?? DeviceInfo()
         finish("read abilities")
+        isCompact = CameraModel.isCompact(info.model)
+        if isCompact {
+            try await takeCompact()
+            isOpen = true
+            finish("take control of an EOS M")
+        } else if let refusal {
+            throw refusal
+        }
+        guard info.operations.isEmpty || info.operations.contains(CanonOperation.releaseOn) || isOld else {
+            await close()
+            throw CameraError.notControllable
+        }
         try await run(CanonOperation.setEventMode, [1])
         finish("turn on events")
         // The camera describes all its settings in the first events, sometimes a moment late.
@@ -123,7 +144,29 @@ public actor CameraSession: RemoteCamera {
             try await pollEvents()
             finish("turn on the meter")
         }
+        if isCompact, usesOwnLiveView {
+            // They are said to need this before they send a live view.
+            try await run(CanonOperation.setEventMode, [2])
+            try await set(.liveViewOutput, to: Self.compactOutput)
+            state.values[.liveViewOutput] = Self.compactOutput
+            try await Task.sleep(for: .seconds(1))
+            try await pollEvents()
+            finish("turn on the live view of an EOS M")
+        }
     }
+
+    /// What an EOS M wants in place of 1. Some can do more once they are in it, so they are asked again.
+    private func takeCompact() async throws {
+        if CameraModel.canon(info.model)?.name != "EOS M6 Mark II" { try await run(CanonOperation.setRemoteMode, [0x15]) }
+        if let new = (try? await run(PTPOperation.getDeviceInfo).data).flatMap(DeviceInfo.init) { info = new }
+    }
+
+    /// The live view of an EOS M goes to a place of its own. The last two of them behave like an EOS R there.
+    private var usesOwnLiveView: Bool { !["EOS M6 Mark II", "EOS M50 Mark II"].contains(CameraModel.canon(info.model)?.name) }
+    private static let compactOutput: UInt32 = 8
+
+    /// Whether it has only the one command of old bodies for taking a photo.
+    private var isOld: Bool { !info.operations.contains(CanonOperation.releaseOn) && info.operations.contains(CanonOperation.release) }
 
     /// Puts back what was changed and returns control to the camera body.
     public func close() async {
@@ -133,6 +176,9 @@ public actor CameraSession: RemoteCamera {
         if isInMovieMode { try? await stopMovie() }
         await stopLiveView()
         if levels.isAsked { _ = try? await run(CanonOperation.reportLevel, [0]) }
+        if isDialOverruled { _ = try? await run(CanonOperation.overruleDial, [0], busyRetries: 5) }
+        isDialOverruled = false
+        if isCompact, state.values[.liveViewOutput] == Self.compactOutput { try? await set(.liveViewOutput, to: 0) }
         if let destination = originals.destination {
             try? await set(.captureDestination, to: destination)
         }
@@ -379,7 +425,7 @@ public actor CameraSession: RemoteCamera {
     /// The half press without focusing, as with a finger. The camera says what it has chosen only while its meter is awake,
     /// which lasts some seconds. It takes no photo, and gives way to everything else that uses the button.
     public func measureLight() async {
-        guard isOpen, measuring == nil, !isPressed, !isFocusing, bulb == nil, !isInMovieMode else { return }
+        guard isOpen, !isCompact, !isOld, measuring == nil, !isPressed, !isFocusing, bulb == nil, !isInMovieMode else { return }
         // Not cancelled with the caller, so that the button always comes up again.
         let press = Task {
             var answer = "taken"
@@ -416,6 +462,9 @@ public actor CameraSession: RemoteCamera {
         await measuring?.value
         lastShot = autofocus ? "with autofocus" : "without autofocus"
         do {
+            if isOld { return try await release() }
+            // An EOS M takes both halves at once, and always focuses.
+            if isCompact { return try await press("whole", [Self.bothHalves, 0], busyRetries: 60) }
             // Right after a setting, a photo or live view starting, the camera can need a moment.
             try await press("half", [1, autofocus ? 0 : 1], busyRetries: 60)
             try await press("full", [2, autofocus ? 0 : 1], busyRetries: 20)
@@ -424,6 +473,22 @@ public actor CameraSession: RemoteCamera {
             guard error as? CameraError == .refused(operation: CanonOperation.releaseOn, response: PTPResponse.deviceBusy),
                   autofocus, state.values[.focusMode] != 3 else { throw error }
             throw CameraError.notFocused
+        }
+    }
+
+    private static let bothHalves: UInt32 = 3
+
+    /// Takes one photo with the command of old bodies, which answers with a number of its own.
+    private func release() async throws {
+        let answer = try await run(CanonOperation.release, busyRetries: 60).parameters.first ?? 0
+        lastShot += ", released with answer \(answer)"
+        switch answer {
+        case 0: return
+        case 1: throw CameraError.notFocused
+        // The card is full, or locked.
+        case 7: throw CameraError.refused(operation: CanonOperation.release, response: 0x200C)
+        case 8: throw CameraError.refused(operation: CanonOperation.release, response: 0x200D)
+        default: throw CameraError.refused(operation: CanonOperation.release, response: 0x2002)
         }
     }
 
@@ -507,8 +572,9 @@ public actor CameraSession: RemoteCamera {
 
     public func letGo() async {
         // Not cancelled with the caller: a held shutter would keep the camera firing.
+        let buttons = isOld ? [] : isCompact ? [Self.bothHalves] : [2, 1]
         await Task { [transport] in
-            for button: UInt32 in [2, 1] {
+            for button in buttons {
                 for _ in 0..<5 {
                     let reply = try? await transport.send(CanonOperation.releaseOff, [button], payload: nil)
                     guard reply?.code == PTPResponse.deviceBusy else { break }

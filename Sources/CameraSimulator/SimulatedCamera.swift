@@ -53,6 +53,14 @@ public actor SimulatedCamera: PTPTransport {
     private static let sensor = CGSize(width: 8192, height: 5464)
     /// An EOS R5 has none, and holds the shutter open while the button is held on B.
     private let hasBulbCommand: Bool
+    /// As the camera names itself. An EOS M and old bodies behave as others have written down.
+    private let model: String
+    private var support: CameraModel.Support { CameraModel.canon(model)?.support ?? .untried }
+    /// Whether its mode dial can be overruled, and whether the computer does so now.
+    private let hasModeDial: Bool
+    public private(set) var isDialOverruled = false
+    /// The answer of an old body to the command for one photo.
+    public var releaseAnswer: UInt32 = 0
     private static let operations: [UInt16] = [
         PTPOperation.getDeviceInfo, PTPOperation.getObjectInfo, CanonOperation.releaseOn, CanonOperation.startBulb, CanonOperation.endBulb,
         CanonOperation.focus, CanonOperation.moveFocus, CanonOperation.zoom, CanonOperation.zoomPosition, CanonOperation.focusPoint,
@@ -86,7 +94,9 @@ public actor SimulatedCamera: PTPTransport {
     private var shutterDelay = Duration.zero
     private var isPressedAtGoodbye = false
 
-    public init(photo: Data, frame: Data, offersShutterCount: Bool = true, hasBulbCommand: Bool = true) {
+    public init(photo: Data, frame: Data, offersShutterCount: Bool = true, hasBulbCommand: Bool = true,
+                model: String = "Canon EOS R5", hasModeDial: Bool = false) {
+        (self.model, self.hasModeDial) = (model, hasModeDial)
         self.offersShutterCount = offersShutterCount
         self.hasBulbCommand = hasBulbCommand
         self.photo = photo
@@ -156,6 +166,8 @@ public actor SimulatedCamera: PTPTransport {
 
     public func setUsesBothCards(_ uses: Bool) { usesBothCards = uses }
 
+    public func setReleaseAnswer(_ answer: UInt32) { releaseAnswer = answer }
+
     public func setCanFocus(_ canFocus: Bool) { self.canFocus = canFocus }
 
     /// Makes the next calls to an operation answer with these response codes.
@@ -180,13 +192,32 @@ public actor SimulatedCamera: PTPTransport {
         switch operation {
         case CanonOperation.setRemoteMode:
             remoteMode = parameters[0]
+        case CanonOperation.setEventMode where parameters[0] == 2: break
+        case CanonOperation.overruleDial:
+            guard hasModeDial else { return PTPReply(code: PTPResponse.operationNotSupported) }
+            isDialOverruled = parameters[0] == 1
+        case CanonOperation.release:
+            guard support == .old else { return PTPReply(code: PTPResponse.operationNotSupported) }
+            if releaseAnswer == 0 { shoot() }
+            return PTPReply(code: PTPResponse.ok, parameters: [releaseAnswer])
+        case CanonOperation.releaseOn where support == .old || support == .notControllable:
+            return PTPReply(code: PTPResponse.operationNotSupported)
+        case CanonOperation.releaseOn where support == .compact:
+            guard parameters[0] == 3 else { return PTPReply(code: 0x2002) }
+            shoot()
         case CanonOperation.setEventMode where parameters[0] == 1:
             for (property, value) in values { announce(property, value) }
             if offersShutterCount { announceShutterCount() }
             followMode()
-            announceChoices(.iso, [0, 0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58, 0x5B, 0x5D, 0x60])
+            // Some bodies list an ISO that nobody has a name for.
+            announceChoices(.iso, (model == "Canon EOS 77D" ? [0, 1] : [0]) + [0x48, 0x4B, 0x4D, 0x50, 0x53, 0x55, 0x58, 0x5B, 0x5D, 0x60])
             announceChoices(.exposureCompensation, [0xF8, 0xFB, 0xFD, 0, 3, 5, 8])
-            announceChoices(.exposureMode, [0, 1, 2, 3, 4, 0x37])
+            if hasModeDial {
+                announce(.modeDial, values[.exposureMode]!)
+                announceChoices(.modeDial, [0, 1, 2, 3, 4, 7, 0x37])
+            } else {
+                announceChoices(.exposureMode, [0, 1, 2, 3, 4, 0x37])
+            }
             announceChoices(.whiteBalance, [0, 23, 1, 8, 2, 3, 4, 5, 9])
             announceChoices(.kelvin, (25...100).map { $0 * 100 })
             announceChoices(.drive, [0, 0x12, 4, 5, 0x10, 0x11])
@@ -215,6 +246,11 @@ public actor SimulatedCamera: PTPTransport {
             let fields = [UInt8](payload)
             func word(_ at: Int) -> UInt32 { (0..<4).reduce(0) { $0 | UInt32(fields[at + $1]) << (8 * UInt32($1)) } }
             guard let property = CanonProperty(rawValue: word(4)) else { return PTPReply(code: 0x200A) }
+            if property == .modeDial {
+                guard isDialOverruled else { return PTPReply(code: PTPResponse.accessDenied) }
+                change(.exposureMode, to: word(8))
+            }
+            if property == .exposureMode, hasModeDial { return PTPReply(code: PTPResponse.accessDenied) }
             if property == .recording {
                 guard isInMovieMode else { return PTPReply(code: 0x2002) }
                 if values[.recording] == 4, word(8) == 0 { store([("MP4", 0xB982)]) }
@@ -269,7 +305,7 @@ public actor SimulatedCamera: PTPTransport {
             }
             burst?.cancel()
         case CanonOperation.getLiveView:
-            guard values[.liveViewOutput] == 2 else { return PTPReply(code: PTPResponse.canonNotReady) }
+            guard values[.liveViewOutput] == (needsOwnOutput ? 8 : 2) else { return PTPReply(code: PTPResponse.canonNotReady) }
             try await Task.sleep(for: .milliseconds(30))
             var data = Data()
             for word in [16, 5, UInt32(zoomCorner.x), UInt32(zoomCorner.y)] { data.append(le: word) }
@@ -309,7 +345,7 @@ public actor SimulatedCamera: PTPTransport {
             let end = min(start + Int(parameters[2]), photo.count)
             return PTPReply(code: PTPResponse.ok, data: photo.subdata(in: start..<end))
         case PTPOperation.getDeviceInfo:
-            return PTPReply(code: PTPResponse.ok, data: Self.deviceInfo(hasBulbCommand))
+            return PTPReply(code: PTPResponse.ok, data: deviceInfo())
         case CanonOperation.focusPoint:
             focusPoint = CGPoint(x: Double(parameters[1]) / Self.sensor.width, y: Double(parameters[2]) / Self.sensor.height)
             focusState = 0
@@ -519,8 +555,13 @@ public actor SimulatedCamera: PTPTransport {
         }
     }
 
-    private static func deviceInfo(_ hasBulbCommand: Bool) -> Data {
-        let operations = Self.operations.filter { hasBulbCommand || ![CanonOperation.startBulb, CanonOperation.endBulb].contains($0) }
+    private var needsOwnOutput: Bool { support == .compact && !["EOS M6 Mark II", "EOS M50 Mark II"].contains(CameraModel.canon(model)?.name) }
+
+    private func deviceInfo() -> Data {
+        var operations = Self.operations.filter { hasBulbCommand || ![CanonOperation.startBulb, CanonOperation.endBulb].contains($0) }
+        if hasModeDial { operations.append(CanonOperation.overruleDial) }
+        if [.old, .notControllable].contains(support) { operations.removeAll { [CanonOperation.releaseOn, CanonOperation.focusPoint].contains($0) } }
+        if support == .old { operations.append(CanonOperation.release) }
         func text(_ text: String) -> Data {
             var data = Data([UInt8(text.utf16.count + 1)])
             for unit in Array(text.utf16) + [0] { data.append(le: unit) }
@@ -532,7 +573,7 @@ public actor SimulatedCamera: PTPTransport {
         data.append(le: UInt32(operations.count))
         operations.forEach { data.append(le: $0) }
         for _ in 0..<4 { data.append(le: UInt32(0)) }
-        return data + text("Canon.Inc") + text("Canon EOS R5")
+        return data + text("Canon.Inc") + text(model)
     }
 
     private func shoot() {

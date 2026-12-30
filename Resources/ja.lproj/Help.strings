@@ -186,6 +186,7 @@
 "Cable out, or out of reach" = "ケーブルが抜けた、電波が届かない";
 "Camera" = "カメラ";
 "Camera settings" = "カメラの設定";
+"Cannot be controlled" = "操作できない機種";
 "Canon's EOS Utility" = "キヤノンのEOS Utility";
 "Caption and keywords" = "キャプションとキーワード";
 "Captions by the Mac" = "Macによるキャプション";
@@ -254,6 +255,7 @@
 "Clickstop from the App Store begins with a free trial of 14 days. It has all of Clickstop Premium in it. When your camera is connected, click **Start Free Trial** and confirm it in the App Store's window. It costs nothing, and it ends by itself." = "App Store版のClickstopは、14日間の無料トライアルから始まります。Clickstop Premiumのすべてが含まれます。カメラを接続したら**無料トライアルを開始**をクリックし、App Storeのウインドウで確認します。料金はかからず、自動で終了します。";
 "Clickstop goes on for free, with less in it. What then needs Premium has a small label that says so, or a star. Click it to read more." = "機能は減りますが、Clickstopは無料で使い続けられます。Premiumが必要なものには、小さなラベルか星が付きます。クリックすると説明が表示されます。";
 "Clickstop has already split the card into shoots by day and by breaks in time. {nameShoot} names one, {joinDay} makes one of the whole day." = "カードの写真は、日付と時間の間隔ですでに撮影ごとに分かれています。{nameShoot}で名前を付け、{joinDay}で1日を1つにまとめます。";
+"Clickstop has been tried with one real camera so far, the EOS R5. Support for the others below is built from what is known about them, and nobody has tried them with Clickstop yet." = "Clickstopを実際のカメラで試したのは、今のところEOS R5だけです。下のほかの機種への対応は、知られている情報をもとに作ったもので、Clickstopで試した人はまだいません。";
 "Clickstop looks for the camera all the time and says what to check. If the Mac does not see it at all, go through [Connect a camera](connect)." = "Clickstopは常にカメラを探し、確認すべき点を表示します。Macがまったく認識しないときは、[カメラを接続する](connect)の手順を確認してください。";
 "Clickstop never deletes a photo from the card. Until you format it, it is your first backup." = "Clickstopがカードから写真を消すことはありません。フォーマットするまで、カードが最初のバックアップです。";
 "Clickstop says what to do, and you press the key. Nothing happens to your photos. Keys that you miss come back sooner." = "Clickstopが出す指示に合わせてキーを押します。写真には何も起きません。間違えたキーは、早めにもう一度出題されます。";
@@ -317,6 +319,12 @@
 "Each value by itself is yours or the camera's. The most flexible mode, and all of it is in reach here." = "値ごとに、自分で決めるかカメラに任せるかを選べます。いちばん柔軟なモードで、すべてをここから操作できます。";
 "Encrypted" = "暗号化";
 "End" = "終わり";
+"EOS 40D, 450D and 1000D. They take one photo at a time, and always focus first." = "EOS 40D、450D、1000D。1枚ずつの撮影で、必ず先にピントを合わせます。";
+"EOS M, not tried yet" = "EOS M、動作未確認";
+"EOS M6 Mark II, M50 Mark II, M50, M200, M100, M10, M6, M5, M3 and M2. They always focus before a photo, and cannot take long exposures from the Mac." = "EOS M6 Mark II、M50 Mark II、M50、M200、M100、M10、M6、M5、M3、M2。撮影の前に必ずピントを合わせます。Macからの長時間露光はできません。";
+"EOS R1, R3, R5 Mark II, R5 C, R6 Mark III, R6 Mark II, R6, R7, R8 Mark II, R8, R10, R50 V, R50, R100, R and RP." = "EOS R1、R3、R5 Mark II、R5 C、R6 Mark III、R6 Mark II、R6、R7、R8 Mark II、R8、R10、R50 V、R50、R100、R、RP。";
+"EOS R5." = "EOS R5。";
+"EOS-1D X Mark III, 1D X Mark II, 1D X, 1D Mark IV, 5DS R, 5DS, 5D Mark IV, 5D Mark III, 5D Mark II, 6D Mark II, 6D, 7D Mark II, 7D, 90D, 80D, 77D, 70D, 60D, 50D, 850D, 800D, 760D, 750D, 700D, 650D, 600D, 550D, 500D, 250D, 200D, 100D, 2000D, 1300D, 1200D, 1100D and 4000D." = "EOS-1D X Mark III、1D X Mark II、1D X、1D Mark IV、5DS R、5DS、5D Mark IV、5D Mark III、5D Mark II、6D Mark II、6D、7D Mark II、7D、90D、80D、77D、70D、60D、50D、850D、800D、760D、750D、700D、650D、600D、550D、500D、250D、200D、100D、2000D、1300D、1200D、1100D、4000D。";
 "Even light" = "均一な光";
 "Every command can have the key that your fingers expect." = "どのコマンドにも、指が覚えているキーを割り当てられます。";
 "Every command in one box, in your own words." = "すべてのコマンドを1つの欄で。文章での指示は英語に対応しています。";
@@ -567,6 +575,7 @@
 "Measuring points" = "測定ポイント";
 "Metering" = "測光";
 "Mirror" = "左右反転";
+"Mirrorless, not tried yet" = "ミラーレス、動作未確認";
 "Mode, zoom and focus point" = "モード、ズーム、フォーカスポイント";
 "Money back" = "返金";
 "More" = "その他";
@@ -603,6 +612,7 @@
 "Nothing moves on a copy stand. {takeWithoutFocus} takes the photo and leaves the focus as it is." = "複写台では何も動きません。{takeWithoutFocus}は、ピントをそのままにして撮影します。";
 "Nothing on the card is changed or deleted. Erase it in the camera when the summary says that all is copied." = "カードの内容は変更も削除もされません。すべてコピーされたと表示されてから、カメラで消去してください。";
 "Older cameras such as the A5100 and A7R II write **nothing to the memory card** while they are on PC Remote. Each photo goes to the Mac, and only there. Clickstop fetches it at once, and says so on the shooting screen." = "A5100やA7R IIのような古い機種は、PC Remoteの間、**メモリーカードには何も書き込みません**。写真はMacだけに保存されます。Clickstopがすぐに取り込み、撮影画面にその旨を表示します。";
+"Older cameras, not tried yet" = "古い機種、動作未確認";
 "On Fv, turn a dial to lock it. {resetValue} gives it back to the camera." = "Fvでは、ダイヤルを回すと値が固定されます。{resetValue}でカメラ任せに戻ります。";
 "On Set" = "撮影現場";
 "On Set shows how loud the microphone is, what was heard last, and lets you choose another microphone. Below the name of the shoot it says what is wrong: no permission, a microphone that is muted or unplugged, or sound without words. Wireless headphones take a second to turn their microphone on, and play music in call quality meanwhile." = "「撮影現場」には、マイクの音量と最後に聞き取った内容が表示され、別のマイクも選べます。問題があると、撮影名の下に表示されます。アクセス権がない、マイクが消音か未接続、音はするが言葉がない、などです。ワイヤレスヘッドフォンはマイクが入るまで1秒ほどかかり、その間は音楽が通話品質になります。";
@@ -739,6 +749,7 @@
 "RAW, JPEG and size" = "RAW、JPEG、サイズ";
 "RAW, cRAW or none, and beside it the size of the JPEG. In the open grid, Up and Down change the RAW, Left and Right the JPEG." = "RAW、cRAW、なしと、その横にJPEGのサイズがあります。一覧を開いた状態で、上下キーはRAW、左右キーはJPEGを変えます。";
 "RAW, cRAW, JPEG and its size, and everything else the camera lets the Mac change." = "RAW、cRAW、JPEGとそのサイズ、そのほかMacから変更できるすべての設定。";
+"Rebel and Kiss cameras are listed by their other name. The Rebel T7i, for example, is the 800D, and the Rebel SL3 is the 250D." = "RebelとKissは別名で載せています。たとえば、Kiss X9i（Rebel T7i）は800D、Kiss X10（Rebel SL3）は250Dです。";
 "RGB Parade" = "RGBパレード";
 "Read and change any setting, make the photo brighter or darker by stops, or use a [saved setup](setups)." = "設定の読み取りと変更、段数での明るさの調整、[保存したセットアップ](setups)の呼び出し。";
 "Recorded on the card, and copied to the Mac afterward." = "カードに記録し、その後Macにコピーします。";
@@ -823,6 +834,7 @@
 "Size" = "サイズ";
 "Sizes" = "サイズ";
 "Smaller JPEG" = "小さいJPEG";
+"Some cameras with a mode dial let Clickstop choose the shooting mode. After that, their dial does nothing until you quit Clickstop or unplug the camera." = "モードダイヤルのある一部のカメラでは、Clickstopから撮影モードを選べます。その後は、Clickstopを終了するかケーブルを抜くまで、カメラのダイヤルは効きません。";
 "Some USB-C cables only charge. The one that came with the camera works." = "USB-Cケーブルには充電専用のものがあります。カメラに付属のケーブルなら使えます。";
 "Some cameras do not say which ISO they will choose. The dial then shows the ISO of the last photo." = "選ぶISOを通知しないカメラもあります。その場合、ダイヤルには前回の写真のISOが表示されます。";
 "Sony support is new. Live view, settings and photos work on a real A5100. Bulb, series, movies and all other models have only been tried with a simulated camera." = "ソニーへの対応は新しい機能です。ライブビュー、設定、写真は、A5100の実機で動作しています。バルブ、連続撮影、動画、ほかの機種は、シミュレーションのカメラでのみ試しています。";
@@ -861,8 +873,8 @@
 "Tell them apart" = "見分ける";
 "Temp and tint" = "色温度と色合い";
 "That is what you see at first: move the next item to where the last one stood." = "最初に表示されるのはこれです。次の商品を、前の商品があった位置に置きます。";
-"The EOS R5, EOS R5 C and EOS 5DS R are currently supported, and more models and brands are coming. The R5 is the one that has been tried so far. Other Canon EOS cameras that work with EOS Utility may work too. You can use a camera that was not tried. Clickstop says so once when it connects." = "現在対応しているのはEOS R5、EOS R5 C、EOS 5DS Rで、今後ほかの機種やメーカーにも対応します。これまでに実機で試したのはR5です。EOS Utilityで使えるほかのキヤノンEOSカメラも動く可能性があります。試していないカメラも使えます。その場合、接続時にClickstopが一度だけお知らせします。";
 "The Finder and other apps" = "Finderとほかのアプリ";
+"The first EOS M. Its photos can still be imported from the card." = "初代EOS M。写真はカードから読み込めます。";
 "The Mac can also describe photos by itself. See [Captions by the Mac](descriptions)." = "Macが写真を自動で説明することもできます。[Macによるキャプション](descriptions)をご覧ください。";
 "The Mac looks at each photo, so that you can find it by what is in it." = "Macが写真を1枚ずつ見るので、写っているもので探せます。";
 "The Mac sees the camera, but Clickstop cannot get through." = "Macはカメラを認識していますが、Clickstopから通信できない状態です。";
@@ -969,6 +981,7 @@
 "To see whether it is the camera or the app, try the same with the practice camera of the [guided tour](learn)." = "カメラとアプリのどちらが原因かを確かめるには、[ガイドツアー](learn)の練習用カメラで同じ操作を試してください。";
 "To take a folder out of the sidebar, Control-click it and choose **Stop Showing**. Nothing happens to the photos." = "サイドバーから外すには、Controlキーを押しながらフォルダをクリックし、**表示をやめる**を選びます。写真には何も起きません。";
 "Toolbar" = "ツールバー";
+"Tried" = "動作確認済み";
 "Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO." = "電源を入れ、シャッターボタンを半押しします。R5 Cでは、スイッチをPHOTOにします。";
 "Turn it on in **On Set**, {onSet}. Then take a photo that everyone agrees on and mark it with {pick}. It becomes the reference of this set, and each new photo is compared with it." = "**撮影現場**（{onSet}）でオンにします。全員が納得した写真を撮り、{pick}でマークします。それがこのセットの基準になり、新しい写真はすべてそれと比較されます。";
 "Turn off Wi-Fi on the camera" = "カメラのWi-Fiをオフにする";
@@ -1064,7 +1077,9 @@
 "Who is in" = "接続中の機器";
 "Who still needs a good photo?" = "まだ良い写真がないのは誰？";
 "Why it is safe" = "安全な理由";
+"With a camera that has not been tried, Clickstop says so once when it connects, and always in the panel behind the camera's name. Take a few test photos before a real shoot." = "動作確認をしていないカメラでは、接続時に一度お知らせし、カメラ名を押すと開くパネルにも常に表示します。本番の撮影の前に、数枚テスト撮影をしてください。";
 "With a finger" = "指で操作する";
+"With a mirror, not tried yet" = "一眼レフ、動作未確認";
 "With a touchscreen, everything that you would click can be tapped. The dials, the filmstrip zones and the shutter button are made large enough for a finger." = "タッチスクリーンでは、クリックするものはすべてタップできます。ダイヤル、フィルムストリップのゾーン、シャッターボタンは、指に合う大きさです。";
 "With or without a shadow." = "影あり、または影なし。";
 "With the histogram on, move the pointer over the four corners and compare the numbers. They should be the same." = "ヒストグラムを表示し、四隅にポインタを合わせて数値を比べます。同じ値になるのが理想です。";
