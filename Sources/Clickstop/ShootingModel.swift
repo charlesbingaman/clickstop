@@ -217,6 +217,8 @@ final class ShootingModel: ObservableObject {
     private var lostCamera: String?
     /// The last connection to each camera that is away. It can have photos that are not stored yet, and the next one follows it.
     private var lostSessions: [CameraID: any RemoteCamera] = [:]
+    /// On their way from Wi-Fi to the cable. For a moment they are on neither, and must not be called over Wi-Fi again.
+    private var changingOver: Set<CameraID> = []
     /// The camera on screen, also while its connection is being made again.
     private var shown: (name: CameraID, driver: CameraDriver)?
     /// The other cameras that are connected.
@@ -414,7 +416,7 @@ final class ShootingModel: ObservableObject {
         wireless.end = { [weak self] id in await self?.disconnect(id) }
         wireless.isOnCable = { [weak self] id in
             guard let self else { return false }
-            return (session != nil && shown?.name == id && shown?.driver.isWireless == false) || others.contains { $0.id == id && !$0.driver.isWireless }
+            return changingOver.contains(id) || (session != nil && shown?.name == id && shown?.driver.isWireless == false) || others.contains { $0.id == id && !$0.driver.isWireless }
         }
     }
 
@@ -2108,9 +2110,10 @@ final class ShootingModel: ObservableObject {
         // Several tasks notice the same fault. The first one handles it.
         guard self.session === session else { return }
         if ContinuousClock.now - connectedAt > .seconds(5) { reconnects = 0 }
+        let name = cameraName
         await forget(session, loc("Reconnecting to the camera…"))
         // A camera that still answers can be left in a good state first.
-        if !CameraError.isLinkLost(error) { await session.close() }
+        if !CameraError.isLinkLost(error) { await close(session, of: name) }
         reconnect(after: error)
     }
 
@@ -2153,6 +2156,8 @@ final class ShootingModel: ObservableObject {
         guard wireless.isConnected(id) else { return found(id, driver) }
         Task {
             while isConnected, shown?.name == id, !canSwitchCamera { try? await Task.sleep(for: .milliseconds(100)) }
+            changingOver.insert(id)
+            defer { changingOver.remove(id) }
             wireless.release(id)
             await disconnect(id)
             log.add(.event, "\(id) changes over from Wi-Fi to the cable")
@@ -2165,17 +2170,25 @@ final class ShootingModel: ObservableObject {
         if let side = others.first(where: { $0.id == id }) {
             others.removeAll { $0 === side }
             keep(await side.pause(), of: side)
-            return await side.session.close()
+            await side.session.close()
+            return keep(await side.lastPhotos(), of: side)
         }
         guard let session, shown?.name == id else { return }
-        let loops = work
+        while coming.areExpected(), self.session === session { try? await Task.sleep(for: .milliseconds(50)) }
+        let name = cameraName, loops = work
         loops.forEach { $0.cancel() }
         for loop in loops { await loop.value }
         while isCopying, self.session === session { try? await Task.sleep(for: .milliseconds(50)) }
         guard self.session === session else { return }
         shown = nil
         await forget(session, Self.ended)
+        await close(session, of: name)
+    }
+
+    /// Before it ends, the camera is asked for news once more. A photo that it announces only then waits for the next connection.
+    private func close(_ session: any RemoteCamera, of name: String?) async {
         await session.close()
+        enqueue(await session.takePendingObjects(), from: session, of: name)
     }
 
     func disconnected(_ id: CameraID) {
