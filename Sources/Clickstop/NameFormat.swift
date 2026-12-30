@@ -72,7 +72,7 @@ struct NameFormatRows: View {
 
     private func row<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 6) {
-            Text(title).frame(width: 52, alignment: .leading).accessibilityHidden(true)
+            Text(title).frame(width: 64, alignment: .leading).accessibilityHidden(true)
             content()
         }
     }

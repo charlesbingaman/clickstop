@@ -3,9 +3,11 @@
 
   scripts/words.py            says what is missing or wrong, and fails if anything is
   scripts/words.py --missing de   prints the English texts that German still needs, as JSON
+  scripts/words.py --missing de Help   the same for the manual and the tour
 
 A text is written in the code in English, inside loc("…") or right in a control of SwiftUI, as in Text("…"). The translations are in
-Resources/<language>.lproj/Localizable.strings, found by the English text, with %@ for each value in it."""
+Resources/<language>.lproj/Localizable.strings, found by the English text, with %@ for each value in it. The manual and the guided tour are
+in Help.strings beside it, found by the whole English title, sentence or paragraph, as `Block.read` takes the pages apart."""
 import glob, json, os, re, sys
 
 LANGUAGES = ["de", "fr", "es", "it", "ja"]
@@ -123,6 +125,68 @@ def wanted():
     return keys
 
 
+def wanted_help():
+    """Each English text of the manual and the tour, in the usual build and in the one for the App Store, which has no Sony cameras."""
+    keys = {}
+
+    def add(name, place):
+        if name.strip():
+            keys.setdefault(name.strip(), []).append(place)
+
+    def plain(parts, sony):
+        whole = ""
+        for part in parts:
+            if isinstance(part, tuple):
+                if not part[0].startswith("hasSony ? "):
+                    sys.exit(f"scripts/words.py does not know \\({part[0]}) in the manual")
+                part = literals(part[0])[0 if sony else -1][2][0]
+            whole += part
+        return whole
+
+    def page(text, place):
+        """The same rules as in Block.read: lines that belong together are one text."""
+        pieces, is_open = [], False
+        for line in (each.strip() for each in text.split("\n")):
+            anew = re.match(r"(## |- |> |@ |! |\$ |\d+\. )", line)
+            if not line:
+                is_open = False
+            elif is_open and not anew:
+                pieces[-1] += " " + line
+            else:
+                pieces.append(line)
+                is_open = not line.startswith("## ")
+        for piece in pieces:
+            if piece.startswith("@ "):
+                for each in piece[2:].split("|", 2)[1:]:
+                    add(each, place)
+            elif not piece.startswith(("! ", "$ ")):
+                add(re.sub(r"^(## |- |> |\d+\. )", "", piece), place)
+
+    for path in sorted(glob.glob(f"{root}/Sources/Manual/**/*.swift", recursive=True)):
+        s, name = open(path, encoding="utf-8").read(), os.path.relpath(path, f"{root}/Sources")
+        all_texts = literals(s)
+        for index, (start, _, parts) in enumerate(all_texts):
+            line, place = s[s.rfind("\n", 0, start) + 1:start], f"{name}:{s.count(chr(10), 0, start) + 1}"
+            after = [each[2] for each in all_texts[index + 1:index + 4]]
+            if line.endswith("loc(help: ") or name.endswith("TourSteps.swift") and re.search(r"case \.\w+: \($", line):
+                add(parts[0], place)
+            elif len(parts) > 1:
+                continue
+            elif line.endswith("Article("):
+                add(after[0][0], place)
+                add(after[2][0], place)
+                text = next(each for each in all_texts[index:] if s.startswith('"""', each[0]))
+                for sony in (True, False):
+                    page(plain(text[2], sony), place)
+            elif line.endswith("TourStep("):
+                add(after[0][0], place)
+                add(after[1][0], place)
+            elif line.endswith("TourChapter("):
+                add(after[0][0], place)
+                add(after[2][0], place)
+    return keys
+
+
 # Modules whose choices are shown under their raw values.
 SHOWN = {"Clickstop", "Assist", "Cameras", "Ingest", "Library", "LiveTools", "Looks", "Shoots", "Shortcuts", "Wireless"}
 # Files whose names are shown through loc(key:), too.
@@ -182,24 +246,35 @@ def values(text):
 
 
 def main():
-    keys = wanted()
+    tables = {"Localizable": wanted(), "Help": wanted_help()}
     if len(sys.argv) > 1 and sys.argv[1] == "--missing":
-        path = f"{root}/Resources/{sys.argv[2]}.lproj/Localizable.strings"
+        name = sys.argv[3] if len(sys.argv) > 3 else "Localizable"
+        path, keys = f"{root}/Resources/{sys.argv[2]}.lproj/{name}.strings", tables[name]
         have = table(path) if os.path.exists(path) else {}
         return print(json.dumps({each: keys[each][0] for each in keys if each not in have}, ensure_ascii=False, indent=0))
     problems = []
     for language in LANGUAGES:
-        have = table(f"{root}/Resources/{language}.lproj/Localizable.strings")
-        problems += [f"{language}: no translation of “{each}” ({keys[each][0]})" for each in keys if each not in have]
-        problems += [f"{language}: “{each}” is not in the app any more" for each in have if each not in keys]
-        for each, text in have.items():
-            (count, _), (free, placed) = values(each), values(text)
-            if count and not (free == count and not placed or not free and placed == list(range(1, count + 1))):
-                problems.append(f"{language}: “{each}” has {count} values, and its translation “{text}” does not")
-            if not text.strip():
-                problems.append(f"{language}: “{each}” is empty")
-    print("\n".join(problems[:200]) or f"{len(keys)} texts, each in {len(LANGUAGES) + 1} languages")
+        for name, keys in tables.items():
+            have = table(f"{root}/Resources/{language}.lproj/{name}.strings")
+            problems += [f"{language}: no translation of “{each}” ({keys[each][0]})" for each in keys if each not in have]
+            problems += [f"{language}: “{each}” is not in the app any more" for each in have if each not in keys]
+            problems += [f"{language}: “{each}” is empty" for each, text in have.items() if not text.strip()]
+            for each, text in have.items():
+                if name == "Help":
+                    # The keys and links have to be there, or people read of a key and do not see it.
+                    if signs(each) != signs(text):
+                        problems.append(f"{language}: “{each}” has other keys or links than its translation “{text}”")
+                    continue
+                (count, _), (free, placed) = values(each), values(text)
+                if count and not (free == count and not placed or not free and placed == list(range(1, count + 1))):
+                    problems.append(f"{language}: “{each}” has {count} values, and its translation “{text}” does not")
+    print("\n".join(problems[:200]) or f"{len(tables['Localizable'])} texts and {len(tables['Help'])} of the help, each in {len(LANGUAGES) + 1} languages")
     sys.exit(bool(problems))
+
+
+def signs(text):
+    """The keys and the links of a text of the manual."""
+    return set(re.findall(r"\{[^}]+\}|\]\([^)]+\)", text))
 
 
 if __name__ == "__main__":
