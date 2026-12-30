@@ -16,7 +16,7 @@ What helps: the version (Clickstop > About Clickstop), what someone could do wit
 3. The release notes say what was fixed. You are named there if you want to be.
 4. A weakness that is already being used against people, or a severe incident, is also reported to the authorities where the law asks for it, such as Article 14 of the EU's Cyber Resilience Act.
 
-Please give the fix a fair amount of time before you publish the details. Nobody who looks for weaknesses in good faith, on their own devices and without touching other people's data, has to fear trouble for it.
+Please give the fix a fair amount of time before you publish the details.
 
 ## Which versions
 
