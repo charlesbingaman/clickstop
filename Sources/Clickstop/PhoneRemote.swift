@@ -11,7 +11,10 @@ final class PhoneRemote: ObservableObject {
     let page = PageShare(port: 8322, shortPort: 80)
     weak var model: ShootingModel?
 
-    func share() { page.start(RemotePageServer(source: RemoteDesk(remote: self)), isOneTime: true) }
+    func share() {
+        guard model?.purchases.allows() != false else { return }
+        page.start(RemotePageServer(source: RemoteDesk(remote: self)), isOneTime: true)
+    }
 
     // MARK: What the phone shows
 

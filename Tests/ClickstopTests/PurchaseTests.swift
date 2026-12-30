@@ -31,7 +31,7 @@ import Trial
 
     @Test func withoutAShopNothingIsLimited() async throws {
         let model = ShootingModel()
-        #expect(!model.purchases.isLimited && model.purchases.isOpen && model.purchases.timeLeft == nil && model.purchases.importLimit == nil)
+        #expect(!model.purchases.isLimited && model.purchases.isOpen && model.purchases.timeLeft == nil && !model.purchases.isBasic && model.purchases.allows())
         var isCalled = false
         model.purchases.begin { isCalled = true }
         #expect(isCalled, "Without a shop, nothing waits")
@@ -48,18 +48,51 @@ import Trial
         await model.shutDown()
     }
 
-    @Test func afterTheTrialOnlyBuyingOpensIt() async throws {
+    /// The free version: live view and shutter, and the photos stay on the card.
+    @Test func afterTheTrialTheCameraStillWorks() async throws {
         let (purchases, _) = try await ready("over"), model = ShootingModel(purchases: purchases)
+        var offers = 0
+        purchases.offer = { offers += 1 }
         model.start()
-        model.startDemo(with: camera())
-        #expect(model.heldCamera != nil && !model.isConnected)
+        model.startDemo(with: SimulatedCamera(photo: DemoPicture.jpeg(width: 900, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0)))
+        try await until { model.isConnected && model.hasFrame }
+        #expect(purchases.isBasic && model.heldCamera == nil)
+        model.takePhoto(autofocus: false)
+        try await until { model.glance != nil }
+        #expect(model.lastPhotoImage == nil && model.desk.items.isEmpty, "It is shown, and not saved")
+        #expect(offers == 0, "Nobody is asked for money while shooting")
+        #expect(!purchases.allows() && offers == 1)
+
         purchases.get(.trial, in: nil)
         try await until { purchases.note != nil }
-        #expect(!purchases.isOpen, "It can be used once")
+        #expect(purchases.isBasic, "The trial can be used once")
         purchases.get(.unlock, in: nil)
-        try await until { model.isConnected }
-        #expect(purchases.stage == .bought && purchases.note == nil)
+        try await until { purchases.stage == .bought }
+        #expect(model.isConnected && purchases.note == nil && purchases.allows())
+        model.takePhoto(autofocus: false)
+        try await until { model.lastPhotoImage != nil }
         await model.shutDown()
+    }
+
+    @Test func whatLiesOverTheLiveViewComesBackWithPremium() {
+        let settings = ScreenSettings(), before = settings.choices
+        defer { settings.choices = before }
+        (settings.choices.showsHistogram, settings.choices.tools.peaking, settings.choices.isMirrored) = (true, true, true)
+        settings.isBasic = true
+        #expect(!settings.choices.showsHistogram && !settings.choices.tools.peaking && !settings.choices.isMirrored)
+        #expect(settings.isLocked(.histogram, in: .live) && !settings.isLocked(.histogram, in: .photo))
+        settings.isBasic = false
+        #expect(settings.choices.showsHistogram && settings.choices.tools.peaking && settings.choices.isMirrored)
+    }
+
+    @Test func whatStaysFree() {
+        for command in [KeyCommand.importPhotos, .series, .voice, .newShoot, .phoneRemote, .setup1] { #expect(command.needsPremium(isPhoto: true) && command.needsPremium(isPhoto: false)) }
+        for command in [KeyCommand.zoom, .cameraSettings, .library, .export, .adjust] { #expect(!command.needsPremium(isPhoto: false)) }
+    }
+
+    /// The copy for practice has everything, also after the trial.
+    @Test func practiceIsNeverBasic() throws {
+        #expect(!Purchases(shop: try #require(PretendShop("over")), isPractice: true).isBasic)
     }
 
     @Test func aShootGoesOnWhenTheTrialEnds() async throws {
@@ -75,8 +108,10 @@ import Trial
         try await until { model.lastPhotoImage != nil }
         clock.now += 86_400
         purchases.look()
-        #expect(!purchases.isOpen && model.isConnected, "What is connected stays connected")
+        #expect(purchases.isOpen && !purchases.isBasic && model.isConnected, "Nothing changes while a camera is connected")
         await model.shutDown()
+        purchases.look()
+        #expect(purchases.isBasic)
     }
 
     @Test func aCancelledOrWaitingPurchaseOpensNothing() async throws {
@@ -106,8 +141,8 @@ import Trial
         #expect(next.isOpen)
     }
 
-    /// Photos from the trial can be imported after it, and later ones are counted and never hidden.
-    @Test func theImportKnowsWhichPhotosAreLater() async throws {
+    /// Photos that wait are counted and never hidden.
+    @Test func theImportNeedsPremium() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("trial \(UUID().uuidString)/DCIM/100EOSR5", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent().deletingLastPathComponent()) }
@@ -120,7 +155,7 @@ import Trial
         model.start()
         importer.openFolder(folder.deletingLastPathComponent().deletingLastPathComponent())
         try await until { importer.phase == .ready }
-        #expect(importer.allCount == 2 && importer.lockedCount == 2)
+        #expect(importer.allCount == 0 && importer.lockedCount == 4)
         purchases.get(.unlock, in: nil)
         try await until { importer.allCount == 4 }
         #expect(importer.lockedCount == 0)

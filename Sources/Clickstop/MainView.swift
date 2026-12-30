@@ -10,6 +10,7 @@ struct MainView: View {
     @ObservedObject private var importer: ImportModel
     @ObservedObject private var place: ShownPlace
     @ObservedObject private var desk: PhotoDesk
+    @ObservedObject private var purchases: Purchases
     private let library: LibraryModel
     private let client: ClientReview
 
@@ -34,7 +35,7 @@ struct MainView: View {
         shoots = model.shoots
         importer = model.importer
         place = model.library.shown
-        desk = model.desk
+        (desk, purchases) = (model.desk, model.purchases)
         (library, client) = (model.library, model.client)
         _hasLibraryBar = ViewState(initialValue: model.library.isOpen)
     }
@@ -76,7 +77,7 @@ struct MainView: View {
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
         .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help).walksByKeys() }
-        .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
+        .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !purchases.isBasic && !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
         .modifier(PreviewSheet(model: model))
         .modifier(ExportSheets(model: model))
         .task {
@@ -86,6 +87,8 @@ struct MainView: View {
         }
         .onAppear {
             useUndo(undoManager)
+            purchases.offer = { [openWindow] in openWindow(id: Purchases.window) }
+            (settings.offer, library.offer) = (purchases.offer, purchases.offer)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
             input.clipboard.actions = actions
@@ -102,6 +105,7 @@ struct MainView: View {
             if input.window?.firstResponder is NSText { input.window?.makeFirstResponder(nil) }
             PlaceItem.afterSlide { hasLibraryBar = library.isOpen }
         }
+        .onChange(of: purchases.isBasic, initial: true) { _, isBasic in (settings.isBasic, library.isBasic) = (isBasic, isBasic) }
         .onChange(of: undoManager) { _, manager in useUndo(manager) }
         .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
@@ -125,7 +129,7 @@ struct MainView: View {
             Color.clear.modifier(LibraryBar(model: model, library: library, choice: library.choice, input: input, box: settings.box))
         } else {
             Color.clear
-                .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, room: titleRoom))
+                .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, purchases: purchases, room: titleRoom))
                 .modifier(ShootBar(model: model, settings: settings, isNarrow: isNarrow, isSimple: !settings.choices.showsAllControls, offersSimple: settings.choices.beganSimple))
         }
         if !place.isOpen || isShootingBuilt {

@@ -1,6 +1,7 @@
 import Foundation
 
-/// What someone may use in the version from the App Store: everything for 14 days, and everything for good once it is bought.
+/// What someone may use in the version from the App Store: everything for 14 days, after that the live view with the camera's
+/// controls, and everything for good once it is bought.
 /// This remembers what the App Store said last, so that the camera connects at once, also without the internet.
 public struct Access: Codable, Equatable, Sendable {
     public static let days = 14
@@ -24,7 +25,7 @@ public struct Access: Codable, Equatable, Sendable {
         case ended(on: Date)
         case bought
 
-        /// Whether a camera may be connected, and every photo imported.
+        /// Whether everything may be used. After the trial only the live view and the camera's controls are left.
         public var isOpen: Bool {
             switch self {
             case .trial, .overtime, .bought: true
@@ -68,16 +69,5 @@ public struct Access: Codable, Equatable, Sendable {
             new.boughtSeen = nil
         }
         return new
-    }
-
-    /// Photos taken up to here can always be imported, because they were taken before or during the trial. Nil if there is no limit.
-    /// The camera's clock can be set to another time zone, so a day is added.
-    /// - Parameter shift: from this Mac's time to that of the clocks that photos are dated by.
-    public static func importLimit(in stage: Stage, shift: TimeInterval) -> Date? {
-        switch stage {
-        case .trial, .overtime, .bought: nil
-        case .notStarted: .distantPast
-        case .ended(let end): end.addingTimeInterval(shift + day)
-        }
     }
 }

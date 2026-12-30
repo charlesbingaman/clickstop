@@ -261,6 +261,20 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await camera.calls.contains(.init(operation: CanonOperation.releaseOn, parameters: [2, 1])))
     }
 
+    /// For an app that copies nothing, a camera that was set to shoot only to a computer is switched to its card, and back at the end.
+    @Test func keepsPhotosOnTheCard() async throws {
+        let first = try await openSession(makeCamera())
+        try await first.setDestination(.computer)
+        let camera = makeCamera(), session = try await openSession(camera)
+        try await session.keepOnCard()
+        #expect(await session.state.values[.captureDestination] == 2)
+        try await first.keepOnCard()
+        #expect(await first.state.values[.captureDestination] == 2)
+        try await first.takePhoto(autofocus: false)
+        try await first.pollEvents()
+        #expect(await first.takePendingObjects().map(\.isHeldForHost) == [false])
+    }
+
     @Test(arguments: [CaptureDestination.card, .computer])
     func shootsAndSaves(_ destination: CaptureDestination) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

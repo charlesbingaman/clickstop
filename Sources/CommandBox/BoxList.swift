@@ -49,7 +49,7 @@ public struct BoxStock {
         /// If it takes a number: "overlay opacity 50%".
         public let percent: ClosedRange<Double>?
         /// Why it cannot be done now.
-        public let obstacle: String?
+        public private(set) var obstacle: String?
         let match: WordMatch
         /// Whole phrases that mean this and nothing else.
         let says: [String]
@@ -65,6 +65,12 @@ public struct BoxStock {
             key = Lexicon.key(title)
             // "Stop showing new photos" has the word already.
             self.says = Array(Set((says + (isOn == nil ? [] : says.filter { $0.hasPrefix("show ") }.map { String($0.dropFirst(5)) })).map(Lexicon.key))).filter { !$0.isEmpty }
+        }
+
+        public func with(obstacle: String) -> Entry {
+            var new = self
+            new.obstacle = obstacle
+            return new
         }
     }
 
@@ -82,6 +88,8 @@ public struct BoxStock {
     public var place = KeyPlace.live
     public var isConnected = false
     public var isPossible: (KeyCommand) -> Bool = { _ in true }
+    /// Why it opens the window that sells the full version, in place of doing something. Nil if it does not.
+    public var locked: (KeyCommand) -> String? = { _ in nil }
     /// Nil if it has no state that could be seen.
     public var isOn: (KeyCommand) -> Bool? = { _ in nil }
     /// What the camera would say to this, if that is known before.
@@ -328,6 +336,7 @@ public struct BoxList: Sendable {
         let noCamera = BoxStock.Warning("Needs a camera", isRefusal: true)
         switch wish {
         case .turn(let command, _), .command(let command):
+            if let locked = stock.locked(command) { return .init(locked, isRefusal: false) }
             if !stock.isPossible(command) { return .init(command.obstacle(in: stock.place, isConnected: stock.isConnected), isRefusal: true) }
         case .edit: if ![.photo, .culling].contains(stock.place) { return .init(stock.place == .card ? "Import the photo first" : "Open a photo first", isRefusal: true) }
         case .series: if !stock.isConnected { return noCamera }
@@ -391,7 +400,7 @@ public struct BoxList: Sendable {
     private func row(_ command: KeyCommand, _ name: CommandName, _ stock: BoxStock) -> BoxRow {
         var row = BoxRow(id: command.rawValue, title: name.title, symbol: name.symbol, detail: command.sections[0].rawValue, wishes: [.command(command)])
         if name.isSwitch, let isOn = stock.isOn(command) { (row.title, row.wishes) = (Wish.turn(command, !isOn).words, [.turn(command, !isOn)]) }
-        if !stock.isPossible(command) { (row.isPossible, row.note) = (false, command.obstacle(in: stock.place, isConnected: stock.isConnected)) }
+        if let locked = stock.locked(command) { row.note = locked } else if !stock.isPossible(command) { (row.isPossible, row.note) = (false, command.obstacle(in: stock.place, isConnected: stock.isConnected)) }
         return row
     }
 

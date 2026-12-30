@@ -164,7 +164,7 @@ final class AutomationEvents: ObservableObject {
     // MARK: Running
 
     private func add(_ event: Event, _ inputs: [URL?], isTemporary: Bool = false) {
-        guard !isQuiet, let shortcut = chosen[event] else { return }
+        guard !isQuiet, !model.purchases.isBasic, let shortcut = chosen[event] else { return }
         jobs.append(Job(event: event, shortcut: shortcut, inputs: inputs.compactMap { $0 }, isTemporary: isTemporary))
         guard worker == nil else { return }
         worker = Task {

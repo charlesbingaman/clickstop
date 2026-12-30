@@ -84,7 +84,9 @@ struct ShootingView: View {
     private var photos: some View {
         PhotoStrip(desk: desk, settings: settings, place: .shooting, layout: layout)
             .overlay {
-                if desk.items.isEmpty {
+                if desk.items.isEmpty, settings.isBasic {
+                    PremiumNote(purchases: model.purchases, text: "New photos stay on the camera\u{2019}s card. Premium saves each one here, named and in its folder.", isTall: layout.photos != .bottom).padding(16)
+                } else if desk.items.isEmpty {
                     VStack(spacing: 4) {
                         Text(emptyTitle).font(.headline)
                         Text(model.isConnected ? "Press the shutter, or Space." : "Photos appear here once a camera is connected.").foregroundStyle(.secondary)
@@ -292,6 +294,7 @@ struct ShootingView: View {
 
     /// Does what only this screen can. The rest is done as from the menu bar.
     private func perform(_ command: KeyCommand, _ event: NSEvent) -> Bool {
+        if settings.isLocked(command, in: desk.current == nil ? .live : .photo) { return input.run(command) }
         if let mode = KeyCommand.modes.firstIndex(of: command) {
             guard model.shootingModes.indices.contains(mode) else { return false }
             model.set(.mode, to: model.shootingModes[mode])

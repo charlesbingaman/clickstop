@@ -41,7 +41,7 @@ struct Viewer: View {
         ZStack {
             if desk.current != nil { Theme.photoGround } else if model.hasFrame || model.lastFrame != nil { Theme.liveGround } else { Theme.panel }
             picture
-            if let glance { GlanceView(photo: glance, open: model.openGlance) }
+            if let glance { GlanceView(photo: glance, isOnCard: settings.isBasic, open: model.openGlance) }
             if isDropping { dropMark }
             if model.isShooting { Color.black.opacity(0.35).allowsHitTesting(false) }
         }
@@ -49,7 +49,7 @@ struct Viewer: View {
         // Where other apps for photos have it: a right click beside the picture.
         .contextMenu { SurroundItems(looks: settings.looks, place: .shooting) }
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first else { return false }
+            guard let url = urls.first, model.purchases.allows() else { return false }
             do { try settings.overlay(url) } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
             return true
         } isTargeted: { isDropping = $0 }
@@ -174,7 +174,7 @@ struct Viewer: View {
                 }
             }
             HStack {
-                if !isHere { Button("Import…") { model.importer.isOpen = true } }
+                if !isHere, !settings.isBasic { Button("Import…") { model.importer.isOpen = true } }
                 if model.canCopyAgain { copyAgain }
             }
             .controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing)
@@ -237,7 +237,7 @@ struct Viewer: View {
                         if choices.showsGuides {
                             OverlayDrawing(overlays: choices.overlaySet.overlays.filter { !settings.isEditingLines || $0.kind != .lines })
                         }
-                        CropDrawing(crop: choices.overlaySet.crop)
+                        if !settings.isBasic { CropDrawing(crop: choices.overlaySet.crop) }
                         if settings.isEditingLines { GuideEditor(settings: settings) }
                         if hasReadouts, choices.showsHistogram { LiveMeterMarks(settings: settings, live: model.live) }
                     }
@@ -262,6 +262,8 @@ struct Viewer: View {
 /// The photo that was just taken, over the live view, which goes on below it.
 private struct GlanceView: View {
     let photo: CGImage
+    /// Whether it is not on this Mac, so that it cannot stay open.
+    let isOnCard: Bool
     let open: () -> Void
     @Environment(\.keys) private var keys
 
@@ -275,7 +277,9 @@ private struct GlanceView: View {
                 HStack(spacing: 8) {
                     // Nobody should take it for the live view.
                     Text("New Photo").fontWeight(.semibold)
-                    if let shortcut = keys.switchKey(isBack: false) {
+                    if isOnCard {
+                        Text("It is on the camera\u{2019}s card")
+                    } else if let shortcut = keys.switchKey(isBack: false) {
                         KeyCaps(shortcut: shortcut)
                         Text("keeps it open")
                     } else {
@@ -291,7 +295,7 @@ private struct GlanceView: View {
         }
         .buttonStyle(.keyed(.plain))
         .accessibilityLabel("New photo")
-        .accessibilityHint("Keeps it open")
+        .accessibilityHint(isOnCard ? "Goes back to the live view" : "Keeps it open")
     }
 }
 
@@ -402,7 +406,7 @@ private struct LiveInfo: View {
         let all: [(String, String?)] = [
             ("Files", name(.quality)), ("White balance", balance), ("Focus", name(.focusMode)), ("Drive", name(.drive)),
             ("Battery", model.camera.battery.map { "About \($0)%" }), ("Card", model.camera.photosLeft.map { "\($0.formatted()) left" } ?? (model.camera.keepsPhotosOnCard ? nil : "Not used")),
-            ("Next photo", model.nextName),
+            ("Next photo", model.purchases.isBasic ? nil : model.nextName),
         ]
         return all.compactMap { name, value in value.map { (name, $0) } }
     }

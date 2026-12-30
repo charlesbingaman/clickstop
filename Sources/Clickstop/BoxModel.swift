@@ -237,8 +237,10 @@ final class BoxModel: ObservableObject {
             for setting in CameraSetting.allCases { stock.values[setting] = model.value(of: setting) }
         }
         stock.isPossible = { actions.action(for: $0) != nil }
+        stock.locked = { actions.isLocked($0) ? Premium.needed : nil }
         stock.isOn = { actions.isOn($0) }
         stock.warning = { wish in
+            if model.purchases.isBasic, Self.needsPremium(wish) { return .init(Premium.needed, isRefusal: true) }
             switch wish {
             // Marks in the grid are for what is selected there.
             case .orders(let commands) where actions.isGrid && commands.allSatisfy { if case .act(let action) = $0 { action.marks } else { false } }:
@@ -271,6 +273,14 @@ final class BoxModel: ObservableObject {
 
     private struct Refusal: Error { let words: String }
 
+    /// What is typed as a sentence and has no command of its own.
+    private static func needsPremium(_ wish: Wish) -> Bool {
+        switch wish {
+        case .series, .setUp, .newShoot, .saveSetup: true
+        default: false
+        }
+    }
+
     /// One after the other. What cannot be done is told, and the rest is done all the same.
     func carryOut(_ wishes: [Wish]) async -> VoiceReport {
         var all = VoiceReport()
@@ -290,6 +300,7 @@ final class BoxModel: ObservableObject {
         let model = actions.model, settings = actions.settings, library = model.library
         let orders = VoiceOrders(model: model, voice: model.voice)
         var report = VoiceReport()
+        if model.purchases.isBasic, Self.needsPremium(wish) { throw Refusal(words: Premium.needed) }
         switch wish {
         case .orders(let commands):
             for stop in commands where stop.isStop { model.voice.obey(stop: stop) }
