@@ -292,8 +292,8 @@ final class ShootingModel: ObservableObject {
     /// The camera, for the parts of the app that talk to it themselves.
     var remote: (any RemoteCamera)? { isConnected ? session : nil }
 
-    init(purchases: Purchases = .usual()) {
-        self.purchases = purchases
+    init(purchases: Purchases? = nil) {
+        self.purchases = purchases ?? .usual()
         let marks = MarkBook(), loader = PhotoLoader()
         self.marks = marks
         desk = PhotoDesk(marks: marks, loader: loader)
