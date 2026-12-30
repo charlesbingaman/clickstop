@@ -139,6 +139,8 @@ private final class SmallDrive {
         for number in 1...6 { try Data(repeating: UInt8(number), count: 1_000_000).write(to: shoot.folder.appendingPathComponent("P\(number).CR3")) }
         let importer = ImportModel(shoots: book, lightroom: LightroomLink()), copies = SecondCopies()
         importer.secondRoot = drive.root
+        // Every model that another test makes now would read it from the settings, and put its photos on this drive too.
+        Storage.defaults.removeObject(forKey: "importSecondRoot")
         defer { importer.secondRoot = nil }
         try drive.fill(leaving: 2_500_000)
         book.start(shoot)
@@ -148,9 +150,7 @@ private final class SmallDrive {
         // Nobody has to do anything but make room.
         try drive.makeRoom()
         try await until("followed") { copies.left == 0 }
-        let files = drive.files
-        #expect(files.count == 6, "\(files)")
-        #expect(copies.fault == nil)
+        #expect(drive.files.count == 6 && copies.fault == nil, "\(drive.files)")
         #expect(copies.hasBoth(ShootFiles.photos(in: shoot).flatMap { $0 }))
         await copies.finish()
     }
