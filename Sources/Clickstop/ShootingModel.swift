@@ -1474,7 +1474,7 @@ final class ShootingModel: ObservableObject {
         let folder = shoots.mainFolder
         Task {
             let found = await library.photos(in: folder)
-            guard shoots.mainFolder == folder else { return }
+            guard shoots.mainFolder == folder, !purchases.isBasic else { return }
             // Photos that arrived in the meantime are newer.
             let known = Set(found.map(\.id))
             desk.know(library.checks)

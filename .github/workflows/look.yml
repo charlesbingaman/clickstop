@@ -5,7 +5,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: trial-look-2
+  group: trial-look-3
   cancel-in-progress: true
 jobs:
   tests:
@@ -20,10 +20,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: offers, path: shots, retention-days: 1 }
   look:
+    strategy: { fail-fast: false, matrix: { from: [mine, 5aa8428641bb148a177ce5ac4dd9e769c8aa4658, 2ffc792] } }
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.from != 'mine'
+        run: git fetch -q origin main every-window-by-keyboard; rm -rf Sources Tests; git checkout ${{ matrix.from }} -- Sources Tests Package.swift scripts
       - run: |
           set -o pipefail; scripts/make-app.sh 2>&1 | grep -E "error|warning: |Built" | sort -u | cut -c1-400
       - run: |
@@ -42,4 +46,4 @@ jobs:
           /tmp/mode; sleep 2; check/trial.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: screens, path: shots, retention-days: 1 }
+        with: { name: 'screens-${{ matrix.from }}', path: shots, retention-days: 1 }
