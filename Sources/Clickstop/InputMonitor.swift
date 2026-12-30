@@ -10,6 +10,8 @@ final class InputMonitor {
     weak var window: NSWindow?
     /// Which keys someone has chosen, and how scrolling behaves.
     var settings: ScreenSettings?
+    /// Copy and Paste for photos.
+    let clipboard = PhotoClipboard()
     /// Does what a command says that is not about the screen itself. False if it cannot be done now.
     var run: (KeyCommand) -> Bool = { _ in false }
 
@@ -74,6 +76,8 @@ final class InputMonitor {
         if event.type == .keyDown, !isCovered(), KeyWalk.shared.owns(event) { return false }
         if isCovered() { return event.type == .keyDown && source === window && !(source.firstResponder is NSText) && onEarlyKey(event) }
         if event.type == .keyDown {
+            // The sidebar keeps the keyboard after a click on a shoot, and would take Select All for itself.
+            if source === window, source.firstResponder is NSTableView, event.isSelectAll, clipboard.selectAll() { return true }
             guard source === window || source.parent === window, !(source.firstResponder is NSText), isForScreen(event) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
             if NSApp.isFullKeyboardAccessEnabled, source.firstResponder !== source, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {

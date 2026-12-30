@@ -42,6 +42,27 @@ import Testing
         #expect(result.summary == "2 photos copied, 1 was there already")
     }
 
+    @Test func pastedFilesBecomePhotosAndSayWhereTheyWent() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let pear = try photo("P_1", ["CR3": "raw", "JPG": "jpeg", "xmp": "notes"]), plum = try photo("P_2", ["JPG": "plum"])
+        let list = root.appendingPathComponent("list.txt")
+        try Data("no photo".utf8).write(to: list)
+        let photos = PhotoRecord.photos(from: [pear.files[1], list, plum.files[0], pear.files[0], pear.files[1], root, root.appendingPathComponent("gone.JPG")])
+        #expect(photos.map(\.id) == [pear.id, plum.id] && photos.map(\.files.count) == [2, 1])
+
+        let copies = PhotoCopies(folder: target, writesMarks: false)
+        var result = PhotoCopies.Result()
+        for photo in photos { copies.copy(photo, marks: PhotoMarks(flag: .pick), into: &result) }
+        #expect(names() == ["P_1.CR3", "P_1.JPG", "P_1.xmp", "P_2.JPG"] && Set(result.files.map(\.lastPathComponent)) == Set(names()))
+        #expect(result.arrived.mapValues(\.path) == [pear.id: target.path + "/P_1", plum.id: target.path + "/P_2"])
+        #expect(try text("P_1.xmp") == "notes")
+
+        var again = PhotoCopies.Result()
+        copies.copy(pear, marks: PhotoMarks(), into: &again)
+        copies.copy(try photo("P_2", in: "Apples", ["JPG": "another"]), marks: PhotoMarks(), into: &again)
+        #expect(again.known == 1 && again.files.map(\.lastPathComponent) == ["P_2 2.JPG"] && again.arrived.values.map(\.lastPathComponent) == ["P_2 2"])
+    }
+
     @Test func takesCaptionAndKeywordsAlong() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var result = PhotoCopies.Result()

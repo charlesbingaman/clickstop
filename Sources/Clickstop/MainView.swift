@@ -60,7 +60,10 @@ struct MainView: View {
         .background(WindowFinder {
             input.window = $0
             KeyWalk.shared.main = $0
-            if let window = $0 { client.close(with: window) }
+            if let window = $0 {
+                client.close(with: window)
+                input.clipboard.join(window)
+            }
         })
         // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
@@ -85,6 +88,7 @@ struct MainView: View {
             useUndo(undoManager)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
+            input.clipboard.actions = actions
             input.interrupts = { [weak model = model] in model?.voice.interrupt() == true }
             settings.box.begin(actions, input) { openSettings() }
             settings.help.openWindow = openWindow

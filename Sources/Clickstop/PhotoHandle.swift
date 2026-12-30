@@ -77,6 +77,17 @@ final class PhotoHandleView: NSView, NSDraggingSource {
         return true
     }
 
+    var pageHeight: CGFloat { enclosingScrollView?.contentView.bounds.height ?? 0 }
+
+    /// Brings what is this far below the photo to the middle of the page.
+    func scroll(by distance: CGFloat) {
+        guard let scroll = enclosingScrollView, let page = scroll.documentView else { return }
+        let place = page.convert(bounds, from: self), seen = scroll.contentView.bounds
+        let y = (page.isFlipped ? place.midY + distance : place.midY - distance) - seen.height / 2
+        scroll.contentView.scroll(to: NSPoint(x: seen.minX, y: min(max(y, page.frame.minY), max(page.frame.minY, page.frame.maxY - seen.height))))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? { menuMaker() }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }

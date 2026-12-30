@@ -421,7 +421,10 @@ private struct LibrarySidebar: View {
     }
 
     @ViewBuilder private func menu(_ shoot: ShootFolder, _ parts: [ShootFolder]) -> some View {
-        if parts == [shoot] { Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) } }
+        if parts == [shoot] {
+            Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) }
+            Button("Paste Photos", systemImage: "doc.on.clipboard") { library.paste(into: shoot.folder) }
+        }
         Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting([shoot.folder]) }
         if let root = library.extraRoots.first(where: { shoot.folder == $0 || shoot.folder.path.hasPrefix($0.path + "/") }) {
             if library.isElsewhere(shoot.folder) {
@@ -633,13 +636,26 @@ private struct PhotoGrid: View, Equatable {
             .onReceive(library.choice.$active) { id in
                 guard let id else { return }
                 // Asked for a photo by its name, SwiftUI goes through all of the library, which takes seconds with many thousand.
+                going?.cancel()
                 guard !inSight.show(id) else { return }
-                scroller.scrollTo(id)
-                // Further up it would stop under the name of the shoot, and is only made with this step.
-                Task { _ = inSight.show(id) }
+                going = Task {
+                    // Where it must be is known well enough to go there. Then the grid makes it, and it is shown exactly.
+                    // The next row is near enough for SwiftUI, which scrolls no further than it has to.
+                    for _ in 0..<12 {
+                        guard let place = library.place(of: id), let (known, view) = inSight.any, let from = library.place(of: known) else { break }
+                        let way = top(of: place, count, view.bounds.height) - top(of: from, count, view.bounds.height)
+                        guard abs(way) > 2 * view.pageHeight else { break }
+                        view.scroll(by: way)
+                        try? await Task.sleep(for: .milliseconds(16))
+                        if Task.isCancelled || inSight.show(id) { return }
+                    }
+                    scroller.scrollTo(id)
+                    try? await Task.sleep(for: .milliseconds(16))
+                    if !Task.isCancelled { _ = inSight.show(id) }
+                }
             }
         }
-        // Lets Select All and Copy in the Edit menu find the photos.
+        // Lets Select All in the Edit menu find the photos. Copy and Paste are in PhotoClipboard.
         .focusable()
         .focusEffectDisabled()
         .focused($hasFocus)
@@ -651,11 +667,27 @@ private struct PhotoGrid: View, Equatable {
             Task { hasFocus = true }
         })
         .onCommand(#selector(NSResponder.selectAll(_:)), perform: library.selectAll)
-        .onCopyCommand { library.selectedItems.flatMap(\.record.files).map { NSItemProvider(object: $0 as NSURL) } }
     }
 
     @ViewState private var width: CGFloat = 800
     @ViewState private var inSight = InSight()
+    /// On the way to a photo that is far from here.
+    @ViewState private var going: Task<Void, Never>?
+
+    /// How far down the photo at this place is.
+    private func top(of place: Int, _ columns: Int, _ height: CGFloat) -> CGFloat {
+        var top: CGFloat = 0
+        for day in days {
+            if !day.id.isEmpty { top += Self.dayHeader + Self.spacing }
+            for shelf in day.shelves {
+                top += Self.header + Self.spacing
+                let count = shelf.items.count, isHere = place < shelf.start + count
+                top += CGFloat(isHere ? (place - shelf.start) / columns : (count + columns - 1) / columns) * (height + Self.spacing)
+                if isHere { return top }
+            }
+        }
+        return top
+    }
 
     /// The photos that the grid has made just now. Nothing is drawn anew when this changes.
     @MainActor
@@ -669,6 +701,11 @@ private struct PhotoGrid: View, Equatable {
         private var seats: [URL: Seat] = [:]
 
         func keep(_ view: PhotoHandleView, of photo: URL, roomAbove: CGFloat) { seats[photo] = Seat(view: view, roomAbove: roomAbove) }
+        /// One that is there, to find the way to the others from.
+        var any: (photo: URL, view: PhotoHandleView)? {
+            for photo in photos { if let view = seats[photo]?.view, view.window != nil, view.bounds.height > 0 { return (photo, view) } }
+            return nil
+        }
         /// - Returns: whether the photo was there to be shown.
         func show(_ photo: URL) -> Bool {
             guard photos.contains(photo), let seat = seats[photo] else { return false }
@@ -852,6 +889,10 @@ private struct PhotoItems: View {
         Button("Rotate Left", systemImage: "rotate.left") { turn(by: -90) }
         Button("Rotate Right", systemImage: "rotate.right") { turn(by: 90) }
         Divider()
+        Button("Copy", systemImage: "doc.on.doc") {
+            choose()
+            library.putOnClipboard(library.selectedItems)
+        }
         Button("Export…", systemImage: "square.and.arrow.up") {
             choose()
             library.export(library.selectedItems)

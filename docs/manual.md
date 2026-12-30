@@ -1560,6 +1560,17 @@ Choose photos in the library, or pick them while culling, and press `⇧⌘E`. I
 - **Adjusted photos**: A finished JPEG with your [exposure, white balance and crop](#adjust), rotated as on screen.
 - **Folders**: Each shoot in a folder of its own, if you like.
 
+#### Copy and paste
+
+Press **Command-C** on selected photos or on a large one, and **Command-V** where they should go:
+
+- **Another shoot**: Choose it in the library’s sidebar and paste, or right-click it and choose **Paste Photos**. Marks, drawings, captions and [adjustments](#adjust) go along. Photos that you copied in the Finder can be pasted in the same way.
+- **The Finder and other apps**: The files go there just as the camera made them, a RAW together with its JPEG. Marks and adjustments stay in Clickstop. [Export](#export) and `⇧⌘E` hand them on.
+
+Pasting in Clickstop only ever copies. The originals stay where they are, no photo is replaced, and one that is there already is not copied again. **Edit > Undo** moves the copies to the Trash.
+
+> In the Finder, Option-Command-V moves files instead of copying them. Use Command-V, so that the shoot stays complete.
+
 #### Without copying
 
 Drag photos out of the library or the filmstrip into another app, or choose **Photo > Open With**. `⇧⌘R` shows the files.
