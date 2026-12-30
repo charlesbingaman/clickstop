@@ -40,6 +40,8 @@ final class HelpDesk: ObservableObject {
     private var connection: AnyCancellable?
     private var practice: NSRunningApplication?
     private let menuSearch = HelpSearch()
+    private weak var purchases: Purchases?
+    private var isBasic: Bool { purchases?.isBasic == true }
 
     /// - Parameter store: where it keeps what was learned.
     init(store: UserDefaults = Storage.lessons) {
@@ -57,6 +59,7 @@ final class HelpDesk: ObservableObject {
     func begin(_ model: ShootingModel, _ settings: ScreenSettings, _ input: InputMonitor) {
         connection = model.$cameraName.map { $0 != nil }.removeDuplicates().sink { [weak self] in self?.hasCamera = $0 }
         tour.follow(model, settings, input)
+        purchases = model.purchases
         menuSearch.open = { [weak self] id in self?.show(passage: id) }
         menuSearch.openAll = { [weak self] words in
             self?.show(.start)
@@ -178,7 +181,8 @@ final class HelpDesk: ObservableObject {
 
     /// Shows a page's step in the app itself: here if there is a camera for it, or else in the practice copy.
     func showMe(_ step: String) {
-        if Tour.step(step)?.needs != nil, !hasCamera { startPractice(at: step) } else { startHere(at: step) }
+        // The free version lacks much of what the tour shows.
+        if Tour.step(step)?.needs != nil, !hasCamera || isBasic { startPractice(at: step) } else { startHere(at: step) }
     }
 }
 

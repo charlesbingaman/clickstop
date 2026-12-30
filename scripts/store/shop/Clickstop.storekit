@@ -6,7 +6,7 @@
       "displayPrice" : "0.00",
       "familyShareable" : false,
       "internalID" : "6700000001",
-      "localizations" : [ { "description" : "Everything in Clickstop, free for 14 days", "displayName" : "14-day Trial", "locale" : "en_US" } ],
+      "localizations" : [ { "description" : "Everything in Premium, free for 14 days", "displayName" : "14-day Trial", "locale" : "en_US" } ],
       "productID" : "app.clickstop.Clickstop.trial14",
       "referenceName" : "14-day Trial",
       "type" : "NonConsumable"
@@ -15,9 +15,9 @@
       "displayPrice" : "19.99",
       "familyShareable" : false,
       "internalID" : "6700000002",
-      "localizations" : [ { "description" : "One payment, no subscription", "displayName" : "Clickstop Full Version", "locale" : "en_US" } ],
+      "localizations" : [ { "description" : "One payment, no subscription", "displayName" : "Clickstop Premium", "locale" : "en_US" } ],
       "productID" : "app.clickstop.Clickstop.unlock",
-      "referenceName" : "Full Version",
+      "referenceName" : "Clickstop Premium",
       "type" : "NonConsumable"
     }
   ],

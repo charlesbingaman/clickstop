@@ -90,6 +90,13 @@ import Testing
         #expect(list.rows(for: "peaking", Self.stock)[0].wishes == [.turn(.peaking, true)] && list.rows(for: "grid lines", Self.stock)[0].wishes == [.turn(.overlays, false)])
     }
 
+    @Test func whatNeedsPremiumSaysSoAndCanBeChosen() throws {
+        var stock = Self.stock
+        stock.locked = { $0 == .phoneRemote ? "Needs Premium" : nil }
+        let row = try #require(list.rows(for: "phone remote", stock).first)
+        #expect(row.isPossible && row.note == "Needs Premium")
+    }
+
     @Test func saysWhyNot() {
         var stock = Self.stock
         stock.isConnected = false
