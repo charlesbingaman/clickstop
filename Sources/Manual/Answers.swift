@@ -79,7 +79,7 @@ struct Answers: Sendable {
         guard halves.count > 1 else { return all.firstIndex { $0.article.id == name && $0.block >= 0 } }
         let ends = halves[1].split(separator: "#").map(String.init), number = ends.count > 1 ? Int(ends[1]) ?? 1 : 1
         // The questions name each passage by its English title.
-        let title = curled(loc(help: ends[0].replacingOccurrences(of: "\u{2019}", with: "'")))
+        let title = curled(loc(help: ends[0].replacing("\u{2019}", with: "'").replacing("\u{201C}", with: "\"").replacing("\u{201D}", with: "\"")))
         let fitting = all.indices.filter { all[$0].article.id == halves[0] && all[$0].block >= 0 && (all[$0].title == title || all[$0].command?.rawValue == ends[0]) }
         return fitting.indices.contains(number - 1) ? fitting[number - 1] : nil
     }
