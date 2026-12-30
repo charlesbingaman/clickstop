@@ -49,9 +49,17 @@ import Testing
         // The Mac's own controls take the focus only on screen. Nobody should see it there.
         (window.alphaValue, window.ignoresMouseEvents) = (0, true)
         window.orderBack(nil)
-        for _ in 0..<3 {
+        // Beside all the other tests, some parts take long to come. It is ready once nothing new comes.
+        var before = -1, same = 0, empty = 0
+        for _ in 0..<60 where same < 3 {
             try await Task.sleep(for: .milliseconds(120))
             host.layoutSubtreeIfNeeded()
+            let now = controls(in: window).count + KeyWalk.stops(in: window).count
+            same = now == before && now > 0 ? same + 1 : 0
+            before = now
+            // Some have nothing to press.
+            empty += now == 0 ? 1 : 0
+            if empty > 12 { break }
         }
         return window
     }
@@ -134,6 +142,7 @@ import Testing
         try await check("Wi-Fi", WirelessView(wireless: model.wireless))
         // Without looking for a trial, because the tests of that keep it in the same place.
         let purchases = Purchases(shop: try #require(PretendShop("new")), holdsDemo: true, now: { Date() })
+        await purchases.askPrice()
         try await check("Trial and Purchase", OfferView(purchases: purchases).frame(width: 520), enough: 2)
         try await check("Connect a Camera", ConnectionHelp(model: model, help: settings.help), CGSize(width: 800, height: 700))
     }
@@ -153,8 +162,10 @@ import Testing
     }
 
     @Test func panels() async throws {
-        let model = try await connected(), settings = ScreenSettings()
-        try await check("Shoot and Sets", ShootMenu(model: model, shoots: model.shoots, lightroom: model.lightroom, codes: model.codes))
+        let model = try await connected(), settings = ScreenSettings(), shoots = ShootBook()
+        shoots.keepsNothing = true
+        shoots.start(Shoot(name: "Pears", root: FileManager.default.temporaryDirectory))
+        try await check("Shoot and Sets", ShootMenu(model: model, shoots: shoots, lightroom: model.lightroom, codes: model.codes))
         try await check("Client", ClientPanel(model: model, client: model.client))
         try await check("Camera", CameraDetails(model: model, lightroom: model.lightroom, copies: model.copies, space: model.space, importer: model.importer, sends: true), enough: 0)
         try await check("Camera Settings", CameraSettingsPanel(model: model, neutral: model.neutral) {}, CGSize(width: 420, height: 1500))

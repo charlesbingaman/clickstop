@@ -282,6 +282,8 @@ struct ShootMenu: View {
                     .frame(height: min(CGFloat(sets.count) * 36, 216))
                 }
                 Toggle("Name sets from barcodes", isOn: $codes.isOn)
+                    // Outside a form it is a checkbox, which the Mac leaves out of Tab.
+                    .pressedByKeys { codes.isOn.toggle() }
                     .help("Hold a barcode or QR code into the live view to start a set with its name")
                 Divider()
                 DisclosureGroup("Photo Info", isExpanded: $showsNotes) {
