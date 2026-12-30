@@ -171,7 +171,11 @@ struct ExportSheet: View {
     @ViewState private var name = ""
     /// Stays while the sheet is open, so that the field does not vanish while someone types.
     @ViewState private var asksName: Bool
+    @FocusState private var spot: Spot?
     @Environment(\.dismiss) private var dismiss
+
+    /// What the arrow keys change. Tab goes from one to the next.
+    private enum Spot { case target, kind, edge }
 
     static let edges = [1500, 2048, 3000, 4096]
 
@@ -188,6 +192,7 @@ struct ExportSheet: View {
             Section {
                 HStack(spacing: 8) { ForEach(ExportTarget.allCases, id: \.self, content: button) }
                     .accessibilityElement(children: .contain).accessibilityLabel("Export to")
+                    .modifier(ArrowChoice(value: Binding(get: { target }, set: { saved = $0 }), all: targets, focus: $spot, spot: .target))
             } header: {
                 Text(request.photos.count == 1 ? "Export “\(request.photos[0].name)”" : "Export \(request.photos.count) Photos")
             } footer: {
@@ -198,7 +203,13 @@ struct ExportSheet: View {
             } else {
                 Section {
                     Picker("Format", selection: $kind) { ForEach(ExportKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                    if kind == .small { Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text("\($0.formatted()) pixels").tag($0) } } }
+                        .focusable(false)
+                        .modifier(ArrowChoice(value: $kind, all: ExportKind.allCases, focus: $spot, spot: .kind))
+                    if kind == .small {
+                        Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text("\($0.formatted()) pixels").tag($0) } }
+                            .focusable(false)
+                            .modifier(ArrowChoice(value: $longEdge, all: Self.edges, focus: $spot, spot: .edge))
+                    }
                     if kind != .original {
                         if asksName { HintField(title: "Photographer", text: $name, hint: "Your name, for the copyright") } else { LabeledContent("Copyright", value: line.isEmpty ? "None" : line) }
                     }
@@ -218,12 +229,21 @@ struct ExportSheet: View {
                 Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.borderedProminent)
             }
         }
+        .defaultFocus($spot, .target)
+        .task {
+            // The sheet takes the keyboard only once it is on screen, and would give it to the photographer's name.
+            try? await Task.sleep(for: .milliseconds(50))
+            spot = .target
+        }
         .allowsQuitting()
     }
 
+    /// Those that can be chosen now.
+    private var targets: [ExportTarget] { ExportTarget.allCases.filter { $0 != .lightroom || lightroom.isInstalled } }
+
     private func button(_ each: ExportTarget) -> some View {
         let isChosen = target == each, isMissing = each == .lightroom && !lightroom.isInstalled
-        return Button { saved = each } label: {
+        return Button { (saved, spot) = (each, .target) } label: {
             VStack(spacing: 6) {
                 Image(systemName: each.symbol).font(.system(size: 20)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(height: 26)
                 Text(each == .lightroom ? "Lightroom" : each.rawValue).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
@@ -306,5 +326,37 @@ extension ShootingModel {
 
     private func exported(_ photos: [CullItem]) -> [ExportedPhoto] {
         photos.map { ExportedPhoto(record: $0.record, turn: marks.turn(of: $0.id), notes: exportNotes(for: $0), look: marks.adjustment(of: $0.id)) }
+    }
+}
+
+/// Lets Tab reach a choice, and the arrow keys change it. The Mac's own menus and buttons take the keyboard only while Keyboard
+/// Navigation is on in System Settings, and this works without it.
+struct ArrowChoice<Value: Equatable, Spot: Hashable>: ViewModifier {
+    @Binding var value: Value
+    let all: [Value]
+    let focus: FocusState<Spot?>.Binding
+    let spot: Spot
+
+    /// The one before or after it. It ends at the last one, as a menu does.
+    static func step(from value: Value, by step: Int, in all: [Value]) -> Value {
+        guard let index = all.firstIndex(of: value) else { return all.first ?? value }
+        return all[min(max(index + step, 0), all.count - 1)]
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .focusable(interactions: .edit)
+            .focused(focus, equals: spot)
+            .focusEffectDisabled()
+            .overlay {
+                if focus.wrappedValue == spot {
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-5).allowsHitTesting(false)
+                }
+            }
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) { press in
+                value = Self.step(from: value, by: press.key == .leftArrow || press.key == .upArrow ? -1 : 1, in: all)
+                return .handled
+            }
     }
 }
