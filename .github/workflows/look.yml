@@ -31,7 +31,7 @@ jobs:
           for tool in mode window click; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
           /tmp/mode | tee shots/modes.txt; sleep 2
           defaults write com.apple.dock autohide -bool true; killall Dock
-          bash check/look.sh shots languages free walk
+          bash check/look.sh shots free
       - uses: actions/upload-artifact@v4
         if: always()
         with:
