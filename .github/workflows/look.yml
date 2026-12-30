@@ -1,0 +1,18 @@
+name: Look at the languages
+on:
+  push:
+    branches: [languages-look]
+permissions:
+  contents: read
+concurrency:
+  group: languages-look
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: .build, key: "look-${{ github.sha }}", restore-keys: "look-" }
+      - run: swift build --build-tests 2>&1 | grep -E "error|Compiling|Build" | sort -u | tail -150; exit ${PIPESTATUS[0]}
