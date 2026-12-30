@@ -1,5 +1,7 @@
 # Clickstop and your privacy
 
+In other languages: [Deutsch](privacy.de.md) · [Français](privacy.fr.md) · [Español](privacy.es.md) · [Italiano](privacy.it.md) · [日本語](privacy.ja.md). This English text is the one that counts.
+
 Clickstop collects nothing. It has no account, no server, no advertising and no analytics, and nobody but you gets to see your photos through it.
 
 **Your photos** stay on your Mac, in the folders you choose, and on your camera's memory card. Clickstop never uploads them.
