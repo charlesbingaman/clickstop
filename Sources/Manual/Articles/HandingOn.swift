@@ -3,6 +3,8 @@ extension Handbook {
         Article("export", "Export", "square.and.arrow.up", "One button for everyone who waits for a photo.", step: "copies", words: "airdrop mail email messages share send deliver jpeg resize smaller web client copyright save as", """
             Choose photos in the library, open one, or pick them while culling, and press {export}. Clickstop remembers what you chose, so the next time it is {export} and {=Return}.
 
+            It all works from the keyboard: {=Left} and {=Right} choose where the photos go, {=Tab} goes on to the format and the size, and the arrow keys change them.
+
             @ dot.radiowaves.left.and.right | AirDrop, Mail, Messages | The Mac's own windows open with the photos in them.
             @ folder | Folder | For a client, a drive or another program. Nothing in it is replaced.
             @ photo.stack | Lightroom Classic | Adds the photos where they are, with their marks. It has to be [set up](lightroom) once.
