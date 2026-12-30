@@ -1613,7 +1613,7 @@ final class ShootingModel: ObservableObject {
         guard hasFrame else { return }
         let time = Date().formatted(.verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
                                               timeZone: .current, calendar: .current))
-        let place = shoots.place(for: loc("Live \(time).mov"), camera: loc("Live view"))
+        let place = shoots.place(for: "Live \(time).mov", camera: loc("Live view"))
         let name = place.slot == nil ? place.fileName : shoots.name(of: place, NameDetails(taken: Date(), camera: cameraName))
         recorder.start(in: place.folder, as: name, turnedBy: turn.rawValue)
         stayAwake()

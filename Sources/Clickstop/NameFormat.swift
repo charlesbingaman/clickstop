@@ -66,7 +66,7 @@ struct NameFormatRows: View {
             Button("Use Standard Names") { shoots.use(.standard, loc("Use Standard Names"), undo: undoManager) }.disabled(shoots.naming == .standard)
         } label: {
             Text("Standard")
-            Text("2026.12.24_Pears_0156")
+            Text(verbatim: "2026.12.24_Pears_0156")
         }
     }
 

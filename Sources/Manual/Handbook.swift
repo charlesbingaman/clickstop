@@ -1,5 +1,6 @@
 import Foundation
 import Shortcuts
+import Words
 
 /// One page of the manual.
 public struct Article: Identifiable, Hashable, Sendable {
@@ -18,8 +19,8 @@ public struct Article: Identifiable, Hashable, Sendable {
     /// - Parameters:
     ///   - text: see `Block.read`.
     init(_ id: String, _ title: String, _ symbol: String, _ summary: String, step: String? = nil, words: String = "", _ text: String) {
-        (self.id, self.title, self.symbol, self.summary, self.step, self.words) = (id, curled(title), symbol, curled(summary), step, words)
-        blocks = Block.read(text)
+        (self.id, self.title, self.symbol, self.summary, self.step, self.words) = (id, curled(loc(help: title)), symbol, curled(loc(help: summary)), step, words)
+        blocks = Block.read(loc(help: text))
     }
 
     /// Every command that the page explains.
@@ -36,16 +37,16 @@ public enum Handbook {
     }
 
     public static let parts: [Part] = [
-        Part(title: "First Steps", articles: firstSteps),
-        Part(title: "Your Kind of Work", articles: MainUse.allCases.map(\.article)),
-        Part(title: "Shooting", articles: shooting),
-        Part(title: "Checking the Picture", articles: checking),
-        Part(title: "On Set", articles: onSet),
-        Part(title: "Choosing Photos", articles: choosing),
-        Part(title: "Library and Files", articles: files),
-        Part(title: "Handing Photos On", articles: handingOn),
-        Part(title: "Making It Yours", articles: settings),
-        Part(title: "If Something Is Wrong", articles: trouble),
+        Part(title: loc(help: "First Steps"), articles: firstSteps),
+        Part(title: loc(help: "Your Kind of Work"), articles: MainUse.allCases.map(\.article)),
+        Part(title: loc(help: "Shooting"), articles: shooting),
+        Part(title: loc(help: "Checking the Picture"), articles: checking),
+        Part(title: loc(help: "On Set"), articles: onSet),
+        Part(title: loc(help: "Choosing Photos"), articles: choosing),
+        Part(title: loc(help: "Library and Files"), articles: files),
+        Part(title: loc(help: "Handing Photos On"), articles: handingOn),
+        Part(title: loc(help: "Making It Yours"), articles: settings),
+        Part(title: loc(help: "If Something Is Wrong"), articles: trouble),
     ]
 
     public static let articles = parts.flatMap(\.articles)

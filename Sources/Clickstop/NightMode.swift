@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import Words
 
 /// Darkens and reddens whole displays, so that eyes stay used to the dark. The Mac itself puts the colors back when the app
 /// ends, even by a crash.
@@ -61,7 +60,7 @@ final class NightMode: ObservableObject {
         let own = (NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain })?.screen ?? .main
         let levels = look.levels
         for screen in look.coversAllDisplays ? NSScreen.screens : [own].compactMap({ $0 }) {
-            guard let number = screen.deviceDescription[NSDeviceDescriptionKey(loc("NSScreenNumber"))] as? NSNumber else { continue }
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
             CGSetDisplayTransferByFormula(number.uint32Value, 0, Float(levels.red), 1, 0, Float(levels.green), 1, 0, Float(levels.blue), 1)
         }
     }

@@ -47,13 +47,13 @@ public struct PhotoDetails: Equatable, Sendable {
     public static func colorSpace(_ number: Int, isFromCamera: Bool) -> String? {
         switch number {
         case 1: return "sRGB"
-        case 2: return loc("Adobe RGB")
-        case 65_535: return isFromCamera ? loc("Adobe RGB") : nil
+        case 2: return "Adobe RGB"
+        case 65_535: return isFromCamera ? "Adobe RGB" : nil
         default: return nil
         }
     }
 
-    private static func isCamera(_ model: String) -> Bool { [loc("Canon"), loc("ILCE-"), loc("ILX-"), loc("ILME-"), loc("ZV-"), loc("NEX-"), loc("DSC-")].contains { model.hasPrefix($0) } }
+    private static func isCamera(_ model: String) -> Bool { ["Canon", "ILCE-", "ILX-", "ILME-", "ZV-", "NEX-", "DSC-"].contains { model.hasPrefix($0) } }
 
     /// Cameras fill the place with zeros if a lens has no number.
     public static func serial(_ text: String?) -> String? {

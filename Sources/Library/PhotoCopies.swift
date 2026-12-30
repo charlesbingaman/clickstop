@@ -25,11 +25,11 @@ public struct PhotoCopies: Sendable {
 
         /// "12 photos copied, 3 were there already"
         public var summary: String {
-            func photos(_ count: Int) -> String { count == 1 ? loc("1 photo") : loc("\(count) photos") }
-            var parts = ["\(photos(copied)) \(deed)"]
+            // "1 photo exported": a whole sentence for each deed, because the words change places in other languages.
+            var parts = [copied == 1 ? loc(key: "1 photo \(deed)") : loc(key: "%@ photos \(deed)", "\(copied)")]
             if known > 0 { parts.append(known == 1 ? loc("1 was there already") : loc("\(known) were there already")) }
             if missing > 0 { parts.append(loc("\(missing) had no such file")) }
-            if !failed.isEmpty { parts.append(loc("\(failed.count) could not be \(deed)")) }
+            if !failed.isEmpty { parts.append(loc(key: "%@ could not be \(deed)", "\(failed.count)")) }
             return parts.joined(separator: ", ")
         }
     }

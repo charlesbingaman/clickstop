@@ -1,4 +1,5 @@
 import Shortcuts
+import Words
 
 /// What someone does most with the app. The tour, the practice and the first page of the manual follow it.
 public enum MainUse: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -6,7 +7,9 @@ public enum MainUse: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
-    public var title: String {
+    public var title: String { loc(key: english) }
+
+    private var english: String {
         switch self {
         case .products: "Products"
         case .food: "Food"

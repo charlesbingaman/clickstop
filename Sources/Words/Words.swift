@@ -40,12 +40,17 @@ public struct Phrase: ExpressibleByStringInterpolation, Sendable {
 /// - Parameter context: tells apart two meanings of one English text, such as "noun" and "verb".
 public func loc(_ phrase: Phrase, _ context: String? = nil) -> String { WordTable.shared.text(phrase.key, phrase.values, context) }
 
-
 public struct WordTable: Sendable {
     /// What the app speaks now. It does not change while the app runs.
-    public static let shared = WordTable(language: Bundle.main.preferredLocalizations.first ?? "en") { key in
-        let found = Bundle.main.localizedString(forKey: key, value: "\u{0}", table: nil)
-        return found == "\u{0}" ? nil : found
+    public static let shared = WordTable(of: nil)
+    /// The manual and the tour, which are long and seldom open.
+    static let help = WordTable(of: "Help")
+
+    private init(of table: String?) {
+        self.init(language: Bundle.main.preferredLocalizations.first ?? "en") { key in
+            let found = Bundle.main.localizedString(forKey: key, value: "\u{0}", table: table)
+            return found == "\u{0}" ? nil : found
+        }
     }
 
     /// Such as "en" or "de".
@@ -90,6 +95,12 @@ public struct WordTable: Sendable {
 
 /// The same for a text that is written elsewhere, such as the raw value of a choice, or put together, such as "%@ photos".
 public func loc(key: String, _ values: String...) -> String { WordTable.shared.text(key, values, nil) }
+
+/// The same for the manual and the tour, where each line is a text of its own.
+public func loc(help text: String) -> String {
+    let words = WordTable.help
+    return words.isEnglish ? text : text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.isEmpty ? "" : words.text(String($0), [], nil) }.joined(separator: "\n")
+}
 
 /// "red and blue", for two or more names.
 public func both(_ names: [String]) -> String {
