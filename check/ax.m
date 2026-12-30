@@ -10,7 +10,7 @@ static int walk(AXUIElementRef e, NSString *mode, NSString *want, int depth) {
     else if ([mode isEqual:@"exact"]) { if ([role isEqual:@"AXButton"] && ([title isEqual:want] || [about isEqual:want])) { AXError x = AXUIElementPerformAction(e, kAXPressAction); printf("pressed exactly %s (%d)\n", want.UTF8String, x); return 1; } }
     else if ([mode isEqual:@"click"] || [mode isEqual:@"menu"]) { if ([title hasPrefix:want] || [about hasPrefix:want] || [value hasPrefix:want]) {
         CFTypeRef pv = NULL, sv = NULL; CGPoint p = {0}; CGSize z = {0}; AXUIElementCopyAttributeValue(e, kAXPositionAttribute, &pv); AXUIElementCopyAttributeValue(e, kAXSizeAttribute, &sv);
-        if (pv && sv) { AXValueGetValue(pv, kAXValueCGPointType, &p); AXValueGetValue(sv, kAXValueCGSizeType, &z); CGPoint c = CGPointMake(p.x + z.width / 2, p.y + z.height / 2);
+        if (pv && sv && (AXValueGetValue(sv, kAXValueCGSizeType, &z), z.width < 600)) { AXValueGetValue(pv, kAXValueCGPointType, &p); AXValueGetValue(sv, kAXValueCGSizeType, &z); CGPoint c = CGPointMake(p.x + z.width / 2, p.y + z.height / 2);
             BOOL right = [mode isEqual:@"menu"]; CGEventType kinds[] = {kCGEventMouseMoved, right ? kCGEventRightMouseDown : kCGEventLeftMouseDown, right ? kCGEventRightMouseUp : kCGEventLeftMouseUp};
             for (int i = 0; i < 3; i++) { CGEventRef v = CGEventCreateMouseEvent(NULL, kinds[i], c, right ? kCGMouseButtonRight : kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, v); CFRelease(v); usleep(90000); }
             printf("clicked %s at %.0f %.0f\n", want.UTF8String, c.x, c.y); return 1; } } }
