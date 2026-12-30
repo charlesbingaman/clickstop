@@ -13,11 +13,11 @@ again() { # keeps the photos of the start before
 bar() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu bar item \"$2\" of menu bar 1"; sleep 1.5; full "$1"; osascript -e 'tell application "System Events" to key code 53'; sleep 1; }
 key() { osascript -e "tell application \"System Events\" to keystroke \"$1\"${2:+ using $2}"; sleep "${3:-1.5}"; }
 code() { osascript -e "tell application \"System Events\" to key code $1"; sleep "${2:-1.5}"; }
-places() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {role, position, size} of UI elements of UI elements of UI elements of window 1" > $out/$1.txt 2>&1; }
 start "$dark" --trial running; /tmp/ax $pid press "Skip"; sleep 2
-for n in 1 2 3; do code 49 4; done
-key 2 "command down" 4; shot a-running; places a-running; stop
-again "$dark" --trial running; sleep 1; key 2 "command down" 4; shot b-running-again; stop
+for n in 1 2 3 4 5; do code 49 4; done; stop
 defaults delete app.clickstop.tryout access 2> /dev/null
-again "$dark" --trial over; key 2 "command down" 4; shot c-over; places c-over; stop
+again "$dark" --trial over; shot 10-free-dark; key 2 "command down" 4; shot 30-library; code 124; code 36 4; shot 31-library-photo; stop
+again "$light" --trial over; code 49 0; for n in 1 2 3 4 5 6 7 8; do shot 11-glance-$n; done
+key 2 "command down" 4; shot 42-library-light; stop
+W=1100 H=720 again "$light" --trial over; shot 50-small-light; key 2 "command down" 4; shot 51-small-library; stop
 true

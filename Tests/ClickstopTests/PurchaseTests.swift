@@ -54,6 +54,7 @@ import Trial
         let (purchases, _) = try await ready("over"), model = ShootingModel(purchases: purchases)
         var offers = 0
         purchases.offer = { offers += 1 }
+        model.showsNewPhotos = true
         model.start()
         model.startDemo(with: SimulatedCamera(photo: DemoPicture.jpeg(width: 900, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0)))
         try await until { model.isConnected && model.hasFrame }

@@ -94,6 +94,8 @@ struct PremiumNote: View {
         arrangement {
             PremiumLabel()
             Text(text).foregroundStyle(.secondary).multilineTextAlignment(isTall ? .center : .leading).fixedSize(horizontal: false, vertical: true)
+                // Asked for its smallest size, it would be a column of single letters, higher than any window.
+                .frame(minWidth: isTall ? 110 : 160, alignment: isTall ? .center : .leading)
             Button("Get Premium\u{2026}", action: purchases.offer).buttonStyle(.keyed(.bordered)).fixedSize()
         }
         .font(Theme.text(13))
