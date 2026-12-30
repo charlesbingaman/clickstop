@@ -1,0 +1,28 @@
+name: Launch film
+on:
+  push:
+    branches: [launch-film]
+permissions:
+  contents: write
+concurrency:
+  group: launch-film
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: A key, so that the photos are never public
+        run: |
+          openssl genrsa -out /tmp/key.pem 3072 2>/dev/null; mkdir /tmp/k; openssl rsa -in /tmp/key.pem -pubout -out /tmp/k/pub.pem 2>/dev/null; echo ${{ github.run_id }} > /tmp/k/run
+          check/give.sh /tmp/k launch-film-key
+      - name: Build
+        run: |
+          sed -i '' 's/connect("Demo camera", driver)/connect("EOS R5", driver)/' Sources/Clickstop/ShootingModel.swift
+          scripts/make-app.sh 2>&1 | tail -3
+          for t in rec hands; do swiftc -O check/$t.swift -o /tmp/$t; done; clang -fobjc-arc -framework AppKit check/screen.m -o /tmp/screen
+      - name: Work
+        run: check/work.sh
