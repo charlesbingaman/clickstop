@@ -205,6 +205,12 @@ struct ExportSheet: View {
                     Picker("Format", selection: $kind) { ForEach(ExportKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                         .focusable(false)
                         .modifier(ArrowChoice(value: $kind, all: ExportKind.allCases, focus: $spot, spot: .kind))
+                        .onKeyPress(.tab) {
+                            // Once the size has been away and is back, the Mac's own Tab passes over it.
+                            guard kind == .small else { return .ignored }
+                            spot = .edge
+                            return .handled
+                        }
                     if kind == .small {
                         Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text("\($0.formatted()) pixels").tag($0) } }
                             .focusable(false)
