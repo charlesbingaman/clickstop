@@ -28,7 +28,7 @@ import Testing
                 let isEnabled = element.isAccessibilityEnabled?() ?? true
                 found.append(Control(role: role.rawValue, name: words.compactMap { $0 }.first { !$0.isEmpty } ?? "", frame: window.convertFromScreen(frame), isEnabled: isEnabled))
             }
-            if element.accessibilityRole?()??.rawValue == "AXDateTimeArea" { hasDate = true }
+            if (element.accessibilityRole?() ?? nil)?.rawValue == "AXDateTimeArea" { hasDate = true }
             // Inside of these are parts of the control and no controls.
             if let role = element.accessibilityRole?() ?? nil, [.scrollBar, .incrementor, .slider, .popUpButton].contains(role) || (role == .textField && element is NSControl) { return }
             for child in (element.accessibilityChildren?() ?? nil) ?? [] { look(child as AnyObject) }
