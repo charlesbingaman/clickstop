@@ -1,0 +1,44 @@
+name: The trial, seen once
+on:
+  push:
+    branches: [trial-look]
+permissions:
+  contents: write
+concurrency:
+  group: trial-look
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PICTURES=$PWD/shots swift test --filter "ClickstopTests|CommandBoxTests|ManualTests" 2>&1 | grep -E "error|✘|Test run|warning: " | cut -c1-400 | tail -60; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: offers, path: shots, retention-days: 1 }
+  look:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -o pipefail; scripts/make-app.sh 2>&1 | grep -E "error|warning: |Built" | sort -u | cut -c1-400
+      - run: |
+          mkdir -p shots
+          for tool in mode window click ax; do clang -fobjc-arc -framework AppKit -framework ApplicationServices check/$tool.m -o /tmp/$tool; done
+          python3 - <<'P'
+          import subprocess, os, time
+          from pathlib import Path
+          card = Path("check/card/DCIM/100EOSR5"); card.mkdir(parents=True, exist_ok=True)
+          source = next(Path("Sources/Clickstop/Resources").rglob("*.jpg"), None) or next(Path("Resources").rglob("*.jpg"))
+          for n, days in enumerate([25, 25, 24, 24, 3, 3, 2, 1], 1):
+              f = card / f"IMG_{n:04}.JPG"
+              subprocess.run(["sips", "-Z", "1200", str(source), "--out", str(f)], stdout=subprocess.DEVNULL)
+              t = time.time() - days * 86400 + n * 60; os.utime(f, (t, t))
+          P
+          /tmp/mode; sleep 2; check/trial.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screens, path: shots, retention-days: 1 }
