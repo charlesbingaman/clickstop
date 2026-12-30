@@ -61,7 +61,8 @@ struct ShootingView: View {
         Panels(settings: settings, layout: layout) { viewer } photos: { photos } controls: { controls }
         .padding(Theme.gap)
         .background(Theme.ground)
-        .onAppear { if !library.isOpen { listen() } }
+        // It can appear once more just when Import or the marking buttons open over it, and must not take their keys then.
+        .onAppear { if !library.isOpen, !model.importer.isOpen, settings.editedMarkSet == nil { listen() } }
         .onChange(of: desk.current != nil && settings.choices.cull.showsCloseUps, initial: true) { _, shows in desk.showsFaces = shows }
         // Not watched, or all panels would be drawn anew just when they show again.
         .onReceive(library.shown.$isOpen.dropFirst()) { if !$0 { listen() } }

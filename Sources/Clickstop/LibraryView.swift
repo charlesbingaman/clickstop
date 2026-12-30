@@ -83,7 +83,8 @@ struct LibraryView: View {
         .onAppear {
             library.follow(settings.choices.cull)
             // It can be built before it is shown.
-            if library.isOpen { listen() }
+            // As in ShootingView.
+            if library.isOpen, !model.importer.isOpen, settings.editedMarkSet == nil { listen() }
         }
         .onReceive(library.shown.$isOpen.dropFirst()) { if $0 { listen() } }
         .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
