@@ -24,7 +24,7 @@ import Testing
         }
     }
 
-    private func importer(_ camera: SimulatedCamera) async throws -> (ImportModel, CameraSession) {
+    private func importer(_ camera: any PTPTransport) async throws -> (ImportModel, CameraSession) {
         let session = CameraSession(transport: camera)
         try await session.open()
         let importer = ImportModel(shoots: ShootBook(), lightroom: LightroomLink())
@@ -268,14 +268,33 @@ import Testing
 
     @Test func stoppingWhileTheCameraIsBusyIsNotAProblem() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let camera = await camera(Self.photos(6, from: 8))
+        let camera = BusyCamera(camera: await camera(Self.photos(6, from: 8)))
         let (importer, _) = try await importer(camera)
-        await camera.fail(CanonOperation.getPartialObject, with: Array(repeating: PTPResponse.deviceBusy, count: 10))
+        // Stop is pressed while the camera has been asked for a photo and has not said yet that it is busy.
+        camera.isBusy.answer = {
+            guard importer.phase == .copying else { return false }
+            importer.stop()
+            return true
+        }
         importer.start()
-        try await Task.sleep(for: .milliseconds(60))
-        importer.stop()
         try await until { importer.phase == .ready }
-        #expect(importer.summary?.problems == [] && importer.summary?.left == 6 && files() == [])
+        camera.isBusy.answer = { false }
+        #expect(importer.summary?.problems == [])
+        #expect(importer.summary?.left == 6)
+        #expect(files() == [])
+    }
+
+    /// Says that it is busy, instead of sending a photo, for as long as the test wants.
+    private struct BusyCamera: PTPTransport {
+        @MainActor final class Answer { var answer: () -> Bool = { false } }
+
+        let camera: SimulatedCamera
+        let isBusy = Answer()
+
+        func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply {
+            if operation == CanonOperation.getPartialObject, await isBusy.answer() { return PTPReply(code: PTPResponse.deviceBusy) }
+            return try await camera.send(operation, parameters, payload: payload)
+        }
     }
 
     @Test func aResultBehindTheShootingScreenIsKept() async throws {
