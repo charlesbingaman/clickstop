@@ -252,7 +252,7 @@ actor PretendShop: Shop {
     init?(_ stage: String) {
         func began(_ days: Double) -> Access.Answer { .init(trialBegan: Date(timeIntervalSinceNow: -days * 86_400)) }
         switch stage {
-        case "new": self.init(.init())
+        case "new": self.init(Access.Answer())
         case "running": self.init(began(5.5))
         case "ending": self.init(began(13.5))
         case "over": self.init(began(20))
