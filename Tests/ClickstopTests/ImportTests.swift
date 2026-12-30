@@ -289,7 +289,9 @@ import Testing
         @MainActor final class Answer { var answer: () -> Bool = { false } }
 
         let camera: SimulatedCamera
-        let isBusy = Answer()
+        let isBusy: Answer
+
+        @MainActor init(camera: SimulatedCamera) { (self.camera, isBusy) = (camera, Answer()) }
 
         func send(_ operation: UInt16, _ parameters: [UInt32], payload: Data?) async throws -> PTPReply {
             if operation == CanonOperation.getPartialObject, await isBusy.answer() { return PTPReply(code: PTPResponse.deviceBusy) }
