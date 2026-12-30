@@ -206,7 +206,10 @@ import Testing
     }
 
     @Test func doesNotStartItselfAgain() async throws {
-        let (desk, model, calls) = try await desk(running: "sleep 2")
+        // The shortcut runs until it may end, however slow the Mac is.
+        let end = FileManager.default.temporaryDirectory.appendingPathComponent("Clickstop end \(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: end) }
+        let (desk, model, calls) = try await desk(running: "until [ -e '\(end.path)' ]; do sleep 0.1; done")
         for event in [AutomationEvents.Event.photo, .pick, .set] { desk.events.choose(.init(id: event.rawValue, name: event.title), for: event) }
         _ = try await desk.takePhoto(focusing: false, waits: true)
         try await until { desk.events.isRunning }
@@ -215,10 +218,13 @@ import Testing
         _ = try desk.mark([own.id], MarkChange(flag: .pick))
         _ = try desk.startShoot("Own \(UUID().uuidString.prefix(4))", set: "One")
         _ = try desk.startSet("Two")
+        #expect(desk.events.isRunning && desk.events.waiting == 0)
+        try Data().write(to: end)
         try await until { !desk.events.isRunning && desk.events.waiting == 0 }
         try await Task.sleep(for: .milliseconds(300))
         #expect(calls().count == 1, "\(calls())")
         // Afterward the photographer's own photos start it again, also those of a script while a shortcut runs.
+        try FileManager.default.removeItem(at: end)
         _ = try await desk.takePhoto(focusing: false, waits: true)
         try await until { calls().count == 2 }
         _ = try await ScriptCaller.mayBeShortcut.withValue(false) { try await desk.takePhoto(focusing: false, waits: true) }
