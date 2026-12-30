@@ -217,6 +217,16 @@ final class Describer: ObservableObject {
         }
     }
 
+    /// Captions and keywords count for copies of photos too.
+    /// - Parameter shoot: where the copies are.
+    func share(_ copies: [URL: URL], in shoot: ShootFolder) async {
+        // What is known of the others there must be in memory, or it would be written over.
+        await know([], of: shoot)
+        for (photo, copy) in copies where descriptions[copy] == nil {
+            if let known = descriptions[photo] { keep(known, for: copy, of: shoot) }
+        }
+    }
+
     /// Captions and keywords go along with a folder that has moved.
     func move(_ old: ShootFolder, to new: ShootFolder) {
         if opened.insert(old.folder).inserted { open(book.read(old).mapValues { ($0, SearchWords($0)) }) }

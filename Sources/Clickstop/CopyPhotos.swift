@@ -60,6 +60,25 @@ final class PhotoCopier: ObservableObject {
         }
     }
 
+    /// Copies photos into a shoot, just as they are.
+    /// - Parameter then: gets the result before it shows, also of a copying that was stopped.
+    func paste(_ photos: [PhotoRecord], into folder: URL, then: @escaping @MainActor (PhotoCopies.Result) async -> Void) {
+        guard work == nil else { return }
+        // Marks go along inside the library and need no file. One that lies beside a RAW does come.
+        let copies = PhotoCopies(folder: folder, writesMarks: false)
+        begin("Copying", photos.count)
+        work = Task {
+            var result = PhotoCopies.Result()
+            for (index, photo) in photos.enumerated() {
+                guard !Task.isCancelled else { break }
+                result = await Self.copy(photo, PhotoMarks(), nil, Sketch(), nil, "", copies, result)
+                progress = (index + 1, photos.count)
+            }
+            await then(result)
+            end(with: result)
+        }
+    }
+
     /// Makes a JPEG of each photo.
     /// - Parameter then: takes the files, if they go on from the folder to somewhere else.
     func export(_ photos: [ExportedPhoto], longEdge: Int?, to folder: URL, then: (@MainActor ([URL]) -> Void)? = nil) {

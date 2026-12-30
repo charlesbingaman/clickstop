@@ -108,6 +108,19 @@ public struct PhotoStore<Kept: KeptForPhotos>: Sendable {
         if !changes.isEmpty { try set(changes) }
     }
 
+    /// What is kept for photos counts for copies of them too, unless something is kept for the copy already.
+    public mutating func share(_ copies: [URL: URL]) throws {
+        var changes: [String: Kept] = [:]
+        for (photo, copy) in copies where self[copy.path].isEmpty && !self[photo.path].isEmpty { changes[copy.path] = self[photo.path] }
+        if !changes.isEmpty { try set(changes) }
+    }
+
+    /// Forgets what is kept for some photos.
+    public mutating func forget(copies: [URL]) throws {
+        let known = copies.map(\.path).filter { !self[$0].isEmpty }
+        if !known.isEmpty { try set(Dictionary(known.map { ($0, Kept()) }) { first, _ in first }) }
+    }
+
     /// Forgets all that is kept for the photos of a folder.
     public mutating func forget(_ folder: String) throws {
         let photos = all.keys.filter { $0.hasPrefix(folder + "/") }

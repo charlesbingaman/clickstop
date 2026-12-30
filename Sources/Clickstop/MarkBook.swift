@@ -166,6 +166,35 @@ final class MarkBook: ObservableObject {
         onChange([photo])
     }
 
+    // MARK: Photos that were copied
+
+    /// What is kept for photos counts for their copies too. A copy that has marks of its own keeps them.
+    func share(_ copies: [URL: URL]) {
+        change(copies.values) {
+            try store.share(copies)
+            try sketches.share(copies)
+            try turns.share(copies)
+            try adjustments.share(copies)
+        }
+    }
+
+    /// For copies that were taken back. Another photo that gets the same name later must not find their marks.
+    func forget(copies: [URL]) {
+        change(copies) {
+            try store.forget(copies: copies)
+            try sketches.forget(copies: copies)
+            try turns.forget(copies: copies)
+            try adjustments.forget(copies: copies)
+        }
+    }
+
+    private func change(_ photos: some Collection<URL>, _ change: () throws -> Void) {
+        guard !photos.isEmpty else { return }
+        objectWillChange.send()
+        do { try change() } catch { onProblem(error) }
+        changed.send(Array(photos))
+    }
+
     // MARK: Folders that move
 
     /// Marks, drawings, turns and adjustments also count for the photos at another place, where the folder is about to go.
