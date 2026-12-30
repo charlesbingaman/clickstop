@@ -133,11 +133,11 @@ final class KeyWalk {
     /// A group of choices is one stop. The window's own order leaves out whatever SwiftUI has not told it about.
     static func stops(in window: NSWindow) -> [NSView] {
         guard let content = window.contentView else { return [] }
-        var all = Place.inOrder(places(in: content))
+        var all = WalkPlace.inOrder(places(in: content))
         // The toolbar comes last. That of the shooting window has a key for everything in it.
         if window !== shared.main, let frame = content.superview {
             let own = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
-            all += Place.inOrder(frame.subviews.filter { $0 !== content }.flatMap(places)).filter { view in (view is KeyStop.Spot || view is NSControl) && !own.contains { $0 === view } }
+            all += WalkPlace.inOrder(frame.subviews.filter { $0 !== content }.flatMap(places)).filter { view in (view is KeyStop.Spot || view is NSControl) && !own.contains { $0 === view } }
         }
         if let rows = shared.rows, rows.window() === window { all.removeAll { $0 is NSPopUpButton } }
         let holder = holder(in: window), spots = all.compactMap { $0 as? KeyStop.Spot }
@@ -151,13 +151,13 @@ final class KeyWalk {
     }
 
     /// Where the controls are. What scrolls counts as one place, with everything in it.
-    private static func places(in view: NSView) -> [Place<NSView>] {
+    private static func places(in view: NSView) -> [WalkPlace<NSView>] {
         guard !view.isHidden else { return [] }
         let isStop = takesFocus(view), frame = view.convert(view.bounds, to: nil)
-        if isStop, view is NSControl, !(view is NSTableView) { return [Place(frame, [view])] }
+        if isStop, view is NSControl, !(view is NSTableView) { return [WalkPlace(frame, [view])] }
         let inside = view.subviews.flatMap(places)
-        if view is NSScrollView || view is NSTableView { return isStop || !inside.isEmpty ? [Place(frame, isStop ? [view] : [], inside)] : [] }
-        return (isStop && (view.subviews.isEmpty || view is NSTextView) ? [Place(frame, [view])] : []) + inside
+        if view is NSScrollView || view is NSTableView { return isStop || !inside.isEmpty ? [WalkPlace(frame, isStop ? [view] : [], inside)] : [] }
+        return (isStop && (view.subviews.isEmpty || view is NSTextView) ? [WalkPlace(frame, [view])] : []) + inside
     }
 
     private static func takesFocus(_ view: NSView) -> Bool {
@@ -212,29 +212,29 @@ final class KeyWalk {
 }
 
 /// A part of a window with what is in it, to bring all into the order in which one reads. Measured from the bottom left.
-struct Place<Thing> {
+struct WalkPlace<Thing> {
     let frame: CGRect
     let things: [Thing]
-    let inside: [Place]
+    let inside: [WalkPlace]
 
-    init(_ frame: CGRect, _ things: [Thing], _ inside: [Place] = []) { (self.frame, self.things, self.inside) = (frame, things, inside) }
+    init(_ frame: CGRect, _ things: [Thing], _ inside: [WalkPlace] = []) { (self.frame, self.things, self.inside) = (frame, things, inside) }
 
-    static func inOrder(_ places: [Place]) -> [Thing] { sorted(places).flatMap { $0.things + inOrder($0.inside) } }
+    static func inOrder(_ places: [WalkPlace]) -> [Thing] { sorted(places).flatMap { $0.things + inOrder($0.inside) } }
 
     /// Lines first. Where something reaches over several lines, columns, and then the lines of each.
-    private static func sorted(_ places: [Place]) -> [Place] {
+    private static func sorted(_ places: [WalkPlace]) -> [WalkPlace] {
         guard places.count > 1 else { return places }
         for parts in [cut(places) { (-$0.maxY, -$0.minY) }, cut(places) { ($0.minX, $0.maxX) }] where parts.count > 1 { return parts.flatMap(sorted) }
         return places.sorted { ($0.frame.maxY, $1.frame.minX) > ($1.frame.maxY, $0.frame.minX) }
     }
 
     /// Apart where nothing lies across. A few points over each other do not count.
-    private static func cut(_ places: [Place], _ ends: (CGRect) -> (CGFloat, CGFloat)) -> [[Place]] {
+    private static func cut(_ places: [WalkPlace], _ ends: (CGRect) -> (CGFloat, CGFloat)) -> [[WalkPlace]] {
         let all = places.map { place in
             let (start, end) = ends(place.frame), spare = min((end - start) / 4, 6)
             return (start: start + spare, end: end - spare, place: place)
         }.sorted { $0.start < $1.start }
-        var parts: [[Place]] = [], reach = -CGFloat.infinity
+        var parts: [[WalkPlace]] = [], reach = -CGFloat.infinity
         for each in all {
             if each.start >= reach { parts.append([]) }
             parts[parts.count - 1].append(each.place)

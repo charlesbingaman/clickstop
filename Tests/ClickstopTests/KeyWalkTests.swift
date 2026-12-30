@@ -165,10 +165,10 @@ import Testing
     // MARK: Keys
 
     @Test func placesAreReadLineByLineAndColumnByColumn() {
-        func place(_ name: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat = 40, _ height: CGFloat = 20, _ inside: [Place<String>] = []) -> Place<String> { Place(CGRect(x: x, y: y, width: width, height: height), [name], inside) }
-        #expect(Place.inOrder([place("D", 60, 0), place("B", 60, 50), place("C", 0, 3), place("A", 0, 50)]) == ["A", "B", "C", "D"])
+        func place(_ name: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat = 40, _ height: CGFloat = 20, _ inside: [WalkPlace<String>] = []) -> WalkPlace<String> { WalkPlace(CGRect(x: x, y: y, width: width, height: height), [name], inside) }
+        #expect(WalkPlace.inOrder([place("D", 60, 0), place("B", 60, 50), place("C", 0, 3), place("A", 0, 50)]) == ["A", "B", "C", "D"])
         // A list beside two lines comes before them, with all that is in it.
-        #expect(Place.inOrder([place("B", 100, 50), place("C", 100, 0), place("List", 0, 0, 80, 70, [place("2", 0, 0), place("1", 0, 50)])]) == ["List", "1", "2", "B", "C"])
+        #expect(WalkPlace.inOrder([place("B", 100, 50), place("C", 100, 0), place("List", 0, 0, 80, 70, [place("2", 0, 0), place("1", 0, 50)])]) == ["List", "1", "2", "B", "C"])
     }
 
     @Test func arrowsGoToTheNextOne() {
