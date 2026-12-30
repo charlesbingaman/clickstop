@@ -173,10 +173,10 @@ private struct StartPage: View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 if Storage.isTryout {
-                    Button(word) { help.startHere(at: nil) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    Button(word) { help.startHere(at: nil) }.buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
                 } else {
                     Button("\(word) with a Pretend Camera") { help.startPractice(at: help.firstStep(for: help.mainUse)) }
-                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                        .buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
                     if help.hasCamera { Button("\(word) with My Camera") { help.startHere(at: nil) } }
                 }
             }
@@ -253,7 +253,8 @@ struct UseButton: View {
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), lineWidth: isChosen ? 2 : 1) }
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain, corner: 12))
+        .keyChoice("use", isChosen: isChosen)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

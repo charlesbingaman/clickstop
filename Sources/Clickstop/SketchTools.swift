@@ -137,7 +137,7 @@ struct DrawBar: View {
                             .overlay { if color == each { Circle().strokeBorder(.primary, lineWidth: 2).padding(-4) } }
                             .frame(width: 34, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.keyed(.plain))
                     .help(each.rawValue.capitalized)
                     .accessibilityLabel(each.rawValue.capitalized)
                     .accessibilityAddTraits(color == each ? .isSelected : [])
@@ -148,7 +148,7 @@ struct DrawBar: View {
                     .dimmed(marks.sketch(on: current.id).isEmpty)
                 BarDivider()
                 Button(action: desk.toggleDrawing) { Text("Done").font(Theme.text(13, .semibold)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.keyed(.plain))
                     .tip("Stop drawing", .draw)
             }
             .padding(.horizontal, 10)
@@ -179,7 +179,7 @@ struct BarButton: View {
                 .background { if isOn { Circle().fill(Theme.ink.opacity(0.85)).frame(width: 36, height: 36) } }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .help(command.map { keys.tip(name, $0, in: place) } ?? name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])

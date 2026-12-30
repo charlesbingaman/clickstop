@@ -22,6 +22,7 @@ struct ClickstopApp: App {
 
         Settings {
             SettingsView(model: delegate.model, settings: delegate.settings, events: delegate.automation.events)
+                .walksByKeys()
         }
 
         Window("Client Display", id: "client") {
@@ -36,31 +37,31 @@ struct ClickstopApp: App {
         .commandsRemoved()
 
         Window("Control from Phone or Tablet", id: PhoneRemote.window) {
-            PhoneRemoteView(remote: delegate.model.phone)
+            PhoneRemoteView(remote: delegate.model.phone).walksByKeys()
         }
         .windowResizability(.contentSize)
         .commandsRemoved()
 
         Window("Connect over Wi-Fi", id: WirelessCameras.window) {
-            WirelessView(wireless: delegate.model.wireless)
+            WirelessView(wireless: delegate.model.wireless).walksByKeys()
         }
         .windowResizability(.contentSize)
         .commandsRemoved()
 
         Window("Activity Log", id: "activity") {
-            ActivityView(log: delegate.model.log) { delegate.model.summary }
+            ActivityView(log: delegate.model.log) { delegate.model.summary }.walksByKeys()
         }
         .defaultSize(width: 760, height: 520)
         .commandsRemoved()
 
         Window("Clickstop Help", id: HelpDesk.window) {
-            HelpWindow(help: delegate.settings.help, settings: delegate.settings)
+            HelpWindow(help: delegate.settings.help, settings: delegate.settings).walksByKeys()
         }
         .defaultSize(width: 1000, height: 760)
         .commandsRemoved()
 
         Window("Keyboard Shortcuts", id: "shortcuts") {
-            ShortcutList(model: delegate.model, settings: delegate.settings)
+            ShortcutList(model: delegate.model, settings: delegate.settings).walksByKeys()
         }
         .defaultSize(width: 600, height: 720)
         .windowResizability(.contentSize)
@@ -90,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         input.settings = settings
+        KeyWalk.shared.start()
         model.start()
         Scripted.app = automation
         settings.help.begin(model, settings, input)

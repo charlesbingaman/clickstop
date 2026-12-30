@@ -177,9 +177,9 @@ struct GuideBar: View {
                     turnButton("plus", by: 0.1)
                 }
             }
-            Button("Done", action: settings.stopEditingLines).buttonStyle(.borderedProminent)
+            Button("Done", action: settings.stopEditingLines).buttonStyle(.keyed(.borderedProminent))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.keyed(.borderless))
         .controlSize(.large)
         .labelStyle(.titleAndIcon)
         .padding(.horizontal, 16)

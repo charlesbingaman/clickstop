@@ -126,7 +126,8 @@ struct SettingsView: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).strokeBorder(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 3))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain, corner: Theme.panelCorner))
+        .keyChoice("layout", isChosen: isOn)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 

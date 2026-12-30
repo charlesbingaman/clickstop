@@ -295,6 +295,8 @@ struct ImportView: View {
                 Toggle("Import this shoot", isOn: Binding { isChosen } set: { _ in activate(shoot.id); importer.toggle(shoot) })
                     .toggleStyle(.checkbox)
                     .labelsHidden()
+                    .frame(width: 28, height: 28)
+                    .pressedByKeys { activate(shoot.id); importer.toggle(shoot) }
                     .frame(width: 44, height: 44)
                     .disabled(isCopying)
                 TextField("Shoot name", text: name(of: shoot), prompt: Text(importer.suggestedName(of: shoot)))
@@ -918,7 +920,7 @@ private struct ShotPicture: View, Equatable {
                         .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .disabled(isCopying)
                 .help(isIn ? "Leave out (Space)" : "Include (Space)")
             }

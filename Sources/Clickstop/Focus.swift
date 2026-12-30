@@ -292,10 +292,10 @@ struct FocusBar: View {
                 SettingPicker(model: model, setting: .focusMode, isInMenu: true)
             }
             .menuStyle(.button).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
-            Button("Done") { focus.isOpen = false }.buttonStyle(.borderedProminent).fixedSize()
+            Button("Done") { focus.isOpen = false }.buttonStyle(.keyed(.borderedProminent)).fixedSize()
         }
         // In a small window the ring gives way, not the words.
-        .buttonStyle(.borderless)
+        .buttonStyle(.keyed(.borderless))
         .controlSize(.large)
         .disabled(focus.isReturning)
         .padding(.horizontal, 16)

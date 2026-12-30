@@ -116,6 +116,7 @@ private struct TokenChip: View {
             .onTapGesture(perform: press)
             .draggable(token.text) { Text(token.title).padding(.horizontal, 10).frame(height: 28).background(.tint, in: Capsule()) }
             .focusable(isEnabled, interactions: .activate)
+            .pressedByKeys(corner: 14, press: press)
             .onKeyPress(keys: [.space, .return]) { _ in
                 press()
                 return .handled
@@ -207,7 +208,7 @@ private struct PatternEditor: NSViewRepresentable {
 }
 
 /// Everywhere outside, a part is written as "{shoot}": that is what is dragged, copied and pasted, and it can be typed too.
-final class PatternTextView: NSTextView {
+final class PatternTextView: NSTextView, TabLeaves {
     fileprivate var tokens = NameToken.allCases
     fileprivate var onChange: (String) -> Void = { _ in }
     fileprivate var onFocus: (Bool) -> Void = { _ in }

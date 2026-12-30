@@ -179,7 +179,7 @@ struct LiveScopePanel: View {
                 Button { settings.choices.showsScopeDetails = true } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .help("Show all numbers and the measuring points")
                 .accessibilityLabel("Show all numbers")
             }
@@ -301,7 +301,7 @@ struct ScopeCard: View {
                             Button(action: shrink) {
                                 Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.keyed(.plain))
                             .help("Make it small again")
                             .accessibilityLabel("Make it small again")
                         }
@@ -432,7 +432,7 @@ private struct ScopeWarningButton: View {
         .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: " percent")) \(isHighlights ? "blown" : "blocked")" },
                              isOn.wrappedValue ? "shown on the picture" : "not shown on the picture"].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-        if isSmall { button.buttonStyle(.plain).font(Theme.text(12)) } else { button.buttonStyle(.bordered) }
+        if isSmall { button.buttonStyle(.keyed(.plain)).font(Theme.text(12)) } else { button.buttonStyle(.keyed(.bordered)) }
     }
 }
 
@@ -509,7 +509,7 @@ private struct PointRows: View {
                 }
             } else if settings.choices.scopes.canAddPoint {
                 Button("Add Measuring Point", systemImage: "plus.viewfinder") { settings.isPlacingPoint = true }
-                    .buttonStyle(.borderless).font(Theme.text(12))
+                    .buttonStyle(.keyed(.borderless)).font(Theme.text(12))
                     .disabled(!isWhole)
                     .help(isWhole ? "Reads the light and color of a place all the time, here and on the next photos. Two of them show the light ratio in stops."
                           : "Zoom out first. Points belong to the whole picture.")
@@ -543,7 +543,7 @@ private struct PointRows: View {
             Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "–").minimumScaleFactor(0.75)
             Text(patch.flatMap { patch in first.map { Light.text(patch.stops - $0.stops) } } ?? "")
             Button("Remove Point \(point.letter)", systemImage: "xmark") { settings.choices.scopes.removePoint(point.id) }
-                .labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
+                .labelStyle(.iconOnly).buttonStyle(.keyed(.plain)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
                 .frame(width: 18, height: 18).contentShape(Rectangle())
                 .help("Remove this point")
         }

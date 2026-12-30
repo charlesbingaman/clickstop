@@ -104,7 +104,7 @@ private struct GridBarButton: View {
             Button { isChoosing = true } label: {
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 44, height: 24).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.keyed(.plain))
             .help("Choose other grid lines" + (keys.shortcut(for: .nextGrid, in: place).map { ". The next design (\($0.title))" } ?? ""))
             .accessibilityLabel("Choose other grid lines")
             .matchedPopover(isPresented: $isChoosing, arrowEdge: .leading) {

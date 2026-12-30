@@ -42,9 +42,9 @@ struct MainView: View {
     var body: some View {
         ZStack {
             if importer.isOpen {
-                ImportView(importer: importer, settings: settings, input: input)
+                ImportView(importer: importer, settings: settings, input: input).walksByKeys()
             } else if settings.editedMarkSet != nil {
-                MarkEditor(model: model, settings: settings, input: input)
+                MarkEditor(model: model, settings: settings, input: input).walksByKeys()
             } else {
                 places
             }
@@ -59,19 +59,20 @@ struct MainView: View {
         .inked()
         .background(WindowFinder {
             input.window = $0
+            KeyWalk.shared.main = $0
             if let window = $0 { client.close(with: window) }
         })
         // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).walksByKeys().inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
         // With the panel at the side: the toolbar goes over both.
         .onGeometryChange(for: CGFloat.self) { ($0.size.width / 20).rounded(.down) * 20 } action: { settings.box.windowWidth = $0 }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
-        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help) }
+        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help).walksByKeys() }
         .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
         .modifier(PreviewSheet(model: model))
         .modifier(ExportSheets(model: model))
@@ -179,12 +180,12 @@ private struct PreviewSheet: ViewModifier {
     @ObservedObject var model: ShootingModel
 
     func body(content: Content) -> some View {
-        content.sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: model.desk.loader, folder: model.previewFolder(of: $0.id)) }
+        content.sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: model.desk.loader, folder: model.previewFolder(of: $0.id)).walksByKeys() }
     }
 }
 
 private struct ExportSheets: ViewModifier {
     @ObservedObject var model: ShootingModel
 
-    func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0) } }
+    func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0).walksByKeys() } }
 }

@@ -215,7 +215,7 @@ struct ExportSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.borderedProminent)
+                Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.keyed(.borderedProminent))
             }
         }
         .allowsQuitting()

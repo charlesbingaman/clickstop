@@ -298,7 +298,7 @@ struct ClientPreviewSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button(maker.saved == nil ? "Cancel" : "Done") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save Copy") { Task { await maker.save() } }.buttonStyle(.borderedProminent).disabled(!maker.canSave || maker.saved != nil)
+                Button("Save Copy") { Task { await maker.save() } }.buttonStyle(.keyed(.borderedProminent)).disabled(!maker.canSave || maker.saved != nil)
             }
         }
         .task { await maker.open() }

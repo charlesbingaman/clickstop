@@ -49,7 +49,7 @@ struct NewShootView: View {
                     .help(shoots.current == nil ? "Photos go to a folder for today, named by the date and the camera's number." : "")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Start Shooting", action: start).buttonStyle(.borderedProminent)
+                Button("Start Shooting", action: start).buttonStyle(.keyed(.borderedProminent))
             }
         }
         .onAppear { isNaming = true }
@@ -271,7 +271,7 @@ struct ShootMenu: View {
                 HStack(spacing: 8) {
                     TextField("Next set", text: $newSet, prompt: Text("Name"))
                         .textFieldStyle(.roundedBorder).labelsHidden().focused($isNaming).onSubmit(startSet)
-                    Button("Start", action: startSet).buttonStyle(.borderedProminent).disabled(newSet.isEmpty)
+                    Button("Start", action: startSet).buttonStyle(.keyed(.borderedProminent)).disabled(newSet.isEmpty)
                 }
                 let sets = shoots.sets()
                 if !sets.isEmpty {
@@ -322,7 +322,7 @@ struct ShootMenu: View {
             .frame(minHeight: 36)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
