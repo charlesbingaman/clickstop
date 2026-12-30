@@ -1,0 +1,6 @@
+"NSAppleEventsUsageDescription" = "Clickstop exécute les raccourcis que vous choisissez dans Réglages > Automatisation.";
+"NSLocalNetworkUsageDescription" = "Clickstop recherche votre appareil photo sur ce réseau pour s’y connecter en Wi-Fi.";
+"NSMicrophoneUsageDescription" = "Clickstop écoute les commandes vocales, comme « Camera, next set », tant que le contrôle vocal est activé. Le son reste sur ce Mac et n’est pas conservé.";
+"NSRemovableVolumesUsageDescription" = "macOS considère la carte de votre appareil photo comme un volume amovible. Clickstop en a besoin pour contrôler l’appareil et copier vos photos.";
+"NSSpeechRecognitionUsageDescription" = "Clickstop transforme les commandes vocales en réglages et en marques, sur ce Mac.";
+"NSHumanReadableCopyright" = "© 2026 Charles Bingaman. Tous droits réservés.";

@@ -29,27 +29,38 @@ public struct PhotoStore<Kept: KeptForPhotos>: Sendable {
     private let file: URL
     private var journal: URL { file.deletingPathExtension().appendingPathExtension("journal") }
     private var waiting = 0
+    /// False if something on disk could be neither read nor set aside, as on a full drive. Nothing there is then written over.
+    private var mayTidy = true
 
     /// - Parameter file: a JSON file. The journal is kept beside it.
     public init(file: URL) {
         self.file = file
         all = [:]
+        let isThere = FileManager.default.fileExists(atPath:)
         if let data = try? Data(contentsOf: file) {
             let kept = try? JSONDecoder().decode([String: Readable].self, from: data)
             all = (kept ?? [:]).compactMapValues(\.value)
             // Written anew without what could not be read, as from a later version of the app. So that is kept beside it.
-            if all.count != kept?.count { Self.setAside(file) }
+            if all.count != kept?.count { mayTidy = Self.setAside(file) }
+        } else if isThere(file.path) {
+            mayTidy = Self.setAside(file)
         }
-        guard let log = try? Data(contentsOf: journal), !log.isEmpty else { return }
+        guard let log = try? Data(contentsOf: journal) else {
+            if isThere(journal.path) { mayTidy = Self.setAside(journal) && mayTidy }
+            return
+        }
+        guard !log.isEmpty else { return }
+        var isBroken = false
         let lines = log.split(separator: 0x0A)
         for (index, line) in lines.enumerated() {
             guard let change = try? JSONDecoder().decode(Change.self, from: Data(line)) else {
                 // The last line can be cut short if the Mac lost power. The rest still counts.
-                if index < lines.count - 1 { Self.setAside(journal) }
+                if index < lines.count - 1 { isBroken = true }
                 continue
             }
             all[change.photo] = change.marks.isEmpty ? nil : change.marks
         }
+        if isBroken { mayTidy = Self.setAside(journal) && mayTidy }
         waiting = 1
         try? tidy()
     }
@@ -62,9 +73,16 @@ public struct PhotoStore<Kept: KeptForPhotos>: Sendable {
     }
 
     /// Keeps a copy that is never written to again.
-    private static func setAside(_ file: URL) {
+    /// - Returns: whether that worked.
+    private static func setAside(_ file: URL) -> Bool {
         let name = "\(file.deletingPathExtension().lastPathComponent) not read \(Int(Date().timeIntervalSince1970)).\(file.pathExtension)"
-        try? FileManager.default.copyItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(name))
+        let place = file.deletingLastPathComponent().appendingPathComponent(name)
+        do { try FileManager.default.copyItem(at: file, to: place) } catch {
+            // Half a copy helps nobody. If this second has one already, that is whole.
+            if (error as? CocoaError)?.code != .fileWriteFileExists { try? FileManager.default.removeItem(at: place) }
+            return (error as? CocoaError)?.code == .fileWriteFileExists
+        }
+        return true
     }
 
     public subscript(photo: String) -> Kept { all[photo] ?? Kept() }
@@ -99,18 +117,27 @@ public struct PhotoStore<Kept: KeptForPhotos>: Sendable {
     private func append(_ lines: Data) throws {
         if !FileManager.default.fileExists(atPath: journal.path) {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try lines.write(to: journal)
+            try lines.write(to: journal, options: .atomic)
             return
         }
-        let handle = try FileHandle(forWritingTo: journal)
+        let handle = try FileHandle(forUpdating: journal)
         defer { try? handle.close() }
-        try handle.seekToEnd()
-        try handle.write(contentsOf: lines)
+        let end = try handle.seekToEnd()
+        // A line that was cut short must not take the next one with it.
+        if end > 0 {
+            try handle.seek(toOffset: end - 1)
+            if try handle.read(upToCount: 1) != Data([0x0A]) { try handle.write(contentsOf: [0x0A]) }
+        }
+        do { try handle.write(contentsOf: lines) } catch {
+            // On a full drive a part of it may be written.
+            try? handle.truncate(atOffset: end)
+            throw error
+        }
     }
 
     /// Writes one tidy file and empties the journal. A crash in between only repeats changes that are already in the file.
     public mutating func tidy() throws {
-        guard waiting > 0 else { return }
+        guard waiting > 0, mayTidy else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         try encoder.encode(all).write(to: file, options: .atomic)

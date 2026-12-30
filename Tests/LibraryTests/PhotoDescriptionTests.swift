@@ -73,4 +73,16 @@ import Testing
         #expect(book.read(shoot) == [photo: words])
         #expect(book.read(ShootFolder(folder: URL(fileURLWithPath: "/p/other"))).isEmpty)
     }
+
+    @Test func saysWhatIsSeenAndNotWhatIsFelt() {
+        let captions = ["A happy person with a calm expression in a kitchen.": "A person in a kitchen.", "An anxious child holding a cup.": "A child holding a cup.",
+                        "A smiling person in a red dress.": "A smiling person in a red dress.", "Two serious people at a table, looking thoughtful.": "Two people at a table.",
+                        "A happy birthday card on a table.": "A happy birthday card on a table.", "Happy and excited children in a garden.": "Children in a garden."]
+        for (caption, plain) in captions { #expect(PhotoDescription.withoutFeelings(caption) == plain) }
+        for word in ["serious", "Calm expression", "happy face", "very sad"] { #expect(PhotoDescription.isFeeling(word), "\(word)") }
+        for word in ["smiling", "laughing", "happy birthday", "neutral background", "face", "calm sea"] { #expect(!PhotoDescription.isFeeling(word), "\(word)") }
+        let person = SearchWords(PhotoDescription(caption: "A person at a table.", keywords: ["portrait"], details: ["smiling", "serious"]))
+        for text in ["smiling", "laughing"] { #expect(finds(text, person), "\(text)") }
+        for text in ["serious", "happy", "sad"] { #expect(!finds(text, person), "\(text)") }
+    }
 }

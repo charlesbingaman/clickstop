@@ -38,9 +38,11 @@ final class DriveSpace: ObservableObject {
             // Asking takes about as long as drawing a frame.
             let found = await Task.detached { folders.compactMap { Self.room(at: $0, photoSize: size) } }.value
             looking = nil
-            // Both can be on one drive.
-            var names: Set<String> = []
-            let new = found.filter { names.insert($0.name).inserted }
+            // Both can be on one drive, or on two of the same name. Then the fuller one counts.
+            var new: [DriveRoom] = []
+            for room in found {
+                if let index = new.firstIndex(where: { $0.name == room.name }) { if room.free < new[index].free { new[index] = room } } else { new.append(room) }
+            }
             if new != rooms { rooms = new }
             for room in new {
                 if room.level > warned[room.name] ?? .plenty { onLess?(room) }
