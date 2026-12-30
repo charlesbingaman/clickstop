@@ -17,7 +17,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $pane) {
             AppearancePane(looks: settings.looks).tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }.tag("Appearance")
-            tab(loc("Layout"), "rectangle.split.2x1") {
+            tab("Layout", "rectangle.split.2x1") {
                 Section {
                     LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {
                         ForEach(PanelLayout.allCases, id: \.self, content: layoutButton)
@@ -43,7 +43,7 @@ struct SettingsView: View {
                 }
                 ControlSections(settings: settings, values: model.camera.values)
             }
-            tab(loc("Files"), "folder") {
+            tab("Files", "folder") {
                 Section {
                     ShootsFolderRow(model: model, shoots: model.shoots)
                 } footer: {
@@ -64,11 +64,11 @@ struct SettingsView: View {
             SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             SuggestionsPane(model: model, library: model.library).tabItem { Label("Suggestions", systemImage: "sparkles") }.tag("Suggestions")
             AutomationPane(events: events, help: settings.help).tabItem { Label("Automation", systemImage: "gearshape.2") }.tag("Automation")
-            tab(loc("Lightroom"), "photo.stack") {
+            tab("Lightroom", "photo.stack") {
                 Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
                 Section { SendsWords(describer: model.library.describer) }
             }
-            tab(loc("Camera"), "camera") {
+            tab("Camera", "camera") {
                 Section("Shutter Count") {
                     switch model.camera.shutterCount {
                     case .exact(let count):
@@ -108,7 +108,7 @@ struct SettingsView: View {
             .formStyle(.grouped)
             // The longest one is higher than the display of a laptop.
             .atMost(height: 700)
-            .tabItem { Label(name, systemImage: symbol) }
+            .tabItem { Label(loc(key: name), systemImage: symbol) }
             .tag(name)
     }
 

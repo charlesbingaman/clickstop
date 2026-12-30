@@ -1,5 +1,6 @@
 import Foundation
 import Shortcuts
+import Words
 
 /// A passage of the manual that answers a question. It is shown as it is written, so nothing is said that the manual does not say.
 public struct Answer: Identifiable, Hashable, Sendable {
@@ -77,7 +78,9 @@ struct Answers: Sendable {
         let halves = name.split(separator: "/", maxSplits: 1).map(String.init)
         guard halves.count > 1 else { return all.firstIndex { $0.article.id == name && $0.block >= 0 } }
         let ends = halves[1].split(separator: "#").map(String.init), number = ends.count > 1 ? Int(ends[1]) ?? 1 : 1
-        let fitting = all.indices.filter { all[$0].article.id == halves[0] && all[$0].block >= 0 && (all[$0].title == ends[0] || all[$0].command?.rawValue == ends[0]) }
+        // The questions name each passage by its English title.
+        let title = curled(loc(help: ends[0].replacingOccurrences(of: "\u{2019}", with: "'")))
+        let fitting = all.indices.filter { all[$0].article.id == halves[0] && all[$0].block >= 0 && (all[$0].title == title || all[$0].command?.rawValue == ends[0]) }
         return fitting.indices.contains(number - 1) ? fitting[number - 1] : nil
     }
 

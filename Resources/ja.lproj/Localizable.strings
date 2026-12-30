@@ -125,6 +125,7 @@
 "%@ not described yet and may be missing here." = "%@まだ説明がなく、ここに表示されない可能性があります。";
 "%@ not described yet and may be missing here. %@." = "%@まだ説明がなく、ここに表示されない可能性があります。%@。";
 "%@ not imported" = "%@は未読み込み";
+"%@ notes" = "メモ%@件";
 "%@ of %@" = "%1$@/%2$@";
 "%@ of %@ Right Away" = "%2$@個中%1$@個を即答";
 "%@ of %@ files" = "ファイル %1$@/%2$@";
@@ -249,6 +250,7 @@
 "1 more problem" = "ほか1件の問題";
 "1 movie" = "動画1本";
 "1 new photo" = "新しい写真1枚";
+"1 note" = "メモ1件";
 "1 other is new. " = "ほかの1枚は新しい写真です。";
 "1 photo" = "1枚";
 "1 photo copied" = "1枚の写真をコピーしました";
@@ -466,6 +468,7 @@
 "Camera Number" = "カメラの番号";
 "Camera Settings" = "カメラ設定";
 "Camera and light as in %@" = "カメラと光は%@と同じです";
+"Camera controls" = "カメラの操作";
 "Camera moved %@" = "カメラが動きました：%@";
 "Camera moved slightly" = "カメラが少し動きました";
 "Camera settings" = "カメラ設定";
@@ -578,6 +581,7 @@
 "Clickstop Help" = "Clickstopヘルプ";
 "Clickstop Is Unlocked" = "Clickstopはロック解除済みです";
 "Clickstop Is Yours" = "Clickstopをご購入済みです";
+"Clickstop Remote" = "Clickstopリモコン";
 "Clickstop Trial and Purchase" = "Clickstopのトライアルと購入";
 "Clickstop has not been tried with the %@ yet. You can go on: it offers what the camera says it can do%@. Take a few test photos first." = "Clickstopは%@での動作確認がまだです。このまま使えます。カメラが対応を示す機能だけを表示します%@。先に数枚テスト撮影をしてください。";
 "Clickstop learns when you mark one photo of a group better than another. After %@ groups it begins to suggest by it. Nothing is ever marked for you." = "グループの中で写真に差を付けてマークすると学習します。%@グループを超えると、それをもとに提案を始めます。自動でマークが付くことはありません。";
@@ -602,6 +606,7 @@
 "Close-ups of faces" = "顔の拡大表示";
 "Close. %@ brings it back." = "閉じます。%@で再表示できます。";
 "Cloudy" = "くもり";
+"Code" = "コード";
 "Code for the phone's camera" = "スマートフォンのカメラ用コード";
 "Color" = "カラー";
 "Color Label" = "カラーラベル";
@@ -644,6 +649,7 @@
 "Connect over Wi-Fi…" = "Wi-Fiで接続…";
 "Connect the camera again, and Clickstop copies them. If you quit now, bring them over later with Import from Camera." = "カメラを再接続すると、Clickstopがコピーします。今終了する場合は、あとで「カメラから読み込む」で取り込んでください。";
 "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves." = "カメラをUSBで接続して電源を入れるか、メモリーカードをリーダーに入れてください。写真がここに自動で表示されます。";
+"Connect the camera to the Mac" = "カメラをMacに接続してください";
 "Connect the drive “%@” and try again." = "ドライブ「%@」を接続して、もう一度お試しください。";
 "Connected" = "接続済み";
 "Connected over Wi-Fi" = "Wi-Fiで接続済み";
@@ -836,6 +842,7 @@
 "End the tour. You can start it again from the Help menu." = "ツアーを終了します。「ヘルプ」メニューからもう一度始められます。";
 "Ends" = "終了";
 "Ends the next day" = "翌日に終了";
+"Enter the code" = "コードを入力";
 "Error %@" = "エラー%@";
 "Esc" = "Esc";
 "Esc leaves it as it was" = "Escで変更せずに戻ります";
@@ -901,6 +908,7 @@
 "Farther" = "奥へ";
 "Farther (period)" = "奥へ（ピリオド）";
 "Fast Cull" = "クイックセレクト";
+"Favorites" = "お気に入り";
 "Fewer Controls" = "コントロールを減らす";
 "File" = "ファイル";
 "File Format" = "ファイル形式";
@@ -1250,6 +1258,7 @@
 "Last Photo" = "直前の写真";
 "Last day of your free trial" = "無料トライアルの最終日";
 "Last photo" = "最後の写真";
+"Last photos" = "最近の写真";
 "Latest photo" = "最新の写真";
 "Lay Over Live View" = "ライブビューに重ねる";
 "Lay Photo over Live View" = "写真をライブビューに重ねる";
@@ -1301,12 +1310,14 @@
 "Liquid Glass" = "Liquid Glass";
 "List of keyboard shortcuts" = "キーボードショートカット一覧";
 "Listening" = "聞き取り中";
+"Live" = "ライブ";
 "Live Shooting" = "ライブ撮影";
 "Live View" = "ライブビュー";
 "Live view" = "ライブビュー";
 "Live view did not start again. %@" = "ライブビューを再開できませんでした。%@";
 "Live view did not start. %@" = "ライブビューを開始できませんでした。%@";
 "Live view stopped. It returns by itself once the camera allows it. %@" = "ライブビューが停止しました。カメラが対応できるようになると、自動で再開します。%@";
+"Live view. Tap to focus." = "ライブビュー。タップしてピントを合わせます。";
 "Lock" = "固定";
 "Lock This Value" = "この値を固定";
 "Long" = "長い";
@@ -1336,6 +1347,8 @@
 "Looks into each photo for the stars you gave it on the camera" = "カメラで付けた星を、各写真の中から探します";
 "Looks soft" = "ピントが甘いようです";
 "Loose hair" = "浮いた髪の毛";
+"Love" = "お気に入り";
+"Love %@" = "%@をお気に入りにする";
 "Loved" = "お気に入り";
 "Low" = "低";
 "Lower the chosen value" = "選んだ値を下げる";
@@ -1414,6 +1427,7 @@
 "More Camera Settings" = "その他のカメラ設定";
 "More Filters" = "その他のフィルタ";
 "More options" = "その他のオプション";
+"More settings" = "その他の設定";
 "Morning" = "朝";
 "Most Stars First" = "星の多い順";
 "Mouse and Trackpad" = "マウスとトラックパッド";
@@ -1489,8 +1503,10 @@
 "New shoot after a break of" = "新しい撮影とみなす間隔";
 "New shoot “%@”" = "新規撮影「%@」";
 "New: %@" = "新規：%@";
+"Newer photo" = "次の写真";
 "Newest First" = "新しい順";
 "Newest Photo" = "最新の写真";
+"Newest photo" = "最新の写真";
 "Newest pick of this set" = "このセットで最後に採用した写真";
 "Next" = "次へ";
 "Next File Name" = "次のファイル名";
@@ -1546,8 +1562,10 @@
 "No color" = "カラーなし";
 "No command is called “%@” or has that key." = "「%@」という名前やキーのコマンドはありません。";
 "No command is called “%@” or has that key. You can also press the keys in the search field." = "「%@」という名前やキーのコマンドはありません。検索フィールドでキーを押して探すこともできます。";
+"No connection to the studio. Trying again." = "スタジオに接続できません。再試行しています。";
 "No dust or hair found" = "ほこりや髪の毛は見つかりませんでした";
 "No effect in %@" = "%@では無効";
+"No favorites yet. Tap the heart on a photo." = "お気に入りはまだありません。写真のハートをタップしてください。";
 "No flag" = "採否なし";
 "No grays" = "グレーなし";
 "No key" = "キーなし";
@@ -1575,10 +1593,16 @@
 "Not offered now. Look for a switch on the lens" = "今は使えません。レンズのスイッチを確認してください";
 "Not on this Mac: %@" = "このMacにありません：%@";
 "Not possible right now" = "今はできません";
+"Not possible right now." = "今はできません。";
 "Not right now" = "今は使えません";
+"Not sent. The Mac did not answer." = "送信されませんでした。Macが応答しませんでした。";
+"Not sent. Try again." = "送信されませんでした。もう一度お試しください。";
 "Not this one. Try again." = "違います。もう一度どうぞ。";
 "Not understood. The closest are" = "認識できませんでした。近い候補";
 "Not used" = "未使用";
+"Note" = "メモ";
+"Note %@: %@" = "メモ%@：%@";
+"Note for the photographer" = "撮影者へのメモ";
 "Nothing" = "なし";
 "Nothing Found" = "見つかりませんでした";
 "Nothing Imported Yet" = "まだ何も読み込んでいません";
@@ -1590,10 +1614,12 @@
 "Now" = "現在";
 "Now %@" = "現在 %@";
 "Now: %@" = "現在：%@";
+"Number on the Mac" = "Macに表示された番号";
 "OK" = "OK";
 "Of pop-ups, and of the controls that float over the picture" = "ポップアップと、画像の上に浮かぶコントロールのガラス";
 "Off" = "オフ";
 "Off, the screen has only what every photo needs." = "オフにすると、撮影に必要なものだけが表示されます。";
+"Older photo" = "前の写真";
 "Oldest First" = "古い順";
 "On" = "オン";
 "On %@ the camera chooses this. It follows the light, your other settings and the compensation." = "%@ではカメラが選びます。光、ほかの設定、露出補正に応じて変わります。";
@@ -1625,6 +1651,7 @@
 "Only while shooting" = "撮影中のみ";
 "Opacity" = "不透明度";
 "Open" = "開く";
+"Open %@" = "%@を開く";
 "Open Card %@…" = "カード%@を開く…";
 "Open Dictionary" = "用語説明を開く";
 "Open Lightroom Classic" = "Lightroom Classicを開く";
@@ -1655,6 +1682,7 @@
 "Options" = "オプション";
 "Options and another view. The next one" = "オプションと別の表示。次の表示";
 "Options for this view, and what is measured" = "この表示のオプションと測定対象";
+"Or open %@ in its browser and enter this number:" = "または、ブラウザで%@を開き、この番号を入力してください：";
 "Order of the photos in the library" = "ライブラリの写真の並び順";
 "Original" = "オリジナル";
 "Original Files" = "オリジナルファイル";
@@ -1747,6 +1775,7 @@
 "Plum" = "プラム";
 "Point" = "ポイント";
 "Point at the photo to read a color" = "写真にポインタを合わせると色を読み取ります";
+"Point the camera at the code on the Mac, or type the number beside it." = "Macに表示されたコードにカメラを向けるか、横の番号を入力してください。";
 "Point the device's camera at the code." = "デバイスのカメラをコードに向けてください。";
 "Portrait" = "ポートレート";
 "Portraits" = "ポートレート";
@@ -1968,6 +1997,7 @@
 "Select a shoot, or leave out the selected photos" = "撮影を選択、または選択した写真を除外";
 "Select photos first" = "先に写真を選択してください";
 "Selects the %@ with stars, in every shoot, and leaves out all others" = "すべての撮影から星付きの%@を選び、ほかはすべて除外します";
+"Send" = "送信";
 "Send Captions to Lightroom Automatically" = "キャプションを自動でLightroomに送る";
 "Send Description to Lightroom Classic" = "説明をLightroom Classicに送る";
 "Send captions and keywords" = "キャプションとキーワードを送る";
@@ -2086,6 +2116,7 @@
 "Show Reference" = "基準を表示";
 "Show Sidebar" = "サイドバーを表示";
 "Show Where" = "場所を表示";
+"Show a new code on the Mac first." = "先にMacで新しいコードを表示してください。";
 "Show all numbers" = "すべての数値を表示";
 "Show all numbers and the measuring points" = "すべての数値と測定ポイントを表示";
 "Show client display" = "クライアント画面を表示";
@@ -2231,6 +2262,7 @@
 "Stop here. The originals stay where they are" = "ここで停止します。オリジナルは元の場所に残ります";
 "Stop importing" = "読み込みを停止";
 "Stop recording" = "録画を停止";
+"Stop the timer" = "タイマーを停止";
 "Stopped" = "停止しました";
 "Stopped listening" = "聞き取りを終了しました";
 "Stopped. Nothing was moved." = "停止しました。何も移動していません。";
@@ -2280,10 +2312,14 @@
 "Taking a few photos" = "写真を数枚撮っています";
 "Tap on the trackpad with each mark" = "マークするたびにトラックパッドを振動させる";
 "Tap something gray or white in the picture" = "画像の中のグレーか白の部分をタップ";
+"Tap the hearts of the photos you love. The photographer sees it at once." = "気に入った写真のハートをタップしてください。撮影者にすぐ伝わります。";
+"Tap the place you mean" = "該当する場所をタップ";
 "Tell me" = "知らせ方";
 "Temp" = "色温度";
 "Temperature" = "色温度";
 "Thank you. Everything is unlocked, on every Mac with your Apple Account." = "ありがとうございます。同じApple AccountのすべてのMacで、全機能を使えます。";
+"That code is used up. Show a new one on the Mac." = "そのコードは使用済みです。Macで新しいコードを表示してください。";
+"That is not the number on the Mac." = "Macに表示された番号と違います。";
 "That is the card in the camera. Without it, macOS does not let any app control the camera." = "カメラ内のカードのことです。許可しないと、macOSはどのアプリにもカメラを操作させません。";
 "That is “%@”." = "それは「%@」です。";
 "That place is too dark or too bright. Tap something gray or white in even light." = "暗すぎるか明るすぎます。均一な光が当たったグレーか白の部分をタップしてください。";
@@ -2302,6 +2338,7 @@
 "The Lightroom plug-in could not be added. %@" = "Lightroomプラグインを追加できませんでした。%@";
 "The Mac Says It" = "Macが読み上げ";
 "The Mac decides about these, for all apps." = "これはすべてのアプリについてMacが決めます。";
+"The Mac does not answer. Is this device on its network, and the remote still on?" = "Macが応答しません。この端末は同じネットワークにありますか？ リモコンはオンのままですか？";
 "The Mac sees %@, but macOS has not let Clickstop use it yet." = "Macは%@を認識していますが、macOSがまだClickstopに使用を許可していません。";
 "The Mac sees the camera, but Clickstop cannot get through to it." = "Macはカメラを認識していますが、Clickstopから通信できません。";
 "The Mac uses %@ itself." = "%@はMac自体が使用しています。";
@@ -2386,6 +2423,7 @@
 "The drive for second copies is full. %@ until it has room." = "2つ目のコピー用のドライブがいっぱいです。空きができるまで%@です。";
 "The files as the camera wrote them. Their copyright and marks are in files beside them only when you export to a folder." = "カメラが記録したままのファイルです。著作権とマークが横のファイルに付くのは、フォルダに書き出すときだけです。";
 "The filmstrip moves to the side opposite the controls, for the live view and for photos." = "ライブビューでも写真でも、フィルムストリップがコントロールの反対側に移動します。";
+"The first photo appears here as soon as it is taken." = "最初の写真は、撮影されるとすぐここに表示されます。";
 "The folder for second copies was not found, so there is only one copy." = "2つ目のコピー用のフォルダが見つからなかったため、コピーは1つだけです。";
 "The keys for %@" = "%@のキー";
 "The label is tilted %@° %@" = "ラベルが%2$@に%1$@°傾いています";
@@ -2476,6 +2514,7 @@
 "This Mac is not on a network. Join the studio Wi-Fi first." = "このMacはネットワークに接続していません。先にスタジオのWi-Fiに接続してください。";
 "This Page Is Gone" = "このページはなくなりました";
 "This RAW cannot be measured" = "このRAWは測定できません";
+"This browser is too old for this page. Update it, or open the page with another browser or device." = "このブラウザは古いため、このページを表示できません。アップデートするか、別のブラウザまたは端末で開いてください。";
 "This camera cannot do that from the computer." = "このカメラでは、コンピュータからこの操作はできません。";
 "This camera cannot hold the shutter open from the computer." = "このカメラでは、コンピュータからシャッターを開いたままにできません。";
 "This camera cannot move the lens from the computer." = "このカメラでは、コンピュータからレンズを動かせません。";
@@ -2503,6 +2542,7 @@
 "This photo has no group" = "この写真にはグループがありません";
 "Time" = "時刻";
 "Time for the second key" = "2つ目のキーを待つ時間";
+"Timer" = "タイマー";
 "Timer 10 s" = "セルフタイマー10秒";
 "Timer 10 s, 3 Photos" = "セルフタイマー10秒、3枚";
 "Timer 10 s, 5 Photos" = "セルフタイマー10秒、5枚";
@@ -2512,6 +2552,8 @@
 "Timer 5 s" = "セルフタイマー5秒";
 "Timer 5 s, 3 Photos" = "セルフタイマー5秒、3枚";
 "Timer 5 s, 5 Photos" = "セルフタイマー5秒、5枚";
+"Timer: %@ seconds" = "タイマー：%@秒";
+"Timer: off" = "タイマー：オフ";
 "Tint" = "色かぶり";
 "Tinted" = "色付き";
 "Tip" = "ヒント";
@@ -2634,6 +2676,7 @@
 "Wait a few seconds in between." = "数秒待ってから入れてください。";
 "Waiting for OK on the camera" = "カメラでのOKを待っています";
 "Waiting for approval. Clickstop opens by itself as soon as it is given." = "承認を待っています。承認されると、Clickstopは自動で使えるようになります。";
+"Waiting for the live view" = "ライブビューを待っています";
 "Waiting for the power adapter" = "電源アダプタの接続を待っています";
 "Waiting until the Mac has cooled down" = "Macの温度が下がるのを待っています";
 "Waiting while you shoot" = "撮影中のため待機しています";
@@ -2719,6 +2762,7 @@
 "Your color sets the hue. How light or dark each part is follows from the appearance, so that everything stays readable." = "選んだ色が色相になります。各部分の明るさは外観に従うため、すべて読みやすいままです。";
 "Your name, for the copyright" = "著作権表示に使うあなたの名前";
 "Your next photo will be" = "次の写真の名前";
+"Your note" = "メモの内容";
 "Your own lines" = "自分のライン";
 "Your photos and marks stay as they are. Clickstop starts learning again with the next photos you mark." = "写真とマークはそのままです。次にマークを付けた写真から、もう一度学習を始めます。";
 "Your photos are in 2 places" = "写真は2か所に保存されています";
@@ -2753,6 +2797,7 @@
 "at the top" = "上";
 "at the top left" = "左上";
 "at the top right" = "右上";
+"automatic" = "自動";
 "back" = "戻る";
 "balanced pictures" = "バランスのよい構図";
 "beside the live view" = "ライブビューの横";
