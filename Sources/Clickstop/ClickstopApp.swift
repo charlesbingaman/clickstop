@@ -49,7 +49,7 @@ struct ClickstopApp: App {
         .commandsRemoved()
 
         Window("Clickstop Trial and Purchase", id: Purchases.window) {
-            OfferView(purchases: delegate.model.purchases).frame(width: 520).fixedSize(horizontal: false, vertical: true)
+            OfferView(purchases: delegate.model.purchases).frame(width: 520).fixedSize(horizontal: false, vertical: true).walksByKeys()
         }
         .windowResizability(.contentSize)
         .commandsRemoved()

@@ -129,6 +129,9 @@ import Testing
         try await check("Activity Log", ActivityView(log: model.log) { "" }, CGSize(width: 760, height: 520), enough: 0)
         try await check("Phone Remote", PhoneRemoteView(remote: model.phone))
         try await check("Wi-Fi", WirelessView(wireless: model.wireless))
+        // Without looking for a trial, because the tests of that keep it in the same place.
+        let purchases = Purchases(shop: try #require(PretendShop("new")), holdsDemo: true, now: { Date() })
+        try await check("Trial and Purchase", OfferView(purchases: purchases).frame(width: 520), enough: 3)
         try await check("Connect a Camera", ConnectionHelp(model: model, help: settings.help), CGSize(width: 800, height: 700))
     }
 
