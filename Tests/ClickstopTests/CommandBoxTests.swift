@@ -263,6 +263,13 @@ import Testing
         let look = model.desk.adjustment
         #expect(abs(look.exposure - 1.33) < 0.01 && (look.tint == 10 || look.balance != nil) && look.crop != nil, "\(look)")
         #expect(settings.choices.cull.showsAdjusting && model.camera.values[.aperture] == aperture)
+        // Exported while the crop is still drawn, it goes along.
+        model.desk.toggleCropping()
+        model.desk.chooseCropRatio(FrameRatio(4, 5))
+        model.export(model.desk.items)
+        let crop = try #require(model.desk.current.flatMap { model.desk.marks.adjustment(of: $0.id).crop })
+        #expect(model.desk.cropping == nil && model.exported != nil && crop != look.crop)
+        model.exported = nil
         type("a stop darker", in: desk)
         try await until { abs(model.desk.adjustment.exposure - 0.33) < 0.01 }
         type("remove the crop", in: desk)
