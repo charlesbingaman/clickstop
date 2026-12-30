@@ -7,8 +7,9 @@ import Testing
 @testable import Clickstop
 
 /// Tab gets to every control of every window, each has a name for VoiceOver, and none is too small for a finger.
+/// Not beside the other tests: about 30 windows and VoiceOver's look at them keep the main thread so busy that tests with a camera run out of time.
 @MainActor
-@Suite(.serialized) struct KeyWalkTests {
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["WINDOWS"] != nil, "It needs a run of its own: WINDOWS=1 swift test --filter KeyWalkTests")) struct KeyWalkTests {
     /// What VoiceOver finds in a window.
     private struct Control {
         let role: String, name: String, frame: CGRect, isEnabled: Bool
