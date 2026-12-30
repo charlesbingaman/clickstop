@@ -1761,11 +1761,7 @@ final class ShootingModel: ObservableObject {
                     timings.add(.setting, since: began)
                     // The camera confirms with an event. Without one, its own value counts. What is on screen can be older
                     // than the answer, so there is always time for the news to get here.
-                    let sent = ContinuousClock.now
-                    while wanted[setting] == next, camera.values[setting] != next,
-                          ContinuousClock.now - sent < .milliseconds(500) {
-                        try await Task.sleep(for: .milliseconds(10))
-                    }
+                    try await Patience.wait(.milliseconds(500), every: .milliseconds(10)) { wanted[setting] != next || camera.values[setting] == next }
                     guard wanted[setting] == next else { continue }
                     // Said without a message on screen, because some values follow a moment later.
                     if camera.values[setting] != next {

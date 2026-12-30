@@ -132,8 +132,7 @@ final class AutomationDesk: ScriptedApp {
 
     private func send(_ value: SettingValue, to setting: CameraSetting) async throws -> String {
         model.set(setting, to: value)
-        let end = ContinuousClock.now + .seconds(3)
-        while model.camera.values[setting] != value, model.isConnected, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
+        try await Patience.wait(.seconds(3), every: .milliseconds(10)) { model.camera.values[setting] == value || !model.isConnected }
         guard model.camera.values[setting] == value else { throw ScriptProblem("The camera did not take \(value.name) as \(setting.words). It is on \(model.camera.values[setting]?.name ?? "nothing").") }
         return value.name
     }
