@@ -956,9 +956,9 @@ final class ShootingModel: ObservableObject {
     /// smallest file goes first: with RAW+JPEG, the picture shows sooner.
     private func enqueue(_ objects: [CameraObject], from session: any RemoteCamera, of name: String?) {
         for object in objects { log.add(.photo, "The camera announced \(object.fileName), \(object.size / 1_000_000) MB") }
-        let objects = purchases.isBasic ? leave(objects, of: session) : objects
-        for movie in objects where movie.isMovie { copy(movie: movie, from: session, of: name) }
-        let objects = objects.filter { !$0.isMovie }
+        let wanted = purchases.isBasic ? leave(objects, of: session) : objects
+        for movie in wanted where movie.isMovie { copy(movie: movie, from: session, of: name) }
+        let objects = wanted.filter { !$0.isMovie }
         guard !objects.isEmpty else { return }
         for object in objects { coming.arrived(object.fileName) }
         if !series.isRunning { awake.used() }
