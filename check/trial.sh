@@ -13,18 +13,18 @@ again() { # keeps the photos of the start before
 bar() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu bar item \"$2\" of menu bar 1"; sleep 1.5; full "$1"; osascript -e 'tell application "System Events" to key code 53'; sleep 1; }
 key() { osascript -e "tell application \"System Events\" to keystroke \"$1\"${2:+ using $2}"; sleep "${3:-1.5}"; }
 code() { osascript -e "tell application \"System Events\" to key code $1"; sleep "${2:-1.5}"; }
-start "$dark" --trial running; shot 01-trial-running
-for n in 1 2 3; do code 49 4; done; shot 02-trial-photos; stop
+start "$dark" --trial running; /tmp/ax $pid press "Skip"; sleep 2
+for n in 1 2 3 4; do code 49 4; done; shot 02-trial-photos; stop
 defaults delete app.clickstop.tryout access 2> /dev/null
 again "$dark" --trial over; shot 10-free-dark
-code 49 1.6; shot 11-free-new-photo; sleep 3; shot 12-free-after
-for m in Clickstop View Camera Photo File Window; do bar "20-menu-$m" "$m"; done
-osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get name of every menu bar item of menu bar 1"
-key i "{command down, shift down}" 2; full 21-offer; /tmp/ax $pid list | grep -E "AXButton|AXPopUp|AXMenuButton" | sort | uniq -c | head -90 > $out/buttons.txt
-key w "command down"; key 2 "command down" 4; shot 30-library; stop
-again "$light" --trial over; shot 40-free-light; key k "command down" 1; key "series" "" 2; full 41-bar-series; code 53; code 53
-key 2 "command down" 4; shot 42-library-light; key 1 "command down" 2; key , "command down" 3; full 43-settings; stop
-W=1100 H=720 again "$light" --trial over; shot 50-small-light; stop
-start "$dark" --trial over; key 2 "command down" 4; shot 60-empty-library; key a "{command down, option down}" 2; key 1 "command down" 2; shot 61-all-controls; stop
-start "$light" --trial bought; shot 70-bought; stop
+code 49 0; for n in 1 2 3 4 5 6 7 8; do shot 11-glance-$n; done
+/tmp/ax $pid press "All Controls"; sleep 2; shot 12-all-controls
+/tmp/ax $pid press "Demo camera"; sleep 2; full 13-camera-details; code 53
+key 2 "command down" 4; shot 30-library; code 124; code 36 "" 4; shot 31-library-photo; stop
+again "$light" --trial over; key 2 "command down" 4; shot 42-library-light; key 1 "command down" 2; key , "command down" 3
+for p in Files Setups Automation; do /tmp/ax $pid press $p; sleep 2; full 43-settings-$p; done; stop
+W=1100 H=720 again "$light" --trial over; shot 50-small-light; key 2 "command down" 4; shot 51-small-library; stop
+W=1440 H=900 start "$dark" --trial new; screencapture -x -o -t png -l "$(/tmp/window $pid)" $out/buy-trial.png; stop
+W=1440 H=900 start "$dark" --trial over; screencapture -x -o -t png -l "$(/tmp/window $pid)" $out/buy-under.png; key i "{command down, shift down}" 2; screencapture -x -o -t png -l "$(/tmp/window $pid)" $out/buy-window.png; screencapture -x -t png $out/buy-full.png; osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {position, size} of every window"; stop
+start "$light" --trial bought; /tmp/ax $pid press "Skip"; sleep 2; shot 70-bought; stop
 true

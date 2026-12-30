@@ -5,10 +5,11 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: trial-look
+  group: trial-look-2
   cancel-in-progress: true
 jobs:
   tests:
+    if: false
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -19,7 +20,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: offers, path: shots, retention-days: 1 }
   look:
-    if: false
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
