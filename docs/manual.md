@@ -1472,6 +1472,8 @@ One button for everyone who waits for a photo.
 
 Choose photos in the library, open one, or pick them while culling, and press `⌘E`. Clickstop remembers what you chose, so the next time it is `⌘E` and `Return`.
 
+It all works from the keyboard: `←` and `→` choose where the photos go, `Tab` goes on to the format and the size, and the arrow keys change them.
+
 - **AirDrop, Mail, Messages**: The Mac’s own windows open with the photos in them.
 - **Folder**: For a client, a drive or another program. Nothing in it is replaced.
 - **Lightroom Classic**: Adds the photos where they are, with their marks. It has to be [set up](#lightroom) once.

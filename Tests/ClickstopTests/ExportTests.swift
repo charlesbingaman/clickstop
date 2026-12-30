@@ -144,6 +144,13 @@ import Testing
         #expect(old.choices.showsAllControls && !old.choices.beganSimple && old.choices.showsGuides)
     }
 
+    @Test func arrowsGoThroughAChoiceAndEndAtItsLast() {
+        let all = ExportSheet.edges
+        #expect(ExportSheet.step(from: 2048, by: 1, in: all) == 3000 && ExportSheet.step(from: 2048, by: -1, in: all) == 1500)
+        #expect(ExportSheet.step(from: 4096, by: 1, in: all) == 4096 && ExportSheet.step(from: 1500, by: -1, in: all) == 1500)
+        #expect(ExportSheet.step(from: 7, by: 1, in: all) == 1500, "A size from another version")
+    }
+
     @Test func aNameIsAskedForOnceThereIsACamera() {
         let kept = Storage.defaults.data(forKey: "shoots")
         defer { Storage.defaults.set(kept, forKey: "shoots") }
