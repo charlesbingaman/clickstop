@@ -17,6 +17,14 @@ final class PhotoClipboard: NSResponder, NSMenuItemValidation {
     @objc func copy(_ sender: Any?) { actions?.copyPhotos?() }
     @objc func paste(_ sender: Any?) { actions?.pastePhotos?() }
 
+    /// As in the Finder, where a click on a folder and Command-A select what is in it.
+    /// - Returns: false if the photos of a shoot do not show.
+    func selectAll() -> Bool {
+        guard let actions, !actions.hasSheet, actions.isGrid else { return false }
+        actions.library.selectAll()
+        return true
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(copy(_:)): actions?.copyPhotos != nil
@@ -24,6 +32,11 @@ final class PhotoClipboard: NSResponder, NSMenuItemValidation {
         default: true
         }
     }
+}
+
+extension NSEvent {
+    /// Command-A.
+    var isSelectAll: Bool { charactersIgnoringModifiers == "a" && modifierFlags.intersection([.command, .shift, .option, .control]) == .command }
 }
 
 extension AppActions {

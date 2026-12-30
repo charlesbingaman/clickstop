@@ -74,6 +74,8 @@ final class InputMonitor {
         guard let window, let source = event.window, window.attachedSheet == nil else { return false }
         if isCovered() { return event.type == .keyDown && source === window && !(source.firstResponder is NSText) && onEarlyKey(event) }
         if event.type == .keyDown {
+            // The sidebar keeps the keyboard after a click on a shoot, and would take Select All for itself.
+            if source === window, source.firstResponder is NSTableView, event.isSelectAll, clipboard.selectAll() { return true }
             guard source === window || source.parent === window, !(source.firstResponder is NSText), isForScreen(event) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
             if NSApp.isFullKeyboardAccessEnabled, source.firstResponder !== source, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
