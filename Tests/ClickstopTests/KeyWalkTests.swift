@@ -18,7 +18,7 @@ import Testing
     private static let roles: Set<NSAccessibility.Role> = [.button, .checkBox, .radioButton, .popUpButton, .menuButton, .slider, .incrementor, .textField, .textArea, .disclosureTriangle, .colorWell]
 
     private func controls(in window: NSWindow) -> [Control] {
-        var found: [Control] = [], seen = Set<ObjectIdentifier>()
+        var found: [Control] = [], seen = Set<ObjectIdentifier>(), hasDate = false
         func look(_ element: AnyObject) {
             guard seen.insert(ObjectIdentifier(element)).inserted else { return }
             if let role = element.accessibilityRole?() ?? nil, Self.roles.contains(role), let frame = element.accessibilityFrame?(), frame.width > 0 {
@@ -28,11 +28,14 @@ import Testing
                 let isEnabled = element.isAccessibilityEnabled?() ?? true
                 found.append(Control(role: role.rawValue, name: words.compactMap { $0 }.first { !$0.isEmpty } ?? "", frame: window.convertFromScreen(frame), isEnabled: isEnabled))
             }
+            if element.accessibilityRole?()??.rawValue == "AXDateTimeArea" { hasDate = true }
             // Inside of these are parts of the control and no controls.
             if let role = element.accessibilityRole?() ?? nil, [.scrollBar, .incrementor, .slider, .popUpButton].contains(role) || (role == .textField && element is NSControl) { return }
             for child in (element.accessibilityChildren?() ?? nil) ?? [] { look(child as AnyObject) }
         }
         if let content = window.contentView { look(content) }
+        // The Mac's own arrows beside a date have no name of their own.
+        if hasDate { found.removeAll { $0.role == NSAccessibility.Role.incrementor.rawValue && $0.name.isEmpty } }
         return found
     }
 
@@ -204,6 +207,23 @@ import Testing
         let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                                   characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
         if !KeyWalk.shared.handle(event, in: window) { window.firstResponder?.keyDown(with: event) }
+    }
+
+    /// A small button can be pressed a little beside it, and not farther away.
+    @Test func smallButtonsAreLargerForAFinger() async throws {
+        let chosen = Chosen()
+        let window = try await open(Button { chosen.presses += 1 } label: { Color.red.frame(width: 14, height: 14) }.buttonStyle(.keyed(.plain)).padding(40))
+        func click(beside x: CGFloat) throws {
+            for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try #require(NSEvent.mouseEvent(with: kind, location: NSPoint(x: 47 + x, y: 47), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                window.sendEvent(event)
+            }
+        }
+        try click(beside: 9)
+        #expect(chosen.presses == 1)
+        try click(beside: 20)
+        #expect(chosen.presses == 1)
+        window.orderOut(nil)
     }
 
     @Test func arrowsChooseAndSpacePresses() async throws {

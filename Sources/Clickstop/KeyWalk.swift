@@ -28,7 +28,7 @@ final class KeyWalk {
     func owns(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, let window = event.window, !NSApplication.shared.isFullKeyboardAccessEnabled else { return false }
         if Self.step(for: event) != nil { return takesTab(in: window) || Self.panel(of: window) != nil }
-        return isWalking(in: window) && (Self.arrow(for: event) != nil || Self.isPress(event))
+        return isWalking(in: window) && (Self.arrow(for: event) != nil || Self.isPress(event) || event.keyCode == 53)
     }
 
     /// A panel that hangs on something in the window. The window often keeps the keys when it opens.
@@ -82,6 +82,11 @@ final class KeyWalk {
             return takesTab(in: window) && go(step, in: window)
         }
         guard isWalking(in: window) else { return false }
+        // Esc gives the shooting window its own keys back.
+        if event.keyCode == 53, window === main {
+            walked = nil
+            return window.makeFirstResponder(nil)
+        }
         if let spot = window.firstResponder as? KeyStop.Spot, let arrow = KeyArrow(rawValue: event.keyCode), spot.turn?(arrow, event.modifierFlags.contains(.option)) == true { return true }
         return Self.arrow(for: event).map { turn($0, in: window) } ?? false
     }
@@ -105,7 +110,7 @@ final class KeyWalk {
         if let text = window.firstResponder as? NSTextView, text.hasMarkedText() || (text.isEditable && !text.isFieldEditor && !(text is TabLeaves)) { return false }
         let stops = Self.stops(in: window)
         guard !stops.isEmpty else { return false }
-        let now = Self.holder(in: window).flatMap { holder in stops.firstIndex { $0 === holder || holder.isDescendant(of: $0) } }
+        let now = Self.holder(in: window).flatMap { holder in stops.firstIndex { $0 === holder } ?? stops.lastIndex { holder.isDescendant(of: $0) } }
         // After the last one, the shooting window has its own keys back.
         if window === main, let now, !stops.indices.contains(now + step) {
             walked = nil
@@ -140,6 +145,13 @@ final class KeyWalk {
             all += WalkPlace.inOrder(frame.subviews.filter { $0 !== content }.flatMap(places)).filter { view in (view is KeyStop.Spot || view is NSControl) && !own.contains { $0 === view } }
         }
         if let rows = shared.rows, rows.window() === window { all.removeAll { $0 is NSPopUpButton } }
+        // The words at both ends of a slider are buttons for the Mac. The arrow keys do the same.
+        let sliders = all.filter { $0 is NSSlider }.map { $0.convert($0.bounds, to: nil) }
+        all.removeAll { view in
+            guard view is NSButton, !(view is NSPopUpButton) else { return false }
+            let place = view.convert(view.bounds, to: nil)
+            return sliders.contains { abs($0.midY - place.midY) < 6 && $0.insetBy(dx: -10, dy: 0).intersects(place) }
+        }
         let holder = holder(in: window), spots = all.compactMap { $0 as? KeyStop.Spot }
         let groups = Dictionary(grouping: spots.filter { $0.group != nil }, by: \.group)
         return all.filter { view in
@@ -439,7 +451,7 @@ struct KeyedButtonStyle<Look: PrimitiveButtonStyle>: PrimitiveButtonStyle {
 
         var body: some View {
             Button(configuration).buttonStyle(look)
-                .background { if isEnabled { Color.clear.contentShape(TouchReach()).gesture(TapGesture().onEnded(configuration.trigger)).accessibilityHidden(true) } }
+                .background { if isEnabled { TouchPlate(press: configuration.trigger).padding(.horizontal, -TouchReach.most.width).padding(.vertical, -TouchReach.most.height) } }
                 .pressedByKeys(corner: corner, press: configuration.trigger)
         }
     }
@@ -448,8 +460,32 @@ struct KeyedButtonStyle<Look: PrimitiveButtonStyle>: PrimitiveButtonStyle {
 /// As large as Apple's guidelines ask for on the Mac, where the button is smaller. Only a little beside it, so that it stays off the next one.
 struct TouchReach: Shape {
     static let side: CGFloat = 28
+    static let most = CGSize(width: 4, height: 5)
 
-    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: -min(max(Self.side - rect.width, 0) / 2, 4), dy: -min(max(Self.side - rect.height, 0) / 2, 5))) }
+    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: -min(max(Self.side - rect.width, 0) / 2, Self.most.width), dy: -min(max(Self.side - rect.height, 0) / 2, Self.most.height))) }
+}
+
+/// Presses the button in front of it when someone touches or clicks just beside it. No gesture, because VoiceOver would find that as a button without a name.
+private struct TouchPlate: NSViewRepresentable {
+    let press: () -> Void
+
+    final class Plate: NSView {
+        var press: () -> Void = {}
+
+        private func reaches(_ point: NSPoint) -> Bool { TouchReach().path(in: bounds.insetBy(dx: TouchReach.most.width, dy: TouchReach.most.height)).contains(point) }
+        override func hitTest(_ point: NSPoint) -> NSView? { reaches(convert(point, from: superview)) ? self : nil }
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with event: NSEvent) { if reaches(convert(event.locationInWindow, from: nil)) { press() } }
+    }
+
+    func makeNSView(context: Context) -> Plate {
+        let plate = Plate()
+        plate.setAccessibilityElement(false)
+        return plate
+    }
+
+    func updateNSView(_ plate: Plate, context: Context) { plate.press = press }
 }
 
 extension PrimitiveButtonStyle {
