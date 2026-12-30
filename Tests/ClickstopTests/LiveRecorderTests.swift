@@ -16,7 +16,7 @@ import Testing
             try await Task.sleep(for: .milliseconds(150))
             recorder.add(picture)
         }
-        let file = try #require(try await recorder.stop()), movie = AVURLAsset(url: file)
+        let file = try #require(try await recorder.stop()).file, movie = AVURLAsset(url: file)
         let track = try #require(try await movie.loadTracks(withMediaType: .video).first)
         let first = try #require(try await track.load(.segments).first)
         #expect(!first.isEmpty)

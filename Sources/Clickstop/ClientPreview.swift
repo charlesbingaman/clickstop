@@ -170,8 +170,9 @@ enum PreviewStudio {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for number in 1... {
             let file = folder.appendingPathComponent(name + ShootFiles.previewEnding + (number == 1 ? "" : " \(number)") + ".jpg")
+            if FileManager.default.fileExists(atPath: file.path) { continue }
             do {
-                try (data as Data).write(to: file, options: .withoutOverwriting)
+                try (data as Data).writeNew(to: file)
                 return file
             } catch CocoaError.fileWriteFileExists { continue }
         }
