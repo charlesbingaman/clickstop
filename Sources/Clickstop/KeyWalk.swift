@@ -450,9 +450,18 @@ struct KeyedButtonStyle<Look: PrimitiveButtonStyle>: PrimitiveButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
-            Button(configuration).buttonStyle(look)
+            button
                 .background { if isEnabled { TouchPlate(press: configuration.trigger).padding(.horizontal, -TouchReach.most.width).padding(.vertical, -TouchReach.most.height) } }
                 .pressedByKeys(corner: corner, press: configuration.trigger)
+        }
+
+        /// VoiceOver finds a borderless button without its name once another view lies behind it, unless it is an element by itself before that.
+        @ViewBuilder private var button: some View {
+            if Look.self == BorderlessButtonStyle.self {
+                Button(configuration).buttonStyle(look).accessibilityElement(children: .combine)
+            } else {
+                Button(configuration).buttonStyle(look)
+            }
         }
     }
 }
