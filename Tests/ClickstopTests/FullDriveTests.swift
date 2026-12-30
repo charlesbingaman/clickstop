@@ -148,7 +148,9 @@ private final class SmallDrive {
         // Nobody has to do anything but make room.
         try drive.makeRoom()
         try await until("followed") { copies.left == 0 }
-        #expect(drive.files.count == 6 && copies.fault == nil)
+        let files = drive.files
+        #expect(files.count == 6, "\(files)")
+        #expect(copies.fault == nil)
         #expect(copies.hasBoth(ShootFiles.photos(in: shoot).flatMap { $0 }))
         await copies.finish()
     }

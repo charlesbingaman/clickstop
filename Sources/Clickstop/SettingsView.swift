@@ -90,7 +90,8 @@ struct SettingsView: View {
                 .monospacedDigit()
             }
         }
-        .frame(width: 720)
+        // Longer words above the pages. Ten of them have to fit.
+        .frame(width: WordTable.shared.isEnglish ? 720 : 820)
         .fixedSize(horizontal: false, vertical: true)
         .environment(\.keys, settings.keys)
     }
