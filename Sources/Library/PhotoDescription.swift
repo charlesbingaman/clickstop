@@ -60,6 +60,33 @@ public struct PhotoDescription: Codable, Equatable, Sendable {
         }.joined(separator: " ")
     }
 
+    /// What someone feels cannot be seen either, and the EU has strict rules for software that judges it. A smile can be seen
+    /// and stays, "happy" and "serious" go.
+    private static let feelings: Set<String> = [
+        "afraid", "amused", "angry", "annoyed", "anxious", "ashamed", "bored", "calm", "cheerful", "confident", "confused", "content", "contented", "delighted", "depressed", "determined", "disgusted",
+        "embarrassed", "emotional", "excited", "fearful", "frustrated", "gloomy", "happy", "joyful", "melancholic", "melancholy", "nervous", "neutral", "pensive", "proud", "relaxed", "sad", "satisfied",
+        "scared", "serene", "serious", "shy", "somber", "stern", "stressed", "surprised", "tense", "thoughtful", "unhappy", "upset", "worried", "happiness", "joy", "sadness", "anger", "fear", "surprise",
+    ]
+
+    /// Whether a keyword says nothing but a feeling, such as "serious" or "calm expression".
+    public static func isFeeling(_ text: String) -> Bool {
+        let words = text.lowercased().split { !$0.isLetter }.map(String.init), around: Set<String> = ["a", "an", "and", "very", "slightly", "look", "looking", "expression", "face", "mood", "emotion", "person", "people"]
+        return words.contains(where: feelings.contains) && words.allSatisfy { feelings.contains($0) || around.contains($0) }
+    }
+
+    /// "A happy person with a calm expression in a kitchen" becomes "A person in a kitchen". Things keep their words, as in "a happy birthday card".
+    public static func withoutFeelings(_ text: String) -> String {
+        let some = "(?:" + feelings.sorted().joined(separator: "|") + ")", several = "\\b(?:(?:very|slightly) )?\(some)(?:(?:,| and|, and) \(some))*"
+        var text = text
+        for (pattern, new) in [
+            (",? (?:with|and|wearing|has|having) (?:an? |their )?\(several) (?:facial )?(?:expression|look|face|gaze|mood)s?(?: on their faces?)?\\b", ""),
+            (",? (?:looking|looks|appearing|appears|seeming|seems|feeling|feels) \(several)\\b", ""),
+            ("\\b([Aa])n? \(several) (?=(?:young |small |little )?(?:person|child|baby|couple|family|group|crowd|bride|groom|model|chef|toddler|teenager)\\b)", "$1 "),
+            ("\(several) (?=(?:young |small |little )?(?:people|children|babies|faces|friends)\\b)", ""),
+        ] { text = text.replacingOccurrences(of: pattern, with: new, options: [.regularExpression, .caseInsensitive]) }
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
     /// Says what is there instead of "This image shows".
     static func tidy(caption: String) -> String {
         var text = caption.split(whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: "\"\u{201C}\u{201D} "))
@@ -93,7 +120,8 @@ public struct SearchWords: Sendable {
     let hasClosedEyes: Bool
 
     public init(_ description: PhotoDescription) {
-        order = ([description.caption] + description.keywords + description.details).flatMap(Self.parts)
+        // Descriptions from before may still have a feeling in them.
+        order = ([description.caption] + description.keywords + description.details.filter { !PhotoDescription.isFeeling($0) }).flatMap(Self.parts)
         // A photo of someone is a portrait, though the Mac seldom says so.
         words = Set(order).subtracting([""]).union(description.gazes.isEmpty ? [] : ["portrait"])
         (gazes, faces, hasClosedEyes) = (Set(description.gazes), description.gazes.count, description.hasClosedEyes)
@@ -151,7 +179,7 @@ public struct SearchWords: Sendable {
 
     private static let kin: [String: Set<String>] = {
         // Each of the first words finds the others of its row.
-        let same = ["laughing smiling grinning laughter smile", "happy joyful cheerful smiling laughing", "sad serious somber", "woman lady female", "man male gentleman guy", "kid child boy girl toddler children",
+        let same = ["laughing smiling grinning laughter smile", "woman lady female", "man male gentleman guy", "kid child boy girl toddler children",
                     "baby infant newborn", "sunglasses shades", "glasses eyeglasses spectacles", "outdoors outside outdoor", "indoors inside indoor", "couch sofa", "cup mug teacup", "sneakers trainers shoes",
                     "phone smartphone cellphone", "gray grey", "bottle flask vial", "dish plate bowl", "dessert cake pastry", "closeup macro", "sea ocean", "photographer camera", "wood wooden", "hat cap beanie", "dress gown", "background backdrop"]
         // The Mac writes "person" for everyone, so these find all people it described.
