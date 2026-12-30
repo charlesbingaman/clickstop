@@ -419,7 +419,10 @@ private struct LibrarySidebar: View {
     }
 
     @ViewBuilder private func menu(_ shoot: ShootFolder, _ parts: [ShootFolder]) -> some View {
-        if parts == [shoot] { Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) } }
+        if parts == [shoot] {
+            Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) }
+            Button("Paste Photos", systemImage: "doc.on.clipboard") { library.paste(into: shoot.folder) }
+        }
         Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting([shoot.folder]) }
         if let root = library.extraRoots.first(where: { shoot.folder == $0 || shoot.folder.path.hasPrefix($0.path + "/") }) {
             if library.isElsewhere(shoot.folder) {
@@ -637,7 +640,7 @@ private struct PhotoGrid: View, Equatable {
                 Task { _ = inSight.show(id) }
             }
         }
-        // Lets Select All and Copy in the Edit menu find the photos.
+        // Lets Select All in the Edit menu find the photos. Copy and Paste are in PhotoClipboard.
         .focusable()
         .focusEffectDisabled()
         .focused($hasFocus)
@@ -649,7 +652,6 @@ private struct PhotoGrid: View, Equatable {
             Task { hasFocus = true }
         })
         .onCommand(#selector(NSResponder.selectAll(_:)), perform: library.selectAll)
-        .onCopyCommand { library.selectedItems.flatMap(\.record.files).map { NSItemProvider(object: $0 as NSURL) } }
     }
 
     @ViewState private var width: CGFloat = 800
@@ -850,6 +852,10 @@ private struct PhotoItems: View {
         Button("Rotate Left", systemImage: "rotate.left") { turn(by: -90) }
         Button("Rotate Right", systemImage: "rotate.right") { turn(by: 90) }
         Divider()
+        Button("Copy", systemImage: "doc.on.doc") {
+            choose()
+            library.putOnClipboard(library.selectedItems)
+        }
         Button("Export…", systemImage: "square.and.arrow.up") {
             choose()
             library.export(library.selectedItems)
