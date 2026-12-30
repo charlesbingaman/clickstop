@@ -22,7 +22,9 @@ import Testing
         func look(_ element: AnyObject) {
             guard seen.insert(ObjectIdentifier(element)).inserted else { return }
             if let role = element.accessibilityRole?() ?? nil, Self.roles.contains(role), let frame = element.accessibilityFrame?(), frame.width > 0 {
-                let words = [element.accessibilityLabel?() ?? nil, element.accessibilityTitle?() ?? nil, (element.accessibilityTitleUIElement?() ?? nil).flatMap { ($0 as AnyObject).accessibilityValue?() ?? nil }.map { "\($0)" }, element.accessibilityPlaceholderValue?() ?? nil]
+                let title = (element.accessibilityTitleUIElement?() ?? nil).flatMap { ($0 as AnyObject).accessibilityValue?() ?? nil }.map { "\($0)" }
+                var words: [String?] = [element.accessibilityLabel?() ?? nil, element.accessibilityTitle?() ?? nil]
+                words += [title, element.accessibilityPlaceholderValue?() ?? nil]
                 let isEnabled = element.isAccessibilityEnabled?() ?? true
                 found.append(Control(role: role.rawValue, name: words.compactMap { $0 }.first { !$0.isEmpty } ?? "", frame: window.convertFromScreen(frame), isEnabled: isEnabled))
             }
