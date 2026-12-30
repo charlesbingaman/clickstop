@@ -32,4 +32,8 @@ click_at() { read -r x y <<< "$(osascript -e "tell application \"System Events\"
 maps() { export LIB=/tmp/libs/stack; start 1512 945 "$midnight" '{}'; open_first; key M "shift down" 5; click_at 638 749; shot map-1-stack; click_at 720 749; shot map-2-saved; find /tmp/library -name "*preview*" >> "$out/build.txt"; stop
     export LIB=/tmp/libs/night; start 1512 945 "$midnight" '{}'; open_first; key M "shift down" 5; shot map-3-hdr; click_at 638 749; shot map-4-hdr; stop; }
 big() { export LIB=/tmp/libs/big; start 1512 945 "$midnight" '{}'; open_first; key M "shift down" 0; for n in 1 2 3 4 5 6 7 8; do date +%s.%N >> "$out/build.txt"; ps -o rss= -p $app >> "$out/build.txt"; screencapture -x -t jpg "$out/big-$n.jpg"; sleep 0.7; done; stop; }
+speak() { export LIB=/tmp/libs/$2; start 1100 720 "$midnight" '{}' -AppleLanguages "($1)"; open_first; key M "shift down" 6; shot lang-$1-$2; stop; }
+languages() { for l in de fr es it ja; do speak $l stack; speak $l gaps; done; speak de night; speak fr night; }
+free() { export LIB=/tmp/libs/stack; start 1512 945 "$midnight" '{}' --trial over; open_first; shot free-1-star; key M "shift down" 4; shot free-2-offer; stop; }
+walk() { export LIB=/tmp/libs/stack; start 1512 945 "$midnight" '{}'; open_first; key M "shift down" 6; shot walk-0; click_at 620 749; for n in 1 2 3; do code 48 "" 0.6; shot walk-$n; done; stop; }
 for scene in "$@"; do "$scene"; done

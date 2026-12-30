@@ -3,7 +3,7 @@ on:
   push:
     branches: [combined-look]
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: combined-look
   cancel-in-progress: true
@@ -31,10 +31,10 @@ jobs:
           for tool in mode window click; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
           /tmp/mode | tee shots/modes.txt; sleep 2
           defaults write com.apple.dock autohide -bool true; killall Dock
-          bash check/look.sh shots maps big gaps
-      - name: Hand over
+          bash check/look.sh shots languages free walk
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: |
-          mkdir out && cp -R shots out/ && cd out && git init -q -b combined-pictures && git add -A
-          git -c user.name=look -c user.email=look@localhost commit -qm "Pictures, to be deleted"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" combined-pictures
+        with:
+          name: shots
+          path: shots
+          retention-days: 1
