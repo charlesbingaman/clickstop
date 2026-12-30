@@ -14,5 +14,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
-        with: { path: .build, key: "look-${{ github.sha }}", restore-keys: "look-" }
-      - run: swift build --build-tests 2>&1 | grep -E "error|Compiling|Build" | sort -u | tail -150; exit ${PIPESTATUS[0]}
+        with: { path: .build, key: "app-${{ github.sha }}", restore-keys: "app-" }
+      - run: scripts/make-app.sh && tar -czf app.tgz -C dist Clickstop.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.tgz, retention-days: 1 }
+  look:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { lang: [de, fr, es, it, ja] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - run: |
+          mkdir -p app shots; tar -xzf app.tgz -C app
+          for tool in mode; do clang -fobjc-arc -framework AppKit check/$tool.m -o /tmp/$tool; done
+          /tmp/mode > shots/modes.txt; sleep 2; defaults write com.apple.dock autohide -bool true; killall Dock
+          check/look.sh shots ${{ matrix.lang }} main windows buy first
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.lang }}", path: shots, retention-days: 1 }
