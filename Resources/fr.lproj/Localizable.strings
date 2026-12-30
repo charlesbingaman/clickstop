@@ -71,7 +71,7 @@
 "%@ h %@ min" = "%@ h %@ min";
 "%@ had no such file" = "%@ sans ce fichier";
 "%@ has no Auto in %@" = "%@ n’a pas d’Auto en %@";
-"%@ has no effect in %@" = "%@ n’a pas d’effet en %@";
+"%@ has no effect in %@" = "%@ sans effet en %@";
 "%@ has no second copy yet. %@" = "%@ n’a pas encore de deuxième copie. %@";
 "%@ has room for about %@ photos." = "%@ a de la place pour environ %@ photos.";
 "%@ has room for about %@." = "%@ a de la place pour environ %@.";
@@ -125,6 +125,7 @@
 "%@ not described yet and may be missing here." = "%@ pas encore décrites et peuvent manquer ici.";
 "%@ not described yet and may be missing here. %@." = "%@ pas encore décrites et peuvent manquer ici. %@.";
 "%@ not imported" = "%@ non importées";
+"%@ notes" = "%@ notes";
 "%@ of %@" = "%@ sur %@";
 "%@ of %@ Right Away" = "%@ sur %@ du premier coup";
 "%@ of %@ files" = "%@ fichiers sur %@";
@@ -148,6 +149,7 @@
 "%@ photos copied" = "%@ photos copiées";
 "%@ photos exported" = "%@ photos exportées";
 "%@ photos left" = "encore %@ photos";
+"%@ photos ready to paste" = "%@ photos prêtes à coller";
 "%@ photos sent to Lightroom" = "%@ photos envoyées à Lightroom";
 "%@ photos taken in one go" = "%@ photos prises d’affilée";
 "%@ photos were taken without the cable. Choose Import from Camera to sort them." = "%@ photos ont été prises sans le câble. Choisissez Importer depuis l’appareil pour les classer.";
@@ -249,6 +251,7 @@
 "1 more problem" = "1 autre problème";
 "1 movie" = "1 vidéo";
 "1 new photo" = "1 nouvelle photo";
+"1 note" = "1 note";
 "1 other is new. " = "1 autre est nouvelle. ";
 "1 photo" = "1 photo";
 "1 photo copied" = "1 photo copiée";
@@ -257,6 +260,7 @@
 "1 photo is not saved" = "1 photo n’est pas enregistrée";
 "1 photo isn’t on the Mac yet" = "1 photo n’est pas encore sur le Mac";
 "1 photo left" = "Encore 1 photo";
+"1 photo ready to paste" = "1 photo prête à coller";
 "1 photo sent to Lightroom" = "1 photo envoyée à Lightroom";
 "1 place to check" = "1 endroit à vérifier";
 "1 second" = "1 seconde";
@@ -466,6 +470,7 @@
 "Camera Number" = "Numéro de l’appareil";
 "Camera Settings" = "Réglages de l’appareil";
 "Camera and light as in %@" = "Appareil et lumière comme sur %@";
+"Camera controls" = "Commandes de l’appareil";
 "Camera moved %@" = "L’appareil a bougé : %@";
 "Camera moved slightly" = "L’appareil a légèrement bougé";
 "Camera settings" = "Réglages de l’appareil";
@@ -534,6 +539,7 @@
 "Choose a photo in the library, or several with Shift" = "Choisir une photo dans la photothèque, ou plusieurs avec Majuscule";
 "Choose a picture to put behind the subject." = "Choisissez une image à placer derrière le sujet.";
 "Choose a shoot" = "Choisir une séance";
+"Choose a shoot in the sidebar, then paste" = "Choisissez une séance dans la barre latérale, puis collez";
 "Choose an app to open %@ photos." = "Choisissez une app pour ouvrir %@ photos.";
 "Choose an app to open “%@”." = "Choisissez une app pour ouvrir « %@ ».";
 "Choose colors for each view" = "Choisir les couleurs de chaque vue";
@@ -578,6 +584,7 @@
 "Clickstop Help" = "Aide Clickstop";
 "Clickstop Is Unlocked" = "Clickstop est déverrouillé";
 "Clickstop Is Yours" = "Clickstop est à vous";
+"Clickstop Remote" = "Télécommande Clickstop";
 "Clickstop Trial and Purchase" = "Essai et achat de Clickstop";
 "Clickstop has not been tried with the %@ yet. You can go on: it offers what the camera says it can do%@. Take a few test photos first." = "Clickstop n’a pas encore été essayé avec le %@. Vous pouvez continuer : l’app propose ce que l’appareil dit savoir faire%@. Faites d’abord quelques photos d’essai.";
 "Clickstop learns when you mark one photo of a group better than another. After %@ groups it begins to suggest by it. Nothing is ever marked for you." = "Clickstop apprend quand vous notez mieux une photo d’un groupe qu’une autre. Après %@ groupes, il commence à s’en servir pour suggérer. Rien n’est jamais marqué à votre place.";
@@ -602,6 +609,7 @@
 "Close-ups of faces" = "Gros plans des visages";
 "Close. %@ brings it back." = "Fermer. %@ la fait revenir.";
 "Cloudy" = "Nuageux";
+"Code" = "Code";
 "Code for the phone's camera" = "Code pour l’appareil photo du téléphone";
 "Color" = "Couleur";
 "Color Label" = "Étiquette de couleur";
@@ -634,7 +642,7 @@
 "Comparison closed" = "Comparaison fermée";
 "Compensation" = "Correction";
 "Composition" = "Composition";
-"Connect" = "Connexion";
+"Connect" = "Se connecter";
 "Connect %@" = "Connecter %@";
 "Connect Another Device" = "Connecter un autre appareil";
 "Connect a Camera" = "Connectez un appareil photo";
@@ -644,6 +652,7 @@
 "Connect over Wi-Fi…" = "Se connecter en Wi-Fi…";
 "Connect the camera again, and Clickstop copies them. If you quit now, bring them over later with Import from Camera." = "Reconnectez l’appareil, et Clickstop les copie. Si vous quittez maintenant, récupérez-les plus tard avec Importer depuis l’appareil.";
 "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves." = "Connectez l’appareil en USB et allumez-le, ou insérez sa carte mémoire dans un lecteur. Les photos apparaissent ici d’elles-mêmes.";
+"Connect the camera to the Mac" = "Connectez l’appareil photo au Mac";
 "Connect the drive “%@” and try again." = "Connectez le disque « %@ » et réessayez.";
 "Connected" = "Connecté";
 "Connected over Wi-Fi" = "Connecté en Wi-Fi";
@@ -692,6 +701,7 @@
 "Copy Only the JPEG" = "Ne copier que le JPEG";
 "Copy Photos to Folder" = "Copier les photos dans un dossier";
 "Copy Photos to Folder…" = "Copier les photos dans un dossier…";
+"Copy Photos to the Clipboard" = "Copier les photos dans le presse-papiers";
 "Copy Timing Report" = "Copier le rapport de temps";
 "Copy again, into the shoot they were taken for" = "Copier à nouveau, dans la séance pour laquelle elles ont été prises";
 "Copy it before you format the card." = "Copiez-le avant de formater la carte.";
@@ -836,6 +846,7 @@
 "End the tour. You can start it again from the Help menu." = "Terminer la visite. Vous pouvez la relancer depuis le menu Aide.";
 "Ends" = "Fin";
 "Ends the next day" = "Se termine le lendemain";
+"Enter the code" = "Saisir le code";
 "Error %@" = "Erreur %@";
 "Esc" = "Esc";
 "Esc leaves it as it was" = "Esc laisse tout tel quel";
@@ -901,6 +912,7 @@
 "Farther" = "Plus loin";
 "Farther (period)" = "Plus loin (point)";
 "Fast Cull" = "Tri rapide";
+"Favorites" = "Favoris";
 "Fewer Controls" = "Moins de commandes";
 "File" = "Fichier";
 "File Format" = "Format de fichier";
@@ -951,12 +963,12 @@
 "Fluorescent Warm White" = "Fluorescent blanc chaud";
 "Focal length" = "Distance focale";
 "Focus" = "Mise au point";
-"Focus Area" = "Zone de mise au point";
+"Focus Area" = "Zone AF";
 "Focus Before Each Shot" = "Mise au point avant chaque photo";
-"Focus Before Shot" = "Mise au point avant la photo";
+"Focus Before Shot" = "AF avant photo";
 "Focus Controls" = "Commandes de mise au point";
 "Focus Farther" = "Mise au point plus loin";
-"Focus Mode" = "Mode de mise au point";
+"Focus Mode" = "Mode AF";
 "Focus Much Farther" = "Mise au point beaucoup plus loin";
 "Focus Much Nearer" = "Mise au point beaucoup plus proche";
 "Focus Nearer" = "Mise au point plus proche";
@@ -965,14 +977,14 @@
 "Focus Points" = "Collimateurs";
 "Focus Stack" = "Focus stacking";
 "Focus and Framing" = "Mise au point et cadrage";
-"Focus area" = "Zone de mise au point";
+"Focus area" = "Zone AF";
 "Focus before each shot" = "Mise au point avant chaque photo";
 "Focus controls" = "Commandes de mise au point";
 "Focus farther" = "Mise au point plus loin";
 "Focus farther in large steps" = "Mise au point plus loin, à grands pas";
 "Focus in the middle" = "Mise au point au milieu";
 "Focus may be elsewhere" = "La mise au point est peut-être ailleurs";
-"Focus mode" = "Mode de mise au point";
+"Focus mode" = "Mode AF";
 "Focus nearer" = "Mise au point plus proche";
 "Focus nearer in large steps" = "Mise au point plus proche, à grands pas";
 "Focus on a spot" = "Mise au point sur un endroit";
@@ -1057,7 +1069,7 @@
 "Grid" = "Grille";
 "Grid Design" = "Type de repères";
 "Grid Line Set" = "Jeu de repères";
-"Grid Lines" = "Lignes de repère";
+"Grid Lines" = "Repères";
 "Grid Lines for the Client" = "Repères pour le client";
 "Grid line set" = "Jeu de repères";
 "Grid lines" = "Lignes de repère";
@@ -1250,6 +1262,7 @@
 "Last Photo" = "Dernière photo";
 "Last day of your free trial" = "Dernier jour de votre essai gratuit";
 "Last photo" = "Dernière photo";
+"Last photos" = "Dernières photos";
 "Latest photo" = "Dernière photo";
 "Lay Over Live View" = "Superposer à la visée directe";
 "Lay Photo over Live View" = "Superposer la photo à la visée directe";
@@ -1294,6 +1307,7 @@
 "Lightroom Classic is not on this Mac." = "Lightroom Classic n’est pas sur ce Mac.";
 "Lightroom Classic is opening." = "Lightroom Classic s’ouvre.";
 "Lightroom Classic needs a small plug-in from Clickstop, once." = "Lightroom Classic a besoin, une seule fois, d’un petit module de Clickstop.";
+"Light|appearance" = "Clair";
 "Limit for highlights" = "Limite des hautes lumières";
 "Limit for shadows" = "Limite des ombres";
 "Lines at any place and angle" = "Des lignes à n’importe quel endroit et angle";
@@ -1301,12 +1315,14 @@
 "Liquid Glass" = "Liquid Glass";
 "List of keyboard shortcuts" = "Liste des raccourcis clavier";
 "Listening" = "À l’écoute";
+"Live" = "En direct";
 "Live Shooting" = "Prise de vue en direct";
 "Live View" = "Visée directe";
 "Live view" = "Visée directe";
 "Live view did not start again. %@" = "La visée directe n’a pas redémarré. %@";
 "Live view did not start. %@" = "La visée directe n’a pas démarré. %@";
 "Live view stopped. It returns by itself once the camera allows it. %@" = "La visée directe s’est arrêtée. Elle revient d’elle-même dès que l’appareil le permet. %@";
+"Live view. Tap to focus." = "Visée directe. Touchez pour faire la mise au point.";
 "Lock" = "Verrouiller";
 "Lock This Value" = "Verrouiller cette valeur";
 "Long" = "Long";
@@ -1336,6 +1352,8 @@
 "Looks into each photo for the stars you gave it on the camera" = "Cherche dans chaque photo les étoiles données sur l’appareil";
 "Looks soft" = "Semble floue";
 "Loose hair" = "Cheveu rebelle";
+"Love" = "J’aime";
+"Love %@" = "J’aime %@";
 "Loved" = "Aimées";
 "Low" = "Faible";
 "Lower the chosen value" = "Diminuer la valeur choisie";
@@ -1414,6 +1432,7 @@
 "More Camera Settings" = "Autres réglages de l’appareil";
 "More Filters" = "Plus de filtres";
 "More options" = "Plus d’options";
+"More settings" = "Plus de réglages";
 "Morning" = "Matin";
 "Most Stars First" = "Le plus d’étoiles d’abord";
 "Mouse and Trackpad" = "Souris et trackpad";
@@ -1489,8 +1508,10 @@
 "New shoot after a break of" = "Nouvelle séance après une pause de";
 "New shoot “%@”" = "Nouvelle séance « %@ »";
 "New: %@" = "Nouveau : %@";
+"Newer photo" = "Photo plus récente";
 "Newest First" = "Les plus récentes d’abord";
 "Newest Photo" = "Dernière photo";
+"Newest photo" = "Photo la plus récente";
 "Newest pick of this set" = "Dernière photo retenue de ce set";
 "Next" = "Suivant";
 "Next File Name" = "Prochain nom de fichier";
@@ -1514,6 +1535,7 @@
 "Next unrated photo" = "Photo non notée suivante";
 "Next: " = "Suivante : ";
 "Next: **%@**. %@" = "Ensuite : **%@**. %@";
+"Next|photo" = "Suivante";
 "Night" = "Nuit";
 "Night Mode" = "Mode nuit";
 "Night Mode Brightness" = "Luminosité du mode nuit";
@@ -1546,8 +1568,10 @@
 "No color" = "Sans couleur";
 "No command is called “%@” or has that key." = "Aucune commande ne s’appelle « %@ » ni n’a cette touche.";
 "No command is called “%@” or has that key. You can also press the keys in the search field." = "Aucune commande ne s’appelle « %@ » ni n’a cette touche. Vous pouvez aussi appuyer sur les touches dans le champ de recherche.";
+"No connection to the studio. Trying again." = "Pas de connexion au studio. Nouvelle tentative…";
 "No dust or hair found" = "Ni poussière ni cheveu trouvés";
 "No effect in %@" = "Sans effet en %@";
+"No favorites yet. Tap the heart on a photo." = "Pas encore de favoris. Touchez le cœur d’une photo.";
 "No flag" = "Sans sélection";
 "No grays" = "Aucun gris";
 "No key" = "Aucune touche";
@@ -1575,10 +1599,16 @@
 "Not offered now. Look for a switch on the lens" = "Non proposé pour l’instant. Cherchez un commutateur sur l’objectif";
 "Not on this Mac: %@" = "Pas sur ce Mac : %@";
 "Not possible right now" = "Impossible pour l’instant";
+"Not possible right now." = "Impossible pour le moment.";
 "Not right now" = "Pas maintenant";
+"Not sent. The Mac did not answer." = "Non envoyé. Le Mac n’a pas répondu.";
+"Not sent. Try again." = "Non envoyée. Réessayez.";
 "Not this one. Try again." = "Pas celle-ci. Réessayez.";
 "Not understood. The closest are" = "Non compris. Les plus proches";
 "Not used" = "Non utilisée";
+"Note" = "Note";
+"Note %@: %@" = "Note %@ : %@";
+"Note for the photographer" = "Note pour le photographe";
 "Nothing" = "Rien";
 "Nothing Found" = "Aucun résultat";
 "Nothing Imported Yet" = "Rien n’a encore été importé";
@@ -1590,10 +1620,12 @@
 "Now" = "Actuel";
 "Now %@" = "Actuellement %@";
 "Now: %@" = "Maintenant : %@";
+"Number on the Mac" = "Nombre affiché sur le Mac";
 "OK" = "OK";
 "Of pop-ups, and of the controls that float over the picture" = "Des fenêtres surgissantes et des commandes qui flottent sur l’image";
 "Off" = "Désactivé";
 "Off, the screen has only what every photo needs." = "Si c’est désactivé, l’écran n’a que ce dont chaque photo a besoin.";
+"Older photo" = "Photo plus ancienne";
 "Oldest First" = "Les plus anciennes d’abord";
 "On" = "Activé";
 "On %@ the camera chooses this. It follows the light, your other settings and the compensation." = "En %@, l’appareil choisit cela. La valeur suit la lumière, vos autres réglages et la correction.";
@@ -1625,6 +1657,7 @@
 "Only while shooting" = "Seulement pendant la prise de vue";
 "Opacity" = "Opacité";
 "Open" = "Ouvrir";
+"Open %@" = "Ouvrir %@";
 "Open Card %@…" = "Ouvrir la carte %@…";
 "Open Dictionary" = "Ouvrir le dictionnaire";
 "Open Lightroom Classic" = "Ouvrir Lightroom Classic";
@@ -1638,6 +1671,7 @@
 "Open With" = "Ouvrir avec";
 "Open a photo" = "Ouvrir une photo";
 "Open a photo first" = "Ouvrez d’abord une photo";
+"Open a shoot in the library first" = "Ouvrez d’abord une séance dans la photothèque";
 "Open newest photo" = "Ouvrir la dernière photo";
 "Open the Practice Window" = "Ouvrir la fenêtre d’entraînement";
 "Open the Setup menu on the camera" = "Ouvrez le menu Réglages sur l’appareil";
@@ -1655,6 +1689,7 @@
 "Options" = "Options";
 "Options and another view. The next one" = "Options et autre vue. La suivante";
 "Options for this view, and what is measured" = "Options de cette vue, et ce qui est mesuré";
+"Or open %@ in its browser and enter this number:" = "Ou ouvrez %@ dans son navigateur et saisissez ce nombre :";
 "Order of the photos in the library" = "Ordre des photos dans la photothèque";
 "Original" = "Original";
 "Original Files" = "Fichiers originaux";
@@ -1675,6 +1710,10 @@
 "Panel sizes" = "Taille des panneaux";
 "Partial" = "Sélective";
 "Parts of the subject may be missing here, because it is hard to tell from the background. Look at its edge before you send this." = "Des parties du sujet manquent peut-être ici, car il se distingue mal de l’arrière-plan. Regardez son contour avant d’envoyer.";
+"Paste %@ Photos" = "Coller %@ photos";
+"Paste Photo" = "Coller la photo";
+"Paste Photos" = "Coller les photos";
+"Paste Photos into This Shoot" = "Coller les photos dans cette séance";
 "Peaking" = "Peaking";
 "Peaking color" = "Couleur du peaking";
 "Peaking strength" = "Intensité du peaking";
@@ -1747,6 +1786,7 @@
 "Plum" = "Prune";
 "Point" = "Point";
 "Point at the photo to read a color" = "Pointez la photo pour lire une couleur";
+"Point the camera at the code on the Mac, or type the number beside it." = "Pointez l’appareil photo vers le code affiché sur le Mac, ou saisissez le nombre à côté.";
 "Point the device's camera at the code." = "Visez le code avec l’appareil photo du téléphone ou de la tablette.";
 "Portrait" = "Portrait";
 "Portraits" = "Portraits";
@@ -1966,8 +2006,10 @@
 "Select Them" = "Les sélectionner";
 "Select a shoot to see its folder." = "Sélectionnez une séance pour voir son dossier.";
 "Select a shoot, or leave out the selected photos" = "Sélectionner une séance, ou exclure les photos sélectionnées";
+"Select or open a photo first" = "Sélectionnez ou ouvrez d’abord une photo";
 "Select photos first" = "Sélectionnez d’abord des photos";
 "Selects the %@ with stars, in every shoot, and leaves out all others" = "Sélectionne %@ avec étoiles, dans toutes les séances, et exclut toutes les autres";
+"Send" = "Envoyer";
 "Send Captions to Lightroom Automatically" = "Envoyer automatiquement les légendes à Lightroom";
 "Send Description to Lightroom Classic" = "Envoyer la description à Lightroom Classic";
 "Send captions and keywords" = "Envoyer légendes et mots-clés";
@@ -2086,6 +2128,7 @@
 "Show Reference" = "Afficher la référence";
 "Show Sidebar" = "Afficher la barre latérale";
 "Show Where" = "Montrer où";
+"Show a new code on the Mac first." = "Affichez d’abord un nouveau code sur le Mac.";
 "Show all numbers" = "Afficher tous les chiffres";
 "Show all numbers and the measuring points" = "Afficher tous les chiffres et les points de mesure";
 "Show client display" = "Afficher l’écran client";
@@ -2159,6 +2202,7 @@
 "Softer than its group" = "Plus floue que son groupe";
 "Solid" = "Opaque";
 "Some USB-C cables only charge. The one that came with the camera works." = "Certains câbles USB-C ne font que charger. Celui fourni avec l’appareil convient.";
+"Some copies could not be moved to the Trash" = "Certaines copies n’ont pas pu être placées dans la corbeille";
 "Some networks keep devices from finding each other. The camera shows its IP address under Wi-Fi settings, or use the camera’s own network instead." = "Certains réseaux empêchent les appareils de se trouver. L’appareil affiche son adresse IP dans ses réglages Wi-Fi ; vous pouvez aussi utiliser son propre réseau.";
 "Some photos were not copied. Click to see why" = "Certaines photos n’ont pas été copiées. Cliquez pour savoir pourquoi";
 "Something changed %@" = "Quelque chose a changé %@";
@@ -2231,6 +2275,7 @@
 "Stop here. The originals stay where they are" = "Arrêter ici. Les originaux restent où ils sont";
 "Stop importing" = "Arrêter l’importation";
 "Stop recording" = "Arrêter l’enregistrement";
+"Stop the timer" = "Arrêter le retardateur";
 "Stopped" = "Arrêté";
 "Stopped listening" = "Écoute terminée";
 "Stopped. Nothing was moved." = "Arrêté. Rien n’a été déplacé.";
@@ -2280,10 +2325,14 @@
 "Taking a few photos" = "Prise de quelques photos";
 "Tap on the trackpad with each mark" = "Vibration du trackpad à chaque marque";
 "Tap something gray or white in the picture" = "Touchez un élément gris ou blanc dans l’image";
+"Tap the hearts of the photos you love. The photographer sees it at once." = "Touchez le cœur des photos que vous aimez. Le photographe le voit aussitôt.";
+"Tap the place you mean" = "Touchez l’endroit concerné";
 "Tell me" = "M’avertir par";
 "Temp" = "Temp.";
 "Temperature" = "Température";
 "Thank you. Everything is unlocked, on every Mac with your Apple Account." = "Merci. Tout est déverrouillé, sur chaque Mac associé à votre compte Apple.";
+"That code is used up. Show a new one on the Mac." = "Ce code a déjà servi. Affichez-en un nouveau sur le Mac.";
+"That is not the number on the Mac." = "Ce n’est pas le nombre affiché sur le Mac.";
 "That is the card in the camera. Without it, macOS does not let any app control the camera." = "C’est la carte dans l’appareil. Sans cela, macOS ne laisse aucune app contrôler l’appareil.";
 "That is “%@”." = "C’est « %@ ».";
 "That place is too dark or too bright. Tap something gray or white in even light." = "Cet endroit est trop sombre ou trop clair. Touchez un élément gris ou blanc sous une lumière uniforme.";
@@ -2302,6 +2351,7 @@
 "The Lightroom plug-in could not be added. %@" = "Le module Lightroom n’a pas pu être ajouté. %@";
 "The Mac Says It" = "Le Mac le dit";
 "The Mac decides about these, for all apps." = "Le Mac en décide, pour toutes les apps.";
+"The Mac does not answer. Is this device on its network, and the remote still on?" = "Le Mac ne répond pas. Cet appareil est-il sur son réseau, et la télécommande est-elle toujours activée ?";
 "The Mac sees %@, but macOS has not let Clickstop use it yet." = "Le Mac voit %@, mais macOS n’a pas encore autorisé Clickstop à l’utiliser.";
 "The Mac sees the camera, but Clickstop cannot get through to it." = "Le Mac voit l’appareil, mais Clickstop n’arrive pas à communiquer avec lui.";
 "The Mac uses %@ itself." = "Le Mac utilise lui-même %@.";
@@ -2377,6 +2427,7 @@
 "The client's remarks are not saved. %@" = "Les remarques du client ne sont pas enregistrées. %@";
 "The color under the pointer, averaged over 5 by 5 pixels of the photo" = "La couleur sous le pointeur, moyennée sur 5 × 5 pixels de la photo";
 "The copies are in" = "Les copies sont dans";
+"The copies are in the Trash" = "Les copies sont dans la corbeille";
 "The copy is in" = "La copie est dans";
 "The copy of “%@” differs from the original. The drive may be faulty." = "La copie de « %@ » diffère de l’original. Le disque est peut-être défectueux.";
 "The copy was not saved. %@" = "La copie n’a pas été enregistrée. %@";
@@ -2386,6 +2437,7 @@
 "The drive for second copies is full. %@ until it has room." = "Le disque des deuxièmes copies est plein. %@ qu’il ait de la place.";
 "The files as the camera wrote them. Their copyright and marks are in files beside them only when you export to a folder." = "Les fichiers tels que l’appareil les a écrits. Leur copyright et leurs marques sont dans des fichiers à côté seulement si vous exportez vers un dossier.";
 "The filmstrip moves to the side opposite the controls, for the live view and for photos." = "Le film fixe passe du côté opposé aux commandes, pour la visée directe et les photos.";
+"The first photo appears here as soon as it is taken." = "La première photo apparaît ici dès qu’elle est prise.";
 "The folder for second copies was not found, so there is only one copy." = "Le dossier des deuxièmes copies est introuvable, il n’y a donc qu’une copie.";
 "The keys for %@" = "Les touches pour %@";
 "The label is tilted %@° %@" = "L’étiquette est inclinée de %@° %@";
@@ -2447,8 +2499,10 @@
 "The whole photo" = "La photo entière";
 "Then Go To" = "Puis aller à";
 "There are as many as there can be" = "Le maximum est atteint";
+"There are no files on the clipboard" = "Il n’y a aucun fichier dans le presse-papiers";
 "There are no others" = "Il n’y en a pas d’autres";
 "There are no photos from a camera on %@." = "Il n’y a pas de photos d’un appareil sur %@.";
+"There are no photos on the clipboard" = "Il n’y a aucune photo dans le presse-papiers";
 "There are no photos yet." = "Il n’y a pas encore de photos.";
 "There are none" = "Il n’y en a pas";
 "There is a folder with this name already." = "Un dossier porte déjà ce nom.";
@@ -2476,6 +2530,7 @@
 "This Mac is not on a network. Join the studio Wi-Fi first." = "Ce Mac n’est connecté à aucun réseau. Rejoignez d’abord le Wi-Fi du studio.";
 "This Page Is Gone" = "Cette page n’existe plus";
 "This RAW cannot be measured" = "Ce RAW ne peut pas être mesuré";
+"This browser is too old for this page. Update it, or open the page with another browser or device." = "Ce navigateur est trop ancien pour cette page. Mettez-le à jour, ou ouvrez la page avec un autre navigateur ou appareil.";
 "This camera cannot do that from the computer." = "Cet appareil ne peut pas le faire depuis l’ordinateur.";
 "This camera cannot hold the shutter open from the computer." = "Cet appareil ne peut pas maintenir l’obturateur ouvert depuis l’ordinateur.";
 "This camera cannot move the lens from the computer." = "Cet appareil ne peut pas déplacer l’objectif depuis l’ordinateur.";
@@ -2503,6 +2558,7 @@
 "This photo has no group" = "Cette photo n’a pas de groupe";
 "Time" = "Heure";
 "Time for the second key" = "Délai pour la deuxième touche";
+"Timer" = "Minuteur";
 "Timer 10 s" = "Retardateur 10 s";
 "Timer 10 s, 3 Photos" = "Retardateur 10 s, 3 photos";
 "Timer 10 s, 5 Photos" = "Retardateur 10 s, 5 photos";
@@ -2512,6 +2568,8 @@
 "Timer 5 s" = "Retardateur 5 s";
 "Timer 5 s, 3 Photos" = "Retardateur 5 s, 3 photos";
 "Timer 5 s, 5 Photos" = "Retardateur 5 s, 5 photos";
+"Timer: %@ seconds" = "Retardateur : %@ secondes";
+"Timer: off" = "Retardateur : désactivé";
 "Tint" = "Teinte";
 "Tinted" = "Teinté";
 "Tip" = "Astuce";
@@ -2634,6 +2692,7 @@
 "Wait a few seconds in between." = "Attendez quelques secondes entre les deux.";
 "Waiting for OK on the camera" = "En attente du OK sur l’appareil";
 "Waiting for approval. Clickstop opens by itself as soon as it is given." = "En attente d’approbation. Clickstop s’ouvrira de lui-même dès qu’elle sera donnée.";
+"Waiting for the live view" = "En attente de la visée directe";
 "Waiting for the power adapter" = "En attente de l’adaptateur secteur";
 "Waiting until the Mac has cooled down" = "En attente du refroidissement du Mac";
 "Waiting while you shoot" = "En attente pendant que vous photographiez";
@@ -2719,6 +2778,7 @@
 "Your color sets the hue. How light or dark each part is follows from the appearance, so that everything stays readable." = "Votre couleur définit la teinte. La clarté de chaque partie suit l’apparence, pour que tout reste lisible.";
 "Your name, for the copyright" = "Votre nom, pour le copyright";
 "Your next photo will be" = "Votre prochaine photo sera";
+"Your note" = "Votre note";
 "Your own lines" = "Vos propres lignes";
 "Your photos and marks stay as they are. Clickstop starts learning again with the next photos you mark." = "Vos photos et vos marques restent telles quelles. Clickstop recommence à apprendre avec les prochaines photos que vous marquez.";
 "Your photos are in 2 places" = "Vos photos sont à 2 endroits";
@@ -2741,6 +2801,7 @@
 "a bigger smile" = "un plus grand sourire";
 "a calmer face" = "un visage plus calme";
 "a close subject" = "un sujet proche";
+"a key of your choice" = "une touche de votre choix";
 "a less usual picture" = "une image moins ordinaire";
 "a looser expression" = "une expression plus détendue";
 "a more balanced picture" = "une image plus équilibrée";
@@ -2753,6 +2814,7 @@
 "at the top" = "en haut";
 "at the top left" = "en haut à gauche";
 "at the top right" = "en haut à droite";
+"automatic" = "automatique";
 "back" = "retour";
 "balanced pictures" = "des images équilibrées";
 "beside the live view" = "à côté de la visée directe";
@@ -2805,6 +2867,7 @@
 "in the photo" = "sur la photo";
 "it is only set up, and you start it" = "c’est seulement réglé, et vous démarrez vous-même";
 "keeps it open" = "la garde ouverte";
+"keys of your choice" = "des touches de votre choix";
 "large steps" = "grands pas";
 "last %@" = "dernier %@";
 "late in the series" = "tard dans la série";

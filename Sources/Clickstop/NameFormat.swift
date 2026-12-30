@@ -44,7 +44,7 @@ struct NameFormatRows: View {
             PatternField(loc("File name"), pattern: $shoots.naming.file, tokens: NameToken.allCases, pen: pen, isFirst: true)
         }
         if let example {
-            row(loc("Next")) { Text(example()).font(.title3).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
+            row(loc("Next", "photo")) { Text(example()).font(.title3).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
         }
         VStack(alignment: .leading, spacing: 10) {
             Text("Click a part to add it, or drag it into a name. You can type between the parts.").foregroundStyle(.secondary)

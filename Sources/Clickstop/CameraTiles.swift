@@ -154,7 +154,7 @@ struct CameraTiles: View {
             HStack(spacing: 8) {
                 Image(systemName: setting.symbol(for: value)).font(.system(size: 15)).foregroundStyle(Theme.soft).frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(setting.shortTitle).font(Theme.text(11)).foregroundStyle(Theme.soft)
+                    Text(setting.shortTitle).font(Theme.text(11)).foregroundStyle(Theme.soft).minimumScaleFactor(0.8)
                     Text(value.map { shortName($0, of: setting) } ?? "–")
                         .font(Theme.text(13, .medium)).foregroundStyle(Theme.ink).minimumScaleFactor(0.77)
                 }

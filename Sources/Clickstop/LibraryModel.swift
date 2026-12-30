@@ -1132,6 +1132,62 @@ final class LibraryModel: ObservableObject {
         copier.copy(photos, marks: marks, words: { describer[$0] }) { [weak self] in self?.shoot(of: $0)?.folder.lastPathComponent ?? "" }
     }
 
+    // MARK: Copy and paste
+
+    /// Puts photos on the clipboard as files, which any app can take: a RAW together with its JPEG.
+    func putOnClipboard(_ photos: [CullItem], _ board: NSPasteboard = .general) {
+        let files = photos.flatMap(\.record.files)
+        guard !files.isEmpty else { return }
+        board.clearContents()
+        board.writeObjects(files as [NSURL])
+        copier.say(photos.count == 1 ? loc("1 photo ready to paste") : loc("\(photos.count) photos ready to paste"))
+    }
+
+    static func holdsFiles(_ board: NSPasteboard = .general) -> Bool { board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) }
+
+    /// Copies what is on the clipboard into a shoot. The originals stay where they are, and no photo there is replaced.
+    /// - Parameter folder: nil for the shoot that shows.
+    func paste(into folder: URL? = nil, from board: NSPasteboard = .general) {
+        guard copier.progress == nil, !isMoving else { return NSSound.beep() }
+        let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        var target = folder
+        if target == nil, case .shoot(let shown) = source { target = shown }
+        guard let target else { return copier.say(loc("Choose a shoot in the sidebar, then paste")) }
+        Task {
+            let photos = await Self.photos(from: files)
+            guard !photos.isEmpty else { return copier.say(loc("There are no photos on the clipboard")) }
+            copier.paste(photos, into: target) { [weak self] in await self?.took($0, into: target) }
+        }
+    }
+
+    nonisolated private static func photos(from files: [URL]) async -> [PhotoRecord] { PhotoRecord.photos(from: files) }
+
+    private func took(_ result: PhotoCopies.Result, into folder: URL) async {
+        guard !result.files.isEmpty else { return }
+        marks.share(result.arrived)
+        await describer.share(result.arrived, in: ShootFolder(folder: folder))
+        marks.undo?.registerUndo(withTarget: copier) { [weak self] _ in MainActor.assumeIsolated { self?.takeBack(result) } }
+        marks.undo?.setActionName(result.copied == 1 ? loc("Paste Photo") : loc("Paste \(result.copied) Photos"))
+        refresh(onlyLists: true)
+        await looking?.value
+        await arranging?.value
+        let new = Set(result.arrived.values.map(\.path))
+        if source == .shoot(folder), !isCulling { select(Set(items.map(\.id).filter { new.contains($0.path) })) }
+        // Then what the camera wrote, which can take longer.
+        refresh()
+    }
+
+    /// Only the copies go, and to the Trash.
+    private func takeBack(_ result: PhotoCopies.Result) {
+        var left: [URL] = []
+        for file in result.files where FileManager.default.fileExists(atPath: file.path) {
+            do { try FileManager.default.trashItem(at: file, resultingItemURL: nil) } catch { left.append(file.deletingPathExtension()) }
+        }
+        marks.forget(copies: result.arrived.values.filter { copy in !left.contains { $0.path == copy.path } })
+        copier.say(left.isEmpty ? loc("The copies are in the Trash") : loc("Some copies could not be moved to the Trash"))
+        refresh()
+    }
+
     // MARK: Suggestions
 
     /// Learns from the marks of every shoot in the library.

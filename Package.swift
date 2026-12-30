@@ -16,7 +16,7 @@ var targets: [Target] = [
     .target(name: "Looks", dependencies: ["Words"]),
     .target(name: "Trial"),
     .target(name: "Shoots", dependencies: ["Words"]),
-    .target(name: "ClientPage"),
+    .target(name: "ClientPage", dependencies: ["Words"]),
     .target(name: "Shortcuts", dependencies: ["Words"]),
     .target(name: "Automation", swiftSettings: [.swiftLanguageMode(.v5)]),
     .target(name: "Manual", dependencies: ["Shortcuts", "Words"]),

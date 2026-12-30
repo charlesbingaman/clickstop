@@ -1,3 +1,11 @@
+import Foundation
+import Words
+
+/// A text of the pages in the language of the Mac, made safe for a page and for a text of its script.
+func word(_ key: String) -> String {
+    [("&", "&amp;"), ("<", "&lt;"), ("'", "\u{2019}"), ("\"", "&quot;"), ("\\", "")].reduce(loc(key: key)) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+}
+
 /// The part that both pages share: how a browser gets in with a code, and how it encrypts everything after that.
 enum PageLockHTML {
     static let style = #"""
@@ -16,20 +24,20 @@ enum PageLockHTML {
     """#
 
     static let entry = #"""
-    <section id="entry" aria-label="Code" hidden>
+    <section id="entry" aria-label="\#(word("Code"))" hidden>
       <form>
-        <h1>Enter the code</h1>
-        <p>Point the camera at the code on the Mac, or type the number beside it.</p>
-        <input id="digits" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Number on the Mac" enterkeyhint="go">
+        <h1>\#(word("Enter the code"))</h1>
+        <p>\#(word("Point the camera at the code on the Mac, or type the number beside it."))</p>
+        <input id="digits" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="\#(word("Number on the Mac"))" enterkeyhint="go">
         <p id="why" role="alert"></p>
-        <button id="enter">Connect</button>
+        <button id="enter">\#(word("Connect"))</button>
       </form>
     </section>
     """#
 
     /// For a browser that cannot even read the script before it.
     static let old = #"""
-    <div id="old" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: #101215; color: #f4f5f6; padding: 48px 24px; text-align: center" hidden>This browser is too old for this page. Update it, or open the page with another browser or device.</div>
+    <div id="old" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: #101215; color: #f4f5f6; padding: 48px 24px; text-align: center" hidden>\#(word("This browser is too old for this page. Update it, or open the page with another browser or device."))</div>
     <script>if (!window.isReady) { document.getElementById('old').removeAttribute('hidden'); document.getElementById('old').style.display = 'block'; }</script>
     """#
 
@@ -141,7 +149,7 @@ enum PageLockHTML {
       }
       const kind = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad'
         : /Android/.test(navigator.userAgent) ? (/Mobile/.test(navigator.userAgent) ? 'Android phone' : 'Android tablet') : /Macintosh/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows PC' : 'Browser';
-      const reasons = { used: 'That code is used up. Show a new one on the Mac.', wrong: 'That is not the number on the Mac.', closed: 'Show a new code on the Mac first.' };
+      const reasons = { used: '\#(word("That code is used up. Show a new one on the Mac."))', wrong: '\#(word("That is not the number on the Mac."))', closed: '\#(word("Show a new code on the Mac first."))' };
       let code = location.hash.slice(1), session = null, entering = null, letIn = null;
 
       // Nothing behind the question can be reached meanwhile.

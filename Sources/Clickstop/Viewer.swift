@@ -399,9 +399,9 @@ private struct LiveInfo: View {
     private var exposure: [String] { [name(.shutterSpeed), name(.aperture), name(.iso).map { loc("ISO \($0)") }].compactMap { $0 } }
 
     private var lines: [(name: String, value: String)] {
-        let balance = name(.whiteBalance).map { $0 == "Kelvin" ? name(.kelvin) ?? $0 : $0 }
+        let balance = model.inUse(.whiteBalance).map { $0.name == "Kelvin" ? name(.kelvin) ?? $0.title : $0.title }
         let all: [(String, String?)] = [
-            (loc("Files"), name(.quality)), (loc("White balance"), balance), (loc("Focus"), name(.focusMode)), (loc("Drive"), name(.drive)),
+            (loc("Files"), model.inUse(.quality).map { PhotoFormat($0).name }), (loc("White balance"), balance), (loc("Focus"), model.inUse(.focusMode)?.title), (loc("Drive"), model.inUse(.drive)?.title),
             (loc("Battery"), model.camera.battery.map { loc("About \($0)%") }), (loc("Card"), model.camera.photosLeft.map { loc("\($0.formatted()) left") } ?? (model.camera.keepsPhotosOnCard ? nil : loc("Not used"))),
             (loc("Next photo"), model.nextName),
         ]

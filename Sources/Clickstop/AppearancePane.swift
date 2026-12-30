@@ -108,7 +108,7 @@ struct AppearancePane: View {
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
                             .padding(4)
                             .overlay { if isChosen { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3) } }
-                        Text(loc(key: each.rawValue)).font(.callout).fontWeight(isChosen ? .semibold : .regular)
+                        Text(each == .light ? loc("Light", "appearance") : loc(key: each.rawValue)).font(.callout).fontWeight(isChosen ? .semibold : .regular)
                     }
                     .contentShape(Rectangle())
                 }
@@ -469,7 +469,7 @@ struct LookItems: View {
     @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Appearance"
 
     var body: some View {
-        Picker("Appearance", selection: $looks.look.appearance) { ForEach(Look.Appearance.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
+        Picker("Appearance", selection: $looks.look.appearance) { ForEach(Look.Appearance.allCases, id: \.self) { Text($0 == .light ? loc("Light", "appearance") : loc(key: $0.rawValue)).tag($0) } }
             .pickerStyle(.inline).labelsHidden()
         Divider()
         Button("Appearance Settings\u{2026}") { pane = "Appearance"; openSettings() }

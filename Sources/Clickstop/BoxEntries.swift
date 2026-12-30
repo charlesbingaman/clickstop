@@ -99,7 +99,7 @@ struct BoxEntries {
     // MARK: Shoots and library
 
     private mutating func addShootsAndLibrary() {
-        let model = model, library = library, shoots = model.shoots, obstacle = model.series.isRunning ? loc("A series is running") : nil
+        let model = model, library = library, actions = actions, shoots = model.shoots, obstacle = model.series.isRunning ? loc("A series is running") : nil
         for shoot in shoots.recent where shoot.folder != shoots.current?.folder {
             add(BoxCatalog.shoot(shoot.folder.path, shoot.title, obstacle: obstacle)) { model.startShoot(shoot) }
         }
@@ -118,6 +118,8 @@ struct BoxEntries {
         for order in LibraryModel.Order.allCases { add("sort \(order.rawValue)", grid { library.order = order }) }
         add("clear filters", grid { (library.source, library.filter) = (.all, PhotoFilter()) })
         add("select all", grid { library.selectAll() })
+        add("copy", unless: actions.copyPhotos == nil ? loc("Select or open a photo first") : nil) { actions.copyPhotos?() }
+        add("paste", unless: !actions.isGrid ? loc("Open a shoot in the library first") : actions.pastePhotos == nil ? loc("There are no files on the clipboard") : nil) { actions.pastePhotos?() }
         add("select none", unless: library.selection.isEmpty ? loc("Nothing is selected") : nil) { library.select([]) }
     }
 

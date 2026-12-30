@@ -97,6 +97,8 @@ public struct BoxCatalog: Sendable {
         .init("sort Suggested First", "Suggested First", "arrow.up.arrow.down", "Sort the Library", "sort order taste ai", says: ["suggested first", "sort by suggestion", "sort by taste", "best guesses first"]),
         .init("clear filters", "Clear Filters", "line.3.horizontal.decrease.circle", "Library", "search reset everything", says: ["clear filters", "clear filter", "reset filter", "reset filters", "remove filter", "remove filters", "clear search", "show all photos", "show every photo", "stop filtering"]),
         .init("select all", "Select All Photos", "checkmark.circle", "Library", "selection everything", says: ["select all", "select everything", "select all photos"]),
+        .init("copy", "Copy Photos to the Clipboard", "doc.on.doc", "Library", "finder files duplicate", says: ["copy", "copy these photos", "copy this photo", "copy the selection", "copy to clipboard"]),
+        .init("paste", "Paste Photos into This Shoot", "doc.on.clipboard", "Library", "finder files copy clipboard", says: ["paste", "paste photos", "paste here", "paste into this shoot"]),
         .init("select none", "Select Nothing", "circle.dashed", "Library", "deselect selection clear", says: ["deselect", "deselect all", "select none", "clear selection", "unselect", "unselect all"]),
         .init("counter", "Restart Counter", "textformat.123", "Files", "number names reset", says: ["restart counter", "reset counter", "restart numbering", "reset numbering", "start counting again", "reset file numbers"]),
     ]
@@ -203,7 +205,7 @@ public struct BoxCatalog: Sendable {
     }
 
     public static func appearance(_ name: String) -> BoxStock.Entry {
-        .init("look \(name)", loc("\(loc(key: name)) Appearance"), ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: loc("Appearance"), words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
+        .init("look \(name)", loc("\(name == "Light" ? loc("Light", "appearance") : loc(key: name)) Appearance"), ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: loc("Appearance"), words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
     }
 
     public static func layout(_ id: String, _ title: String) -> BoxStock.Entry { .init("layout \(id)", title, "rectangle.split.2x1", detail: loc("Layout"), words: "panels arrange screen", says: ["layout \(title)", "\(title) layout"]) }

@@ -96,11 +96,8 @@ public struct WordTable: Sendable {
 /// The same for a text that is written elsewhere, such as the raw value of a choice, or put together, such as "%@ photos".
 public func loc(key: String, _ values: String...) -> String { WordTable.shared.text(key, values, nil) }
 
-/// The same for the manual and the tour, where each line is a text of its own.
-public func loc(help text: String) -> String {
-    let words = WordTable.help
-    return words.isEnglish ? text : text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.isEmpty ? "" : words.text(String($0), [], nil) }.joined(separator: "\n")
-}
+/// The same for a title, a sentence or a paragraph of the manual and the tour.
+public func loc(help text: String) -> String { WordTable.help.text(text, [], nil) }
 
 /// "red and blue", for two or more names.
 public func both(_ names: [String]) -> String {

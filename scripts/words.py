@@ -10,7 +10,7 @@ import glob, json, os, re, sys
 
 LANGUAGES = ["de", "fr", "es", "it", "ja"]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONTROLS = r'(?:Text|Button|Label|Toggle|Section|Picker|Menu|LabeledContent|TextField|SecureField|Link|CommandMenu|Stepper|Slider|DisclosureGroup|ContentUnavailableView|Window|WindowGroup|ProgressView|Gauge|GroupBox|\.help|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.navigationTitle|\.navigationSubtitle|\.alert|\.confirmationDialog|\.accessibilityAction\(named:|\.badge|prompt:)\(?\s*'
+CONTROLS = r'(?:Text|Button|tab|Label|Toggle|Section|Picker|Menu|LabeledContent|TextField|SecureField|Link|CommandMenu|Stepper|Slider|DisclosureGroup|ContentUnavailableView|Window|WindowGroup|ProgressView|Gauge|GroupBox|\.help|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.navigationTitle|\.navigationSubtitle|\.alert|\.confirmationDialog|\.accessibilityAction\(named:|\.badge|prompt:)\(?\s*'
 ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "'": "'", "0": "\0"}
 
 
@@ -139,10 +139,13 @@ TABLES = [
     ("CanonPTP/CanonValue.swift", r'\b\w+: "([^"]+)"'),
     ("SonyPTP/SonyValue.swift", r'\b\w+: "([A-Z][^"]+)"'),
     ("Shoots/Naming.swift", r'case \.\w+: "([A-Z][^"]+)"'),
+    # The pages for phones and clients.
+    *[(f"ClientPage/{each}HTML.swift", r'\\#\(word\("([^"]+)"\)\)') for each in ("ClientPage", "RemotePage", "PageLock")],
     ("Manual/MainUse.swift", r'case \.\w+: "([A-Z][^"]+)"'),
 ]
 # Texts that are put together, one for each word that can come.
 MORE = [
+    "Or open %@ in its browser and enter this number:",
     "Red", "Yellow", "Green", "Blue", "Purple", "White", "Pick", "Reject", "On", "Off", "Never", "Hold",
     "small steps", "medium steps", "large steps", "by aperture", "by ISO", "by shutter speed", "exposure", "temperature", "tint", "crop",
     "1 photo copied", "%@ photos copied", "%@ could not be copied", "1 photo exported", "%@ photos exported", "%@ could not be exported",

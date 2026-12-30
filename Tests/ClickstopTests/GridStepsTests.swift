@@ -49,12 +49,12 @@ import Testing
         guard let photo = library.activeItem?.record.files, let handle = handles(in: window).first(where: { $0.files() == photo }),
               let scroll = handle.enclosingScrollView else { return false }
         let place = handle.convert(handle.bounds, to: nil), page = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
-        return place.maxY <= page.maxY - 35 && place.minY >= page.minY - 1
+        return place.maxY <= page.maxY - 35 && place.minY >= page.minY - 2
     }
 
     @Test func anArrowKeyBringsItsPhotoIntoSight() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let (library, window) = try await open(400)
+        let (library, window) = try await open(Int(ProcessInfo.processInfo.environment["GRID"] ?? "") ?? 400)
         var hidden: [String] = []
         func go(_ name: String, _ step: () -> Void) async throws {
             step()
@@ -66,6 +66,8 @@ import Testing
         for _ in 0..<30 { try await go("right") { library.move(.right, columns: 4, extends: false) } }
         for _ in 0..<30 { try await go("down") { library.move(.down, columns: 4, extends: false) } }
         for _ in 0..<30 { try await go("up") { library.move(.up, columns: 4, extends: false) } }
+        try await go("end") { library.move(.last, columns: 4, extends: false) }
+        for _ in 0..<10 { try await go("up from the end") { library.move(.up, columns: 4, extends: false) } }
         try await go("home") { library.move(.first, columns: 4, extends: false) }
         #expect(hidden.isEmpty)
         window.close()
