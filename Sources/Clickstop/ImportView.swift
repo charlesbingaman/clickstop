@@ -931,6 +931,8 @@ private struct ShotPicture: View, Equatable {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.keyed(.plain))
+                // Tab goes to the photos of a shoot once, and the arrow keys from photo to photo.
+                .keyChoice("photos of \(shoot.id)", isChosen: false, follows: false)
                 .disabled(isCopying)
                 .help(isIn ? "Leave out (Space)" : "Include (Space)")
             }

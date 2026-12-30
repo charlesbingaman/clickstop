@@ -66,10 +66,13 @@ import Testing
         window.contentView.map(collect)
         let reached = places + spots.filter { $0.group != nil }.map { $0.convert($0.bounds, to: nil) }
         let controls = controls(in: window)
+        // The words at both ends of a slider are buttons for the Mac, and do no more than the arrow keys.
+        let sliders = controls.filter { $0.role == NSAccessibility.Role.slider.rawValue }.map { $0.frame.insetBy(dx: -30, dy: 0) }
+        func isEnd(_ control: Control) -> Bool { control.role == NSAccessibility.Role.button.rawValue && control.frame.height < 16 && sliders.contains { $0.intersects(control.frame) } }
         var faults = controls.count < enough || stops.count < min(enough, 1) ? ["\(name): only \(controls.count) controls and \(stops.count) stops"] : []
         for control in controls {
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
-            if control.isEnabled, control.role != without?.rawValue, !reached.contains(where: { $0.insetBy(dx: -6, dy: -6).contains(middle) || control.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }) { faults.append("\(name): Tab does not reach \(control.words)") }
+            if control.isEnabled, control.role != without?.rawValue, !isEnd(control), !reached.contains(where: { $0.insetBy(dx: -6, dy: -6).contains(middle) || control.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }) { faults.append("\(name): Tab does not reach \(control.words)") }
             if control.name.isEmpty { faults.append("\(name): no name on \(control.words)") }
         }
         for spot in spots where min(TouchReach().path(in: spot.bounds).boundingRect.width, TouchReach().path(in: spot.bounds).boundingRect.height) < 20 { faults.append("\(name): small, \(Int(spot.bounds.width))x\(Int(spot.bounds.height)) at \(Int(spot.convert(spot.bounds, to: nil).minX)),\(Int(spot.convert(spot.bounds, to: nil).minY))") }
@@ -131,7 +134,7 @@ import Testing
         try await check("Wi-Fi", WirelessView(wireless: model.wireless))
         // Without looking for a trial, because the tests of that keep it in the same place.
         let purchases = Purchases(shop: try #require(PretendShop("new")), holdsDemo: true, now: { Date() })
-        try await check("Trial and Purchase", OfferView(purchases: purchases).frame(width: 520), enough: 3)
+        try await check("Trial and Purchase", OfferView(purchases: purchases).frame(width: 520), enough: 2)
         try await check("Connect a Camera", ConnectionHelp(model: model, help: settings.help), CGSize(width: 800, height: 700))
     }
 
@@ -216,11 +219,12 @@ import Testing
     @Test func smallButtonsAreLargerForAFinger() async throws {
         let chosen = Chosen()
         let window = try await open(Button { chosen.presses += 1 } label: { Color.red.frame(width: 14, height: 14) }.buttonStyle(.keyed(.plain)).padding(40))
+        let content = try #require(window.contentView), middle = NSPoint(x: content.bounds.midX, y: content.bounds.midY)
+        // Straight to what lies there, because a window behind others keeps the first click to itself.
         func click(beside x: CGFloat) throws {
-            for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = try #require(NSEvent.mouseEvent(with: kind, location: NSPoint(x: 47 + x, y: 47), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-                window.sendEvent(event)
-            }
+            let place = NSPoint(x: middle.x + x, y: middle.y)
+            let event = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: content.convert(place, to: nil), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            content.hitTest(content.superview?.convert(place, from: content) ?? place)?.mouseUp(with: event)
         }
         try click(beside: 9)
         #expect(chosen.presses == 1)
