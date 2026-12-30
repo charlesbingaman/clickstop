@@ -1,0 +1,34 @@
+LISTEN ShootingView
+MONITOR key=53 used=false
+MONITOR key=49 used=true
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+MONITOR key=49 used=true
+MONITOR key=49 used=true
+== marks soon
+LISTEN MarkEditor
+MONITOR key=48 used=false
+WALK now=-1 of 25 first=AppKitWindow
+WALK now=0 of 25 first=SwiftUIOutlineListView
+WALK now=1 of 25 first=Spot
+== esc
+MONITOR key=53 used=true
+LISTEN ShootingView
+== idle
+== marks late
+LISTEN MarkEditor
+MONITOR key=48 used=false
+WALK now=-1 of 25 first=AppKitWindow
+WALK now=0 of 25 first=SwiftUIOutlineListView
+WALK now=1 of 25 first=Spot
+WALK now=2 of 25 first=Spot
+WALK now=3 of 25 first=SwiftUIPopupButton
+WALK now=4 of 24 first=Spot
+== esc
+MONITOR key=53 used=true
+LISTEN ShootingView
+== marks again
+LISTEN MarkEditor
+MONITOR key=48 used=false
+WALK now=-1 of 25 first=AppKitWindow
+WALK now=0 of 25 first=SwiftUIOutlineListView
+WALK now=1 of 25 first=Spot
