@@ -21,6 +21,7 @@
 "%@ %@ of %@" = "%@: %@ de %@";
 "%@ (default)" = "%@ (por omisión)";
 "%@ (not connected)" = "%@ (no conectado)";
+"%@ All settings are in Camera Settings and in the Camera menu." = "%@ Todos los ajustes están en Ajustes de la cámara y en el menú Cámara.";
 "%@ Appearance" = "Aspecto: %@";
 "%@ Days" = "%@ días";
 "%@ Files Are " = "%@ archivos ";
@@ -36,6 +37,7 @@
 "%@ Seconds" = "%@ segundos";
 "%@ Settings" = "Ajustes: %@";
 "%@ Shoots" = "%@ sesiones";
+"%@ There is room for the first %@ buttons, and More leads to the others." = "%@ Caben los primeros %@ botones, y Más lleva a los demás.";
 "%@ alone is used for “%@”, and does not wait for a second key." = "%@ por sí sola se usa para «%@» y no espera una segunda tecla.";
 "%@ already on this Mac" = "%@ ya en este Mac";
 "%@ also shows and hides %@. While the zones are up, it will mark." = "%@ también muestra y oculta %@. Mientras las zonas estén visibles, marcará.";
@@ -81,7 +83,6 @@
 "%@ is %@ lighter" = "%@: %@ más claro";
 "%@ is almost full, with room for %@. After that, photos stay on the memory card only." = "%@ está casi lleno, con espacio para %@. Después, las fotos se quedan solo en la tarjeta de memoria.";
 "%@ is always used for “%@”." = "%@ siempre se usa para «%@».";
-"%@ is connected and waits. " = "%@ está conectada y espera. ";
 "%@ is copied" = "Se copiará %@";
 "%@ is copied, but has no second copy. %@" = "%@ se ha copiado, pero no tiene segunda copia. %@";
 "%@ is copied, but its copyright and caption are not saved. %@" = "%@ se ha copiado, pero su copyright y su descripción no se han guardado. %@";
@@ -97,7 +98,7 @@
 "%@ is the key of the marking button %@." = "%@ es la tecla del botón de marcado %@.";
 "%@ is the key of zone %@ already." = "%@ ya es la tecla de la zona %@.";
 "%@ is the reference" = "%@ es la referencia";
-"%@ is there, and waits for the full version of Clickstop." = "%@ está ahí y espera la versión completa de Clickstop.";
+"%@ is there, and waits for the free trial of Clickstop." = "%@ está ahí y espera la prueba gratuita de Clickstop.";
 "%@ is up to the camera in %@" = "%@: lo decide la cámara en %@";
 "%@ is used for “%@”." = "%@ se usa para «%@».";
 "%@ kelvin" = "%@ kelvin";
@@ -110,7 +111,6 @@
 "%@ minutes" = "%@ minutos";
 "%@ more are waiting" = "%@ más en espera";
 "%@ more folders" = "%@ carpetas más";
-"%@ more not imported" = "%@ más sin importar";
 "%@ more photos" = "%@ fotos más";
 "%@ more photos look like this one" = "%@ fotos más se parecen a esta";
 "%@ more problems" = "%@ problemas más";
@@ -124,7 +124,6 @@
 "%@ not copied yet. " = "%@: aún sin copiar. ";
 "%@ not described yet and may be missing here." = "%@ sin describir y pueden faltar aquí.";
 "%@ not described yet and may be missing here. %@." = "%@ sin describir y pueden faltar aquí. %@.";
-"%@ not imported" = "%@ sin importar";
 "%@ notes" = "%@ notas";
 "%@ of %@" = "%@ de %@";
 "%@ of %@ Right Away" = "%@ de %@ a la primera";
@@ -202,6 +201,7 @@
 "%@, %@ is brighter" = "%@, %@ es más claro";
 "%@, %@ left" = "%@, quedan %@";
 "%@, Auto" = "%@, automático";
+"%@, Premium" = "%@, Premium";
 "%@, about %@" = "%@, unos %@";
 "%@, all copied before" = "%@, todas copiadas ya";
 "%@, already on this Mac" = "%@, ya en este Mac";
@@ -210,7 +210,7 @@
 "%@, zone %@: %@" = "%@, zona %@: %@";
 "%@. Back to everything" = "%@. Volver a todo";
 "%@. The camera, its connection and Lightroom Classic" = "%@. La cámara, su conexión y Lightroom Classic";
-"%@. To go on after that, it is %@. It is not a subscription." = "%@. Para seguir después, es %@. No es una suscripción.";
+"%@. To keep everything after that, it is %@. It is not a subscription." = "%@. Para conservarlo todo después, es %@. No es una suscripción.";
 "%@: mark photos (%@). Control-click to change it." = "%@: marcar fotos (%@). Control-clic para cambiarlo.";
 "%@The next start is %@. " = "%@El próximo inicio es %@. ";
 "%@The originals are untouched." = "%@Los originales están intactos.";
@@ -274,6 +274,7 @@
 "3 Stars" = "3 estrellas";
 "4 Stars" = "4 estrellas";
 "5 Stars" = "5 estrellas";
+": %@ not imported" = ": %@ sin importar";
 "A Sony device is connected as a disk. If it is your camera, it first has to be set to be controlled by a computer." = "Hay un dispositivo Sony conectado como disco. Si es tu cámara, primero hay que ajustarla para controlarla desde un ordenador.";
 "A Sound" = "Un sonido";
 "A USB 3 cable and port copy photos faster." = "Un cable y un puerto USB 3 copian las fotos más rápido.";
@@ -358,6 +359,7 @@
 "Always the Same" = "Siempre iguales";
 "Always there in automatic modes" = "Siempre visible en los modos automáticos";
 "Always there on Kelvin" = "Siempre visible en Kelvin";
+"Always yours" = "Siempre tuyo";
 "And %@." = "Y %@.";
 "And now the second key" = "Y ahora la segunda tecla";
 "Another photo was opened" = "Se ha abierto otra foto";
@@ -519,6 +521,7 @@
 "Check it in the Series panel first" = "Compruébala antes en el panel Serie";
 "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later." = "Comprueba el cable. Puedes seguir disparando en la tarjeta, y Clickstop copiará esas fotos después.";
 "Check the cable. You can go on shooting onto the card, and import those photos from it later." = "Comprueba el cable. Puedes seguir disparando en la tarjeta e importar esas fotos después.";
+"Check the cable. You can go on shooting onto the card." = "Comprueba el cable. Puedes seguir disparando en la tarjeta.";
 "Check the camera's USB setting" = "Comprueba el ajuste USB de la cámara";
 "Check the internet connection and try again." = "Comprueba la conexión a internet e inténtalo de nuevo.";
 "Choose" = "Elegir";
@@ -582,10 +585,10 @@
 "Click to change it. Control-click to remove it." = "Haz clic para cambiarlo. Control-clic para quitarlo.";
 "Click to keep it open" = "Haz clic para dejarla abierta";
 "Clickstop Help" = "Ayuda de Clickstop";
-"Clickstop Is Unlocked" = "Clickstop está desbloqueado";
-"Clickstop Is Yours" = "Clickstop es tuyo";
+"Clickstop Premium" = "Clickstop Premium";
+"Clickstop Premium Is Yours" = "Clickstop Premium es tuyo";
+"Clickstop Premium…" = "Clickstop Premium…";
 "Clickstop Remote" = "Mando de Clickstop";
-"Clickstop Trial and Purchase" = "Prueba y compra de Clickstop";
 "Clickstop has not been tried with the %@ yet. You can go on: it offers what the camera says it can do%@. Take a few test photos first." = "Clickstop aún no se ha probado con la %@. Puedes seguir: ofrece lo que la cámara dice que puede hacer%@. Haz antes unas fotos de prueba.";
 "Clickstop learns when you mark one photo of a group better than another. After %@ groups it begins to suggest by it. Nothing is ever marked for you." = "Clickstop aprende cuando marcas una foto de un grupo mejor que otra. Tras %@ grupos empieza a sugerir según eso. Nunca se marca nada por ti.";
 "Clickstop may not use the microphone." = "Clickstop no puede usar el micrófono.";
@@ -688,7 +691,6 @@
 "Control from Phone or Tablet…" = "Controlar desde el teléfono o la tableta…";
 "Control from phone or tablet" = "Controlar desde el teléfono o la tableta";
 "Control-click it" = "Control-clic en él";
-"Controlling a camera, and importing photos that were taken later." = "Controlar una cámara e importar fotos tomadas después.";
 "Controls Left, Photos Below" = "Controles a la izquierda, fotos abajo";
 "Controls Left, Photos Right" = "Controles a la izquierda, fotos a la derecha";
 "Controls Right, Photos Below" = "Controles a la derecha, fotos abajo";
@@ -805,10 +807,8 @@
 "Download speed" = "Velocidad de descarga";
 "Drag a line to change where the warning starts" = "Arrastra una línea para cambiar dónde empieza el aviso";
 "Drag its edge, or double-click it to reset" = "Arrastra su borde, o doble clic para restablecerlo";
-"Drag to change the order." = "Arrastra para cambiar el orden.";
-"Drag to change the order. All settings are in Camera Settings and in the Camera menu." = "Arrastra para cambiar el orden. Todos los ajustes están en Ajustes de la cámara y en el menú Cámara.";
-"Drag to change the order. There is room for the first %@ buttons, and More leads to the others." = "Arrastra para cambiar el orden. Caben los primeros %@ botones, y Más lleva a los demás.";
-"Drag to resize the zones. Double-click to make them even." = "Arrastra para cambiar el tamaño de las zonas. Haz doble clic para igualarlas.";
+"Drag to change the order, or hold Option and press an arrow key." = "Arrastra para cambiar el orden, o mantén pulsada la tecla Opción y pulsa una flecha.";
+"Drag to resize the zones, or use the arrow keys. Double-click to make them even." = "Arrastra para cambiar el tamaño de las zonas, o usa las flechas. Haz doble clic para igualarlas.";
 "Drag to resize. Double-click to reset." = "Arrastra para cambiar el tamaño. Haz doble clic para restablecerlo.";
 "Drag, scroll over the picture, or press comma and period. Shift takes large steps." = "Arrastra, desplázate sobre la imagen o pulsa coma y punto. Con Mayúsculas los pasos son grandes.";
 "Draw" = "Dibujar";
@@ -824,6 +824,7 @@
 "Each Color on Its Own" = "Cada color por separado";
 "Each bracket in its own folder" = "Cada horquillado en su propia carpeta";
 "Each copy was read back and checked." = "Cada copia se ha leído y comprobado.";
+"Each new photo saved on this Mac and named, import, shoots, series, assistants on the live view, voice control, client screen and phone remote." = "Cada foto nueva guardada en este Mac y con su nombre, importación, sesiones, series, asistentes en la visión directa, control por voz, pantalla del cliente y mando desde el teléfono.";
 "Each one will start right after the last." = "Cada una empezará justo después de la anterior.";
 "Each stack in its own folder" = "Cada apilado en su propia carpeta";
 "Each time" = "Cada vez";
@@ -858,9 +859,10 @@
 "Every Photo Is Rated" = "Todas las fotos están valoradas";
 "Every command gets back the keys that Clickstop came with. The keys of your marking buttons stay." = "Cada orden recupera las teclas con las que vino Clickstop. Las de tus botones de marcado se quedan.";
 "Every folder starts with the date" = "Cada carpeta empieza por la fecha";
+"Every photo from your trial stays here, with all you can do with it. New ones need Premium." = "Todas las fotos de tu prueba se quedan aquí, con todo lo que puedes hacer con ellas. Las nuevas necesitan Premium.";
 "Every photo has a flag or stars" = "Todas las fotos tienen selección o estrellas";
 "Every photo is copied to one place only" = "Cada foto se copia en un solo sitio";
-"Every photo you have taken, with the library, stars, adjusting, export and Lightroom. Photos from the trial can still be imported from the card, with a card reader." = "Todas las fotos que has hecho, con la fototeca, las estrellas, los ajustes, la exportación y Lightroom. Las fotos de la prueba se pueden seguir importando de la tarjeta con un lector.";
+"Every photo that is in your library, with stars, adjusting, export and Lightroom." = "Todas las fotos de tu fototeca, con estrellas, ajustes, exportación y Lightroom.";
 "Everyone has a good photo, but not in the same one" = "Todos tienen una buena foto, pero no es la misma";
 "Everyone in every photo of the group" = "Todas las personas en cada foto del grupo";
 "Everyone in every photo of this group, side by side" = "Todas las personas en cada foto de este grupo, una junto a otra";
@@ -992,6 +994,7 @@
 "Focus point, at 100%" = "Punto de enfoque, al 100 %";
 "Focus points" = "Puntos de enfoque";
 "Focus stack" = "Apilado de enfoque";
+"Focus stacks. %@" = "Apilados de enfoque. %@";
 "Focus where you last tapped, or in the middle" = "Enfocar donde tocaste por última vez, o en el centro";
 "Focusing needs the live view" = "Enfocar necesita la visión directa";
 "Folder" = "Carpeta";
@@ -1017,8 +1020,9 @@
 "Frame" = "Marco";
 "Frame %@" = "Marco %@";
 "Free" = "Libre";
-"Free Trial and Purchase…" = "Prueba gratuita y compra…";
 "Free Trial…" = "Prueba gratuita…";
+"Free after the trial" = "Gratis después de la prueba";
+"Free|price" = "Gratis";
 "From something gray" = "A partir de algo gris";
 "From the Client" = "Del cliente";
 "From the darkest to the brightest parts, without the last hundredth at both ends" = "De las partes más oscuras a las más claras, sin la última centésima en ambos extremos";
@@ -1027,6 +1031,12 @@
 "Full Picture" = "Imagen completa";
 "Full Screen" = "Pantalla completa";
 "Full-Size JPEG" = "JPEG a tamaño completo";
+"Get Clickstop Premium" = "Obtener Clickstop Premium";
+"Get Clickstop Premium (%@ Left)…" = "Obtener Clickstop Premium (quedan %@)…";
+"Get Clickstop Premium…" = "Obtener Clickstop Premium…";
+"Get Premium" = "Obtener Premium";
+"Get Premium for %@" = "Obtener Premium por %@";
+"Get Premium…" = "Obtener Premium…";
 "Gets all photos of the series" = "Recibe todas las fotos de la serie";
 "Gets the folder" = "Recibe la carpeta";
 "Gets the name of the camera" = "Recibe el nombre de la cámara";
@@ -1055,6 +1065,7 @@
 "Go to Set “%@”" = "Ir al set «%@»";
 "Go to Shoot" = "Ir a Sesión";
 "Go to library" = "Ir a la fototeca";
+"Goes back to the live view" = "Vuelve a la visión directa";
 "Goes on through all shoots" = "Sigue en todas las sesiones";
 "Golden Ratio" = "Proporción áurea";
 "Golden Spiral" = "Espiral áurea";
@@ -1209,6 +1220,7 @@
 "It is connected by cable. Unplug the cable first: the camera uses either one or the other." = "Está conectada por cable. Desconecta antes el cable: la cámara usa una cosa o la otra.";
 "It is like this already." = "Ya está así.";
 "It is on a memory card, which Clickstop never changes. Import copies its photos to the Mac." = "Está en una tarjeta de memoria, que Clickstop nunca modifica. Importar copia sus fotos al Mac.";
+"It is on the camera’s card" = "Está en la tarjeta de la cámara";
 "It is one of the Mac’s own folders." = "Es una de las carpetas propias del Mac.";
 "It is only in Clickstop's memory, so save it before you quit." = "Solo está en la memoria de Clickstop, así que guárdala antes de salir.";
 "It is over 4 GB, which this camera cannot send whole." = "Ocupa más de 4 GB, y esta cámara no puede enviarlo entero.";
@@ -1483,11 +1495,11 @@
 "Nearer" = "Más cerca";
 "Nearer (comma)" = "Más cerca (coma)";
 "Nearly white" = "Casi blanco";
+"Needs Clickstop Premium" = "Necesita Clickstop Premium";
 "Needs a camera" = "Necesita una cámara";
 "Needs a photo" = "Necesita una foto";
 "Needs a picture" = "Necesita una imagen";
 "Needs attention" = "Requiere atención";
-"Needs the full version" = "Requiere la versión completa";
 "Neutral" = "Neutro";
 "Neutral has no color." = "Neutro no tiene color.";
 "Never" = "Nunca";
@@ -1502,6 +1514,7 @@
 "New photos are being saved in it." = "Se están guardando fotos nuevas en ella.";
 "New photos arrive on the shooting screen" = "Las fotos nuevas llegan a la pantalla de disparo";
 "New photos get %@" = "Las fotos nuevas reciben: %@";
+"New photos stay on the camera’s card. Premium saves each one here, named and in its folder." = "Las fotos nuevas se quedan en la tarjeta de la cámara. Premium guarda cada una aquí, con su nombre y en su carpeta.";
 "New set" = "Nuevo set";
 "New set “%@”" = "Nuevo set «%@»";
 "New shoot" = "Nueva sesión";
@@ -1758,6 +1771,8 @@
 "Photos go to a folder for today, named by the date and the camera's number." = "Las fotos van a una carpeta de hoy, con la fecha y el número de la cámara como nombre.";
 "Photos go to the Mac and the second drive. The camera keeps none on its card." = "Las fotos van al Mac y al segundo disco. La cámara no guarda ninguna en su tarjeta.";
 "Photos left on the card" = "Fotos restantes en la tarjeta";
+"Photos stay on the camera’s card. Premium saves each one on this Mac." = "Las fotos se quedan en la tarjeta de la cámara. Premium guarda cada una en este Mac.";
+"Photos stay on the card" = "Fotos en la tarjeta";
 "Photos that you pick appear here." = "Las fotos que selecciones aparecen aquí.";
 "Photos wait here and are added when Lightroom Classic opens." = "Las fotos esperan aquí y se añaden cuando se abre Lightroom Classic.";
 "Photos with the same name get -2, -3 and so on. A camera number or a counter tells them apart." = "Las fotos con el mismo nombre reciben -2, -3, etc. Un número de cámara o un contador las distingue.";
@@ -1796,6 +1811,7 @@
 "Practice These" = "Practicar estas";
 "Practice These %@ Again" = "Practicar estas %@ otra vez";
 "Practice the shortcuts" = "Practicar los atajos";
+"Premium" = "Premium";
 "Preparing" = "Preparando";
 "Preset" = "Preajuste";
 "Press %@ %@" = "Pulsa %@ %@";
@@ -1824,7 +1840,6 @@
 "Purple Label" = "Etiqueta morada";
 "Purple label" = "Etiqueta morada";
 "Put both on one network" = "Pon las dos en la misma red";
-"Put the memory card into a reader. Photos from your free trial can still be imported. Importing straight from the camera needs the full version." = "Pon la tarjeta de memoria en un lector. Las fotos de tu prueba gratuita se pueden seguir importando. Importar directamente de la cámara requiere la versión completa.";
 "Quarters" = "Cuartos";
 "Quick" = "Rápido";
 "Quit %@" = "Salir de %@";
@@ -1971,6 +1986,7 @@
 "Saved" = "Guardado";
 "Saved Search" = "Búsqueda guardada";
 "Saved Searches" = "Búsquedas guardadas";
+"Saving photos on this Mac needs Premium." = "Guardar fotos en este Mac necesita Premium.";
 "Saving the Last %@ Photos" = "Guardando las últimas %@ fotos";
 "Saving the Last Photo" = "Guardando la última foto";
 "Say something" = "Di algo";
@@ -2065,6 +2081,7 @@
 "Setup %@" = "Configuración %@";
 "Setup “%@” saved" = "Configuración «%@» guardada";
 "Setups" = "Configuraciones";
+"Setups need Premium. The ones you have saved are kept." = "Las configuraciones necesitan Premium. Las que has guardado se conservan.";
 "Shade" = "Sombra";
 "Shadow" = "Sombra";
 "Shadow Warning Limit" = "Límite de aviso de sombras";
@@ -2099,6 +2116,7 @@
 "Short" = "Corto";
 "Shortcut" = "Atajo";
 "Shortcuts" = "Atajos";
+"Shortcuts and scripts need Premium." = "Los atajos y los scripts necesitan Premium.";
 "Shortcuts of Two Keys" = "Atajos de dos teclas";
 "Shortcuts run one after the other beside Clickstop, so shooting never waits for them. What a shortcut does in Clickstop does not start another one." = "Los atajos se ejecutan uno tras otro al margen de Clickstop, así que la toma nunca los espera. Lo que un atajo hace en Clickstop no inicia otro.";
 "Shortcuts that you change appear here." = "Los atajos que cambies aparecen aquí.";
@@ -2255,7 +2273,6 @@
 "Step" = "Paso";
 "Step by Step" = "Paso a paso";
 "Steps between photos" = "Pasos entre fotos";
-"Still yours" = "Sigue siendo tuyo";
 "Stop" = "Detener";
 "Stop Comparing" = "Dejar de comparar";
 "Stop Drawing" = "Dejar de dibujar";
@@ -2318,7 +2335,6 @@
 "Take photos with all cameras" = "Hacer fotos con todas las cámaras";
 "Take the Tour" = "Hacer la visita";
 "Taken" = "Tomada";
-"Taken after your free trial, and not on this Mac. Unlock Clickstop to import them, or copy them in Finder." = "Tomadas después de tu prueba gratuita y no están en este Mac. Desbloquea Clickstop para importarlas o cópialas en el Finder.";
 "Taken while the %@. They go into %@." = "Tomadas mientras %@. Van a %@.";
 "Takes about" = "Tarda unos";
 "Taking Photos" = "Hacer fotos";
@@ -2343,7 +2359,7 @@
 "The %@ sends its photos only to the Mac while Clickstop controls it. They are not on its memory card. Settings > Files can save each one to a second drive too." = "La %@ solo envía sus fotos al Mac mientras Clickstop la controla. No están en su tarjeta de memoria. En Ajustes > Archivos puedes guardar cada una también en un segundo disco.";
 "The App Store cannot be reached. Check the internet connection." = "No se puede acceder al App Store. Comprueba la conexión a internet.";
 "The App Store could not do that. %@" = "El App Store no ha podido hacerlo. %@";
-"The App Store has no purchase of Clickstop for this Apple Account." = "El App Store no tiene ninguna compra de Clickstop con esta cuenta de Apple.";
+"The App Store has no purchase of Clickstop Premium for this Apple Account." = "El App Store no tiene ninguna compra de Clickstop Premium con esta cuenta de Apple.";
 "The Card Could Not Be Read" = "No se ha podido leer la tarjeta";
 "The Clickstop plug-in is installed but does not answer. In Lightroom Classic, choose Library > Plug-in Extras > Clickstop Status to start it." = "El módulo de Clickstop está instalado, pero no responde. En Lightroom Classic, elige Biblioteca > Extras de módulos externos > Clickstop Status para iniciarlo.";
 "The Clickstop plug-in is new. Quit and reopen Lightroom Classic once to start it." = "El módulo de Clickstop es nuevo. Sal de Lightroom Classic y vuelve a abrirlo una vez para iniciarlo.";
@@ -2448,6 +2464,7 @@
 "The list appears once Lightroom Classic has run with the Clickstop plug-in." = "La lista aparece cuando Lightroom Classic se ha ejecutado con el módulo de Clickstop.";
 "The live view and the dials change to this camera" = "La visión directa y los diales pasan a esta cámara";
 "The live view stopped." = "La visión directa se ha detenido.";
+"The live view, focus, all camera settings and the shutter. New photos stay on the camera’s card." = "La visión directa, el enfoque, todos los ajustes de la cámara y el disparador. Las fotos nuevas se quedan en la tarjeta de la cámara.";
 "The manual has no answer to this" = "El manual no tiene respuesta a esto";
 "The mark is not saved. %@" = "La marca no se ha guardado. %@";
 "The mark was not saved" = "La marca no se ha guardado";
@@ -2473,6 +2490,7 @@
 "The photographer and copyright stay for every shoot until you change them. They are written beside RAW files, into every photo you export, and into Lightroom. {shoot}, {set} and {year} are filled in." = "El fotógrafo y el copyright se mantienen en cada sesión hasta que los cambies. Se escriben junto a los archivos RAW, en cada foto que exportes y en Lightroom. {shoot}, {set} y {year} se rellenan solos.";
 "The photos could not be prepared. %@" = "No se han podido preparar las fotos. %@";
 "The photos were not sent to Lightroom. %@" = "Las fotos no se han enviado a Lightroom. %@";
+"The photos you take stay on the camera’s card." = "Las fotos que haces se quedan en la tarjeta de la cámara.";
 "The picture could not be used. %@" = "No se ha podido usar la imagen. %@";
 "The practice window could not be opened. %@" = "No se ha podido abrir la ventana de práctica. %@";
 "The pretend camera opens in a window of its own. Your photos, your settings and your camera are left alone." = "La cámara simulada se abre en su propia ventana. Tus fotos, tus ajustes y tu cámara no se tocan.";
@@ -2498,6 +2516,7 @@
 "The white balance was not changed. %@" = "No se ha cambiado el balance de blancos. %@";
 "The whole photo" = "La foto completa";
 "Then Go To" = "Después ir a";
+"Then only with Premium" = "Después, solo con Premium";
 "There are as many as there can be" = "No caben más";
 "There are no files on the clipboard" = "No hay archivos en el portapapeles";
 "There are no others" = "No hay otras";
@@ -2575,7 +2594,6 @@
 "Tip" = "Consejo";
 "To %@" = "A %@";
 "To copy photos from its card instead" = "Para copiar las fotos de su tarjeta";
-"To go on shooting, unlock Clickstop with %@. It is not a subscription." = "Para seguir disparando, desbloquea Clickstop: %@. No es una suscripción.";
 "To stop it" = "Para detenerlo";
 "Too bright, too dark or too colorful. Choose something gray or off-white" = "Demasiado claro, oscuro o colorido. Elige algo gris o blanco roto";
 "Too many wrong numbers were entered. Scan the code, or make a new one." = "Se han introducido demasiados números incorrectos. Escanea el código o crea uno nuevo.";
@@ -2626,11 +2644,6 @@
 "Undone" = "Deshecho";
 "Undone: %@" = "Deshecho: %@";
 "Unflagged" = "Sin selección";
-"Unlock" = "Desbloquear";
-"Unlock Clickstop (%@ Left)…" = "Desbloquear Clickstop (quedan %@)…";
-"Unlock Clickstop…" = "Desbloquear Clickstop…";
-"Unlock for %@" = "Desbloquear por %@";
-"Unlock…" = "Desbloquear…";
 "Unplug the USB cable" = "Desconecta el cable USB";
 "Unplug the cable and plug it in again" = "Desconecta el cable y vuelve a conectarlo";
 "Unrated" = "Sin valorar";
@@ -2657,8 +2670,8 @@
 "Use Standard Names" = "Usar nombres estándar";
 "Use This Photo" = "Usar esta foto";
 "Use a cable that carries data" = "Usa un cable que transmita datos";
+"Use all of Clickstop Premium with your own camera for %@ days. To keep all of it after that, it is %@. The trial costs nothing, ends by itself, and is not a subscription." = "Usa todo Clickstop Premium con tu propia cámara durante %@ días. Para conservarlo todo después, es %@. La prueba no cuesta nada, termina sola y no es una suscripción.";
 "Use as Reference" = "Usar como referencia";
-"Use everything with your own camera for %@ days. To go on after that, it is %@. The trial costs nothing, ends by itself, and is not a subscription." = "Úsalo todo con tu propia cámara durante %@ días. Para seguir después, es %@. La prueba no cuesta nada, termina sola y no es una suscripción.";
 "Use for New Photos" = "Usar para las fotos nuevas";
 "Use photo as reference" = "Usar foto como referencia";
 "Use the photo as reference" = "Usar la foto como referencia";
@@ -2714,10 +2727,8 @@
 "What color is judged against in print and film" = "La referencia para juzgar el color en impresión y cine";
 "What do you mostly shoot?" = "¿Qué fotografías sobre todo?";
 "What it covers" = "Qué incluye";
-"What stays when the trial ends" = "Lo que queda cuando termina la prueba";
 "What the camera wrote" = "Lo que escribió la cámara";
 "What the chosen zone does" = "Qué hace la zona elegida";
-"What then needs the full version" = "Lo que entonces requiere la versión completa";
 "What you can say" = "Qué puedes decir";
 "When Pointing at It" = "Al señalarlo";
 "When Tapped" = "Al tocar";
@@ -2747,6 +2758,7 @@
 "Wide" = "Amplia";
 "Width" = "Ancho";
 "Windows and Display" = "Ventanas y visualización";
+"With Premium" = "Con Premium";
 "With the Camera" = "Con la cámara";
 "Without a Shoot" = "Sin sesión";
 "Without it, talk on the set can set something off." = "Sin esto, las conversaciones del plató pueden activar algo.";
@@ -2766,16 +2778,17 @@
 "Yellow Label" = "Etiqueta amarilla";
 "Yellow label" = "Etiqueta amarilla";
 "Yes" = "Sí";
+"You Have Clickstop Premium" = "Tienes Clickstop Premium";
 "You Know Them All" = "Te las sabes todas";
 "You mostly shoot" = "Sobre todo fotografías";
 "You start with the few controls that it needs. View > All Controls brings the rest." = "Empiezas con los pocos controles que hacen falta. Visualización > Todos los controles muestra el resto.";
 "You tend to pick" = "Sueles elegir";
 "Your Clickstop folder is inside it." = "Tu carpeta de Clickstop está dentro.";
 "Your Free Trial" = "Tu prueba gratuita";
-"Your Free Trial Has Ended" = "Tu prueba gratuita ha terminado";
 "Your Own Lines" = "Tus propias líneas";
 "Your Taste" = "Tu gusto";
 "Your color sets the hue. How light or dark each part is follows from the appearance, so that everything stays readable." = "Tu color fija el tono. Lo claro u oscuro de cada parte depende del aspecto, para que todo siga siendo legible.";
+"Your free trial has ended. Clickstop goes on for free with the live view and the camera’s controls. Premium brings back the rest with %@. It is not a subscription." = "Tu prueba gratuita ha terminado. Clickstop sigue gratis con la visión directa y los controles de la cámara. Premium recupera el resto: %@. No es una suscripción.";
 "Your name, for the copyright" = "Tu nombre, para el copyright";
 "Your next photo will be" = "Tu próxima foto será";
 "Your note" = "Tu nota";
@@ -2783,7 +2796,8 @@
 "Your photos and marks stay as they are. Clickstop starts learning again with the next photos you mark." = "Tus fotos y marcas se quedan como están. Clickstop vuelve a aprender con las próximas fotos que marques.";
 "Your photos are in 2 places" = "Tus fotos están en 2 sitios";
 "Your taste does not beat the usual rules yet, so sharp photos with open eyes are suggested." = "Tu gusto aún no supera a las reglas habituales, así que se sugieren fotos nítidas con los ojos abiertos.";
-"Your trial has ended, but nobody interrupts a shoot: this one goes on until you quit Clickstop. After that, it is %@." = "Tu prueba ha terminado, pero nadie interrumpe una sesión: esta sigue hasta que salgas de Clickstop. Después, es %@.";
+"Your trial has ended, but nobody interrupts a shoot: this one goes on until you disconnect the camera or quit Clickstop. To keep everything after that, it is %@." = "Tu prueba ha terminado, pero nadie interrumpe una sesión: esta sigue hasta que desconectes la cámara o salgas de Clickstop. Para conservarlo todo después, es %@.";
+"Your trial has ended. The live view and the camera’s controls stay free. New photos stay on the camera’s card." = "Tu prueba ha terminado. La visión directa y los controles de la cámara siguen siendo gratis. Las fotos nuevas se quedan en la tarjeta de la cámara.";
 "Your trial with this Apple Account ended on %@. It can be used once." = "Tu prueba con esta cuenta de Apple terminó el %@. Solo se puede usar una vez.";
 "Zone" = "Zona";
 "Zone %@" = "Zona %@";

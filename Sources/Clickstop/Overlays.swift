@@ -449,8 +449,8 @@ private struct OverlayRow: View {
             default: EmptyView()
             }
             ColorPicker("Color", selection: Binding(get: { Color(hex: overlay.color) }, set: { overlay.color = $0.hex }), supportsOpacity: false).colorByKeys()
-            SliderRow(title: "Opacity", value: $overlay.opacity, range: 0.05...1, text: "\(Int((overlay.opacity * 100).rounded()))%")
-            SliderRow(title: "Thickness", value: $overlay.width, range: 0.5...8, text: "\(overlay.width.formatted(.number.precision(.fractionLength(1)))) pt")
+            SliderRow(title: loc("Opacity"), value: $overlay.opacity, range: 0.05...1, text: "\(Int((overlay.opacity * 100).rounded()))%")
+            SliderRow(title: loc("Thickness"), value: $overlay.width, range: 0.5...8, text: "\(overlay.width.formatted(.number.precision(.fractionLength(1)))) pt")
             Toggle("Dashed", isOn: $overlay.isDashed)
             Button("Remove", role: .destructive) {
                 let id = overlay.id

@@ -287,7 +287,7 @@ struct FocusBar: View {
                 Button("Autofocus", systemImage: ToolSymbol.autofocus, action: focus.focusAgain).fixedSize().help("Focus where you last tapped, or in the middle")
             }
             if model.purchases.isBasic {
-                Button(action: model.purchases.offer) { HStack(spacing: 6) { Text("Focus Stack"); PremiumLabel() } }.fixedSize().help("Focus stacks. \(Premium.needed)")
+                Button(action: model.purchases.offer) { HStack(spacing: 6) { Text("Focus Stack"); PremiumLabel() } }.fixedSize().help(loc("Focus stacks. \(Premium.needed)"))
             } else {
                 stackButton.fixedSize()
             }

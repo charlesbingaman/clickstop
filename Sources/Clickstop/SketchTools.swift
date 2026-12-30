@@ -139,8 +139,8 @@ struct DrawBar: View {
                             .frame(width: 34, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.keyed(.plain))
-                    .help(each.rawValue.capitalized)
-                    .accessibilityLabel(each.rawValue.capitalized)
+                    .help(loc(key: each.rawValue.capitalized))
+                    .accessibilityLabel(loc(key: each.rawValue.capitalized))
                     .accessibilityAddTraits(color == each ? .isSelected : [])
                 }
                 BarDivider()
@@ -150,7 +150,7 @@ struct DrawBar: View {
                 BarDivider()
                 Button(action: desk.toggleDrawing) { Text("Done").font(Theme.text(13, .semibold)).padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle()) }
                     .buttonStyle(.keyed(.plain))
-                    .tip("Stop drawing", .draw)
+                    .tip(loc("Stop drawing"), .draw)
             }
             .padding(.horizontal, 10)
             .frame(height: 56)
@@ -184,7 +184,7 @@ struct BarButton: View {
         }
         .buttonStyle(.keyed(.plain))
         .help(isLocked ? "\(name). \(Premium.needed)" : command.map { keys.tip(name, $0, in: place) } ?? name)
-        .accessibilityLabel(isLocked ? "\(name), Premium" : name)
+        .accessibilityLabel(isLocked ? loc("\(name), Premium") : name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

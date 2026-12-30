@@ -45,10 +45,10 @@ struct PictureBar<Panel: View>: View {
             Divider().frame(width: 28).padding(.vertical, 4)
             if settings.isLocked(.assistants, in: place) {
                 // One star for all of them is enough.
-                BarButton(name: "All Assistants", symbol: ToolSymbol.assistants, isLocked: true, action: settings.offer)
+                BarButton(name: loc("All Assistants"), symbol: ToolSymbol.assistants, isLocked: true, action: settings.offer)
             } else {
                 ForEach(extras) { button($0) }
-                BarButton(name: "All Assistants", symbol: ToolSymbol.assistants, command: .assistants, place: place, isOn: settings.showsAssistants) {
+                BarButton(name: loc("All Assistants"), symbol: ToolSymbol.assistants, command: .assistants, place: place, isOn: settings.showsAssistants) {
                     settings.showsAssistants.toggle()
                 }
                 .matchedPopover(isPresented: $settings.showsAssistants, arrowEdge: .leading, content: panel)
@@ -117,7 +117,7 @@ private struct GridBarButton: View {
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 44, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.keyed(.plain))
-            .help("Choose other grid lines" + (keys.shortcut(for: .nextGrid, in: place).map { ". The next design (\($0.title))" } ?? ""))
+            .help("Choose other grid lines" + (keys.shortcut(for: .nextGrid, in: place).map { loc(". The next design (\($0.title))") } ?? ""))
             .accessibilityLabel("Choose other grid lines")
             .matchedPopover(isPresented: $isChoosing, arrowEdge: .leading) {
                 GridPanel(settings: settings, isPhoto: isPhoto, canCustomize: place == .live || place == .photo) { isChoosing = false }

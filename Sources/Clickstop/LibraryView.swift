@@ -68,7 +68,7 @@ struct LibraryView: View {
                 FilterBar(library: library, size: $size).walksByKeys()
                 Divider()
                 if library.isMissingWords { MissingWords(library: library, describer: library.describer).walksByKeys() }
-                photos.premiumNote(model.purchases, "Every photo from your trial stays here, with all you can do with it. New ones need Premium.").overlay(alignment: .bottom) {
+                photos.premiumNote(model.purchases, loc("Every photo from your trial stays here, with all you can do with it. New ones need Premium.")).overlay(alignment: .bottom) {
                     VStack(spacing: -16) {
                         MoveStatus(mover: library.mover)
                         CopyStatus(copier: library.copier)
@@ -131,7 +131,7 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("No Photos Yet", systemImage: "photo.on.rectangle.angled")
             } description: {
-                Text(model.purchases.isBasic ? "The photos you take stay on the camera\u{2019}s card." : "Photos you take or import appear here, by shoot. You can also add any folder of photos you have already.")
+                Text(model.purchases.isBasic ? loc("The photos you take stay on the camera\u{2019}s card.") : loc("Photos you take or import appear here, by shoot. You can also add any folder of photos you have already."))
             } actions: {
                 if !model.purchases.isBasic { Button("Add Folder…", action: library.addFolder) }
             }
@@ -266,7 +266,7 @@ private struct LibraryTools: ViewModifier {
         ToolbarItem(placement: .navigation) { SidebarButton(.library) }
         PlaceItem(library: library)
         ToolbarItem(placement: .navigation) {
-            PremiumGate(purchases: model.purchases, title: "Import Photos", symbol: "square.and.arrow.down") { ImportButton(importer: model.importer) }
+            PremiumGate(purchases: model.purchases, title: loc("Import Photos"), symbol: "square.and.arrow.down") { ImportButton(importer: model.importer) }
         }
         CommandBarItem(box: box, place: .library)
         ToolbarItem(placement: .primaryAction) { OrderMenu(library: library) }
@@ -490,8 +490,8 @@ private struct FilterBar: View {
                         Image(systemName: library.filter.minimumStars >= star ? "star.fill" : "star").frame(width: 28, height: 32).contentShape(Rectangle())
                     }
                     .buttonStyle(.keyed(.plain))
-                    .help(star == 1 ? "1 star or more" : "\(star) stars or more")
-                    .accessibilityLabel("At least \(MarkAction.stars(star).title)")
+                    .help(star == 1 ? loc("1 star or more") : loc("\(star) stars or more"))
+                    .accessibilityLabel(loc("At least \(MarkAction.stars(star).title)"))
                     .accessibilityAddTraits(library.filter.minimumStars == star ? .isSelected : [])
                 }
             }
@@ -504,8 +504,8 @@ private struct FilterBar: View {
                             .frame(width: 28, height: 32).contentShape(Rectangle())
                     }
                     .buttonStyle(.keyed(.plain))
-                    .help(color.rawValue.capitalized)
-                    .accessibilityLabel(color.rawValue.capitalized)
+                    .help(loc(key: color.rawValue.capitalized))
+                    .accessibilityLabel(loc(key: color.rawValue.capitalized))
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }

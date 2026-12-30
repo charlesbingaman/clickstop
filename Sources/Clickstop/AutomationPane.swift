@@ -115,7 +115,7 @@ private struct EventRow: View {
                 if events.chosen[event] != nil {
                     Button("Remove", systemImage: "xmark.circle.fill") { events.choose(nil, for: event) }
                         .labelStyle(.iconOnly).buttonStyle(.keyed(.plain)).foregroundStyle(.secondary)
-                        .help("Run nothing when \(event.title.prefix(1).lowercased() + event.title.dropFirst())")
+                        .help(loc("Run nothing when \(event.title.startInSentence)"))
                 }
             }
         } label: {

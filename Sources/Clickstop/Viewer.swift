@@ -51,7 +51,7 @@ struct Viewer: View {
         .contextMenu { SurroundItems(looks: settings.looks, place: .shooting) }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first, model.purchases.allows() else { return false }
-            do { try settings.overlay(url) } catch { model.report("The picture could not be used. \(error.localizedDescription)") }
+            do { try settings.overlay(url) } catch { model.report(loc("The picture could not be used. \(error.localizedDescription)")) }
             return true
         } isTargeted: { isDropping = $0 }
         .overlay {
@@ -137,7 +137,7 @@ struct Viewer: View {
     private var codeHint: some View {
         HStack(spacing: 12) {
             Image(systemName: "barcode.viewfinder")
-            Text(codes.last.map { "The set is now \($0)" } ?? "Hold a barcode or QR code in the picture").lineLimit(1).truncationMode(.middle)
+            Text(codes.last.map { loc("The set is now \($0)") } ?? loc("Hold a barcode or QR code in the picture")).lineLimit(1).truncationMode(.middle)
             Button("Done") { codes.isOn = false }.buttonStyle(.keyed(.borderless))
         }
         .font(Theme.text(13))
@@ -148,7 +148,7 @@ struct Viewer: View {
     private var neutralHint: some View {
         HStack(spacing: 12) {
             if neutral.isWorking { ProgressView().controlSize(.small) } else { Image(systemName: "eyedropper") }
-            Text(neutral.isWorking ? "Setting the color temperature" : "Tap something gray or white in the picture")
+            Text(neutral.isWorking ? loc("Setting the color temperature") : loc("Tap something gray or white in the picture"))
             if neutral.isPicking { Button("Cancel") { neutral.isPicking = false }.buttonStyle(.keyed(.borderless)) }
         }
         .font(Theme.text(13))
@@ -296,7 +296,7 @@ private struct GlanceView: View {
         }
         .buttonStyle(.keyed(.plain))
         .accessibilityLabel("New photo")
-        .accessibilityHint(isOnCard ? "Goes back to the live view" : "Keeps it open")
+        .accessibilityHint(isOnCard ? loc("Goes back to the live view") : loc("Keeps it open"))
     }
 }
 
@@ -405,9 +405,9 @@ private struct LiveInfo: View {
     private var lines: [(name: String, value: String)] {
         let balance = model.inUse(.whiteBalance).map { $0.name == "Kelvin" ? name(.kelvin) ?? $0.title : $0.title }
         let all: [(String, String?)] = [
-            ("Files", name(.quality)), ("White balance", balance), ("Focus", name(.focusMode)), ("Drive", name(.drive)),
-            ("Battery", model.camera.battery.map { "About \($0)%" }), ("Card", model.camera.photosLeft.map { "\($0.formatted()) left" } ?? (model.camera.keepsPhotosOnCard ? nil : "Not used")),
-            ("Next photo", model.purchases.isBasic ? nil : model.nextName),
+            (loc("Files"), model.inUse(.quality).map { PhotoFormat($0).name }), (loc("White balance"), balance), (loc("Focus"), model.inUse(.focusMode)?.title), (loc("Drive"), model.inUse(.drive)?.title),
+            (loc("Battery"), model.camera.battery.map { loc("About \($0)%") }), (loc("Card"), model.camera.photosLeft.map { loc("\($0.formatted()) left") } ?? (model.camera.keepsPhotosOnCard ? nil : loc("Not used"))),
+            (loc("Next photo"), model.purchases.isBasic ? nil : model.nextName),
         ]
         return all.compactMap { name, value in value.map { (name, $0) } }
     }

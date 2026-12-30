@@ -54,6 +54,7 @@
 "**Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own. The quick ones are also in the **View** menu." = "**設定 > 外観**で、撮影画面、大きな写真、ライブラリの色を、まとめて、または個別に選べます。よく使う項目は**表示**メニューにもあります。";
 "**Settings > Automation > Open Dictionary** shows every word in Script Editor. The first time, macOS asks whether the other app may control Clickstop. This takes one photo at each of three shutter speeds and picks the last one:" = "**設定 > オートメーション > 用語説明を開く**で、使える言葉がすべてスクリプトエディタに表示されます。初回は、ほかのアプリによるClickstopの制御を許可するかをmacOSがたずねます。次の例は、3つのシャッタースピードで1枚ずつ撮り、最後の写真を採用にします。";
 "**Settings > Files** can copy only the JPEG while you shoot. The RAWs stay on the card, and [Import](import) brings them in later." = "**設定 > ファイル**で、撮影中はJPEGだけをコピーできます。RAWはカードに残り、後で[読み込み](import)できます。";
+"**Settings > Layout** puts dials and buttons in another order while you hold Option and press an arrow key. If **Keyboard navigation** is on in System Settings > Keyboard, the Mac does all this in its own way." = "**設定 > レイアウト**では、Optionキーを押しながら矢印キーを押すと、ダイヤルとボタンの順番が変わります。システム設定 > キーボードの**キーボードナビゲーション**がオンのときは、Mac独自の方法で動作します。";
 "**Start the next set** with {changeSet} whenever the product, dish or look changes." = "商品、料理、ルックが変わったら、{changeSet}で**次のセットを始めます**。";
 "**Take the photo** with {takePhoto}, the round button, or the camera's own shutter button. It is large for two seconds, and stays in the filmstrip." = "{takePhoto}、丸いボタン、またはカメラ本体のシャッターボタンで**写真を撮ります**。2秒間大きく表示され、フィルムストリップに残ります。";
 "**Third pass, stars.** Look at the picks only, and give stars to the best." = "**3回目は星。**採用だけを見て、いちばん良いものに星を付けます。";
@@ -103,7 +104,7 @@
 "A series that was typed is for this one time. After it, the shutter button does what it did before." = "入力した連続撮影は、その1回だけです。終わると、シャッターボタンは前の動作に戻ります。";
 "A set or a shoot starts. The shortcut gets the folder." = "セットや撮影を始めたとき。フォルダが渡されます。";
 "A setup keeps five things, and you can leave out any of them in **Settings > Setups**:" = "セットアップには5つの内容が保存されます。どれを含めるかは**設定 > セットアップ**で選べます。";
-"A shoot is never cut off. If the trial ends while you work, you can go on for up to 12 hours, or until you quit Clickstop." = "撮影が途中で打ち切られることはありません。作業中にトライアルが終わっても、最長12時間、またはClickstopを終了するまで続けられます。";
+"A shoot is never cut off. If the trial ends while a camera is connected, everything goes on until you disconnect it or quit Clickstop." = "撮影が途中で打ち切られることはありません。カメラの接続中にトライアルが終わっても、接続を切るかClickstopを終了するまで、すべて使えます。";
 "A small card walks beside your work, points at the real control, and moves on when you have done it. The first chapter takes about three minutes. Leave whenever you like: it goes on where you stopped." = "小さなカードが作業に付き添い、実際のコントロールを指し、操作すると次へ進みます。最初の章は約3分です。いつやめても、続きから再開できます。";
 "A timelapse, or any of these again: every few seconds or minutes, a number of times or until you stop it." = "タイムラプス、または上のどれかを繰り返します。数秒か数分ごとに、決めた回数だけ、または止めるまで続けます。";
 "A tour that you can start again at any time, and practice for your fingers." = "いつでもやり直せるツアーと、指の練習です。";
@@ -200,7 +201,7 @@
 "Checking the Picture" = "画像を確認する";
 "Choose" = "セレクトする";
 "Choose **Camera > Record Movie**. Clickstop copies the movie when it has ended. Photos go first, so you can go on shooting. A movie of over 4 GB cannot be sent whole over the cable: it stays on the card, and a card reader brings it in. **Copy Movies to This Mac** in the same menu turns the copying off." = "**カメラ > 動画を撮る**を選びます。撮影が終わると、Clickstopが動画をコピーします。写真が優先されるので、そのまま撮影を続けられます。4 GBを超える動画はケーブルでは送りきれないため、カードに残ります。カードリーダーで取り込んでください。同じメニューの**動画をこのMacにコピー**で、コピーをオフにできます。";
-"Choose **Clickstop > Unlock Clickstop** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription. It counts on every Mac that uses your Apple Account." = "**Clickstop > Clickstopのロックを解除**は、トライアル中でもいつでも選べます。Appleへの1回の支払いでずっと使え、サブスクリプションではありません。同じApple Accountを使うすべてのMacで有効です。";
+"Choose **Clickstop > Get Clickstop Premium** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription. It counts on every Mac that uses your Apple Account." = "**Clickstop > Clickstop Premiumを入手**は、トライアル中も含めいつでも選べます。Appleへの1回だけの支払いで、ずっと使え、サブスクリプションではありません。同じApple Accountを使うすべてのMacで有効です。";
 "Choose **Fv** or **Av** here. The dials show what the camera would take right now." = "ここで**Fv**か**Av**を選びます。ダイヤルには、カメラが今選ぶ値が表示されます。";
 "Choose **Help > Activity Log**. It lists connections, photos and problems with their time." = "**ヘルプ > アクティビティログ**を選びます。接続、写真、問題が時刻とともに並びます。";
 "Choose **Save Current Setup** here and give it a name. One key brings everything back." = "ここで**現在のセットアップを保存**を選び、名前を付けます。キー1つで、すべて元どおりになります。";
@@ -250,7 +251,8 @@
 "Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime." = "Clickstopが自動で再接続し、待っていた写真と、その間に撮った写真をコピーします。";
 "Clickstop connects by itself as soon as it finds a camera, and again after the cable was out. If nothing happens, go through these:" = "Clickstopはカメラを見つけると自動で接続し、ケーブルが抜けた後も再接続します。何も起きないときは、次の点を確認してください。";
 "Clickstop finds the purchase by itself. If not, click **Restore Purchase** in the same window." = "購入は自動で認識されます。認識されないときは、同じウインドウの**購入を復元**をクリックします。";
-"Clickstop from the App Store begins with a free trial of 14 days. It has everything in it. When your camera is connected, click **Start Free Trial** and confirm it in the App Store's window. It costs nothing, and it ends by itself." = "App Store版のClickstopは、14日間の無料トライアルから始まります。すべての機能が使えます。カメラを接続したら**無料トライアルを開始**をクリックし、App Storeのウインドウで確認します。料金はかからず、自動で終了します。";
+"Clickstop from the App Store begins with a free trial of 14 days. It has all of Clickstop Premium in it. When your camera is connected, click **Start Free Trial** and confirm it in the App Store's window. It costs nothing, and it ends by itself." = "App Store版のClickstopは、14日間の無料トライアルから始まります。Clickstop Premiumのすべてが含まれます。カメラを接続したら**無料トライアルを開始**をクリックし、App Storeのウインドウで確認します。料金はかからず、自動で終了します。";
+"Clickstop goes on for free, with less in it. What then needs Premium has a small label that says so, or a star. Click it to read more." = "機能は減りますが、Clickstopは無料で使い続けられます。Premiumが必要なものには、小さなラベルか星が付きます。クリックすると説明が表示されます。";
 "Clickstop has already split the card into shoots by day and by breaks in time. {nameShoot} names one, {joinDay} makes one of the whole day." = "カードの写真は、日付と時間の間隔ですでに撮影ごとに分かれています。{nameShoot}で名前を付け、{joinDay}で1日を1つにまとめます。";
 "Clickstop looks for the camera all the time and says what to check. If the Mac does not see it at all, go through [Connect a camera](connect)." = "Clickstopは常にカメラを探し、確認すべき点を表示します。Macがまったく認識しないときは、[カメラを接続する](connect)の手順を確認してください。";
 "Clickstop never deletes a photo from the card. Until you format it, it is your first backup." = "Clickstopがカードから写真を消すことはありません。フォーマットするまで、カードが最初のバックアップです。";
@@ -278,7 +280,6 @@
 "Control-click" = "Controlキー＋クリック";
 "Control-click a button and choose **Edit**, or choose **Photo > Edit Marking Buttons**. You change it on a real photo:" = "Controlキーを押しながらボタンをクリックして**編集**を選ぶか、**写真 > マークボタンを編集**を選びます。実際の写真の上で編集できます。";
 "Control-click a place in the picture and choose **Add Measuring Point**. Up to four stay in place, from the live view to the photos, and show the difference between them in stops. That is how you set the background exactly one stop above the product, or see tomorrow whether the light is the same." = "画像の上でControlキーを押しながらクリックし、**測定ポイントを追加**を選びます。最大4点が、ライブビューでも写真でも同じ位置に残り、互いの差を段数で示します。背景を商品よりちょうど1段明るくしたり、翌日も同じ光かどうかを確かめたりできます。";
-"Controlling a camera, and importing photos that you took later." = "カメラの操作と、その後に撮った写真の読み込みです。";
 "Copy and paste" = "コピーとペースト";
 "Copy it, and add what you did and what you expected." = "コピーして、行った操作と期待した結果を書き添えます。";
 "Copy less" = "コピーを減らす";
@@ -319,13 +320,13 @@
 "Even light" = "均一な光";
 "Every command can have the key that your fingers expect." = "どのコマンドにも、指が覚えているキーを割り当てられます。";
 "Every command in one box, in your own words." = "すべてのコマンドを1つの欄で。文章での指示は英語に対応しています。";
-"Every photo that you have taken, where it is. The library, stars and flags, adjusting, export and Lightroom go on working." = "撮影した写真は、すべて元の場所に残ります。ライブラリ、星と採用・除外、調整、書き出し、Lightroomは引き続き使えます。";
+"Every photo from the trial stays in the library. Stars and flags, adjusting, export and Lightroom go on working with them." = "トライアル中の写真は、すべてライブラリに残ります。星とフラグ、調整、書き出し、Lightroomは引き続き使えます。";
 "Every photo you have, the newest day first." = "すべての写真を、新しい日から順に。";
 "Everyone in the group" = "グループの全員";
 "Everything as you had it, with one key." = "キー1つで、すべてを前の状態に戻します。";
 "Everything begins on Auto. The dials show what the camera would take right now." = "最初はすべてオートです。ダイヤルには、カメラが今選ぶ値が表示されます。";
 "Everything else" = "そのほかすべて";
-"Everything for 14 days, then one payment and no subscription." = "14日間すべての機能を使え、その後は1回の支払いだけ。サブスクリプションではありません。";
+"Everything for 14 days. After that, a free version, or one payment and no subscription." = "14日間すべての機能を使えます。その後は無料版か、1回だけの支払い。サブスクリプションではありません。";
 "Everything on Auto is at its end. Change a value you have set yourself, or the light." = "オートの値がすべて限界に達しています。自分で設定した値か、光を変えてください。";
 "Everything runs on this Mac. To turn the hints off, use **Culling Options** in the toolbar." = "すべてこのMacで処理されます。ヒントをオフにするには、ツールバーの**セレクトのオプション**を使います。";
 "Everything that helps to judge the picture, with its keys. {assistants@live} opens it." = "画像の判断に役立つものが、キーとともに並びます。{assistants@live}で開きます。";
@@ -393,6 +394,7 @@
 "From about 2020 on they write to the card as well, and Clickstop asks them to do both." = "2020年ごろ以降の機種はカードにも書き込み、Clickstopは両方に保存するよう指示します。";
 "From all photos to the few good ones." = "すべての写真から、良い数枚へ。";
 "From another drive, each file is copied and checked before the original goes to the Trash. {=⌘Z} brings the folder back." = "別のドライブからの場合、各ファイルをコピーして照合してから、元のファイルをゴミ箱に入れます。{=⌘Z}でフォルダを元に戻せます。";
+"From control to control" = "コントロールの間を移動する";
 "From group to group" = "グループからグループへ";
 "From photo to photo" = "写真から写真へ";
 "From the cable to finished picks in seven steps." = "ケーブル接続からセレクト完了まで、7つのステップで。";
@@ -400,6 +402,7 @@
 "Full-size JPEG" = "フルサイズのJPEG";
 "Fv" = "Fv";
 "Fv in practice" = "Fvの使い方";
+"Get Clickstop Premium" = "Clickstop Premiumを入手する";
 "Give a photo a first look. The file stays as the camera wrote it." = "写真の仕上がりの方向を決めます。ファイルは、カメラが書き込んだままです。";
 "Give it a name. It gets a date in front, like every shoot." = "名前を付けます。ほかの撮影と同じように、先頭に日付が付きます。";
 "Give them keys" = "キーを割り当てる";
@@ -474,6 +477,7 @@
 "In On Set you choose how you are told, silent, with a sound, or aloud, how small a change is mentioned, and which photo is the reference." = "「撮影現場」では、通知のしかた（無音、音、読み上げ）、どれくらい小さな変化まで知らせるか、どの写真を基準にするかを選べます。";
 "In a burst, {keepOnly} keeps this one and rejects the others." = "連写では、{keepOnly}でこの写真を残し、ほかを除外します。";
 "In dim light or on a plain surface the camera finds nothing to hold on to. Press {takeWithoutFocus}, click **Take It Without Focusing**, or turn focusing off with {focusBeforeShot}." = "暗い場所や無地の面では、ピントを合わせる所が見つかりません。{takeWithoutFocus}を押すか、**ピントを合わせずに撮る**をクリックするか、{focusBeforeShot}でピント合わせをオフにします。";
+"In every window, sheet and panel, {=Tab} goes from one control to the next and {=⇧Tab} goes back. A blue ring shows where you are. {=Space} presses a button, switches a switch and opens a menu, and the arrow keys choose in a menu, a row of pictures or a slider. In the live view and beside a photo {=Tab} has its own meaning, until you are in one of the panels. In Settings, {=⌃Tab} opens the next page." = "どのウインドウ、シート、パネルでも、{=Tab}で次のコントロールへ、{=⇧Tab}で前へ移ります。青い枠が現在の位置です。{=Space}でボタンを押し、スイッチを切り替え、メニューを開きます。メニュー、画像の列、スライダでは矢印キーで選びます。ライブビューと写真の横では、パネルの中に入るまで{=Tab}は別の働きをします。設定では{=⌃Tab}で次のページが開きます。";
 "In its other settings, **Auto**, **Mass Storage** and **MTP**, the camera is a disk for the Mac and cannot be controlled. That is the one to use for [Import](import)." = "**Auto**、**Mass Storage**、**MTP**では、カメラはMacからディスクとして見え、操作できません。[読み込み](import)にはこちらを使います。";
 "In steps" = "少しずつ";
 "In the Finder, Option-Command-V moves files instead of copying them. Use Command-V, so that the shoot stays complete." = "FinderのOption-Command-Vは、コピーではなく移動です。撮影の写真がそろったままになるよう、Command-Vを使ってください。";
@@ -582,6 +586,7 @@
 "Nearly always it is the cable, Wi-Fi, or another app." = "原因はほとんどの場合、ケーブル、Wi-Fi、または別のアプリです。";
 "Neutral color" = "ニュートラルな色";
 "Neutral color from one click on something gray." = "グレーの部分を1回クリックして、ニュートラルな色に。";
+"New photos" = "新しい写真";
 "New shoot" = "新規撮影";
 "Newer cameras" = "新しい機種";
 "Newest or oldest first, by name, by stars, or the suggested ones first." = "新しい順、古い順、名前順、星の数順、おすすめ順。";
@@ -669,7 +674,6 @@
 "Photos are copied to this Mac and filed as always. The Mac stays awake while the switch is on and a camera is connected." = "写真はいつもどおりこのMacにコピーされ、整理されます。スイッチがオンでカメラが接続されている間、Macはスリープしません。";
 "Photos arrive slowly or not at all" = "写真の到着が遅い、または届かない";
 "Photos from near to far, for a product that has to be sharp all the way." = "手前から奥までピントをずらして撮ります。全体をくっきり見せたい商品に。";
-"Photos on the card" = "カードにある写真";
 "Photos stay on the memory card as well. Clickstop copies them and never deletes one from the card." = "写真はメモリーカードにも残ります。Clickstopはコピーするだけで、カードから削除することはありません。";
 "Photos take longer to arrive, and the live view is less smooth. **Settings > Files** can copy only the JPEG while the RAW stays on the card. A 5 GHz network and a short distance help most." = "写真が届くまでの時間が長くなり、ライブビューのなめらかさも落ちます。**設定 > ファイル**で、RAWをカードに残し、JPEGだけをコピーできます。5 GHzのネットワークと短い距離がいちばん効果的です。";
 "Photos taken in one go are a group. {nextGroup@culling} and {previousGroup@culling} jump over the rest of it." = "続けて撮った写真は1つのグループです。{nextGroup@culling}と{previousGroup@culling}で、残りを飛ばして移動します。";
@@ -753,6 +757,7 @@
 "Save all of it as a [setup](setups). Tomorrow one key brings it back." = "すべてを[セットアップ](setups)として保存します。明日はキー1つで元どおりです。";
 "Save an arrangement in a [setup](setups) to change between two of them with one key." = "配置を[セットアップ](setups)に保存すると、2つの配置をキー1つで切り替えられます。";
 "Save the copy or share it. It is kept under \"Client Previews\" in the shoot, and the photo itself stays as it is." = "コピーを保存するか共有します。撮影の「Client Previews」に保存され、元の写真は変わりません。";
+"Saving and importing photos, shoots and sets, series, movies, assistants on the live view, On Set, voice control, client screen, phone remote, setups and scripts." = "写真の保存と読み込み、撮影とセット、連続撮影、動画、ライブビューのアシスト、撮影現場、音声コントロール、クライアント用ディスプレイ、スマートフォンのリモコン、セットアップ、スクリプト。";
 "Say \"Camera, shoot\" with [voice control](voice)." = "[音声コントロール](voice)で、英語で「Camera, shoot」と言います。";
 "Say what you think" = "評価を付ける";
 "Say what you think of a photo with one key, anywhere in the app." = "アプリのどこでも、キー1つで写真の評価を付けられます。";
@@ -892,7 +897,7 @@
 "The files go there just as the camera made them, a RAW together with its JPEG. Marks and adjustments stay in Clickstop. [Export](export) and {copyToFolder} hand them on." = "ファイルはカメラが作成したまま、RAWはJPEGと一緒に渡されます。マークと調整はClickstopに残ります。それらも渡すには[書き出し](export)か{copyToFolder}を使います。";
 "The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named." = "1行目に、Clickstopが理解した内容が、その下に現在のカメラの設定が表示されます。わからない部分があれば、その部分を示します。";
 "The format" = "形式";
-"The free trial" = "無料トライアル";
+"The free trial and Premium" = "無料トライアルとPremium";
 "The hints have been tried on made-up photos and on few real ones. Look before you reject." = "ヒントは、作成した写真と少数の実際の写真で試したものです。除外する前に、自分の目で確かめてください。";
 "The hub" = "ハブ";
 "The key does nothing" = "キーが効かない";
@@ -900,6 +905,7 @@
 "The library" = "ライブラリ";
 "The library only looks. It does not move, rename or delete photos, unless you ask it to [move a folder](folders) that you have added." = "ライブラリは写真を見るだけです。追加した[フォルダの移動](folders)を頼まない限り、写真を移動、改名、削除することはありません。";
 "The live view is black" = "ライブビューが真っ黒";
+"The live view, focus, every setting of the camera, and the shutter." = "ライブビュー、ピント合わせ、すべてのカメラ設定、シャッター。";
 "The live view, your photos, and the camera's settings around it. When you do what this card says, it goes on by itself. Drag it aside if it is in your way." = "ライブビュー、写真、そのまわりにカメラの設定があります。このカードのとおりに操作すると、自動で次へ進みます。邪魔なときはドラッグで動かせます。";
 "The menu at the top right of the sliders gives the look to the photo's group or to all photos. While shooting it also has **Use for New Photos**: from then on each photo arrives with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way." = "スライダの右上のメニューで、同じ仕上がりをグループ全体やすべての写真に適用できます。撮影中は**新しい写真にも使う**も選べます。以後の写真はこの仕上がりで届き、**停止**を押すか別の撮影を始めるまで、スライダの下にその旨が表示されます。切り抜きは、同じ向きの写真にだけ適用されます。";
 "The modes stand in the middle of the toolbar. {modes} choose them in that order. On a camera with a real mode dial, such as the EOS 5DS R, the dial on the camera decides, and Clickstop shows which one is on." = "モードはツールバーの中央にあります。{modes}で、並んでいる順に選べます。EOS 5DS Rのようにモードダイヤルがあるカメラでは、カメラのダイヤルが優先され、Clickstopは現在のモードを表示します。";
@@ -948,6 +954,7 @@
 "They end in ARW, and are filed, shown, rated and handed on like Canon's." = "拡張子はARWです。整理、表示、評価、受け渡しは、キヤノンと同じようにできます。";
 "They run one after the other beside Clickstop, so shooting never waits for them. What a shortcut does in Clickstop does not start another one." = "Clickstopの横で1つずつ実行されるので、撮影を待たせることはありません。ショートカットがClickstopで行った操作が、別のショートカットを始めることもありません。";
 "They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order." = "ライブビュー、開いた写真、セレクト中の写真の右上に、いつもこの順で並びます。";
+"They stay on the camera's card. Clickstop shows each one for a moment and does not save it on the Mac. Without a card in the camera there is no photo." = "カメラのカードに残ります。Clickstopは写真を少しの間表示しますが、Macには保存しません。カメラにカードがないと、写真は残りません。";
 "Thirds, spirals, safe areas, a crop, or lines of your own." = "三分割、らせん、セーフエリア、切り抜き枠、自分で引くライン。";
 "This is the same page as for a photo that you open beside the live view, with the same buttons and keys. Drag the bars beside the filmstrip and the column to resize them. For a vertical photo the filmstrip moves to the side, and if you run through many photos, it waits until you stop." = "ライブビューから開いた写真と同じ画面で、ボタンもキーも同じです。フィルムストリップと列の横のバーをドラッグすると、大きさが変わります。縦の写真ではフィルムストリップが横に移り、写真を次々に送っているときは止まるまで待ちます。";
 "This is where you shoot" = "ここで撮影します";
@@ -988,7 +995,6 @@
 "Type values as you would say them: 5.6, 1/250, 400 or Daylight. If the camera does not have the value, the shortcut stops and says so." = "値は、5.6、1/250、400、Daylightのように入力します。カメラにその値がないと、ショートカットは停止して知らせます。";
 "Type what you want" = "したいことを入力する";
 "Type your name once. It goes along with every photo." = "名前を一度入力すると、すべての写真に付きます。";
-"Unlock Clickstop" = "Clickstopのロックを解除する";
 "Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi." = "USBケーブルを抜きます。つながっている間は、Wi-Fiでカメラを操作できません。";
 "Unplug the cable and plug it in again. The camera changes over only then." = "ケーブルを抜いて、もう一度差し込みます。カメラはこのとき初めて切り替わります。";
 "Up to six buttons fit. **Fast Cull**, **Client**, **Bursts** and **Stars** are ready to use." = "ボタンは6個まで置けます。**クイックセレクト**、**クライアント**、**連写**、**星**は、すぐに使えます。";
@@ -1009,6 +1015,7 @@
 "What happens to the photo" = "撮った写真のゆくえ";
 "What is different" = "違い";
 "What is different from the cable" = "ケーブルとの違い";
+"What is free" = "無料で使えるもの";
 "What is in the photo. Commas separate things that all have to be there." = "写っているもの（英語で「赤いドレス、笑顔」）。カンマで区切ったものがすべて写っている写真を探します。";
 "What is left" = "残っているもの";
 "What is left to you" = "自分ですること";
@@ -1017,9 +1024,8 @@
 "What it is, and what it is not" = "できることと、できないこと";
 "What lies over the picture, the crop and the warnings." = "画像に重ねる表示、切り抜き、警告。";
 "What moved, came or went. People are left out." = "動いたもの、増えたもの、なくなったもの。人は対象外です。";
+"What needs Premium" = "Premiumが必要なもの";
 "What one press does." = "1回押したときの動作。";
-"What stays" = "そのまま使えるもの";
-"What stops" = "使えなくなるもの";
 "What the camera chooses" = "カメラが選ぶ値";
 "What the camera is set to, or what it wrote into a photo. {photoInfo@live} over the live view, {photoInfo@photo} on photos." = "カメラの設定、または写真に記録された情報です。ライブビューでは{photoInfo@live}、写真では{photoInfo@photo}を押します。";
 "What the camera looks at when it chooses the exposure." = "露出を決めるときに、カメラが見る範囲です。";
@@ -1028,7 +1034,6 @@
 "What you [adjusted](adjust) arrives as normal develop settings, which you can go on changing in Lightroom." = "[調整](adjust)した内容は通常の現像設定として届くので、Lightroomで続けて編集できます。";
 "What you can do with it" = "できること";
 "What you gave it." = "付けた評価。";
-"What you took before the trial ended can still be imported, with a card reader." = "トライアル終了前に撮った写真は、カードリーダーを使って引き続き読み込めます。";
 "When it is on the table" = "料理が来たら";
 "When macOS asks whether Clickstop may use files on a removable volume, choose Allow. It means the card in the camera, and without it no app can control the camera. To change the answer, open **System Settings > Privacy & Security > Files & Folders** and turn on Removable Volumes under Clickstop." = "リムーバブルボリューム上のファイルへのアクセスをmacOSがたずねたら、「許可」を選びます。カメラ内のカードのことで、許可しないと、どのアプリもカメラを操作できません。後から変えるには、**システム設定 > プライバシーとセキュリティ > ファイルとフォルダ**を開き、Clickstopの「リムーバブルボリューム」をオンにします。";
 "When not all of it can be done" = "全部は実行できないとき";
@@ -1083,6 +1088,7 @@
 "Your own dials and buttons" = "自分のダイヤルとボタン";
 "Your own lines" = "自分のライン";
 "Your own words, spaces and lines." = "自分の言葉、スペース、線。";
+"Your photos" = "あなたの写真";
 "Zones" = "ゾーン";
 "Zones on the photo in the filmstrip, for a finger or four keys." = "フィルムストリップの写真に現れるゾーン。指か4つのキーで使います。";
 "Zoom" = "ズーム";

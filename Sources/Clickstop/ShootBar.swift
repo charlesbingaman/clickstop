@@ -12,8 +12,8 @@ struct ShootTitle: ViewModifier {
     let room: Int
 
     func body(content: Content) -> some View {
-        content.modifier(WindowTitle(title: purchases.isBasic ? "Clickstop" : shoots.current?.title ?? "No Shoot",
-                                     subtitle: purchases.isBasic ? "Photos stay on the card" : voice.line(room: room) ?? Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: room)))
+        content.modifier(WindowTitle(title: purchases.isBasic ? loc("Clickstop") : shoots.current?.title ?? loc("No Shoot"),
+                                     subtitle: purchases.isBasic ? loc("Photos stay on the card") : voice.line(room: room) ?? Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: room)))
     }
 
     /// Only told when the words change. With the title, the whole toolbar is laid out anew.
@@ -71,22 +71,22 @@ struct ShootBar: ViewModifier {
         middle
         // Keeps the last two at the window's right edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
-        ToolbarItem(id: "client", placement: .primaryAction) { premium("Client", "person.2") { ClientButton(model: model, client: model.client) } }
+        ToolbarItem(id: "client", placement: .primaryAction) { premium(loc("Client"), "person.2") { ClientButton(model: model, client: model.client) } }
         ToolbarItem(id: "setups", placement: .primaryAction) {
-            premium("Setups", "bookmark") {
+            premium(loc("Setups"), "bookmark") {
                 Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
                     .help("Bring back saved camera settings, grid lines, layout and how files are kept")
             }
         }
         ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
         ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
-        ToolbarItem(id: "series", placement: .primaryAction) { premium("Series", "square.stack") { SeriesButton(model: model, series: model.series) } }
+        ToolbarItem(id: "series", placement: .primaryAction) { premium(loc("Series"), "square.stack") { SeriesButton(model: model, series: model.series) } }
         helpItems
     }
 
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
-        ToolbarItem(id: "onSet", placement: .primaryAction) { premium("On Set", "binoculars") { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) } }
+        ToolbarItem(id: "onSet", placement: .primaryAction) { premium(loc("On Set"), "binoculars") { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) } }
         ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }.defaultCustomization(offersSimple ? .visible : .hidden)
     }
 
@@ -98,10 +98,10 @@ struct ShootBar: ViewModifier {
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
         MarkItem()
-        ToolbarItem(id: "shoot", placement: .navigation) { premium("Shoot and Sets", "folder") { ShootButton(model: model) } }.customizationBehavior(.disabled)
+        ToolbarItem(id: "shoot", placement: .navigation) { premium(loc("Shoot and Sets"), "folder") { ShootButton(model: model) } }.customizationBehavior(.disabled)
         // At the same places in the library, so nothing can go before them.
         PlaceItem(library: model.library)
-        ToolbarItem(id: "import", placement: .navigation) { premium("Import Photos", "square.and.arrow.down") { ImportButton(importer: model.importer) } }.customizationBehavior(.disabled)
+        ToolbarItem(id: "import", placement: .navigation) { premium(loc("Import Photos"), "square.and.arrow.down") { ImportButton(importer: model.importer) } }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) { NightButton(night: settings.night) }.defaultCustomization(.hidden)
     }
@@ -372,7 +372,7 @@ struct CameraDetails: View {
                             : loc("Photos go only to the Mac. The camera keeps none on its card. Settings > Files can save each one to a second drive too."),
                               systemImage: "info.circle").foregroundStyle(Theme.soft)
                     }
-                    if model.isWireless { LabeledContent("Connection", value: "Wi-Fi") }
+                    if model.isWireless { LabeledContent("Connection", value: loc("Wi-Fi")) }
                     if model.isWireless, !model.purchases.isBasic {
                         if let speed = model.timings.summary(.downloadRate) {
                             LabeledContent("Copying speed", value: loc("About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s"))
@@ -397,12 +397,12 @@ struct CameraDetails: View {
             }
             CameraList(model: model)
             if model.purchases.isBasic {
-                Section { PremiumNote(purchases: model.purchases, text: "Photos stay on the camera\u{2019}s card. Premium saves each one on this Mac.", isTall: true).frame(maxWidth: .infinity) }
+                Section { PremiumNote(purchases: model.purchases, text: loc("Photos stay on the camera\u{2019}s card. Premium saves each one on this Mac."), isTall: true).frame(maxWidth: .infinity) }
             } else {
                 Section("Copies") {
                     ForEach(space.rooms, id: \.name) { room in
-                        LabeledContent("Room on \(room.name)") {
-                            Text("About \(room.photos.formatted()) photos")
+                        LabeledContent(loc("Room on \(room.name)")) {
+                            Text(loc("About \(room.photos.formatted()) photos"))
                                 .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
                         }
                     }

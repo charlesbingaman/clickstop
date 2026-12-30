@@ -544,7 +544,7 @@ private struct PointRows: View {
             Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "–").minimumScaleFactor(0.75)
             Text(patch.flatMap { patch in first.map { Light.text(patch.stops - $0.stops) } } ?? "")
             Button { settings.choices.scopes.removePoint(point.id) } label: {
-                Label("Remove Point \(point.letter)", systemImage: "xmark").labelStyle(.iconOnly).frame(width: 18, height: 18).contentShape(Rectangle())
+                Label(loc("Remove Point \(point.letter)"), systemImage: "xmark").labelStyle(.iconOnly).frame(width: 18, height: 18).contentShape(Rectangle())
             }
             .buttonStyle(.keyed(.plain)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
             .help("Remove this point")

@@ -531,7 +531,7 @@ final class ShootingModel: ObservableObject {
         if driver.isWireless { wireless.rest(name) } else { finder.release(name) }
         (shown, lastFrame, reconnects) = (nil, nil, 0)
         heldCamera = name
-        status = "\(name) is there, and waits for the free trial of Clickstop."
+        status = loc("\(name) is there, and waits for the free trial of Clickstop.")
     }
 
     private func letIn() {
@@ -2025,7 +2025,7 @@ final class ShootingModel: ObservableObject {
 
     private func report(less room: DriveRoom) {
         guard !purchases.isBasic else { return }
-        let photos = room.photos == 1 ? "1 more photo" : "\(room.photos.formatted()) more photos"
+        let photos = room.photos == 1 ? loc("1 more photo") : loc("\(room.photos.formatted()) more photos")
         problem = room.level == .almostFull
             ? loc("\(room.name) is almost full, with room for \(photos). After that, photos stay on the memory card only.")
             : loc("\(room.name) has room for about \(photos).")
@@ -2142,10 +2142,10 @@ final class ShootingModel: ObservableObject {
         problem = error.localizedDescription
     }
 
-    private static let unplugged = "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later."
-    private static let unpluggedWithoutCard = "Check the cable. You can go on shooting onto the card, and import those photos from it later."
-    private static let unpluggedInBasic = "Check the cable. You can go on shooting onto the card."
-    private static let ended = "The Wi-Fi connection was ended. Choose Camera > Connect over Wi-Fi to start it again."
+    private static let unplugged = loc("Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later.")
+    private static let unpluggedWithoutCard = loc("Check the cable. You can go on shooting onto the card, and import those photos from it later.")
+    private static let unpluggedInBasic = loc("Check the cable. You can go on shooting onto the card.")
+    private static let ended = loc("The Wi-Fi connection was ended. Choose Camera > Connect over Wi-Fi to start it again.")
 
     /// A camera on the cable. If it was on Wi-Fi until now, it changes over once nothing would be cut off: the cable is faster,
     /// and a camera must never be led from two sides.

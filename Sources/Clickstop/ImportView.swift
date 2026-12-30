@@ -120,15 +120,15 @@ struct ImportView: View {
     private var overview: String {
         // Never left out: this is what people read before they erase the card.
         let locked = importer.lockedCount
-        guard importer.allCount > 0 else { return importer.sourceName + (locked > 0 ? ": \(locked.formatted()) not imported" : "") }
-        if isCopying { return "\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied" }
+        guard importer.allCount > 0 else { return importer.sourceName + (locked > 0 ? loc(": \(locked.formatted()) not imported") : "") }
+        if isCopying { return loc("\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied") }
         let all = importer.allCount, left = importer.uncopiedCount, chosen = importer.chosenCount, gone = importer.goneCount
         // Everything that is only on the card, also what was left out: this is what people read before they erase it.
         let news = (left > 0 ? loc("\(left.formatted()) of \(all.formatted()) not copied yet") : loc("All \(all.formatted()) copied"))
             + (gone > 0 ? loc(", \(gone.formatted()) since moved or deleted") : "")
         // A long name must not push the numbers out of the window.
         let name = importer.sourceName, short = name.count > 26 ? "\(name.prefix(14))…\(name.suffix(10))" : name
-        return "\(short): \(news)\(chosen > 0 ? ", \(chosen.formatted()) to import" : "")"
+        return "\(short): \(news)\(chosen > 0 ? loc(", \(chosen.formatted()) to import") : "")"
     }
 
     @ViewBuilder private var card: some View {
@@ -137,8 +137,8 @@ struct ImportView: View {
             ContentUnavailableView {
                 Label("No Camera or Card", systemImage: "camera")
             } description: {
-                Text(importer.cardlessCamera.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
-                    ?? "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves.")
+                Text(importer.cardlessCamera.map { loc("The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves.") }
+                    ?? loc("Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves."))
             } actions: {
                 ForEach(importer.closedCards, id: \.self) { card in Button(loc("Open Card \(card.lastPathComponent)…")) { importer.openCard(card) } }
                 Button("Choose Folder…", action: importer.chooseFolder)
@@ -977,7 +977,7 @@ private struct LockedPhotos: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("\(count(importer.lockedCount, "photo")) on \(importer.sourceName)", systemImage: "lock")
+            Label(loc("\(count(importer.lockedCount, "photo")) on \(importer.sourceName)"), systemImage: "lock")
         } description: {
             Text("They are not on this Mac. Start your free trial to import them.")
         } actions: {

@@ -52,8 +52,8 @@ struct BoxEntries {
     /// Whether the free version leaves it out.
     private static func needsPremium(_ entry: BoxStock.Entry, isPhoto: Bool) -> Bool {
         switch entry.detail {
-        case "On Set", "Voice Control", "Client", "Files", "Overlay", "Setup", "Shoots", "Sets of This Shoot": return true
-        case "Grid Lines", "Crop Lines", "Histogram View": return !isPhoto
+        case "On Set", loc("Voice Control"), loc("Client"), loc("Files"), loc("Overlay"), loc("Setup"), loc("Shoots"), loc("Sets of This Shoot"): return true
+        case "Grid Lines", loc("Crop Lines"), loc("Histogram View"): return !isPhoto
         default: break
         }
         if ["highlight limit", "shadow limit"].contains(entry.id) { return !isPhoto }

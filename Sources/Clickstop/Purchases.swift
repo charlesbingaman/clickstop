@@ -94,7 +94,7 @@ final class Purchases: ObservableObject {
         return Access.daysLeft(until: end, at: now())
     }
     /// In words, for menus and beside the button.
-    var timeLeft: String? { daysLeft.map { $0 == 1 ? "Last day of your free trial" : "\($0) days left in your free trial" } }
+    var timeLeft: String? { daysLeft.map { $0 == 1 ? loc("Last day of your free trial") : loc("\($0) days left in your free trial") } }
 
     /// For what only the full version does.
     /// - Returns: false in the free version, and then its window opens.
@@ -186,7 +186,7 @@ final class Purchases: ObservableObject {
         work { [self] shop in
             try await shop.restore()
             await ask()
-            if stage != .bought { note = "The App Store has no purchase of Clickstop Premium for this Apple Account." }
+            if stage != .bought { note = loc("The App Store has no purchase of Clickstop Premium for this Apple Account.") }
         }
     }
 

@@ -247,7 +247,7 @@ private struct LookValue: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing).contentShape(Rectangle())
                 }
                 .buttonStyle(.keyed(.plain))
-                .accessibilityLabel("Type a number for \(name)").accessibilityValue(words)
+                .accessibilityLabel(loc("Type a number for \(name)")).accessibilityValue(words)
             }
         }
         .frame(width: 58, height: 28)

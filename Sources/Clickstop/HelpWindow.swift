@@ -177,9 +177,9 @@ private struct StartPage: View {
                 if Storage.isTryout {
                     Button(word) { help.startHere(at: nil) }.buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
                 } else {
-                    Button("\(word) with a Pretend Camera") { help.startPractice(at: help.firstStep(for: help.mainUse)) }
+                    Button(loc("\(word) with a Pretend Camera")) { help.startPractice(at: help.firstStep(for: help.mainUse)) }
                         .buttonStyle(.keyed(.borderedProminent)).keyboardShortcut(.defaultAction)
-                    if help.hasCamera { Button("\(word) with My Camera") { help.startHere(at: nil) } }
+                    if help.hasCamera { Button(loc("\(word) with My Camera")) { help.startHere(at: nil) } }
                 }
             }
             .controlSize(.large)

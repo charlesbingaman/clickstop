@@ -85,7 +85,7 @@ struct ShootingView: View {
     @ViewBuilder private var photos: some View {
         if desk.items.isEmpty, settings.isBasic {
             // There is nothing to mark either.
-            PremiumNote(purchases: model.purchases, text: "New photos stay on the camera\u{2019}s card. Premium saves each one here, named and in its folder.", isTall: layout.photos != .bottom)
+            PremiumNote(purchases: model.purchases, text: loc("New photos stay on the camera\u{2019}s card. Premium saves each one here, named and in its folder."), isTall: layout.photos != .bottom)
                 .padding(16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

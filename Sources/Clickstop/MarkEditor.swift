@@ -177,7 +177,7 @@ struct MarkEditor: View {
                             change(each.look.places.isEmpty ? loc("Show Button") : loc("Hide Button")) { $0[index].look.places = each.look.places.isEmpty ? Set(MarkLook.Place.allCases) : [] }
                         }
                         .labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
-                        .help(each.look.places.isEmpty ? "Show this button beside the photos" : "Hide this button")
+                        .help(each.look.places.isEmpty ? loc("Show this button beside the photos") : loc("Hide this button"))
                     }
                     .tag(index)
                     .contextMenu {
@@ -336,8 +336,8 @@ struct MarkEditor: View {
                 }
                 .buttonStyle(.keyed(.plain))
                 .keyChoice("color", isChosen: isOn, follows: false)
-                .help(color.rawValue.capitalized)
-                .accessibilityLabel(color.rawValue.capitalized)
+                .help(loc(key: color.rawValue.capitalized))
+                .accessibilityLabel(loc(key: color.rawValue.capitalized))
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }

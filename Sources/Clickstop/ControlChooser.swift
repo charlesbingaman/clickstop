@@ -102,14 +102,14 @@ struct ShutterPanel: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.keyed(.plain))
-        .tip("Customize Dials and Buttons", .customizeControls)
+        .tip(loc("Customize Dials and Buttons"), .customizeControls)
         .accessibilityLabel("Customize Dials and Buttons")
     }
 }
 
 /// Which dials and buttons are beside the live view, and in which order. Each change shows there at once.
 private struct ControlChooser: View {
-    static let order = "Drag to change the order, or hold Option and press an arrow key."
+    static let order = loc("Drag to change the order, or hold Option and press an arrow key.")
 
     @ObservedObject var settings: ScreenSettings
     let values: [CameraSetting: SettingValue]
@@ -141,7 +141,7 @@ private struct ControlChooser: View {
             ControlGrid(settings: settings, values: values, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged).padding(.top, 8)
             Text("Buttons").font(.headline).padding(.top, 18)
             ControlGrid(settings: settings, values: values, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged).padding(.top, 8)
-            Text(fits < tiles.count ? "\(Self.order) There is room for the first \(fits) buttons, and More leads to the others." : Self.order)
+            Text(fits < tiles.count ? loc("\(Self.order) There is room for the first \(fits) buttons, and More leads to the others.") : Self.order)
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
         }
     }
@@ -179,7 +179,7 @@ struct ControlSections: View {
         } header: {
             Text("Buttons")
         } footer: {
-            Text("\(ControlChooser.order) All settings are in Camera Settings and in the Camera menu.").formFooter()
+            Text(loc("\(ControlChooser.order) All settings are in Camera Settings and in the Camera menu.")).formFooter()
         }
     }
 }

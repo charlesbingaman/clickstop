@@ -54,6 +54,7 @@
 "**Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own. The quick ones are also in the **View** menu." = "**Impostazioni > Aspetto** ha le stesse scelte per lo scatto dal vivo, la foto grande e la libreria, insieme o ognuno per sé. Quelle rapide sono anche nel menu **Vista**.";
 "**Settings > Automation > Open Dictionary** shows every word in Script Editor. The first time, macOS asks whether the other app may control Clickstop. This takes one photo at each of three shutter speeds and picks the last one:" = "**Impostazioni > Automazione > Apri dizionario** mostra ogni parola in Editor Script. La prima volta macOS chiede se l’altra app può controllare Clickstop. Questo scatta una foto con ognuno di tre tempi di posa e sceglie l’ultima:";
 "**Settings > Files** can copy only the JPEG while you shoot. The RAWs stay on the card, and [Import](import) brings them in later." = "**Impostazioni > File** può copiare solo il JPEG mentre scatti. I RAW restano sulla scheda, e [Importare](import) li recupera più tardi.";
+"**Settings > Layout** puts dials and buttons in another order while you hold Option and press an arrow key. If **Keyboard navigation** is on in System Settings > Keyboard, the Mac does all this in its own way." = "**Impostazioni > Disposizione** cambia l’ordine di ghiere e pulsanti mentre tieni premuto Opzione e premi una freccia. Se **Navigazione da tastiera** è attiva in Impostazioni di Sistema > Tastiera, il Mac fa tutto questo a modo suo.";
 "**Start the next set** with {changeSet} whenever the product, dish or look changes." = "**Inizia il set successivo** con {changeSet} quando cambia il prodotto, il piatto o il look.";
 "**Take the photo** with {takePhoto}, the round button, or the camera's own shutter button. It is large for two seconds, and stays in the filmstrip." = "**Scatta la foto** con {takePhoto}, il pulsante rotondo o quello della fotocamera. Resta grande per due secondi, e poi nella striscia.";
 "**Third pass, stars.** Look at the picks only, and give stars to the best." = "**Terzo passaggio, le stelle.** Guarda solo le scelte, e dai stelle alle migliori.";
@@ -103,7 +104,7 @@
 "A series that was typed is for this one time. After it, the shutter button does what it did before." = "Una serie scritta vale per quella volta sola. Dopo, il pulsante di scatto fa ciò che faceva prima.";
 "A set or a shoot starts. The shortcut gets the folder." = "Un set o una sessione inizia. Il comando rapido riceve la cartella.";
 "A setup keeps five things, and you can leave out any of them in **Settings > Setups**:" = "Una configurazione conserva cinque cose, e puoi escluderne qualsiasi in **Impostazioni > Configurazioni**:";
-"A shoot is never cut off. If the trial ends while you work, you can go on for up to 12 hours, or until you quit Clickstop." = "Una sessione non viene mai interrotta. Se la prova finisce mentre lavori, puoi continuare fino a 12 ore, o finché non esci da Clickstop.";
+"A shoot is never cut off. If the trial ends while a camera is connected, everything goes on until you disconnect it or quit Clickstop." = "Una sessione non viene mai interrotta. Se la prova finisce mentre una fotocamera è collegata, tutto continua finché non la scolleghi o esci da Clickstop.";
 "A small card walks beside your work, points at the real control, and moves on when you have done it. The first chapter takes about three minutes. Leave whenever you like: it goes on where you stopped." = "Una piccola scheda accompagna il tuo lavoro, indica il controllo vero, e va avanti quando lo hai fatto. Il primo capitolo dura circa tre minuti. Lascia quando vuoi: riprende da dove ti sei fermato.";
 "A timelapse, or any of these again: every few seconds or minutes, a number of times or until you stop it." = "Un timelapse, o una di queste serie ancora: ogni tot secondi o minuti, un certo numero di volte o finché non la fermi.";
 "A tour that you can start again at any time, and practice for your fingers." = "Un tour che puoi ricominciare quando vuoi, ed esercizio per le dita.";
@@ -200,7 +201,7 @@
 "Checking the Picture" = "Controllare l’immagine";
 "Choose" = "Scegliere";
 "Choose **Camera > Record Movie**. Clickstop copies the movie when it has ended. Photos go first, so you can go on shooting. A movie of over 4 GB cannot be sent whole over the cable: it stays on the card, and a card reader brings it in. **Copy Movies to This Mac** in the same menu turns the copying off." = "Scegli **Fotocamera > Registra filmato**. Clickstop copia il filmato quando è finito. Le foto hanno la precedenza, quindi puoi continuare a scattare. Un filmato oltre i 4 GB non può passare intero dal cavo: resta sulla scheda, e lo recupera un lettore di schede. **Copia i filmati su questo Mac**, nello stesso menu, disattiva la copia.";
-"Choose **Clickstop > Unlock Clickstop** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription. It counts on every Mac that uses your Apple Account." = "Scegli **Clickstop > Sblocca Clickstop** in qualsiasi momento, anche durante la prova. È un unico pagamento ad Apple, per sempre, e non un abbonamento. Vale su ogni Mac che usa il tuo Apple Account.";
+"Choose **Clickstop > Get Clickstop Premium** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription. It counts on every Mac that uses your Apple Account." = "Scegli **Clickstop > Ottieni Clickstop Premium** in qualsiasi momento, anche durante la prova. È un unico pagamento ad Apple, per sempre, e non un abbonamento. Vale su ogni Mac che usa il tuo Apple Account.";
 "Choose **Fv** or **Av** here. The dials show what the camera would take right now." = "Scegli **Fv** o **Av** qui. Le ghiere mostrano che cosa userebbe la fotocamera in questo momento.";
 "Choose **Help > Activity Log**. It lists connections, photos and problems with their time." = "Scegli **Aiuto > Registro attività**. Elenca connessioni, foto e problemi con la loro ora.";
 "Choose **Save Current Setup** here and give it a name. One key brings everything back." = "Scegli qui **Salva configurazione attuale** e dalle un nome. Un tasto riporta tutto.";
@@ -250,7 +251,8 @@
 "Clickstop connects again by itself, copies what was waiting, and fetches the photos taken in the meantime." = "Clickstop si ricollega da solo, copia ciò che era in attesa, e recupera le foto scattate nel frattempo.";
 "Clickstop connects by itself as soon as it finds a camera, and again after the cable was out. If nothing happens, go through these:" = "Clickstop si collega da solo appena trova una fotocamera, e di nuovo dopo che il cavo è stato staccato. Se non succede nulla, controlla questi punti:";
 "Clickstop finds the purchase by itself. If not, click **Restore Purchase** in the same window." = "Clickstop trova l’acquisto da solo. Altrimenti, fai clic su **Ripristina acquisto** nella stessa finestra.";
-"Clickstop from the App Store begins with a free trial of 14 days. It has everything in it. When your camera is connected, click **Start Free Trial** and confirm it in the App Store's window. It costs nothing, and it ends by itself." = "Clickstop dall’App Store inizia con una prova gratuita di 14 giorni. Include tutto. Quando la fotocamera è collegata, fai clic su **Inizia la prova gratuita** e conferma nella finestra dell’App Store. Non costa nulla, e finisce da sola.";
+"Clickstop from the App Store begins with a free trial of 14 days. It has all of Clickstop Premium in it. When your camera is connected, click **Start Free Trial** and confirm it in the App Store's window. It costs nothing, and it ends by itself." = "Clickstop dall’App Store inizia con una prova gratuita di 14 giorni. Include tutto Clickstop Premium. Quando la fotocamera è collegata, fai clic su **Inizia la prova gratuita** e conferma nella finestra dell’App Store. Non costa nulla, e finisce da sola.";
+"Clickstop goes on for free, with less in it. What then needs Premium has a small label that says so, or a star. Click it to read more." = "Clickstop continua gratis, con meno funzioni. Ciò che allora richiede Premium ha una piccola etichetta o una stella. Fai clic per saperne di più.";
 "Clickstop has already split the card into shoots by day and by breaks in time. {nameShoot} names one, {joinDay} makes one of the whole day." = "Clickstop ha già diviso la scheda in sessioni, per giorno e per pause. {nameShoot} dà un nome a una, {joinDay} ne fa una sola di tutta la giornata.";
 "Clickstop looks for the camera all the time and says what to check. If the Mac does not see it at all, go through [Connect a camera](connect)." = "Clickstop cerca la fotocamera di continuo e dice che cosa controllare. Se il Mac non la vede affatto, segui [Collegare una fotocamera](connect).";
 "Clickstop never deletes a photo from the card. Until you format it, it is your first backup." = "Clickstop non elimina mai una foto dalla scheda. Finché non la formatti, è il tuo primo backup.";
@@ -278,7 +280,6 @@
 "Control-click" = "Ctrl-clic";
 "Control-click a button and choose **Edit**, or choose **Photo > Edit Marking Buttons**. You change it on a real photo:" = "Fai Ctrl-clic su un pulsante e scegli **Modifica**, o scegli **Foto > Modifica pulsanti di contrassegno**. Lo cambi su una foto vera:";
 "Control-click a place in the picture and choose **Add Measuring Point**. Up to four stay in place, from the live view to the photos, and show the difference between them in stops. That is how you set the background exactly one stop above the product, or see tomorrow whether the light is the same." = "Fai clic con il tasto Ctrl su un punto dell’immagine e scegli **Aggiungi punto di misurazione**. Fino a quattro restano al loro posto, dal live view alle foto, e mostrano la differenza tra loro in stop. È così che imposti lo sfondo esattamente uno stop sopra il prodotto, o vedi domani se la luce è la stessa.";
-"Controlling a camera, and importing photos that you took later." = "Controllare una fotocamera, e importare foto scattate dopo.";
 "Copy and paste" = "Copia e incolla";
 "Copy it, and add what you did and what you expected." = "Copialo, e aggiungi che cosa hai fatto e che cosa ti aspettavi.";
 "Copy less" = "Copiare meno";
@@ -319,13 +320,13 @@
 "Even light" = "Luce uniforme";
 "Every command can have the key that your fingers expect." = "Ogni comando può avere il tasto che le tue dita si aspettano.";
 "Every command in one box, in your own words." = "Ogni comando in un solo campo. Le frasi intere si scrivono in inglese.";
-"Every photo that you have taken, where it is. The library, stars and flags, adjusting, export and Lightroom go on working." = "Ogni foto che hai scattato, dov’è. La libreria, le stelle e le scelte, le regolazioni, l’esportazione e Lightroom continuano a funzionare.";
+"Every photo from the trial stays in the library. Stars and flags, adjusting, export and Lightroom go on working with them." = "Ogni foto della prova resta nella libreria. Stelle e bandiere, regolazioni, esportazione e Lightroom continuano a funzionare con loro.";
 "Every photo you have, the newest day first." = "Tutte le tue foto, prima il giorno più recente.";
 "Everyone in the group" = "Tutto il gruppo";
 "Everything as you had it, with one key." = "Tutto com’era, con un tasto.";
 "Everything begins on Auto. The dials show what the camera would take right now." = "Tutto comincia su Auto. Le ghiere mostrano che cosa userebbe la fotocamera in questo momento.";
 "Everything else" = "Tutto il resto";
-"Everything for 14 days, then one payment and no subscription." = "Tutto per 14 giorni, poi un unico pagamento e nessun abbonamento.";
+"Everything for 14 days. After that, a free version, or one payment and no subscription." = "Tutto per 14 giorni. Poi una versione gratuita, o un unico pagamento e nessun abbonamento.";
 "Everything on Auto is at its end. Change a value you have set yourself, or the light." = "Tutto ciò che è su Auto è al limite. Cambia un valore che hai impostato tu, o la luce.";
 "Everything runs on this Mac. To turn the hints off, use **Culling Options** in the toolbar." = "Tutto avviene su questo Mac. Per disattivare gli indizi, usa **Opzioni di selezione** nella barra strumenti.";
 "Everything that helps to judge the picture, with its keys. {assistants@live} opens it." = "Tutto ciò che aiuta a giudicare l’immagine, con i suoi tasti. {assistants@live} lo apre.";
@@ -393,6 +394,7 @@
 "From about 2020 on they write to the card as well, and Clickstop asks them to do both." = "Dal 2020 circa scrivono anche sulla scheda, e Clickstop chiede loro di fare entrambe le cose.";
 "From all photos to the few good ones." = "Da tutte le foto alle poche buone.";
 "From another drive, each file is copied and checked before the original goes to the Trash. {=⌘Z} brings the folder back." = "Da un altro disco, ogni file viene copiato e controllato prima che l’originale vada nel Cestino. {=⌘Z} riporta indietro la cartella.";
+"From control to control" = "Da un controllo all’altro";
 "From group to group" = "Da gruppo a gruppo";
 "From photo to photo" = "Da foto a foto";
 "From the cable to finished picks in seven steps." = "Dal cavo alla selezione finita in sette passi.";
@@ -400,6 +402,7 @@
 "Full-size JPEG" = "JPEG a grandezza piena";
 "Fv" = "Fv";
 "Fv in practice" = "Fv in pratica";
+"Get Clickstop Premium" = "Ottenere Clickstop Premium";
 "Give a photo a first look. The file stays as the camera wrote it." = "Dai a una foto un primo aspetto. Il file resta come l’ha scritto la fotocamera.";
 "Give it a name. It gets a date in front, like every shoot." = "Dagli un nome. Davanti riceve la data, come ogni sessione.";
 "Give them keys" = "Assegna loro dei tasti";
@@ -474,6 +477,7 @@
 "In On Set you choose how you are told, silent, with a sound, or aloud, how small a change is mentioned, and which photo is the reference." = "In Sul set scegli come essere avvisato, in silenzio, con un suono o a voce, quanto piccolo può essere un cambiamento segnalato, e quale foto è il riferimento.";
 "In a burst, {keepOnly} keeps this one and rejects the others." = "In una raffica, {keepOnly} tiene questa e rifiuta le altre.";
 "In dim light or on a plain surface the camera finds nothing to hold on to. Press {takeWithoutFocus}, click **Take It Without Focusing**, or turn focusing off with {focusBeforeShot}." = "Con poca luce o su una superficie uniforme la fotocamera non trova un appiglio. Premi {takeWithoutFocus}, fai clic su **Scatta senza mettere a fuoco**, o disattiva la messa a fuoco con {focusBeforeShot}.";
+"In every window, sheet and panel, {=Tab} goes from one control to the next and {=⇧Tab} goes back. A blue ring shows where you are. {=Space} presses a button, switches a switch and opens a menu, and the arrow keys choose in a menu, a row of pictures or a slider. In the live view and beside a photo {=Tab} has its own meaning, until you are in one of the panels. In Settings, {=⌃Tab} opens the next page." = "In ogni finestra, foglio e pannello, {=Tab} va da un controllo al successivo e {=⇧Tab} torna indietro. Un anello blu mostra dove sei. {=Space} preme un pulsante, aziona un interruttore e apre un menu, e le frecce scelgono in un menu, in una fila di immagini o in un cursore. Nel live view e accanto a una foto {=Tab} ha un significato proprio, finché non sei in uno dei pannelli. In Impostazioni, {=⌃Tab} apre la pagina successiva.";
 "In its other settings, **Auto**, **Mass Storage** and **MTP**, the camera is a disk for the Mac and cannot be controlled. That is the one to use for [Import](import)." = "Nelle altre impostazioni, **Auto**, **Mass Storage** e **MTP**, la fotocamera è un disco per il Mac e non si può controllare. È quella da usare per [importare](import).";
 "In steps" = "A passi";
 "In the Finder, Option-Command-V moves files instead of copying them. Use Command-V, so that the shoot stays complete." = "Nel Finder, Opzione-Comando-V sposta i file invece di copiarli. Usa Comando-V, così la sessione resta completa.";
@@ -582,6 +586,7 @@
 "Nearly always it is the cable, Wi-Fi, or another app." = "Quasi sempre è il cavo, il Wi-Fi o un’altra app.";
 "Neutral color" = "Colore neutro";
 "Neutral color from one click on something gray." = "Colore neutro con un clic su qualcosa di grigio.";
+"New photos" = "Nuove foto";
 "New shoot" = "Nuova sessione";
 "Newer cameras" = "Fotocamere più recenti";
 "Newest or oldest first, by name, by stars, or the suggested ones first." = "Prima le più recenti o le più vecchie, per nome, per stelle, o prima le suggerite.";
@@ -669,7 +674,6 @@
 "Photos are copied to this Mac and filed as always. The Mac stays awake while the switch is on and a camera is connected." = "Le foto vengono copiate su questo Mac e archiviate come sempre. Il Mac resta attivo finché l’interruttore è acceso e una fotocamera è collegata.";
 "Photos arrive slowly or not at all" = "Le foto arrivano piano o non arrivano";
 "Photos from near to far, for a product that has to be sharp all the way." = "Foto da vicino a lontano, per un prodotto che deve essere tutto nitido.";
-"Photos on the card" = "Foto sulla scheda";
 "Photos stay on the memory card as well. Clickstop copies them and never deletes one from the card." = "Le foto restano anche sulla scheda di memoria. Clickstop le copia e non ne elimina mai nessuna dalla scheda.";
 "Photos take longer to arrive, and the live view is less smooth. **Settings > Files** can copy only the JPEG while the RAW stays on the card. A 5 GHz network and a short distance help most." = "Le foto impiegano di più ad arrivare, e il live view è meno fluido. **Impostazioni > File** può copiare solo il JPEG mentre il RAW resta sulla scheda. Aiutano soprattutto una rete a 5 GHz e una distanza breve.";
 "Photos taken in one go are a group. {nextGroup@culling} and {previousGroup@culling} jump over the rest of it." = "Le foto scattate di seguito sono un gruppo. {nextGroup@culling} e {previousGroup@culling} ne saltano il resto.";
@@ -753,6 +757,7 @@
 "Save all of it as a [setup](setups). Tomorrow one key brings it back." = "Salva tutto come [configurazione](setups). Domani un tasto la riporta.";
 "Save an arrangement in a [setup](setups) to change between two of them with one key." = "Salva una disposizione in una [configurazione](setups) per passare tra due con un tasto.";
 "Save the copy or share it. It is kept under \"Client Previews\" in the shoot, and the photo itself stays as it is." = "Salva la copia o condividila. Viene conservata in “Client Previews” nella sessione, e la foto stessa resta com’è.";
+"Saving and importing photos, shoots and sets, series, movies, assistants on the live view, On Set, voice control, client screen, phone remote, setups and scripts." = "Salvare e importare foto, sessioni e set, serie, filmati, assistenti sul live view, Sul set, controllo vocale, schermo del cliente, telecomando dal telefono, configurazioni e script.";
 "Say \"Camera, shoot\" with [voice control](voice)." = "Di’ “Camera, shoot”, in inglese, con il [controllo vocale](voice).";
 "Say what you think" = "Di’ che cosa ne pensi";
 "Say what you think of a photo with one key, anywhere in the app." = "Di’ che cosa pensi di una foto con un tasto, ovunque nell’app.";
@@ -892,7 +897,7 @@
 "The files go there just as the camera made them, a RAW together with its JPEG. Marks and adjustments stay in Clickstop. [Export](export) and {copyToFolder} hand them on." = "I file arrivano come li ha fatti la fotocamera, un RAW insieme al suo JPEG. Contrassegni e regolazioni restano in Clickstop. [Esportare](export) e {copyToFolder} li trasmettono.";
 "The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named." = "La prima riga dice che cosa ha capito Clickstop, e sotto come è impostata ora la fotocamera. Se una parte non gli dice nulla, viene indicata.";
 "The format" = "Il formato";
-"The free trial" = "La prova gratuita";
+"The free trial and Premium" = "La prova gratuita e Premium";
 "The hints have been tried on made-up photos and on few real ones. Look before you reject." = "Gli indizi sono stati provati su foto inventate e su poche vere. Guarda prima di rifiutare.";
 "The hub" = "L’hub";
 "The key does nothing" = "Il tasto non fa nulla";
@@ -900,6 +905,7 @@
 "The library" = "La libreria";
 "The library only looks. It does not move, rename or delete photos, unless you ask it to [move a folder](folders) that you have added." = "La libreria guarda soltanto. Non sposta, rinomina o elimina foto, a meno che tu non le chieda di [spostare una cartella](folders) che hai aggiunto.";
 "The live view is black" = "Il live view è nero";
+"The live view, focus, every setting of the camera, and the shutter." = "Il live view, la messa a fuoco, ogni impostazione della fotocamera, e lo scatto.";
 "The live view, your photos, and the camera's settings around it. When you do what this card says, it goes on by itself. Drag it aside if it is in your way." = "Il live view, le tue foto e, intorno, le impostazioni della fotocamera. Quando fai quello che dice questa scheda, si va avanti da soli. Trascinala di lato se ti intralcia.";
 "The menu at the top right of the sliders gives the look to the photo's group or to all photos. While shooting it also has **Use for New Photos**: from then on each photo arrives with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way." = "Il menu in alto a destra dei cursori dà l’aspetto al gruppo della foto o a tutte le foto. Durante lo scatto ha anche **Usa per le nuove foto**: da lì in poi ogni foto arriva con questo aspetto, e una riga sotto i cursori lo ricorda finché premi **Stop** o inizi un’altra sessione. Un ritaglio va solo alle foto con lo stesso orientamento.";
 "The modes stand in the middle of the toolbar. {modes} choose them in that order. On a camera with a real mode dial, such as the EOS 5DS R, the dial on the camera decides, and Clickstop shows which one is on." = "Le modalità stanno al centro della barra strumenti. {modes} le scelgono in quell’ordine. Su una fotocamera con una vera ghiera dei modi, come la EOS 5DS R, decide la ghiera della fotocamera, e Clickstop mostra quale è attiva.";
@@ -948,6 +954,7 @@
 "They end in ARW, and are filed, shown, rated and handed on like Canon's." = "Finiscono in ARW, e vengono archiviati, mostrati, votati e consegnati come quelli di Canon.";
 "They run one after the other beside Clickstop, so shooting never waits for them. What a shortcut does in Clickstop does not start another one." = "Vengono eseguiti uno dopo l’altro accanto a Clickstop, quindi lo scatto non li aspetta mai. Ciò che un comando rapido fa in Clickstop non ne avvia un altro.";
 "They stand at the top right of the live view, of an open photo, and of each photo while you cull, always in this order." = "Stanno in alto a destra del live view, di una foto aperta, e di ogni foto durante la selezione, sempre in quest’ordine.";
+"They stay on the camera's card. Clickstop shows each one for a moment and does not save it on the Mac. Without a card in the camera there is no photo." = "Restano sulla scheda della fotocamera. Clickstop mostra ognuna per un attimo e non la salva sul Mac. Senza scheda nella fotocamera non c’è foto.";
 "Thirds, spirals, safe areas, a crop, or lines of your own." = "Terzi, spirali, aree di sicurezza, un ritaglio, o linee tue.";
 "This is the same page as for a photo that you open beside the live view, with the same buttons and keys. Drag the bars beside the filmstrip and the column to resize them. For a vertical photo the filmstrip moves to the side, and if you run through many photos, it waits until you stop." = "È la stessa pagina di una foto che apri accanto al live view, con gli stessi pulsanti e tasti. Trascina le barre accanto alla striscia e alla colonna per ridimensionarle. Per una foto verticale la striscia passa di lato, e se scorri molte foto, aspetta che ti fermi.";
 "This is where you shoot" = "Qui è dove scatti";
@@ -988,7 +995,6 @@
 "Type values as you would say them: 5.6, 1/250, 400 or Daylight. If the camera does not have the value, the shortcut stops and says so." = "Scrivi i valori come li diresti: 5.6, 1/250, 400 o Daylight. Se la fotocamera non ha quel valore, il comando rapido si ferma e lo dice.";
 "Type what you want" = "Scrivi quello che vuoi";
 "Type your name once. It goes along with every photo." = "Scrivi il tuo nome una volta. Accompagna ogni foto.";
-"Unlock Clickstop" = "Sbloccare Clickstop";
 "Unplug the USB cable. While it is in, the camera cannot be controlled over Wi-Fi." = "Scollega il cavo USB. Finché è inserito, la fotocamera non si può controllare via Wi-Fi.";
 "Unplug the cable and plug it in again. The camera changes over only then." = "Scollega il cavo e ricollegalo. La fotocamera cambia solo allora.";
 "Up to six buttons fit. **Fast Cull**, **Client**, **Bursts** and **Stars** are ready to use." = "C’è posto per sei pulsanti. **Selezione rapida**, **Cliente**, **Raffiche** e **Stelle** sono pronti all’uso.";
@@ -1009,6 +1015,7 @@
 "What happens to the photo" = "Che cosa succede alla foto";
 "What is different" = "Che cosa cambia";
 "What is different from the cable" = "Che cosa cambia rispetto al cavo";
+"What is free" = "Che cosa è gratis";
 "What is in the photo. Commas separate things that all have to be there." = "Che cosa c’è nella foto, in inglese: vestito rosso, che ride. Le virgole separano ciò che deve esserci.";
 "What is left" = "Che cosa resta";
 "What is left to you" = "Che cosa spetta a te";
@@ -1017,9 +1024,8 @@
 "What it is, and what it is not" = "Che cos’è, e che cosa non è";
 "What lies over the picture, the crop and the warnings." = "Ciò che sta sull’immagine, il ritaglio e gli avvisi.";
 "What moved, came or went. People are left out." = "Che cosa si è spostato, è apparso o è sparito. Le persone sono escluse.";
+"What needs Premium" = "Che cosa richiede Premium";
 "What one press does." = "Che cosa fa una pressione.";
-"What stays" = "Che cosa resta";
-"What stops" = "Che cosa si ferma";
 "What the camera chooses" = "Che cosa sceglie la fotocamera";
 "What the camera is set to, or what it wrote into a photo. {photoInfo@live} over the live view, {photoInfo@photo} on photos." = "Come è impostata la fotocamera, o che cosa ha scritto in una foto. {photoInfo@live} sul live view, {photoInfo@photo} sulle foto.";
 "What the camera looks at when it chooses the exposure." = "Che cosa considera la fotocamera quando sceglie l’esposizione.";
@@ -1028,7 +1034,6 @@
 "What you [adjusted](adjust) arrives as normal develop settings, which you can go on changing in Lightroom." = "Ciò che hai [regolato](adjust) arriva come normali impostazioni di sviluppo, che puoi continuare a cambiare in Lightroom.";
 "What you can do with it" = "Che cosa puoi farci";
 "What you gave it." = "Che cosa le hai dato.";
-"What you took before the trial ended can still be imported, with a card reader." = "Ciò che hai scattato prima della fine della prova si può ancora importare, con un lettore di schede.";
 "When it is on the table" = "Quando è sul tavolo";
 "When macOS asks whether Clickstop may use files on a removable volume, choose Allow. It means the card in the camera, and without it no app can control the camera. To change the answer, open **System Settings > Privacy & Security > Files & Folders** and turn on Removable Volumes under Clickstop." = "Quando macOS chiede se Clickstop può usare i file su un volume rimovibile, scegli Consenti. Si tratta della scheda nella fotocamera, e senza di essa nessuna app può controllare la fotocamera. Per cambiare la risposta, apri **Impostazioni di Sistema > Privacy e sicurezza > File e cartelle** e attiva Volumi rimovibili sotto Clickstop.";
 "When not all of it can be done" = "Quando non si può fare tutto";
@@ -1083,6 +1088,7 @@
 "Your own dials and buttons" = "Le tue ghiere e i tuoi pulsanti";
 "Your own lines" = "Linee tue";
 "Your own words, spaces and lines." = "Parole tue, spazi e trattini.";
+"Your photos" = "Le tue foto";
 "Zones" = "Zone";
 "Zones on the photo in the filmstrip, for a finger or four keys." = "Zone sulla foto nella striscia, per un dito o quattro tasti.";
 "Zoom" = "Zoom";

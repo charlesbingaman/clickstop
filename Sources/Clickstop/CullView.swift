@@ -97,7 +97,7 @@ struct CullTools: ViewModifier {
         }
         PlaceItem(library: library)
         ToolbarItem(placement: .navigation) {
-            PremiumGate(purchases: model.purchases, title: "Import Photos", symbol: "square.and.arrow.down") { ImportButton(importer: model.importer) }
+            PremiumGate(purchases: model.purchases, title: loc("Import Photos"), symbol: "square.and.arrow.down") { ImportButton(importer: model.importer) }
         }
         CommandBarItem(box: settings.box, place: .culling)
         ToolbarItemGroup(placement: .primaryAction) {

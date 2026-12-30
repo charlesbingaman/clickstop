@@ -116,7 +116,7 @@ struct AppearancePane: View {
                 }
                 .buttonStyle(.keyed(.plain, corner: 12))
                 .keyChoice("appearance", isChosen: isChosen)
-                .help(each == .auto ? "As the Mac" : each.rawValue)
+                .help(each == .auto ? loc("As the Mac") : each.rawValue)
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
@@ -239,7 +239,7 @@ private struct OwnColor: View {
                 .labelsHidden()
                 .frame(width: 44, height: 38)
                 .colorByKeys()
-            SwatchName(name: "Custom", isOn: shade != nil)
+            SwatchName(name: loc("Custom"), isOn: shade != nil)
         }
     }
 }
