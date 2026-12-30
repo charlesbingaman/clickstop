@@ -1,0 +1,41 @@
+[0/1] Planning build
+Test Suite 'Selected tests' started at 2026-12-30 12:54:35.683.
+Test Suite 'ClickstopPackageTests.xctest' started at 2026-12-30 12:54:35.694.
+Test Suite 'ClickstopPackageTests.xctest' passed at 2026-12-30 12:54:35.694.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'Selected tests' passed at 2026-12-30 12:54:35.694.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.010) seconds
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite KeyWalkTests started.
+◇ Test settings(pane:) started.
+◇ Test case passing 1 argument pane → "Appearance" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Layout" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Files" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Marking" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Shortcuts" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Setups" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Suggestions" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Automation" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Lightroom" to settings(pane:) started.
+◇ Test case passing 1 argument pane → "Camera" to settings(pane:) started.
+✔ Test settings(pane:) with 10 test cases passed after 12.423 seconds.
+◇ Test helpAndLists() started.
+✔ Test helpAndLists() passed after 11.990 seconds.
+◇ Test sheets() started.
+✔ Test sheets() passed after 3.991 seconds.
+◇ Test panels() started.
+✔ Test panels() passed after 7.377 seconds.
+◇ Test placesOfTheMainWindow() started.
+✔ Test placesOfTheMainWindow() passed after 5.007 seconds.
+◇ Test placesAreReadLineByLineAndColumnByColumn() started.
+✔ Test placesAreReadLineByLineAndColumnByColumn() passed after 0.131 seconds.
+◇ Test arrowsGoToTheNextOne() started.
+✔ Test arrowsGoToTheNextOne() passed after 0.003 seconds.
+◇ Test smallButtonsAreLargerForAFinger() started.
+✔ Test smallButtonsAreLargerForAFinger() passed after 0.683 seconds.
+◇ Test arrowsChooseAndSpacePresses() started.
+✔ Test arrowsChooseAndSpacePresses() passed after 0.941 seconds.
+✔ Suite KeyWalkTests passed after 42.552 seconds.
+✔ Test run with 9 tests in 1 suite passed after 42.553 seconds.

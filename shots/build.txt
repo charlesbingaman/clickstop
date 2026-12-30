@@ -1,0 +1,17 @@
+    |                                                             `- warning: main actor-isolated static property 'file' cannot be accessed from outside of the actor; this is an error in the Swift 6 language mode
+    |                                                         `- warning: main actor-isolated static property 'file' cannot be accessed from outside of the actor; this is an error in the Swift 6 language mode
+    |                                                      `- warning: '#require(_:_:)' is redundant because 'PretendShop("new")' never equals 'nil' (from macro 'require')
+    |                              `- warning: 'accessibilitySetValue(_:forAttribute:)' was deprecated in macOS 10.10: Use the NSAccessibility protocol methods instead (see NSAccessibilityProtocols.h) [#DeprecatedDeclaration]
+    |                    |- warning: constant 'kind' inferred to have type 'AnyClass' (aka 'any AnyObject.Type'), which may be unexpected
+    |             `- warning: using '_' to ignore the result of a Void-returning function is redundant
+   |             |                                      `- warning: conformance of 'TestDefaults' to protocol 'Sendable' is already unavailable
+/Users/runner/work/clickstop/clickstop/Sources/Clickstop/SecondCopies.swift:180:57: warning: main actor-isolated static property 'file' cannot be accessed from outside of the actor; this is an error in the Swift 6 language mode
+/Users/runner/work/clickstop/clickstop/Sources/Clickstop/SecondCopies.swift:181:61: warning: main actor-isolated static property 'file' cannot be accessed from outside of the actor; this is an error in the Swift 6 language mode
+/Users/runner/work/clickstop/clickstop/Sources/Clickstop/TestDefaults.swift:5:52: warning: conformance of 'TestDefaults' to protocol 'Sendable' is already unavailable
+/Users/runner/work/clickstop/clickstop/Tests/ClickstopTests/AutomationTests.swift:47:20: warning: constant 'kind' inferred to have type 'AnyClass' (aka 'any AnyObject.Type'), which may be unexpected
+/Users/runner/work/clickstop/clickstop/Tests/ClickstopTests/KeyWalkTests.swift:144:54: warning: '#require(_:_:)' is redundant because 'PretendShop("new")' never equals 'nil' (from macro 'require')
+/Users/runner/work/clickstop/clickstop/Tests/ClickstopTests/KeyWalkTests.swift:44:30: warning: 'accessibilitySetValue(_:forAttribute:)' was deprecated in macOS 10.10: Use the NSAccessibility protocol methods instead (see NSAccessibilityProtocols.h) [#DeprecatedDeclaration]
+/Users/runner/work/clickstop/clickstop/Tests/LiveToolsTests/OverlayTests.swift:80:13: warning: using '_' to ignore the result of a Void-returning function is redundant
+[439/441] Write Objects.LinkFileList
+[440/441] Linking ClickstopPackageTests
+Build complete! (283.78s)
