@@ -354,6 +354,11 @@ final class WirelessCameras: ObservableObject {
         }
     }
 
+    /// It does not connect by itself until `lookAgain`.
+    func rest(_ name: CameraID) {
+        if let camera = cameras.first(where: { $0.name == name }) { disconnect(camera.id) }
+    }
+
     /// The camera has to be asked again after this.
     func forget(_ id: String) {
         disconnect(id)

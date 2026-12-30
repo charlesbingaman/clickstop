@@ -48,6 +48,12 @@ struct ClickstopApp: App {
         .windowResizability(.contentSize)
         .commandsRemoved()
 
+        Window("Clickstop Trial and Purchase", id: Purchases.window) {
+            OfferView(purchases: delegate.model.purchases).frame(width: 520).fixedSize(horizontal: false, vertical: true)
+        }
+        .windowResizability(.contentSize)
+        .commandsRemoved()
+
         Window("Activity Log", id: "activity") {
             ActivityView(log: delegate.model.log) { delegate.model.summary }.walksByKeys()
         }

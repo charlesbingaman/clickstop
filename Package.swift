@@ -13,6 +13,7 @@ var targets: [Target] = [
     // It works through every pixel. Unoptimized, that would hold up all other tests for minutes.
     .target(name: "LiveTools", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
     .target(name: "Looks"),
+    .target(name: "Trial"),
     .target(name: "Shoots"),
     .target(name: "ClientPage"),
     .target(name: "Shortcuts"),
@@ -29,6 +30,7 @@ var targets: [Target] = [
     .testTarget(name: "WirelessTests", dependencies: ["Wireless", "CanonPTP", "CameraSimulator"]),
     .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
     .testTarget(name: "LooksTests", dependencies: ["Looks"]),
+    .testTarget(name: "TrialTests", dependencies: ["Trial"]),
     .testTarget(name: "ClientPageTests", dependencies: ["ClientPage"]),
     .testTarget(name: "ShortcutsTests", dependencies: ["Shortcuts"]),
     .testTarget(name: "AutomationTests", dependencies: ["Automation"]),
@@ -47,11 +49,11 @@ products.append(.executable(name: "Clickstop", targets: ["Clickstop"]))
 targets.append(
     .executableTarget(
         name: "Clickstop",
-        dependencies: ["Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox"],
+        dependencies: ["Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
-targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "SonyPTP", "CameraSimulator", "Ingest", "Looks", "Shoots", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox"],
+targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "SonyPTP", "CameraSimulator", "Ingest", "Looks", "Shoots", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
                            swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 

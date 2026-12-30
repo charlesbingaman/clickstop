@@ -123,6 +123,7 @@ struct ConnectionHelp: View {
     @ObservedObject var model: ShootingModel
     @ObservedObject var help: HelpDesk
     @ObservedObject var wireless: WirelessCameras
+    @ObservedObject var purchases: Purchases
     /// Whether the controls that show are the ones for what someone shoots.
     let isSimple: Bool
     @StateObject private var watch = ConnectionWatch()
@@ -132,6 +133,7 @@ struct ConnectionHelp: View {
 
     init(model: ShootingModel, help: HelpDesk, isSimple: Bool = false) {
         (self.model, self.help, self.isSimple, wireless) = (model, help, isSimple, model.wireless)
+        purchases = model.purchases
         _asksUse = ViewState(initialValue: help.use == nil)
     }
 
@@ -164,11 +166,21 @@ struct ConnectionHelp: View {
     var body: some View {
         // In a low window the steps can be scrolled to.
         ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
+            whole
+            ScrollView { whole }
         }
         .walksByKeys()
         .task { await watch.run { model.isCameraAnnounced } }
+    }
+
+    /// Before the trial, first the camera: the question comes once there is something to try. After it, there is no use in looking for one.
+    private var isOffering: Bool {
+        if case .ended = purchases.stage { return true }
+        return model.heldCamera != nil && !purchases.isOpen
+    }
+
+    @ViewBuilder private var whole: some View {
+        if isOffering { OfferView(purchases: purchases, camera: model.heldCamera) } else { content }
     }
 
     private var content: some View {
@@ -190,6 +202,7 @@ struct ConnectionHelp: View {
                 Button("Take the Tour") { help.show(.start) }.controlSize(.large).padding(.top, 10)
                 Text("It works without a camera too.").font(.callout).foregroundStyle(.secondary)
             }
+            TrialNote(purchases: purchases).padding(.top, 10)
         }
         .padding(24)
         .frame(maxWidth: .infinity)

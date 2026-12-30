@@ -45,7 +45,7 @@ the photos are in dated folders and in [Lightroom Classic](#lightroom-classic), 
   </picture>
 </p>
 
-Speech, picture analysis, captions and search all run on the Mac. There is no account and no server, and the code has no call to one. Phones and Wi-Fi cameras are reached over the studio's own
+Speech, picture analysis, captions and search all run on the Mac. There is no account and no server, and the code has no call to one. In the App Store version, macOS asks Apple whether the trial runs or the app was bought. Phones and Wi-Fi cameras are reached over the studio's own
 network, and only once you turn that on.
 
 ## Run it

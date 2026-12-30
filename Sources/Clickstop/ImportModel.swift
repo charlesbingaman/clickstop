@@ -84,6 +84,10 @@ final class ImportModel: ObservableObject {
     @Published private(set) var source: ImportSource?
     /// Cards in a reader that the sandbox keeps closed until someone chooses them.
     @Published private(set) var closedCards: [URL] = []
+    /// Up to when photos were taken that may be imported, after the trial. Nil if there is no limit.
+    var limit: (_ isDemo: Bool) -> Date? = { _ in nil }
+    /// How many photos and movies on the card are later than that.
+    @Published private(set) var lockedCount = 0
     /// The camera that is connected and does not show its card.
     @Published var cardlessCamera: String?
     /// An import ended behind the shooting screen and left photos on the card.
@@ -367,6 +371,7 @@ final class ImportModel: ObservableObject {
         keep()
         source = sources.first { $0.id == id }
         (files, shots, hidden, thumbnails, choices) = ([], [], [], [:], Choices())
+        lockedCount = 0
         undo?.removeAllActions(withTarget: self)
         phase = .noSource
         log = CopyLog(file: source?.isDemo == true ? demoLogFile : Self.logFile)
@@ -413,8 +418,10 @@ final class ImportModel: ObservableObject {
                 elsewhere = found
                 cardCamera = camera
                 keep()
-                files = contents.files
-                movies = contents.movies.count
+                let limit = limit(source.isDemo), locked = limit.map { limit in contents.files.filter { $0.taken > limit } } ?? []
+                lockedCount = CardShot.shots(from: locked).count
+                files = limit.map { limit in contents.files.filter { $0.taken <= limit } } ?? contents.files
+                movies = files.count(where: \.isMovie)
                 phase = .ready
                 if source.kind == .camera {
                     newestOnCamera = contents.photos.last?.name
@@ -1184,7 +1191,7 @@ final class ImportModel: ObservableObject {
             kept[source.id] = (choices, shots)
             (files, shots, hidden) = ([], [], [])
             choose(sources.last?.id)
-        } else if ejects, source.kind == .card, result.left == 0, result.problems.isEmpty {
+        } else if ejects, source.kind == .card, lockedCount == 0, result.left == 0, result.problems.isEmpty {
             eject()
         } else if hasStarsLeft {
             findStars()

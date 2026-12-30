@@ -2,7 +2,7 @@
 
 The same pages are in the app, under Help > Clickstop Help. There they show the keys that you have chosen; here they show the ones the app comes with.
 
-- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Shoot with a Sony](#sony), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [Learn at your own pace](#learn)
+- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Shoot with a Sony](#sony), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [The free trial](#trial), [Learn at your own pace](#learn)
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
@@ -162,6 +162,29 @@ Between info and the last button are those that only this picture has: [false co
 - **Setups**: Everything as you had it, with one key.
 
 Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to go back. Six arrangements of the panels are in [Settings > Layout](#layout).
+
+<a id="trial"></a>
+### The free trial
+
+Everything for 14 days, then one payment and no subscription.
+
+Clickstop from the App Store begins with a free trial of 14 days. It has everything in it. When your camera is connected, click **Start Free Trial** and confirm it in the App Store’s window. It costs nothing, and it ends by itself.
+
+#### When the trial ends
+
+- **What stays**: Every photo that you have taken, where it is. The library, stars and flags, adjusting, export and Lightroom go on working.
+- **Photos on the card**: What you took before the trial ended can still be imported, with a card reader.
+- **What stops**: Controlling a camera, and importing photos that you took later.
+
+> A shoot is never cut off. If the trial ends while you work, you can go on for up to 12 hours, or until you quit Clickstop.
+
+#### Unlock Clickstop
+
+Choose **Clickstop > Unlock Clickstop** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription. It counts on every Mac that uses your Apple Account.
+
+- **On another Mac**: Clickstop finds the purchase by itself. If not, click **Restore Purchase** in the same window.
+- **Without internet**: You need it once, to start the trial or to buy. After that Clickstop works without it.
+- **Money back**: Apple decides about that, at **reportaproblem.apple.com**.
 
 <a id="learn"></a>
 ### Learn at your own pace
