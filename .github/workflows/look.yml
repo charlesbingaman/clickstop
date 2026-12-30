@@ -1,0 +1,25 @@
+name: Copy and paste, tried once by hand
+on:
+  push:
+    branches: [copy-paste-look]
+permissions:
+  contents: read
+concurrency:
+  group: copy-paste-look
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/make-app.sh && scripts/make-app.sh --store
+      - name: Look
+        run: |
+          mkdir -p shots; for tool in mode ax; do clang -fobjc-arc -framework AppKit -framework ApplicationServices check/$tool.m -o /tmp/$tool; done
+          /tmp/mode > shots/modes.txt; sleep 2; defaults write com.apple.dock autohide -bool true; killall Dock
+          check/paste.sh dist/Clickstop.app usual 2>&1 | tee shots/usual.txt
+          check/paste.sh dist/store/Clickstop.app store 2>&1 | tee shots/store.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots, retention-days: 1 }
