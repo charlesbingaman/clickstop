@@ -1,6 +1,7 @@
 import Cameras
 import CanonPTP
 import Foundation
+import Words
 
 /// Carries PTP to a camera over the network, with the standard PTP/IP and without the maker's software.
 ///
@@ -225,9 +226,9 @@ public final class WirelessTransport: PTPTransport, @unchecked Sendable {
 
     private static func words(for error: any Error) -> String {
         switch error as? NetworkFault {
-        case .closed: "The camera ended the Wi-Fi connection. It may have turned itself off."
-        case .timedOut, .unreachable: "The camera stopped answering over Wi-Fi. It may be too far away."
-        case .unreadable, nil: "The Wi-Fi connection was disturbed and is started again."
+        case .closed: loc("The camera ended the Wi-Fi connection. It may have turned itself off.")
+        case .timedOut, .unreachable: loc("The camera stopped answering over Wi-Fi. It may be too far away.")
+        case .unreadable, nil: loc("The Wi-Fi connection was disturbed and is started again.")
         case .some(let fault): fault.localizedDescription
         }
     }

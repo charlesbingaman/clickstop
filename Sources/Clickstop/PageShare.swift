@@ -3,6 +3,7 @@ import ClientPage
 import CoreImage.CIFilterBuiltins
 import Network
 import SwiftUI
+import Words
 
 /// Gives a page to browsers on the same network, for as long as it is on. A code lets them in.
 @MainActor
@@ -76,7 +77,7 @@ final class PageShare: ObservableObject {
             if !isLocal { listenShortly(for: page, visitors) }
         } catch {
             stop()
-            problem = "The page could not be shared. \(error.localizedDescription)"
+            problem = loc("The page could not be shared. \(error.localizedDescription)")
         }
     }
 
@@ -112,7 +113,7 @@ final class PageShare: ObservableObject {
         case .ready:
             guard let port = listener?.port, let host = isLocal ? "127.0.0.1" : Self.networkAddress() else {
                 stop()
-                problem = "This Mac is not on a network. Join the studio Wi-Fi first."
+                problem = loc("This Mac is not on a network. Join the studio Wi-Fi first.")
                 return
             }
             address = URL(string: "http://\(host):\(port.rawValue)/")
@@ -122,7 +123,7 @@ final class PageShare: ObservableObject {
             // Another app has the port, such as a second Clickstop. That shows only here, not when the listener is made.
             if case .posix(.EADDRINUSE) = error, wanted != .any { return listen(for: page, on: .any) }
             stop()
-            problem = "The page is no longer shared. \(error.localizedDescription)"
+            problem = loc("The page is no longer shared. \(error.localizedDescription)")
         default: break
         }
     }
@@ -233,14 +234,14 @@ struct PageShareRows: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(guest.name)
-                            Text("Connected since \(guest.since.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(.secondary)
+                            Text(loc("Connected since \(guest.since.formatted(date: .omitted, time: .shortened))")).font(.subheadline).foregroundStyle(.secondary)
                         }
                     } icon: {
                         Image(systemName: PageGuest.symbol(for: guest.name))
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
-                    Button("Remove") { page.remove(guest) }.accessibilityLabel("Remove \(guest.name)")
+                    Button("Remove") { page.remove(guest) }.accessibilityLabel(loc("Remove \(guest.name)"))
                 }
             }
             if let invitation = page.guests.invitation, let link = page.link {

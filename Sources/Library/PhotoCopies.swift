@@ -1,5 +1,6 @@
 import Foundation
 import Shoots
+import Words
 
 /// Copies chosen photos to another folder, for a client, a drive or another program.
 /// The photos in the library stay as they are, and nothing in the other folder is replaced.
@@ -24,11 +25,11 @@ public struct PhotoCopies: Sendable {
 
         /// "12 photos copied, 3 were there already"
         public var summary: String {
-            func photos(_ count: Int) -> String { count == 1 ? "1 photo" : "\(count) photos" }
+            func photos(_ count: Int) -> String { count == 1 ? loc("1 photo") : loc("\(count) photos") }
             var parts = ["\(photos(copied)) \(deed)"]
-            if known > 0 { parts.append(known == 1 ? "1 was there already" : "\(known) were there already") }
-            if missing > 0 { parts.append("\(missing) had no such file") }
-            if !failed.isEmpty { parts.append("\(failed.count) could not be \(deed)") }
+            if known > 0 { parts.append(known == 1 ? loc("1 was there already") : loc("\(known) were there already")) }
+            if missing > 0 { parts.append(loc("\(missing) had no such file")) }
+            if !failed.isEmpty { parts.append(loc("\(failed.count) could not be \(deed)")) }
             return parts.joined(separator: ", ")
         }
     }

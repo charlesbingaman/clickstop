@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// What someone types to find a shortcut: part of a name, or keys, as "⌘E", "cmd e", "shift+g", "r then l" or "space".
 public struct KeySearch: Sendable {
@@ -182,5 +183,5 @@ extension FixedKeys {
         return .of(own, [section], at: place)
     }
 
-    var line: KeyMap.Line { KeyMap.Line(title: title, parts: shortcuts.map(KeyMap.Line.Part.key), isFixed: true) }
+    var line: KeyMap.Line { KeyMap.Line(title: loc(key: title), parts: shortcuts.map(KeyMap.Line.Part.key), isFixed: true) }
 }

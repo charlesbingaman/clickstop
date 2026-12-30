@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreVideo
 import LiveTools
 import SwiftUI
+import Words
 
 /// A color in the photo, in the ways photographers and retouchers give it.
 struct ColorReading: Equatable {
@@ -28,9 +29,9 @@ struct ColorReading: Equatable {
     var spaceName: String {
         switch space.name {
         case CGColorSpace.sRGB: return "sRGB"
-        case CGColorSpace.adobeRGB1998: return "Adobe RGB"
-        case CGColorSpace.displayP3: return "Display P3"
-        default: return "RGB"
+        case CGColorSpace.adobeRGB1998: return loc("Adobe RGB")
+        case CGColorSpace.displayP3: return loc("Display P3")
+        default: return loc("RGB")
         }
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import Library
 import LiveTools
+import Words
 
 /// How photos are looked at and judged, kept between launches.
 struct CullChoices: Codable, Equatable {
@@ -94,8 +95,8 @@ struct CullChoices: Codable, Equatable {
     }
 
     static func title(ofPause pause: Double?) -> String {
-        guard let pause else { return "Off" }
-        return pause < 1 ? "Half a Second" : pause == 1 ? "1 Second" : "\(Int(pause)) Seconds"
+        guard let pause else { return loc("Off") }
+        return pause < 1 ? loc("Half a Second") : pause == 1 ? loc("1 Second") : loc("\(Int(pause)) Seconds")
     }
 }
 

@@ -1,6 +1,7 @@
 import Cameras
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The name of the shoot, and below it the set and the next photo, or for a moment what the microphone heard.
 struct ShootTitle: ViewModifier {
@@ -10,7 +11,7 @@ struct ShootTitle: ViewModifier {
     let room: Int
 
     func body(content: Content) -> some View {
-        content.modifier(WindowTitle(title: shoots.current?.title ?? "No Shoot",
+        content.modifier(WindowTitle(title: shoots.current?.title ?? loc("No Shoot"),
                                      subtitle: voice.line(room: room) ?? Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: room)))
     }
 
@@ -24,7 +25,7 @@ struct ShootTitle: ViewModifier {
     /// The set and the next photo. The end of the name is what changes from photo to photo, so a narrow window cuts its start.
     static func subtitle(set: String, next: String, room: Int) -> String {
         func cut(_ text: String, to length: Int) -> String { text.count > length ? String(text.prefix(length - 1)) + "…" : text }
-        let label = "Next: ", shortest = min(next.count, 10)
+        let label = loc("Next: "), shortest = min(next.count, 10)
         let forSet = room - label.count - shortest - 2
         let set = forSet < 4 ? "" : cut(set, to: forSet)
         let left = max(room - label.count - (set.isEmpty ? 0 : set.count + 2), shortest)
@@ -108,10 +109,10 @@ private struct ShootButton: View {
 
     var body: some View {
         // While a photo is large, the way back, where the library has it too.
-        LeadingButton(hasPhoto ? "Back to Live View" : "Shoot and Sets", systemImage: hasPhoto ? "chevron.left" : "folder") {
+        LeadingButton(hasPhoto ? loc("Back to Live View") : loc("Shoot and Sets"), systemImage: hasPhoto ? "chevron.left" : "folder") {
             if hasPhoto { model.closeReview() } else { model.isChoosingSet = true }
         }
-            .help(hasPhoto ? "Back to the live view (\(keys.switchKey(isBack: true).map { "\($0.title) or " } ?? "")Esc)" : keys.tip("Change the set or start a new shoot", .changeSet))
+            .help(hasPhoto ? loc("Back to the live view (\(keys.switchKey(isBack: true).map { "\($0.title) or " } ?? "")Esc)") : keys.tip(loc("Change the set or start a new shoot"), .changeSet))
             .onReceive(model.desk.$current.map { $0 != nil }.removeDuplicates()) { hasPhoto = $0 }
             .matchedPopover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                 ShootMenu(model: model, shoots: model.shoots, lightroom: model.lightroom, codes: model.codes)
@@ -150,8 +151,8 @@ private struct CameraButton: View {
                 .labelStyle(CameraLabelStyle(isShort: isShort))
                 .monospacedDigit()
         }
-        .help(isShort ? "\(title). The camera, its connection and Lightroom Classic" : "The camera, its connection and Lightroom Classic")
-        .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
+        .help(isShort ? loc("\(title). The camera, its connection and Lightroom Classic") : loc("The camera, its connection and Lightroom Classic"))
+        .accessibilityValue(model.hasLowBattery ? loc("Battery low") : needsAttention ? loc("Needs attention") : "")
         .matchedPopover(isPresented: $isOpen, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: model.importer, sends: sends) }
     }
 
@@ -164,9 +165,9 @@ private struct CameraButton: View {
     }
 
     private var title: String {
-        guard let name = model.cameraName else { return "No Camera" }
+        guard let name = model.cameraName else { return loc("No Camera") }
         let short = name.replacingOccurrences(of: "Canon ", with: "")
-        return model.camera.photosLeft.map { "\(short), \($0) left" } ?? short
+        return model.camera.photosLeft.map { loc("\(short), \($0) left") } ?? short
     }
 }
 
@@ -177,7 +178,7 @@ private struct CameraSettingsButton: View {
         Button("Camera Settings", systemImage: "camera.aperture") { model.showsCameraSettings.toggle() }
             // This symbol is partly see-through on its own, and would look switched off beside the others.
             .symbolRenderingMode(.monochrome)
-            .tip("RAW and JPEG, color, drive, focus and all other camera settings", .cameraSettings)
+            .tip(loc("RAW and JPEG, color, drive, focus and all other camera settings"), .cameraSettings)
             .matchedPopover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
                 CameraSettingsPanel(model: model, neutral: model.neutral) { model.showsCameraSettings = false }
             }
@@ -190,7 +191,7 @@ private struct SeriesButton: View {
 
     var body: some View {
         Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
-            .tip("Bracketing, focus stacking, interval, timer and Bulb", .series)
+            .tip(loc("Bracketing, focus stacking, interval, timer and Bulb"), .series)
             .matchedPopover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
     }
 }
@@ -202,9 +203,9 @@ private struct ControlsButton: View {
     var body: some View {
         let isAll = settings.choices.showsAllControls
         Button { settings.choices.showsAllControls.toggle() } label: {
-            Text(isAll ? "Fewer Controls" : "All Controls").toolbarWords()
+            Text(isAll ? loc("Fewer Controls") : loc("All Controls")).toolbarWords()
         }
-        .tip(isAll ? "Show only what every photo needs" : "Show every dial, button and tool", .allControls)
+        .tip(isAll ? loc("Show only what every photo needs") : loc("Show every dial, button and tool"), .allControls)
     }
 }
 
@@ -259,7 +260,7 @@ private struct NightButton: View {
 
     var body: some View {
         Button("Night Mode", systemImage: "moon") { isOpen.toggle() }
-            .tip("Darken and redden the display", .nightMode)
+            .tip(loc("Darken and redden the display"), .nightMode)
             .matchedPopover(isPresented: $isOpen, arrowEdge: .bottom) { NightPanel(night: night) }
     }
 }
@@ -273,8 +274,8 @@ private struct ModePicker: View {
     /// "Shooting mode. Press 1 to 8."
     private var tip: String {
         let all = KeyCommand.modes.prefix(model.shootingModes.count).compactMap { keys.shortcut(for: $0)?.title }
-        guard let first = all.first, let last = all.last else { return "Shooting mode" }
-        return "Shooting mode. Press \(first) to \(last)."
+        guard let first = all.first, let last = all.last else { return loc("Shooting mode") }
+        return loc("Shooting mode. Press \(first) to \(last).")
     }
 
     var body: some View {
@@ -282,7 +283,7 @@ private struct ModePicker: View {
         let current = model.value(of: .mode)
         if modes.isEmpty {
             if let current {
-                Text("Mode \(current.name)").padding(.horizontal, 8)
+                Text(loc("Mode \(current.name)")).padding(.horizontal, 8)
                     .help("This camera changes its shooting mode only on the camera itself, by its dial or menu.")
             }
         } else {
@@ -303,7 +304,7 @@ struct ModeSwitch: View, Equatable {
 
     private static func segments(for names: [String]) -> Segments {
         if let kept, kept.names == names { return kept.segments }
-        let segments = Segments("Shooting Mode", names, room: 16)
+        let segments = Segments(loc("Shooting Mode"), names.map { SettingValue($0).title }, room: 16)
         kept = (names, segments)
         return segments
     }
@@ -350,27 +351,27 @@ struct CameraDetails: View {
 
     var body: some View {
         Form {
-            Section(model.cameraName ?? "No Camera") {
+            Section(model.cameraName ?? loc("No Camera")) {
                 if model.isConnected {
                     if let level = model.camera.battery {
                         LabeledContent("Battery") {
-                            Label("About \(level)%", systemImage: "battery.\([0, 25, 50, 75, 100].min { abs($0 - level) < abs($1 - level) } ?? 100)percent")
+                            Label(loc("About \(level)%"), systemImage: "battery.\([0, 25, 50, 75, 100].min { abs($0 - level) < abs($1 - level) } ?? 100)percent")
                                 .foregroundStyle(model.hasLowBattery ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
                         }
                     }
                     if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
                     if !model.camera.keepsPhotosOnCard {
-                        Label(copies.isOn ? "Photos go to the Mac and the second drive. The camera keeps none on its card."
-                            : "Photos go only to the Mac. The camera keeps none on its card. Settings > Files can save each one to a second drive too.",
+                        Label(copies.isOn ? loc("Photos go to the Mac and the second drive. The camera keeps none on its card.")
+                            : loc("Photos go only to the Mac. The camera keeps none on its card. Settings > Files can save each one to a second drive too."),
                               systemImage: "info.circle").foregroundStyle(Theme.soft)
                     }
                     if model.isWireless {
-                        LabeledContent("Connection", value: "Wi-Fi")
+                        LabeledContent("Connection", value: loc("Wi-Fi"))
                         if let speed = model.timings.summary(.downloadRate) {
-                            LabeledContent("Copying speed", value: "About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s")
+                            LabeledContent("Copying speed", value: loc("About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s"))
                         }
-                        Label(model.copiesOnlyJPEG ? "RAW files stay on the card. Import brings them in later."
-                            : "RAW files take a while over Wi-Fi. Settings > Files can leave them on the card and copy only the JPEG.", systemImage: "info.circle")
+                        Label(model.copiesOnlyJPEG ? loc("RAW files stay on the card. Import brings them in later.")
+                            : loc("RAW files take a while over Wi-Fi. Settings > Files can leave them on the card and copy only the JPEG."), systemImage: "info.circle")
                             .foregroundStyle(Theme.soft)
                     }
                     if let link = model.link {
@@ -390,8 +391,8 @@ struct CameraDetails: View {
             CameraList(model: model)
             Section("Copies") {
                 ForEach(space.rooms, id: \.name) { room in
-                    LabeledContent("Room on \(room.name)") {
-                        Text("About \(room.photos.formatted()) photos")
+                    LabeledContent(loc("Room on \(room.name)")) {
+                        Text(loc("About \(room.photos.formatted()) photos"))
                             .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
                     }
                 }

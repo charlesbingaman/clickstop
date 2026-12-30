@@ -1,5 +1,6 @@
 import Cameras
 import Foundation
+import Words
 import Shoots
 
 /// Something the photographer said to the app. It is understood here, without asking any service.
@@ -112,38 +113,38 @@ public enum SpokenCommand: Equatable, Sendable {
     /// "2 stops darker"
     public var words: String {
         switch self {
-        case .shoot: "Photo"
-        case .focus: "Focus"
-        case .record(let isOn): isOn ? "Recording" : "Recording ended"
-        case .nextSet(let name): name.map { "Set \u{201C}\($0)\u{201D}" } ?? "Next set"
-        case .stops(let setting, let stops): "\(setting.map { Self.name($0) + " " } ?? "")\(SetCheck.stops(abs(stops))) \(stops > 0 ? "brighter" : "darker")"
+        case .shoot: loc("Photo")
+        case .focus: loc("Focus")
+        case .record(let isOn): isOn ? loc("Recording") : loc("Recording ended")
+        case .nextSet(let name): name.map { loc("Set \u{201C}\($0)\u{201D}") } ?? loc("Next set")
+        case .stops(let setting, let stops): (setting.map { Self.name($0) + " " } ?? "") + (stops > 0 ? loc("\(SetCheck.stops(abs(stops))) brighter") : loc("\(SetCheck.stops(abs(stops))) darker"))
         case .change(let setting, let value): "\(Self.name(setting)) \(setting == .aperture && value.first?.isNumber == true ? "f/" : "")\(value)"
         case .act(let action): action.title
-        case .leave(let action): action == .zoom ? "Whole photo" : "Comparison closed"
-        case .latest: "Latest photo"
-        case .undo: "Undo"
-        case .makeReference: "Reference"
-        case .findFlaws: "Find flaws"
-        case .showLiveView: "Live view"
-        case .showPhotos: "Library"
-        case .warmth(let kelvin): kelvin > 0 ? "Warmer" : "Cooler"
-        case .halt: "Stopped"
-        case .beQuiet: "Silent from now on"
-        case .speakUp: "I answer aloud"
-        case .stopListening: "Stopped listening"
+        case .leave(let action): action == .zoom ? loc("Whole photo") : loc("Comparison closed")
+        case .latest: loc("Latest photo")
+        case .undo: loc("Undo")
+        case .makeReference: loc("Reference")
+        case .findFlaws: loc("Find flaws")
+        case .showLiveView: loc("Live view")
+        case .showPhotos: loc("Library")
+        case .warmth(let kelvin): kelvin > 0 ? loc("Warmer") : loc("Cooler")
+        case .halt: loc("Stopped")
+        case .beQuiet: loc("Silent from now on")
+        case .speakUp: loc("I answer aloud")
+        case .stopListening: loc("Stopped listening")
         }
     }
 
     private static func name(_ setting: CameraSetting) -> String {
         switch setting {
-        case .shutterSpeed: "Shutter"
-        case .aperture: "Aperture"
-        case .iso: "ISO"
-        case .exposureCompensation: "Compensation"
-        case .kelvin: "Kelvin"
-        case .whiteBalance: "White balance"
-        case .mode: "Mode"
-        default: setting.rawValue.capitalized
+        case .shutterSpeed: loc("Shutter")
+        case .aperture: loc("Aperture")
+        case .iso: loc("ISO")
+        case .exposureCompensation: loc("Compensation")
+        case .kelvin: loc("Kelvin")
+        case .whiteBalance: loc("White balance")
+        case .mode: loc("Mode")
+        default: loc(key: setting.rawValue.capitalized)
         }
     }
 }
@@ -174,7 +175,7 @@ public struct SpokenOrder: Equatable, Sendable {
 public enum NextSet {
     public static func name(after current: String, existing: [String]) -> String {
         let current = current.trimmingCharacters(in: .whitespaces)
-        var stem = current.isEmpty ? "Set" : current, number = 1
+        var stem = current.isEmpty ? loc("Set") : current, number = 1
         if let last = current.split(separator: " ").last, let value = Int(last), value > 0, value < 10_000 {
             number = value
             stem = String(current.dropLast(last.count)).trimmingCharacters(in: .whitespaces)

@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// What is changed on a photo that was already taken, and not on the camera.
 public enum PhotoEdit: Hashable, Sendable {
@@ -19,21 +20,21 @@ public enum PhotoEdit: Hashable, Sendable {
     var words: String {
         func signed(_ value: Double, _ digits: Int) -> String { (value > 0 ? "+" : value < 0 ? "\u{2212}" : "") + String(format: "%.\(digits)f", abs(value)) }
         switch self {
-        case .exposure(let stops): return "Photo exposure \(signed(stops, 2))"
+        case .exposure(let stops): return loc("Photo exposure \(signed(stops, 2))")
         case .exposureBy(let stops):
             let size = abs(stops), whole = Int(size + 0.01), rest = (size - Double(whole)) * 3
             let part = abs(rest - rest.rounded()) < 0.05 ? [1: "\u{2153}", 2: "\u{2154}"][Int(rest.rounded())] : nil
             let name = part.map { whole == 0 ? $0 : "\(whole)\($0)" } ?? (abs(size - size.rounded()) < 0.02 ? "\(Int(size.rounded()))" : String(format: "%.2f", size))
-            return "Photo \(name) \(size > 1.01 ? "stops" : "stop") \(stops < 0 ? "darker" : "brighter")"
-        case .kelvin(let kelvin): return "Photo temperature \(Int(kelvin)) K"
-        case .kelvinBy(let kelvin): return "Photo \(Int(abs(kelvin))) K \(kelvin < 0 ? "cooler" : "warmer")"
-        case .warmerBy(let steps): return "Photo \(abs(steps) > 5 ? "much " : abs(steps) < 3 ? "a bit " : "")\(steps < 0 ? "cooler" : "warmer")"
-        case .magentaBy(let steps): return "Photo \(steps < 0 ? "greener" : "more magenta")"
-        case .tint(let tint): return "Photo tint \(signed(tint, 0))"
-        case .crop(let width, let height): return width == 0 ? "Crop photo in its own shape" : "Crop photo to \(width.formatted()):\(height.formatted())"
+            return size > 1.01 ? stops < 0 ? loc("Photo \(name) stops darker") : loc("Photo \(name) stops brighter") : stops < 0 ? loc("Photo \(name) stop darker") : loc("Photo \(name) stop brighter")
+        case .kelvin(let kelvin): return loc("Photo temperature \(Int(kelvin)) K")
+        case .kelvinBy(let kelvin): return kelvin < 0 ? loc("Photo \(Int(abs(kelvin))) K cooler") : loc("Photo \(Int(abs(kelvin))) K warmer")
+        case .warmerBy(let steps): return loc(key: "Photo \(abs(steps) > 5 ? "much " : abs(steps) < 3 ? "a bit " : "")\(steps < 0 ? "cooler" : "warmer")")
+        case .magentaBy(let steps): return steps < 0 ? loc("Photo greener") : loc("Photo more magenta")
+        case .tint(let tint): return loc("Photo tint \(signed(tint, 0))")
+        case .crop(let width, let height): return width == 0 ? loc("Crop photo in its own shape") : loc("Crop photo to \(width.formatted()):\(height.formatted())")
         case .reset(let parts):
-            if parts.isEmpty { return "Reset photo to how it was taken" }
-            return parts == [.crop] ? "Remove photo\u{2019}s crop" : "Reset photo\u{2019}s \(parts == [.temperature, .tint] ? "white balance" : parts.map(\.rawValue).joined(separator: " and "))"
+            if parts.isEmpty { return loc("Reset photo to how it was taken") }
+            return parts == [.crop] ? loc("Remove photo\u{2019}s crop") : loc("Reset photo\u{2019}s \(parts == [.temperature, .tint] ? loc("white balance") : both(parts.map { loc(key: $0.rawValue) }))")
         }
     }
 

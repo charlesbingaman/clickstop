@@ -1,6 +1,7 @@
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// What the tour says: one thing to do at a time.
 struct TourCard: View {
@@ -35,7 +36,7 @@ struct TourCard: View {
             HStack(spacing: 6) {
                 Label(chapter.title, systemImage: chapter.symbol).fontWeight(.medium)
                 Spacer()
-                if tour.stage != .end { Text("\(tour.index + 1) of \(chapter.steps.count)").monospacedDigit() }
+                if tour.stage != .end { Text(loc("\(tour.index + 1) of \(chapter.steps.count)")).monospacedDigit() }
                 Button(action: tour.end) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22).background(.quaternary, in: Circle()).contentShape(Circle())
                 }
@@ -118,20 +119,20 @@ struct TourCard: View {
         VStack(alignment: .leading, spacing: 8) {
             switch fact {
             case .connected:
-                note("This needs a camera. Connect yours, or practice with a pretend one in a window of its own.")
+                note(loc("This needs a camera. Connect yours, or practice with a pretend one in a window of its own."))
                 Button("Open the Practice Window") {
                     let step = tour.step?.id
                     tour.end()
                     tour.help?.startPractice(at: step)
                 }
             case .photos where tour.isPractice:
-                note(tour.isFilling ? "Taking a few photos" : "There are no photos yet.")
+                note(tour.isFilling ? loc("Taking a few photos") : loc("There are no photos yet."))
                 Button("Take 5 Practice Photos", action: tour.takePhotos).disabled(tour.isFilling)
-            case .photos: note("Take a photo first, with {takePhoto}.")
-            case .shoot: note("Name a shoot first, with {newShoot}.")
-            case .focusBar: note("Open the focus controls first, with {focusControls}.")
-            case .pictureOverlay: note("Lay the last photo over the live view first, with {pictureOverlay}.")
-            default: note("Go one step back first.")
+            case .photos: note(loc("Take a photo first, with {takePhoto}."))
+            case .shoot: note(loc("Name a shoot first, with {newShoot}."))
+            case .focusBar: note(loc("Open the focus controls first, with {focusControls}."))
+            case .pictureOverlay: note(loc("Lay the last photo over the live view first, with {pictureOverlay}."))
+            default: note(loc("Go one step back first."))
             }
         }
         .padding(10)
@@ -148,9 +149,9 @@ struct TourCard: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 26)).foregroundStyle(.green)
             VStack(alignment: .leading, spacing: 6) {
-                Text(next == nil ? "That was the whole tour" : "That\u{2019}s it for this part").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text(next == nil ? loc("That was the whole tour") : loc("That\u{2019}s it for this part")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 if let next {
-                    Text("Next: **\(next.title)**. \(next.summary)").fixedSize(horizontal: false, vertical: true)
+                    Text(loc("Next: **\(next.title)**. \(next.summary)")).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("Start it again whenever you like, from the Help menu.").fixedSize(horizontal: false, vertical: true)
                 }

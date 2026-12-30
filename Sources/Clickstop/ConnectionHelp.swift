@@ -1,6 +1,7 @@
 import AppKit
 import Manual
 import SwiftUI
+import Words
 
 /// Why there is no connection, as far as the Mac can tell.
 enum CameraSearch: Equatable {
@@ -32,40 +33,40 @@ enum CameraSearch: Equatable {
     var isWithheld: Bool { if case .withheld = self { true } else { false } }
 
     var steps: [Step] {
-        let usbSetting = Step(symbol: "gearshape", title: "Check the camera's USB setting",
+        let usbSetting = Step(symbol: "gearshape", title: loc("Check the camera's USB setting"),
                               text: CameraBrand.all.map { "\($0.name): \($0.setup)" }.joined(separator: "\n"))
         switch self {
         case .opening: return []
         case .disk:
             return [
-                Step(symbol: "gearshape", title: "Open the Setup menu on the camera", text: CameraBrand.sony.setup),
-                Step(symbol: "cable.connector", title: "Unplug the cable and plug it in again", text: "The camera changes over only then."),
-                Step(symbol: "sdcard", title: "To copy photos from its card instead", text: "Leave the setting as it is, and choose File > Import Photos."),
+                Step(symbol: "gearshape", title: loc("Open the Setup menu on the camera"), text: CameraBrand.sony.setup),
+                Step(symbol: "cable.connector", title: loc("Unplug the cable and plug it in again"), text: loc("The camera changes over only then.")),
+                Step(symbol: "sdcard", title: loc("To copy photos from its card instead"), text: loc("Leave the setting as it is, and choose File > Import Photos.")),
             ]
         case .unseen:
             return [
-                Step(symbol: "power", title: "Wake the camera",
-                     text: "Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO."),
-                Step(symbol: "cable.connector", title: "Use a cable that carries data",
-                     text: "Some USB-C cables only charge. The one that came with the camera works."),
-                Step(symbol: "laptopcomputer", title: "Plug it into the Mac itself",
-                     text: "Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow."),
-                Step(symbol: "wifi.slash", title: "Turn off Wi-Fi on the camera", text: "While it is on, some EOS cameras ignore the cable."),
+                Step(symbol: "power", title: loc("Wake the camera"),
+                     text: loc("Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO.")),
+                Step(symbol: "cable.connector", title: loc("Use a cable that carries data"),
+                     text: loc("Some USB-C cables only charge. The one that came with the camera works.")),
+                Step(symbol: "laptopcomputer", title: loc("Plug it into the Mac itself"),
+                     text: loc("Leave out hubs, docks and adapters. If the Mac asks whether to allow the accessory, choose Allow.")),
+                Step(symbol: "wifi.slash", title: loc("Turn off Wi-Fi on the camera"), text: loc("While it is on, some EOS cameras ignore the cable.")),
                 usbSetting,
             ]
         case .withheld:
             return [
-                Step(symbol: "sdcard", title: "If macOS asks about a removable volume, choose Allow",
-                     text: "That is the card in the camera. Without it, macOS does not let any app control the camera."),
-                Step(symbol: "switch.2", title: "If you have already answered",
-                     text: "Open the privacy settings, turn on Removable Volumes under Clickstop, and open Clickstop again."),
-                Step(symbol: "power", title: "Turn the camera off and on", text: "Wait a few seconds in between."),
+                Step(symbol: "sdcard", title: loc("If macOS asks about a removable volume, choose Allow"),
+                     text: loc("That is the card in the camera. Without it, macOS does not let any app control the camera.")),
+                Step(symbol: "switch.2", title: loc("If you have already answered"),
+                     text: loc("Open the privacy settings, turn on Removable Volumes under Clickstop, and open Clickstop again.")),
+                Step(symbol: "power", title: loc("Turn the camera off and on"), text: loc("Wait a few seconds in between.")),
             ]
         case .blocked(_, let apps):
             return apps.map {
-                Step(symbol: "xmark.app", title: "Quit \($0)", text: "Only one app at a time can control the camera. This one may be holding it.")
+                Step(symbol: "xmark.app", title: loc("Quit \($0)"), text: loc("Only one app at a time can control the camera. This one may be holding it."))
             } + [
-                Step(symbol: "power", title: "Turn the camera off and on", text: "Wait a few seconds in between."),
+                Step(symbol: "power", title: loc("Turn the camera off and on"), text: loc("Wait a few seconds in between.")),
                 usbSetting,
             ]
         }
@@ -99,7 +100,7 @@ final class ConnectionWatch: ObservableObject {
     }
 
     private func look(isAnnounced: Bool) {
-        let camera = CameraBrand.all.lazy.compactMap { brand in USBLink.camera(from: brand).map { $0.product ?? "\(brand.name) camera" } }.first
+        let camera = CameraBrand.all.lazy.compactMap { brand in USBLink.camera(from: brand).map { $0.product ?? loc("\(brand.name) camera") } }.first
         if camera != seen?.camera { seen = camera.map { ($0, Date()) } }
         let isDisk = camera == nil && CameraBrand.all.contains(where: USBLink.hasDisk)
         let new = CameraSearch(camera: camera, seconds: seen.map { Date().timeIntervalSince($0.since) } ?? 0, isDisk: isDisk, isAnnounced: isAnnounced, apps: Self.apps)
@@ -111,7 +112,7 @@ final class ConnectionWatch: ObservableObject {
         var names: [String] = []
         for app in NSWorkspace.shared.runningApplications where app != own {
             let isCopy = own.bundleIdentifier != nil && app.bundleIdentifier == own.bundleIdentifier
-            guard let name = isCopy ? "the other copy of Clickstop" : app.localizedName, isCopy || CameraSearch.holds(camera: name) else { continue }
+            guard let name = isCopy ? loc("the other copy of Clickstop") : app.localizedName, isCopy || CameraSearch.holds(camera: name) else { continue }
             if !names.contains(name) { names.append(name) }
         }
         return names
@@ -143,22 +144,22 @@ struct ConnectionHelp: View {
     }
 
     private var title: String {
-        if wireless.isConnecting { return "Connecting over Wi-Fi" }
+        if wireless.isConnecting { return loc("Connecting over Wi-Fi") }
         return switch watch.search {
-        case .unseen: "Connect a Camera"
-        case .opening(let camera): "Opening \(camera)"
-        case .blocked(let camera, _): "\(camera) Isn\u{2019}t Responding"
-        case .withheld: "Allow Access to the Camera"
-        case .disk: "Set the Camera to PC Remote"
+        case .unseen: loc("Connect a Camera")
+        case .opening(let camera): loc("Opening \(camera)")
+        case .blocked(let camera, _): loc("\(camera) Isn\u{2019}t Responding")
+        case .withheld: loc("Allow Access to the Camera")
+        case .disk: loc("Set the Camera to PC Remote")
         }
     }
 
     private var text: String {
         if wireless.isConnecting { return model.status }
         return switch watch.search {
-        case .blocked: "The Mac sees the camera, but Clickstop cannot get through to it."
-        case .withheld(let camera): "The Mac sees \(camera), but macOS has not let Clickstop use it yet."
-        case .disk: "A Sony device is connected as a disk. If it is your camera, it first has to be set to be controlled by a computer."
+        case .blocked: loc("The Mac sees the camera, but Clickstop cannot get through to it.")
+        case .withheld(let camera): loc("The Mac sees \(camera), but macOS has not let Clickstop use it yet.")
+        case .disk: loc("A Sony device is connected as a disk. If it is your camera, it first has to be set to be controlled by a computer.")
         default: model.status
         }
     }
@@ -193,7 +194,7 @@ struct ConnectionHelp: View {
                 if case .blocked = watch.search { Button("Try Again", action: model.lookAgain).controlSize(.large) }
             }
             if watch.search == .unseen || wireless.isConnecting {
-                Button(wireless.isConnecting ? "Show Details" : "Connect over Wi-Fi…") { openWindow(id: WirelessCameras.window) }.controlSize(.large).padding(.top, 10)
+                Button(wireless.isConnecting ? loc("Show Details") : loc("Connect over Wi-Fi…")) { openWindow(id: WirelessCameras.window) }.controlSize(.large).padding(.top, 10)
             }
             if asksUse, !wireless.isConnecting { useQuestion.padding(.top, 18) }
             // Someone who has taken it knows where to find it again: in the Help menu.
@@ -216,7 +217,7 @@ extension ConnectionHelp {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(MainUse.allCases) { use in UseButton(use: use, isChosen: help.use == use) { help.use = use } }
             }
-            Text(isSimple ? "You start with the few controls that it needs. View > All Controls brings the rest." : "The tour and the tips in Help follow it.")
+            Text(isSimple ? loc("You start with the few controls that it needs. View > All Controls brings the rest.") : loc("The tour and the tips in Help follow it."))
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: 520)

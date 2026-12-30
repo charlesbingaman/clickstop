@@ -7,6 +7,7 @@ import ImageIO
 import Ingest
 import Library
 import Shoots
+import Words
 
 /// Where photos can be imported from.
 struct ImportSource: Identifiable {
@@ -257,7 +258,7 @@ final class ImportModel: ObservableObject {
         }
     }
 
-    var sourceName: String { source?.name ?? "No Camera or Card" }
+    var sourceName: String { source?.name ?? loc("No Camera or Card") }
 
     // MARK: Where from
 
@@ -326,7 +327,7 @@ final class ImportModel: ObservableObject {
 
     /// Asks to read a card, which the sandbox wants once for each.
     func openCard(_ volume: URL) {
-        guard let folder = Self.pickFolder(from: volume, message: "Choose \(volume.lastPathComponent) to let Clickstop read this card. It asks once for each card.") else { return }
+        guard let folder = Self.pickFolder(from: volume, message: loc("Choose \(volume.lastPathComponent) to let Clickstop read this card. It asks once for each card.")) else { return }
         guard folder.standardizedFileURL.path == volume.standardizedFileURL.path else { return openFolder(folder) }
         closedCards.removeAll { $0 == volume }
         guard CardFolder.isCard(volume) else { return openFolder(volume) }
@@ -334,7 +335,7 @@ final class ImportModel: ObservableObject {
     }
 
     func chooseFolder() {
-        guard let folder = Self.pickFolder(from: nil, message: "Choose a folder with photos from a camera.") else { return }
+        guard let folder = Self.pickFolder(from: nil, message: loc("Choose a folder with photos from a camera.")) else { return }
         openFolder(folder)
     }
 
@@ -865,7 +866,7 @@ final class ImportModel: ObservableObject {
                 model.set(old)
             }
         }
-        undo?.setActionName("Change of Selection")
+        undo?.setActionName(loc("Change of Selection"))
         // Leaving photos out does not move them to another shoot, and must be quick on a full card.
         if new.joined != old.joined || new.split != old.split { regroup() }
     }
@@ -879,7 +880,7 @@ final class ImportModel: ObservableObject {
     /// Whether a photo can be ticked. In a shoot with new photos, the ones that were copied before stay out.
     func canChoose(_ shot: CardShot, in shoot: CardShoot) -> Bool { !isOnMac(shot) && (!wasCopied(shot) || advice[shoot.id] == .copied) }
 
-    func suggestedName(of shoot: CardShoot) -> String { suggestedNames[shoot.id] ?? "Photos" }
+    func suggestedName(of shoot: CardShoot) -> String { suggestedNames[shoot.id] ?? loc("Photos") }
 
     func existingNames(on day: String) -> [String] { existing[day] ?? [] }
 
@@ -953,13 +954,13 @@ final class ImportModel: ObservableObject {
     }
 
     func chooseRoot() {
-        guard let folder = Self.pickFolder(from: options.root, message: "Choose where shoots are kept.") else { return }
+        guard let folder = Self.pickFolder(from: options.root, message: loc("Choose where shoots are kept.")) else { return }
         options.root = folder
         findExisting()
     }
 
     func chooseSecondRoot() {
-        guard let folder = Self.pickFolder(from: secondRoot, message: "Choose a folder on another drive for a second copy.") else { return }
+        guard let folder = Self.pickFolder(from: secondRoot, message: loc("Choose a folder on another drive for a second copy.")) else { return }
         secondRoot = folder
     }
 
@@ -983,7 +984,7 @@ final class ImportModel: ObservableObject {
         panel.canCreateDirectories = true
         panel.directoryURL = start
         panel.message = message
-        panel.prompt = "Choose"
+        panel.prompt = loc("Choose")
         guard panel.runModal() == .OK, let folder = panel.url else { return nil }
         FolderAccess.shared.keep([folder])
         return folder
@@ -1095,8 +1096,8 @@ final class ImportModel: ObservableObject {
         result.isOnTwoDrives = !isSecondOnSameDrive
         result.leftOut = leftOut
         if secondRoot != nil, second == nil {
-            result.problems.append(isSecondDriveMissing ? "The folder for second copies was not found, so there is only one copy."
-                : "The drive for second copies is full, so there is only one copy.")
+            result.problems.append(isSecondDriveMissing ? loc("The folder for second copies was not found, so there is only one copy.")
+                : loc("The drive for second copies is full, so there is only one copy."))
         }
         var stems: Set<UInt32> = []
         var touched: [URL: Shoot] = [:]
@@ -1106,7 +1107,7 @@ final class ImportModel: ObservableObject {
         var next = 0, isEnding = false, isCutOff = false
         let began = ContinuousClock.now
         // Awake until the last photo is safe, also with the screen locked.
-        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Importing photos")
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: loc("Importing photos"))
         defer { ProcessInfo.processInfo.endActivity(activity) }
         let turns = Turns(source.photos.width)
         let book = book
@@ -1141,10 +1142,10 @@ final class ImportModel: ObservableObject {
                     result.bytes += job.file.size
                     if outcome.hasSecondCopy { result.secondCopies += 1 }
                     if let error = outcome.secondError {
-                        result.problems.append("\(url.lastPathComponent) is copied, but has no second copy. \(error.localizedDescription)")
+                        result.problems.append(loc("\(url.lastPathComponent) is copied, but has no second copy. \(error.localizedDescription)"))
                     }
                     if let error = outcome.notesError {
-                        result.problems.append("\(url.lastPathComponent) is copied, but its copyright and caption are not saved. \(error.localizedDescription)")
+                        result.problems.append(loc("\(url.lastPathComponent) is copied, but its copyright and caption are not saved. \(error.localizedDescription)"))
                     }
                     touched[job.shoot.folder] = job.shoot
                     if !result.folders.contains(job.shoot.folder) { result.folders.append(job.shoot.folder) }
@@ -1155,7 +1156,7 @@ final class ImportModel: ObservableObject {
                     // Given up on purpose, or together with the camera.
                     let isGone = self.source == nil || CameraError.isLinkLost(error)
                     if isGone { (isEnding, isCutOff) = (true, true) } else if !(error is CancellationError) {
-                        result.problems.append("\(job.file.name) was not copied. The original is untouched. \(error.localizedDescription)")
+                        result.problems.append(loc("\(job.file.name) was not copied. The original is untouched. \(error.localizedDescription)"))
                         // A full disk will not take the next photo either.
                         if (error as? CocoaError)?.code == .fileWriteOutOfSpace { isEnding = true }
                     }
@@ -1169,7 +1170,7 @@ final class ImportModel: ObservableObject {
         result.seconds = (ContinuousClock.now - began) / .seconds(1)
         let isGone = self.source == nil
         if isGone || isCutOff, result.left > 0 {
-            result.problems.insert("\(source.name) was disconnected. The import goes on by itself when it is back.", at: 0)
+            result.problems.insert(loc("\(source.name) was disconnected. The import goes on by itself when it is back."), at: 0)
             interrupted = source.id
         }
         summary = result
@@ -1204,7 +1205,7 @@ final class ImportModel: ObservableObject {
         do {
             try log.add(name: job.file.name, size: job.file.size, taken: job.file.taken, copy: url)
         } catch {
-            result.problems.append("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)")
+            result.problems.append(loc("\(url.lastPathComponent) is copied, but will be offered again. \(error.localizedDescription)"))
         }
         isOnMacNow(job.file.name, job.file.size)
         if !job.file.isMovie { onSaved(url, job.shoot) }
@@ -1212,7 +1213,7 @@ final class ImportModel: ObservableObject {
         // Lightroom does not read the other kinds of movies.
         guard job.shoot.sendsToLightroom, !job.file.isMovie || ["MP4", "MOV"].contains(url.pathExtension.uppercased()) else { return }
         do { try lightroom.send(url, to: job.shoot) } catch {
-            result.problems.append("\(url.lastPathComponent) is copied, but was not sent to Lightroom. \(error.localizedDescription)")
+            result.problems.append(loc("\(url.lastPathComponent) is copied, but was not sent to Lightroom. \(error.localizedDescription)"))
         }
     }
 
@@ -1278,7 +1279,7 @@ final class ImportModel: ObservableObject {
         reading?.cancel()
         Task {
             do { try await FileManager.default.unmountVolume(at: card.root, options: [.allPartitionsAndEjectDisk, .withoutUI]) } catch {
-                problem = "The card could not be ejected. \(error.localizedDescription)"
+                problem = loc("The card could not be ejected. \(error.localizedDescription)")
             }
         }
     }
@@ -1328,7 +1329,7 @@ final class ImportModel: ObservableObject {
 private enum ImportProblem: LocalizedError {
     case movieTooLarge
 
-    var errorDescription: String? { "The camera cannot send a movie of over 4 GB whole. Put the card into a reader to import it." }
+    var errorDescription: String? { loc("The camera cannot send a movie of over 4 GB whole. Put the card into a reader to import it.") }
 }
 
 /// Lets a few readers through at a time, in the order they came.

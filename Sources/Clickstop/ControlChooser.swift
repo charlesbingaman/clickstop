@@ -4,6 +4,7 @@ import Manual
 import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 extension CameraSetting {
     /// The dials on screen: the chosen ones, and those that the camera needs now.
@@ -39,8 +40,8 @@ extension CameraSetting {
     /// When a dial is there although it is switched off.
     fileprivate var comesByItself: String? {
         switch self {
-        case .exposureCompensation: "Always there in automatic modes"
-        case .kelvin: "Always there on Kelvin"
+        case .exposureCompensation: loc("Always there in automatic modes")
+        case .kelvin: loc("Always there on Kelvin")
         default: nil
         }
     }
@@ -101,7 +102,7 @@ struct ShutterPanel: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .tip("Customize Dials and Buttons", .customizeControls)
+        .tip(loc("Customize Dials and Buttons"), .customizeControls)
         .accessibilityLabel("Customize Dials and Buttons")
     }
 }
@@ -138,7 +139,7 @@ private struct ControlChooser: View {
             ControlGrid(settings: settings, values: values, all: CameraSetting.forDials, path: \.dials, columns: 1, dragged: $dragged).padding(.top, 8)
             Text("Buttons").font(.headline).padding(.top, 18)
             ControlGrid(settings: settings, values: values, all: CameraSetting.forTiles, path: \.tiles, columns: 2, dragged: $dragged).padding(.top, 8)
-            Text(fits < tiles.count ? "Drag to change the order. There is room for the first \(fits) buttons, and More leads to the others." : "Drag to change the order.")
+            Text(fits < tiles.count ? loc("Drag to change the order. There is room for the first \(fits) buttons, and More leads to the others.") : loc("Drag to change the order."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
         }
     }
@@ -151,7 +152,7 @@ private struct AllControlsSwitch: View {
     var body: some View {
         Toggle(isOn: $settings.choices.showsAllControls) {
             Text("All controls")
-            Text(settings.choices.showsAllControls ? "Off, the screen has only what every photo needs." : "The screen has only what every photo needs. Turn this on to choose dials and buttons yourself.")
+            Text(settings.choices.showsAllControls ? loc("Off, the screen has only what every photo needs.") : loc("The screen has only what every photo needs. Turn this on to choose dials and buttons yourself."))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -185,7 +186,7 @@ extension ScreenSettings {
     fileprivate var hasStandardControls: Bool { choices.dials == CameraSetting.standardDials && choices.tiles == CameraSetting.standardTiles }
 
     fileprivate func resetControls() {
-        change("Reset Dials and Buttons", isStep: true) { ($0.dials, $0.tiles) = (CameraSetting.standardDials, CameraSetting.standardTiles) }
+        change(loc("Reset Dials and Buttons"), isStep: true) { ($0.dials, $0.tiles) = (CameraSetting.standardDials, CameraSetting.standardTiles) }
     }
 }
 
@@ -249,7 +250,7 @@ private struct ControlGrid: View {
         .contentShape(Rectangle())
         .onTapGesture { if !isLast { toggle(setting) } }
         .disabled(isLast)
-        .help(isLast ? "One dial always stays." : "")
+        .help(isLast ? loc("One dial always stays.") : "")
         .opacity(target != nil && dragged == setting ? 0.4 : 1)
         .onDrag {
             dragged = setting
@@ -273,7 +274,7 @@ private struct ControlGrid: View {
     private func toggle(_ setting: CameraSetting) {
         let order = order
         last = order
-        let name = shown.contains(setting) ? "Hide \(setting.title)" : "Show \(setting.title)"
+        let name = shown.contains(setting) ? loc("Hide \(setting.title)") : loc("Show \(setting.title)")
         settings.change(name, isStep: true) { choices in
             let shown = choices[keyPath: path]
             choices[keyPath: path] = order.filter { shown.contains($0) != ($0 == setting) }
@@ -291,7 +292,7 @@ private struct ControlGrid: View {
 
     private func keep(_ order: [CameraSetting]) {
         last = order
-        settings.change("Move \(isDials ? "Dial" : "Button")", isStep: true) { choices in
+        settings.change(isDials ? loc("Move Dial") : loc("Move Button"), isStep: true) { choices in
             let shown = choices[keyPath: path]
             choices[keyPath: path] = order.filter(shown.contains)
         }

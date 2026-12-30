@@ -1,6 +1,7 @@
 import Cameras
 import CanonPTP
 import Foundation
+import Words
 
 /// How a computer introduces itself to a camera. The camera keeps it after the first "OK", and does not ask again.
 public struct WirelessIdentity: Sendable, Equatable {
@@ -141,15 +142,15 @@ public enum NetworkFault: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .refused: "The camera is there, but is not waiting for a computer. Choose “Remote control (EOS Utility)” on it."
-        case .unreachable: "No camera could be reached at that address. Check that the Mac and the camera are on the same Wi-Fi."
-        case .timedOut: "The camera did not answer. Check that it is on, near enough, and on the same Wi-Fi as the Mac."
-        case .closed: "The camera ended the connection. Choose “Remote control (EOS Utility)” on it again."
-        case .declined: "The camera did not let the Mac in. Choose OK on its screen when it asks. If it does not ask, delete the old connection on the camera and pair again."
-        case .busy: "The camera is connected to another computer or phone. End that connection first."
-        case .waitsForPhone: "The camera is waiting for a phone. Choose “Remote control (EOS Utility)” on it instead of “Connect to smartphone”."
-        case .unreadable: "What answered at that address is not a camera that Clickstop knows."
-        case .other(let code): "The network reported a fault: \(String(cString: strerror(code)))."
+        case .refused: loc("The camera is there, but is not waiting for a computer. Choose “Remote control (EOS Utility)” on it.")
+        case .unreachable: loc("No camera could be reached at that address. Check that the Mac and the camera are on the same Wi-Fi.")
+        case .timedOut: loc("The camera did not answer. Check that it is on, near enough, and on the same Wi-Fi as the Mac.")
+        case .closed: loc("The camera ended the connection. Choose “Remote control (EOS Utility)” on it again.")
+        case .declined: loc("The camera did not let the Mac in. Choose OK on its screen when it asks. If it does not ask, delete the old connection on the camera and pair again.")
+        case .busy: loc("The camera is connected to another computer or phone. End that connection first.")
+        case .waitsForPhone: loc("The camera is waiting for a phone. Choose “Remote control (EOS Utility)” on it instead of “Connect to smartphone”.")
+        case .unreadable: loc("What answered at that address is not a camera that Clickstop knows.")
+        case .other(let code): loc("The network reported a fault: \(String(cString: strerror(code))).")
         }
     }
 }

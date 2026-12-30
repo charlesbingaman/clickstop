@@ -1,5 +1,6 @@
 import Foundation
 import Library
+import Words
 
 /// Something about a photo that can be measured and also said in words.
 public enum Trait: String, Codable, CaseIterable, Sendable {
@@ -8,34 +9,34 @@ public enum Trait: String, Codable, CaseIterable, Sendable {
     /// What it says about a photo that has more of it than the others of its group, or less.
     var words: (more: String, less: String) {
         switch self {
-        case .sharpness: ("sharper", "softer")
-        case .eyes: ("eyes wide open", "eyes less open")
-        case .gaze: ("facing the camera", "looking away")
-        case .smile: ("a bigger smile", "a calmer face")
-        case .face: ("the face is well caught", "a looser expression")
-        case .order: ("late in the series", "early in the series")
-        case .brightness: ("brighter", "darker")
-        case .contrast: ("more contrast", "softer light")
-        case .warmth: ("warmer", "cooler")
-        case .size: ("closer", "more room around the subject")
-        case .look: ("a more balanced picture", "a less usual picture")
+        case .sharpness: (loc("sharper"), loc("softer"))
+        case .eyes: (loc("eyes wide open"), loc("eyes less open"))
+        case .gaze: (loc("facing the camera"), loc("looking away"))
+        case .smile: (loc("a bigger smile"), loc("a calmer face"))
+        case .face: (loc("the face is well caught"), loc("a looser expression"))
+        case .order: (loc("late in the series"), loc("early in the series"))
+        case .brightness: (loc("brighter"), loc("darker"))
+        case .contrast: (loc("more contrast"), loc("softer light"))
+        case .warmth: (loc("warmer"), loc("cooler"))
+        case .size: (loc("closer"), loc("more room around the subject"))
+        case .look: (loc("a more balanced picture"), loc("a less usual picture"))
         }
     }
 
     /// What someone picks who picks more of it.
     var habit: (more: String, less: String) {
         switch self {
-        case .sharpness: ("the sharpest frame", "softer frames")
-        case .eyes: ("wide open eyes", "eyes that are not wide open")
-        case .gaze: ("faces toward the camera", "faces turned away")
-        case .smile: ("bigger smiles", "calm faces")
-        case .face: ("well caught faces", "loose expressions")
-        case .order: ("the last frames of a series", "the first frames of a series")
-        case .brightness: ("brighter frames", "darker frames")
-        case .contrast: ("more contrast", "softer light")
-        case .warmth: ("warmer color", "cooler color")
-        case .size: ("a close subject", "room around the subject")
-        case .look: ("balanced pictures", "unusual pictures")
+        case .sharpness: (loc("the sharpest frame"), loc("softer frames"))
+        case .eyes: (loc("wide open eyes"), loc("eyes that are not wide open"))
+        case .gaze: (loc("faces toward the camera"), loc("faces turned away"))
+        case .smile: (loc("bigger smiles"), loc("calm faces"))
+        case .face: (loc("well caught faces"), loc("loose expressions"))
+        case .order: (loc("the last frames of a series"), loc("the first frames of a series"))
+        case .brightness: (loc("brighter frames"), loc("darker frames"))
+        case .contrast: (loc("more contrast"), loc("softer light"))
+        case .warmth: (loc("warmer color"), loc("cooler color"))
+        case .size: (loc("a close subject"), loc("room around the subject"))
+        case .look: (loc("balanced pictures"), loc("unusual pictures"))
         }
     }
 

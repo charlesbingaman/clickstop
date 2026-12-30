@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// Every color of one part of the app, worked out from a `Look`, so that they match whatever is chosen: each keeps its
 /// distance in lightness from the background, takes on its hue, and text always has enough contrast.
@@ -136,9 +137,9 @@ public struct Tones: Equatable, Sendable {
     /// What to say about judging photos with this around them. Nil if there is nothing to say against it.
     public static func remark(on around: Shade) -> String? {
         let tone = Perceived(around)
-        if tone.chroma > 0.02 { return "A colored surround changes how the colors of a photo look." }
-        if tone.lightness < 0.35 { return "On a dark surround, photos look brighter and flatter than they will in print." }
-        if tone.lightness > 0.9 { return "On a light surround, photos look darker than on middle gray, much like a print on paper." }
+        if tone.chroma > 0.02 { return loc("A colored surround changes how the colors of a photo look.") }
+        if tone.lightness < 0.35 { return loc("On a dark surround, photos look brighter and flatter than they will in print.") }
+        if tone.lightness > 0.9 { return loc("On a light surround, photos look darker than on middle gray, much like a print on paper.") }
         return nil
     }
 }

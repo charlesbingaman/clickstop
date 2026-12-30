@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 /// Where exported photos go.
 enum ExportTarget: String, CaseIterable {
@@ -141,8 +142,8 @@ final class ShareDesk: NSObject, NSSharingServiceDelegate {
     func share(_ files: [URL], with target: ExportTarget) {
         guard let name = target.service, !files.isEmpty else { return }
         guard let service = NSSharingService(named: name), service.canPerform(withItems: files) else {
-            let reason = target == .airDrop ? "Turn on Wi-Fi and Bluetooth, and try again." : "Set up an account in \(target.rawValue) first."
-            onProblem?("\(target.rawValue) cannot take the photos now. \(reason)")
+            let reason = target == .airDrop ? loc("Turn on Wi-Fi and Bluetooth, and try again.") : loc("Set up an account in \(target.rawValue) first.")
+            onProblem?(loc("\(target.rawValue) cannot take the photos now. \(reason)"))
             return
         }
         (self.service, self.target) = (service, target)
@@ -154,7 +155,7 @@ final class ShareDesk: NSObject, NSSharingServiceDelegate {
         // Closing the window is an answer and not a fault.
         if (error as NSError).code == NSUserCancelledError { return }
         let reason = error.localizedDescription
-        Task { @MainActor in onProblem?("\(target.rawValue) did not send the photos. \(reason)") }
+        Task { @MainActor in onProblem?(loc("\(target.rawValue) did not send the photos. \(reason)")) }
     }
 }
 
@@ -201,7 +202,7 @@ struct ExportSheet: View {
                     .modifier(KeyRing(isOn: rings(.target)))
                     .onKeyPress(phases: [.down, .repeat], action: press)
             } header: {
-                Text(request.photos.count == 1 ? "Export “\(request.photos[0].name)”" : "Export \(request.photos.count) Photos")
+                Text(request.photos.count == 1 ? loc("Export “\(request.photos[0].name)”") : loc("Export \(request.photos.count) Photos"))
             } footer: {
                 if !lightroom.isInstalled { Text("Lightroom Classic can be set up in Settings > Lightroom.").formFooter() }
             }
@@ -209,20 +210,20 @@ struct ExportSheet: View {
                 Section { Text("The original files stay where they are, and appear in the open catalog with your marks.").foregroundStyle(.secondary) }
             } else {
                 Section {
-                    Picker("Format", selection: $kind) { ForEach(ExportKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    Picker("Format", selection: $kind) { ForEach(ExportKind.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
                         .focusable(false)
                         .modifier(KeyRing(isOn: rings(.kind)))
                     if kind == .small {
-                        Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text("\($0.formatted()) pixels").tag($0) } }
+                        Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text(loc("\($0.formatted()) pixels")).tag($0) } }
                             .focusable(false)
                             .modifier(KeyRing(isOn: rings(.edge)))
                     }
                     if kind != .original {
-                        if asksName { HintField(title: "Photographer", text: $name, hint: "Your name, for the copyright") } else { LabeledContent("Copyright", value: line.isEmpty ? "None" : line) }
+                        if asksName { HintField(title: loc("Photographer"), text: $name, hint: loc("Your name, for the copyright")) } else { LabeledContent("Copyright", value: line.isEmpty ? loc("None") : line) }
                     }
                 } footer: {
-                    Text(kind == .original ? "The files as the camera wrote them. Their copyright and marks are in files beside them only when you export to a folder."
-                        : "Upright, in sRGB, with the copyright and caption in each photo. Your originals stay as they are.").formFooter()
+                    Text(kind == .original ? loc("The files as the camera wrote them. Their copyright and marks are in files beside them only when you export to a folder.")
+                        : loc("Upright, in sRGB, with the copyright and caption in each photo. Your originals stay as they are.")).formFooter()
                 }
             }
         }
@@ -233,7 +234,7 @@ struct ExportSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.borderedProminent)
+                Button(target == .folder ? loc("Choose Folder…") : loc("Export"), action: export).buttonStyle(.borderedProminent)
             }
         }
         .onAppear { InputMonitor.tabsBack = false }
@@ -285,7 +286,7 @@ struct ExportSheet: View {
         return Button { (saved, hasKeys, spot) = (each, true, .target) } label: {
             VStack(spacing: 6) {
                 Image(systemName: each.symbol).font(.system(size: 20)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(height: 26)
-                Text(each == .lightroom ? "Lightroom" : each.rawValue).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
+                Text(each == .lightroom ? loc("Lightroom") : each.rawValue).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, minHeight: 68)
@@ -297,8 +298,8 @@ struct ExportSheet: View {
         // With Keyboard Navigation on, Tab would stop at each of them. They are one stop, and the arrows go through them.
         .focusable(false)
         .disabled(isMissing).opacity(isMissing ? 0.45 : 1)
-        .help(isMissing ? "Set up Lightroom Classic in Settings > Lightroom" : "")
-        .accessibilityLabel(each.rawValue)
+        .help(isMissing ? loc("Set up Lightroom Classic in Settings > Lightroom") : "")
+        .accessibilityLabel(loc(key: each.rawValue))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
@@ -337,12 +338,12 @@ extension ShootingModel {
     func export(_ photos: [CullItem], to target: ExportTarget, as kind: ExportKind, longEdge: Int) -> Bool {
         let copier = library.copier
         guard copier.progress == nil else {
-            report("The last photos are still being copied. Export these when they are done.")
+            report(loc("The last photos are still being copied. Export these when they are done."))
             return true
         }
         if target == .lightroom {
             library.sendToLightroom(photos.map(\.record))
-            library.copier.say(photos.count == 1 ? "1 photo sent to Lightroom" : "\(photos.count) photos sent to Lightroom")
+            library.copier.say(photos.count == 1 ? loc("1 photo sent to Lightroom") : loc("\(photos.count) photos sent to Lightroom"))
             return true
         }
         let sharing = library.sharing
@@ -350,7 +351,7 @@ extension ShootingModel {
         if target == .folder {
             if kind == .original { return library.copy(photos) }
             let last = Storage.defaults.string(forKey: "exportFolder").map { URL(fileURLWithPath: $0, isDirectory: true) }
-            guard let folder = ImportModel.pickFolder(from: last, message: "Choose a folder for the exported photos. Nothing in it is replaced.") else { return false }
+            guard let folder = ImportModel.pickFolder(from: last, message: loc("Choose a folder for the exported photos. Nothing in it is replaced.")) else { return false }
             Storage.defaults.set(folder.path, forKey: "exportFolder")
             copier.export(exported(photos), longEdge: kind == .small ? longEdge : nil, to: folder)
         } else if kind == .original {
@@ -359,7 +360,7 @@ extension ShootingModel {
             do {
                 copier.export(exported(photos), longEdge: kind == .small ? longEdge : nil, to: try ShareDesk.makeFolder()) { sharing.share($0, with: target) }
             } catch {
-                report("The photos could not be prepared. \(error.localizedDescription)")
+                report(loc("The photos could not be prepared. \(error.localizedDescription)"))
             }
         }
         return true

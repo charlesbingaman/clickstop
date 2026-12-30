@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// One thing that a marking button does. A button runs a list of them in order.
 public enum MarkAction: Equatable, Hashable, Sendable {
@@ -32,23 +33,23 @@ public enum MarkAction: Equatable, Hashable, Sendable {
 
     public var title: String {
         switch self {
-        case .flag(let flag): return flag == .pick ? "Pick" : flag == .reject ? "Reject" : "No flag"
-        case .stars(let stars): return stars == 0 ? "No stars" : stars == 1 ? "1 star" : "\(stars) stars"
-        case .color(let color): return color?.rawValue.capitalized ?? "No color"
-        case .stepFlag: return "Pick or reject"
-        case .stepStars: return "One more star"
-        case .stepColor: return "Next color"
-        case .clear: return "Clear marks"
-        case .keepOnly: return "Keep this, reject others"
-        case .zoom: return "Zoom"
-        case .compare: return "Compare"
-        case .lightroom: return "Send to Lightroom"
-        case .finder: return "Show in Finder"
-        case .next: return "Next photo"
-        case .previous: return "Previous photo"
-        case .nextUnrated: return "Next unrated photo"
-        case .nextGroup: return "Next group"
-        case .previousGroup: return "Previous group"
+        case .flag(let flag): return flag == .pick ? loc("Pick") : flag == .reject ? loc("Reject") : loc("No flag")
+        case .stars(let stars): return stars == 0 ? loc("No stars") : stars == 1 ? loc("1 star") : loc("\(stars) stars")
+        case .color(let color): return color.map { loc(key: $0.rawValue.capitalized) } ?? loc("No color")
+        case .stepFlag: return loc("Pick or reject")
+        case .stepStars: return loc("One more star")
+        case .stepColor: return loc("Next color")
+        case .clear: return loc("Clear marks")
+        case .keepOnly: return loc("Keep this, reject others")
+        case .zoom: return loc("Zoom")
+        case .compare: return loc("Compare")
+        case .lightroom: return loc("Send to Lightroom")
+        case .finder: return loc("Show in Finder")
+        case .next: return loc("Next photo")
+        case .previous: return loc("Previous photo")
+        case .nextUnrated: return loc("Next unrated photo")
+        case .nextGroup: return loc("Next group")
+        case .previousGroup: return loc("Previous group")
         }
     }
 
@@ -76,12 +77,12 @@ public enum MarkAction: Equatable, Hashable, Sendable {
 
     /// The choices for a new action, in the groups they are offered in.
     public static let choices: [(title: String, actions: [MarkAction])] = [
-        ("Marks", [.flag(.pick), .flag(.reject), .flag(nil)] + (0...5).map(MarkAction.stars)
+        (loc("Marks"), [.flag(.pick), .flag(.reject), .flag(nil)] + (0...5).map(MarkAction.stars)
             + PhotoMarks.Color.allCases.map { .color($0) } + [.color(nil)]),
-        ("Step by Step", [.stepFlag, .stepStars, .stepColor, .clear]),
-        ("Group", [.keepOnly, .compare]),
-        ("Photo", [.zoom, .lightroom, .finder]),
-        ("Then Go To", [.next, .previous, .nextUnrated, .nextGroup, .previousGroup]),
+        (loc("Step by Step"), [.stepFlag, .stepStars, .stepColor, .clear]),
+        (loc("Group"), [.keepOnly, .compare]),
+        (loc("Photo"), [.zoom, .lightroom, .finder]),
+        (loc("Then Go To"), [.next, .previous, .nextUnrated, .nextGroup, .previousGroup]),
     ]
 }
 

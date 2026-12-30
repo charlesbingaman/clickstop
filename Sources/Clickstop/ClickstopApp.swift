@@ -1,6 +1,7 @@
 import AppKit
 import Automation
 import SwiftUI
+import Words
 
 @main
 struct ClickstopApp: App {
@@ -8,7 +9,7 @@ struct ClickstopApp: App {
 
     init() {
         // Otherwise the folder after --library counts as a document to open, and the app starts without a window.
-        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": loc("NO")])
     }
 
     var body: some Scene {
@@ -137,36 +138,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.moviesToCopy > 0 { return shouldQuit(whileCopying: model.moviesToCopy) }
         let here = model.notCopied.filter(\.isOnlyHere)
         if !here.isEmpty {
-            return shouldQuit(here.count == 1 ? "1 photo is not saved" : "\(here.count) photos are not saved",
-                              "The camera did not keep \(here.prefix(3).map(\.name).joined(separator: ", "))\(here.count > 3 ? " and others" : ""), and saving failed. If you quit now, \(here.count == 1 ? "it is" : "they are") lost. Make room on the disk or choose another folder, and choose Try Again.")
+            return shouldQuit(here.count == 1 ? loc("1 photo is not saved") : loc("\(here.count) photos are not saved"),
+                              loc("The camera did not keep \(here.prefix(3).map(\.name).joined(separator: ", "))\(here.count > 3 ? loc(" and others") : ""), and saving failed. If you quit now, what is not saved is lost. Make room on the disk or choose another folder, and choose Try Again."))
         }
         let onCard = model.notCopied.count
         guard onCard > 0 else { return true }
-        return shouldQuit(onCard == 1 ? "1 file is only on the memory card" : "\(onCard) files are only on the memory card",
-                          "Copying failed for \(model.notCopied.prefix(3).map(\.name).joined(separator: ", "))\(onCard > 3 ? " and others" : ""). Use Import from Camera or a card reader before you format the card.")
+        return shouldQuit(onCard == 1 ? loc("1 file is only on the memory card") : loc("\(onCard) files are only on the memory card"),
+                          loc("Copying failed for \(model.notCopied.prefix(3).map(\.name).joined(separator: ", "))\(onCard > 3 ? loc(" and others") : ""). Use Import from Camera or a card reader before you format the card."))
     }
 
     private func shouldQuit(whileImporting progress: ImportModel.Progress) -> Bool {
-        shouldQuit("Photos are still being imported",
-                   "\(progress.files.formatted()) of \(progress.allFiles.formatted()) files are done. If you quit now, the rest stays only on the card. Import again before you format it: Clickstop knows which files it has copied.")
+        shouldQuit(loc("Photos are still being imported"),
+                   loc("\(progress.files.formatted()) of \(progress.allFiles.formatted()) files are done. If you quit now, the rest stays only on the card. Import again before you format it: Clickstop knows which files it has copied."))
     }
 
     private func shouldQuit(without photos: Int) -> Bool {
-        shouldQuit(photos == 1 ? "1 photo isn\u{2019}t on the Mac yet" : "\(photos) photos aren\u{2019}t on the Mac yet",
-                   "Connect the camera again, and Clickstop copies them. If you quit now, bring them over later with Import from Camera.")
+        shouldQuit(photos == 1 ? loc("1 photo isn\u{2019}t on the Mac yet") : loc("\(photos) photos aren\u{2019}t on the Mac yet"),
+                   loc("Connect the camera again, and Clickstop copies them. If you quit now, bring them over later with Import from Camera."))
     }
 
     private func shouldQuit(whileCopying movies: Int) -> Bool {
-        shouldQuit(movies == 1 ? "A movie is still being copied" : "\(movies) movies are still being copied",
-                   "Movies stay on the memory card in any case. If you quit now, bring them over later with Import from Camera or a card reader.")
+        shouldQuit(movies == 1 ? loc("A movie is still being copied") : loc("\(movies) movies are still being copied"),
+                   loc("Movies stay on the memory card in any case. If you quit now, bring them over later with Import from Camera or a card reader."))
     }
 
     private func shouldQuit(_ title: String, _ text: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
-        let cancel = alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Quit Anyway")
+        let cancel = alert.addButton(withTitle: loc("Cancel"))
+        alert.addButton(withTitle: loc("Quit Anyway"))
         // macOS gives a button of this name only the Escape key, and takes that away for Return.
         cancel.keyEquivalent = "\r"
         let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in

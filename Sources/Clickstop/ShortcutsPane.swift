@@ -3,6 +3,7 @@ import Combine
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Settings > Shortcuts: every key of the app, found by name or by pressing part of it, and changed in place.
 /// Laid out as the Mac's own keyboard shortcuts in System Settings.
@@ -47,7 +48,7 @@ struct ShortcutsPane: View {
                     (page, search, showsOnlyChanged) = (new, "", false)
                     recorder.stop()
                 })) {
-                    ForEach(KeySection.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag(Page.keys($0)) }
+                    ForEach(KeySection.allCases, id: \.self) { Label(loc(key: $0.rawValue), systemImage: $0.symbol).tag(Page.keys($0)) }
                     Label("Marking Buttons", systemImage: "square.grid.2x2").tag(Page.marking)
                     Label("Mouse and Trackpad", systemImage: "computermouse").tag(Page.pointer)
                 }
@@ -78,7 +79,7 @@ struct ShortcutsPane: View {
         .onChange(of: settings.choices.markSets) { recorder.forgetClash() }
         .onDisappear(perform: recorder.stop)
         .confirmationDialog("Restore all shortcuts?", isPresented: $isResetting) {
-            Button("Restore Defaults") { settings.changeKeys("Restore Shortcuts", undo: undoManager) { $0 = KeyMap() } }
+            Button("Restore Defaults") { settings.changeKeys(loc("Restore Shortcuts"), undo: undoManager) { $0 = KeyMap() } }
         } message: {
             Text("Every command gets back the keys that Clickstop came with. The keys of your marking buttons stay.")
         }
@@ -92,9 +93,9 @@ struct ShortcutsPane: View {
             let marking = showsOnlyChanged ? [] : MarkingKey.all(settings).filter(isFound)
             if found.isEmpty, marking.isEmpty {
                 ContentUnavailableView {
-                    Label(search.isEmpty ? "No Changed Shortcuts" : "Nothing Found", systemImage: search.isEmpty ? "keyboard" : "magnifyingglass")
+                    Label(search.isEmpty ? loc("No Changed Shortcuts") : loc("Nothing Found"), systemImage: search.isEmpty ? "keyboard" : "magnifyingglass")
                 } description: {
-                    Text(search.isEmpty ? "Shortcuts that you change appear here." : "No command is called \u{201C}\(search)\u{201D} or has that key.")
+                    Text(search.isEmpty ? loc("Shortcuts that you change appear here.") : loc("No command is called \u{201C}\(search)\u{201D} or has that key."))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -198,9 +199,9 @@ private struct CommandRow: View {
             HStack(spacing: 10) {
                 Text(title).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isChanged {
-                    Button { change("Restore Shortcut") { $0.reset(command) } } label: { icon("Restore Default", "arrow.uturn.backward") }
+                    Button { change(loc("Restore Shortcut")) { $0.reset(command) } } label: { icon(loc("Restore Default"), "arrow.uturn.backward") }
                         .buttonStyle(.borderless)
-                        .help(command.standard.isEmpty ? "Back to no shortcut" : "Back to \(command.standard.map(\.shortcut.title).joined(separator: ", "))")
+                        .help(command.standard.isEmpty ? loc("Back to no shortcut") : loc("Back to \(command.standard.map(\.shortcut.title).joined(separator: ", "))"))
                 }
                 // Those that work only in some places have words behind them, and need a line each.
                 let hasLimits = bindings.contains { KeyMap.limit(of: $0, for: command) != nil }
@@ -209,10 +210,10 @@ private struct CommandRow: View {
                     ForEach(bindings, id: \.self, content: chip)
                     if recorder.target == .command(command, old: nil) { KeyChip(shortcut: nil, isWaiting: true, first: recorder.first, action: recorder.stop) }
                 }
-                Button { recorder.begin(.command(command, old: nil)) } label: { icon("Add Shortcut", "plus") }
+                Button { recorder.begin(.command(command, old: nil)) } label: { icon(loc("Add Shortcut"), "plus") }
                     .buttonStyle(.borderless)
-                    .help(bindings.isEmpty ? "Give it a shortcut" : "Add another shortcut")
-                    .accessibilityLabel("Add a shortcut for \(title)")
+                    .help(bindings.isEmpty ? loc("Give it a shortcut") : loc("Add another shortcut"))
+                    .accessibilityLabel(loc("Add a shortcut for \(title)"))
             }
             .frame(minHeight: KeyChip.height)
             if let clash = recorder.clash, case .command(command, _) = clash.target { ClashLine(clash: clash, recorder: recorder) }
@@ -230,10 +231,10 @@ private struct CommandRow: View {
             KeyChip(shortcut: binding.shortcut, isWaiting: isWaiting, first: recorder.first) { isWaiting ? recorder.stop() : recorder.begin(target) }
                 .contextMenu {
                     Button("Change…", systemImage: "keyboard") { recorder.begin(target) }
-                    Button("Remove", systemImage: "minus.circle") { change("Remove Shortcut") { $0.remove(binding.shortcut, from: command) } }
-                    if keys.isChanged(command) { Button("Restore Default", systemImage: "arrow.uturn.backward") { change("Restore Shortcut") { $0.reset(command) } } }
+                    Button("Remove", systemImage: "minus.circle") { change(loc("Remove Shortcut")) { $0.remove(binding.shortcut, from: command) } }
+                    if keys.isChanged(command) { Button("Restore Default", systemImage: "arrow.uturn.backward") { change(loc("Restore Shortcut")) { $0.reset(command) } } }
                 }
-                .accessibilityAction(named: "Remove") { change("Remove Shortcut") { $0.remove(binding.shortcut, from: command) } }
+                .accessibilityAction(named: "Remove") { change(loc("Remove Shortcut")) { $0.remove(binding.shortcut, from: command) } }
             if let limit = KeyMap.limit(of: binding, for: command) { Text(limit).font(.callout).foregroundStyle(.secondary) }
         }
     }
@@ -253,7 +254,7 @@ private struct KeyChip: View {
         Button(action: action) {
             Group {
                 if isWaiting {
-                    Text(first.map { "\($0.title) then…" } ?? "Press the keys").font(Theme.text(12)).foregroundStyle(.tint)
+                    Text(first.map { loc("\($0.title) then…") } ?? loc("Press the keys")).font(Theme.text(12)).foregroundStyle(.tint)
                 } else if let shortcut {
                     KeyCaps(shortcut: shortcut)
                 }
@@ -268,9 +269,9 @@ private struct KeyChip: View {
         }
         .buttonStyle(.plain)
         .onHover { isPointedAt = $0 }
-        .help(isWaiting ? "Esc leaves it as it was" : "Click to change it. Control-click to remove it.")
-        .accessibilityLabel(isWaiting ? "Press the keys" : shortcut?.words ?? "")
-        .accessibilityHint(isWaiting ? "" : "Changes the shortcut")
+        .help(isWaiting ? loc("Esc leaves it as it was") : loc("Click to change it. Control-click to remove it."))
+        .accessibilityLabel(isWaiting ? loc("Press the keys") : shortcut?.words ?? "")
+        .accessibilityHint(isWaiting ? "" : loc("Changes the shortcut"))
     }
 }
 
@@ -305,9 +306,9 @@ private struct MarkingKey {
     @MainActor static func all(_ settings: ScreenSettings) -> [MarkingKey] { settings.choices.markSets.indices.flatMap { all(settings.choices.markSets[$0], $0) } }
 
     static func all(_ set: MarkSet, _ index: Int) -> [MarkingKey] {
-        [MarkingKey(target: .marking(index), key: set.key, title: "Show its zones on the photo", fullTitle: "Mark with \(set.name)")]
+        [MarkingKey(target: .marking(index), key: set.key, title: loc("Show its zones on the photo"), fullTitle: loc("Mark with \(set.name)"))]
             + set.buttons.enumerated().map { zone, button in
-                MarkingKey(target: .zone(zone, of: index), key: button.key, title: "Zone \(zone + 1): \(button.title())", fullTitle: "\(set.name), zone \(zone + 1): \(button.title())")
+                MarkingKey(target: .zone(zone, of: index), key: button.key, title: loc("Zone \(zone + 1): \(button.title())"), fullTitle: loc("\(set.name), zone \(zone + 1): \(button.title())"))
             }
     }
 }
@@ -353,18 +354,18 @@ private struct PointerRows: View {
     @ObservedObject var settings: ScreenSettings
 
     private static let gestures: [(what: String, how: String)] = [
-        ("Change a dial", "Scroll over it or drag it"),
-        ("Type a value", "Double-click the dial"),
-        ("Focus on a spot", "Click the live view"),
-        ("Zoom into the live view", "Pinch, then drag to look around"),
-        ("Take a burst", "Hold the shutter button"),
-        ("Open a photo", "Click it in the filmstrip"),
-        ("Compare photos", "Command-click them in the filmstrip"),
-        ("Zoom into a photo", "Click it, or pinch"),
-        ("Next or previous photo", "Swipe sideways on the photo"),
-        ("Rotate one of your lines", "Scroll over the live view"),
-        ("Change a marking button", "Control-click it"),
-        ("Resize a panel", "Drag its edge, or double-click it to reset"),
+        (loc("Change a dial"), loc("Scroll over it or drag it")),
+        (loc("Type a value"), loc("Double-click the dial")),
+        (loc("Focus on a spot"), loc("Click the live view")),
+        (loc("Zoom into the live view"), loc("Pinch, then drag to look around")),
+        (loc("Take a burst"), loc("Hold the shutter button")),
+        (loc("Open a photo"), loc("Click it in the filmstrip")),
+        (loc("Compare photos"), loc("Command-click them in the filmstrip")),
+        (loc("Zoom into a photo"), loc("Click it, or pinch")),
+        (loc("Next or previous photo"), loc("Swipe sideways on the photo")),
+        (loc("Rotate one of your lines"), loc("Scroll over the live view")),
+        (loc("Change a marking button"), loc("Control-click it")),
+        (loc("Resize a panel"), loc("Drag its edge, or double-click it to reset")),
     ]
 
     var body: some View {
@@ -377,7 +378,7 @@ private struct PointerRows: View {
                         Text("Lower the value").tag(true)
                     }
                     Picker("Trackpad travel for one step", selection: $settings.controls.reach) {
-                        ForEach(Controls.Reach.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(Controls.Reach.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
                     }
                 }
                 .disabled(!settings.controls.scrolls)
@@ -387,7 +388,7 @@ private struct PointerRows: View {
                 Text("This is also for focus, your own lines, the picture overlay and the break between shoots. One notch of a mouse wheel is always one step.").formFooter()
             }
             Section {
-                SliderRow(title: "Time for the second key", value: Binding(get: { settings.controls.pause }, set: { settings.controls.pause = ($0 * 10).rounded() / 10 }),
+                SliderRow(title: loc("Time for the second key"), value: Binding(get: { settings.controls.pause }, set: { settings.controls.pause = ($0 * 10).rounded() / 10 }),
                           range: Controls.pauses, text: String(format: "%.1f s", settings.controls.pause))
             } header: {
                 Text("Shortcuts of Two Keys")
@@ -450,7 +451,7 @@ struct ShortcutList: View {
         VStack(spacing: 0) {
             if chapters.isEmpty {
                 ContentUnavailableView("Nothing Found", systemImage: "magnifyingglass",
-                                       description: Text("No command is called \u{201C}\(search)\u{201D} or has that key. You can also press the keys in the search field."))
+                                       description: Text(loc("No command is called \u{201C}\(search)\u{201D} or has that key. You can also press the keys in the search field.")))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Form {
@@ -487,9 +488,9 @@ struct ShortcutList: View {
 
     @ViewBuilder private func title(of nearness: KeyNearness) -> some View {
         let words = switch nearness {
-        case .here: (title: "Now: \(place.title)", detail: "These work in the main window now.")
-        case .everywhere: (title: "In Every View", detail: "")
-        case .elsewhere: (title: "In Other Views", detail: "")
+        case .here: (title: loc("Now: \(place.title)"), detail: loc("These work in the main window now."))
+        case .everywhere: (title: loc("In Every View"), detail: "")
+        case .elsewhere: (title: loc("In Other Views"), detail: "")
         }
         VStack(alignment: .leading, spacing: 2) {
             Text(words.title).font(.title2.bold())
@@ -517,9 +518,9 @@ struct ShortcutList: View {
         let search = KeySearch(search)
         let found = settings.keys.chapters(at: place, finding: search) { model.title(of: $0, settings) }
         return KeyNearness.allCases.compactMap { nearness in
-            let groups = found.first { $0.nearness == nearness }?.sections.map { Block(id: "\(nearness) \($0.section)", title: $0.section.rawValue, lines: $0.lines) } ?? []
+            let groups = found.first { $0.nearness == nearness }?.sections.map { Block(id: "\(nearness) \($0.section)", title: loc(key: $0.section.rawValue), lines: $0.lines) } ?? []
             let marking = nearness == .everywhere ? [] : markingLines(search) { $0.keyPlaces.contains(place) == (nearness == .here) }
-            let sections = groups + (marking.isEmpty ? [] : [Block(id: "\(nearness) marking", title: "Marking Buttons", lines: marking)])
+            let sections = groups + (marking.isEmpty ? [] : [Block(id: "\(nearness) marking", title: loc("Marking Buttons"), lines: marking)])
             return sections.isEmpty ? nil : Chapter(nearness: nearness, sections: sections)
         }
     }
@@ -527,8 +528,8 @@ struct ShortcutList: View {
     private func markingLines(_ search: KeySearch?, _ isWanted: (MarkSet) -> Bool) -> [KeyMap.Line] {
         settings.choices.markSets.enumerated().filter { isWanted($0.element) }.flatMap { index, set -> [KeyMap.Line] in
             guard let search else {
-                return [KeyMap.Line(title: "Mark with \(set.name)", parts: [.key(Shortcut(KeyStroke(set.key)))]),
-                        KeyMap.Line(title: "Zones of \(set.name)", parts: set.buttons.map { .key(Shortcut(KeyStroke($0.key))) })]
+                return [KeyMap.Line(title: loc("Mark with \(set.name)"), parts: [.key(Shortcut(KeyStroke(set.key)))]),
+                        KeyMap.Line(title: loc("Zones of \(set.name)"), parts: set.buttons.map { .key(Shortcut(KeyStroke($0.key))) })]
             }
             return MarkingKey.all(set, index).filter { search.finds($0.fullTitle, [Shortcut(KeyStroke($0.key))]) }
                 .map { KeyMap.Line(title: $0.fullTitle, parts: [.key(Shortcut(KeyStroke($0.key)))]) }

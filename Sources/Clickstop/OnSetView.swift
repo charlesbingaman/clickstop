@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Something that was noticed, in words, and what can be done about it.
 struct NoteRow: View {
@@ -42,9 +43,9 @@ struct NoteRow: View {
 
     /// Nil if the photo is on show already and has no single place to point at.
     private var showTitle: String? {
-        if note.kind == .flaws { return note.areas.count > 1 ? "Go Through Them" : "Show Where" }
-        if !note.areas.isEmpty { return "Show Where" }
-        return photo == nil ? "Open Photo" : nil
+        if note.kind == .flaws { return note.areas.count > 1 ? loc("Go Through Them") : loc("Show Where") }
+        if !note.areas.isEmpty { return loc("Show Where") }
+        return photo == nil ? loc("Open Photo") : nil
     }
 
     @ViewBuilder private var buttons: some View {
@@ -55,11 +56,11 @@ struct NoteRow: View {
             }
         }
         if note.kind == .set, note.isAlert {
-            Button(onSet.isFlipped ? "Show Photo" : "Show Reference") {
+            Button(onSet.isFlipped ? loc("Show Photo") : loc("Show Reference")) {
                 onSet.flip()
                 close()
             }
-            .tip("Go back and forth between the two", .flipReference)
+            .tip(loc("Go back and forth between the two"), .flipReference)
             Button("Use as Reference") { onSet.use(note.photo) }.help("Compare the next photos with this one")
         }
         if note.kind == .group, let cast = onSet.cast { FacesButton(cast: cast.people, photos: cast.photos, onSet: onSet) }
@@ -108,7 +109,7 @@ struct OnSetCard: View {
             HStack(spacing: 2) {
                 HStack(spacing: 2) {
                     Button("Previous", systemImage: "chevron.left") { onSet.go(to: stop - 1) }.help("Previous place (Left)")
-                    Text("\(stop + 1) of \(all.count)").monospacedDigit().frame(minWidth: 54)
+                    Text(loc("\(stop + 1) of \(all.count)")).monospacedDigit().frame(minWidth: 54)
                     Button("Next", systemImage: "chevron.right") { onSet.go(to: stop + 1) }.help("Next place (Right)")
                 }
                 .labelStyle(.iconOnly)
@@ -187,7 +188,7 @@ struct GroupFaces: View {
                     ForEach(columns, id: \.self) { column in
                         VStack(spacing: 1) {
                             Text(OnSet.number(photos[column].name)).fontWeight(column == cast.best ? .semibold : .regular)
-                            Text("\(cast.people.count { $0.isGood[column] }) of \(cast.people.count)").foregroundStyle(.secondary)
+                            Text(loc("\(cast.people.count { $0.isGood[column] }) of \(cast.people.count)")).foregroundStyle(.secondary)
                         }
                         .font(Theme.text(11)).monospacedDigit()
                     }
@@ -216,11 +217,11 @@ struct GroupFaces: View {
             }
             .buttonStyle(.plain)
             .help("\(OnSet.number(item.name)): \(check.words(for: check.faces[index]))")
-            .accessibilityLabel("Person \(person.place), \(OnSet.number(item.name)), \(isGood ? "good" : "not good")")
+            .accessibilityLabel(loc("Person \(person.place), \(OnSet.number(item.name)), \(isGood ? loc("good") : loc("not good"))"))
         } else {
             RoundedRectangle(cornerRadius: Theme.control).fill(.quaternary).frame(width: Self.side, height: Self.side)
                 .overlay { Image(systemName: "person.slash").foregroundStyle(.secondary) }
-                .accessibilityLabel("Person \(person.place) not found in \(OnSet.number(item.name))")
+                .accessibilityLabel(loc("Person \(person.place) not found in \(OnSet.number(item.name))"))
         }
     }
 }
@@ -261,8 +262,8 @@ struct OnSetButton: View {
         let button = Button { onSet.isOpen.toggle() } label: {
             Label { Text("On Set") } icon: { icon }
         }
-        .tip("Watch the set, look for dust, follow a group, and voice control", .onSet)
-        .accessibilityValue(count > 0 ? "\(count) to look at" : voice.isOn ? "Listening" : "")
+        .tip(loc("Watch the set, look for dust, follow a group, and voice control"), .onSet)
+        .accessibilityValue(count > 0 ? loc("\(count) to look at") : voice.isOn ? loc("Listening") : "")
         .matchedPopover(isPresented: $onSet.isOpen, arrowEdge: .bottom) { OnSetPanel(model: model, onSet: onSet, voice: voice, marks: model.marks) }
         if #available(macOS 26, *) { button.badge(count) } else { button }
     }
@@ -303,7 +304,7 @@ struct OnSetPanel: View {
                             }
                         }
                     }
-                    Picker("Mention", selection: $onSet.choices.care) { ForEach(SetCheck.Care.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    Picker("Mention", selection: $onSet.choices.care) { ForEach(SetCheck.Care.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
                 }
             } footer: {
                 Text("Compares each new photo with the approved one. People are left out.").formFooter()
@@ -311,7 +312,7 @@ struct OnSetPanel: View {
             Section {
                 Toggle("Look for dust and hair in new photos", isOn: $onSet.choices.findsFlaws)
                 Toggle("Follow everyone in group shots", isOn: $onSet.choices.followsGroups)
-                Picker("Tell me", selection: $onSet.choices.signal) { ForEach(OnSet.Choices.Signal.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Picker("Tell me", selection: $onSet.choices.signal) { ForEach(OnSet.Choices.Signal.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
             }
             VoiceSection(voice: voice)
         }
@@ -342,7 +343,7 @@ private struct ReferenceRow: View {
         let reference = onSet.reference
         LabeledContent {
             HStack(spacing: 8) {
-                Button(desk.current == nil ? "Use Newest" : "Use This Photo") { onSet.useShown() }.disabled(desk.items.isEmpty)
+                Button(desk.current == nil ? loc("Use Newest") : loc("Use This Photo")) { onSet.useShown() }.disabled(desk.items.isEmpty)
                 if onSet.chosen != nil { Button("Use Picks") { onSet.use(nil) }.help("Go back to the newest pick of the set") }
             }
         } label: {
@@ -351,8 +352,8 @@ private struct ReferenceRow: View {
                     PhotoThumb(item: reference, loader: desk.loader).id(reference.id).frame(width: 66, height: 44).clipShape(RoundedRectangle(cornerRadius: Theme.notch))
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(reference.map { OnSet.number($0.name) } ?? "No reference yet")
-                    Text(onSet.chosen != nil ? "Chosen by you" : reference != nil ? "Newest pick of this set" : "Pick a photo, or choose one").font(.subheadline).foregroundStyle(.secondary)
+                    Text(reference.map { OnSet.number($0.name) } ?? loc("No reference yet"))
+                    Text(onSet.chosen != nil ? loc("Chosen by you") : reference != nil ? loc("Newest pick of this set") : loc("Pick a photo, or choose one")).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
         }
@@ -379,10 +380,10 @@ struct PhraseList: View {
 extension SetCheck.Change {
     var title: String {
         switch self {
-        case .camera: "Camera"
-        case .light: "Light"
-        case .color: "Color"
-        case .things: "Props"
+        case .camera: loc("Camera")
+        case .light: loc("Light")
+        case .color: loc("Color")
+        case .things: loc("Props")
         }
     }
 }

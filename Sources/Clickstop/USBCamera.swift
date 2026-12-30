@@ -6,6 +6,7 @@ import IOKit
 import PTP
 import SonyPTP
 @preconcurrency import ImageCaptureCore
+import Words
 
 /// Which maker's language a camera speaks, found by the maker's USB number.
 struct CameraBrand {
@@ -23,11 +24,11 @@ struct CameraBrand {
     let connect: (any PTPTransport, _ previous: (any RemoteCamera)?) -> any RemoteCamera
 
     static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9, tried: ["Canon EOS R5"], raw: "CR3",
-                                   setup: "If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.") {
+                                   setup: loc("If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.")) {
         CameraSession(transport: $0, following: $1 as? CameraSession)
     }
     static let sony = CameraBrand(name: "Sony", vendorID: 0x054C, tried: ["ILCE-5100"], raw: "ARW",
-                                  setup: "Choose “PC Remote” under “USB Connection” in the Setup menu. Newer models have it under Network, as “PC Remote Function”.",
+                                  setup: loc("Choose “PC Remote” under “USB Connection” in the Setup menu. Newer models have it under Network, as “PC Remote Function”."),
                                   hasOtherDevices: true) {
         SonySession(transport: $0, following: $1 as? SonySession)
     }
@@ -348,7 +349,7 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
             // One that drops off and comes back can be announced again without having been taken away. Two cameras are never in
             // the same place, so the one that was there is gone.
             if found.usbLocationID != 0, let old = links.first(where: { $0.camera.usbLocationID == found.usbLocationID }) { didRemove(old.camera) }
-            let name = found.name ?? "\(brand.name) camera"
+            let name = found.name ?? loc("\(brand.name) camera")
             // Two bodies of one model give the same name.
             var id = name, number = 2
             while links.contains(where: { $0.id == id }) {
@@ -414,7 +415,7 @@ final class CameraFinder: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDeleg
     /// How each camera was opened, for the timing report.
     var notes: [String] {
         links.map { link in
-            func after(_ time: ContinuousClock.Instant?) -> String { time.map { "after \(Int(link.asked.duration(to: $0) / .milliseconds(1))) ms" } ?? "not yet" }
+            func after(_ time: ContinuousClock.Instant?) -> String { time.map { loc("after \(Int(link.asked.duration(to: $0) / .milliseconds(1))) ms") } ?? "not yet" }
             return "Opening \(link.id): \(link.isPlain ? "the usual way" : "commands first"), open \(after(link.opened)), card read by macOS \(after(link.read))"
         }
     }

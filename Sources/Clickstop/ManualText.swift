@@ -2,6 +2,7 @@ import AppKit
 import Manual
 import Shortcuts
 import SwiftUI
+import Words
 
 /// A line of the manual, with the keys as they are now drawn as keys.
 struct ManualLine: View {
@@ -30,7 +31,7 @@ struct ManualLine: View {
         case .key(let command, let place):
             guard let shortcut = keys.shortcut(for: command, in: place) else {
                 // Without a key there is still its name, and Settings has a place for one.
-                return Text("\u{201C}\(command.title)\u{201D} (no key)").fontWeight(.medium)
+                return Text(loc("\u{201C}\(command.title)\u{201D} (no key)")).fontWeight(.medium)
             }
             return caps(shortcut)
         case .run(let commands):
@@ -100,7 +101,7 @@ struct ManualPage: View {
                 if let step = article.step {
                     Button("Show Me", systemImage: "signpost.right") { help.showMe(step) }
                         .controlSize(.large)
-                        .help(help.hasCamera ? "Starts the guided tour at this place" : "Starts the guided tour at this place, with a pretend camera")
+                        .help(help.hasCamera ? loc("Starts the guided tour at this place") : loc("Starts the guided tour at this place, with a pretend camera"))
                 }
             }
             VStack(alignment: .leading, spacing: 0) {

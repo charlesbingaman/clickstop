@@ -8,6 +8,7 @@ import Library
 import LiveTools
 import Shoots
 import SwiftUI
+import Words
 
 /// The live view as it comes in.
 @MainActor
@@ -51,7 +52,7 @@ final class LivePicture: ObservableObject {
 
 @MainActor
 final class ShootingModel: ObservableObject {
-    @Published private(set) var status = "Plug in the camera with a USB cable and turn it on. Clickstop finds it by itself." {
+    @Published private(set) var status = loc("Plug in the camera with a USB cable and turn it on. Clickstop finds it by itself.") {
         didSet { if status != oldValue { log.add(.event, status) } }
     }
     @Published private(set) var cameraName: String? { didSet { stayAwake() } }
@@ -134,7 +135,7 @@ final class ShootingModel: ObservableObject {
     @Published private(set) var isWireless = false
     /// It has not answered for a moment, because the Wi-Fi is weak.
     @Published private(set) var isSilent = false
-    private var linkName: String? { link?.name ?? (isWireless ? "Wi-Fi" : nil) }
+    private var linkName: String? { link?.name ?? (isWireless ? loc("Wi-Fi") : nil) }
 
     /// Every photo the camera has ever taken, as written in the newest copied one.
     @Published private(set) var photoTotal: UInt32?
@@ -524,7 +525,7 @@ final class ShootingModel: ObservableObject {
         if driver.isWireless { wireless.rest(name) } else { finder.release(name) }
         (shown, lastFrame, reconnects) = (nil, nil, 0)
         heldCamera = name
-        status = "\(name) is there, and waits for the full version of Clickstop."
+        status = loc("\(name) is there, and waits for the full version of Clickstop.")
     }
 
     private func letIn() {
@@ -549,7 +550,7 @@ final class ShootingModel: ObservableObject {
         isWireless = driver.isWireless
         isSilent = false
         connectedAt = .now
-        status = "Starting \(name)…"
+        status = loc("Starting \(name)…")
         problem = nil
         let began = ContinuousClock.now
         work.append(Task {
@@ -566,7 +567,7 @@ final class ShootingModel: ObservableObject {
                 (camera, notes) = first
                 cameraName = name
                 link = driver.isDemo || driver.isWireless ? nil : USBLink.camera(from: driver.brand)
-                status = "Connected"
+                status = loc("Connected")
                 log.add(.event, "\(name): \(link.map { $0.name + ($0.isBehindHub ? " through a hub" : "") } ?? linkName ?? "no USB speed known")"
                     + (camera.battery.map { ", battery about \($0)%" } ?? "") + (camera.photosLeft.map { ", room for \($0) photos on the card" } ?? ""))
                 isUntried = !driver.isDemo && !driver.brand.tried.contains(name)
@@ -578,7 +579,7 @@ final class ShootingModel: ObservableObject {
                 do {
                     if !isLiveViewResting { try await session.startLiveView() }
                 } catch where !CameraError.isLinkLost(error) && !(error is CancellationError) {
-                    problem = "Live view did not start. \(error.localizedDescription)"
+                    problem = loc("Live view did not start. \(error.localizedDescription)")
                 }
                 guard isWanted(session) else { return }
                 watch(session, since: began)
@@ -627,7 +628,7 @@ final class ShootingModel: ObservableObject {
         side.onLost = { [weak self] side, error in
             guard let self else { return }
             others.removeAll { $0 === side }
-            if side.camera.photosLeft != nil { problem = "\(side.name) is not connected any more. Photos that were not copied are on its card. \(error.localizedDescription)" }
+            if side.camera.photosLeft != nil { problem = loc("\(side.name) is not connected any more. Photos that were not copied are on its card. \(error.localizedDescription)") }
             lose(side)
             if side.driver.isDemo { return }
             reopen(side: side.id, after: error)
@@ -741,7 +742,7 @@ final class ShootingModel: ObservableObject {
             others.removeAll { $0 === side }
             if let session, let shown {
                 let coming = coming
-                reset("Changing to \(side.name)…")
+                reset(loc("Changing to \(side.name)…"))
                 lastFrame = nil
                 self.shown = nil
                 await session.stopLiveView()
@@ -844,7 +845,7 @@ final class ShootingModel: ObservableObject {
                 previous = nil
                 // Without a picture there is room to say it at once. A picture that stops for a moment can stay.
                 if faults >= (hasFrame ? 10 : 3) {
-                    if hasFrame { problem = "Live view stopped. It returns by itself once the camera allows it. \(error.localizedDescription)" }
+                    if hasFrame { problem = loc("Live view stopped. It returns by itself once the camera allows it. \(error.localizedDescription)") }
                     frame = nil
                     if liveViewFault != error.localizedDescription { liveViewFault = error.localizedDescription }
                 }
@@ -878,7 +879,7 @@ final class ShootingModel: ObservableObject {
             do {
                 if rests { await session.stopLiveView() } else { try await session.startLiveView() }
             } catch {
-                problem = "Live view did not start again. \(error.localizedDescription)"
+                problem = loc("Live view did not start again. \(error.localizedDescription)")
             }
         }
     }
@@ -898,7 +899,7 @@ final class ShootingModel: ObservableObject {
                     if ([.mode, .exposureCompensation] + CameraStatus.exposure).contains(where: { latest.values[$0] != before.values[$0] }) { measureLight() }
                 }
                 enqueue(await session.takePendingObjects(), from: session, of: name)
-                if await session.isShuttingDown { return await forget(session, "The camera turned itself off.") }
+                if await session.isShuttingDown { return await forget(session, loc("The camera turned itself off.")) }
                 if ContinuousClock.now - lastKeepAwake > .seconds(10) {
                     lastKeepAwake = .now
                     lookAtSpace()
@@ -960,7 +961,7 @@ final class ShootingModel: ObservableObject {
                 if ["MP4", "MOV"].contains(url.pathExtension.uppercased()) { send(url, to: place.shoot) }
             } catch {
                 notCopied.append(NotCopied(name: movie.fileName, size: movie.size))
-                problem = "\(movie.fileName) was not copied. It is still on the memory card, and Import from Camera or a card reader brings it over. \(error.localizedDescription)"
+                problem = loc("\(movie.fileName) was not copied. It is still on the memory card, and Import from Camera or a card reader brings it over. \(error.localizedDescription)")
             }
         }
     }
@@ -999,7 +1000,7 @@ final class ShootingModel: ObservableObject {
         guard !missed.isEmpty else { return }
         // After a long break they may belong to another shoot, and that is for the photographer to say.
         guard CameraClock.now.timeIntervalSince(since) < 1800, missed.count <= 200 else {
-            problem = "\(missed.count) photos were taken without the cable. Choose Import from Camera to sort them."
+            problem = loc("\(missed.count) photos were taken without the cable. Choose Import from Camera to sort them.")
             return
         }
         for file in missed {
@@ -1079,7 +1080,7 @@ final class ShootingModel: ObservableObject {
                 if waiting.isFromLostConnection, try await !session.stillHas(object) {
                     // The next connection may have taken it over meanwhile.
                     guard self.session === session else { return false }
-                    return giveUp(waiting, isHere: false, because: "The camera did not recognize it after reconnecting.")
+                    return giveUp(waiting, isHere: false, because: loc("The camera did not recognize it after reconnecting."))
                 }
                 let url = try await PhotoStore.save(object, from: session, in: place.folder) { [shoots] in await shoots.fileName(for: place, at: $0, camera: waiting.camera) }
                 describe(url, in: place.shoot)
@@ -1118,9 +1119,10 @@ final class ShootingModel: ObservableObject {
     /// The message goes with the next photo. What is only on the card must not be forgotten with it: cards are formatted.
     private func tellNotCopied(_ photo: WaitingPhoto, of camera: String?, isHere: Bool, because reason: String) {
         let object = photo.object, isOnlyHere = isHere && object.isHeldForHost
-        let place = isOnlyHere ? "It is only in Clickstop's memory, so save it before you quit." : object.isHeldForHost ? "It was only in the camera's memory."
-            : "It is still on the memory card."
-        problem = "\(object.fileName)\(camera.map { " of \($0)" } ?? "") was not \(isOnlyHere ? "saved" : "copied"). \(place) \(reason)"
+        let place = isOnlyHere ? loc("It is only in Clickstop's memory, so save it before you quit.") : object.isHeldForHost ? loc("It was only in the camera's memory.")
+            : loc("It is still on the memory card.")
+        let name = camera.map { loc("\(object.fileName) of \($0)") } ?? object.fileName
+        problem = isOnlyHere ? loc("\(name) was not saved. \(place) \(reason)") : loc("\(name) was not copied. \(place) \(reason)")
         guard isHere || !object.isHeldForHost else { return }
         notCopied.append(NotCopied(name: object.fileName, size: object.size, photo: photo, isOnlyHere: isOnlyHere))
         isAboutCopy = true
@@ -1167,7 +1169,7 @@ final class ShootingModel: ObservableObject {
         do {
             if let sidecar = try notes.write(beside: url, in: described) { copies.add(sidecar, of: shoot) }
         } catch {
-            problem = "\(url.lastPathComponent) is saved, but its copyright and caption are not. \(error.localizedDescription)"
+            problem = loc("\(url.lastPathComponent) is saved, but its copyright and caption are not. \(error.localizedDescription)")
         }
     }
 
@@ -1176,7 +1178,7 @@ final class ShootingModel: ObservableObject {
         do {
             try lightroom.send(url, to: shoot)
         } catch {
-            problem = "\(url.lastPathComponent) is saved, but was not sent to Lightroom. \(error.localizedDescription)"
+            problem = loc("\(url.lastPathComponent) is saved, but was not sent to Lightroom. \(error.localizedDescription)")
         }
     }
 
@@ -1198,7 +1200,7 @@ final class ShootingModel: ObservableObject {
         onPhoto?(record, isWhole)
         if known == nil, camera == cameraName, let facts = record.facts {
             shotISO = facts.iso
-            lastExposure = "\(facts.shutter.map { "\($0)" } ?? "?") s, f/\(facts.aperture.map { "\($0)" } ?? "?"), ISO \(facts.iso.map(String.init) ?? "?")"
+            lastExposure = loc("\(facts.shutter.map { "\($0)" } ?? "?") s, f/\(facts.aperture.map { "\($0)" } ?? "?"), ISO \(facts.iso.map(String.init) ?? "?")")
             rotation.photo(orientation: facts.orientation)
             photoTurns = photoTurns.suffix(7) + ["\(facts.orientation) at \(turn.rawValue)"]
             turnNow()
@@ -1275,11 +1277,11 @@ final class ShootingModel: ObservableObject {
         library.taste.onChange()
         library.describer.reasonToWait = { [weak self] in
             guard let self, isConnected else { return nil }
-            if series.isRunning || isShooting || isHolding || ContinuousClock.now - lastArrival < .seconds(20) { return "Waiting while you shoot" }
+            if series.isRunning || isShooting || isHolding || ContinuousClock.now - lastArrival < .seconds(20) { return loc("Waiting while you shoot") }
             return nil
         }
         library.describer.onDescribed = { [weak self] in self?.sendWords($1, of: $0) }
-        marks.onProblem = { [weak self] in self?.problem = "The mark is not saved. \($0.localizedDescription)" }
+        marks.onProblem = { [weak self] in self?.problem = loc("The mark is not saved. \($0.localizedDescription)") }
         marks.onChange = { [weak self] photos in
             self?.sendMarks(of: photos)
             if let self { library.taste.noticed(photos, on: [library.desk, desk], marks: marks) }
@@ -1350,7 +1352,7 @@ final class ShootingModel: ObservableObject {
                 for file in record.files { try lightroom.describe(file, words) }
                 count += 1
             } catch {
-                problem = "The caption was not sent to Lightroom. \(error.localizedDescription)"
+                problem = loc("The caption was not sent to Lightroom. \(error.localizedDescription)")
                 break
             }
         }
@@ -1370,7 +1372,7 @@ final class ShootingModel: ObservableObject {
             }
             if library.describer.choices.sends { describe(photos) }
         } catch {
-            problem = "The photos were not sent to Lightroom. \(error.localizedDescription)"
+            problem = loc("The photos were not sent to Lightroom. \(error.localizedDescription)")
         }
         if !notes.isEmpty { lightroom.mark(notes) }
         sendLooks(photos.filter { !marks.adjustment(of: $0.id).isEmpty }.compactMap { photo in photo.shown.map { (photo.id, $0) } })
@@ -1464,14 +1466,14 @@ final class ShootingModel: ObservableObject {
     func startSeries(autofocus: Bool?) {
         guard let session, isConnected, !isShooting, !focus.isMoving else { return }
         if let reason = series.plan.problem(on: camera) {
-            problem = "The series did not start. \(reason)"
+            problem = loc("The series did not start. \(reason)")
             return
         }
         problem = nil
         closeReview()
         let plan = series.plan
         log.add(.event, "Series started: \(plan.photos.map { "\($0) photos" } ?? "without an end")")
-        let kind = [SeriesPlan.Shot.stack: "Stack", .bracket: "Bracket"][plan.shot]
+        let kind = [SeriesPlan.Shot.stack: loc("Stack"), .bracket: loc("Bracket")][plan.shot]
         seriesFolders = kind.flatMap {
             plan.ownFolders.contains(plan.shot) ? SeriesFolders(kind: $0, size: plan.photosInRound, in: shoots.folder) : nil
         }
@@ -1482,11 +1484,11 @@ final class ShootingModel: ObservableObject {
             seriesFolders?.limit = last.taken
             log.add(.event, "Series ended after \(last.taken) photos")
             if self.session !== session {
-                if last.taken != plan.photos { problem = "The series stopped after \(last.taken) photos, because the connection was lost." }
+                if last.taken != plan.photos { problem = loc("The series stopped after \(last.taken) photos, because the connection was lost.") }
             } else if let fault {
-                problem = "The series stopped after \(last.taken) photos. \(fault.localizedDescription)"
+                problem = loc("The series stopped after \(last.taken) photos. \(fault.localizedDescription)")
             } else if last.unfocused > 0 {
-                problem = "\(last.unfocused) of \(last.taken) photos were taken although the camera could not focus."
+                problem = loc("\(last.unfocused) of \(last.taken) photos were taken although the camera could not focus.")
             }
         }
     }
@@ -1508,7 +1510,7 @@ final class ShootingModel: ObservableObject {
                 try await session.holdShutter(autofocus: autofocus ?? usesAutofocus)
             } catch {
                 coming.failed()
-                problem = "No photo was taken. \(error.localizedDescription)"
+                problem = loc("No photo was taken. \(error.localizedDescription)")
                 canSkipFocus = error as? CameraError == .notFocused
             }
         }
@@ -1561,7 +1563,7 @@ final class ShootingModel: ObservableObject {
                 let shot = side.takePhoto(autofocus: autofocus ?? usesAutofocus)
                 Task {
                     do { try await shot.value } catch {
-                        report("\(side.name) took no photo. \(error.localizedDescription)")
+                        report(loc("\(side.name) took no photo. \(error.localizedDescription)"))
                     }
                 }
             }
@@ -1576,7 +1578,7 @@ final class ShootingModel: ObservableObject {
                 fault = error
                 coming.failed()
                 shutterTimes.removeAll()
-                problem = "No photo was taken. \(error.localizedDescription)"
+                problem = loc("No photo was taken. \(error.localizedDescription)")
                 canSkipFocus = error as? CameraError == .notFocused
             }
             notes = await session.notes
@@ -1598,8 +1600,8 @@ final class ShootingModel: ObservableObject {
                 if stops { try await session.stopMovie() } else { try await session.startMovie() }
                 recordingSince = stops ? nil : .now
             } catch {
-                problem = stops ? "The camera did not stop recording. Stop it with its own button. \(error.localizedDescription)"
-                    : "The camera did not start recording. \(error.localizedDescription)"
+                problem = stops ? loc("The camera did not stop recording. Stop it with its own button. \(error.localizedDescription)")
+                    : loc("The camera did not start recording. \(error.localizedDescription)")
             }
             if self.session === session { camera = await session.status }
             isSwitchingMovie = false
@@ -1611,7 +1613,7 @@ final class ShootingModel: ObservableObject {
         guard hasFrame else { return }
         let time = Date().formatted(.verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
                                               timeZone: .current, calendar: .current))
-        let place = shoots.place(for: "Live \(time).mov", camera: "Live view")
+        let place = shoots.place(for: loc("Live \(time).mov"), camera: loc("Live view"))
         let name = place.slot == nil ? place.fileName : shoots.name(of: place, NameDetails(taken: Date(), camera: cameraName))
         recorder.start(in: place.folder, as: name, turnedBy: turn.rawValue)
         stayAwake()
@@ -1627,7 +1629,7 @@ final class ShootingModel: ObservableObject {
                     copies.add(url, of: shoot)
                 }
             } catch {
-                problem = "The recording of the live view was not saved. \(error.localizedDescription)"
+                problem = loc("The recording of the live view was not saved. \(error.localizedDescription)")
             }
             stayAwake()
         }
@@ -1682,7 +1684,7 @@ final class ShootingModel: ObservableObject {
                 }
             } catch is CancellationError {
             } catch {
-                problem = "\(setting.title) was not changed. \(error.localizedDescription)"
+                problem = loc("\(setting.title) was not changed. \(error.localizedDescription)")
             }
         })
     }
@@ -1707,7 +1709,7 @@ final class ShootingModel: ObservableObject {
                 showsDepth = shows
                 awake.used()
             } catch {
-                problem = "The depth of field was not shown. \(error.localizedDescription)"
+                problem = loc("The depth of field was not shown. \(error.localizedDescription)")
             }
         }
     }
@@ -1724,7 +1726,7 @@ final class ShootingModel: ObservableObject {
             if let factor { (zoomFactor, zoomCenter) = (factor, center) }
             isZoomed = factor != nil
         } catch {
-            problem = "This camera did not zoom its live view. \(error.localizedDescription)"
+            problem = loc("This camera did not zoom its live view. \(error.localizedDescription)")
         }
     }
 
@@ -1761,7 +1763,7 @@ final class ShootingModel: ObservableObject {
                 try await session.requestShutterCount()
                 camera = await session.status
             } catch {
-                problem = "The camera did not give its shutter count. \(error.localizedDescription)"
+                problem = loc("The camera did not give its shutter count. \(error.localizedDescription)")
             }
             isReadingShutterCount = false
         }
@@ -1774,7 +1776,7 @@ final class ShootingModel: ObservableObject {
         do {
             return try await CameraRecall.apply(values, to: session)
         } catch {
-            if self.session === session { problem = "The camera settings were not brought back. \(error.localizedDescription)" }
+            if self.session === session { problem = loc("The camera settings were not brought back. \(error.localizedDescription)") }
             return []
         }
     }
@@ -1861,7 +1863,7 @@ final class ShootingModel: ObservableObject {
         guard session == nil, demo == nil else { return }
         reconnects = 0
         problem = nil
-        status = "Looking for the camera…"
+        status = loc("Looking for the camera…")
         finder.lookAgain()
         wireless.lookAgain()
     }
@@ -1872,7 +1874,7 @@ final class ShootingModel: ObservableObject {
         guard !told.contains(name) else { return }
         told.append(name)
         Storage.defaults.set(told, forKey: "untriedCameras")
-        problem = "Clickstop has not been tried with the \(name) yet. You can go on: it offers what the camera says it can do\(camera.keepsPhotosOnCard ? ", and every photo also stays on the memory card" : ""). Take a few test photos first."
+        problem = loc("Clickstop has not been tried with the \(name) yet. You can go on: it offers what the camera says it can do\(camera.keepsPhotosOnCard ? loc(", and every photo also stays on the memory card") : ""). Take a few test photos first.")
     }
 
     /// Said once for each model, because photographers count on the card.
@@ -1882,7 +1884,7 @@ final class ShootingModel: ObservableObject {
         guard !told.contains(name) else { return }
         told.append(name)
         Storage.defaults.set(told, forKey: "camerasWithoutCard")
-        let news = "The \(name) sends its photos only to the Mac while Clickstop controls it. They are not on its memory card. Settings > Files can save each one to a second drive too."
+        let news = loc("The \(name) sends its photos only to the Mac while Clickstop controls it. They are not on its memory card. Settings > Files can save each one to a second drive too.")
         problem = problem.map { "\($0) \(news)" } ?? news
     }
 
@@ -1927,7 +1929,7 @@ final class ShootingModel: ObservableObject {
         if level > 25 { hasWarnedOfBattery = false }
         guard level <= 10, !hasWarnedOfBattery else { return }
         hasWarnedOfBattery = true
-        problem = "The camera's battery is almost empty. Change it before the next photos."
+        problem = loc("The camera's battery is almost empty. Change it before the next photos.")
     }
 
     var hasLowBattery: Bool { camera.battery.map { $0 <= 25 } ?? false }
@@ -1935,10 +1937,10 @@ final class ShootingModel: ObservableObject {
     private func lookAtSpace() { space.look(at: [shoots.current?.root ?? shoots.root] + (importer.secondRoot.map { [$0] } ?? [])) }
 
     private func report(less room: DriveRoom) {
-        let photos = room.photos == 1 ? "1 more photo" : "\(room.photos.formatted()) more photos"
+        let photos = room.photos == 1 ? loc("1 more photo") : loc("\(room.photos.formatted()) more photos")
         problem = room.level == .almostFull
-            ? "\(room.name) is almost full, with room for \(photos). After that, photos stay on the memory card only."
-            : "\(room.name) has room for about \(photos)."
+            ? loc("\(room.name) is almost full, with room for \(photos). After that, photos stay on the memory card only.")
+            : loc("\(room.name) has room for about \(photos).")
     }
 
     /// What could end the planned series early.
@@ -1950,10 +1952,10 @@ final class ShootingModel: ObservableObject {
         // A plan without an end counts as a long one.
         let needed = plan.isJustOnePhoto ? 0 : (time ?? .infinity) > 3600 ? 50 : (time ?? .infinity) > 300 ? 25 : 10
         if let battery = camera.battery, battery <= needed {
-            doubts.append("The camera's battery is at about \(battery)%. It may not last.")
+            doubts.append(loc("The camera's battery is at about \(battery)%. It may not last."))
         }
         if let room = space.fullest, let photos = plan.photos, photos > room.photos {
-            doubts.append("\(room.name) has room for about \(room.photos.formatted()) photos.")
+            doubts.append(loc("\(room.name) has room for about \(room.photos.formatted()) photos."))
         }
         return doubts
     }
@@ -2018,7 +2020,7 @@ final class ShootingModel: ObservableObject {
         // Several tasks notice the same fault. The first one handles it.
         guard self.session === session else { return }
         if ContinuousClock.now - connectedAt > .seconds(5) { reconnects = 0 }
-        await forget(session, "Reconnecting to the camera…")
+        await forget(session, loc("Reconnecting to the camera…"))
         // A camera that still answers can be left in a good state first.
         if !CameraError.isLinkLost(error) { await session.close() }
         reconnect(after: error)
@@ -2031,7 +2033,7 @@ final class ShootingModel: ObservableObject {
         reconnects += 1
         let wait = min(pow(2, Double(reconnects - 1)), 8)
         if let demo {
-            goAway("Reconnecting to the camera…")
+            goAway(loc("Reconnecting to the camera…"))
             Task {
                 try? await Task.sleep(for: .seconds(wait))
                 connect("Demo camera", demo)
@@ -2040,21 +2042,21 @@ final class ShootingModel: ObservableObject {
         }
         // Over Wi-Fi it can be away for as long as someone walks around with it.
         if (reconnects <= 6 || CameraError.isLinkLost(error)) && wireless.reopen(id, after: wait) || reconnects <= 6 && finder.reopen(id, after: wait) {
-            goAway("Reconnecting to the camera…")
+            goAway(loc("Reconnecting to the camera…"))
             return
         }
         finder.release(id)
         wireless.release(id)
         shown = nil
         reconnects = 0
-        goAway(isWireless ? "Connection lost. Turn the camera off and on, and choose Camera > Connect over Wi-Fi."
-            : "Connection lost. Unplug the camera and plug it in again.")
+        goAway(isWireless ? loc("Connection lost. Turn the camera off and on, and choose Camera > Connect over Wi-Fi.")
+            : loc("Connection lost. Unplug the camera and plug it in again."))
         problem = error.localizedDescription
     }
 
-    private static let unplugged = "Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later."
-    private static let unpluggedWithoutCard = "Check the cable. You can go on shooting onto the card, and import those photos from it later."
-    private static let ended = "The Wi-Fi connection was ended. Choose Camera > Connect over Wi-Fi to start it again."
+    private static let unplugged = loc("Check the cable. You can go on shooting onto the card, and Clickstop copies those photos later.")
+    private static let unpluggedWithoutCard = loc("Check the cable. You can go on shooting onto the card, and import those photos from it later.")
+    private static let ended = loc("The Wi-Fi connection was ended. Choose Camera > Connect over Wi-Fi to start it again.")
 
     /// A camera on the cable. If it was on Wi-Fi until now, it changes over once nothing would be cut off: the cable is faster,
     /// and a camera must never be led from two sides.
@@ -2091,7 +2093,7 @@ final class ShootingModel: ObservableObject {
         if let side = others.first(where: { $0.id == id }) {
             others.removeAll { $0 === side }
             let left = side.photosWaiting
-            problem = "\(side.name) was unplugged." + (left == 0 ? "" : left == 1 ? " 1 photo is copied when it is back." : " \(left) photos are copied when it is back.")
+            problem = loc("\(side.name) was unplugged.") + (left == 0 ? "" : left == 1 ? loc(" 1 photo is copied when it is back.") : loc(" \(left) photos are copied when it is back."))
             lose(side)
             return
         }
@@ -2135,8 +2137,8 @@ final class ShootingModel: ObservableObject {
     private var waitingNote: String {
         switch toCopy.count {
         case 0: ""
-        case 1: " 1 photo is copied when the camera is back."
-        default: " \(toCopy.count) photos are copied when the camera is back."
+        case 1: loc(" 1 photo is copied when the camera is back.")
+        default: loc(" \(toCopy.count) photos are copied when the camera is back.")
         }
     }
 
@@ -2225,7 +2227,7 @@ final class ShootingModel: ObservableObject {
 }
 
 private struct UnknownPhoto: LocalizedError {
-    var errorDescription: String? { "The camera did not recognize it after reconnecting." }
+    var errorDescription: String? { loc("The camera did not recognize it after reconnecting.") }
 }
 
 /// Counts the parts of a movie, which come one after the other.

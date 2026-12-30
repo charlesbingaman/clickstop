@@ -3,6 +3,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// A way of working under one name: how the camera is set, what lies over the picture, how the
 /// screen is laid out, what one press does and how files are kept. Each part can be left out.
@@ -14,8 +15,8 @@ struct Setup: Codable, Equatable, Identifiable {
         /// The names above are in saved setups.
         var title: String {
             switch self {
-            case .files: return "Files and photo info"
-            case .overlays: return "Grid lines and assistants"
+            case .files: return loc("Files and photo info")
+            case .overlays: return loc("Grid lines and assistants")
             default: return rawValue
             }
         }
@@ -63,11 +64,12 @@ struct Setup: Codable, Equatable, Identifiable {
     /// The camera settings in words, for the list.
     var summary: String {
         [CameraSetting.mode, .shutterSpeed, .aperture, .iso, .whiteBalance, .kelvin].compactMap { setting in
-            guard let name = camera[setting]?.name else { return nil }
+            guard let value = camera[setting] else { return nil }
+            let name = value.title
             switch setting {
-            case .iso: return "ISO \(name)"
+            case .iso: return loc("ISO \(name)")
             // The temperature follows.
-            case .whiteBalance: return name == "Kelvin" ? nil : "\(name) white balance"
+            case .whiteBalance: return value.name == "Kelvin" ? nil : loc("\(name) white balance")
             default: return name
             }
         }.joined(separator: ", ")
@@ -78,7 +80,7 @@ extension ScreenSettings {
     /// - Returns: the camera taking its settings, if it is told any.
     @discardableResult
     func use(_ setup: Setup, on model: ShootingModel) -> Task<Void, Never>? {
-        change("Use Setup") { now in
+        change(loc("Use Setup")) { now in
             let saved = setup.screen
             if setup.parts.contains(.overlays) {
                 now.tools = saved.tools
@@ -108,7 +110,7 @@ extension ScreenSettings {
         }
         if setup.parts.contains(.series), !model.series.isRunning { model.series.plan = setup.series }
         if setup.parts.contains(.files), let files = setup.files {
-            if let naming = files.naming { model.shoots.use(naming, "Use Setup", undo: undo) }
+            if let naming = files.naming { model.shoots.use(naming, loc("Use Setup"), undo: undo) }
             model.shoots.change {
                 $0.separatesRaw = files.separatesRaw
                 $0.sendsToLightroom = files.sendsToLightroom
@@ -120,14 +122,14 @@ extension ScreenSettings {
         return Task {
             let missed = await model.recall(setup.camera)
             guard !missed.isEmpty else { return }
-            let names = missed.map { "\($0.title.lowercased()) \(setup.camera[$0]?.name ?? "")" }.formatted()
-            model.report("“\(setup.name)” is on. This camera does not have \(names), so check that in Camera Settings.")
+            let names = missed.map { "\($0.title.inSentence) \(setup.camera[$0]?.name ?? "")" }.formatted()
+            model.report(loc("“\(setup.name)” is on. This camera does not have \(names), so check that in Camera Settings."))
         }
     }
 
     func saveSetup(named name: String, from model: ShootingModel) {
         let name = name.trimmingCharacters(in: .whitespaces)
-        setups.append(Setup(name.isEmpty ? "Setup \(setups.count + 1)" : name, from: model, self))
+        setups.append(Setup(name.isEmpty ? loc("Setup \(setups.count + 1)") : name, from: model, self))
     }
 
     /// - Parameter undo: the manager of the window it was done in.
@@ -175,7 +177,7 @@ struct SetupNaming: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert("Save Current Setup", isPresented: $settings.isNamingSetup) {
-            TextField("Name", text: $name, prompt: Text("Setup \(settings.setups.count + 1)"))
+            TextField("Name", text: $name, prompt: Text(loc("Setup \(settings.setups.count + 1)")))
             Button("Save") {
                 settings.saveSetup(named: name, from: model)
                 name = ""
@@ -208,26 +210,26 @@ struct SetupsPane: View {
                         ForEach(Array(settings.setups.enumerated()), id: \.element.id) { index, setup in Text(setup.name).tag(index) }
                     }
                     TextField("Name", text: $settings.setups[index].name)
-                    LabeledContent("Shortcut", value: (index < 9 ? settings.keys.shortcut(for: KeyCommand.setups[index])?.title : nil) ?? "None")
+                    LabeledContent("Shortcut", value: (index < 9 ? settings.keys.shortcut(for: KeyCommand.setups[index])?.title : nil) ?? loc("None"))
                 }
                 Section("Brings Back") {
                     ForEach(Setup.Part.allCases, id: \.self) { part in
                         Toggle(isOn: includes(part)) {
                             Text(part.title)
-                            if part == .camera { Text(current.summary.isEmpty ? "Nothing saved. Connect the camera and update." : current.summary) }
+                            if part == .camera { Text(current.summary.isEmpty ? loc("Nothing saved. Connect the camera and update.") : current.summary) }
                         }
                     }
                 }
                 Section {
                     HStack {
-                        Button("Update to Current") { settings.changeSetups("Update Setup", undo: undoManager) { $0[index].update(from: model, settings) } }
+                        Button("Update to Current") { settings.changeSetups(loc("Update Setup"), undo: undoManager) { $0[index].update(from: model, settings) } }
                             .help("Replaces what is saved with how everything is set now")
                         Button("Move Up") { move(-1) }.disabled(index == 0)
                         Button("Move Down") { move(1) }.disabled(index == settings.setups.count - 1)
                         Spacer()
                         Button("New") { settings.saveSetup(named: "", from: model); chosen = settings.setups.last?.id }
                         Button("Delete", role: .destructive) {
-                            settings.changeSetups("Delete Setup", undo: undoManager) { $0.remove(at: index) }
+                            settings.changeSetups(loc("Delete Setup"), undo: undoManager) { $0.remove(at: index) }
                             chosen = nil
                         }
                     }
@@ -249,7 +251,7 @@ struct SetupsPane: View {
     /// The order decides the keys.
     private func move(_ by: Int) {
         let id = current.id
-        settings.changeSetups("Move Setup", undo: undoManager) { $0.swapAt(index, index + by) }
+        settings.changeSetups(loc("Move Setup"), undo: undoManager) { $0.swapAt(index, index + by) }
         chosen = id
     }
 }

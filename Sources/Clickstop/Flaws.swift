@@ -2,6 +2,7 @@ import Assist
 import Foundation
 import Library
 import Vision
+import Words
 
 /// Something on the product that should probably not be there.
 struct Flaw: Identifiable, Equatable, Sendable {
@@ -61,8 +62,8 @@ final class FlawFinder: ObservableObject {
         found[item.id] = flaws
         if before != nil { compared.insert(item.id) } else { compared.remove(item.id) }
         // Dust cannot be told from the specks of the surface itself.
-        reasons[item.id] = before != nil ? reference.map { "No new dust or hair since \(OnSet.number($0.name))" }
-            : all.isSpeckled ? "The surface is speckled. Pick a clean photo, and only new dust is shown." : nil
+        reasons[item.id] = before != nil ? reference.map { loc("No new dust or hair since \(OnSet.number($0.name))") }
+            : all.isSpeckled ? loc("The surface is speckled. Pick a clean photo, and only new dust is shown.") : nil
         order.append(item.id)
         if order.count > 200 {
             let old = order.removeFirst()
@@ -78,7 +79,7 @@ final class FlawFinder: ObservableObject {
     /// Whether the photo was compared with the approved one, so that everything found in it is new.
     func isCompared(_ photo: URL) -> Bool { compared.contains(photo) }
 
-    func nothing(in photo: URL) -> String { reasons[photo] ?? "No dust or hair found" }
+    func nothing(in photo: URL) -> String { reasons[photo] ?? loc("No dust or hair found") }
 
     /// It belongs there. It is not mentioned again in this set.
     func dismiss(_ flaw: Flaw, on photo: URL) {
@@ -102,7 +103,7 @@ final class FlawFinder: ObservableObject {
                 let right = areas.map { $0.x + $0.width }.max() ?? 1, bottom = areas.map { $0.y + $0.height }.max() ?? 1
                 flaws.append(Flaw(kind: .label, area: PhotoFacts.Area(x: left, y: top, width: right - left, height: bottom - top), words: LabelTilt.words(tilt)))
             }
-            if await smudge { flaws.append(Flaw(kind: .lens, area: nil, words: "The lens may be smudged")) }
+            if await smudge { flaws.append(Flaw(kind: .lens, area: nil, words: loc("The lens may be smudged"))) }
             if let gray = gray(picture) {
                 let all = SpotFinder.find(in: gray) { x, y in
                     // Dots and strokes of the writing on a label are no dust.
@@ -116,8 +117,8 @@ final class FlawFinder: ObservableObject {
                     if faces.contains(where: { $0.contains(x, y) }) { continue }
                     if spot.shape == .spot, people.contains(where: { $0.contains(x, y) }) { continue }
                     let isOn = subject?.contains(x, y) ?? false, isNearFace = faces.contains { $0.contains(x, y, room: $0.width) }
-                    let name = spot.shape == .spot ? "Dust or a speck" : isNearFace ? "Loose hair" : "Hair or lint"
-                    let flaw = Flaw(kind: spot.shape == .spot ? .spot : .thread, area: spot.area, words: isOn || isNearFace ? name : "\(name), in the background")
+                    let name = spot.shape == .spot ? loc("Dust or a speck") : isNearFace ? loc("Loose hair") : loc("Hair or lint")
+                    let flaw = Flaw(kind: spot.shape == .spot ? .spot : .thread, area: spot.area, words: isOn || isNearFace ? name : loc("\(name), in the background"))
                     if isOn { onProduct.append(flaw) } else { behind.append(flaw) }
                 }
                 // What is on the product matters more than what is behind it. The clearest come first already.

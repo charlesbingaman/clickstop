@@ -3,6 +3,7 @@ import Ingest
 import Manual
 import Shoots
 import SwiftUI
+import Words
 
 /// Asks for the name of a shoot, and for nothing else. Everything that can be set for it waits below, and beside it is then shown
 /// exactly where the next photo will go.
@@ -45,8 +46,8 @@ struct NewShootView: View {
         .navigationTitle("New Shoot")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(shoots.current == nil ? "Skip" : "Cancel") { shoots.isChoosing = false }
-                    .help(shoots.current == nil ? "Photos go to a folder for today, named by the date and the camera's number." : "")
+                Button(shoots.current == nil ? loc("Skip") : loc("Cancel")) { shoots.isChoosing = false }
+                    .help(shoots.current == nil ? loc("Photos go to a folder for today, named by the date and the camera's number.") : "")
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Start Shooting", action: start).buttonStyle(.borderedProminent)
@@ -69,7 +70,7 @@ struct NewShootView: View {
     private var form: some View {
         Form {
             Section {
-                HintField(title: "Shoot name", text: $draft.name, hint: "Untitled shoot", focus: $isNaming)
+                HintField(title: loc("Shoot name"), text: $draft.name, hint: loc("Untitled shoot"), focus: $isNaming)
                 if asksUse {
                     Picker("You mostly shoot", selection: $help.use) {
                         Text("Choose").tag(MainUse?.none)
@@ -79,13 +80,13 @@ struct NewShootView: View {
             } header: {
                 Text("New Shoot")
             } footer: {
-                if !showsOptions { Text("Photos go to \(Sandbox.short(named.folder)).").formFooter() }
+                if !showsOptions { Text(loc("Photos go to \(Sandbox.short(named.folder)).")).formFooter() }
             }
             if !shoots.recent.isEmpty {
                 Section("Continue a Shoot") {
                     ForEach(shoots.recent.prefix(3)) { shoot in
                         LabeledContent {
-                            Button("Continue") { model.startShoot(shoot) }.accessibilityLabel("Continue \(shoot.title)")
+                            Button("Continue") { model.startShoot(shoot) }.accessibilityLabel(loc("Continue \(shoot.title)"))
                         } label: {
                             Text(shoot.title).lineLimit(1)
                             Text(Shoot.folderDate(shoot.day)).monospacedDigit()
@@ -97,7 +98,7 @@ struct NewShootView: View {
             ImportRow(importer: model.importer) { shoots.isChoosing = false }
             Section {
                 Toggle("More options", isOn: $showsOptions)
-                if showsOptions { HintField(title: "First set", text: $draft.set, hint: "Optional: a look, a product, a scene") }
+                if showsOptions { HintField(title: loc("First set"), text: $draft.set, hint: loc("Optional: a look, a product, a scene")) }
             }
             if showsOptions { options }
         }
@@ -137,7 +138,7 @@ struct NewShootView: View {
     }
 
     private func chooseRoot() {
-        if let folder = ImportModel.pickFolder(from: draft.root, message: "Choose where shoots are kept.") { draft.root = folder }
+        if let folder = ImportModel.pickFolder(from: draft.root, message: loc("Choose where shoots are kept.")) { draft.root = folder }
     }
 
     // MARK: Result
@@ -161,20 +162,20 @@ struct NewShootView: View {
                 let level = draft.setTitle.isEmpty ? 1 : 2
                 if level == 2 { folder(draft.setTitle, level: 2, isNew: true) }
                 if draft.separatesRaw {
-                    folder("RAW", level: level + 1)
+                    folder(loc("RAW"), level: level + 1)
                     file("\(name).\(model.rawEnding)", level: level + 2)
-                    folder("JPEG", level: level + 1)
-                    file(name + ".JPG", level: level + 2)
+                    folder(loc("JPEG"), level: level + 1)
+                    file(name + loc(".JPG"), level: level + 2)
                 } else {
                     file("\(name).\(model.rawEnding)", level: level + 1)
-                    file(name + ".JPG", level: level + 1)
+                    file(name + loc(".JPG"), level: level + 1)
                 }
             }
             if draft.sendsToLightroom {
                 Divider()
                 VStack(alignment: .leading, spacing: 6) {
                     Text("In Lightroom Classic").foregroundStyle(.secondary)
-                    Text("\(shoot.folderTitle) / \(draft.setTitle.isEmpty ? "All photos" : draft.setTitle)")
+                    Text("\(shoot.folderTitle) / \(draft.setTitle.isEmpty ? loc("All photos") : draft.setTitle)")
                         .fontWeight(.semibold)
                         .fixedSize(horizontal: false, vertical: true)
                     LightroomStatus(lightroom: lightroom).foregroundStyle(.secondary)
@@ -233,14 +234,14 @@ struct PhotoNotesFields: View {
 
     private var usualCopyright: String {
         let line = PhotoNotes.copyrightLine(creator: notes?.creator ?? "", year: year)
-        return line.isEmpty ? "Made from name and year" : line
+        return line.isEmpty ? loc("Made from name and year") : line
     }
 
     var body: some View {
-        field("Photographer", \.creator, "Name")
-        field("Copyright", \.copyright, usualCopyright)
-        field("Caption", \.caption, "Optional: {set} for {shoot}")
-        field("Keywords", \.keywords, "Optional: fruit, still life")
+        field(loc("Photographer"), \.creator, loc("Name"))
+        field(loc("Copyright"), \.copyright, usualCopyright)
+        field(loc("Caption"), \.caption, loc("Optional: {set} for {shoot}"))
+        field(loc("Keywords"), \.keywords, loc("Optional: fruit, still life"))
     }
 
     @ViewBuilder private func field(_ title: String, _ path: WritableKeyPath<PhotoNotes, String>, _ hint: String) -> some View {

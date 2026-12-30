@@ -4,6 +4,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 struct SettingsView: View {
     @ObservedObject var model: ShootingModel
@@ -16,7 +17,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $pane) {
             AppearancePane(looks: settings.looks).tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }.tag("Appearance")
-            tab("Layout", "rectangle.split.2x1") {
+            tab(loc("Layout"), "rectangle.split.2x1") {
                 Section {
                     LazyVGrid(columns: [GridItem(spacing: 10), GridItem(spacing: 10)], spacing: 10) {
                         ForEach(PanelLayout.allCases, id: \.self, content: layoutButton)
@@ -42,7 +43,7 @@ struct SettingsView: View {
                 }
                 ControlSections(settings: settings, values: model.camera.values)
             }
-            tab("Files", "folder") {
+            tab(loc("Files"), "folder") {
                 Section {
                     ShootsFolderRow(model: model, shoots: model.shoots)
                 } footer: {
@@ -63,11 +64,11 @@ struct SettingsView: View {
             SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             SuggestionsPane(model: model, library: model.library).tabItem { Label("Suggestions", systemImage: "sparkles") }.tag("Suggestions")
             AutomationPane(events: events, help: settings.help).tabItem { Label("Automation", systemImage: "gearshape.2") }.tag("Automation")
-            tab("Lightroom", "photo.stack") {
+            tab(loc("Lightroom"), "photo.stack") {
                 Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
                 Section { SendsWords(describer: model.library.describer) }
             }
-            tab("Camera", "camera") {
+            tab(loc("Camera"), "camera") {
                 Section("Shutter Count") {
                     switch model.camera.shutterCount {
                     case .exact(let count):
@@ -76,7 +77,7 @@ struct SettingsView: View {
                         LabeledContent("Mechanical shutter", value: range(mechanical))
                         if model.photoTotal == nil { LabeledContent("All photos", value: range(total)) }
                     case nil:
-                        Text(model.isConnected ? "This camera has not given its shutter count." : "Connect a camera to see its shutter count.")
+                        Text(model.isConnected ? loc("This camera has not given its shutter count.") : loc("Connect a camera to see its shutter count."))
                             .foregroundStyle(.secondary)
                     }
                     if let total = model.photoTotal {
@@ -97,7 +98,7 @@ struct SettingsView: View {
     /// A shoot that began now would get these names.
     private func nameExample() -> String {
         var shoot = Shoot(name: model.shoots.current?.name ?? "", set: model.shoots.current?.set ?? "", root: model.shoots.root)
-        if shoot.name.isEmpty { shoot.name = "Pears" }
+        if shoot.name.isEmpty { shoot.name = loc("Pears") }
         shoot.nameFolder(by: model.shoots.naming, began: CameraClock.now, camera: model.cameraName)
         return "\(shoot.folderTitle) / \(model.nextName(in: shoot)).\(model.rawEnding)"
     }
@@ -132,7 +133,7 @@ struct SettingsView: View {
 
     /// The camera rounds up to the next thousand, so the true number lies in a range.
     private func range(_ upper: UInt32) -> String {
-        upper < 1000 ? upper.formatted() : "\((upper - 999).formatted()) to \(upper.formatted())"
+        upper < 1000 ? upper.formatted() : loc("\((upper - 999).formatted()) to \(upper.formatted())")
     }
 }
 
@@ -144,7 +145,7 @@ private struct ShootsFolderRow: View {
     var body: some View {
         LabeledContent {
             Button("Choose…") {
-                if let folder = ImportModel.pickFolder(from: shoots.root, message: "Choose where new shoots are kept.") { model.keepShoots(in: folder) }
+                if let folder = ImportModel.pickFolder(from: shoots.root, message: loc("Choose where new shoots are kept.")) { model.keepShoots(in: folder) }
             }
         } label: {
             Text("Shoots are kept in")

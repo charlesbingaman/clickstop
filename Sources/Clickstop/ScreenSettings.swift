@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 struct ScreenChoices: Codable, Equatable {
     var layout = PanelLayout.controlsRight
@@ -273,7 +274,7 @@ final class ScreenSettings: ObservableObject {
         undo?.registerUndo(withTarget: self) { settings in
             MainActor.assumeIsolated { settings.changeMarkingKey(of: index, zone: zone, to: before.key, before.keys, undo: undo) }
         }
-        undo?.setActionName("Change Key")
+        undo?.setActionName(loc("Change Key"))
     }
 
     /// The keys of the marking buttons, with the places where each of them works.

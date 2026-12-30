@@ -5,25 +5,27 @@ var products: [Product] = [
     .library(name: "CanonPTP", targets: ["CanonPTP"])
 ]
 var targets: [Target] = [
-    .target(name: "Cameras"),
+    .target(name: "Words"),
+    .target(name: "Cameras", dependencies: ["Words"]),
     .target(name: "PTP", dependencies: ["Cameras"]),
     .target(name: "CanonPTP", dependencies: ["Cameras", "PTP"]),
     .target(name: "SonyPTP", dependencies: ["Cameras", "PTP"]),
-    .target(name: "Wireless", dependencies: ["Cameras", "CanonPTP"]),
+    .target(name: "Wireless", dependencies: ["Cameras", "CanonPTP", "Words"]),
     // It works through every pixel. Unoptimized, that would hold up all other tests for minutes.
-    .target(name: "LiveTools", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
-    .target(name: "Looks"),
+    .target(name: "LiveTools", dependencies: ["Words"], swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
+    .target(name: "Looks", dependencies: ["Words"]),
     .target(name: "Trial"),
-    .target(name: "Shoots"),
+    .target(name: "Shoots", dependencies: ["Words"]),
     .target(name: "ClientPage"),
-    .target(name: "Shortcuts"),
+    .target(name: "Shortcuts", dependencies: ["Words"]),
     .target(name: "Automation", swiftSettings: [.swiftLanguageMode(.v5)]),
     .target(name: "Manual", dependencies: ["Shortcuts"]),
-    .target(name: "Ingest", dependencies: ["Cameras"]),
-    .target(name: "Library", dependencies: ["Shoots"]),
-    .target(name: "Assist", dependencies: ["Cameras", "Library", "Shoots"]),
-    .target(name: "CommandBox", dependencies: ["Assist", "Cameras", "Manual", "Shoots", "Shortcuts"]),
+    .target(name: "Ingest", dependencies: ["Cameras", "Words"]),
+    .target(name: "Library", dependencies: ["Shoots", "Words"]),
+    .target(name: "Assist", dependencies: ["Cameras", "Library", "Shoots", "Words"]),
+    .target(name: "CommandBox", dependencies: ["Assist", "Cameras", "Manual", "Shoots", "Shortcuts", "Words"]),
     .target(name: "CameraSimulator", dependencies: ["CanonPTP", "SonyPTP", "Wireless"]),
+    .testTarget(name: "WordsTests", dependencies: ["Words"]),
     .testTarget(name: "CanonPTPTests", dependencies: ["CanonPTP", "CameraSimulator"]),
     .testTarget(name: "SonyPTPTests", dependencies: ["SonyPTP", "CameraSimulator"]),
     .testTarget(name: "CamerasTests", dependencies: ["Cameras", "CanonPTP", "CameraSimulator"]),
@@ -49,7 +51,7 @@ products.append(.executable(name: "Clickstop", targets: ["Clickstop"]))
 targets.append(
     .executableTarget(
         name: "Clickstop",
-        dependencies: ["Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
+        dependencies: ["Words", "Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )

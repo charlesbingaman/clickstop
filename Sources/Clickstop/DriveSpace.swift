@@ -1,5 +1,6 @@
 import Foundation
 import Shoots
+import Words
 
 /// Watches the drives that photos go to, so that a full one is no surprise in the middle of a shoot.
 @MainActor
@@ -52,7 +53,7 @@ final class DriveSpace: ObservableObject {
         var folder = folder
         while !FileManager.default.fileExists(atPath: folder.path), folder.path != "/" { folder.deleteLastPathComponent() }
         guard let free = free(at: folder) else { return nil }
-        let name = (try? folder.resourceValues(forKeys: [.volumeLocalizedNameKey]))?.volumeLocalizedName ?? "The drive"
+        let name = (try? folder.resourceValues(forKeys: [.volumeLocalizedNameKey]))?.volumeLocalizedName ?? loc("The drive")
         return DriveRoom(name: name, free: free, photoSize: photoSize)
     }
 

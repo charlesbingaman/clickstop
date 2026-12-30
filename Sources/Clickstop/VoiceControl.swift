@@ -4,6 +4,7 @@ import AVFoundation
 import Cameras
 import Combine
 import Shoots
+import Words
 
 /// Listens for commands, for hands that hold a reflector or a sauce bottle. The words are understood on this Mac,
 /// and neither the sound nor the words are kept.
@@ -120,7 +121,7 @@ final class VoiceControl: ObservableObject {
 
     func start() {
         guard !isOn else { return }
-        guard #available(macOS 26, *) else { return state = .failed("Voice control needs macOS 26 or later.") }
+        guard #available(macOS 26, *) else { return state = .failed(loc("Voice control needs macOS 26 or later.")) }
         state = .starting
         (answer, count) = (nil, (0, 0, 0))
         run += 1
@@ -280,7 +281,7 @@ final class VoiceControl: ObservableObject {
         do {
             didTryAgain = false
             try connect()
-            if isGone { tell("\u{201C}\(old)\u{201D} is gone. Listening to \u{201C}\(best.name)\u{201D}", isHeard: true) }
+            if isGone { tell(loc("\u{201C}\(old)\u{201D} is gone. Listening to \u{201C}\(best.name)\u{201D}"), isHeard: true) }
         } catch { fail(error) }
     }
 
@@ -293,11 +294,11 @@ final class VoiceControl: ObservableObject {
 
     /// What is wrong, and what to do about it.
     var troubleWords: String {
-        let name = microphone.map { "\u{201C}\($0.name)\u{201D}" } ?? "The microphone"
+        let name = microphone.map { "\u{201C}\($0.name)\u{201D}" } ?? loc("The microphone")
         return switch trouble {
-        case .nothing: "No sound comes from \(name)"
-        case .silence: "\(name) is silent. It may be muted or turned down"
-        case .noWords: "Sound comes from \(name), but no words. Speak closer to it"
+        case .nothing: loc("No sound comes from \(name)")
+        case .silence: loc("\(name) is silent. It may be muted or turned down")
+        case .noWords: loc("Sound comes from \(name), but no words. Speak closer to it")
         case nil: ""
         }
     }
@@ -346,7 +347,7 @@ final class VoiceControl: ObservableObject {
             count.all += 1
             if result.isMeant { count.meant += 1 }
             // Said without the name, and it would have been a command: the one thing nobody can guess.
-            if result.lacksName, !isKnown { tell("Say \u{201C}\(choices.ownName)\u{201D} first: \u{201C}\(choices.ownName), \(text.prefix(1).lowercased() + text.dropFirst())\u{201D}") }
+            if result.lacksName, !isKnown { tell(loc("Say \u{201C}\(choices.ownName)\u{201D} first: \u{201C}\(choices.ownName), \(text.prefix(1).lowercased() + text.dropFirst())\u{201D}")) }
             hearing = ""
             forget()
         } else if result.isWaiting {
@@ -413,12 +414,12 @@ final class VoiceControl: ObservableObject {
     /// "The camera is over there" was meant for someone else, so a long sentence is no reason for a sound.
     private func notUnderstood(_ words: String) {
         model?.log.add(.event, "By voice: the name was heard, and then no command")
-        tell("\u{201C}\(words)\u{201D} is not a command", isHeard: words.split(separator: " ").count <= 4)
+        tell(loc("\u{201C}\(words)\u{201D} is not a command"), isHeard: words.split(separator: " ").count <= 4)
     }
 
     /// Says once what came of it, in as few words as possible.
     private func report(_ report: VoiceReport, _ unclear: [String]) {
-        let problems = report.problems + unclear.map { "I did not understand \u{201C}\($0)\u{201D}" }
+        let problems = report.problems + unclear.map { loc("I did not understand \u{201C}\($0)\u{201D}") }
         if !report.done.isEmpty { (isKnown, count.done) = (true, count.done + 1) }
         if !report.done.isEmpty { model?.log.add(.event, "By voice: \(report.done.joined(separator: ", "))") }
         // What was only talk is not kept anywhere.
@@ -451,7 +452,7 @@ final class VoiceControl: ObservableObject {
             aloud = ([], [])
             guard !isBusy, (ears.pause ?? 9) >= 2.4 else { return }
             let isLong = done.count > 2 || !problems.isEmpty && !done.isEmpty
-            speaker.say((problems.prefix(1) + (!isLong ? done : problems.isEmpty ? ["All done"] : ["The rest is done"])).joined(separator: ". "))
+            speaker.say((problems.prefix(1) + (!isLong ? done : problems.isEmpty ? [loc("All done")] : [loc("The rest is done")])).joined(separator: ". "))
         }
     }
 

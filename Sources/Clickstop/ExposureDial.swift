@@ -1,6 +1,7 @@
 import Cameras
 import Shortcuts
 import SwiftUI
+import Words
 
 extension CameraSetting {
     /// What can be on a dial, in the order they are listed: only numbers, which have a before and an after.
@@ -9,39 +10,39 @@ extension CameraSetting {
 
     var title: String {
         switch self {
-        case .mode: "Shooting Mode"
-        case .shutterSpeed: "Shutter"
-        case .aperture: "Aperture"
-        case .iso: "ISO"
-        case .exposureCompensation: "Compensation"
-        case .whiteBalance: "White Balance"
-        case .kelvin: "Color Temperature"
-        case .quality: "File Format"
-        case .metering: "Metering"
-        case .drive: "Drive"
-        case .pictureStyle: "Picture Style"
-        case .focusMode: "Focus Mode"
-        case .focusArea: "Focus Area"
-        case .colorSpace: "Color Space"
-        case .aspectRatio: "Aspect Ratio"
-        case .noiseReduction: "High ISO Noise Reduction"
-        case .autoLighting: "Auto Lighting Optimizer"
-        case .shutterType: "Shutter Type"
-        case .silentShutter: "Silent Shutter"
-        case .continuousFocus: "Continuous Focus"
-        case .reviewTime: "Image Review"
-        case .autoPowerOff: "Auto Power Off"
+        case .mode: loc("Shooting Mode")
+        case .shutterSpeed: loc("Shutter")
+        case .aperture: loc("Aperture")
+        case .iso: loc("ISO")
+        case .exposureCompensation: loc("Compensation")
+        case .whiteBalance: loc("White Balance")
+        case .kelvin: loc("Color Temperature")
+        case .quality: loc("File Format")
+        case .metering: loc("Metering")
+        case .drive: loc("Drive")
+        case .pictureStyle: loc("Picture Style")
+        case .focusMode: loc("Focus Mode")
+        case .focusArea: loc("Focus Area")
+        case .colorSpace: loc("Color Space")
+        case .aspectRatio: loc("Aspect Ratio")
+        case .noiseReduction: loc("High ISO Noise Reduction")
+        case .autoLighting: loc("Auto Lighting Optimizer")
+        case .shutterType: loc("Shutter Type")
+        case .silentShutter: loc("Silent Shutter")
+        case .continuousFocus: loc("Continuous Focus")
+        case .reviewTime: loc("Image Review")
+        case .autoPowerOff: loc("Auto Power Off")
         }
     }
 
     /// For a small button.
     var shortTitle: String {
         switch self {
-        case .quality: "File Format"
-        case .pictureStyle: "Style"
-        case .noiseReduction: "Noise Reduction"
-        case .autoLighting: "Auto Lighting"
-        case .continuousFocus: "Continuous AF"
+        case .quality: loc("File Format")
+        case .pictureStyle: loc("Style")
+        case .noiseReduction: loc("Noise Reduction")
+        case .autoLighting: loc("Auto Lighting")
+        case .continuousFocus: loc("Continuous AF")
         default: title
         }
     }
@@ -49,7 +50,7 @@ extension CameraSetting {
     /// For a row of a form, where only the first word has a capital letter.
     var rowTitle: String {
         let words = title.split(separator: " ", maxSplits: 1)
-        guard words.count == 2 else { return title }
+        guard words.count == 2, WordTable.shared.isEnglish else { return title }
         // "ISO" and the like keep their capitals.
         return "\(words[0]) " + words[1].split(separator: " ").map { $0 == $0.uppercased() ? String($0) : $0.lowercased() }.joined(separator: " ")
     }
@@ -57,8 +58,8 @@ extension CameraSetting {
     /// For a dial with very little room.
     var narrowTitle: String {
         switch self {
-        case .exposureCompensation: "Comp."
-        case .kelvin: "Kelvin"
+        case .exposureCompensation: loc("Comp.")
+        case .kelvin: loc("Kelvin")
         default: title
         }
     }
@@ -154,7 +155,7 @@ struct ExposureDial: View {
         .help(help)
         .contextMenu {
             if canTurn {
-                ForEach(menuValues, id: \.self) { value in Button(value.name) { model.set(setting, to: value) } }
+                ForEach(menuValues, id: \.self) { value in Button(value.title) { model.set(setting, to: value) } }
                 Divider()
                 Button("Type a Value…") { typing = setting }
             }
@@ -164,13 +165,13 @@ struct ExposureDial: View {
             Button("Customize Dials and Buttons…", action: customize)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isFloating ? "\(setting.title), Auto" : setting.title)
+        .accessibilityLabel(isFloating ? loc("\(setting.title), Auto") : setting.title)
         .accessibilityValue([text(model.inUse(setting)), note?.text].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint(isIdle ? idleHelp : canTurn ? "" : help)
         .accessibilityAdjustableAction { direction in
             model.step(setting, by: direction == .increment ? 1 : -1)
         }
-        .accessibilityActions { if hasAuto { Button(isAutomatic ? "Lock" : "Set to Auto") { if isAutomatic { model.lock(setting) } else { model.reset(setting) } } } }
+        .accessibilityActions { if hasAuto { Button(isAutomatic ? loc("Lock") : loc("Set to Auto")) { if isAutomatic { model.lock(setting) } else { model.reset(setting) } } } }
     }
 
     private var label: some View {
@@ -178,8 +179,8 @@ struct ExposureDial: View {
         Group {
             if isIdle {
                 ViewThatFits(in: .horizontal) {
-                    label("\(setting.title) has no effect in \(mode)", showsKey: false)
-                    label("No effect in \(mode)", showsKey: false)
+                    label(loc("\(setting.title) has no effect in \(mode)"), showsKey: false)
+                    label(loc("No effect in \(mode)"), showsKey: false)
                 }
             } else {
                 ViewThatFits(in: .horizontal) {
@@ -200,7 +201,7 @@ struct ExposureDial: View {
     }
 
     private var idleHelp: String {
-        mode == "M" ? "Everything is set by hand. Set the ISO to Auto, or choose another mode, to use compensation." : "The camera does not use compensation in this mode."
+        mode == "M" ? loc("Everything is set by hand. Set the ISO to Auto, or choose another mode, to use compensation.") : loc("The camera does not use compensation in this mode.")
     }
 
     /// What a dial says about the camera's own choice.
@@ -211,9 +212,9 @@ struct ExposureDial: View {
     }
 
     private var note: Note? {
-        if setting == .iso, let last = model.lastISO { return Note(text: "last \(last)") }
+        if setting == .iso, let last = model.lastISO { return Note(text: loc("last \(last)")) }
         guard let end else { return nil }
-        if model.camera.lightLimit != nil { return Note(text: end == .most ? "may be too dark" : "may be too bright", isWarning: true) }
+        if model.camera.lightLimit != nil { return Note(text: end == .most ? loc("may be too dark") : loc("may be too bright"), isWarning: true) }
         return Note(text: endName(end))
     }
 
@@ -232,14 +233,14 @@ struct ExposureDial: View {
 
     private var help: String {
         if isIdle { return idleHelp }
-        let turning = "Scroll, drag, or double-click to type a value."
-        guard isAutomatic else { return hasAuto ? turning + " Delete sets it to Auto." : canTurn ? turning : "The camera sets this itself in this shooting mode." }
-        var lines = [hasAuto ? "The camera chooses. Turn the dial to lock a value." : "On \(mode) the camera chooses this. It follows the light, your other settings and the compensation."]
+        let turning = loc("Scroll, drag, or double-click to type a value.")
+        guard isAutomatic else { return hasAuto ? turning + loc(" Delete sets it to Auto.") : canTurn ? turning : loc("The camera sets this itself in this shooting mode.") }
+        var lines = [hasAuto ? loc("The camera chooses. Turn the dial to lock a value.") : loc("On \(mode) the camera chooses this. It follows the light, your other settings and the compensation.")]
         if let end {
-            let value = text(model.inUse(setting)), limit = "\(value) is the \(endName(end)) this camera and lens can take."
-            lines.append(model.camera.lightLimit == nil ? limit : limit + (end == .most ? " With less light, photos get too dark." : " With more light, photos get too bright."))
+            let value = text(model.inUse(setting)), limit = loc("\(value) is the \(endName(end)) this camera and lens can take.")
+            lines.append(model.camera.lightLimit == nil ? limit : limit + (end == .most ? loc(" With less light, photos get too dark.") : loc(" With more light, photos get too bright.")))
         }
-        if setting == .iso, let last = model.lastISO { lines.append("This camera does not say which ISO it will take. The last photo had \(last).") }
+        if setting == .iso, let last = model.lastISO { lines.append(loc("This camera does not say which ISO it will take. The last photo had \(last).")) }
         return lines.joined(separator: " ")
     }
 
@@ -264,7 +265,7 @@ struct ExposureDial: View {
                         .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
-                .help(isAutomatic ? "The camera chooses. Turn the dial to lock a value." : keys.tip("Let the camera choose again", .resetValue))
+                .help(isAutomatic ? loc("The camera chooses. Turn the dial to lock a value.") : keys.tip(loc("Let the camera choose again"), .resetValue))
             } else if isFloating {
                 // Nothing to switch off here, because the shooting mode decides.
                 sign(isOn: true).allowsHitTesting(false)
@@ -299,7 +300,7 @@ struct ExposureDial: View {
                     if let found { model.set(setting, to: found) }
                     if found != nil || typed.isEmpty { typing = nil }
                 }
-            Text(typed.isEmpty ? "Type a value and press Return." : found.map { "Sets \($0.name)" } ?? "The camera has no such value.")
+            Text(typed.isEmpty ? loc("Type a value and press Return.") : found.map { loc("Sets \($0.name)") } ?? loc("The camera has no such value."))
                 .font(.callout).foregroundStyle(.secondary)
         }
         .padding(16)
@@ -315,7 +316,7 @@ struct ExposureDial: View {
         }
     }
 
-    private func text(_ value: SettingValue?) -> String { value?.name ?? "–" }
+    private func text(_ value: SettingValue?) -> String { value?.title ?? "–" }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6)

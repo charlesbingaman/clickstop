@@ -1,4 +1,5 @@
 import AppKit
+import Words
 
 /// Runs shortcuts through macOS's own helper "Shortcuts Events". The sandbox allows this way, and not the command line tool.
 enum ShortcutsEvents {
@@ -14,13 +15,13 @@ enum ShortcutsEvents {
             return object("prop", "prop", NSAppleEventDescriptor(typeCode: code(property)), in: shortcuts)
         }
         let names = texts(try await send("core", "getd", [("----", all("pnam"))], limit: 30))
-        let ids = texts(try await send("core", "getd", [("----", all("ID  "))], limit: 30))
-        guard names.count == ids.count else { throw Failure(errorDescription: "The shortcuts could not be read.") }
+        let ids = texts(try await send("core", "getd", [("----", all(loc("ID  ")))], limit: 30))
+        guard names.count == ids.count else { throw Failure(errorDescription: loc("The shortcuts could not be read.")) }
         return zip(ids, names).map { AutomationEvents.AppleShortcut(id: $0, name: $1) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     static func run(_ shortcut: String, with files: [URL], limit: TimeInterval) async throws {
-        let which = object("srct", "ID  ", NSAppleEventDescriptor(string: shortcut), in: .null())
+        let which = object("srct", loc("ID  "), NSAppleEventDescriptor(string: shortcut), in: .null())
         var input = files.map { NSAppleEventDescriptor(fileURL: $0) }
         if input.count > 1 {
             let list = NSAppleEventDescriptor.list()
@@ -33,7 +34,7 @@ enum ShortcutsEvents {
     private static func send(_ suite: String, _ event: String, _ values: [(String, NSAppleEventDescriptor)], limit: TimeInterval) async throws -> NSAppleEventDescriptor? {
         // Unlike a script, an event does not start the helper by itself.
         if NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
-            guard let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { throw Failure(errorDescription: "This Mac has no Shortcuts.") }
+            guard let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { throw Failure(errorDescription: loc("This Mac has no Shortcuts.")) }
             let choices = NSWorkspace.OpenConfiguration()
             choices.activates = false
             choices.addsToRecentItems = false
@@ -48,7 +49,7 @@ enum ShortcutsEvents {
                 done.resume(with: Result<NSAppleEventDescriptor?, any Error> {
                     let reply = try message.sendEvent(options: .waitForReply, timeout: limit)
                     if let fault = reply.paramDescriptor(forKeyword: code("errn"))?.int32Value, fault != 0 {
-                        throw Failure(errorDescription: reply.paramDescriptor(forKeyword: code("errs"))?.stringValue ?? "Error \(fault)")
+                        throw Failure(errorDescription: reply.paramDescriptor(forKeyword: code("errs"))?.stringValue ?? loc("Error \(fault)"))
                     }
                     return reply.paramDescriptor(forKeyword: code("----"))
                 })

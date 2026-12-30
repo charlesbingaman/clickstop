@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The two places of the app, which are at the same spot in both.
 struct PlaceItem: CustomizableToolbarContent {
@@ -32,12 +33,12 @@ private struct PlacePicker: View {
     let library: LibraryModel
     @Environment(\.keys) private var keys
 
-    static let segments = Segments("Place", ["Shoot", "Library"], room: 20)
+    static let segments = Segments("Place", [loc("Shoot"), loc("Library")], room: 20)
 
     var body: some View {
         let chosen = Binding<Int>(get: { library.isOpen ? 1 : 0 }, set: { library.isOpen = $0 == 1 })
         let _ = Self.segments.follow(library, library.shown.$isOpen.map { $0 ? 1 : 0 })
-        KeptPicker(segments: Self.segments, chosen: chosen, tip: keys.tip("Shoot", .shoot) + " or " + keys.tip("look through photos", .library))
+        KeptPicker(segments: Self.segments, chosen: chosen, tip: keys.tip(loc("Shoot"), .shoot) + " or " + keys.tip(loc("look through photos"), .library))
             .ownGlass()
     }
 }
@@ -90,7 +91,7 @@ struct LibraryView: View {
         .alert("Save This Search", isPresented: $library.isNamingSearch) {
             TextField("Name", text: $newName)
             Button("Save") {
-                library.save(library.filter, as: newName.isEmpty ? "Search" : newName)
+                library.save(library.filter, as: newName.isEmpty ? loc("Search") : newName)
                 newName = ""
             }
             Button("Cancel", role: .cancel) { newName = "" }
@@ -120,8 +121,8 @@ struct LibraryView: View {
                 Label("No Photos Match", systemImage: "line.3.horizontal.decrease.circle")
             } description: {
                 Text(library.filter.onlyWithRemarks
-                    ? "Soft photos and closed eyes are found while you cull. Photos you have not culled yet are missing here."
-                    : "Other photos may be hidden by the filters or the search.")
+                    ? loc("Soft photos and closed eyes are found while you cull. Photos you have not culled yet are missing here.")
+                    : loc("Other photos may be hidden by the filters or the search."))
             } actions: {
                 Button("Clear Filters") { library.filter = PhotoFilter() }
             }
@@ -137,7 +138,7 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("Folder Not Found", systemImage: "questionmark.folder")
             } description: {
-                Text("\u{201C}\(folder.lastPathComponent)\u{201D} was moved, renamed or deleted, or its drive is not connected.")
+                Text(loc("\u{201C}\(folder.lastPathComponent)\u{201D} was moved, renamed or deleted, or its drive is not connected."))
             } actions: {
                 Button("Look Again", action: library.refresh)
                 if library.extraRoots.contains(folder) { Button("Stop Showing") { library.removeFolder(folder) } }
@@ -160,13 +161,13 @@ struct LibraryView: View {
 
     private var emptyWords: (title: String, symbol: String, advice: String) {
         switch library.source {
-        case .picks: return ("No Picks", "flag", settings.keys.advice("on a photo to pick it.", .pick, else: "Photos that you pick appear here."))
-        case .rejected: return ("Nothing Rejected", "xmark.circle", settings.keys.advice("on a photo to reject it. Rejected photos stay on the Mac.", .reject, else: "Rejected photos appear here. They stay on the Mac."))
-        case .unrated: return ("Every Photo Is Rated", "checkmark.circle", "Photos without a flag or stars appear here.")
-        case .lastImport: return ("Nothing Imported Yet", "square.and.arrow.down", "Photos from the last import appear here.")
+        case .picks: return (loc("No Picks"), "flag", settings.keys.advice(loc("on a photo to pick it."), .pick, else: loc("Photos that you pick appear here.")))
+        case .rejected: return (loc("Nothing Rejected"), "xmark.circle", settings.keys.advice(loc("on a photo to reject it. Rejected photos stay on the Mac."), .reject, else: loc("Rejected photos appear here. They stay on the Mac.")))
+        case .unrated: return (loc("Every Photo Is Rated"), "checkmark.circle", loc("Photos without a flag or stars appear here."))
+        case .lastImport: return (loc("Nothing Imported Yet"), "square.and.arrow.down", loc("Photos from the last import appear here."))
         case .shoot(let folder) where library.extraRoots.contains(folder), .folder(let folder) where library.extraRoots.contains(folder):
-            return ("No Photos in This Folder", "photo.on.rectangle.angled", "Clickstop shows RAW, JPEG, HEIF, TIFF and PNG files, also in folders inside this one.")
-        default: return ("No Photos", "photo.on.rectangle.angled", "Photos you take or import for this shoot appear here.")
+            return (loc("No Photos in This Folder"), "photo.on.rectangle.angled", loc("Clickstop shows RAW, JPEG, HEIF, TIFF and PNG files, also in folders inside this one."))
+        default: return (loc("No Photos"), "photo.on.rectangle.angled", loc("Photos you take or import for this shoot appear here."))
         }
     }
 
@@ -229,9 +230,9 @@ struct LibraryBar: ViewModifier {
     }
 
     private var subtitle: String {
-        if let reading = library.reading { return "Reading \(reading.done.formatted()) of \(reading.all.formatted()) new photos" }
-        let all = library.count == 1 ? "1 photo" : "\(library.count.formatted()) photos"
-        return chosen > 1 ? "\(chosen.formatted()) of \(all) selected" : all
+        if let reading = library.reading { return loc("Reading \(reading.done.formatted()) of \(reading.all.formatted()) new photos") }
+        let all = library.count == 1 ? loc("1 photo") : loc("\(library.count.formatted()) photos")
+        return chosen > 1 ? loc("\(chosen.formatted()) of \(all) selected") : all
     }
 
     /// Puts the cursor in the search field. If the library has only just opened, the field comes a moment later.
@@ -283,18 +284,18 @@ private struct OrderMenu: View {
         // As wide as the chosen order. A picker would be as wide as the longest one, with a gap before its arrows.
         Menu {
             Picker("Sort", selection: $library.order) {
-                ForEach(LibraryModel.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                ForEach(LibraryModel.Order.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
             }
             .pickerStyle(.inline).labelsHidden()
         } label: {
             HStack(spacing: 6) {
-                Text(library.order.rawValue)
+                Text(loc(key: library.order.rawValue))
                 Image(systemName: "chevron.up.chevron.down").font(Theme.text(8.5, .semibold))
             }
             .toolbarWords()
         }
         .menuIndicator(.hidden)
-        .accessibilityLabel("Sort").accessibilityValue(library.order.rawValue)
+        .accessibilityLabel("Sort").accessibilityValue(loc(key: library.order.rawValue))
         .help("Order of the photos in the library")
     }
 }
@@ -303,7 +304,7 @@ private struct InfoButton: View {
     @AppStorage("showsPhotoInfo", store: Storage.defaults) private var isShown = false
 
     var body: some View {
-        Button(isShown ? "Hide Info" : "Show Info", systemImage: isShown ? "info.circle.fill" : ToolSymbol.info) { isShown.toggle() }.tip("What the camera wrote", .photoInfo)
+        Button(isShown ? loc("Hide Info") : loc("Show Info"), systemImage: isShown ? "info.circle.fill" : ToolSymbol.info) { isShown.toggle() }.tip(loc("What the camera wrote"), .photoInfo)
     }
 }
 
@@ -316,7 +317,7 @@ private struct ExportButton: View {
     var body: some View {
         Button("Export", systemImage: "square.and.arrow.up") { model.export(library.selectedItems) }
             .disabled(isEmpty)
-            .tip("Send the selected photos to AirDrop, Mail, a folder or Lightroom Classic", .export)
+            .tip(loc("Send the selected photos to AirDrop, Mail, a folder or Lightroom Classic"), .export)
             .onReceive(choice.$photos.map(\.isEmpty).removeDuplicates()) { isEmpty = $0 }
     }
 }
@@ -327,10 +328,10 @@ private struct CullButton: View {
     @ViewState private var chosen = 0
 
     var body: some View {
-        Button { library.cull() } label: { Text(chosen > 1 ? "Cull \(chosen)" : "Cull").toolbarWords() }
+        Button { library.cull() } label: { Text(chosen > 1 ? loc("Cull \(chosen)") : loc("Cull")).toolbarWords() }
             .prominentInToolbar()
             .disabled(library.count == 0)
-            .tip("Look at these photos one by one, and mark them", .openLarge)
+            .tip(loc("Look at these photos one by one, and mark them"), .openLarge)
             .onReceive(choice.$photos.map(\.count).removeDuplicates()) { chosen = $0 }
     }
 }
@@ -344,11 +345,11 @@ private struct LibrarySidebar: View {
     var body: some View {
         List(selection: Binding(get: { library.source }, set: { if let new = $0 { library.source = new } } as (LibraryModel.Source?) -> Void)) {
             Section("Photos") {
-                row(.all, "All Photos", "photo.on.rectangle.angled", library.counts.all)
-                row(.lastImport, "Last Import", "square.and.arrow.down", library.counts.lastImport)
-                row(.picks, "Picks", "flag", library.counts.picks)
-                row(.unrated, "Unrated", "circle.dashed", library.counts.unrated)
-                row(.rejected, "Rejected", "xmark.circle", library.counts.rejected)
+                row(.all, loc("All Photos"), "photo.on.rectangle.angled", library.counts.all)
+                row(.lastImport, loc("Last Import"), "square.and.arrow.down", library.counts.lastImport)
+                row(.picks, loc("Picks"), "flag", library.counts.picks)
+                row(.unrated, loc("Unrated"), "circle.dashed", library.counts.unrated)
+                row(.rejected, loc("Rejected"), "xmark.circle", library.counts.rejected)
             }
             if !library.saved.isEmpty {
                 Section("Saved Searches") {
@@ -383,7 +384,7 @@ private struct LibrarySidebar: View {
             Button("Add Folder…", systemImage: "plus", action: library.addFolder)
                 .buttonStyle(.borderless)
                 .padding(12)
-                .help(keys.tip("Look through, cull and rate any folder of photos", .addFolder) + ". You can also drag one here.")
+                .help(keys.tip(loc("Look through, cull and rate any folder of photos"), .addFolder) + loc(". You can also drag one here."))
         }
         .dropDestination(for: URL.self) { files, _ in
             let folders = files.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
@@ -426,7 +427,7 @@ private struct LibrarySidebar: View {
                 Button("Move to Clickstop Folder…", systemImage: "folder.badge.gearshape") { Task { await library.askToMove(parts) } }.disabled(library.isMoving)
             }
             Divider()
-            Button("Stop Showing \u{201C}\(root.lastPathComponent)\u{201D}", systemImage: "minus.circle") { library.removeFolder(root) }
+            Button(loc("Stop Showing \u{201C}\(root.lastPathComponent)\u{201D}"), systemImage: "minus.circle") { library.removeFolder(root) }
         }
     }
 
@@ -477,8 +478,8 @@ private struct FilterBar: View {
                         Image(systemName: library.filter.minimumStars >= star ? "star.fill" : "star").frame(width: 28, height: 32).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(star == 1 ? "1 star or more" : "\(star) stars or more")
-                    .accessibilityLabel("At least \(MarkAction.stars(star).title)")
+                    .help(star == 1 ? loc("1 star or more") : loc("\(star) stars or more"))
+                    .accessibilityLabel(loc("At least \(MarkAction.stars(star).title)"))
                     .accessibilityAddTraits(library.filter.minimumStars == star ? .isSelected : [])
                 }
             }
@@ -491,16 +492,16 @@ private struct FilterBar: View {
                             .frame(width: 28, height: 32).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(color.rawValue.capitalized)
-                    .accessibilityLabel(color.rawValue.capitalized)
+                    .help(loc(key: color.rawValue.capitalized))
+                    .accessibilityLabel(loc(key: color.rawValue.capitalized))
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
             Menu {
-                Picker("File Type", selection: $library.filter.kind) { ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                if !library.sets.isEmpty { choice("Set", library.sets, $library.filter.set) }
-                if library.cameras.count > 1 || library.filter.camera != nil { choice("Camera", library.cameras, $library.filter.camera) }
-                if library.lenses.count > 1 || library.filter.lens != nil { choice("Lens", library.lenses, $library.filter.lens) }
+                Picker("File Type", selection: $library.filter.kind) { ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
+                if !library.sets.isEmpty { choice(loc("Set"), library.sets, $library.filter.set) }
+                if library.cameras.count > 1 || library.filter.camera != nil { choice(loc("Camera"), library.cameras, $library.filter.camera) }
+                if library.lenses.count > 1 || library.filter.lens != nil { choice(loc("Lens"), library.lenses, $library.filter.lens) }
                 Divider()
                 Toggle("Only Photos with Suggestions", isOn: $library.filter.onlyWithRemarks)
                 Divider()
@@ -534,15 +535,15 @@ private struct FilterBar: View {
         }
         .labelsHidden()
         .frame(width: 150)
-        .help("Size of the photos\(keys.shortcut(for: .largerPhotos).flatMap { larger in keys.shortcut(for: .smallerPhotos).map { " (\(larger.title) and \($0.title))" } } ?? "")")
+        .help(loc("Size of the photos\(keys.shortcut(for: .largerPhotos).flatMap { larger in keys.shortcut(for: .smallerPhotos).map { loc(" (\(larger.title) and \($0.title))") } } ?? "")"))
     }
 
     private func flag(_ flag: PhotoFilter.Flag, _ symbol: String) -> some View {
         Toggle(isOn: Binding(get: { library.filter.flags.contains(flag) }, set: { _ in library.filter.flags.formSymmetricDifference([flag]) })) {
-            Label(flag.rawValue, systemImage: symbol).labelStyle(.iconOnly).frame(width: 20, height: 22)
+            Label(loc(key: flag.rawValue), systemImage: symbol).labelStyle(.iconOnly).frame(width: 20, height: 22)
         }
         .toggleStyle(.button)
-        .help(flag.rawValue)
+        .help(loc(key: flag.rawValue))
     }
 
     private func choice(_ title: String, _ names: [String], _ value: Binding<String?>) -> some View {
@@ -575,9 +576,9 @@ private struct MissingWords: View {
     }
 
     private var words: String {
-        let left = describer.left == 1 ? "1 photo is" : "\(describer.left.formatted()) photos are"
-        if case .waiting(let reason) = describer.state { return "\(left) not described yet and may be missing here. \(reason)." }
-        return "\(left) not described yet and may be missing here."
+        let left = describer.left == 1 ? loc("1 photo is") : loc("\(describer.left.formatted()) photos are")
+        if case .waiting(let reason) = describer.state { return loc("\(left) not described yet and may be missing here. \(reason).") }
+        return loc("\(left) not described yet and may be missing here.")
     }
 }
 
@@ -683,7 +684,7 @@ private struct PhotoGrid: View, Equatable {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(LibraryModel.title(ofDay: day.id, isLong: true)).font(.title2.weight(.semibold))
             Spacer()
-            if day.shelves.count > 1 { Text("\(day.count.formatted()) photos").font(.subheadline).foregroundStyle(.secondary) }
+            if day.shelves.count > 1 { Text(loc("\(day.count.formatted()) photos")).font(.subheadline).foregroundStyle(.secondary) }
         }
         .lineLimit(1)
         .padding(.horizontal, 7)
@@ -696,7 +697,7 @@ private struct PhotoGrid: View, Equatable {
             Text(shelf.title).font(.headline)
             Text(shelf.detail).foregroundStyle(.secondary)
             Spacer()
-            Text(shelf.items.count == 1 ? "1 photo" : "\(shelf.items.count.formatted()) photos").foregroundStyle(.secondary)
+            Text(shelf.items.count == 1 ? loc("1 photo") : loc("\(shelf.items.count.formatted()) photos")).foregroundStyle(.secondary)
         }
         .font(.subheadline)
         .lineLimit(1)
@@ -754,7 +755,7 @@ private struct GridCell: View {
                                     .padding(.horizontal, 7).frame(height: 20)
                                     .captionGround(in: Capsule())
                                     .padding(4)
-                                    .help("\(groupCount) photos taken in one go")
+                                    .help(loc("\(groupCount) photos taken in one go"))
                             }
                         }
                         .opacity(marks.flag == .reject ? 0.38 : 1)
@@ -830,12 +831,12 @@ private struct PhotoItems: View {
         Button("Reject", systemImage: "xmark") { run(.flag(.reject)) }
         Menu("Rating") {
             ForEach(0...5, id: \.self) { stars in
-                Toggle(stars == 0 ? "None" : String(repeating: "★", count: stars), isOn: Binding(get: { marks.stars == stars }, set: { _ in run(.stars(stars)) }))
+                Toggle(stars == 0 ? loc("None") : String(repeating: "★", count: stars), isOn: Binding(get: { marks.stars == stars }, set: { _ in run(.stars(stars)) }))
             }
         }
         Menu("Color Label") {
             ForEach(PhotoMarks.Color.allCases, id: \.self) { color in
-                Toggle(color.rawValue.capitalized, isOn: Binding(get: { marks.color == color }, set: { _ in run(.color(color)) }))
+                Toggle(loc(key: color.rawValue.capitalized), isOn: Binding(get: { marks.color == color }, set: { _ in run(.color(color)) }))
             }
         }
         Button("Clear Marks", systemImage: "eraser") { run(.clear) }
@@ -885,7 +886,7 @@ private struct PhotoInfo: View {
         let chosen = library.selectedItems
         if chosen.count > 1 {
             Form {
-                Section("\(chosen.count.formatted()) Photos") {
+                Section(loc("\(chosen.count.formatted()) Photos")) {
                     LabeledContent("Size", value: chosen.reduce(0) { $0 + $1.record.size }.formatted(.byteCount(style: .file)))
                     LabeledContent("Picked", value: chosen.count { marks[$0.id].flag == .pick }.formatted())
                     LabeledContent("Rejected", value: chosen.count { marks[$0.id].flag == .reject }.formatted())
@@ -957,8 +958,8 @@ private struct PhotoWords: View {
     var body: some View {
         let known = describer[record.id], isAsked = describer.isAsked(for: record.id)
         Section {
-            field("Caption", TextField("Caption", text: $caption, prompt: Text(known == nil ? "Not described yet" : "None"), axis: .vertical).lineLimit(2...6))
-            field("Keywords", TextField("Keywords", text: $keywords, prompt: Text("Separated by commas"), axis: .vertical).lineLimit(1...6))
+            field(loc("Caption"), TextField("Caption", text: $caption, prompt: Text(known == nil ? loc("Not described yet") : loc("None")), axis: .vertical).lineLimit(2...6))
+            field(loc("Keywords"), TextField("Keywords", text: $keywords, prompt: Text("Separated by commas"), axis: .vertical).lineLimit(1...6))
             // The column can be too narrow for both in a row.
             ViewThatFits(in: .horizontal) {
                 HStack {
@@ -974,7 +975,7 @@ private struct PhotoWords: View {
             .confirmationDialog("Replace what you wrote?", isPresented: $isReplacing) {
                 Button("Replace") { describer.again(record, of: shoot) }
             } message: {
-                Text("This Mac describes \(record.name) again. Your caption and keywords stay until the new ones are there.")
+                Text(loc("This Mac describes \(record.name) again. Your caption and keywords stay until the new ones are there."))
             }
             .task(id: [caption, keywords]) {
                 guard [caption, keywords] != kept else { return }
@@ -995,7 +996,7 @@ private struct PhotoWords: View {
     }
 
     private var sendButton: some View {
-        Button(isSent ? "Sent" : "Send to Lightroom") {
+        Button(isSent ? loc("Sent") : loc("Send to Lightroom")) {
             keep()
             isSent = send([record]) > 0
         }
@@ -1006,7 +1007,7 @@ private struct PhotoWords: View {
     private func describeButton(_ known: PhotoDescription?, isAsked: Bool) -> some View {
         HStack {
             if isAsked { ProgressView().controlSize(.small).accessibilityLabel("Describing") }
-            Button(known == nil ? "Describe Now" : "Describe Again") {
+            Button(known == nil ? loc("Describe Now") : loc("Describe Again")) {
                 keep()
                 if describer[record.id]?.isEdited == true { isReplacing = true } else { describer.again(record, of: shoot) }
             }
@@ -1026,11 +1027,11 @@ private struct PhotoWords: View {
     private func footer(_ known: PhotoDescription?, isAsked: Bool) -> String {
         if isAsked {
             if case .waiting(let reason) = describer.state { return "\(reason)." }
-            return "This Mac is looking at the photo."
+            return loc("This Mac is looking at the photo.")
         }
-        if describer.hasFailed(on: record.id) { return "This Mac could not describe the photo." }
+        if describer.hasFailed(on: record.id) { return loc("This Mac could not describe the photo.") }
         guard let known else { return "" }
-        return known.isEdited ? "Written by you." : "Written by this Mac, so read it before you use it."
+        return known.isEdited ? loc("Written by you.") : loc("Written by this Mac, so read it before you use it.")
     }
 
     private func read() {
@@ -1068,7 +1069,7 @@ struct MarkPickers: View {
             }
             Picker("Color Label", selection: Binding(get: { marks.color }, set: { color in change(MarkAction.color(color).title) { $0.color = color } })) {
                 Text("None").tag(PhotoMarks.Color?.none)
-                ForEach(PhotoMarks.Color.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(PhotoMarks.Color?.some($0)) }
+                ForEach(PhotoMarks.Color.allCases, id: \.self) { Text(loc(key: $0.rawValue.capitalized)).tag(PhotoMarks.Color?.some($0)) }
             }
         }
     }

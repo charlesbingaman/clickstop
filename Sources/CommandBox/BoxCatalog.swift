@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// What the app can do that has no command, and how photographers ask for it. The app adds what each does and whether it is on.
 public struct BoxCatalog: Sendable {
@@ -10,7 +11,10 @@ public struct BoxCatalog: Sendable {
         let percent: ClosedRange<Double>?
 
         init(_ id: String, _ title: String, _ symbol: String, _ detail: String, _ words: String = "", says: [String] = [], isSwitch: Bool = false, percent: ClosedRange<Double>? = nil) {
-            (self.id, self.title, self.symbol, self.detail, self.words, self.says, self.isSwitch, self.percent) = (id, title, symbol, detail, words, says, isSwitch, percent)
+            (self.id, self.symbol, self.says, self.isSwitch, self.percent) = (id, symbol, says, isSwitch, percent)
+            (self.title, self.detail) = (loc(key: title), loc(key: detail))
+            self.words = WordTable.shared.isEnglish ? words : "\(title) \(words)"
+       
         }
 
         /// - Parameters:
@@ -187,35 +191,35 @@ public struct BoxCatalog: Sendable {
     // MARK: What has a name of its own
 
     public static func shoot(_ id: String, _ title: String, obstacle: String? = nil) -> BoxStock.Entry {
-        .init("shoot \(id)", "Open Shoot \u{201C}\(title)\u{201D}", "folder", detail: "Shoots", words: "go back continue session project job last", says: ["shoot \(title)", "\(title) shoot", title], obstacle: obstacle)
+        .init("shoot \(id)", loc("Open Shoot \u{201C}\(title)\u{201D}"), "folder", detail: loc("Shoots"), words: "go back continue session project job last", says: ["shoot \(title)", "\(title) shoot", title], obstacle: obstacle)
     }
 
     public static func set(_ title: String, obstacle: String? = nil) -> BoxStock.Entry {
-        .init("set \(title)", "Go to Set \u{201C}\(title)\u{201D}", "folder", detail: "Sets of This Shoot", words: "switch change look product", says: ["set \(title)", "\(title) set", title], obstacle: obstacle)
+        .init("set \(title)", loc("Go to Set \u{201C}\(title)\u{201D}"), "folder", detail: loc("Sets of This Shoot"), words: "switch change look product", says: ["set \(title)", "\(title) set", title], obstacle: obstacle)
     }
 
     public static func setup(_ id: String, _ title: String) -> BoxStock.Entry {
-        .init("setup \(id)", title, "bookmark", detail: "Setup", words: "preset", says: ["\(title) setup", "setup \(title)", "\(title) preset", "preset \(title)"])
+        .init("setup \(id)", title, "bookmark", detail: loc("Setup"), words: "preset", says: ["\(title) setup", "setup \(title)", "\(title) preset", "preset \(title)"])
     }
 
     public static func appearance(_ name: String) -> BoxStock.Entry {
-        .init("look \(name)", "\(name) Appearance", ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: "Appearance", words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
+        .init("look \(name)", loc(key: "\(name) Appearance"), ["Light": "sun.max", "Dark": "moon"][name] ?? "circle.lefthalf.filled", detail: loc("Appearance"), words: "theme mode app window", says: ["\(name) mode", "\(name) theme", "\(name) appearance"] + (name == "Auto" ? [] : ["make app \(name)", "make it \(name)", "make everything \(name)"]))
     }
 
-    public static func layout(_ id: String, _ title: String) -> BoxStock.Entry { .init("layout \(id)", title, "rectangle.split.2x1", detail: "Layout", words: "panels arrange screen", says: ["layout \(title)", "\(title) layout"]) }
+    public static func layout(_ id: String, _ title: String) -> BoxStock.Entry { .init("layout \(id)", title, "rectangle.split.2x1", detail: loc("Layout"), words: "panels arrange screen", says: ["layout \(title)", "\(title) layout"]) }
 
     public static func grid(_ name: String) -> BoxStock.Entry {
         let others = ["Thirds": ["rule of thirds", "thirds grid"], "Golden Ratio": ["golden ratio", "phi grid", "golden mean"], "Golden Spiral": ["golden spiral", "fibonacci", "fibonacci spiral", "spiral"], "Golden Triangles": ["triangles"], "Diagonals": ["diagonal", "diagonal lines"],
                       "Center": ["center lines", "center cross", "crosshair", "cross hair", "center mark"], "Safe Area": ["title safe", "action safe", "safe areas"], "Your Own Lines": ["my own lines", "custom lines"]][name] ?? []
-        return .init("grid \(name)", name.hasSuffix("Lines") || name == "Grid" || name == "Frame" ? "Lines: \(name)" : name, "grid", detail: "Grid Lines", words: "overlay rule composition guides", says: ["\(name) grid", "\(name) overlay", "\(name) lines", "\(name) guides"] + (name == "Grid" || name == "Frame" || name == "Center" ? [] : [name]) + others)
+        return .init("grid \(name)", name.hasSuffix("Lines") || name == "Grid" || name == "Frame" ? loc("Lines: \(loc(key: name))") : loc(key: name), "grid", detail: loc("Grid Lines"), words: "overlay rule composition guides", says: ["\(name) grid", "\(name) overlay", "\(name) lines", "\(name) guides"] + (name == "Grid" || name == "Frame" || name == "Center" ? [] : [name]) + others)
     }
 
     public static func scope(_ name: String, _ symbol: String) -> BoxStock.Entry {
         let others = ["Waveform": ["wave form", "luma waveform"], "Parade": ["rgb parade", "color parade"], "Vectorscope": ["vector scope", "color scope"], "Zones": ["zone system", "ansel adams"]][name] ?? []
-        return .init("scope \(name)", name, symbol, detail: "Histogram View", words: "scope exposure", says: [name, "\(name) view", "\(name) scope"] + others)
+        return .init("scope \(name)", loc(key: name), symbol, detail: loc("Histogram View"), words: "scope exposure", says: [name, "\(name) view", "\(name) scope"] + others)
     }
 
-    public static func search(_ id: String, _ name: String) -> BoxStock.Entry { .init("search \(id)", name, "folder.badge.gearshape", detail: "Saved Search", words: "smart album", says: ["search \(name)", "\(name) album"]) }
+    public static func search(_ id: String, _ name: String) -> BoxStock.Entry { .init("search \(id)", name, "folder.badge.gearshape", detail: loc("Saved Search"), words: "smart album", says: ["search \(name)", "\(name) album"]) }
 
     /// Pages of Settings and what is on them.
     public static let panes: [(name: String, entry: BoxStock.Entry)] = [
@@ -224,6 +228,6 @@ public struct BoxCatalog: Sendable {
     ].map { name, symbol, words in
         let others = ["Files": ["file names", "change file name", "change file names", "file naming", "rename files", "naming", "naming template", "folder names", "where photos are saved", "change folder", "shoots folder", "change save location"], "Shortcuts": ["change shortcuts", "customize shortcuts", "customise shortcuts", "edit shortcuts", "change keys"],
                       "Setups": ["edit setups", "manage setups", "manage presets", "rename setup", "delete setup"], "Appearance": ["change colors", "change colours", "change theme", "theme", "themes"], "Automation": ["automation", "applescript", "scripts"]][name] ?? []
-        return (name, .init("pane \(name)", "\(name) Settings", symbol, detail: "Settings", words: "preferences options " + words, says: ["\(name) preferences", "\(name) settings", "\(name) options"] + others))
+        return (name, .init("pane \(name)", loc(key: "\(name) Settings"), symbol, detail: loc("Settings"), words: "preferences options " + words, says: ["\(name) preferences", "\(name) settings", "\(name) options"] + others))
     }
 }

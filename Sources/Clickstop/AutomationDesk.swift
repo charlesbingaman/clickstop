@@ -1,4 +1,5 @@
 import AppKit
+import Words
 import Assist
 import Automation
 import Cameras
@@ -228,7 +229,7 @@ extension CameraSetting {
     init(_ name: SettingName) { self = CameraSetting(rawValue: name.rawValue) ?? .mode }
 
     /// Inside a sentence.
-    var words: String { self == .iso ? title : title.lowercased() }
+    var words: String { self == .iso ? title : title.inSentence }
 }
 
 extension KeyCommand {

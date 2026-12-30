@@ -4,6 +4,7 @@ import Ingest
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Shows the memory card as days and shoots. Each shoot takes a name, and the right side
 /// shows which folders the import will make.
@@ -46,7 +47,7 @@ struct ImportView: View {
                     .matchedPane(Theme.panel)
                     .inspectorColumnWidth(min: 320, ideal: 360, max: 460)
             }
-            .navigationTitle(!cull.isOpen ? "Import" : isCopying || importer.shoots.allSatisfy { importer.advice[$0.id] == .copied } ? "Cull Photos" : "Cull Before Importing")
+            .navigationTitle(!cull.isOpen ? loc("Import") : isCopying || importer.shoots.allSatisfy { importer.advice[$0.id] == .copied } ? loc("Cull Photos") : loc("Cull Before Importing"))
             .navigationSubtitle(cull.isOpen ? cullOverview : overview)
             .toolbar { toolbar }
             .onAppear(perform: listen)
@@ -73,7 +74,7 @@ struct ImportView: View {
 
     private var cullOverview: String {
         let tally = cull.desk.tally, out = importer.leftOut.count
-        return "\(tally.marked) of \(cull.desk.items.count) marked, \(tally.picked) picked\(out > 0 ? ", \(out) left out" : "")"
+        return loc("\(tally.marked) of \(cull.desk.items.count) marked, \(tally.picked) picked\(out > 0 ? loc(", \(out) left out") : "")")
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -101,19 +102,19 @@ struct ImportView: View {
         MarkItem()
         ToolbarItem(placement: .navigation) {
             LeadingButton("Close", systemImage: "xmark") { importer.isOpen = false }
-                .help(isCopying ? "Go back to shooting while the import goes on (Esc)" : "Go back to shooting (Esc)")
+                .help(isCopying ? loc("Go back to shooting while the import goes on (Esc)") : loc("Go back to shooting (Esc)"))
         }
         ToolbarItem(placement: .primaryAction) {
             if isCopying {
                 // The menu has the same shortcut, but can be a moment behind.
-                Button(action: importer.stop) { Text("Stop").toolbarWords() }.menuKey(.stopImport, settings.keys).tip("Stop here. The originals stay where they are", .stopImport)
+                Button(action: importer.stop) { Text("Stop").toolbarWords() }.menuKey(.stopImport, settings.keys).tip(loc("Stop here. The originals stay where they are"), .stopImport)
             } else {
                 StartButton(importer: importer, isNaming: naming != nil)
             }
         }
         ToolbarItem(placement: .primaryAction) {
-            Button(importer.showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { importer.showsInspector.toggle() }
-                .tip("\(importer.showsInspector ? "Hide" : "Show") folders and options", .inspector)
+            Button(importer.showsInspector ? loc("Hide Inspector") : loc("Show Inspector"), systemImage: "sidebar.right") { importer.showsInspector.toggle() }
+                .tip(importer.showsInspector ? loc("Hide folders and options") : loc("Show folders and options"), .inspector)
         }
     }
 
@@ -121,16 +122,16 @@ struct ImportView: View {
 
     private var overview: String {
         // Never left out: this is what people read before they erase the card.
-        let locked = importer.lockedCount > 0 ? "\(importer.lockedCount.formatted())\(importer.allCount > 0 ? " more" : "") not imported" : ""
+        let locked = importer.lockedCount > 0 ? importer.allCount > 0 ? loc("\(importer.lockedCount.formatted()) more not imported") : loc("\(importer.lockedCount.formatted()) not imported") : ""
         guard importer.allCount > 0 else { return locked.isEmpty ? importer.sourceName : "\(importer.sourceName): \(locked)" }
-        if isCopying { return "\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied" }
+        if isCopying { return loc("\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files copied") }
         let all = importer.allCount, left = importer.uncopiedCount, chosen = importer.chosenCount, gone = importer.goneCount
         // Everything that is only on the card, also what was left out: this is what people read before they erase it.
-        let news = (left > 0 ? "\(left.formatted()) of \(all.formatted()) not copied yet" : "All \(all.formatted()) copied")
-            + (gone > 0 ? ", \(gone.formatted()) since moved or deleted" : "")
+        let news = (left > 0 ? loc("\(left.formatted()) of \(all.formatted()) not copied yet") : loc("All \(all.formatted()) copied"))
+            + (gone > 0 ? loc(", \(gone.formatted()) since moved or deleted") : "")
         // A long name must not push the numbers out of the window.
         let name = importer.sourceName, short = name.count > 26 ? "\(name.prefix(14))…\(name.suffix(10))" : name
-        return "\(short): \(news)\(locked.isEmpty ? "" : ", \(locked)")\(chosen > 0 ? ", \(chosen.formatted()) to import" : "")"
+        return "\(short): \(news)\(locked.isEmpty ? "" : ", \(locked)")\(chosen > 0 ? loc(", \(chosen.formatted()) to import") : "")"
     }
 
     /// A camera that is connected now would only wait.
@@ -142,14 +143,14 @@ struct ImportView: View {
             ContentUnavailableView {
                 Label("No Camera or Card", systemImage: "camera")
             } description: {
-                Text(isAfterTrial ? "Put the memory card into a reader. Photos from your free trial can still be imported. Importing straight from the camera needs the full version." : importer.cardlessCamera.map { "The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves." }
-                    ?? "Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves.")
+                Text(isAfterTrial ? loc("Put the memory card into a reader. Photos from your free trial can still be imported. Importing straight from the camera needs the full version.") : importer.cardlessCamera.map { loc("The \($0) hides its memory card while Clickstop controls it. Put the card into a reader, and the photos appear here by themselves.") }
+                    ?? loc("Connect the camera by USB and turn it on, or put its memory card into a reader. The photos appear here by themselves."))
             } actions: {
-                ForEach(importer.closedCards, id: \.self) { card in Button("Open Card \(card.lastPathComponent)…") { importer.openCard(card) } }
+                ForEach(importer.closedCards, id: \.self) { card in Button(loc("Open Card \(card.lastPathComponent)…")) { importer.openCard(card) } }
                 Button("Choose Folder…", action: importer.chooseFolder)
             }
         case .reading:
-            ProgressView("Reading \(importer.sourceName)")
+            ProgressView(loc("Reading \(importer.sourceName)"))
         case .failed(let reason):
             ContentUnavailableView {
                 Label("The Card Could Not Be Read", systemImage: "exclamationmark.triangle")
@@ -165,13 +166,13 @@ struct ImportView: View {
                 ContentUnavailableView {
                     Label("Only Movies Here", systemImage: "video")
                 } description: {
-                    Text("Movies are turned off, so nothing would be imported from \(importer.sourceName).")
+                    Text(loc("Movies are turned off, so nothing would be imported from \(importer.sourceName)."))
                 } actions: {
-                    Button("Include \(count(importer.movies, "Movie"))") { importer.includesMovies = true }
+                    Button(loc("Include \(count(importer.movies, "Movie"))")) { importer.includesMovies = true }
                 }
             } else if importer.shoots.isEmpty {
                 ContentUnavailableView("No Photos Here", systemImage: "photo.on.rectangle",
-                                       description: Text("There are no photos from a camera on \(importer.sourceName)."))
+                                       description: Text(loc("There are no photos from a camera on \(importer.sourceName).")))
             } else {
                 ZStack {
                     // Stays there under the large photos, so that the way back leads to the same place.
@@ -272,7 +273,7 @@ struct ImportView: View {
                 let parts = importer.partCount(of: day)
                 if parts > 1 {
                     Picker("Folders for this day", selection: Binding { importer.isWhole(day) } set: { importer.setWhole(day, $0) }) {
-                        Text("\(parts) Shoots").tag(false)
+                        Text(loc("\(parts) Shoots")).tag(false)
                         Text("One for the Day").tag(true)
                     }
                     .pickerStyle(.segmented)
@@ -290,7 +291,7 @@ struct ImportView: View {
 
     private func rest(before shoot: CardShoot, after previous: CardShoot) -> some View {
         HStack(spacing: 12) {
-            Text("\(ClockText.length(shoot.start.timeIntervalSince(previous.end))) without photos").foregroundStyle(.secondary)
+            Text(loc("\(ClockText.length(shoot.start.timeIntervalSince(previous.end))) without photos")).foregroundStyle(.secondary)
             Button("Join Shoots") { importer.join(shoot) }
                 .disabled(isCopying)
                 .accessibilityHint("Joins this shoot with the one before the break")
@@ -334,7 +335,7 @@ struct ImportView: View {
                 }
                 Button("Cull Photos", systemImage: "eye") { startCulling(at: shoot.shots.first) }
                     .labelStyle(.iconOnly)
-                    .tip("Look at these photos large, and choose which to import", .judgeCard)
+                    .tip(loc("Look at these photos large, and choose which to import"), .judgeCard)
             }
             ScrollViewReader { strip in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -380,17 +381,17 @@ struct ImportView: View {
     private func note(on shoot: CardShoot) -> String {
         let kept = shoot.shots.filter { !importer.choices.excluded.contains($0.id) }
         let all = contents(shoot.shots)
-        let photos = kept.count == shoot.shots.count ? all : "\(kept.count.formatted()) of \(all)"
+        let photos = kept.count == shoot.shots.count ? all : loc("\(kept.count.formatted()) of \(all)")
         let missing = shoot.shots.count(where: importer.isGone)
-        let gone = missing == 0 ? "" : ", \(missing == shoot.shots.count ? "since" : missing.formatted()) moved or deleted"
+        let gone = missing == 0 ? "" : missing == shoot.shots.count ? loc(", since moved or deleted") : loc(", \(missing.formatted()) moved or deleted")
         switch importer.advice[shoot.id] {
-        case .copied where !importer.duplicates(in: shoot).isEmpty: return "\(photos), already on this Mac"
-        case .copied: return missing > 0 ? "\(all) copied" + gone : "\(all), all copied before"
+        case .copied where !importer.duplicates(in: shoot).isEmpty: return loc("\(photos), already on this Mac")
+        case .copied: return missing > 0 ? loc("\(all) copied") + gone : loc("\(all), all copied before")
         case .partlyCopied(let done, _) where importer.rawsOnCard(of: shoot) > 0:
             let raws = importer.rawsOnCard(of: shoot)
-            return "\(all), " + (done > 0 ? "\(done.formatted()) copied, " : "") + "\(raws.formatted()) without the RAW" + gone
-        case .partlyCopied(let done, _): return "\(all), \(done.formatted()) copied\(missing > 0 ? gone : " before")"
-        case .leftBehind: return "\(photos), not copied yet"
+            return "\(all), " + (done > 0 ? loc("\(done.formatted()) copied, ") : "") + loc("\(raws.formatted()) without the RAW") + gone
+        case .partlyCopied(let done, _): return missing > 0 ? loc("\(all), \(done.formatted()) copied") + gone : loc("\(all), \(done.formatted()) copied before")
+        case .leftBehind: return loc("\(photos), not copied yet")
         default: return "\(photos), \(size(kept.reduce(0) { $0 + $1.size }))"
         }
     }
@@ -553,10 +554,10 @@ private struct ImportPlan: View {
                         .disabled(isCopying)
                     }
                     ForEach(importer.closedCards, id: \.self) { card in
-                        Button("Open Card \(card.lastPathComponent)…", systemImage: "sdcard") { importer.openCard(card) }.lineLimit(1).truncationMode(.middle).disabled(isCopying)
+                        Button(loc("Open Card \(card.lastPathComponent)…"), systemImage: "sdcard") { importer.openCard(card) }.lineLimit(1).truncationMode(.middle).disabled(isCopying)
                     }
                     if importer.canEject {
-                        Button("Eject \(importer.sourceName)", systemImage: "eject", action: importer.eject).lineLimit(1).truncationMode(.middle)
+                        Button(loc("Eject \(importer.sourceName)"), systemImage: "eject", action: importer.eject).lineLimit(1).truncationMode(.middle)
                     }
                     if let problem = importer.problem { warning(problem) }
                 }
@@ -564,9 +565,9 @@ private struct ImportPlan: View {
             if importer.chosenCount > 0, !isCopying {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(size(importer.chosenBytes)) to copy").monospacedDigit()
+                        Text(loc("\(size(importer.chosenBytes)) to copy")).monospacedDigit()
                         let out = importer.leftOut
-                        if !out.isEmpty { Label("\(contents(out)) left out", systemImage: "minus.circle").monospacedDigit() }
+                        if !out.isEmpty { Label(loc("\(contents(out)) left out"), systemImage: "minus.circle").monospacedDigit() }
                         Text("The originals stay where they are. Every copy is checked against them.").font(.callout).foregroundStyle(.secondary)
                     }
                 }
@@ -592,31 +593,31 @@ private struct ImportPlan: View {
                 }
                 if folders.isEmpty { Text("Select a shoot to see its folder.").foregroundStyle(.secondary) }
                 if importer.isDiskTooFull, importer.chosenCount > 0 {
-                    warning("There is not enough room on this disk. Choose another folder or fewer shoots.")
+                    warning(loc("There is not enough room on this disk. Choose another folder or fewer shoots."))
                 }
             }
             .disabled(isCopying)
             Section("Second Copy") {
                 LabeledContent {
                     HStack {
-                        Button(importer.secondRoot == nil ? "Choose…" : "Change…", action: importer.chooseSecondRoot)
+                        Button(importer.secondRoot == nil ? loc("Choose…") : loc("Change…"), action: importer.chooseSecondRoot)
                         if importer.secondRoot != nil { Button("Turn Off", action: importer.stopSecondCopies) }
                     }
                 } label: {
-                    Text(importer.secondRoot.map { Sandbox.short($0) } ?? "Off").lineLimit(1).truncationMode(.middle)
-                        .help(importer.secondRoot?.path ?? "Every photo is copied to one place only")
+                    Text(importer.secondRoot.map { Sandbox.short($0) } ?? loc("Off")).lineLimit(1).truncationMode(.middle)
+                        .help(importer.secondRoot?.path ?? loc("Every photo is copied to one place only"))
                 }
                 if importer.isSecondDriveMissing {
-                    warning("This folder was not found. Check that its drive is connected.")
+                    warning(loc("This folder was not found. Check that its drive is connected."))
                 } else if importer.isSecondOnSameDrive {
-                    warning("This folder is on the same drive. Choose another drive to be safe if one fails.")
+                    warning(loc("This folder is on the same drive. Choose another drive to be safe if one fails."))
                 } else if importer.isSecondDiskTooFull {
-                    warning("There is not enough room on that drive.")
+                    warning(loc("There is not enough room on that drive."))
                 }
             }
             .disabled(isCopying)
             Section("Options") {
-                if importer.movies > 0 { Toggle("Include \(count(importer.movies, "movie"))", isOn: $importer.includesMovies) }
+                if importer.movies > 0 { Toggle(loc("Include \(count(importer.movies, "movie"))"), isOn: $importer.includesMovies) }
                 Toggle("Send to Lightroom Classic", isOn: $importer.options.sendsToLightroom).disabled(!lightroom.isInstalled)
                 if importer.options.sendsToLightroom { PresetPicker(preset: $importer.options.preset, lightroom: lightroom) }
                 Toggle("Keep RAW and JPEG in separate folders", isOn: $importer.options.separatesRaw)
@@ -643,14 +644,14 @@ private struct ImportPlan: View {
                 if !rated.isEmpty {
                     LabeledContent {
                         // Until all are found, it would leave out photos that have stars.
-                        Button("Keep Only These", action: importer.keepOnlyRated).help("Selects the \(contents(rated)) with stars, in every shoot, and leaves out all others").disabled(isLooking)
+                        Button("Keep Only These", action: importer.keepOnlyRated).help(loc("Selects the \(contents(rated)) with stars, in every shoot, and leaves out all others")).disabled(isLooking)
                     } label: {
-                        Label("\(contents(rated)) with stars", systemImage: "star").monospacedDigit()
+                        Label(loc("\(contents(rated)) with stars"), systemImage: "star").monospacedDigit()
                     }
                 }
                 if isAsked, isLooking {
                     ProgressView(value: Double(importer.starsInAll - importer.starsToFind), total: Double(importer.starsInAll)) {
-                        Text("Looking for stars, \(count(importer.starsToFind, "photo")) to go").monospacedDigit()
+                        Text(loc("Looking for stars, \(count(importer.starsToFind, "photo")) to go")).monospacedDigit()
                     }
                 } else if isAsked, importer.canFindStars {
                     Button("Find Photos Rated on the Camera", systemImage: "star", action: importer.findStars)
@@ -667,13 +668,13 @@ private struct ImportPlan: View {
         if isCopying {
             Section("Importing") {
                 ProgressView(value: Double(importer.progress.bytes), total: Double(max(importer.progress.allBytes, 1))) {
-                    Text("\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files")
+                    Text(loc("\(importer.progress.files.formatted()) of \(importer.progress.allFiles.formatted()) files"))
                 } currentValueLabel: {
                     Text(importer.progress.secondsLeft.map(ClockText.wait) ?? " ")
                 }
                 .monospacedDigit()
                 Button("Start Culling", action: importer.cullImported).disabled(!importer.canCull)
-                    .tip("Cull the photos that are here already. The others join them as they arrive", .cullImported)
+                    .tip(loc("Cull the photos that are here already. The others join them as they arrive"), .cullImported)
             }
         } else if let summary = importer.summary {
             Section("Last Import") { result(summary) }
@@ -682,21 +683,21 @@ private struct ImportPlan: View {
 
     @ViewBuilder private func result(_ summary: ImportModel.Summary) -> some View {
         let done = [summary.photos > 0 || summary.movies == 0 ? count(summary.photos, "photo") : nil,
-                    summary.movies > 0 ? count(summary.movies, "movie") : nil].compactMap { $0 }.joined(separator: " and ")
+                    summary.movies > 0 ? count(summary.movies, "movie") : nil].compactMap { $0 }.reduce("") { $0.isEmpty ? $1 : both([$0, $1]) }
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(done) imported").fontWeight(.semibold)
+            Text(loc("\(done) imported")).fontWeight(.semibold)
             if summary.left > 0 {
                 // What is still on the card is counted below, unless the card is gone.
-                Text("\(importer.remaining.isEmpty ? "\(count(summary.left, "file")) not copied yet. " : "")The originals are untouched.").foregroundStyle(.secondary)
+                Text(loc("\(importer.remaining.isEmpty ? loc("\(count(summary.left, "file")) not copied yet. ") : "")The originals are untouched.")).foregroundStyle(.secondary)
             }
-            if !summary.leftOut.isEmpty { Label("\(contents(summary.leftOut)) left out, not on this Mac", systemImage: "minus.circle") }
+            if !summary.leftOut.isEmpty { Label(loc("\(contents(summary.leftOut)) left out, not on this Mac"), systemImage: "minus.circle") }
             if summary.bytes > 0 {
                 Text("Each copy was read back and checked.").foregroundStyle(.secondary)
-                Text("\(size(summary.bytes)) at \(size(Int(Double(summary.bytes) / max(summary.seconds, 0.001))))/s")
+                Text(loc("\(size(summary.bytes)) at \(size(Int(Double(summary.bytes) / max(summary.seconds, 0.001))))/s"))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 if summary.secondCopies > 0 {
-                    Label(summary.isOnTwoDrives ? "\(count(summary.secondCopies, "file")) safe on two drives" : "\(count(summary.secondCopies, "file")) copied twice",
+                    Label(summary.isOnTwoDrives ? loc("\(count(summary.secondCopies, "file")) safe on two drives") : loc("\(count(summary.secondCopies, "file")) copied twice"),
                           systemImage: summary.isOnTwoDrives ? "checkmark.shield" : "doc.on.doc").foregroundStyle(.secondary)
                 }
             }
@@ -704,18 +705,18 @@ private struct ImportPlan: View {
         ForEach(Array(summary.problems.prefix(3).enumerated()), id: \.offset) { _, problem in
             warning(problem)
         }
-        if summary.problems.count > 3 { Text("And \(count(summary.problems.count - 3, "more problem")).").foregroundStyle(Theme.alert) }
+        if summary.problems.count > 3 { Text(loc("And \(count(summary.problems.count - 3, "more problem")).")).foregroundStyle(Theme.alert) }
         let remaining = importer.remaining
         if !remaining.isEmpty {
             LabeledContent {
                 if !importer.forgotten.isEmpty { Button("Select Them", action: importer.chooseForgotten) }
             } label: {
-                Label("\(summary.leftOut.isEmpty ? "Not" : "Also not") on this Mac: \(contents(remaining))", systemImage: "exclamationmark.circle").monospacedDigit()
+                Label(summary.leftOut.isEmpty ? loc("Not on this Mac: \(contents(remaining))") : loc("Also not on this Mac: \(contents(remaining))"), systemImage: "exclamationmark.circle").monospacedDigit()
             }
         }
         if importer.canCull || !summary.folders.isEmpty {
             HStack {
-                if importer.canCull { Button("Cull These Photos", action: importer.cullImported).tip("Look at them one by one", .cullImported) }
+                if importer.canCull { Button("Cull These Photos", action: importer.cullImported).tip(loc("Look at them one by one"), .cullImported) }
                 if !summary.folders.isEmpty { Button("Show in Finder", action: importer.showInFinder) }
             }
         }
@@ -729,7 +730,7 @@ private struct DuplicateQuestion: ViewModifier {
 
     func body(content: Content) -> some View {
         let new = importer.question.new, twice = importer.question.twice.count
-        content.alert("\(contents(importer.question.twice)) already on this Mac", isPresented: $importer.asksAboutDuplicates) {
+        content.alert(loc("\(contents(importer.question.twice)) already on this Mac"), isPresented: $importer.asksAboutDuplicates) {
             if new > 0 {
                 Button("Import Only New Photos", action: importer.startWithoutDuplicates).keyboardShortcut(.defaultAction)
                 Button("Import All Again", action: importer.start)
@@ -740,9 +741,9 @@ private struct DuplicateQuestion: ViewModifier {
                 Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
             }
         } message: {
-            Text((new > 0 ? "\(new == 1 ? "1 other is" : "\(new.formatted()) others are") new. " : "") + place
-                + (twice == 1 ? "Importing it again makes a second copy. The one you have stays as it is."
-                    : "Importing them again makes a second copy of each. The ones you have stay as they are."))
+            Text((new > 0 ? new == 1 ? loc("1 other is new. ") : loc("\(new.formatted()) others are new. ") : "") + place
+                + (twice == 1 ? loc("Importing it again makes a second copy. The one you have stays as it is.")
+                    : loc("Importing them again makes a second copy of each. The ones you have stay as they are.")))
         }
         // A button that Return presses does not get the Escape key as well.
         .onChange(of: importer.asksAboutDuplicates) { _, isOpen in
@@ -757,8 +758,8 @@ private struct DuplicateQuestion: ViewModifier {
 
     private var place: String {
         let folders = importer.question.folders
-        let start = importer.question.twice.count == 1 ? "The copy is in" : "The copies are in"
-        return folders.isEmpty ? "" : "\(start) “\(folders[0])”" + (folders.count == 1 ? ". " : " and \(count(folders.count - 1, "more folder")). ")
+        let start = importer.question.twice.count == 1 ? loc("The copy is in") : loc("The copies are in")
+        return folders.isEmpty ? "" : "\(start) “\(folders[0])”" + (folders.count == 1 ? ". " : loc(" and \(count(folders.count - 1, "more folder")). "))
     }
 }
 
@@ -777,11 +778,11 @@ private struct StartButton: View {
 
     private var label: String {
         let all = importer.chosenCount, movies = importer.chosenMovies
-        if all == 0 { return "Import" }
-        let what = movies == 0 ? count(all, "Photo") : movies == all ? count(all, "Movie") : "\(all.formatted()) Items"
+        if all == 0 { return loc("Import") }
+        let what = movies == 0 ? count(all, "Photo") : movies == all ? count(all, "Movie") : loc("\(all.formatted()) Items")
         let twice = importer.duplicates.count
         // The dots say that a question comes first.
-        return "Import \(what)" + (twice == 0 ? "" : twice == all ? " Again…" : "…")
+        return loc("Import \(what)") + (twice == 0 ? "" : twice == all ? loc(" Again…") : "…")
     }
 }
 
@@ -861,7 +862,7 @@ private struct PauseControl: View {
     }
 
     private var title: String {
-        ImportModel.pauses[importer.pauseIndex].map(ClockText.length) ?? "By Day Only"
+        ImportModel.pauses[importer.pauseIndex].map(ClockText.length) ?? loc("By Day Only")
     }
 }
 
@@ -892,7 +893,7 @@ private struct ShotPicture: View, Equatable {
         let isOut = importer.choices.excluded.contains(shot.id), isIn = isChosen && !isOut
         let isOnMac = importer.isOnMac(shot)
         let isCopying = importer.phase == .copying
-        let change = together > 1 ? (isIn ? "Leave \(together) Photos Out" : "Include \(together) Photos") : isIn ? "Leave Photo Out" : "Include Photo"
+        let change = together > 1 ? (isIn ? loc("Leave \(together) Photos Out") : loc("Include \(together) Photos")) : isIn ? loc("Leave Photo Out") : loc("Include Photo")
         ZStack {
             Theme.raised
             if let picture { Image(decorative: picture, scale: 1).resizable().scaledToFit().opacity(isOut ? 0.3 : 1) }
@@ -930,13 +931,13 @@ private struct ShotPicture: View, Equatable {
                 }
                 .buttonStyle(.plain)
                 .disabled(isCopying)
-                .help(isIn ? "Leave out (Space)" : "Include (Space)")
+                .help(isIn ? loc("Leave out (Space)") : loc("Include (Space)"))
             }
         }
-        .help("\(shot.name), \(ClockText.time(shot.taken))\(isOnMac ? ", on this Mac" : "")")
+        .help("\(shot.name), \(ClockText.time(shot.taken))\(isOnMac ? loc(", on this Mac") : "")")
         .accessibilityElement()
         .accessibilityLabel(shot.name)
-        .accessibilityValue((isOut ? "Left out" : isOnMac ? "On this Mac" : isChosen ? "Included" : "In a shoot that is not chosen")
+        .accessibilityValue((isOut ? loc("Left out") : isOnMac ? loc("On this Mac") : isChosen ? loc("Included") : loc("In a shoot that is not chosen"))
             + (stars > 0 ? ", \(count(stars, "star"))" : ""))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, select)
@@ -963,10 +964,10 @@ struct ImportButton: View {
         let left = importer.progress.secondsLeft.map { ". " + ClockText.wait($0) } ?? ""
         let symbol = importer.needsLook ? "exclamationmark.triangle" : "square.and.arrow.down"
         let button = Button("Import Photos", systemImage: symbol) { importer.isOpen = true }
-            .help(isCopying && !importer.needsLook ? "Importing, \(count(waiting, "file")) to go\(left)"
-                : keys.tip(importer.needsLook ? "Some photos were not copied. Click to see why"
-                    : raws > 0 && raws == waiting ? "Import \(count(raws, "RAW file")) that are only on the card"
-                    : waiting > 0 ? "Import \(count(waiting, "new photo"))" : "Import photos from the camera or a card", .importPhotos))
+            .help(isCopying && !importer.needsLook ? loc("Importing, \(count(waiting, "file")) to go\(left)")
+                : keys.tip(importer.needsLook ? loc("Some photos were not copied. Click to see why")
+                    : raws > 0 && raws == waiting ? loc("Import \(count(raws, "RAW file")) that are only on the card")
+                    : waiting > 0 ? loc("Import \(count(waiting, "new photo"))") : loc("Import photos from the camera or a card"), .importPhotos))
         if #available(macOS 26, *) { button.badge(waiting) } else { button }
     }
 }
@@ -978,12 +979,12 @@ private struct LockedPhotos: View {
     @Environment(\.openWindow) private var openWindow
 
     private var isBefore: Bool { importer.limit(importer.source?.isDemo == true) == .distantPast }
-    private var title: String { "\(count(importer.lockedCount, isAll ? "photo" : "more photo")) on \(importer.sourceName)" }
+    private var title: String { loc("\(count(importer.lockedCount, isAll ? "photo" : "more photo")) on \(importer.sourceName)") }
     private var text: String {
-        isBefore ? "They are not on this Mac. Start your free trial to import them."
-            : "Taken after your free trial, and not on this Mac. Unlock Clickstop to import them, or copy them in Finder."
+        isBefore ? loc("They are not on this Mac. Start your free trial to import them.")
+            : loc("Taken after your free trial, and not on this Mac. Unlock Clickstop to import them, or copy them in Finder.")
     }
-    private var button: some View { Button(isBefore ? "Free Trial\u{2026}" : "Unlock\u{2026}") { openWindow(id: Purchases.window) } }
+    private var button: some View { Button(isBefore ? loc("Free Trial\u{2026}") : loc("Unlock\u{2026}")) { openWindow(id: Purchases.window) } }
 
     var body: some View {
         if isAll {
@@ -1016,7 +1017,7 @@ struct ImportRow: View {
                 LabeledContent {
                     Button("Import…") { close(); importer.isOpen = true }
                 } label: {
-                    Text("\(count(waiting, "new photo")) on \(importer.sourceName)").monospacedDigit()
+                    Text(loc("\(count(waiting, "new photo")) on \(importer.sourceName)")).monospacedDigit()
                     Text("Sort them into shoots by day and time.")
                 }
             }
@@ -1026,7 +1027,8 @@ struct ImportRow: View {
 
 // MARK: Words
 
-private func count(_ number: Int, _ word: String) -> String { "\(number.formatted()) \(word)\(number == 1 ? "" : "s")" }
+/// - Parameter word: in English, for one. The translations have "1 photo" and "%@ photos" for each word that is used here.
+private func count(_ number: Int, _ word: String) -> String { number == 1 ? loc(key: "1 \(word)") : loc(key: "%@ \(word)s", number.formatted()) }
 
 private func contents(_ shots: [CardShot]) -> String {
     let movies = shots.filter(\.isMovie).count
@@ -1041,7 +1043,7 @@ private enum ClockText {
     static func day(_ date: Date) -> String { text(date, .init(date: .complete)) }
     static func time(_ date: Date) -> String { text(date, .init(time: .shortened)) }
     static func range(_ start: Date, _ end: Date) -> String {
-        time(start) == time(end) ? time(start) : "\(time(start)) to \(time(end))"
+        time(start) == time(end) ? time(start) : loc("\(time(start)) to \(time(end))")
     }
 
     private static func text(_ date: Date, _ style: Date.FormatStyle) -> String {
@@ -1053,12 +1055,12 @@ private enum ClockText {
     static func length(_ seconds: TimeInterval) -> String {
         let minutes = Int((seconds / 60).rounded())
         let (hours, rest) = (minutes / 60, minutes % 60)
-        if hours == 0 { return "\(rest) min" }
-        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+        if hours == 0 { return loc("\(rest) min") }
+        return rest == 0 ? "\(hours) h" : loc("\(hours) h \(rest) min")
     }
 
     static func wait(_ seconds: TimeInterval) -> String {
-        seconds < 60 ? "Less than a minute left" : "About \(length(seconds)) left"
+        seconds < 60 ? loc("Less than a minute left") : loc("About \(length(seconds)) left")
     }
 }
 

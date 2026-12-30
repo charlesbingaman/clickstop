@@ -4,6 +4,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The page of a large photo in the library and on a card. Beside the live view, ShootingView puts the same parts together, with the
 /// shutter button below the column.
@@ -86,7 +87,7 @@ struct CullTools: ViewModifier {
 
     private var subtitle: String {
         let shoot = desk.current.flatMap { library.shootTitle(of: $0.id) }.map { "\($0), " } ?? ""
-        return "\(shoot)\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked"
+        return loc("\(shoot)\(desk.tally.marked) of \(desk.items.count) marked, \(desk.tally.picked) picked")
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -101,11 +102,11 @@ struct CullTools: ViewModifier {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
             Button { _ = input.run(.export) } label: {
-                Text(desk.tally.picked == 0 ? "Export" : desk.tally.picked == 1 ? "Export 1 Pick" : "Export \(desk.tally.picked) Picks").toolbarWords()
+                Text(desk.tally.picked == 0 ? loc("Export") : desk.tally.picked == 1 ? loc("Export 1 Pick") : loc("Export \(desk.tally.picked) Picks")).toolbarWords()
             }
                 .prominentInToolbar()
                 .disabled(desk.items.isEmpty)
-                .tip("Send the picked photos, or this one if none is picked, to AirDrop, Mail, a folder or Lightroom Classic", .export)
+                .tip(loc("Send the picked photos, or this one if none is picked, to AirDrop, Mail, a folder or Lightroom Classic"), .export)
         }
     }
 }
@@ -116,25 +117,25 @@ struct CullOptions: View {
     var isMenu = true
 
     /// Menus write every word large, settings only the first.
-    private func words(_ title: String) -> String { isMenu ? title : title.prefix(1) + title.dropFirst().lowercased() }
+    private func words(_ title: String) -> String { isMenu || !WordTable.shared.isEnglish ? title : title.prefix(1) + title.dropFirst().lowercased() }
 
     var body: some View {
         Toggle(isOn: $settings.choices.cull.movesOn) {
-            Text(words("Auto-Advance on Rating"))
+            Text(words(loc("Auto-Advance on Rating")))
             // Menus would show it as a second line.
             if !isMenu { Text("Shows the next photo after a flag, stars or a color") }
         }
         .help("Shows the next photo after a flag, stars or a color")
-        Picker(words("Group Photos Taken Within"), selection: $settings.choices.cull.pause) {
+        Picker(words(loc("Group Photos Taken Within")), selection: $settings.choices.cull.pause) {
             ForEach(PhotoGroups.pauses, id: \.self) { Text(CullChoices.title(ofPause: $0)).tag($0) }
         }
-        Toggle(words("Suggest Closed Eyes and Missed Focus"), isOn: $settings.choices.cull.showsSuggestions)
+        Toggle(words(loc("Suggest Closed Eyes and Missed Focus")), isOn: $settings.choices.cull.showsSuggestions)
             .help("Found on this Mac. Nothing is ever marked for you.")
         if isMenu { Divider() }
-        Toggle(words("Show Focus Points"), isOn: $settings.choices.cull.showsFocusPoints)
-        Toggle(words("Show Marking Bar"), isOn: $settings.choices.cull.showsBar)
-        Picker(words("Write Over the Photo"), selection: $settings.choices.cull.info) {
-            ForEach(CullChoices.Info.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        Toggle(words(loc("Show Focus Points")), isOn: $settings.choices.cull.showsFocusPoints)
+        Toggle(words(loc("Show Marking Bar")), isOn: $settings.choices.cull.showsBar)
+        Picker(words(loc("Write Over the Photo")), selection: $settings.choices.cull.info) {
+            ForEach(CullChoices.Info.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
         }
     }
 }

@@ -1,5 +1,6 @@
 import Cameras
 import Foundation
+import Words
 
 /// The camera's clock. See `CardFile.taken` for why it runs on GMT here.
 public enum CameraClock {
@@ -112,12 +113,12 @@ public struct CardShoot: Identifiable, Equatable, Sendable {
     }
 
     private var timeOfDay: String {
-        if end.timeIntervalSince(start) > 7 * Self.hour { return "Whole day" }
+        if end.timeIntervalSince(start) > 7 * Self.hour { return loc("Whole day") }
         switch CameraClock.hour(of: start.addingTimeInterval(end.timeIntervalSince(start) / 2)) {
-        case 5..<12: return "Morning"
-        case 12..<17: return "Afternoon"
-        case 17..<22: return "Evening"
-        default: return "Night"
+        case 5..<12: return loc("Morning")
+        case 12..<17: return loc("Afternoon")
+        case 17..<22: return loc("Evening")
+        default: return loc("Night")
         }
     }
 }

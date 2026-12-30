@@ -4,6 +4,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 extension ToolSymbol {
     static let adjust = "slider.horizontal.below.sun.max", crop = "crop", gray = "eyedropper"
@@ -44,7 +45,7 @@ struct AdjustCard: View {
                     if desk.lookForNew != nil {
                         Divider().padding(.vertical, 6)
                         HStack(alignment: .firstTextBaseline) {
-                            Text("New photos get \(desk.lookForNew?.look.words ?? "")").foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                            Text(loc("New photos get \(desk.lookForNew?.look.words ?? "")")).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                             Spacer()
                             Button("Stop") { desk.useForNewPhotos(false) }
                         }
@@ -88,16 +89,16 @@ private struct AdjustButtons: View, Equatable {
 
     var body: some View {
         HStack(spacing: 0) {
-            button("Click something gray in the photo", ToolSymbol.gray, isOn: shown.isPicking, action: desk.togglePickingGray)
-            button("Crop", ToolSymbol.crop, .crop, isOn: shown.isCropping, action: desk.toggleCropping)
+            button(loc("Click something gray in the photo"), ToolSymbol.gray, isOn: shown.isPicking, action: desk.togglePickingGray)
+            button(loc("Crop"), ToolSymbol.crop, .crop, isOn: shown.isCropping, action: desk.toggleCropping)
             more
         }
     }
 
     private var more: some View {
         Menu {
-            Button("Apply to Its Group of \(shown.group)") { if let photo = desk.current { desk.giveLook(to: desk.group(of: photo.id)) } }.disabled(shown.group < 2)
-            Button("Apply to All \(shown.all) Photos") { desk.giveLook(to: desk.items) }.disabled(shown.all < 2)
+            Button(loc("Apply to Its Group of \(shown.group)")) { if let photo = desk.current { desk.giveLook(to: desk.group(of: photo.id)) } }.disabled(shown.group < 2)
+            Button(loc("Apply to All \(shown.all) Photos")) { desk.giveLook(to: desk.items) }.disabled(shown.all < 2)
             if shown.takesNew {
                 Divider()
                 Toggle("Use for New Photos", isOn: Binding(get: { desk.lookForNew != nil }, set: { desk.useForNewPhotos($0) })).disabled(shown.isEmpty && !shown.isForNew)
@@ -145,7 +146,7 @@ private struct AdjustFoot: View, Equatable {
         HStack {
             Toggle("Original", isOn: Binding(get: { desk.showsOriginal }, set: { _ in desk.toggleOriginal() }))
                 .toggleStyle(.button).disabled(!shown.changesLight)
-                .tip("Show exposure and colors as the camera made them", .showOriginal)
+                .tip(loc("Show exposure and colors as the camera made them"), .showOriginal)
             Spacer()
             Button("Reset") { desk.resetAdjustment() }.disabled(shown.isEmpty)
                 .help("Remove exposure, white balance and crop")
@@ -178,7 +179,7 @@ private struct AdjustRow: View, Equatable {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(slider.rawValue).foregroundStyle(Theme.soft).frame(width: 56, height: 28, alignment: .leading)
+            Text(loc(key: slider.rawValue)).foregroundStyle(Theme.soft).frame(width: 56, height: 28, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { desk.resetAdjustment(slider) }
                 .accessibilityHidden(true)
@@ -208,9 +209,9 @@ private struct AdjustRow: View, Equatable {
     private var tip: String {
         let pair: [KeyCommand] = switch slider { case .exposure: [.darker, .brighter]; case .temperature: [.cooler, .warmer]; case .tint: [] }
         let names = pair.compactMap { keys.shortcut(for: $0)?.title }
-        let start = slider == .exposure || !shown.isRaw ? "0" : "as shot"
-        return (slider == .exposure ? "Scroll here for thirds of a stop" : "Scroll here to change it") + ", click the number to type one, double-click the name for \(start)"
-            + (names.isEmpty ? "" : " (\(names.joined(separator: " and ")))")
+        let start = slider == .exposure || !shown.isRaw ? "0" : loc("as shot")
+        return (slider == .exposure ? loc("Scroll here for thirds of a stop") : loc("Scroll here to change it")) + loc(", click the number to type one, double-click the name for \(start)")
+            + (names.isEmpty ? "" : " (\(both(names)))")
     }
 }
 
@@ -245,7 +246,7 @@ private struct LookValue: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Type a number for \(name)").accessibilityValue(words)
+                .accessibilityLabel(loc("Type a number for \(name)")).accessibilityValue(words)
             }
         }
         .frame(width: 58, height: 28)
@@ -388,7 +389,7 @@ struct CropEditor: View {
                 .onDisappear { NSCursor.arrow.set() }
                 .accessibilityElement()
                 .accessibilityLabel("Crop")
-                .accessibilityValue("\(Int((box.area.width * 100).rounded())) by \(Int((box.area.height * 100).rounded())) percent of the photo")
+                .accessibilityValue(loc("\(Int((box.area.width * 100).rounded())) by \(Int((box.area.height * 100).rounded())) percent of the photo"))
         }
     }
 
@@ -449,14 +450,14 @@ struct CropBar: View {
     var body: some View {
         HStack(spacing: 2) {
             Menu {
-                choice("Original", desk.originalRatio)
-                choice("Free", nil)
+                choice(loc("Original"), desk.originalRatio)
+                choice(loc("Free"), nil)
                 Divider()
                 ForEach(FrameRatio.usual.filter { $0 != desk.originalRatio }, id: \.self) { choice($0.name, $0) }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "aspectratio").font(.system(size: 17, weight: .medium))
-                    Text(desk.cropRatio.map { $0 == desk.originalRatio ? "Original" : $0.name } ?? "Free").font(Theme.text(13)).monospacedDigit()
+                    Text(desk.cropRatio.map { $0 == desk.originalRatio ? loc("Original") : $0.name } ?? loc("Free")).font(Theme.text(13)).monospacedDigit()
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
                 }
                 .padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle())
@@ -464,12 +465,12 @@ struct CropBar: View {
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             .help("Shape of the crop")
             .accessibilityLabel("Shape of the crop")
-            BarButton(name: "Upright or wide (X)", symbol: "rectangle.portrait.rotate", action: desk.flipCrop)
-            BarButton(name: "The whole photo", symbol: "arrow.up.left.and.arrow.down.right") { desk.crop(to: CropBox()); desk.chooseCropRatio(nil) }
+            BarButton(name: loc("Upright or wide (X)"), symbol: "rectangle.portrait.rotate", action: desk.flipCrop)
+            BarButton(name: loc("The whole photo"), symbol: "arrow.up.left.and.arrow.down.right") { desk.crop(to: CropBox()); desk.chooseCropRatio(nil) }
                 .dimmed(desk.cropping?.isWhole != false)
             BarDivider()
-            words("Cancel", weight: .regular, action: desk.cancelCrop).help("Leave the crop as it was (Esc)")
-            words("Done", weight: .semibold, action: desk.finishCrop).help("Keep this crop (Return)")
+            words(loc("Cancel"), weight: .regular, action: desk.cancelCrop).help("Leave the crop as it was (Esc)")
+            words(loc("Done"), weight: .semibold, action: desk.finishCrop).help("Keep this crop (Return)")
         }
         .padding(.horizontal, 10)
         .frame(height: 56)
@@ -514,11 +515,11 @@ extension PhotoDesk {
         let far = event.modifierFlags.contains(.shift) ? 0.05 : 0.005
         func move(_ x: Double, _ y: Double) { crop(to: box.dragged(.inside, by: CGSize(width: x * far, height: y * far))) }
         switch (key, event.charactersIgnoringModifiers) {
-        case ("Left", _): move(-1, 0)
-        case ("Right", _): move(1, 0)
-        case ("Up", _): move(0, -1)
-        case ("Down", _): move(0, 1)
-        case ("Return", _): finishCrop()
+        case (loc("Left"), _): move(-1, 0)
+        case (loc("Right"), _): move(1, 0)
+        case (loc("Up"), _): move(0, -1)
+        case (loc("Down"), _): move(0, 1)
+        case (loc("Return"), _): finishCrop()
         case ("X", _): if !event.isARepeat { flipCrop() }
         case (_, "+"), (_, "="): crop(to: box.scaled(by: 1.03))
         case (_, "-"): crop(to: box.scaled(by: 1 / 1.03))

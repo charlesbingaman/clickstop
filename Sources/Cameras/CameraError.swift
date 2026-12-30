@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 public enum CameraError: Error, Equatable, LocalizedError {
     /// The camera answered with a code of its own.
@@ -28,22 +29,22 @@ public enum CameraError: Error, Equatable, LocalizedError {
         case .refused(let operation, let response):
             // The codes are for whoever looks into it.
             return "\(Self.meaning(of: response)) (\(hex(operation)), \(hex(response)))"
-        case .malformedReply: return "The camera sent a reply that could not be read. If this comes back, turn the camera off and on."
-        case .noReply: return "The camera stopped answering. Check that it is on, and that both ends of the cable sit firmly."
-        case .disconnected: return "The camera is disconnected. Check the cable."
+        case .malformedReply: return loc("The camera sent a reply that could not be read. If this comes back, turn the camera off and on.")
+        case .noReply: return loc("The camera stopped answering. Check that it is on, and that both ends of the cable sit firmly.")
+        case .disconnected: return loc("The camera is disconnected. Check the cable.")
         case .linkFailed(let reason): return reason
         case .notFocused:
-            return "The camera would not fire. It probably could not focus, as in dim light or with the lens cap on."
+            return loc("The camera would not fire. It probably could not focus, as in dim light or with the lens cap on.")
         case .shortTransfer(let expected, let received):
-            return "The photo is incomplete: \(received) of \(expected) bytes arrived."
-        case .notTaken(_, let value): return "The camera did not change to \(value.name)."
-        case .recordingNotTaken(let isOn): return isOn ? "The camera did not start to record." : "The camera did not stop recording. Stop it on the camera."
-        case .cardHidden: return "This camera hides its memory card while the computer controls it. Put the card into a reader."
+            return loc("The photo is incomplete: \(received) of \(expected) bytes arrived.")
+        case .notTaken(_, let value): return loc("The camera did not change to \(value.name).")
+        case .recordingNotTaken(let isOn): return isOn ? loc("The camera did not start to record.") : loc("The camera did not stop recording. Stop it on the camera.")
+        case .cardHidden: return loc("This camera hides its memory card while the computer controls it. Put the card into a reader.")
         case .wrongConnection:
-            return "The camera is not set to be controlled. On a Sony, choose USB Connection > PC Remote in its Setup menu, and plug the cable in again."
-        case .noLiveViewInMovieMode: return "This camera does not start live view while it is set to movies. Choose a photo mode on the camera, such as Auto or M."
-        case .tooLarge: return "It is over 4 GB, which this camera cannot send whole."
-        case .notSupported: return "This camera cannot do that from the computer."
+            return loc("The camera is not set to be controlled. On a Sony, choose USB Connection > PC Remote in its Setup menu, and plug the cable in again.")
+        case .noLiveViewInMovieMode: return loc("This camera does not start live view while it is set to movies. Choose a photo mode on the camera, such as Auto or M.")
+        case .tooLarge: return loc("It is over 4 GB, which this camera cannot send whole.")
+        case .notSupported: return loc("This camera cannot do that from the computer.")
         }
     }
 
@@ -59,15 +60,15 @@ public enum CameraError: Error, Equatable, LocalizedError {
     /// What a response code means, and what helps.
     private static func meaning(of response: UInt16) -> String {
         switch response {
-        case 0: "The camera refused without saying why. If this comes back, turn the camera off and on."
-        case 0x2019: "The camera is busy. Close the menu on its screen or wait a moment, and try again."
-        case 0x2005, 0x2006, 0x200A: "This camera does not have that function."
-        case 0x200C: "The memory card is full. Change it, or make room on it."
-        case 0x200D, 0x200E: "The memory card is locked. Slide the switch on its side, or use another one."
-        case 0x2013: "The camera has no memory card it can write to. Put one in and close the door."
-        case 0x201B, 0x201C, 0x201D: "The camera does not take that value now. It can depend on the shooting mode or the lens."
-        case 0xA102: "The camera is not ready yet. Try again in a moment."
-        default: "The camera refused. Try again, or turn it off and on."
+        case 0: loc("The camera refused without saying why. If this comes back, turn the camera off and on.")
+        case 0x2019: loc("The camera is busy. Close the menu on its screen or wait a moment, and try again.")
+        case 0x2005, 0x2006, 0x200A: loc("This camera does not have that function.")
+        case 0x200C: loc("The memory card is full. Change it, or make room on it.")
+        case 0x200D, 0x200E: loc("The memory card is locked. Slide the switch on its side, or use another one.")
+        case 0x2013: loc("The camera has no memory card it can write to. Put one in and close the door.")
+        case 0x201B, 0x201C, 0x201D: loc("The camera does not take that value now. It can depend on the shooting mode or the lens.")
+        case 0xA102: loc("The camera is not ready yet. Try again in a moment.")
+        default: loc("The camera refused. Try again, or turn it off and on.")
         }
     }
 
