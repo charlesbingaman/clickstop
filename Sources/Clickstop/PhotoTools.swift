@@ -6,6 +6,7 @@ import Shoots
 import Shortcuts
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 // MARK: Notes
 
@@ -46,25 +47,25 @@ struct CameraNotes {
         let shutter = parts.first { $0.hasSuffix(" s") }, aperture = parts.first { $0.hasPrefix("f/") }, length = parts.first { $0.hasSuffix(" mm") }
         let iso = facts.iso.map { "\($0)" }
         let exposure: KeyValuePairs<String, String?> = [
-            "Shutter speed": shutter, "Aperture": aperture, "ISO": iso, "Compensation": bias,
-            "Mode": details.program, "Metering": details.metering, "Flash": details.flash,
+            loc("Shutter speed"): shutter, loc("Aperture"): aperture, loc("ISO"): iso, loc("Compensation"): bias,
+            loc("Mode"): details.program, loc("Metering"): details.metering, loc("Flash"): details.flash,
         ]
         let color: KeyValuePairs<String, String?> = [
-            "White balance": details.whiteBalance, "Picture style": details.pictureStyle, "Color space": details.colorSpace,
+            loc("White balance"): details.whiteBalance, loc("Picture style"): details.pictureStyle, loc("Color space"): details.colorSpace,
         ]
         let camera: KeyValuePairs<String, String?> = [
-            "Camera": facts.camera, "Serial number": details.serialNumber, "Firmware": details.firmware,
-            "Lens": facts.lens, "Focal length": length, "Lens serial number": details.lensSerialNumber,
+            loc("Camera"): facts.camera, loc("Serial number"): details.serialNumber, loc("Firmware"): details.firmware,
+            loc("Lens"): facts.lens, loc("Focal length"): length, loc("Lens serial number"): details.lensSerialNumber,
         ]
-        let rights: KeyValuePairs<String, String?> = ["Photographer": details.artist, "Copyright": details.copyright]
-        let groups = [group("Exposure", exposure), group("Color", color), group("Camera", camera), group("Rights", rights)]
+        let rights: KeyValuePairs<String, String?> = [loc("Photographer"): details.artist, loc("Copyright"): details.copyright]
+        let groups = [group(loc("Exposure"), exposure), group(loc("Color"), color), group(loc("Camera"), camera), group(loc("Rights"), rights)]
         return groups.filter { !$0.lines.isEmpty }
     }
 
     /// "+0.7 EV". Nothing without compensation.
     private var bias: String? {
         guard let value = facts.exposureBias, value != 0 else { return nil }
-        return "\(value > 0 ? "+" : "−")\(abs(value).formatted(.number.precision(.fractionLength(0...1)))) EV"
+        return loc("\(value > 0 ? "+" : "−")\(abs(value).formatted(.number.precision(.fractionLength(0...1)))) EV")
     }
 }
 
@@ -128,8 +129,8 @@ private struct NotesList: View {
     var body: some View {
         let layout = isWide ? AnyLayout(GroupFlow()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
         layout {
-            group("File", [("Name", item.name), ("Files", files), ("Taken", item.record.facts?.taken.map { $0.formatted(PhotoRecord.time) }),
-                            ("Dimensions", item.record.pictureSize.map { "\(Int($0.width)) × \(Int($0.height))" })])
+            group(loc("File"), [(loc("Name"), item.name), (loc("Files"), files), (loc("Taken"), item.record.facts?.taken.map { $0.formatted(PhotoRecord.time) }),
+                            (loc("Dimensions"), item.record.pictureSize.map { "\(Int($0.width)) × \(Int($0.height))" })])
             ForEach(notes?.groups ?? []) { group in self.group(group.name, group.lines.map { ($0.name, $0.value) }) }
         }
         .padding(14)
@@ -220,7 +221,7 @@ struct PhotoAssistants: View {
         Divider()
         Toggle(isOn: $settings.choices.cull.showsGuides) { Label("Grid Lines", systemImage: ToolSymbol.grid) }
         Menu("Grid Design") { GridItems(settings: settings, isPhoto: true) }
-        GridSetPicker(settings: settings, isPhoto: true, title: "Grid Line Set")
+        GridSetPicker(settings: settings, isPhoto: true, title: loc("Grid Line Set"))
         CropPicker(settings: settings).disabled(!settings.choices.cull.showsGuides)
         Divider()
         Button("Rotate Left", systemImage: "rotate.left") { desk.turn(by: -90) }
@@ -234,8 +235,8 @@ struct ToneLimitRows: View {
 
     var body: some View {
         let limits = $settings.choices.cull.limits
-        row("Highlights from", limits.highlights, ToneLimits.highlightRange)
-        row("Shadows up to", limits.shadows, ToneLimits.shadowRange)
+        row(loc("Highlights from"), limits.highlights, ToneLimits.highlightRange)
+        row(loc("Shadows up to"), limits.shadows, ToneLimits.shadowRange)
         LabeledContent("Usual limits") { Button("Reset") { settings.choices.cull.limits = ToneLimits() }.disabled(settings.choices.cull.limits == ToneLimits()) }
     }
 
@@ -320,8 +321,8 @@ enum OpenWith {
         let panel = NSOpenPanel()
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowedContentTypes = [.application]
-        panel.message = records.count == 1 ? "Choose an app to open “\(records[0].name)”." : "Choose an app to open \(records.count) photos."
-        panel.prompt = "Open"
+        panel.message = records.count == 1 ? loc("Choose an app to open “\(records[0].name)”.") : loc("Choose an app to open \(records.count) photos.")
+        panel.prompt = loc("Open")
         if panel.runModal() == .OK, let app = panel.url { open(records, with: app) }
     }
 }
@@ -336,7 +337,7 @@ struct OpenWithMenu: View {
             if !files.isEmpty, files.count <= OpenWith.most {
                 let apps = OpenWith.apps(for: files)
                 if let usual = apps.usual {
-                    button(usual, "\(usual.name) (default)", files)
+                    button(usual, loc("\(usual.name) (default)"), files)
                     Divider()
                 }
                 ForEach(apps.others) { button($0, $0.name, files) }

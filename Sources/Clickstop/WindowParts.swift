@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import Words
 
 /// The first place of every toolbar in the main window. It is there in each mode, so what follows it never moves.
 struct MarkItem: CustomizableToolbarContent {
@@ -121,6 +122,20 @@ final class SegmentSeat: NSView {
 }
 
 extension NSWindow {
+    /// Makes the Mac measure what is in the toolbar once more. When a window becomes much smaller or larger in one step, it goes on
+    /// with the old widths of what has changed with it: buttons stay in the menu at the end, or lie on each other.
+    func layOutToolbar() {
+        for item in toolbar?.items ?? [] {
+            var next = item.view
+            while let view = next {
+                view.invalidateIntrinsicContentSize()
+                (view.needsUpdateConstraints, view.needsLayout) = (true, true)
+                next = view.superview
+            }
+            item.view?.window?.layoutIfNeeded()
+        }
+    }
+
     /// Whether the toolbar of a window lies in this one. In full screen it does so in another window, together with the title
     /// bar, and that says that it has no toolbar.
     var holdsToolbar: Bool {
@@ -389,7 +404,7 @@ struct SidebarEdge: View {
             .help("Drag to resize. Double-click to reset.")
             .accessibilityElement()
             .accessibilityLabel("Resize the sidebar")
-            .accessibilityValue("\(Int(shown)) points")
+            .accessibilityValue(loc("\(Int(shown)) points"))
             .accessibilityAdjustableAction { set(shown + ($0 == .increment ? 20 : -20)) }
     }
 
@@ -446,7 +461,7 @@ struct SidebarButton: View {
     init(_ place: SidebarPlace) { _isShown = AppStorage(wrappedValue: true, place.shows, store: Storage.defaults) }
 
     var body: some View {
-        LeadingButton(isShown ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left") { isShown.toggle() }
-            .help("\(isShown ? "Hide" : "Show") the list on the left (⌃⌘S)")
+        LeadingButton(isShown ? loc("Hide Sidebar") : loc("Show Sidebar"), systemImage: "sidebar.left") { isShown.toggle() }
+            .help(loc("\(isShown ? loc("Hide") : loc("Show")) the list on the left (⌃⌘S)"))
     }
 }

@@ -2,6 +2,7 @@ import AppKit
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 extension KeyStroke {
     private static let names: [UInt16: String] = [
@@ -209,7 +210,7 @@ extension KeyMap {
     }
 
     /// "Press P on a photo to pick it.", as long as there is a key for it.
-    func advice(_ rest: String, _ command: KeyCommand, else other: String) -> String { shortcut(for: command).map { "Press \($0.title) \(rest)" } ?? other }
+    func advice(_ rest: String, _ command: KeyCommand, else other: String) -> String { shortcut(for: command).map { loc("Press \($0.title) \(rest)") } ?? other }
 }
 
 private struct CommandTip: ViewModifier {

@@ -1,5 +1,6 @@
 import Shoots
 import SwiftUI
+import Words
 
 /// Says what Lightroom Classic needs, with the button that fixes it.
 struct LightroomStatus: View {
@@ -9,7 +10,7 @@ struct LightroomStatus: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(message).fixedSize(horizontal: false, vertical: true)
             if lightroom.waiting > 0 {
-                Text("\(lightroom.waiting) waiting").monospacedDigit()
+                Text(loc("\(lightroom.waiting) waiting")).monospacedDigit()
             }
             if let problem = lightroom.problem {
                 Text(problem).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true)
@@ -23,7 +24,7 @@ struct LightroomStatus: View {
                 EmptyView()
             }
             if lightroom.failed > 0 {
-                Text("\(lightroom.failed) could not be added. The files are safe in their folder.").foregroundStyle(Theme.alert)
+                Text(loc("\(lightroom.failed) could not be added. The files are safe in their folder.")).foregroundStyle(Theme.alert)
                 Button("Try Again", action: lightroom.retryFailed)
             }
         }
@@ -32,21 +33,21 @@ struct LightroomStatus: View {
     private var message: String {
         switch lightroom.state {
         case .notInstalled:
-            return "Lightroom Classic is not on this Mac."
+            return loc("Lightroom Classic is not on this Mac.")
         case .needsSetup:
-            return "Lightroom Classic needs a small plug-in from Clickstop, once."
+            return loc("Lightroom Classic needs a small plug-in from Clickstop, once.")
         case .closed:
-            return "Photos wait here and are added when Lightroom Classic opens."
+            return loc("Photos wait here and are added when Lightroom Classic opens.")
         case .starting:
-            return "Lightroom Classic is opening."
+            return loc("Lightroom Classic is opening.")
         case .needsReopening:
-            return "The Clickstop plug-in is new. Quit and reopen Lightroom Classic once to start it."
+            return loc("The Clickstop plug-in is new. Quit and reopen Lightroom Classic once to start it.")
         case .turnedOff:
-            return "The Clickstop plug-in is turned off. In Lightroom Classic, choose File > Plug-in Manager, select Clickstop and click Enable."
+            return loc("The Clickstop plug-in is turned off. In Lightroom Classic, choose File > Plug-in Manager, select Clickstop and click Enable.")
         case .notAnswering:
-            return "The Clickstop plug-in is installed but does not answer. In Lightroom Classic, choose Library > Plug-in Extras > Clickstop Status to start it."
+            return loc("The Clickstop plug-in is installed but does not answer. In Lightroom Classic, choose Library > Plug-in Extras > Clickstop Status to start it.")
         case .ready:
-            return "Connected. Photos stay in their folder and Lightroom adds them where they are, with no second copy."
+            return loc("Connected. Photos stay in their folder and Lightroom adds them where they are, with no second copy.")
         }
     }
 }

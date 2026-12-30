@@ -3,6 +3,7 @@ import Library
 import LiveTools
 import Shoots
 import SwiftUI
+import Words
 
 /// Copies chosen photos into a folder that the user picks, and says how it went.
 @MainActor
@@ -10,7 +11,7 @@ final class PhotoCopier: ObservableObject {
     @Published private(set) var progress: (done: Int, all: Int)?
     @Published private(set) var result: PhotoCopies.Result?
     /// What it is doing with them.
-    @Published private(set) var word = "Copying"
+    @Published private(set) var word = loc("Copying")
     /// Something else to say about photos that went out, for a moment.
     @Published private(set) var remark: String?
     private var work: Task<Void, Never>?
@@ -26,8 +27,8 @@ final class PhotoCopier: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Copy"
-        panel.message = (photos.count == 1 ? "\(photos[0].name) is copied" : "\(photos.count) photos are copied") + " into the folder you choose. The originals stay where they are."
+        panel.prompt = loc("Copy")
+        panel.message = (photos.count == 1 ? loc("\(photos[0].name) is copied") : loc("\(photos.count) photos are copied")) + loc(" into the folder you choose. The originals stay where they are.")
         let options = NSHostingView(rootView: CopyOptions())
         options.frame.size = options.fittingSize
         panel.accessoryView = options
@@ -47,7 +48,7 @@ final class PhotoCopier: ObservableObject {
 
     /// - Parameter looks: how photos are adjusted and turned, for a finished JPEG of each that is.
     func run(_ copies: PhotoCopies, looks: [URL: (PhotoAdjustment, LiveTurn)] = [:], _ photos: [(record: PhotoRecord, marks: PhotoMarks, words: PhotoDescription?, sketch: Sketch, subfolder: String)]) {
-        begin("Copying", photos.count)
+        begin(loc("Copying"), photos.count)
         work = Task {
             var result = PhotoCopies.Result()
             for (index, photo) in photos.enumerated() {
@@ -59,11 +60,30 @@ final class PhotoCopier: ObservableObject {
         }
     }
 
+    /// Copies photos into a shoot, just as they are.
+    /// - Parameter then: gets the result before it shows, also of a copying that was stopped.
+    func paste(_ photos: [PhotoRecord], into folder: URL, then: @escaping @MainActor (PhotoCopies.Result) async -> Void) {
+        guard work == nil else { return }
+        // Marks go along inside the library and need no file. One that lies beside a RAW does come.
+        let copies = PhotoCopies(folder: folder, writesMarks: false)
+        begin(loc("Copying"), photos.count)
+        work = Task {
+            var result = PhotoCopies.Result()
+            for (index, photo) in photos.enumerated() {
+                guard !Task.isCancelled else { break }
+                result = await Self.copy(photo, PhotoMarks(), nil, Sketch(), nil, "", copies, result)
+                progress = (index + 1, photos.count)
+            }
+            await then(result)
+            end(with: result)
+        }
+    }
+
     /// Makes a JPEG of each photo.
     /// - Parameter then: takes the files, if they go on from the folder to somewhere else.
     func export(_ photos: [ExportedPhoto], longEdge: Int?, to folder: URL, then: (@MainActor ([URL]) -> Void)? = nil) {
         guard work == nil else { return }
-        begin(then == nil ? "Exporting" : "Preparing", photos.count)
+        begin(then == nil ? loc("Exporting") : loc("Preparing"), photos.count)
         work = Task {
             var result = PhotoCopies.Result(), made: [URL] = []
             result.deed = "exported"
@@ -157,7 +177,7 @@ private struct CopyOptions: View {
 
     var body: some View {
         Form {
-            Picker("Files:", selection: $wanted) { ForEach(PhotoCopies.Files.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.fixedSize()
+            Picker("Files:", selection: $wanted) { ForEach(PhotoCopies.Files.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }.fixedSize()
             Toggle("Keep each shoot in a folder of its own", isOn: $keepsShoots)
             Toggle("Write flags, stars, colors and your captions beside RAW files, for Adobe\u{2019}s and other programs", isOn: $writesMarks)
                 .disabled(wanted == .finished)
@@ -178,7 +198,7 @@ struct CopyStatus: View {
         if let progress = copier.progress {
             StatusStrip {
                 ProgressView(value: Double(progress.done), total: Double(progress.all)).frame(width: 120)
-                Text("\(copier.word) \(min(progress.done + 1, progress.all)) of \(progress.all)").monospacedDigit()
+                Text(loc("\(copier.word) \(min(progress.done + 1, progress.all)) of \(progress.all)")).monospacedDigit()
                 Button("Stop") { Task { await copier.stop() } }.modifier(StripButton())
             }
         } else if let result = copier.result {
@@ -188,7 +208,7 @@ struct CopyStatus: View {
                 if !result.newest.isEmpty {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(result.newest) }.modifier(StripButton())
                 }
-                Button("Close", systemImage: "xmark", action: copier.dismiss).labelStyle(.iconOnly).buttonStyle(.borderless)
+                Button("Close", systemImage: "xmark", action: copier.dismiss).labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
             }
         } else if let remark = copier.remark {
             StatusStrip {
@@ -215,5 +235,5 @@ struct StatusStrip<Content: View>: View {
 
 /// A button in such a line, which must not read like a part of the sentence before it.
 struct StripButton: ViewModifier {
-    func body(content: Content) -> some View { content.buttonStyle(.bordered).buttonBorderShape(.capsule) }
+    func body(content: Content) -> some View { content.buttonStyle(.keyed(.bordered)).buttonBorderShape(.capsule) }
 }

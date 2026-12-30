@@ -1,0 +1,29 @@
+# Tries Sources/Clickstop/Purchases.swift with Apple's own StoreKit test, which needs an app from an Xcode project. No money, no account.
+name: ShopTest
+options: { bundleIdPrefix: app.clickstop, deploymentTarget: { macOS: "15.2" } }
+settings: { base: { SWIFT_VERSION: "5.0", CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual, GENERATE_INFOPLIST_FILE: YES, MARKETING_VERSION: "1.0", CURRENT_PROJECT_VERSION: "1" } }
+targets:
+  Words:
+    type: framework
+    platform: macOS
+    sources: [../../../Sources/Words]
+  Trial:
+    type: framework
+    platform: macOS
+    sources: [../../../Sources/Trial]
+    dependencies: [{ target: Words }]
+  ShopHost:
+    type: application
+    platform: macOS
+    sources: [Host.swift, ../../../Sources/Clickstop/Purchases.swift]
+    dependencies: [{ target: Trial }, { target: Words }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.clickstop.Clickstop } }
+  ShopTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [ShopTests.swift, { path: Clickstop.storekit, buildPhase: resources }]
+    dependencies: [{ target: ShopHost }]
+schemes:
+  ShopTests:
+    build: { targets: { ShopHost: all, ShopTests: [test] } }
+    test: { targets: [ShopTests] }

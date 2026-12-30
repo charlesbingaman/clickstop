@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// What can be set on a camera, whatever its maker calls it.
 public enum CameraSetting: String, Codable, CaseIterable, Sendable {
@@ -18,6 +19,9 @@ public struct SettingValue: Codable, Sendable, Hashable {
     public let name: String
     /// Seconds, f-number, ISO, stops or kelvin. Nil for words, and for "Auto".
     public let amount: Double?
+
+    /// The name in the language of the app: "Tageslicht". Only for showing. A camera, a script and a saved setup know the name.
+    public var title: String { amount != nil && name.first?.isNumber == true ? name : name.components(separatedBy: " + ").map { loc(key: $0) }.joined(separator: " + ") }
 
     public init(_ name: String, amount: Double? = nil) {
         self.name = name
@@ -63,7 +67,7 @@ extension Array where Element == SettingValue {
     public func typed(_ text: String, in setting: CameraSetting, within limit: Double = .infinity) -> SettingValue? {
         let text = text.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: ",", with: ".")
         guard !text.isEmpty else { return nil }
-        if let same = first(where: { $0.name.lowercased() == text }) { return same }
+        if let same = first(where: { $0.name.lowercased() == text }) ?? first(where: { $0.title.lowercased() == text }) { return same }
         let bare = text.filter { "0123456789./-".contains($0) }
         let parts = bare.split(separator: "/", omittingEmptySubsequences: false).map { Double($0) }
         let hasWord = text.contains { $0.isLetter && !"fkse".contains($0) }
@@ -81,6 +85,6 @@ extension Array where Element == SettingValue {
         }
         if setting == .aperture, parts.count == 2, let amount = parts[1] { return closest(to: SettingValue(text, amount: amount), in: setting, within: limit) }
         guard text.contains(where: \.isLetter) else { return nil }
-        return first { $0.name.lowercased().hasPrefix(text) } ?? first { $0.name.lowercased().contains(text) }
+        return first { $0.name.lowercased().hasPrefix(text) } ?? first { $0.name.lowercased().contains(text) } ?? first { $0.title.lowercased().contains(text) }
     }
 }

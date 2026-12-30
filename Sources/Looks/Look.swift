@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// How the app looks: what a person can choose in Settings > Appearance. `Tones` works out every color from it.
 public struct Look: Codable, Equatable, Sendable {
@@ -101,13 +102,13 @@ public struct Look: Codable, Equatable, Sendable {
 extension Look.Tint {
     public var name: String {
         switch self {
-        case .graphite: "Graphite"
-        case .neutral: "Neutral"
-        case .midnight: "Midnight"
-        case .forest: "Forest"
-        case .umber: "Umber"
-        case .plum: "Plum"
-        case .own: "Custom Color"
+        case .graphite: loc("Graphite")
+        case .neutral: loc("Neutral")
+        case .midnight: loc("Midnight")
+        case .forest: loc("Forest")
+        case .umber: loc("Umber")
+        case .plum: loc("Plum")
+        case .own: loc("Custom Color")
         }
     }
 
@@ -143,14 +144,14 @@ extension Look.Tint {
 extension Look.Surround {
     public var name: String {
         switch self {
-        case .toolbar: "Match Toolbar"
-        case .background: "Match Background"
-        case .white: "White"
-        case .lightGray: "Light Gray"
-        case .middleGray: "Middle Gray"
-        case .darkGray: "Dark Gray"
-        case .black: "Black"
-        case .own: "Custom Color"
+        case .toolbar: loc("Match Toolbar")
+        case .background: loc("Match Background")
+        case .white: loc("White")
+        case .lightGray: loc("Light Gray")
+        case .middleGray: loc("Middle Gray")
+        case .darkGray: loc("Dark Gray")
+        case .black: loc("Black")
+        case .own: loc("Custom Color")
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// A named shoot: decides which folder a photo goes to and what it is called.
 public struct Shoot: Codable, Equatable, Identifiable, Sendable {
@@ -36,7 +37,7 @@ public struct Shoot: Codable, Equatable, Identifiable, Sendable {
     public var id: URL { folder }
     public var title: String {
         let name = Self.folderName(name)
-        return name.isEmpty ? "Untitled shoot" : name
+        return name.isEmpty ? loc("Untitled shoot") : name
     }
     public var setTitle: String { Self.folderName(set) }
     /// Every folder the app makes starts with the date, as in "2026.12.24 Winter still life".
@@ -277,7 +278,8 @@ public struct PhotoNames: Sendable {
 
     /// Another photo can have the same name already. Both files of the new one then get "-2", so they stay a pair.
     private mutating func freeName(_ name: String, in folder: URL) -> String {
-        var names = used[folder] ?? Self.names(in: folder)
+        // Taken out while it changes. Otherwise every photo would copy the names of all others.
+        var names = used.removeValue(forKey: folder) ?? Self.names(in: folder)
         let key = "\(folder.path)/\(name.lowercased())"
         var free = name, copy = copies[key] ?? 1
         // The Mac takes "a" and "A" for the same file.

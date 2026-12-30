@@ -1,5 +1,6 @@
 import AppKit
 import Vision
+import Words
 
 /// Names the sets after barcodes and QR codes that are held into the live view, so that
 /// nobody has to type a product number.
@@ -27,7 +28,7 @@ final class CodeReader: ObservableObject {
                 model.shoots.start(set: code)
                 NSSound(named: "Tink")?.play()
                 NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                                     userInfo: [.announcement: "The set is now \(code)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+                                     userInfo: [.announcement: loc("The set is now \(code)"), .priority: NSAccessibilityPriorityLevel.high.rawValue])
             }
         }
     }

@@ -224,20 +224,26 @@ public actor CameraSession: RemoteCamera {
         try await run(CanonOperation.setProperty, payload: payload, busyRetries: 20)
     }
 
+    private static let hostMemory: UInt32 = 4
+
     public func setDestination(_ destination: CaptureDestination) async throws {
         guard let current = state.values[.captureDestination] else { return }
         if originals.destination == nil { originals.destination = current }
-        let hostMemory: UInt32 = 4
         switch destination {
         case .computer:
-            try await set(.captureDestination, to: hostMemory)
+            try await set(.captureDestination, to: Self.hostMemory)
             // The camera only shoots to the computer if it believes there is room.
             try await run(CanonOperation.hostCapacity, [0x0FFF_FFFF, 0x1000, 1], busyRetries: 20)
         case .card:
-            let card = originals.destination == hostMemory ? 2 : (originals.destination ?? 2)
+            let card = originals.destination == Self.hostMemory ? 2 : (originals.destination ?? 2)
             try await set(.captureDestination, to: card)
         }
         try await pollEvents()
+    }
+
+    public func keepOnCard() async throws {
+        // Left as it is where a card is part of it: some bodies have one value for each of their cards.
+        if state.values[.captureDestination] == Self.hostMemory { try await setDestination(.card) }
     }
 
     /// Asks a mirrorless EOS R body for its shutter count, if it did not offer it when

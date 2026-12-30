@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The small photos beside a large picture, in a row below it or in a column at its side, with the buttons for marking them.
 struct PhotoStrip: View {
@@ -80,7 +81,7 @@ private struct FilmColumn: View, Equatable {
             StripThumb(desk: desk, item: item, isShaped: true)
             if index == group.lowerBound {
                 StripCaption(desk: desk, settings: settings, item: item,
-                             name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name, isNewest: index == 0 && place == .shooting)
+                             name: isGroup ? loc("Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos") : item.name, isNewest: index == 0 && place == .shooting)
                     .font(Theme.text(12)).frame(height: 18)
             } else if columns > 1 {
                 // Beside a photo with a caption, the ground is as high as there.
@@ -198,7 +199,7 @@ struct Filmstrip: View, Equatable {
             Color.clear.frame(height: Self.label).overlay(alignment: .leading) {
                 if isFirst {
                     StripCaption(desk: desk, settings: settings, item: item,
-                                 name: isGroup ? "Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos" : item.name,
+                                 name: isGroup ? loc("Group \((desk.groups.number(of: index) ?? 0) + 1), \(group.count) photos") : item.name,
                                  isNewest: index == 0 && place == .shooting, room: isGroup ? CGFloat(group.count) * (thumb * 1.5 + 6) - 12 : nil)
                         .font(Theme.text(11)).padding(.leading, 6)
                 }
@@ -251,7 +252,7 @@ private struct NewestKey: View {
 
     var body: some View {
         if desk.current == nil, let shortcut = settings.keys.switchKey(isBack: false) {
-            KeyCaps(shortcut: shortcut).help("Open the newest photo (\(shortcut.title))")
+            KeyCaps(shortcut: shortcut).help(loc("Open the newest photo (\(shortcut.title))"))
         }
     }
 }
@@ -289,7 +290,7 @@ struct StripThumb: View {
             } else if let remark = look.remarks.first {
                 Image(systemName: remark.symbol).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 6).frame(height: 20)
                     .captionGround(in: Capsule()).padding(5)
-                    .help(look.remarks.map(\.rawValue).joined(separator: ", "))
+                    .help(look.remarks.map { loc(key: $0.rawValue) }.joined(separator: ", "))
             }
         }
         .overlay {
@@ -299,7 +300,7 @@ struct StripThumb: View {
         }
         .anchorPreference(key: CurrentPhotoFrame.self, value: .bounds) { [isCurrent = look.isCurrent] in isCurrent ? $0 : nil }
         .accessibilityElement()
-        .accessibilityLabel(([item.name, look.alert ?? "", look.marks.spoken, look.isBest ? "Suggested best" : ""] + look.remarks.map(\.rawValue)).filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel(([item.name, look.alert ?? "", look.marks.spoken, look.isBest ? loc("Suggested best") : ""] + look.remarks.map { loc(key: $0.rawValue) }).filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(look.isCurrent ? [.isButton, .isSelected] : .isButton)
         .onAppear(perform: update)
         .onReceive(desk.touched.merge(with: desk.marks.changed.map(Optional.some)).filter { [id = item.id] in $0?.contains(id) ?? true }) { _ in update() }
@@ -337,7 +338,7 @@ private struct StripTouch: ViewModifier {
                     Button("Compare", systemImage: "rectangle.split.2x1") { desk.toggleCompared(item.id) }
                     Divider()
                     ForEach(settings.choices.markSets(in: place), id: \.index) { index, set in
-                        Button("Mark with \(set.name)", systemImage: set.symbol) {
+                        Button(loc("Mark with \(set.name)"), systemImage: set.symbol) {
                             desk.show(item.id)
                             if desk.markSet != index { desk.toggleMarking(index) }
                         }

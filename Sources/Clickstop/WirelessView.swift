@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Words
 
 /// Finds cameras on the network, and says what to choose on them.
 struct WirelessView: View {
@@ -8,31 +9,31 @@ struct WirelessView: View {
 
     /// The names are those in the menus of an EOS R5.
     static let steps = [
-        CameraSearch.Step(symbol: "cable.connector", title: "Unplug the USB cable",
-                          text: "While it is in, the camera cannot be controlled over Wi-Fi."),
-        CameraSearch.Step(symbol: "wifi", title: "Turn on the camera\u{2019}s Wi-Fi",
-                          text: "In its menu, open the wireless features. Under Wi-Fi settings, choose Enable."),
-        CameraSearch.Step(symbol: "laptopcomputer", title: "Choose “Remote control (EOS Utility)”",
-                          text: "It is under “Wi-Fi/Bluetooth connection”. Then choose “Add a device to connect to”."),
-        CameraSearch.Step(symbol: "network", title: "Put both on one network",
-                          text: "In a studio, choose “Switch network” and pick the Wi-Fi that this Mac uses. Elsewhere, join the network that the camera shows from the Mac\u{2019}s Wi-Fi menu."),
-        CameraSearch.Step(symbol: "checkmark.circle", title: "Choose OK until it waits for pairing",
-                          text: "The camera then appears here. It asks once whether to let this Mac in."),
+        CameraSearch.Step(symbol: "cable.connector", title: loc("Unplug the USB cable"),
+                          text: loc("While it is in, the camera cannot be controlled over Wi-Fi.")),
+        CameraSearch.Step(symbol: "wifi", title: loc("Turn on the camera\u{2019}s Wi-Fi"),
+                          text: loc("In its menu, open the wireless features. Under Wi-Fi settings, choose Enable.")),
+        CameraSearch.Step(symbol: "laptopcomputer", title: loc("Choose “Remote control (EOS Utility)”"),
+                          text: loc("It is under “Wi-Fi/Bluetooth connection”. Then choose “Add a device to connect to”.")),
+        CameraSearch.Step(symbol: "network", title: loc("Put both on one network"),
+                          text: loc("In a studio, choose “Switch network” and pick the Wi-Fi that this Mac uses. Elsewhere, join the network that the camera shows from the Mac\u{2019}s Wi-Fi menu.")),
+        CameraSearch.Step(symbol: "checkmark.circle", title: loc("Choose OK until it waits for pairing"),
+                          text: loc("The camera then appears here. It asks once whether to let this Mac in.")),
     ]
 
     private var isConnected: Bool { wireless.cameras.contains { $0.stage == .connected || $0.stage == .ending } }
     private var isAsking: Bool { wireless.cameras.contains { $0.stage == .asking } }
 
     private var title: String {
-        if isAsking { return "Choose OK on the Camera" }
-        return isConnected ? "Connected over Wi-Fi" : "Connect over Wi-Fi"
+        if isAsking { return loc("Choose OK on the Camera") }
+        return isConnected ? loc("Connected over Wi-Fi") : loc("Connect over Wi-Fi")
     }
 
     private var text: String {
-        if isAsking { return "It asks once whether to connect to Clickstop. After that, it knows this Mac." }
+        if isAsking { return loc("It asks once whether to connect to Clickstop. After that, it knows this Mac.") }
         return isConnected
-            ? "Everything works as on the cable, only slower. Every photo also stays on the memory card."
-            : "For when a cable is in the way. The cable is faster and never out of reach."
+            ? loc("Everything works as on the cable, only slower. Every photo also stays on the memory card.")
+            : loc("For when a cable is in the way. The cable is faster and never out of reach.")
     }
 
     var body: some View {
@@ -116,13 +117,13 @@ private struct WirelessRow: View {
 
     private var text: String {
         switch camera.stage {
-        case .ready: "Ready to connect"
-        case .calling: "Connecting…"
-        case .asking: "Waiting for OK on the camera"
-        case .connected: "Connected"
-        case .ending: "Copying the last photos, then it disconnects"
-        case .away: wireless.isResting(camera.id) ? "Not in reach" : "Not in reach. It connects by itself when it waits for this Mac."
-        case .waitsForPhone: "Set up for a phone. Choose “Remote control (EOS Utility)” on it."
+        case .ready: loc("Ready to connect")
+        case .calling: loc("Connecting…")
+        case .asking: loc("Waiting for OK on the camera")
+        case .connected: loc("Connected")
+        case .ending: loc("Copying the last photos, then it disconnects")
+        case .away: wireless.isResting(camera.id) ? loc("Not in reach") : loc("Not in reach. It connects by itself when it waits for this Mac.")
+        case .waitsForPhone: loc("Set up for a phone. Choose “Remote control (EOS Utility)” on it.")
         case .failed(let reason, _): reason
         }
     }
@@ -140,7 +141,7 @@ private struct WirelessRow: View {
             Spacer(minLength: 8)
             if isWorking { ProgressView().controlSize(.small) }
             switch camera.stage {
-            case .ready: Button("Connect") { wireless.connect(camera.id) }.buttonStyle(.borderedProminent)
+            case .ready: Button("Connect") { wireless.connect(camera.id) }.buttonStyle(.keyed(.borderedProminent))
             case .failed: Button("Try Again") { wireless.connect(camera.id) }
             case .calling, .asking: Button("Cancel") { wireless.disconnect(camera.id) }
             case .connected: Button("Disconnect") { wireless.disconnect(camera.id) }

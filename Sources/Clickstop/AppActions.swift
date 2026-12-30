@@ -5,6 +5,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// Does what a command says, for the menu bar and for keys. A screen does by itself what only it can, and leaves the rest to this.
 @MainActor
@@ -13,7 +14,7 @@ struct AppActions {
     let settings: ScreenSettings
     let openWindow: OpenWindowAction
 
-    private var library: LibraryModel { model.library }
+    var library: LibraryModel { model.library }
     private var importer: ImportModel { model.importer }
     private var shoots: ShootBook { model.shoots }
 
@@ -40,8 +41,14 @@ struct AppActions {
         return true
     }
 
+    /// Whether the free version leaves it out. It then opens the window that sells Premium.
+    func isLocked(_ command: KeyCommand) -> Bool {
+        model.purchases.isBasic && command.needsPremium(isPhoto: isLarge || (command == .inspector && library.isOpen))
+    }
+
     /// Nil if it cannot be done now, or only by the screen that is on.
     func action(for command: KeyCommand) -> (() -> Void)? {
+        if isLocked(command) { return model.purchases.offer }
         func when(_ isPossible: Bool, _ action: @escaping () -> Void) -> (() -> Void)? { isPossible ? action : nil }
         func flip(_ path: WritableKeyPath<ScreenChoices, Bool>) -> () -> Void { { settings.choices[keyPath: path].toggle() } }
         /// For the photo that is large, or else for the live view.
@@ -160,6 +167,7 @@ struct AppActions {
         case .sidebar: return sidebar.map { place in { Self.flipDefault(place.shows, usual: true) } }
         case .clientDisplay: return { model.client.display(!model.client.isDisplaying, open: openWindow) }
         case .shareWithClient: return { model.client.isOpen = true }
+        case .commandBox: return when(!shoots.isChoosing && model.previewed == nil && model.exported == nil) { settings.box.toggle() }
         case .phoneRemote: return { openWindow(id: PhoneRemote.window) }
         case .wireless: return { openWindow(id: WirelessCameras.window) }
         case .nightMode: return { settings.night.isOn.toggle() }
@@ -169,6 +177,42 @@ struct AppActions {
         case .tour: return { settings.help.show(.start) }
         case .practiceKeys: return { settings.help.show(.practice) }
 
+        default: return nil
+        }
+    }
+
+    /// Whether something that is switched on and off is on now, where the command would work. Nil if it has no such state.
+    func isOn(_ command: KeyCommand) -> Bool? {
+        func kept(_ key: String, usual: Bool) -> Bool { Storage.defaults.object(forKey: key) as? Bool ?? usual }
+        let live = settings.choices, photo = settings.choices.cull
+        switch command {
+        case .focusBeforeShot: return live.usesAutofocus
+        case .allCameras: return model.firesAll
+        case .autoRotate: return model.followsCamera
+        case .histogram: return isLarge ? photo.showsTones : live.showsHistogram
+        case .highlights: return isLarge ? photo.showsHighlights : live.tools.highlights
+        case .shadows: return isLarge ? photo.showsShadows : live.tools.shadows
+        case .focusAreas: return isLarge ? photo.showsFocusPoints : live.showsFocus
+        case .overlays: return isLarge ? photo.showsGuides : live.showsGuides
+        case .photoInfo: return isGrid ? kept("showsPhotoInfo", usual: false) : isLarge ? photo.showsDetails : live.showsExposure
+        case .falseColor: return live.tools.falseColor
+        case .mono: return live.tools.mono
+        case .peaking: return live.tools.peaking
+        case .pictureOverlay: return live.showsLastPhoto
+        case .mirror: return live.isMirrored
+        case .focusControls: return model.focus.isOpen
+        case .depth: return model.showsDepth
+        case .showDrawings: return kept(Pen.shows, usual: true)
+        case .closeUps: return photo.showsCloseUps
+        case .adjust: return photo.showsAdjusting
+        case .barcodes: return model.codes.isOn
+        case .watchSet: return model.onSet.choices.watchesSet
+        case .voice: return model.voice.isOn
+        case .inspector: return importer.isOpen ? importer.showsInspector : library.isOpen ? kept("showsPhotoInfo", usual: false) : settings.showsInspector
+        case .sidebar: return sidebar.map { kept($0.shows, usual: true) }
+        case .clientDisplay: return model.client.isDisplaying
+        case .nightMode: return settings.night.isOn
+        case .allControls: return live.showsAllControls
         default: return nil
         }
     }
@@ -195,9 +239,9 @@ struct AppActions {
     private func sendDescription() {
         let items = isGrid ? library.selectedItems : [shown.current].compactMap { $0 }
         if model.describe(items.map(\.record)) == 0 {
-            model.report("These photos are not described yet. The Mac does that in the library when nothing else is going on.")
+            model.report(loc("These photos are not described yet. The Mac does that in the library when nothing else is going on."))
         } else if isLarge {
-            shown.say("Description sent to Lightroom", canUndo: false)
+            shown.say(loc("Description sent to Lightroom"), canUndo: false)
         }
     }
 
@@ -211,7 +255,7 @@ struct AppActions {
                 try settings.overlay(image, title: item.name)
                 desk.close()
             } catch {
-                model.report("The photo could not be used. \(error.localizedDescription)")
+                model.report(loc("The photo could not be used. \(error.localizedDescription)"))
             }
         }
     }
@@ -312,8 +356,8 @@ extension PhotoDesk {
         case .rotateRight: turn(by: 90)
         case .histogram: toggle(\.showsTones)
         case .nextScope: settings.nextScope(isPhoto: true)
-        case .highlights: toggle(\.showsHighlights, "Highlights from \(Int(limits.highlights))% are red")
-        case .shadows: toggle(\.showsShadows, "Shadows up to \(Int(limits.shadows))% are blue")
+        case .highlights: toggle(\.showsHighlights, loc("Highlights from \(Int(limits.highlights))% are red"))
+        case .shadows: toggle(\.showsShadows, loc("Shadows up to \(Int(limits.shadows))% are blue"))
         case .photoInfo: toggle(\.showsDetails)
         case .focusAreas: toggle(\.showsFocusPoints)
         case .overlays: toggle(\.showsGuides)

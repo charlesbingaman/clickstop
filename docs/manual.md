@@ -2,7 +2,7 @@
 
 The same pages are in the app, under Help > Clickstop Help. There they show the keys that you have chosen; here they show the ones the app comes with.
 
-- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Shoot with a Sony](#sony), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [Learn at your own pace](#learn)
+- **First Steps**: [Your first shoot](#first-shoot), [Connect a camera](#connect), [Shoot with a Sony](#sony), [Connect over Wi-Fi](#wireless), [The shooting screen](#screen), [The free trial and Premium](#trial), [Learn at your own pace](#learn)
 - **Your Kind of Work**: [Products](#products), [Food](#food), [Portraits](#portraits), [Groups and teams](#groups), [Artwork and documents](#artwork), [Import and choose](#importing)
 - **Shooting**: [Dials](#dials), [Shooting modes and Auto](#modes), [File format and camera settings](#camera-settings), [White balance](#color), [Taking photos](#take), [Focus](#focus), [Brackets, stacks and intervals](#series), [Movies](#movies), [Several cameras](#cameras), [Setups](#setups)
 - **Checking the Picture**: [Histogram and warnings](#light), [Grid lines and crops](#grid-lines), [A picture over the live view](#picture-overlay), [Zoom, rotate and mirror](#zoom), [Vertical shooting](#vertical), [The photo you just took](#look)
@@ -10,7 +10,7 @@ The same pages are in the app, under Help > Clickstop Help. There they show the 
 - **Choosing Photos**: [Flags, stars and colors](#marks), [Culling](#culling), [Marking buttons](#marking-buttons), [Suggestions](#suggestions), [Exposure, white balance and crop](#adjust), [Draw on a photo](#drawing), [Client preview](#client-preview)
 - **Library and Files**: [Shoots and sets](#shoots), [File and folder names](#names), [Photographer, captions and keywords](#photo-info), [The library](#library), [Add a folder](#folders), [Search and filter](#search), [Captions by the Mac](#descriptions), [Import](#import), [Choose before you import](#import-cull), [Where your photos are safe](#safety)
 - **Handing Photos On**: [Export](#export), [Lightroom Classic](#lightroom), [Copy photos to a folder](#copies), [Shortcuts and AppleScript](#automation)
-- **Making It Yours**: [Change the shortcuts](#shortcuts), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
+- **Making It Yours**: [Change the shortcuts](#shortcuts), [Type what you want](#command-box), [Mouse, trackpad and touch](#pointer), [Arrange the screen](#layout), [Colors of the app](#appearance)
 - **If Something Is Wrong**: [The camera does not connect](#trouble-camera), [It does not take the photo](#trouble-shutter), [Photos arrive slowly or not at all](#trouble-copying), [Lightroom gets no photos](#trouble-lightroom), [Report a problem](#report)
 
 ## First Steps
@@ -162,6 +162,32 @@ Between info and the last button are those that only this picture has: [false co
 - **Setups**: Everything as you had it, with one key.
 
 Choose **View > Customize Toolbar** to add, remove and arrange buttons. Drag the bars between panels to resize them, and double-click a bar to go back. Six arrangements of the panels are in [Settings > Layout](#layout).
+
+<a id="trial"></a>
+### The free trial and Premium
+
+Everything for 14 days. After that, a free version, or one payment and no subscription.
+
+Clickstop from the App Store begins with a free trial of 14 days. It has all of Clickstop Premium in it. When your camera is connected, click **Start Free Trial** and confirm it in the App Store’s window. It costs nothing, and it ends by itself.
+
+#### When the trial ends
+
+Clickstop goes on for free, with less in it. What then needs Premium has a small label that says so, or a star. Click it to read more.
+
+- **What is free**: The live view, focus, every setting of the camera, and the shutter.
+- **Your photos**: Every photo from the trial stays in the library. Stars and flags, adjusting, export and Lightroom go on working with them.
+- **New photos**: They stay on the camera’s card. Clickstop shows each one for a moment and does not save it on the Mac. Without a card in the camera there is no photo.
+- **What needs Premium**: Saving and importing photos, shoots and sets, series, movies, assistants on the live view, On Set, voice control, client screen, phone remote, setups and scripts.
+
+> A shoot is never cut off. If the trial ends while a camera is connected, everything goes on until you disconnect it or quit Clickstop.
+
+#### Get Clickstop Premium
+
+Choose **Clickstop > Get Clickstop Premium** at any time, also during the trial. It is one payment to Apple, for good, and not a subscription. It counts on every Mac that uses your Apple Account.
+
+- **On another Mac**: Clickstop finds the purchase by itself. If not, click **Restore Purchase** in the same window.
+- **Without internet**: You need it once, to start the trial or to buy. After that Clickstop works without it.
+- **Money back**: Apple decides about that, at **reportaproblem.apple.com**.
 
 <a id="learn"></a>
 ### Learn at your own pace
@@ -612,7 +638,7 @@ One press, many photos, and the camera as it was before when they are done.
 - **Bracket**: 3 to 19 photos with different shutter speeds, apertures or ISO values. **Automatic** takes the shutter speed on M and the compensation where the camera sets the exposure.
 - **Focus stack**: Photos from near to far, for a product that has to be sharp all the way.
 - **Bulb**: Exposures as long as you like. Clickstop sets the camera to B and back. A camera with B on a mode dial needs the dial there first.
-- **Repeat**: Any of these again, every few seconds or minutes, a number of times or until you stop it.
+- **Repeat**: A timelapse, or any of these again: every few seconds or minutes, a number of times or until you stop it.
 - **Schedule**: Starts and ends by the clock, also on chosen days of the week. Leave the Mac open and on power.
 
 `Space` starts the series, and `Space` or `Esc` stops it. The Mac stays awake while it runs. The panel says beforehand how long it takes and whether it fits on the card.
@@ -1371,7 +1397,7 @@ By what is in the photo, by how it was taken, or by what you thought of it.
 - **iso>800 f<4 mm:35-85**: How it was taken.
 - **is:pick stars>=3 color:red**: What you gave it.
 - **camera:r5 lens:50 type:raw**: With which camera, lens or file.
-- **date:2026.12**: When.
+- **date:2026.12, date>=2026.12.21**: When, or since when.
 - **-camera:r6**: Not these. A minus works before any word.
 
 The buttons beside the search do the same with the mouse, for flags, stars, colors, sets, cameras and lenses.
@@ -1483,6 +1509,8 @@ One button for everyone who waits for a photo.
 
 Choose photos in the library, open one, or pick them while culling, and press `⌘E`. Clickstop remembers what you chose, so the next time it is `⌘E` and `Return`.
 
+It all works from the keyboard: `←` and `→` choose where the photos go, `Tab` goes on to the format and the size, and the arrow keys change them.
+
 - **AirDrop, Mail, Messages**: The Mac’s own windows open with the photos in them.
 - **Folder**: For a client, a drive or another program. Nothing in it is replaced.
 - **Lightroom Classic**: Adds the photos where they are, with their marks. It has to be [set up](#lightroom) once.
@@ -1545,6 +1573,17 @@ Choose photos in the library, or pick them while culling, and press `⇧⌘E`. I
 - **Drawings**: A JPEG with the drawing on it, for each photo you drew on.
 - **Adjusted photos**: A finished JPEG with your [exposure, white balance and crop](#adjust), rotated as on screen.
 - **Folders**: Each shoot in a folder of its own, if you like.
+
+#### Copy and paste
+
+Press **Command-C** on selected photos or on a large one, and **Command-V** where they should go:
+
+- **Another shoot**: Choose it in the library’s sidebar and paste, or right-click it and choose **Paste Photos**. Marks, drawings, captions and [adjustments](#adjust) go along. Photos that you copied in the Finder can be pasted in the same way.
+- **The Finder and other apps**: The files go there just as the camera made them, a RAW together with its JPEG. Marks and adjustments stay in Clickstop. [Export](#export) and `⇧⌘E` hand them on.
+
+Pasting in Clickstop only ever copies. The originals stay where they are, no photo is replaced, and one that is there already is not copied again. **Edit > Undo** moves the copies to the Trash.
+
+> In the Finder, Option-Command-V moves files instead of copying them. Use Command-V, so that the shoot stays complete.
 
 #### Without copying
 
@@ -1634,6 +1673,12 @@ A command can have more than one shortcut, or none. **Reset** brings back the on
 
 Tips on buttons, the menu bar, this manual and the tour show your keys right away.
 
+#### From control to control
+
+In every window, sheet and panel, `Tab` goes from one control to the next and `⇧Tab` goes back. A blue ring shows where you are. `Space` presses a button, switches a switch and opens a menu, and the arrow keys choose in a menu, a row of pictures or a slider. In the live view and beside a photo `Tab` has its own meaning, until you are in one of the panels. In Settings, `⌃Tab` opens the next page.
+
+**Settings > Layout** puts dials and buttons in another order while you hold Option and press an arrow key. If **Keyboard navigation** is on in System Settings > Keyboard, the Mac does all this in its own way.
+
 #### Keys that stay
 
 `Esc` always leaves what is open, and the arrow keys always move in a grid. Keys that belong to the Mac, such as `⌘Q`, cannot be used.
@@ -1641,6 +1686,58 @@ Tips on buttons, the menu bar, this manual and the tour show your keys right awa
 | Action | Keys |
 |---|---|
 | List of keyboard shortcuts | ? |
+
+<a id="command-box"></a>
+### Type what you want
+
+Every command in one box, in your own words.
+
+The command bar is in the middle of the title bar while you shoot, in the library and beside a large photo. While you import, or in a very narrow window, the key opens the same box over the window. Click the bar or press `⌘K`, type what you want, look at the first line below it, and press `Return`. Nothing happens before that.
+
+Type **?** to see everything you can type, or “? crop” for all about cropping.
+
+#### Several things at once
+
+- “f8, ISO 100, 1/125 and take a photo”
+- “RAW, manual focus and hide the grid”
+- “Turn on peaking and histogram”
+- “New shoot called Autumn menu, ISO 100, daylight”
+
+The first line says what Clickstop has understood, and below it how the camera is set now. If a part means nothing to it, that part is named.
+
+#### In your own words
+
+- **Light and color**: “Two stops darker”, “wide open”, “a bit warmer”, “5600”, “set everything to auto”
+- **The camera**: “RAW plus JPEG”, “burst mode”, “eye AF”, “spot metering”, “silent shutter off”
+- **Series**: “Focus stack, front to back, 20 photos”, “a photo every 10 seconds for an hour”, “take a photo in 10 seconds”
+- **On the picture**: “Zebra at 95%”, “red peaking”, “square crop”, “overlay opacity 50%”, “gray background”, “clean view”
+- **The photo on screen**: “A stop brighter”, “exposure +0.7”, “5600 kelvin”, “tint +10”, “crop to 4:5”, “reset white balance”, “same look for all photos”
+- **Shoots and photos**: “Go to set Pears”, “photos from today over ISO 800”, “4 stars and next photo”, “sort by rating”, “AirDrop this photo”
+- **Questions**: “How much battery is left”, “how many photos left”, “disk space”, “current settings”
+
+“Hide”, “turn off” and “no” always turn something off, however often you say them. “Again” does the last thing once more.
+
+While a photo is large on screen, “a stop brighter” and “warmer” are about that photo. The second line offers the same for the camera.
+
+#### By a word
+
+Part of a name is enough: “zebra” finds the warning for blown highlights, “second screen” the client’s display. The line shows the key that does the same, so you learn it on the way. Choose a camera setting such as the aperture, and the bar goes on with its values.
+
+- **Another line**: `↑` and `↓`, the pointer or a finger.
+- **Go on typing**: `⇧Return` does it, and you can type the next thing.
+- **Leave**: `Esc` or a click anywhere else.
+
+#### When not all of it can be done
+
+The part that works is done, and the second line says beforehand what is left out: “f8 and dim the lights” sets the aperture. Below it stands what this manual says about the rest. If the missing part could change the picture, no photo is taken, and a series is only set up for you to start: “Focus stack, 20 photos with the red filter”. If only some of your words fit, the closest things are listed and none is chosen, so `Return` does nothing by mistake.
+
+#### Ask a question
+
+“Why is my live view black” or “how do I get my photos into Lightroom”: the bar shows the passage of this manual that answers it, and `Return` opens the page there. The search in this window and the one in the Help menu understand questions, too. If the manual has no answer, they say so.
+
+A series that was typed is for this one time. After it, the shutter button does what it did before.
+
+> The words are read on this Mac by fixed rules, the same as for [voice control](#voice). Nothing is sent anywhere, the same words always do the same, and an answer is always a passage of this manual.
 
 <a id="pointer"></a>
 ### Mouse, trackpad and touch

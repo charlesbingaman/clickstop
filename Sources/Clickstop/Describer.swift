@@ -3,6 +3,7 @@ import Foundation
 import IOKit.ps
 import Library
 import Shoots
+import Words
 
 /// Writes down what can be seen in every photo of the library, so that it can be found in plain words. It works when
 /// nothing else does: not while photos are being taken, not on battery, and never on more than one photo at a time.
@@ -144,7 +145,7 @@ final class Describer: ObservableObject {
                     keep(new, for: next.record.id, of: next.shoot)
                     onDescribed(next.record, new)
                 } catch PhotoTeller.Fault.notReady {
-                    state = .waiting("Turn on Apple Intelligence in System Settings to describe photos")
+                    state = .waiting(loc("Turn on Apple Intelligence in System Settings to describe photos"))
                     try? await Task.sleep(for: .seconds(60))
                 } catch {
                     guard !Task.isCancelled else { return }
@@ -163,8 +164,8 @@ final class Describer: ObservableObject {
     private func obstacle(isAsked: Bool) -> String? {
         if let reason = reasonToWait() { return reason }
         let now = ProcessInfo.processInfo
-        if now.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue { return "Waiting until the Mac has cooled down" }
-        if !isUrgent, !isAsked, now.isLowPowerModeEnabled || Self.isOnBattery { return "Waiting for the power adapter" }
+        if now.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue { return loc("Waiting until the Mac has cooled down") }
+        if !isUrgent, !isAsked, now.isLowPowerModeEnabled || Self.isOnBattery { return loc("Waiting for the power adapter") }
         return nil
     }
 
@@ -213,6 +214,16 @@ final class Describer: ObservableObject {
             guard !Task.isCancelled else { return }
             saving = nil
             disk.async(execute: unsaved())
+        }
+    }
+
+    /// Captions and keywords count for copies of photos too.
+    /// - Parameter shoot: where the copies are.
+    func share(_ copies: [URL: URL], in shoot: ShootFolder) async {
+        // What is known of the others there must be in memory, or it would be written over.
+        await know([], of: shoot)
+        for (photo, copy) in copies where descriptions[copy] == nil {
+            if let known = descriptions[photo] { keep(known, for: copy, of: shoot) }
         }
     }
 

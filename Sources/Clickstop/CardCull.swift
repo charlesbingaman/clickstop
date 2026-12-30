@@ -5,6 +5,7 @@ import Ingest
 import Library
 import Shoots
 import SwiftUI
+import Words
 
 /// Judging photos while they are still on the card. Rejected photos are left out of the import, and
 /// every other mark goes to the copy. Nothing on the card changes.
@@ -185,7 +186,7 @@ struct CardCullView: View {
 
     var body: some View {
         let isOut = cull.current.map(importer.choices.excluded.contains) ?? false
-        PhotoPage(desk: desk, settings: settings, place: .card, hasCloseUps: canCheck, note: isOut ? "Left out" : nil)
+        PhotoPage(desk: desk, settings: settings, place: .card, hasCloseUps: canCheck, note: isOut ? loc("Left out") : nil)
             .onAppear(perform: follow)
             .onChange(of: choices) { follow() }
             .onChange(of: canCheck) { follow() }

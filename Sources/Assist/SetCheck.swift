@@ -1,5 +1,6 @@
 import Foundation
 import Library
+import Words
 
 /// How a photo differs from the approved one of the same set: the camera, the light, the color, and what stands where.
 public struct SetCheck: Codable, Equatable, Sendable {
@@ -85,14 +86,14 @@ public struct SetCheck: Codable, Equatable, Sendable {
         let shift = hypot(move.x, move.y)
         if shift > 0.002 * limit {
             // The camera went the other way than the picture.
-            let across = move.x > 0 ? "left" : "right", down = move.y > 0 ? "up" : "down"
+            let across = move.x > 0 ? loc("left") : loc("right"), down = move.y > 0 ? loc("up") : loc("down")
             let sides = [abs(move.x) > shift * 0.38 ? across : nil, abs(move.y) > shift * 0.38 ? down : nil].compactMap { $0 }
-            words.append("\(percent(shift)) of the frame to the \(sides.joined(separator: " and "))".replacingOccurrences(of: "to the up", with: "up").replacingOccurrences(of: "to the down", with: "down"))
+            words.append(loc("\(percent(shift)) of the frame to the \(both(sides))").replacingOccurrences(of: "to the up", with: "up").replacingOccurrences(of: "to the down", with: "down"))
         }
         // The picture turns against the camera.
-        if abs(move.turn) > 0.12 * limit { words.append("\(tenths(abs(move.turn)))° \(move.turn > 0 ? "counterclockwise" : "clockwise")") }
-        if abs(move.scale - 1) > 0.004 * limit { words.append(move.scale > 1 ? "\(percent(move.scale - 1)) closer" : "\(percent(1 - move.scale)) farther away") }
-        return Finding(change: .camera, words: words.isEmpty ? "Camera moved slightly" : "Camera moved \(words.joined(separator: ", "))", weight: weight)
+        if abs(move.turn) > 0.12 * limit { words.append("\(tenths(abs(move.turn)))° \(move.turn > 0 ? loc("counterclockwise") : loc("clockwise"))") }
+        if abs(move.scale - 1) > 0.004 * limit { words.append(move.scale > 1 ? loc("\(percent(move.scale - 1)) closer") : loc("\(percent(1 - move.scale)) farther away")) }
+        return Finding(change: .camera, words: words.isEmpty ? loc("Camera moved slightly") : loc("Camera moved \(words.joined(separator: ", "))"), weight: weight)
     }
 
     private static func light(_ light: Light, _ expected: Double, _ limit: Double) -> Finding? {
@@ -103,14 +104,14 @@ public struct SetCheck: Codable, Equatable, Sendable {
             let isDarker = zones.darker >= zones.lighter
             let area = isDarker ? zones.darkest : zones.lightest
             let amount = abs((isDarker ? -zones.darker : zones.lighter) + off)
-            let words = isDarker ? "\(area.name) is \(stops(amount)) darker. A light may not have fired" : "\(area.name) is \(stops(amount)) lighter"
+            let words = isDarker ? loc("\(area.name) is \(stops(amount)) darker. A light may not have fired") : loc("\(area.name) is \(stops(amount)) lighter")
             if (isDarker ? -zones.darker + off < 0 : zones.lighter + off > 0) {
                 return Finding(change: .light, words: words, areas: [area.area], weight: uneven / (0.35 * limit))
             }
         }
         guard abs(off) > 0.25 * limit else { return nil }
-        var words = "\(stops(abs(off))) \(off < 0 ? "darker" : "lighter")"
-        if off < -0.8 { words += ". A light may not have fired" }
+        var words = "\(stops(abs(off))) \(off < 0 ? loc("darker") : loc("lighter"))"
+        if off < -0.8 { words += loc(". A light may not have fired") }
         return Finding(change: .light, words: words, weight: abs(off) / (0.25 * limit))
     }
 
@@ -118,8 +119,8 @@ public struct SetCheck: Codable, Equatable, Sendable {
         let (warmth, tint) = (light.warmth, light.tint)
         let weight = max(abs(warmth) / (0.12 * limit), abs(tint) / (0.08 * limit))
         guard weight > 1 else { return nil }
-        let words = [abs(warmth) > 0.12 * limit ? (warmth > 0 ? "warmer" : "cooler") : nil, abs(tint) > 0.08 * limit ? (tint > 0 ? "greener" : "more magenta") : nil]
-        return Finding(change: .color, words: "Colors are \(words.compactMap { $0 }.joined(separator: " and "))", weight: weight)
+        let words = [abs(warmth) > 0.12 * limit ? (warmth > 0 ? loc("warmer") : loc("cooler")) : nil, abs(tint) > 0.08 * limit ? (tint > 0 ? loc("greener") : loc("more magenta")) : nil]
+        return Finding(change: .color, words: loc("Colors are \(both(words.compactMap { $0 }))"), weight: weight)
     }
 
     // MARK: Words
@@ -135,7 +136,7 @@ public struct SetCheck: Codable, Equatable, Sendable {
     static func stops(_ value: Double) -> String {
         let thirds = max(1, Int((value * 3).rounded())), whole = thirds / 3
         let rest = ["", "⅓", "⅔"][thirds % 3]
-        return "\(whole == 0 ? "" : "\(whole)")\(rest) \(thirds <= 3 ? "stop" : "stops")"
+        return "\(whole == 0 ? "" : "\(whole)")\(rest) \(thirds <= 3 ? loc("stop") : loc("stops"))"
     }
 }
 
@@ -156,10 +157,10 @@ struct Light {
 
         var name: String {
             switch (column, row) {
-            case (1, 1): return "The middle"
-            case (1, 0): return "The top"
-            case (1, 2): return "The bottom"
-            default: return "The \(row == 0 ? "top " : row == 2 ? "bottom " : "")\(column == 0 ? "left" : "right")\(row == 1 ? " side" : "")"
+            case (1, 1): return loc("The middle")
+            case (1, 0): return loc("The top")
+            case (1, 2): return loc("The bottom")
+            default: return loc(key: "The \(row == 0 ? "top " : row == 2 ? "bottom " : "")\(column == 0 ? "left" : "right")\(row == 1 ? " side" : "")")
             }
         }
 
@@ -367,7 +368,7 @@ struct Blocks {
         let smallest = max(2, Int((4 * limit).rounded()))
         areas = areas.filter { $0.count >= smallest }.sorted { $0.count > $1.count }
         guard let largest = areas.first else { return nil }
-        let words = areas.count == 1 ? "Something changed \(largest.area.whereabouts)" : "Something changed in \(areas.count) places"
+        let words = areas.count == 1 ? loc("Something changed \(largest.area.whereabouts)") : loc("Something changed in \(areas.count) places")
         return SetCheck.Finding(change: .things, words: words, areas: areas.prefix(6).map(\.area), weight: Double(largest.count) / Double(smallest))
     }
 }
@@ -381,10 +382,10 @@ extension PhotoFacts.Area {
     public var whereabouts: String {
         let across = centerX < 0.36 ? "left" : centerX > 0.64 ? "right" : "", down = centerY < 0.36 ? "top" : centerY > 0.64 ? "bottom" : ""
         switch (down, across) {
-        case ("", ""): return "in the middle"
-        case ("", _): return "on the \(across)"
-        case (_, ""): return "at the \(down)"
-        default: return "at the \(down) \(across)"
+        case ("", ""): return loc("in the middle")
+        case ("", _): return loc(key: "on the \(across)")
+        case (_, ""): return loc(key: "at the \(down)")
+        default: return loc(key: "at the \(down) \(across)")
         }
     }
 }

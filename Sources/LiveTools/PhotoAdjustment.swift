@@ -1,4 +1,5 @@
 import Foundation
+import Words
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif
@@ -63,9 +64,9 @@ public struct PhotoAdjustment: Codable, Equatable, Sendable {
         var words: [String] = []
         if exposure != 0 { words.append(Self.stops(exposure) + " EV") }
         if let balance { words.append(WhiteBalance.words(kelvin: balance.kelvin)) }
-        if warmth != 0 { words.append(warmth > 0 ? "warmer" : "cooler") }
-        if tint != 0 { words.append(tint > 0 ? "more magenta" : "greener") }
-        if crop != nil { words.append("cropped") }
+        if warmth != 0 { words.append(warmth > 0 ? loc("warmer") : loc("cooler")) }
+        if tint != 0 { words.append(tint > 0 ? loc("more magenta") : loc("greener")) }
+        if crop != nil { words.append(loc("cropped")) }
         return words.joined(separator: ", ")
     }
 

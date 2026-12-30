@@ -75,7 +75,7 @@ extension Handbook {
             @ camera.aperture | iso>800 f<4 mm:35-85 | How it was taken.
             @ star | is:pick stars>=3 color:red | What you gave it.
             @ camera | camera:r5 lens:50 type:raw | With which camera, lens or file.
-            @ calendar | date:2026.12 | When.
+            @ calendar | date:2026.12, date>=2026.12.21 | When, or since when.
             @ minus.circle | -camera:r6 | Not these. A minus works before any word.
 
             The buttons beside the search do the same with the mouse, for flags, stars, colors, sets, cameras and lenses.

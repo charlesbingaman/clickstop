@@ -211,6 +211,8 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
     func isHere(_ object: CameraObject) async -> Bool
     /// Tells the camera that a photo held in its memory is safely stored, or that nobody will ask for one that is on the card.
     func confirmStored(_ object: CameraObject) async throws
+    /// Makes sure that new photos go to the camera's card, for an app that does not copy them. `close` puts it back.
+    func keepOnCard() async throws
     /// Whether the files on the card can be listed and read. Some cameras hide them while a computer controls them.
     var showsCard: Bool { get }
 
@@ -220,6 +222,7 @@ public protocol RemoteCamera: AnyObject, PhotoSource {
 
 extension RemoteCamera {
     public func measureLight() async {}
+    public func keepOnCard() async throws {}
     public func isHere(_ object: CameraObject) async -> Bool { false }
     public var showsCard: Bool { true }
 

@@ -1,14 +1,16 @@
+import Words
+
 /// The page itself, in one piece, so that it needs nothing from the internet.
 enum ClientPageHTML {
     static func text(key: String) -> String { #"""
     <!DOCTYPE html>
-    <html lang="en">
+    <html lang="\#(WordTable.shared.language)">
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101215">
     <meta name="key" content="\#(key)">
-    <title>Photos</title>
+    <title>\#(word("Photos"))</title>
     <style>
     :root { color-scheme: dark; --ground: #101215; --panel: #1a1d22; --ink: #f4f5f6; --soft: #a9b0b9; --blue: #1a50ff; --strip: 0px; }
     body.offline { --strip: 44px; }
@@ -71,37 +73,39 @@ enum ClientPageHTML {
     </head>
     <body>
     <header>
-      <div><h1 id="title">Photos</h1><p>Tap the hearts of the photos you love. The photographer sees it at once.</p></div>
+      <div><h1 id="title">\#(word("Photos"))</h1><p>\#(word("Tap the hearts of the photos you love. The photographer sees it at once."))</p></div>
       <div class="tabs" role="tablist">
-        <button role="tab" id="tab-all" aria-selected="true">All</button>
-        <button role="tab" id="tab-loved" aria-selected="false">Favorites</button>
-        <button role="tab" id="tab-live" aria-selected="false">Live</button>
+        <button role="tab" id="tab-all" aria-selected="true">\#(word("All"))</button>
+        <button role="tab" id="tab-loved" aria-selected="false">\#(word("Favorites"))</button>
+        <button role="tab" id="tab-live" aria-selected="false">\#(word("Live"))</button>
       </div>
     </header>
     <main id="grid"></main>
     <p id="empty" hidden></p>
-    <section id="viewer" aria-label="Photo">
+    <section id="viewer" aria-label="\#(word("Photo"))">
       <div id="stage"><div id="frame"><img id="picture" alt=""><div id="pins"></div></div></div>
-      <button id="back">Back</button>
-      <div id="hint">Tap the place you mean</div>
+      <button id="back">\#(word("Back"))</button>
+      <div id="hint">\#(word("Tap the place you mean"))</div>
       <div class="bar">
-        <button id="previous" aria-label="Previous photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
-        <button id="loved" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.500 2.800c0 6.200-8.500 11.100-8.500 11.100Z"/></svg><span class="word">Love</span></button>
-        <button id="note"><span>Note</span></button>
+        <button id="previous" aria-label="\#(word("Previous photo"))"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+        <button id="loved" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.500 2.800c0 6.200-8.500 11.100-8.500 11.100Z"/></svg><span class="word">\#(word("Love"))</span></button>
+        <button id="note"><span>\#(word("Note"))</span></button>
         <span id="place"></span>
-        <button id="next" aria-label="Next photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+        <button id="next" aria-label="\#(word("Next photo"))"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
       </div>
     </section>
-    <dialog id="reading"><h2>Note</h2><p id="read"></p><div class="choices"><button class="main" id="readDone">Done</button></div></dialog>
-    <dialog id="writing"><form><h2>Note for the photographer</h2><ol id="written"></ol>
-      <textarea id="words" maxlength="500" aria-label="Your note"></textarea>
-      <p id="unsent" role="alert" hidden>Not sent. Try again.</p>
-      <div class="choices"><button type="button" id="unwritten">Cancel</button><button class="main" id="send">Send</button></div></form></dialog>
+    <dialog id="reading"><h2>\#(word("Note"))</h2><p id="read"></p><div class="choices"><button class="main" id="readDone">\#(word("Done"))</button></div></dialog>
+    <dialog id="writing"><form><h2>\#(word("Note for the photographer"))</h2><ol id="written"></ol>
+      <textarea id="words" maxlength="500" aria-label="\#(word("Your note"))"></textarea>
+      <p id="unsent" role="alert" hidden>\#(word("Not sent. Try again."))</p>
+      <div class="choices"><button type="button" id="unwritten">\#(word("Cancel"))</button><button class="main" id="send">\#(word("Send"))</button></div></form></dialog>
     \#(PageLockHTML.entry)
-    <div id="offline" role="status">No connection to the studio. Trying again.</div>
+    <div id="offline" role="status">\#(word("No connection to the studio. Trying again."))</div>
     <script>
     \#(PageLockHTML.script)
     const $ = id => document.getElementById(id), { ask, show } = Door;
+    // Puts values into a text: "%@" takes the next one, and "%2$@" the second.
+    const fill = (text, ...values) => { let next = 0; return text.replace(/%(?:(\d)\$)?@/g, (_, place) => values[place ? place - 1 : next++]); };
     const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.500 15.600 3.500 9.400A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.800c0 6.200-8.500 11.100-8.500 11.100Z"/></svg>';
     let state = { title: '', photos: [], hasLiveView: false }, tab = 'all', open = null, placing = false, spot = null, drawn = '', live = false;
     const url = (id, size) => '/photo/' + encodeURIComponent(id) + '?size=' + size;
@@ -115,15 +119,15 @@ enum ClientPageHTML {
 
     function tile(photo) {
       const box = document.createElement('div'); box.className = 'tile';
-      const show = document.createElement('button'); show.setAttribute('aria-label', 'Open ' + photo.name);
+      const show = document.createElement('button'); show.setAttribute('aria-label', fill('\#(word("Open %@"))', photo.name));
       const image = document.createElement('img'); image.alt = ''; image.dataset.photo = photo.id; nearby.observe(image);
       show.append(image); show.onclick = () => look(photo.id);
       const like = document.createElement('button'); like.className = 'love'; like.innerHTML = heart;
       box.append(show, like);
       const count = document.createElement('span'); count.className = 'count'; box.append(count);
       box.update = p => {
-        like.setAttribute('aria-pressed', p.isLoved); like.setAttribute('aria-label', 'Love ' + p.name); like.onclick = () => love(p);
-        count.hidden = !p.notes.length; count.textContent = p.notes.length === 1 ? '1 note' : p.notes.length + ' notes';
+        like.setAttribute('aria-pressed', p.isLoved); like.setAttribute('aria-label', fill('\#(word("Love %@"))', p.name)); like.onclick = () => love(p);
+        count.hidden = !p.notes.length; count.textContent = p.notes.length === 1 ? '\#(word("1 note"))' : fill('\#(word("%@ notes"))', p.notes.length);
       };
       return box;
     }
@@ -145,23 +149,23 @@ enum ClientPageHTML {
       }
     }
     function draw() {
-      $('title').textContent = state.title || 'Photos'; document.title = state.title || 'Photos';
+      $('title').textContent = state.title || '\#(word("Photos"))'; document.title = state.title || '\#(word("Photos"))';
       $('tab-live').hidden = !state.hasLiveView;
       for (const name of ['all', 'loved', 'live']) $('tab-' + name).setAttribute('aria-selected', tab === name);
       const photos = list(), key = photos.map(p => p.id).join();
       for (const p of photos) { if (!tiles.has(p.id)) tiles.set(p.id, tile(p)); tiles.get(p.id).update(p); }
       if (key !== drawn) { $('grid').replaceChildren(...photos.map(p => tiles.get(p.id))); drawn = key; }
       $('empty').hidden = photos.length > 0;
-      $('empty').textContent = tab === 'loved' ? 'No favorites yet. Tap the heart on a photo.' : 'The first photo appears here as soon as it is taken.';
+      $('empty').textContent = tab === 'loved' ? '\#(word("No favorites yet. Tap the heart on a photo."))' : '\#(word("The first photo appears here as soon as it is taken."))';
       if (live) return;
       const at = photos.findIndex(p => p.id === open), photo = photos[at];
       if (!photo) { if (open) close(); return; }
       $('loved').setAttribute('aria-pressed', photo.isLoved);
-      $('place').textContent = (at + 1) + ' of ' + photos.length;
+      $('place').textContent = fill('\#(word("%@ of %@"))', at + 1, photos.length);
       $('previous').disabled = at === 0; $('next').disabled = at === photos.length - 1;
       $('pins').replaceChildren(...photo.notes.map((note, i) => {
         const pin = document.createElement('button'); pin.className = 'pin'; pin.textContent = i + 1;
-        pin.setAttribute('aria-label', 'Note ' + (i + 1) + ': ' + note.text);
+        pin.setAttribute('aria-label', fill('\#(word("Note %@: %@"))', i + 1, note.text));
         pin.onclick = event => { if (placing) return; event.stopPropagation(); $('read').textContent = note.text; $('reading').showModal(); };
         pin.style.left = note.x * 100 + '%'; pin.style.top = note.y * 100 + '%'; return pin;
       }));

@@ -2,6 +2,7 @@ import AppKit
 import Shoots
 import SwiftUI
 import UniformTypeIdentifiers
+import Words
 
 /// Sets up the marking buttons on a real photo, much larger than in the filmstrip: choose a zone, and change what it does.
 struct MarkEditor: View {
@@ -88,8 +89,8 @@ struct MarkEditor: View {
         // Undo can reach back to a mark or a drawing from before. What it changes should be seen.
         .onReceive(model.marks.undone) { close() }
         .task { await open() }
-        .fileExporter(isPresented: $isExporting, document: MarkSetFile(set: set.wrappedValue), contentType: .json, defaultFilename: "\(set.wrappedValue.name) marking buttons") {
-            if case .failure(let error) = $0 { problem = ("The Marking Button Could Not Be Exported", error.localizedDescription) }
+        .fileExporter(isPresented: $isExporting, document: MarkSetFile(set: set.wrappedValue), contentType: .json, defaultFilename: loc("\(set.wrappedValue.name) marking buttons")) {
+            if case .failure(let error) = $0 { problem = (loc("The Marking Button Could Not Be Exported"), error.localizedDescription) }
         }
         .alert(problem?.title ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {} message: { Text(problem?.text ?? "") }
     }
@@ -106,7 +107,7 @@ struct MarkEditor: View {
 
     private var layouts: some View {
         Picker("Layout", selection: set.layout) {
-            ForEach(ZoneLayout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            ForEach(ZoneLayout.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) }
         }
         .labelsHidden().controlSize(.large).fixedSize()
     }
@@ -150,12 +151,12 @@ struct MarkEditor: View {
             .help("Start from a set that is ready to use")
             Menu("More", systemImage: "ellipsis.circle") {
                 Button("Import…", systemImage: "square.and.arrow.down") { importFile() }.disabled(sets.count >= MarkSet.most)
-                Button("Export \(set.wrappedValue.name)…", systemImage: "square.and.arrow.up") { isExporting = true }
+                Button(loc("Export \(set.wrappedValue.name)…"), systemImage: "square.and.arrow.up") { isExporting = true }
                 Divider()
-                Button("Go Back to How It Was") { change("Go Back") { $0 = before } }.disabled(sets == before)
-                Button("Reset to the First Two") { change("Reset Marking Buttons") { $0 = MarkSet.standard }; settings.editedMarkSet = 0 }
+                Button("Go Back to How It Was") { change(loc("Go Back")) { $0 = before } }.disabled(sets == before)
+                Button("Reset to the First Two") { change(loc("Reset Marking Buttons")) { $0 = MarkSet.standard }; settings.editedMarkSet = 0 }
             }
-            Button(showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right") { showsInspector.toggle() }.help("What the chosen zone does")
+            Button(showsInspector ? loc("Hide Inspector") : loc("Show Inspector"), systemImage: "sidebar.right") { showsInspector.toggle() }.help("What the chosen zone does")
             Button(action: close) { Text("Done").toolbarWords() }.prominentInToolbar().help("Back to the photos (Esc)")
         }
     }
@@ -172,11 +173,11 @@ struct MarkEditor: View {
                             .opacity(each.look.places.isEmpty ? 0.5 : 1)
                         Spacer()
                         KeyCap(key: each.key)
-                        Button(each.look.places.isEmpty ? "Show \(each.name)" : "Hide \(each.name)", systemImage: each.look.places.isEmpty ? "eye.slash" : "eye") {
-                            change(each.look.places.isEmpty ? "Show Button" : "Hide Button") { $0[index].look.places = each.look.places.isEmpty ? Set(MarkLook.Place.allCases) : [] }
+                        Button(each.look.places.isEmpty ? loc("Show \(each.name)") : loc("Hide \(each.name)"), systemImage: each.look.places.isEmpty ? "eye.slash" : "eye") {
+                            change(each.look.places.isEmpty ? loc("Show Button") : loc("Hide Button")) { $0[index].look.places = each.look.places.isEmpty ? Set(MarkLook.Place.allCases) : [] }
                         }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
-                        .help(each.look.places.isEmpty ? "Show this button beside the photos" : "Hide this button")
+                        .labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
+                        .help(each.look.places.isEmpty ? loc("Show this button beside the photos") : loc("Hide this button"))
                     }
                     .tag(index)
                     .contextMenu {
@@ -189,20 +190,21 @@ struct MarkEditor: View {
                     order.move(fromOffsets: from, toOffset: to)
                     let chosen = order.firstIndex(of: index)
                     stopMarking()
-                    change("Move Marking Button") { $0.move(fromOffsets: from, toOffset: to) }
+                    change(loc("Move Marking Button")) { $0.move(fromOffsets: from, toOffset: to) }
                     settings.editedMarkSet = chosen
                 }
             }
         }
         .listStyle(.sidebar)
+        .disclosureGroupStyle(.automatic)
         .onDeleteCommand { remove(index) }
         .safeAreaInset(edge: .bottom, alignment: .leading) {
             Menu("Add Marking Button", systemImage: "plus") {
                 ForEach(MarkSet.library, id: \.name) { ready in Button(ready.name, systemImage: ready.symbol) { insert(ready) } }
             }
-            .menuStyle(.button).buttonStyle(.borderless).fixedSize()
+            .menuStyle(.button).buttonStyle(.bordered).fixedSize()
             .disabled(sets.count >= MarkSet.most)
-            .help(sets.count >= MarkSet.most ? "There is room for \(MarkSet.most) buttons." : "Add another button beside the photos")
+            .help(sets.count >= MarkSet.most ? loc("There is room for \(MarkSet.most) buttons.") : loc("Add another button beside the photos"))
             .padding(12)
         }
     }
@@ -217,7 +219,7 @@ struct MarkEditor: View {
         guard sets.count < MarkSet.most else { return }
         var new = ready
         new.key = freeKey(for: ready.key)
-        change("Add Marking Button") { $0.append(new) }
+        change(loc("Add Marking Button")) { $0.append(new) }
         settings.editedMarkSet = sets.count - 1
         zone = 0
     }
@@ -225,7 +227,7 @@ struct MarkEditor: View {
     private func remove(_ index: Int) {
         guard sets.count > 1 else { return }
         stopMarking()
-        change("Remove Marking Button") { $0.remove(at: index) }
+        change(loc("Remove Marking Button")) { $0.remove(at: index) }
         settings.editedMarkSet = min(self.index, sets.count - 1)
     }
 
@@ -240,15 +242,15 @@ struct MarkEditor: View {
         var new = ready
         let index = index
         new.key = sets[index].key
-        change("Use \(ready.name)") { $0[index] = new }
+        change(loc("Use \(ready.name)")) { $0[index] = new }
         zone = 0
     }
 
     private func importFile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        panel.prompt = "Import"
-        panel.message = "Choose a marking button that was exported from Clickstop."
+        panel.prompt = loc("Import")
+        panel.message = loc("Choose a marking button that was exported from Clickstop.")
         guard panel.runModal() == .OK, let file = panel.url else { return }
         do {
             var new = try JSONDecoder().decode(MarkSet.self, from: Data(contentsOf: file))
@@ -258,7 +260,7 @@ struct MarkEditor: View {
             for place in new.buttons.indices { if let symbol = new.buttons[place].symbol, !exists(symbol) { new.buttons[place].symbol = nil } }
             insert(new)
         } catch {
-            problem = ("The Marking Button Could Not Be Imported", "\(file.lastPathComponent) was not exported from Clickstop.")
+            problem = (loc("The Marking Button Could Not Be Imported"), loc("\(file.lastPathComponent) was not exported from Clickstop."))
         }
     }
 
@@ -267,19 +269,19 @@ struct MarkEditor: View {
     private var inspector: some View {
         let button = button, set = set, index = index
         return Form {
-            Section("Zone \(min(zone, set.wrappedValue.buttons.count - 1) + 1)") {
+            Section(loc("Zone \(min(zone, set.wrappedValue.buttons.count - 1) + 1)")) {
                 TextField("Name", text: button.label, prompt: Text(automaticName)).id("name \(index) \(zone)")
                 LabeledContent("Icon") { SymbolButton(current: button.wrappedValue.symbol, hasAutomatic: true) { button.wrappedValue.symbol = $0 } }
                 TextField("Key", text: Binding(get: { button.wrappedValue.key }, set: { setKey($0, of: button) })).id("key \(index) \(zone)")
                 if set.wrappedValue.repeatsKey(of: min(zone, set.wrappedValue.buttons.count - 1)) {
                     Label("Another zone has the same key, so only the first one will answer.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
                 } else if let other = sets.first(where: { $0.key == button.wrappedValue.key }) {
-                    Label("\(other.key) also shows and hides \(other.name). While the zones are up, it will mark.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
+                    Label(loc("\(other.key) also shows and hides \(other.name). While the zones are up, it will mark."), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.alert)
                 }
                 LabeledContent("Color when on") { swatches }
             }
-            ActionList(title: "When Tapped", actions: button.actions)
-            ActionList(title: "Press and Hold", actions: button.hold)
+            ActionList(title: loc("When Tapped"), actions: button.actions)
+            ActionList(title: loc("Press and Hold"), actions: button.hold)
             Section("Button Beside the Photos") {
                 TextField("Name", text: set.name).id("name \(index)")
                 LabeledContent("Icon") { SymbolButton(current: set.wrappedValue.symbol, hasAutomatic: false) { if let new = $0 { set.wrappedValue.symbol = new } } }
@@ -287,15 +289,15 @@ struct MarkEditor: View {
                     ForEach(([set.wrappedValue.key] + settings.freeMarkingKeys(for: index)).reduced(), id: \.self) { Text($0).tag($0) }
                 }
                 ForEach(MarkLook.Place.allCases, id: \.self) { place in
-                    Toggle(place == .shooting ? "Show while shooting" : "Show while culling", isOn: Binding(
+                    Toggle(place == .shooting ? loc("Show while shooting") : loc("Show while culling"), isOn: Binding(
                         get: { set.wrappedValue.look.places.contains(place) },
                         set: { if $0 { set.wrappedValue.look.places.insert(place) } else { set.wrappedValue.look.places.remove(place) } }))
                 }
             }
             Section("Look") {
-                Picker("Show", selection: set.look.showing) { ForEach(MarkLook.Showing.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                Picker("Labels", selection: set.look.labels) { ForEach(MarkLook.Labels.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                Picker("Size", selection: set.look.size) { ForEach(MarkLook.Size.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Picker("Show", selection: set.look.showing) { ForEach(MarkLook.Showing.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
+                Picker("Labels", selection: set.look.labels) { ForEach(MarkLook.Labels.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
+                Picker("Size", selection: set.look.size) { ForEach(MarkLook.Size.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
                 Slider(value: set.look.outline, in: 0...1) { Text("Outline") }
                 Toggle("Tap on the trackpad with each mark", isOn: set.look.taps)
             }
@@ -332,9 +334,10 @@ struct MarkEditor: View {
                         .frame(width: 26, height: 28)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help(color.rawValue.capitalized)
-                .accessibilityLabel(color.rawValue.capitalized)
+                .buttonStyle(.keyed(.plain))
+                .keyChoice("color", isChosen: isOn, follows: false)
+                .help(loc(key: color.rawValue.capitalized))
+                .accessibilityLabel(loc(key: color.rawValue.capitalized))
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
@@ -400,7 +403,7 @@ private struct ActionList: View {
                     }
                     Button("Remove", systemImage: "minus.circle") { actions.remove(at: index) }
                 }
-                .labelStyle(.iconOnly).buttonStyle(.borderless)
+                .labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
                 .accessibilityElement(children: .contain)
             }
             Menu("Add Action") {
@@ -473,6 +476,8 @@ private struct ZoneEditor: View {
             .overlay(alignment: place.corner) { MarkLabel(button: button, marks: marks, look: set.look).padding(12) }
             .contentShape(Rectangle())
             .onTapGesture { zone = index }
+            .pressedByKeys(corner: 10) { zone = index }
+            .keyChoice("zone", isChosen: isChosen)
             .draggable("zone \(index)") { MarkLabel(button: button, marks: PhotoMarks(), look: set.look) }
             .dropDestination(for: String.self) { items, _ in
                 guard let from = items.first?.split(separator: " ").last.flatMap({ Int($0) }), set.buttons.indices.contains(from), from != index else { return false }
@@ -481,7 +486,7 @@ private struct ZoneEditor: View {
                 return true
             }
             .accessibilityElement()
-            .accessibilityLabel("Zone \(index + 1), \(button.title())")
+            .accessibilityLabel(loc("Zone \(index + 1), \(button.title())"))
             .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { zone = index }
     }
@@ -497,6 +502,15 @@ private struct ZoneEditor: View {
             .frame(width: 44, height: 44)
             .floatingGlass(in: Circle(), isInteractive: true)
             .contentShape(Circle())
+            .pressedByKeys(corner: 22) { arrow, _ in
+                let step = 0.05 * Double(arrow == .up || arrow == .left ? -1 : 1)
+                if arrow == .left || arrow == .right {
+                    if layout.splitsAcross { set.splitX = min(max(set.splitX + step, 0.2), 0.8) }
+                } else if layout.splitsDown {
+                    set.splitY = min(max(set.splitY + step, 0.2), 0.8)
+                }
+                return true
+            } press: { (set.splitX, set.splitY) = layout.evenSplit }
             .position(x: x * room.width, y: y * room.height)
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("zones")).onChanged { drag in
                 func snapped(_ value: Double) -> Double {
@@ -510,9 +524,9 @@ private struct ZoneEditor: View {
                 if layout.splitsDown { set.splitY = snapped(drag.location.y / room.height) }
             })
             .onTapGesture(count: 2) { (set.splitX, set.splitY) = layout.evenSplit }
-            .help("Drag to resize the zones. Double-click to make them even.")
+            .help("Drag to resize the zones, or use the arrow keys. Double-click to make them even.")
             .accessibilityLabel("Size of the zones")
-            .accessibilityValue("\(Int(set.splitX * 100)) percent across, \(Int(set.splitY * 100)) percent down")
+            .accessibilityValue(loc("\(Int(set.splitX * 100)) percent across, \(Int(set.splitY * 100)) percent down"))
             .accessibilityAdjustableAction { direction in
                 let step = direction == .increment ? 0.05 : -0.05
                 if layout.splitsAcross { set.splitX = min(max(set.splitX + step, 0.2), 0.8) } else { set.splitY = min(max(set.splitY + step, 0.2), 0.8) }

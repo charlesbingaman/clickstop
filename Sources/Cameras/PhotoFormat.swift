@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// The two files of a photo, chosen apart from each other: "cRAW" beside "Large Fine".
 public struct PhotoFormat: Sendable, Equatable {
@@ -13,7 +14,18 @@ public struct PhotoFormat: Sendable, Equatable {
     }
 
     /// Short enough for a small button.
-    public var name: String { [raw, jpeg.map { raw == nil ? "\($0) JPEG" : $0 }].compactMap { $0 }.joined(separator: " + ") }
+    public var name: String { [raw, jpeg.map { raw == nil ? "\(loc(key: $0)) JPEG" : loc(key: $0) }].compactMap { $0 }.joined(separator: " + ") }
+
+    /// As on the camera's own screen: "RAW + L Fine", "S1 Fine JPEG".
+    public var shortName: String {
+        let size = jpeg.map { jpeg in
+            let isNormal = jpeg.hasSuffix(" Normal"), isFine = jpeg.hasSuffix(" Fine")
+            let short = jpeg.replacingOccurrences(of: " Normal", with: "").replacingOccurrences(of: " Fine", with: "")
+                .replacingOccurrences(of: "Large", with: "L").replacingOccurrences(of: "Medium", with: "M").replacingOccurrences(of: "Small", with: "S").replacingOccurrences(of: "S ", with: "S")
+            return short + (isNormal ? " \(loc("Normal"))" : isFine ? " \(loc("Fine"))" : "")
+        }
+        return [raw, size.map { raw == nil ? "\($0) JPEG" : $0 }].compactMap { $0 }.joined(separator: " + ")
+    }
 
     /// The kinds of RAW among the values that a camera offers, in its order.
     public static func raws(in values: [SettingValue]) -> [String] { unique(values.compactMap { PhotoFormat($0).raw }) }

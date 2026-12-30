@@ -1,17 +1,19 @@
 import Cameras
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The name of the shoot, and below it the set and the next photo, or for a moment what the microphone heard.
 struct ShootTitle: ViewModifier {
     @ObservedObject var model: ShootingModel
     @ObservedObject var shoots: ShootBook
     @ObservedObject var voice: VoiceControl
+    @ObservedObject var purchases: Purchases
     let room: Int
 
     func body(content: Content) -> some View {
-        content.modifier(WindowTitle(title: shoots.current?.title ?? "No Shoot",
-                                     subtitle: voice.line(room: room) ?? Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: room)))
+        content.modifier(WindowTitle(title: purchases.isBasic ? loc("Clickstop") : shoots.current?.title ?? loc("No Shoot"),
+                                     subtitle: purchases.isBasic ? loc("Photos stay on the card") : voice.line(room: room) ?? Self.subtitle(set: shoots.current?.setTitle ?? "", next: model.nextName, room: room)))
     }
 
     /// Only told when the words change. With the title, the whole toolbar is laid out anew.
@@ -24,7 +26,7 @@ struct ShootTitle: ViewModifier {
     /// The set and the next photo. The end of the name is what changes from photo to photo, so a narrow window cuts its start.
     static func subtitle(set: String, next: String, room: Int) -> String {
         func cut(_ text: String, to length: Int) -> String { text.count > length ? String(text.prefix(length - 1)) + "…" : text }
-        let label = "Next: ", shortest = min(next.count, 10)
+        let label = loc("Next: "), shortest = min(next.count, 10)
         let forSet = room - label.count - shortest - 2
         let set = forSet < 4 ? "" : cut(set, to: forSet)
         let left = max(room - label.count - (set.isEmpty ? 0 : set.count + 2), shortest)
@@ -49,9 +51,13 @@ struct ShootBar: ViewModifier {
         if isSimple { content.toolbar(id: "simple") { simple } } else { content.toolbar(id: "shooting") { toolbar } }
     }
 
+    private func premium<Content: View>(_ title: String, _ symbol: String, @ViewBuilder _ content: @escaping () -> Content) -> PremiumGate<Content> {
+        PremiumGate(purchases: model.purchases, title: title, symbol: symbol, content: content)
+    }
+
     @ToolbarContentBuilder private var simple: some CustomizableToolbarContent {
         placeItems
-        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        middle
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
         ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
         ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
@@ -62,32 +68,40 @@ struct ShootBar: ViewModifier {
 
     @ToolbarContentBuilder private var toolbar: some CustomizableToolbarContent {
         placeItems
-        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        middle
         // Keeps the last two at the window's right edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
-        ToolbarItem(id: "client", placement: .primaryAction) { ClientButton(model: model, client: model.client) }
+        ToolbarItem(id: "client", placement: .primaryAction) { premium(loc("Client"), "person.2") { ClientButton(model: model, client: model.client) } }
         ToolbarItem(id: "setups", placement: .primaryAction) {
-            Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
-                .help("Bring back saved camera settings, grid lines, layout and how files are kept")
+            premium(loc("Setups"), "bookmark") {
+                Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings) }
+                    .help("Bring back saved camera settings, grid lines, layout and how files are kept")
+            }
         }
         ToolbarItem(id: "camera", placement: .primaryAction) { CameraButton(model: model, isShort: isNarrow) }
         ToolbarItem(id: "image", placement: .primaryAction) { CameraSettingsButton(model: model) }
-        ToolbarItem(id: "series", placement: .primaryAction) { SeriesButton(model: model, series: model.series) }
+        ToolbarItem(id: "series", placement: .primaryAction) { premium(loc("Series"), "square.stack") { SeriesButton(model: model, series: model.series) } }
         helpItems
     }
 
     /// What helps while shooting. Apart from the others, because a toolbar takes at most ten items at a time.
     @ToolbarContentBuilder private var helpItems: some CustomizableToolbarContent {
-        ToolbarItem(id: "onSet", placement: .primaryAction) { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) }
+        ToolbarItem(id: "onSet", placement: .primaryAction) { premium(loc("On Set"), "binoculars") { OnSetButton(model: model, onSet: model.onSet, voice: model.voice) } }
         ToolbarItem(id: "controls", placement: .primaryAction) { ControlsButton(settings: settings) }.defaultCustomization(offersSimple ? .visible : .hidden)
+    }
+
+    /// What the camera is set to, and the line for everything else.
+    @ToolbarContentBuilder private var middle: some CustomizableToolbarContent {
+        ToolbarItem(id: "mode", placement: .principal) { ModePicker(model: model) }
+        CommandBarItem(box: settings.box, place: isSimple ? .simple : .shooting, model: model)
     }
 
     @ToolbarContentBuilder private var placeItems: some CustomizableToolbarContent {
         MarkItem()
-        ToolbarItem(id: "shoot", placement: .navigation) { ShootButton(model: model) }.customizationBehavior(.disabled)
+        ToolbarItem(id: "shoot", placement: .navigation) { premium(loc("Shoot and Sets"), "folder") { ShootButton(model: model) } }.customizationBehavior(.disabled)
         // At the same places in the library, so nothing can go before them.
         PlaceItem(library: model.library)
-        ToolbarItem(id: "import", placement: .navigation) { ImportButton(importer: model.importer) }.customizationBehavior(.disabled)
+        ToolbarItem(id: "import", placement: .navigation) { premium(loc("Import Photos"), "square.and.arrow.down") { ImportButton(importer: model.importer) } }.customizationBehavior(.disabled)
         // Few need it, so it waits in View > Customize Toolbar.
         ToolbarItem(id: "night", placement: .primaryAction) { NightButton(night: settings.night) }.defaultCustomization(.hidden)
     }
@@ -102,10 +116,10 @@ private struct ShootButton: View {
 
     var body: some View {
         // While a photo is large, the way back, where the library has it too.
-        LeadingButton(hasPhoto ? "Back to Live View" : "Shoot and Sets", systemImage: hasPhoto ? "chevron.left" : "folder") {
+        LeadingButton(hasPhoto ? loc("Back to Live View") : loc("Shoot and Sets"), systemImage: hasPhoto ? "chevron.left" : "folder") {
             if hasPhoto { model.closeReview() } else { model.isChoosingSet = true }
         }
-            .help(hasPhoto ? "Back to the live view (\(keys.switchKey(isBack: true).map { "\($0.title) or " } ?? "")Esc)" : keys.tip("Change the set or start a new shoot", .changeSet))
+            .help(hasPhoto ? loc("Back to the live view (\(keys.switchKey(isBack: true).map { "\($0.title) or " } ?? "")Esc)") : keys.tip(loc("Change the set or start a new shoot"), .changeSet))
             .onReceive(model.desk.$current.map { $0 != nil }.removeDuplicates()) { hasPhoto = $0 }
             .matchedPopover(isPresented: $model.isChoosingSet, arrowEdge: .bottom) {
                 ShootMenu(model: model, shoots: model.shoots, lightroom: model.lightroom, codes: model.codes)
@@ -144,8 +158,8 @@ private struct CameraButton: View {
                 .labelStyle(CameraLabelStyle(isShort: isShort))
                 .monospacedDigit()
         }
-        .help(isShort ? "\(title). The camera, its connection and Lightroom Classic" : "The camera, its connection and Lightroom Classic")
-        .accessibilityValue(model.hasLowBattery ? "Battery low" : needsAttention ? "Needs attention" : "")
+        .help(isShort ? loc("\(title). The camera, its connection and Lightroom Classic") : loc("The camera, its connection and Lightroom Classic"))
+        .accessibilityValue(model.hasLowBattery ? loc("Battery low") : needsAttention ? loc("Needs attention") : "")
         .matchedPopover(isPresented: $isOpen, arrowEdge: .bottom) { CameraDetails(model: model, lightroom: lightroom, copies: copies, space: space, importer: model.importer, sends: sends) }
     }
 
@@ -158,9 +172,9 @@ private struct CameraButton: View {
     }
 
     private var title: String {
-        guard let name = model.cameraName else { return "No Camera" }
+        guard let name = model.cameraName else { return loc("No Camera") }
         let short = name.replacingOccurrences(of: "Canon ", with: "")
-        return model.camera.photosLeft.map { "\(short), \($0) left" } ?? short
+        return model.camera.photosLeft.map { loc("\(short), \($0) left") } ?? short
     }
 }
 
@@ -171,7 +185,7 @@ private struct CameraSettingsButton: View {
         Button("Camera Settings", systemImage: "camera.aperture") { model.showsCameraSettings.toggle() }
             // This symbol is partly see-through on its own, and would look switched off beside the others.
             .symbolRenderingMode(.monochrome)
-            .tip("RAW and JPEG, color, drive, focus and all other camera settings", .cameraSettings)
+            .tip(loc("RAW and JPEG, color, drive, focus and all other camera settings"), .cameraSettings)
             .matchedPopover(isPresented: $model.showsCameraSettings, arrowEdge: .bottom) {
                 CameraSettingsPanel(model: model, neutral: model.neutral) { model.showsCameraSettings = false }
             }
@@ -184,7 +198,7 @@ private struct SeriesButton: View {
 
     var body: some View {
         Button("Series", systemImage: "square.stack") { series.isOpen.toggle() }
-            .tip("Bracketing, focus stacking, interval, timer and Bulb", .series)
+            .tip(loc("Bracketing, focus stacking, interval, timer and Bulb"), .series)
             .matchedPopover(isPresented: $series.isOpen, arrowEdge: .bottom) { SeriesPanel(model: model, series: series) }
     }
 }
@@ -196,9 +210,9 @@ private struct ControlsButton: View {
     var body: some View {
         let isAll = settings.choices.showsAllControls
         Button { settings.choices.showsAllControls.toggle() } label: {
-            Text(isAll ? "Fewer Controls" : "All Controls").toolbarWords()
+            Text(isAll ? loc("Fewer Controls") : loc("All Controls")).toolbarWords()
         }
-        .tip(isAll ? "Show only what every photo needs" : "Show every dial, button and tool", .allControls)
+        .tip(isAll ? loc("Show only what every photo needs") : loc("Show every dial, button and tool"), .allControls)
     }
 }
 
@@ -253,7 +267,7 @@ private struct NightButton: View {
 
     var body: some View {
         Button("Night Mode", systemImage: "moon") { isOpen.toggle() }
-            .tip("Darken and redden the display", .nightMode)
+            .tip(loc("Darken and redden the display"), .nightMode)
             .matchedPopover(isPresented: $isOpen, arrowEdge: .bottom) { NightPanel(night: night) }
     }
 }
@@ -267,8 +281,8 @@ private struct ModePicker: View {
     /// "Shooting mode. Press 1 to 8."
     private var tip: String {
         let all = KeyCommand.modes.prefix(model.shootingModes.count).compactMap { keys.shortcut(for: $0)?.title }
-        guard let first = all.first, let last = all.last else { return "Shooting mode" }
-        return "Shooting mode. Press \(first) to \(last)."
+        guard let first = all.first, let last = all.last else { return loc("Shooting mode") }
+        return loc("Shooting mode. Press \(first) to \(last).")
     }
 
     var body: some View {
@@ -276,7 +290,7 @@ private struct ModePicker: View {
         let current = model.value(of: .mode)
         if modes.isEmpty {
             if let current {
-                Text("Mode \(current.name)").padding(.horizontal, 8)
+                Text(loc("Mode \(current.name)")).padding(.horizontal, 8)
                     .help("This camera changes its shooting mode only on the camera itself, by its dial or menu.")
             }
         } else {
@@ -297,7 +311,7 @@ struct ModeSwitch: View, Equatable {
 
     private static func segments(for names: [String]) -> Segments {
         if let kept, kept.names == names { return kept.segments }
-        let segments = Segments("Shooting Mode", names, room: 16)
+        let segments = Segments(loc("Shooting Mode"), names.map { SettingValue($0).title }, room: 16)
         kept = (names, segments)
         return segments
     }
@@ -344,27 +358,27 @@ struct CameraDetails: View {
 
     var body: some View {
         Form {
-            Section(model.cameraName ?? "No Camera") {
+            Section(model.cameraName ?? loc("No Camera")) {
                 if model.isConnected {
                     if let level = model.camera.battery {
                         LabeledContent("Battery") {
-                            Label("About \(level)%", systemImage: "battery.\([0, 25, 50, 75, 100].min { abs($0 - level) < abs($1 - level) } ?? 100)percent")
+                            Label(loc("About \(level)%"), systemImage: "battery.\([0, 25, 50, 75, 100].min { abs($0 - level) < abs($1 - level) } ?? 100)percent")
                                 .foregroundStyle(model.hasLowBattery ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(.secondary))
                         }
                     }
                     if let left = model.camera.photosLeft { LabeledContent("Photos left on the card", value: left.formatted()) }
                     if !model.camera.keepsPhotosOnCard {
-                        Label(copies.isOn ? "Photos go to the Mac and the second drive. The camera keeps none on its card."
-                            : "Photos go only to the Mac. The camera keeps none on its card. Settings > Files can save each one to a second drive too.",
+                        Label(copies.isOn ? loc("Photos go to the Mac and the second drive. The camera keeps none on its card.")
+                            : loc("Photos go only to the Mac. The camera keeps none on its card. Settings > Files can save each one to a second drive too."),
                               systemImage: "info.circle").foregroundStyle(Theme.soft)
                     }
-                    if model.isWireless {
-                        LabeledContent("Connection", value: "Wi-Fi")
+                    if model.isWireless { LabeledContent("Connection", value: loc("Wi-Fi")) }
+                    if model.isWireless, !model.purchases.isBasic {
                         if let speed = model.timings.summary(.downloadRate) {
-                            LabeledContent("Copying speed", value: "About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s")
+                            LabeledContent("Copying speed", value: loc("About \(speed.median.formatted(.number.precision(.fractionLength(speed.median < 10 ? 1 : 0)))) MB/s"))
                         }
-                        Label(model.copiesOnlyJPEG ? "RAW files stay on the card. Import brings them in later."
-                            : "RAW files take a while over Wi-Fi. Settings > Files can leave them on the card and copy only the JPEG.", systemImage: "info.circle")
+                        Label(model.copiesOnlyJPEG ? loc("RAW files stay on the card. Import brings them in later.")
+                            : loc("RAW files take a while over Wi-Fi. Settings > Files can leave them on the card and copy only the JPEG."), systemImage: "info.circle")
                             .foregroundStyle(Theme.soft)
                     }
                     if let link = model.link {
@@ -382,15 +396,19 @@ struct CameraDetails: View {
                 }
             }
             CameraList(model: model)
-            Section("Copies") {
-                ForEach(space.rooms, id: \.name) { room in
-                    LabeledContent("Room on \(room.name)") {
-                        Text("About \(room.photos.formatted()) photos")
-                            .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
+            if model.purchases.isBasic {
+                Section { PremiumNote(purchases: model.purchases, text: loc("Photos stay on the camera\u{2019}s card. Premium saves each one on this Mac."), isTall: true).frame(maxWidth: .infinity) }
+            } else {
+                Section("Copies") {
+                    ForEach(space.rooms, id: \.name) { room in
+                        LabeledContent(loc("Room on \(room.name)")) {
+                            Text(loc("About \(room.photos.formatted()) photos"))
+                                .foregroundStyle(room.level > .plenty ? AnyShapeStyle(Theme.alert) : AnyShapeStyle(Theme.soft))
+                        }
                     }
+                    if !importer.leftOnCard.isEmpty { LabeledContent("RAW files only on the card", value: importer.leftOnCard.count.formatted()) }
+                    SecondCopyStatus(copies: copies, importer: importer)
                 }
-                if !importer.leftOnCard.isEmpty { LabeledContent("RAW files only on the card", value: importer.leftOnCard.count.formatted()) }
-                SecondCopyStatus(copies: copies, importer: importer)
             }
             if sends { Section("Lightroom Classic") { LightroomStatus(lightroom: lightroom) } }
         }

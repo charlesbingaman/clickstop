@@ -10,11 +10,18 @@ final class InputMonitor {
     weak var window: NSWindow?
     /// Which keys someone has chosen, and how scrolling behaves.
     var settings: ScreenSettings?
+    /// Copy and Paste for photos.
+    let clipboard = PhotoClipboard()
     /// Does what a command says that is not about the screen itself. False if it cannot be done now.
     var run: (KeyCommand) -> Bool = { _ in false }
 
     /// The Escape key first ends what speaks or works by itself. False if nothing does.
     var interrupts: () -> Bool = { false }
+
+    /// Whether something lies over the screen that keeps keys and scrolling to itself.
+    var isCovered: () -> Bool = { false }
+    /// Takes keys that come before the cursor is in the field of what lies there. True when it used the event.
+    var onEarlyKey: (NSEvent) -> Bool = { _ in false }
 
     /// Each returns true when it used the event.
     var onKey: (NSEvent) -> Bool = { _ in false }
@@ -55,19 +62,30 @@ final class InputMonitor {
         return strokes.contains(where: keys.isUsed) && !strokes.contains(where: keys.isInMenu)
     }
 
+    /// Whether the last key was Shift-Tab. By the time a view hears that it has the keyboard, Shift may be up again.
+    static var tabsBack = false
+
     private func handle(_ event: NSEvent) -> Bool {
+        if event.type == .keyDown { Self.tabsBack = event.keyCode == 48 && event.modifierFlags.contains(.shift) }
         if event.type == .keyDown, event.keyCode == 53, event.isPlain, interrupts() { return true }
         // Never held back by a sheet or a text field, or something held down would stay down.
         if event.type == .keyUp { return onKeyUp(event) }
         if event.type == .keyDown, event.modifierFlags.contains(.command) { Self.refreshMenus() }
         guard let window, let source = event.window, window.attachedSheet == nil else { return false }
+        // Space, the arrows and Tab belong to the control that someone went to with Tab.
+        if event.type == .keyDown, !isCovered(), KeyWalk.shared.owns(event) { return false }
+        if isCovered() { return event.type == .keyDown && source === window && !(source.firstResponder is NSText) && onEarlyKey(event) }
         if event.type == .keyDown {
+            // The sidebar keeps the keyboard after a click on a shoot, and would take Select All for itself.
+            if source === window, source.firstResponder is NSTableView, event.isSelectAll, clipboard.selectAll() { return true }
             guard source === window || source.parent === window, !(source.firstResponder is NSText), isForScreen(event) else { return false }
             // With Full Keyboard Access, Space and the arrows belong to the control that has the focus.
             if NSApp.isFullKeyboardAccessEnabled, source.firstResponder !== source, [36, 48, 49, 123, 124, 125, 126].contains(event.keyCode) {
                 return false
             }
-            return onKey(event)
+            if onKey(event) { return true }
+            // Where Tab has nothing else to do, it goes to the first control.
+            return KeyWalk.step(for: event).map { !NSApp.isFullKeyboardAccessEnabled && KeyWalk.shared.go($0, in: source) } ?? false
         }
         let controls = settings?.controls ?? Controls()
         guard source === window, controls.scrolls else { return false }

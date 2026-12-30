@@ -1,6 +1,7 @@
 import Assist
 import Library
 import SwiftUI
+import Words
 
 /// What the Mac may look at by itself, and what it has learned.
 struct SuggestionsPane: View {
@@ -27,14 +28,14 @@ private struct TasteSection: View {
         Section {
             Toggle("Suggest photos by what I picked before", isOn: $taste.isOn)
             if learned.groups > 0 {
-                LabeledContent("Learned from", value: learned.groups == 1 ? "1 group" : "\(learned.groups.formatted()) groups")
+                LabeledContent("Learned from", value: learned.groups == 1 ? loc("1 group") : loc("\(learned.groups.formatted()) groups"))
             }
             if let hits = learned.hits, let usual = learned.usualHits, let guess = learned.guessHits {
                 LabeledContent {
                     Text(hits.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
                 } label: {
                     Text("Suggests your pick first")
-                    Text("The usual rules do so in \(usual.formatted(.percent.precision(.fractionLength(0)))), a blind guess in \(guess.formatted(.percent.precision(.fractionLength(0))))")
+                    Text(loc("The usual rules do so in \(usual.formatted(.percent.precision(.fractionLength(0)))), a blind guess in \(guess.formatted(.percent.precision(.fractionLength(0))))"))
                 }
             }
             if !learned.habits.isEmpty {
@@ -43,7 +44,7 @@ private struct TasteSection: View {
             HStack {
                 if let progress = taste.progress {
                     ProgressView(value: Double(progress.done), total: Double(max(progress.all, 1)))
-                    Text("\(progress.done) of \(progress.all)").monospacedDigit().foregroundStyle(.secondary)
+                    Text(loc("\(progress.done) of \(progress.all)")).monospacedDigit().foregroundStyle(.secondary)
                     Button("Stop", action: taste.stopStudying)
                 } else {
                     Button("Learn from Past Shoots", action: library.studyPastShoots)
@@ -65,11 +66,11 @@ private struct TasteSection: View {
 
     private var state: String {
         let learned = taste.taste
-        guard taste.isOn else { return "Sharp photos with open eyes are suggested. Nothing is ever marked for you." }
+        guard taste.isOn else { return loc("Sharp photos with open eyes are suggested. Nothing is ever marked for you.") }
         if learned.groups < Taste.fewest {
-            return "Clickstop learns when you mark one photo of a group better than another. After \(Taste.fewest) groups it begins to suggest by it. Nothing is ever marked for you."
+            return loc("Clickstop learns when you mark one photo of a group better than another. After \(Taste.fewest) groups it begins to suggest by it. Nothing is ever marked for you.")
         }
-        return learned.isBetter ? "Suggestions follow your taste. Nothing is ever marked for you." : "Your taste does not beat the usual rules yet, so sharp photos with open eyes are suggested."
+        return learned.isBetter ? loc("Suggestions follow your taste. Nothing is ever marked for you.") : loc("Your taste does not beat the usual rules yet, so sharp photos with open eyes are suggested.")
     }
 }
 
@@ -80,7 +81,7 @@ private struct DescriptionSection: View {
         Section {
             Toggle("Describe photos", isOn: $describer.choices.isOn)
             if describer.choices.isOn, describer.left > 0 {
-                LabeledContent(describer.left == 1 ? "1 photo left" : "\(describer.left.formatted()) photos left") {
+                LabeledContent(describer.left == 1 ? loc("1 photo left") : loc("\(describer.left.formatted()) photos left")) {
                     switch describer.state {
                     case .working: ProgressView().controlSize(.small)
                     case .waiting(let reason): Text(reason)
@@ -92,8 +93,8 @@ private struct DescriptionSection: View {
             Text("Search and Captions")
         } footer: {
             Text(PhotoTeller.writesCaptions
-                ? "Lets you search for what is in a photo, such as \u{201C}red dress, laughing\u{201D}, and writes captions and keywords. It happens on this Mac, only on the power adapter and not while you shoot."
-                : "Lets you search for what is in a photo. Whole captions need macOS 27 with Apple Intelligence turned on. Until then photos get keywords.").formFooter()
+                ? loc("Lets you search for what is in a photo, such as \u{201C}red dress, laughing\u{201D}, and writes captions and keywords. It happens on this Mac, only on the power adapter and not while you shoot.")
+                : loc("Lets you search for what is in a photo. Whole captions need macOS 27 with Apple Intelligence turned on. Until then photos get keywords.")).formFooter()
         }
     }
 }

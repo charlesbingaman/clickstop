@@ -10,11 +10,13 @@ struct MainView: View {
     @ObservedObject private var importer: ImportModel
     @ObservedObject private var place: ShownPlace
     @ObservedObject private var desk: PhotoDesk
+    @ObservedObject private var purchases: Purchases
     private let library: LibraryModel
     private let client: ClientReview
 
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     /// Whose title and toolbar the window has.
     @ViewState private var hasLibraryBar: Bool
     @ViewState private var isShootingBuilt = false
@@ -33,7 +35,7 @@ struct MainView: View {
         shoots = model.shoots
         importer = model.importer
         place = model.library.shown
-        desk = model.desk
+        (desk, purchases) = (model.desk, model.purchases)
         (library, client) = (model.library, model.client)
         _hasLibraryBar = ViewState(initialValue: model.library.isOpen)
     }
@@ -41,34 +43,41 @@ struct MainView: View {
     var body: some View {
         ZStack {
             if importer.isOpen {
-                ImportView(importer: importer, settings: settings, input: input)
+                ImportView(importer: importer, settings: settings, input: input).walksByKeys()
             } else if settings.editedMarkSet != nil {
-                MarkEditor(model: model, settings: settings, input: input)
+                MarkEditor(model: model, settings: settings, input: input).walksByKeys()
             } else {
                 places
             }
+            CommandBoxView(box: settings.box)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // In steps, so that it does not draw everything anew for each point. Up to 1200 the title gets no wider, and then by half
-        // as much as the window, because the modes stay in the middle.
-        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1200) / 22, 0) * 2 } action: { titleRoom = $0 }
-        .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { isNarrow = $0 }
+        // In steps, so that it does not draw everything anew for each point. Up to 1400 the command bar takes what is added, and
+        // then the title gets half of it, because the bar stays in the middle.
+        .onGeometryChange(for: Int.self) { 24 + max(Int($0.size.width - 1400) / 24, 0) * 2 } action: { titleRoom = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width < BarPlace.wide } action: { isNarrow = $0 }
         .background(Theme.ground)
         .inked()
         .background(WindowFinder {
             input.window = $0
-            if let window = $0 { client.close(with: window) }
+            KeyWalk.shared.main = $0
+            if let window = $0 {
+                client.close(with: window)
+                input.clipboard.join(window)
+            }
         })
         // Around everything that stays: on the panels, a change of their layout sent the window's layout round in circles.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .inspector(isPresented: showsInspector) {
             // Outside the view that has this color already, and without it the headings are dim.
-            OverlayInspector(model: model, settings: settings).inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
+            OverlayInspector(model: model, settings: settings).walksByKeys().inked().matchedPane(Theme.panel).inspectorColumnWidth(min: 280, ideal: 310, max: 400)
         }
+        // With the panel at the side: the toolbar goes over both.
+        .onGeometryChange(for: CGFloat.self) { ($0.size.width / 20).rounded(.down) * 20 } action: { settings.box.windowWidth = $0 }
         .plainToolbar()
         .modifier(SetupNaming(model: model, settings: settings))
-        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help) }
-        .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
+        .sheet(isPresented: Binding(get: { shoots.isChoosing && hasWindow }, set: { shoots.isChoosing = $0 })) { NewShootView(model: model, help: settings.help).walksByKeys() }
+        .modifier(ShootQuestion(shoots: shoots, help: settings.help, tour: settings.help.tour, isFree: !purchases.isBasic && !importer.isOpen && !place.isOpen && settings.editedMarkSet == nil))
         .modifier(PreviewSheet(model: model))
         .modifier(ExportSheets(model: model))
         .task {
@@ -78,9 +87,13 @@ struct MainView: View {
         }
         .onAppear {
             useUndo(undoManager)
+            purchases.offer = { [openWindow] in openWindow(id: Purchases.window) }
+            (settings.offer, library.offer) = (purchases.offer, purchases.offer)
             let actions = AppActions(model: model, settings: settings, openWindow: openWindow)
             input.run = { actions.run($0) }
+            input.clipboard.actions = actions
             input.interrupts = { [weak model = model] in model?.voice.interrupt() == true }
+            settings.box.begin(actions, input) { openSettings() }
             settings.help.openWindow = openWindow
             desk.follow(settings.choices.cull)
             model.onMode = { ModeSwitch.slide(to: $0, in: $1) }
@@ -92,6 +105,7 @@ struct MainView: View {
             if input.window?.firstResponder is NSText { input.window?.makeFirstResponder(nil) }
             PlaceItem.afterSlide { hasLibraryBar = library.isOpen }
         }
+        .onChange(of: purchases.isBasic, initial: true) { _, isBasic in (settings.isBasic, library.isBasic) = (isBasic, isBasic) }
         .onChange(of: undoManager) { _, manager in useUndo(manager) }
         .onChange(of: settings.choices.cull) { _, cull in desk.follow(cull) }
         .onChange(of: settings.choices.tools) { _, tools in model.tools = tools }
@@ -112,10 +126,10 @@ struct MainView: View {
         if hasLibraryBar, place.isCulling {
             Color.clear.modifier(CullTools(model: model, library: library, desk: library.desk, settings: settings, input: input))
         } else if hasLibraryBar {
-            Color.clear.modifier(LibraryBar(model: model, library: library, choice: library.choice, input: input))
+            Color.clear.modifier(LibraryBar(model: model, library: library, choice: library.choice, input: input, box: settings.box))
         } else {
             Color.clear
-                .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, room: titleRoom))
+                .modifier(ShootTitle(model: model, shoots: shoots, voice: model.voice, purchases: purchases, room: titleRoom))
                 .modifier(ShootBar(model: model, settings: settings, isNarrow: isNarrow, isSimple: !settings.choices.showsAllControls, offersSimple: settings.choices.beganSimple))
         }
         if !place.isOpen || isShootingBuilt {
@@ -174,12 +188,12 @@ private struct PreviewSheet: ViewModifier {
     @ObservedObject var model: ShootingModel
 
     func body(content: Content) -> some View {
-        content.sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: model.desk.loader, folder: model.previewFolder(of: $0.id)) }
+        content.sheet(item: $model.previewed) { ClientPreviewSheet(item: $0, loader: model.desk.loader, folder: model.previewFolder(of: $0.id)).walksByKeys() }
     }
 }
 
 private struct ExportSheets: ViewModifier {
     @ObservedObject var model: ShootingModel
 
-    func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0) } }
+    func body(content: Content) -> some View { content.sheet(item: $model.exported) { ExportSheet(model: model, request: $0).walksByKeys() } }
 }

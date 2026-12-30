@@ -1,5 +1,6 @@
 import Security
 import SwiftUI
+import Words
 
 /// Who signed this copy of the app.
 enum AppSignature {
@@ -28,8 +29,8 @@ struct AutomationPane: View {
                     LabeledContent {
                         Button("Stop", action: events.stop)
                     } label: {
-                        Text("\u{201C}\(running.name)\u{201D} is running")
-                        if events.waiting > 0 { Text(events.waiting == 1 ? "1 more is waiting" : "\(events.waiting) more are waiting").monospacedDigit() }
+                        Text(loc("\u{201C}\(running.name)\u{201D} is running"))
+                        if events.waiting > 0 { Text(events.waiting == 1 ? loc("1 more is waiting") : loc("\(events.waiting) more are waiting")).monospacedDigit() }
                     }
                 }
                 if let fault = events.fault { Label(fault, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).textSelection(.enabled) }
@@ -43,8 +44,8 @@ struct AutomationPane: View {
                     Button("Open Shortcuts") { open("com.apple.shortcuts") }
                 } label: {
                     Text("Apple Shortcuts")
-                    Text(AppSignature.runsActions ? "The actions are listed under Clickstop: take a photo, set the camera, start a set, find and mark photos."
-                         : "macOS lists the actions of this copy, but does not run them, because it is not signed with an Apple developer account. Use the action Run AppleScript with a script like this one, which takes a photo and passes it on.")
+                    Text(AppSignature.runsActions ? loc("The actions are listed under Clickstop: take a photo, set the camera, start a set, find and mark photos.")
+                         : loc("macOS lists the actions of this copy, but does not run them, because it is not signed with an Apple developer account. Use the action Run AppleScript with a script like this one, which takes a photo and passes it on."))
                 }
                 if !AppSignature.runsActions {
                     LabeledContent("Script for Run AppleScript") {
@@ -66,7 +67,7 @@ struct AutomationPane: View {
             } footer: {
                 HStack {
                     Spacer()
-                    Button("Learn More\u{2026}") { help.show(.article("automation")) }.buttonStyle(.link)
+                    Button("Learn More\u{2026}") { help.show(.article("automation")) }.buttonStyle(.keyed(.link))
                 }
             }
         }
@@ -103,8 +104,8 @@ private struct EventRow: View {
         LabeledContent {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 let name = events.chosen[event]?.name
-                Button(name.map { $0.count > 36 ? $0.prefix(35) + "\u{2026}" : $0 } ?? "Choose\u{2026}") { isChoosing = true }
-                    .help(name ?? "Choose one of your shortcuts")
+                Button(name.map { $0.count > 36 ? $0.prefix(35) + "\u{2026}" : $0 } ?? loc("Choose\u{2026}")) { isChoosing = true }
+                    .help(name ?? loc("Choose one of your shortcuts"))
                     .matchedPopover(isPresented: $isChoosing, arrowEdge: .bottom) {
                         AppleShortcutList(all: events.all, chosen: events.chosen[event]) {
                             events.choose($0, for: event)
@@ -113,8 +114,8 @@ private struct EventRow: View {
                     }
                 if events.chosen[event] != nil {
                     Button("Remove", systemImage: "xmark.circle.fill") { events.choose(nil, for: event) }
-                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
-                        .help("Run nothing when \(event.title.prefix(1).lowercased() + event.title.dropFirst())")
+                        .labelStyle(.iconOnly).buttonStyle(.keyed(.plain)).foregroundStyle(.secondary)
+                        .help(loc("Run nothing when \(event.title.startInSentence)"))
                 }
             }
         } label: {
@@ -146,7 +147,7 @@ private struct AppleShortcutList: View {
             if all == nil {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if found.isEmpty {
-                Text(all?.isEmpty == true ? "Make a shortcut in the Shortcuts app first." : "No shortcut has this name.")
+                Text(all?.isEmpty == true ? loc("Make a shortcut in the Shortcuts app first.") : loc("No shortcut has this name."))
                     .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(found, selection: $marked) { shortcut in

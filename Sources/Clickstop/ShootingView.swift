@@ -4,6 +4,7 @@ import Combine
 import LiveTools
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The shooting screen: live view in the middle, photos and camera controls around it.
 struct ShootingView: View {
@@ -61,10 +62,13 @@ struct ShootingView: View {
         Panels(settings: settings, layout: layout) { viewer } photos: { photos } controls: { controls }
         .padding(Theme.gap)
         .background(Theme.ground)
-        .onAppear { if !library.isOpen { listen() } }
+        // It can appear once more just when Import or the marking buttons open over it, and must not take their keys then.
+        .onAppear { if !library.isOpen, !model.importer.isOpen, settings.editedMarkSet == nil { listen() } }
         .onChange(of: desk.current != nil && settings.choices.cull.showsCloseUps, initial: true) { _, shows in desk.showsFaces = shows }
         // Not watched, or all panels would be drawn anew just when they show again.
         .onReceive(library.shown.$isOpen.dropFirst()) { if !$0 { listen() } }
+        // The box takes the keyboard from a value that is being typed on a dial.
+        .onReceive(settings.box.$isOpen) { if $0, typing != nil || openTile != nil { (typing, openTile) = (nil, nil) } }
         // The keys and the scroll wheel then go to what is changed most on Fv.
         .onChange(of: isFlexible) { _, isFlexible in if isFlexible { active = .exposureCompensation } }
     }
@@ -78,13 +82,24 @@ struct ShootingView: View {
             .tourSpot(.picture)
     }
 
-    private var photos: some View {
+    @ViewBuilder private var photos: some View {
+        if desk.items.isEmpty, settings.isBasic {
+            // There is nothing to mark either.
+            PremiumNote(purchases: model.purchases, text: loc("New photos stay on the camera\u{2019}s card. Premium saves each one here, named and in its folder."), isTall: layout.photos != .bottom)
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            strip
+        }
+    }
+
+    private var strip: some View {
         PhotoStrip(desk: desk, settings: settings, place: .shooting, layout: layout)
             .overlay {
                 if desk.items.isEmpty {
                     VStack(spacing: 4) {
                         Text(emptyTitle).font(.headline)
-                        Text(model.isConnected ? "Press the shutter, or Space." : "Photos appear here once a camera is connected.").foregroundStyle(.secondary)
+                        Text(model.isConnected ? loc("Press the shutter, or Space.") : loc("Photos appear here once a camera is connected.")).foregroundStyle(.secondary)
                     }
                     .font(Theme.text(13))
                     .multilineTextAlignment(.center)
@@ -94,8 +109,8 @@ struct ShootingView: View {
     }
 
     private var emptyTitle: String {
-        guard let shoot = shoots.current else { return "No Photos Today" }
-        return "No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)"
+        guard let shoot = shoots.current else { return loc("No Photos Today") }
+        return loc("No Photos in \(shoot.setTitle.isEmpty ? shoot.title : shoot.setTitle)")
     }
 
     private var controls: some View {
@@ -168,7 +183,7 @@ struct ShootingView: View {
                 return true
             }
             if fadesPicture(at: place) {
-                settings.change("Fade Picture") { $0.picture.opacity = min(max($0.picture.opacity + Double(steps) * 0.05, 0.05), 1) }
+                settings.change(loc("Fade Picture")) { $0.picture.opacity = min(max($0.picture.opacity + Double(steps) * 0.05, 0.05), 1) }
                 return true
             }
             guard let setting = dial(at: place) else { return false }
@@ -289,6 +304,7 @@ struct ShootingView: View {
 
     /// Does what only this screen can. The rest is done as from the menu bar.
     private func perform(_ command: KeyCommand, _ event: NSEvent) -> Bool {
+        if settings.isLocked(command, in: desk.current == nil ? .live : .photo) { return input.run(command) }
         if let mode = KeyCommand.modes.firstIndex(of: command) {
             guard model.shootingModes.indices.contains(mode) else { return false }
             model.set(.mode, to: model.shootingModes[mode])

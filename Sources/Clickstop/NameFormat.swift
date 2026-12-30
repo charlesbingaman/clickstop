@@ -2,6 +2,7 @@ import AppKit
 import Library
 import Shoots
 import SwiftUI
+import Words
 
 extension ShootBook {
     /// Names a photo that has just arrived. It is read first if its name says something about it.
@@ -34,16 +35,16 @@ struct NameFormatRows: View {
 
     var body: some View {
         // Not labeled content, which gives the two fields different widths.
-        row("Folder") {
+        row(loc("Folder")) {
             Text(Shoot.folderDate(Shoot.day(of: Date()))).monospacedDigit().foregroundStyle(.secondary)
                 .help("Every folder starts with the date")
-            PatternField("Folder name", pattern: $shoots.naming.folder, tokens: NameToken.forFolders, pen: pen)
+            PatternField(loc("Folder name"), pattern: $shoots.naming.folder, tokens: NameToken.forFolders, pen: pen)
         }
-        row("Photo") {
-            PatternField("File name", pattern: $shoots.naming.file, tokens: NameToken.allCases, pen: pen, isFirst: true)
+        row(loc("Photo")) {
+            PatternField(loc("File name"), pattern: $shoots.naming.file, tokens: NameToken.allCases, pen: pen, isFirst: true)
         }
         if let example {
-            row("Next") { Text(example()).font(.title3).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
+            row(loc("Next", "photo")) { Text(example()).font(.title3).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
         }
         VStack(alignment: .leading, spacing: 10) {
             Text("Click a part to add it, or drag it into a name. You can type between the parts.").foregroundStyle(.secondary)
@@ -62,16 +63,16 @@ struct NameFormatRows: View {
         }
         if shoots.naming.file.contains(.counter) { counter }
         LabeledContent {
-            Button("Use Standard Names") { shoots.use(.standard, "Use Standard Names", undo: undoManager) }.disabled(shoots.naming == .standard)
+            Button("Use Standard Names") { shoots.use(.standard, loc("Use Standard Names"), undo: undoManager) }.disabled(shoots.naming == .standard)
         } label: {
             Text("Standard")
-            Text("2026.12.24_Pears_0156")
+            Text(verbatim: "2026.12.24_Pears_0156")
         }
     }
 
     private func row<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 6) {
-            Text(title).frame(width: 52, alignment: .leading).accessibilityHidden(true)
+            Text(title).frame(width: 64, alignment: .leading).accessibilityHidden(true)
             content()
         }
     }
@@ -116,6 +117,7 @@ private struct TokenChip: View {
             .onTapGesture(perform: press)
             .draggable(token.text) { Text(token.title).padding(.horizontal, 10).frame(height: 28).background(.tint, in: Capsule()) }
             .focusable(isEnabled, interactions: .activate)
+            .pressedByKeys(corner: 14, press: press)
             .onKeyPress(keys: [.space, .return]) { _ in
                 press()
                 return .handled
@@ -207,7 +209,7 @@ private struct PatternEditor: NSViewRepresentable {
 }
 
 /// Everywhere outside, a part is written as "{shoot}": that is what is dragged, copied and pasted, and it can be typed too.
-final class PatternTextView: NSTextView {
+final class PatternTextView: NSTextView, TabLeaves {
     fileprivate var tokens = NameToken.allCases
     fileprivate var onChange: (String) -> Void = { _ in }
     fileprivate var onFocus: (Bool) -> Void = { _ in }
@@ -323,7 +325,7 @@ final class PatternTextView: NSTextView {
                 view.onChange(before)
             }
         }
-        undoer?.setActionName("Change \(title)")
+        undoer?.setActionName(loc("Change \(title)"))
     }
 
     override func viewWillMove(toWindow new: NSWindow?) {

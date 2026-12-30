@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// Which keys do what: the app's own shortcuts and what someone has changed about them.
 public struct KeyMap: Sendable {
@@ -198,11 +199,11 @@ extension KeyMap {
     public static func limit(of binding: KeyBinding, for command: KeyCommand) -> String? {
         guard binding.places != command.places else { return nil }
         switch binding.places {
-        case [.live]: return "in the live view"
-        case [.photo]: return "beside the live view"
-        case [.live, .photo]: return "while shooting"
-        case [.culling, .card]: return "while culling"
-        case [.photo, .culling, .card]: return "with a photo open"
+        case [.live]: return loc("in the live view")
+        case [.photo]: return loc("beside the live view")
+        case [.live, .photo]: return loc("while shooting")
+        case [.culling, .card]: return loc("while culling")
+        case [.photo, .culling, .card]: return loc("with a photo open")
         default: return nil
         }
     }
@@ -233,8 +234,8 @@ extension KeyMap {
 
     /// Commands whose keys go on from digit to digit, which are one line as long as they do.
     private static let runs: [(title: String, commands: [KeyCommand])] = [
-        ("Choose the shooting mode, in the order shown", KeyCommand.modes), ("1 to 5 stars", Array(KeyCommand.stars.dropFirst())),
-        ("Red, yellow, green or blue label", [.red, .yellow, .green, .blue]), ("Bring back a saved setup", KeyCommand.setups),
+        (loc("Choose the shooting mode, in the order shown"), KeyCommand.modes), (loc("1 to 5 stars"), Array(KeyCommand.stars.dropFirst())),
+        (loc("Red, yellow, green or blue label"), [.red, .yellow, .green, .blue]), (loc("Bring back a saved setup"), KeyCommand.setups),
     ]
 
     private func run(_ commands: [KeyCommand]) -> (first: Shortcut, last: Shortcut)? {
@@ -274,7 +275,7 @@ extension KeyMap {
     /// The tables for the README, which a test compares, so that they cannot fall behind.
     public var markdown: String {
         KeySection.allCases.map { section in
-            let rows = lines(in: section, onlyMain: true).map { "| \($0.title) | \($0.text)\($0.isFixed ? " (always)" : "") |" }
+            let rows = lines(in: section, onlyMain: true).map { "| \($0.title) | \($0.text)\($0.isFixed ? loc(" (always)") : "") |" }
             return "**\(section.rawValue)**\n\n| Action | Keys |\n|---|---|\n" + rows.joined(separator: "\n")
         }
         .joined(separator: "\n\n")

@@ -4,6 +4,7 @@ import LiveTools
 import Shoots
 import Shortcuts
 import SwiftUI
+import Words
 
 /// The newest measurement. Only what draws it watches it, because in the live view it changes with every picture.
 @MainActor
@@ -75,11 +76,11 @@ extension ScopeKind {
 
     var hint: String {
         switch self {
-        case .histogram: return "How many pixels have each level, from black on the left to white on the right"
-        case .waveform: return "How bright it is at each place, from the left of the picture to the right"
-        case .parade: return "Red, green and blue beside each other. On something gray they reach the same height."
-        case .vectorscope: return "Hue as a direction and saturation as the distance from the middle. Skin of every tone lies near the line."
-        case .zones: return "How much of the picture is in each of eleven steps from black to white. Click one to see where it is."
+        case .histogram: return loc("How many pixels have each level, from black on the left to white on the right")
+        case .waveform: return loc("How bright it is at each place, from the left of the picture to the right")
+        case .parade: return loc("Red, green and blue beside each other. On something gray they reach the same height.")
+        case .vectorscope: return loc("Hue as a direction and saturation as the distance from the middle. Skin of every tone lies near the line.")
+        case .zones: return loc("How much of the picture is in each of eleven steps from black to white. Click one to see where it is.")
         }
     }
 }
@@ -110,10 +111,10 @@ struct TonesCard: View {
 
     /// What was measured. A RAW often holds more in its highlights and shadows than the picture that stands for it.
     private var source: String {
-        if isAdjusted { return "Measured on the photo as you adjusted it." }
-        guard let file = item.record.shown else { return "Measured on the camera's preview." }
-        if PhotoKinds.isRaw(file) { return "Measured on the JPEG inside the RAW. The RAW itself often holds more." }
-        return ["jpg", "jpeg"].contains(file.pathExtension.lowercased()) ? "Measured on the JPEG." : "Measured on the \(file.pathExtension.uppercased()) file."
+        if isAdjusted { return loc("Measured on the photo as you adjusted it.") }
+        guard let file = item.record.shown else { return loc("Measured on the camera's preview.") }
+        if PhotoKinds.isRaw(file) { return loc("Measured on the JPEG inside the RAW. The RAW itself often holds more.") }
+        return ["jpg", "jpeg"].contains(file.pathExtension.lowercased()) ? loc("Measured on the JPEG.") : loc("Measured on the \(file.pathExtension.uppercased()) file.")
     }
 }
 
@@ -179,7 +180,7 @@ struct LiveScopePanel: View {
                 Button { settings.choices.showsScopeDetails = true } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain))
                 .help("Show all numbers and the measuring points")
                 .accessibilityLabel("Show all numbers")
             }
@@ -189,8 +190,8 @@ struct LiveScopePanel: View {
     }
 
     private var source: String {
-        let what = model.isZoomed ? "Measured on the magnified part of the live view." : "Measured on the live view."
-        return "\(what) Flash light is not in it, and a RAW holds more than it shows."
+        let what = model.isZoomed ? loc("Measured on the magnified part of the live view.") : loc("Measured on the live view.")
+        return loc("\(what) Flash light is not in it, and a RAW holds more than it shows.")
     }
 }
 
@@ -219,9 +220,9 @@ struct LiveMeterMarks: View {
                             let x = drag.location.x / max(size.width, 1)
                             settings.choices.scopes.movePoint(point.id, to: CGPoint(x: isMirrored ? 1 - x : x, y: drag.location.y / max(size.height, 1)))
                         })
-                        .contextMenu { Button("Remove Point \(point.letter)") { settings.choices.scopes.removePoint(point.id) } }
-                        .help("Measuring point \(point.letter). Drag it to another place.")
-                        .accessibilityLabel("Measuring point \(point.letter)")
+                        .contextMenu { Button(loc("Remove Point \(point.letter)")) { settings.choices.scopes.removePoint(point.id) } }
+                        .help(loc("Measuring point \(point.letter). Drag it to another place."))
+                        .accessibilityLabel(loc("Measuring point \(point.letter)"))
                         .position(x: (isMirrored ? 1 - point.x : point.x) * size.width, y: point.y * size.height)
                 }
             }
@@ -290,18 +291,18 @@ struct ScopeCard: View {
                         Picker("View", selection: $settings.choices.scopes.kind) {
                             ForEach(ScopeKind.allCases, id: \.self) { kind in
                                 // The control does not hand the look on to its symbols, so they get the color itself.
-                                Image(systemName: kind.symbol).foregroundStyle(looked[.ink]).accessibilityLabel(kind.rawValue).help(kind.rawValue).tag(kind)
+                                Image(systemName: kind.symbol).foregroundStyle(looked[.ink]).accessibilityLabel(loc(key: kind.rawValue)).help(loc(key: kind.rawValue)).tag(kind)
                             }
                         }
                         .pickerStyle(.segmented).labelsHidden()
-                        .tip("Histogram, waveform, RGB parade, vectorscope or zones", .nextScope)
+                        .tip(loc("Histogram, waveform, RGB parade, vectorscope or zones"), .nextScope)
                         Spacer(minLength: 0)
                         ScopeMenu(settings: settings, hasName: false)
                         if let shrink {
                             Button(action: shrink) {
                                 Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.keyed(.plain))
                             .help("Make it small again")
                             .accessibilityLabel("Make it small again")
                         }
@@ -337,9 +338,9 @@ struct ScopeCard: View {
         guard isWhole else { return source }
         switch settings.choices.scopes.area {
         case .whole: return source
-        case .center: return "Only the center. \(source)"
-        case .crop: return (settings.choices.overlaySet.crop.ratio == nil ? "All of it, because no crop is chosen. " : "Only inside the crop. ") + source
-        case .focus: return "Only around the focus point, where there is one. \(source)"
+        case .center: return loc("Only the center. \(source)")
+        case .crop: return (settings.choices.overlaySet.crop.ratio == nil ? loc("All of it, because no crop is chosen. ") : loc("Only inside the crop. ")) + source
+        case .focus: return loc("Only around the focus point, where there is one. \(source)")
         }
     }
 }
@@ -355,15 +356,15 @@ private struct ScopeMenu: View {
         Menu { ScopeItems(settings: settings) } label: {
             if hasName {
                 // A plain button leaves the menu's own arrow out.
-                Text("\(kind.rawValue) \(Text(Image(systemName: "chevron.up.chevron.down")).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.soft))")
+                Text("\(loc(key: kind.rawValue)) \(Text(Image(systemName: "chevron.up.chevron.down")).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.soft))")
                     .font(Theme.text(12, .medium))
             } else {
                 Image(systemName: "ellipsis.circle").font(.system(size: 15))
             }
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .help(hasName ? keys.tip("Options and another view. The next one", .nextScope) : "Options for this view, and what is measured")
-        .accessibilityLabel(hasName ? "View: \(kind.rawValue)" : "Options")
+        .help(hasName ? keys.tip(loc("Options and another view. The next one"), .nextScope) : loc("Options for this view, and what is measured"))
+        .accessibilityLabel(hasName ? loc("View: \(kind.rawValue)") : loc("Options"))
     }
 }
 
@@ -376,12 +377,12 @@ struct ScopeItems: View {
     var body: some View {
         let scopes = $settings.choices.scopes, kind = settings.choices.scopes.kind
         Picker("View", selection: scopes.kind) {
-            ForEach(ScopeKind.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+            ForEach(ScopeKind.allCases, id: \.self) { Label(loc(key: $0.rawValue), systemImage: $0.symbol).tag($0) }
         }
         .pickerStyle(.inline)
         Divider()
         if isAll || kind == .histogram {
-            Picker("Histogram of", selection: scopes.channels) { ForEach(ScopeChoices.Channels.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("Histogram of", selection: scopes.channels) { ForEach(ScopeChoices.Channels.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
             Toggle("Raise Small Amounts", isOn: scopes.liftsSmall)
         }
         if isAll || kind == .waveform { Toggle("Waveform in Color", isOn: scopes.waveHasColors) }
@@ -389,9 +390,9 @@ struct ScopeItems: View {
             Picker("Vectorscope Zoom", selection: scopes.zoom) { ForEach(ScopeChoices.zooms, id: \.self) { Text("\($0)×").tag($0) } }
             Toggle("Skin Tone Line", isOn: scopes.showsSkinLine)
         }
-        if kind == .zones, let zone = settings.choices.scopes.zone { Button("Stop Marking Zone \(zone)") { settings.choices.scopes.zone = nil } }
+        if kind == .zones, let zone = settings.choices.scopes.zone { Button(loc("Stop Marking Zone \(zone)")) { settings.choices.scopes.zone = nil } }
         Divider()
-        Picker("Measure", selection: scopes.area) { ForEach(MeterArea.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        Picker("Measure", selection: scopes.area) { ForEach(MeterArea.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
         Button("Add Measuring Point") {
             settings.isPlacingPoint = true
             // The numbers would not be seen otherwise.
@@ -413,7 +414,7 @@ private struct ScopeWarningButton: View {
     var body: some View {
         let isOn = isHighlights ? warnings.highlights : warnings.shadows, limits = warnings.limits.wrappedValue
         let color = Color(hex: isHighlights ? TonePaint.highlightColor : TonePaint.shadowColor)
-        let name = isHighlights ? "Highlights" : "Shadows"
+        let name = isHighlights ? loc("Highlights") : loc("Shadows")
         let part = feed.reading.map { isHighlights ? $0.tones.blown(at: limits) : $0.tones.blocked(at: limits) }
         // The color is the one on the photo. A blue button for "on" would hide it.
         let button = Button { isOn.wrappedValue.toggle() } label: {
@@ -426,13 +427,13 @@ private struct ScopeWarningButton: View {
             .frame(minHeight: isSmall ? 24 : nil)
             .contentShape(Rectangle())
         }
-        .help(isHighlights ? keys.tip("Paint blown highlights red", .highlights) + ". At least one color is at \(Int(limits.highlights))% or above there."
-              : keys.tip("Paint blocked shadows blue", .shadows) + ". All three colors are at \(Int(limits.shadows))% or below there.")
+        .help(isHighlights ? keys.tip(loc("Paint blown highlights red"), .highlights) + loc(". At least one color is at \(Int(limits.highlights))% or above there.")
+              : keys.tip(loc("Paint blocked shadows blue"), .shadows) + loc(". All three colors are at \(Int(limits.shadows))% or below there."))
         .accessibilityLabel(name)
-        .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: " percent")) \(isHighlights ? "blown" : "blocked")" },
-                             isOn.wrappedValue ? "shown on the picture" : "not shown on the picture"].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([part.map { "\(PhotoTones.text($0).replacingOccurrences(of: "%", with: loc(" percent"))) \(isHighlights ? loc("blown") : loc("blocked"))" },
+                             isOn.wrappedValue ? loc("shown on the picture") : loc("not shown on the picture")].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-        if isSmall { button.buttonStyle(.plain).font(Theme.text(12)) } else { button.buttonStyle(.bordered) }
+        if isSmall { button.buttonStyle(.keyed(.plain)).font(Theme.text(12)) } else { button.buttonStyle(.keyed(.bordered)) }
     }
 }
 
@@ -444,11 +445,11 @@ private struct ScopeNumbers: View {
         let reading = feed.reading
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
-                number("Middle", reading.map { "\(Light.text($0.tones.middle)) stops" }).frame(width: 70, alignment: .leading)
+                number(loc("Middle"), reading.map { loc("\(Light.text($0.tones.middle)) stops") }).frame(width: 70, alignment: .leading)
                     .help("Half of the picture is darker than this and half is brighter. 0 is middle gray.")
-                number("Contrast", reading.map { "\($0.tones.contrast.formatted(.number.precision(.fractionLength(1)))) stops" }).frame(width: 64, alignment: .leading)
+                number(loc("Contrast"), reading.map { loc("\($0.tones.contrast.formatted(.number.precision(.fractionLength(1)))) stops") }).frame(width: 64, alignment: .leading)
                     .help("From the darkest to the brightest parts, without the last hundredth at both ends")
-                number("Grays Lean", reading.map(\.grays.text)).frame(maxWidth: .infinity, alignment: .leading)
+                number(loc("Grays Lean"), reading.map(\.grays.text)).frame(maxWidth: .infinity, alignment: .leading)
                     .help("Where grays and whites lean to, in levels of 255. Set the white balance until it says neutral, unless the light should be warm.")
             }
             HStack(spacing: 0) {
@@ -459,7 +460,7 @@ private struct ScopeNumbers: View {
                 color("B", blown?.blue, 0x4084FF)
             }
             .font(Theme.text(12)).monospacedDigit()
-            .help("How much of each color is at \(Int(limits.highlights))% or above. Red goes first on skin and warm food.")
+            .help(loc("How much of each color is at \(Int(limits.highlights))% or above. Red goes first on skin and warm food."))
         }
     }
 
@@ -505,14 +506,14 @@ private struct PointRows: View {
                 HStack {
                     Text("Click the place in the picture").font(Theme.text(12))
                     Spacer(minLength: 4)
-                    Button("Cancel") { settings.isPlacingPoint = false }.controlSize(.small)
+                    Button("Cancel") { settings.isPlacingPoint = false }.controlSize(.small).buttonStyle(.keyed(.automatic))
                 }
             } else if settings.choices.scopes.canAddPoint {
                 Button("Add Measuring Point", systemImage: "plus.viewfinder") { settings.isPlacingPoint = true }
-                    .buttonStyle(.borderless).font(Theme.text(12))
+                    .buttonStyle(.keyed(.borderless)).font(Theme.text(12))
                     .disabled(!isWhole)
-                    .help(isWhole ? "Reads the light and color of a place all the time, here and on the next photos. Two of them show the light ratio in stops."
-                          : "Zoom out first. Points belong to the whole picture.")
+                    .help(isWhole ? loc("Reads the light and color of a place all the time, here and on the next photos. Two of them show the light ratio in stops.")
+                          : loc("Zoom out first. Points belong to the whole picture."))
             }
         }
     }
@@ -522,7 +523,7 @@ private struct PointRows: View {
             GridRow {
                 Text("Point").gridCellColumns(2)
                 Text("Light"); Text("Stops"); Text("RGB")
-                Text(points.count > 1 ? "To \(points[0].letter)" : "")
+                Text(points.count > 1 ? loc("To \(points[0].letter)") : "")
                 Text("")
             }
             .font(Theme.text(11)).foregroundStyle(Theme.soft)
@@ -542,10 +543,11 @@ private struct PointRows: View {
             Text(patch.map { Light.text($0.stops) } ?? "–")
             Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "–").minimumScaleFactor(0.75)
             Text(patch.flatMap { patch in first.map { Light.text(patch.stops - $0.stops) } } ?? "")
-            Button("Remove Point \(point.letter)", systemImage: "xmark") { settings.choices.scopes.removePoint(point.id) }
-                .labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                .frame(width: 18, height: 18).contentShape(Rectangle())
-                .help("Remove this point")
+            Button { settings.choices.scopes.removePoint(point.id) } label: {
+                Label(loc("Remove Point \(point.letter)"), systemImage: "xmark").labelStyle(.iconOnly).frame(width: 18, height: 18).contentShape(Rectangle())
+            }
+            .buttonStyle(.keyed(.plain)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
+            .help("Remove this point")
         }
         .accessibilityElement(children: .combine)
     }
@@ -563,9 +565,9 @@ private struct ColorLine: View {
             RoundedRectangle(cornerRadius: Theme.control).fill(reading.map { Color(cgColor: $0.color) } ?? .clear)
                 .overlay(RoundedRectangle(cornerRadius: Theme.control).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 30, height: 30)
-            column(reading?.spaceName ?? "RGB", reading.map { [$0.patch.red, $0.patch.green, $0.patch.blue] })
-            column("HSB", reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] })
-            column("Lab", reading?.lab)
+            column(reading?.spaceName ?? loc("RGB"), reading.map { [$0.patch.red, $0.patch.green, $0.patch.blue] })
+            column(loc("HSB"), reading.map { [$0.patch.hsb.hue, $0.patch.hsb.saturation, $0.patch.hsb.brightness] })
+            column(loc("Lab"), reading?.lab)
         }
         .opacity(reading == nil ? 0 : 1)
         .overlay(alignment: .leading) { if reading == nil { Text("Point at the photo to read a color").font(Theme.text(12)).foregroundStyle(Theme.soft) } }
@@ -596,7 +598,7 @@ private struct PointedSwatch: View {
             RoundedRectangle(cornerRadius: Theme.notch).fill(pointed.reading.map { Color(cgColor: $0.color) } ?? .clear)
                 .overlay(RoundedRectangle(cornerRadius: Theme.notch).strokeBorder(Theme.ink.opacity(0.35)))
                 .frame(width: 18, height: 18)
-            Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? "Color").font(Theme.text(12)).monospacedDigit()
+            Text(patch.map { [$0.red, $0.green, $0.blue].map { "\(Int($0.rounded()))" }.joined(separator: " ") } ?? loc("Color")).font(Theme.text(12)).monospacedDigit()
                 .foregroundStyle(patch == nil ? Theme.soft : Theme.ink).lineLimit(1).minimumScaleFactor(0.75)
         }
         .help("RGB of the color under the pointer")

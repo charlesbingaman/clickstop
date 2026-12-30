@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><b>Read the case study</b></a> ·
+  <a href="https://github.com/charlesbingaman/portfolio/blob/main/case-studies/clickstop.md"><b>Read the case study</b></a> · <a href="https://charlesbingaman.github.io/clickstop/">Website</a> ·
   <a href="#run-it">Run it</a> · <a href="#what-is-tested">What is tested</a> · <a href="#code">Code</a> ·
   <a href="docs/manual.md">Manual</a> · <a href="#keys">Keys</a>
 </p>
@@ -29,10 +29,10 @@ and [five ways to measure light](#library-and-culling). Clickstop speaks the cam
 **Any phone or tablet is a remote.** Scan a code and it opens in the browser, with nothing to install. [Every message is encrypted](#control-from-a-phone-or-tablet), and one code lets in one device.
 The client gets [a page of their own](#showing-photos-to-a-client), with hearts and notes, or a second display.
 
-**The next 45 megapixel photo is there in 5 ms.** [Culling](#library-and-culling) keeps up with your fingers: arrows to move, K to keep one of a burst, stars, flags and colors by key or touch. Then
+**Choosing keeps your rhythm.** The next full-size photo is ready before you reach it. [Culling](#library-and-culling) keeps up with your fingers: arrows to move, K to keep one of a burst, stars, flags and colors by key or touch. Then
 the photos are in dated folders and in [Lightroom Classic](#lightroom-classic), and every copy has been read back and compared.
 
-<img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/cull.webp" alt="Culling with the arrow keys, K, P and 5">
+<img src="https://raw.githubusercontent.com/charlesbingaman/portfolio/main/case-studies/img/clickstop/cull.webp" alt="Culling with the arrow keys and star ratings">
 
 **A second pair of eyes.** [On set](#on-set), Clickstop compares each photo with the approved one, looks for dust and hair, follows everyone in a group shot and takes spoken commands. It suggests, and never marks, moves or deletes.
 
@@ -45,7 +45,7 @@ the photos are in dated folders and in [Lightroom Classic](#lightroom-classic), 
   </picture>
 </p>
 
-Speech, picture analysis, captions and search all run on the Mac. There is no account and no server, and the code has no call to one. Phones and Wi-Fi cameras are reached over the studio's own
+Speech, picture analysis, captions and search all run on the Mac. There is no account and no server, and the code has no call to one. In the App Store version, macOS asks Apple whether the trial runs or Clickstop Premium was bought. Phones and Wi-Fi cameras are reached over the studio's own
 network, and only once you turn that on.
 
 ## Run it
@@ -60,20 +60,20 @@ the app without a camera, run `open dist/Clickstop.app --args --demo`, or `--dem
 
 ## What is tested
 
-Clickstop is early. More than 580 tests run on every change, but only a real camera proves a camera app:
+More than 830 tests run on every change, but only a real camera proves a camera app:
 
 | How | What |
 |---|---|
 | **On a real EOS R5** | Control by cable and over Wi-Fi, live view that turns with vertical photos, exposure settings, tap to focus, taking and copying photos, shutter count, photos arriving in Lightroom |
 | **On a real iPhone** | The remote control |
 | **In Chromium, Firefox and WebKit** | The encryption of the remote and the client page |
-| **Simulated camera only** | Wi-Fi with a poor connection, the meter's values, other focus control, series, movies, image quality, several cameras, reconnecting |
-| **Sample photos or recordings only** | Import, culling, the library, everything under On set, voice control |
+| **Simulated camera only** | The screens that are new in 1.0, Wi-Fi with a poor connection, the meter's values, other focus control, series, movies, image quality, several cameras, reconnecting |
+| **Sample photos or recordings only** | Import, culling, adjusting, export, the library, everything under On set, voice and typed commands |
 | **Not yet** | The EOS R5 C and 5DS R with a camera in hand |
 
 ## Code
 
-50,000 lines of Swift in 17 modules, with no package dependencies. Everything but the app itself and its automation is plain logic that is tested without a screen or a camera. Good places to start:
+65,000 lines of Swift in 19 modules, with no package dependencies. Everything but the app itself and its automation is plain logic that is tested without a screen or a camera. Good places to start:
 
 - [CameraSession.swift](Sources/CanonPTP/CameraSession.swift): one camera, its events and its values, over any transport
 - [WirelessTransport.swift](Sources/Wireless/WirelessTransport.swift): the same session over Wi-Fi, and [what happens when the link breaks](Tests/WirelessTests/WirelessTests.swift)
@@ -107,7 +107,7 @@ All modules:
   menus, sheets and forms, with Liquid Glass (`floatingGlass`, `floatingButton` in `Theme.swift`)
   only on controls that float over the picture.
 
-Run the tests with `swift test`.
+Run the tests with `swift test`, and those that go through whole windows by keyboard with `WINDOWS=1 swift test --no-parallel --filter 'KeyWalkTests|GridStepsTests'`.
 
 ## Cameras
 
@@ -603,6 +603,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 
 | Action | Keys |
 |---|---|
+| Type what you want: every command in one box | ⌘K |
 | Inspector | ⌥⌘I |
 | Sidebar | ⌃⌘S |
 | Second display for the client | ⇧⌘D |

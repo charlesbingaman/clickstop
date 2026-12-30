@@ -1,4 +1,5 @@
 import Foundation
+import Words
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif
@@ -95,8 +96,8 @@ public struct Overlay: Codable, Equatable, Identifiable, Sendable {
     public var title: String {
         switch kind {
         case .grid: "Grid \(columns) × \(rows)"
-        case .safeArea: "Safe Area \(Int(inset.rounded()))%"
-        case .frame: "Frame \(ratio.name)"
+        case .safeArea: loc("Safe Area \(Int(inset.rounded()))%")
+        case .frame: loc("Frame \(ratio.name)")
         default: kind.rawValue
         }
     }
@@ -237,8 +238,8 @@ public struct OverlaySet: Codable, Equatable, Identifiable, Sendable {
         var story = Overlay(.frame), feed = Overlay(.frame)
         story.ratio = FrameRatio(9, 16)
         feed.color = 0xFFD60A
-        return [OverlaySet("Composition", [Overlay(.thirds)]),
-                OverlaySet("Product", [Overlay(.center), Overlay(.safeArea)]),
-                OverlaySet("Social Media", [feed, story], crop: CropMask())]
+        return [OverlaySet(loc("Composition"), [Overlay(.thirds)]),
+                OverlaySet(loc("Product"), [Overlay(.center), Overlay(.safeArea)]),
+                OverlaySet(loc("Social Media"), [feed, story], crop: CropMask())]
     }
 }

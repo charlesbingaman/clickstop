@@ -1,6 +1,7 @@
 import AppKit
 import LiveTools
 import SwiftUI
+import Words
 
 /// The chart of the view that is chosen, on the same dark ground in every appearance, because light is drawn on it.
 /// A swipe or scrolling goes to the next view.
@@ -33,8 +34,8 @@ struct ScopeChart: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Theme.control))
                 if kind == .histogram {
-                    if warnings.shadows.wrappedValue { line(TonePaint.shadowColor, "Limit for shadows", limits.shadows, plot) { change(.shadows, to: $0) } }
-                    if warnings.highlights.wrappedValue { line(TonePaint.highlightColor, "Limit for highlights", limits.highlights, plot) { change(.highlights, to: $0) } }
+                    if warnings.shadows.wrappedValue { line(TonePaint.shadowColor, loc("Limit for shadows"), limits.shadows, plot) { change(.shadows, to: $0) } }
+                    if warnings.highlights.wrappedValue { line(TonePaint.highlightColor, loc("Limit for highlights"), limits.highlights, plot) { change(.highlights, to: $0) } }
                 }
                 if let pointer, held == nil, let words = words(at: pointer, plot) {
                     Text(words).font(Theme.text(11, .medium)).monospacedDigit().foregroundStyle(.white)
@@ -61,10 +62,10 @@ struct ScopeChart: View {
         }
         .background(ScrollSteps { settings.turnScope($0) })
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(kind.rawValue)
-        .accessibilityValue(feed.reading.map { "Middle \(Light.text($0.tones.middle)) stops, contrast \(Int($0.tones.contrast.rounded())) stops" } ?? "")
+        .accessibilityLabel(loc(key: kind.rawValue))
+        .accessibilityValue(feed.reading.map { loc("Middle \(Light.text($0.tones.middle)) stops, contrast \(Int($0.tones.contrast.rounded())) stops") } ?? "")
         .accessibilityAdjustableAction { settings.turnScope($0 == .increment ? 1 : -1) }
-        .help(kind == .histogram && (warnings.shadows.wrappedValue || warnings.highlights.wrappedValue) ? "Drag a line to change where the warning starts" : kind.hint)
+        .help(kind == .histogram && (warnings.shadows.wrappedValue || warnings.highlights.wrappedValue) ? loc("Drag a line to change where the warning starts") : kind.hint)
     }
 
     // MARK: Fingers and the pointer
@@ -95,7 +96,7 @@ struct ScopeChart: View {
             .allowsHitTesting(false)
             .accessibilityElement()
             .accessibilityLabel(name)
-            .accessibilityValue("\(Int(percent.rounded())) percent")
+            .accessibilityValue(loc("\(Int(percent.rounded())) percent"))
             .accessibilityAdjustableAction { change(percent + ($0 == .increment ? 1 : -1)) }
     }
 
@@ -126,22 +127,22 @@ struct ScopeChart: View {
     /// What the place under the pointer stands for.
     private func words(at place: CGPoint, _ plot: CGRect) -> String? {
         guard let reading = feed.reading, plot.contains(place) else { return nil }
-        func light(_ part: CGFloat) -> String { "\(Int((part * 100).rounded()))%, \(Light.text(Light.stops(Double(part) * 255))) stops" }
+        func light(_ part: CGFloat) -> String { loc("\(Int((part * 100).rounded()))%, \(Light.text(Light.stops(Double(part) * 255))) stops") }
         switch scopes.kind {
         case .histogram:
             let part = (place.x - plot.minX) / plot.width, level = min(max(Int((part * 255).rounded()), 0), 255)
             let list = reading.tones.brightness, all = max(list.reduce(0, +), 1)
-            return "\(light(part)), \(PhotoTones.text(Double(list[level...].reduce(0, +)) / Double(all))) is brighter"
+            return loc("\(light(part)), \(PhotoTones.text(Double(list[level...].reduce(0, +)) / Double(all))) is brighter")
         case .waveform, .parade:
             return light((plot.maxY - place.y) / plot.height)
         case .vectorscope:
             let radius = plot.width / 2, spot = CGPoint(x: (place.x - plot.midX) / radius, y: (plot.midY - place.y) / radius)
             guard hypot(spot.x, spot.y) <= 1 else { return nil }
             let color = VectorMarks.color(at: spot, zoom: scopes.zoom)
-            return "Hue \(color.degrees)°, saturation \(Int((color.strength * 100).rounded()))%"
+            return loc("Hue \(color.degrees)°, saturation \(Int((color.strength * 100).rounded()))%")
         case .zones:
             guard let zone = ScopeDrawing.zone(at: place.x, plot) else { return nil }
-            return "Zone \(zone): \(PhotoTones.text(reading.tones.zoneShares[zone]))"
+            return loc("Zone \(zone): \(PhotoTones.text(reading.tones.zoneShares[zone]))")
         }
     }
 }

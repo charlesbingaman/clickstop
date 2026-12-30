@@ -1,4 +1,5 @@
 import Foundation
+import Words
 
 /// One press: a key and what is held with it. Written as Apple writes it: "⇧⌘I", "Space", "⌥1".
 public struct KeyStroke: Hashable, Sendable {
@@ -44,9 +45,9 @@ public struct KeyStroke: Hashable, Sendable {
     /// How it is kept in a file.
     public var code: String { signs + key }
     /// How it is shown: "⇧⌘I", "⌘↓".
-    public var title: String { signs + (Self.named[key]?.sign ?? key) }
+    public var title: String { signs + (Self.named[key].map { loc(key: $0.sign) } ?? key) }
     /// How it is read out: "Shift Command I".
-    public var words: String { (Self.signs.filter { modifiers.contains($0.0) }.map(\.words) + [Self.named[key]?.words ?? key]).joined(separator: " ") }
+    public var words: String { (Self.signs.filter { modifiers.contains($0.0) }.map { loc(key: $0.words) } + [Self.named[key].map { loc(key: $0.words) } ?? key]).joined(separator: " ") }
 
     public var withoutShift: KeyStroke { KeyStroke(key, modifiers.subtracting(.shift)) }
     /// A menu may listen for it, because it types nothing.
@@ -67,8 +68,9 @@ public struct Shortcut: Hashable, Sendable {
 
     public var code: String { strokes.map(\.code).joined(separator: " ") }
     /// "⇧⌘I", "R then L"
-    public var title: String { strokes.map(\.title).joined(separator: " then ") }
-    public var words: String { strokes.map(\.words).joined(separator: " then ") }
+    public var title: String { inOrder(strokes.map(\.title)) }
+    public var words: String { inOrder(strokes.map(\.words)) }
+    private func inOrder(_ names: [String]) -> String { names.dropFirst().reduce(names.first ?? "") { loc("\($0) then \($1)") } }
 
     /// The only press. Nil if there are two.
     public var single: KeyStroke? { strokes.count == 1 ? strokes[0] : nil }

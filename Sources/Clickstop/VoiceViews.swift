@@ -2,6 +2,7 @@ import Assist
 import Cameras
 import Shortcuts
 import SwiftUI
+import Words
 
 extension VoiceControl {
     /// Whether it cannot go on by itself.
@@ -15,24 +16,24 @@ extension VoiceControl {
     func line(room: Int) -> String? {
         switch state {
         case .off: return nil
-        case .starting: return "Turning on the microphone"
-        case .fetching(let share): return "Getting speech file, \(Int(share * 100))%"
-        case .failed(let reason): return Self.fit(reason, or: "Voice control is off", in: room)
+        case .starting: return loc("Turning on the microphone")
+        case .fetching(let share): return loc("Getting speech file, \(Int(share * 100))%")
+        case .failed(let reason): return Self.fit(reason, or: loc("Voice control is off"), in: room)
         case .listening:
             if !hearing.isEmpty { return Self.quote(hearing, in: room) }
             if let answer { return Self.fit(answer.words, in: room) }
             if trouble != nil { return Self.fit(troubleWords, or: shortTrouble, in: room) }
             if isKnown { return nil }
             if !talk.isEmpty { return Self.quote(talk, in: room) }
-            return Self.fit(choices.needsName ? "Say \u{201C}\(choices.ownName), next set\u{201D}" : "Say \u{201C}Next set\u{201D}", in: room)
+            return Self.fit(choices.needsName ? loc("Say \u{201C}\(choices.ownName), next set\u{201D}") : loc("Say \u{201C}Next set\u{201D}"), in: room)
         }
     }
 
     private var shortTrouble: String {
         switch trouble {
-        case .nothing: "No sound comes in"
-        case .silence: "Microphone is silent"
-        case .noWords: "Speak closer to it"
+        case .nothing: loc("No sound comes in")
+        case .silence: loc("Microphone is silent")
+        case .noWords: loc("Speak closer to it")
         case nil: ""
         }
     }
@@ -61,7 +62,7 @@ struct SoundBars: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Microphone level")
-        .accessibilityValue("\(Int(meter.level * 100)) percent")
+        .accessibilityValue(loc("\(Int(meter.level * 100)) percent"))
     }
 }
 
@@ -77,10 +78,10 @@ struct MicrophonePicker: View {
 
     var body: some View {
         Picker("Microphone", selection: choice) {
-            Text(microphones.usual.map { "System Default (\($0.name))" } ?? "System Default").tag(String?.none)
+            Text(microphones.usual.map { loc("System Default (\($0.name))") } ?? loc("System Default")).tag(String?.none)
             Divider()
             ForEach(microphones.all) { Text($0.name).tag(String?.some($0.id)) }
-            if let chosen = voice.choices.microphone, !microphones.all.contains(where: { $0.id == chosen.id }) { Text("\(chosen.name) (not connected)").tag(String?.some(chosen.id)) }
+            if let chosen = voice.choices.microphone, !microphones.all.contains(where: { $0.id == chosen.id }) { Text(loc("\(chosen.name) (not connected)")).tag(String?.some(chosen.id)) }
         }
         .disabled(!VoiceControl.isAvailable)
     }
@@ -92,7 +93,7 @@ struct AnswerPicker: View {
     let title: String
 
     var body: some View {
-        Picker(title, selection: $voice.choices.answer) { ForEach(VoiceControl.Choices.Answer.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        Picker(title, selection: $voice.choices.answer) { ForEach(VoiceControl.Choices.Answer.allCases, id: \.self) { Text(loc(key: $0.rawValue)).tag($0) } }
             .help("Once for each sentence. Photos and changes on screen speak for themselves.")
     }
 }
@@ -159,11 +160,11 @@ struct VoiceSection: View {
         switch voice.state {
         case .listening:
             if voice.trouble != nil { return voice.troubleWords }
-            guard !voice.talk.isEmpty else { return voice.answer?.words ?? "Say something" }
+            guard !voice.talk.isEmpty else { return voice.answer?.words ?? loc("Say something") }
             let quote = "\u{201C}\(voice.talk)\u{201D}"
             return voice.answer.map { "\(quote)\n\($0.words)" } ?? quote
-        case .fetching(let share): return "Getting Apple\u{2019}s speech file, \(Int(share * 100))%"
-        default: return "Turning on the microphone"
+        case .fetching(let share): return loc("Getting Apple\u{2019}s speech file, \(Int(share * 100))%")
+        default: return loc("Turning on the microphone")
         }
     }
 
@@ -171,7 +172,7 @@ struct VoiceSection: View {
 
     @ViewBuilder private var options: some View {
         Toggle(isOn: $voice.choices.needsName) {
-            Text("Begin with \u{201C}\(voice.choices.ownName)\u{201D}")
+            Text(loc("Begin with \u{201C}\(voice.choices.ownName)\u{201D}"))
             Text("Without it, talk on the set can set something off.")
         }
         if voice.choices.needsName {
@@ -181,7 +182,7 @@ struct VoiceSection: View {
             ForEach([CameraSetting.aperture, .shutterSpeed, .iso], id: \.self) { Text($0.title).tag($0) }
         }
         .help("In manual exposure. Otherwise it changes the exposure compensation.")
-        AnswerPicker(voice: voice, title: "Answer with")
+        AnswerPicker(voice: voice, title: loc("Answer with"))
         LabeledContent {
             CommandKey(command: .voice)
         } label: {
