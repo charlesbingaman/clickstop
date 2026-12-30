@@ -1,6 +1,7 @@
 import AppKit
 import CameraSimulator
 import Foundation
+import Shortcuts
 import SwiftUI
 import Testing
 import Trial
