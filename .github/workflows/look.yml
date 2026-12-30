@@ -1,0 +1,31 @@
+name: Stress, for measuring once
+on:
+  push:
+    branches: [stress-look]
+permissions:
+  contents: write
+concurrency:
+  group: stress-look
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [after]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.code == 'before'
+        run: |
+          cp Tests/ClickstopTests/{StressScratch,GridStepsTests}.swift /tmp/
+          git checkout -q origin/main && cp /tmp/{StressScratch,GridStepsTests}.swift Tests/ClickstopTests/
+      - run: |
+          export GRID=10000
+          swift build -c release -Xswiftc -enable-testing --build-tests 2>&1 | tail -40 > /tmp/build.txt || true
+          grep "error:" /tmp/build.txt | sort -u | head -8 | while read -r line; do echo "::error::${line:0:900}"; done
+          GRID=400 swift test -c release -Xswiftc -enable-testing --skip-build --filter GridSteps 2>&1 | grep -E 'STRESS|✘|Fatal' > /tmp/small.txt || true
+          swift test -c release -Xswiftc -enable-testing --skip-build --filter GridSteps 2>&1 | tee /tmp/log.txt | grep -E "STRESS|✘|Fatal" || true
+          echo "::notice title=${{ matrix.code }}::$(grep -hE 'STRESS|✘|Fatal|run with' /tmp/small.txt /tmp/log.txt | cut -c1-600 | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"

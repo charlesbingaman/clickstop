@@ -55,12 +55,14 @@ import Testing
     @Test func anArrowKeyBringsItsPhotoIntoSight() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let (library, window) = try await open(Int(ProcessInfo.processInfo.environment["GRID"] ?? "") ?? 400)
-        var hidden: [String] = []
+        var hidden: [String] = [], stall = 0.0, sums: [String: [Double]] = [:]
         func go(_ name: String, _ step: () -> Void) async throws {
+            let began = ContinuousClock.now; var last = began; stall = 0
             step()
-            window.contentView?.layoutSubtreeIfNeeded()
-            for _ in 0..<50 where !isShown(library, window) { try await rest(window) }
-            if !isShown(library, window) { hidden.append("\(name) to \(library.active?.lastPathComponent ?? "none")") }
+            window.contentView?.layoutSubtreeIfNeeded(); stall = (ContinuousClock.now - last) / .milliseconds(1)
+            for _ in 0..<50 where !isShown(library, window) { last = .now; try await rest(window); stall = max(stall, (ContinuousClock.now - last) / .milliseconds(1)) }
+            sums[name, default: []].append(stall); if name == "end" || name == "home" { print("STRESS \(name): \(Int((ContinuousClock.now - began) / .milliseconds(1))) ms, stall \(Int(stall))") }
+            if !isShown(library, window) { print("STRESS hidden", handles(in: window).count, handles(in: window).map { $0.convert($0.bounds, to: nil).minY }.min() ?? 0, handles(in: window).first?.enclosingScrollView.map { ($0.documentView!.frame, $0.contentView.bounds, $0.contentView.convert($0.contentView.bounds, to: nil)) } as Any); hidden.append("\(name) to \(library.active?.lastPathComponent ?? "none")") }
         }
         try await go("first") { library.move(.right, columns: 4, extends: false) }
         for _ in 0..<30 { try await go("right") { library.move(.right, columns: 4, extends: false) } }
@@ -69,6 +71,8 @@ import Testing
         try await go("end") { library.move(.last, columns: 4, extends: false) }
         for _ in 0..<10 { try await go("up from the end") { library.move(.up, columns: 4, extends: false) } }
         try await go("home") { library.move(.first, columns: 4, extends: false) }
+        for (name, all) in sums { print("STRESS \(name): median \(Int(all.sorted()[all.count / 2])), most \(Int(all.max() ?? 0)) ms") }
+        print("STRESS hidden \(hidden.count)", hidden.prefix(4))
         #expect(hidden.isEmpty)
         window.close()
     }
