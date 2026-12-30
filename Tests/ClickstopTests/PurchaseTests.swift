@@ -15,7 +15,7 @@ import Trial
 
     private func until(_ isDone: () -> Bool, _ place: SourceLocation = #_sourceLocation) async throws {
         // Beside all the other tests, the simulated camera can take long.
-        for _ in 0..<3000 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isDone(), sourceLocation: place)
     }
 
@@ -65,13 +65,14 @@ import Trial
     @Test func aShootGoesOnWhenTheTrialEnds() async throws {
         let clock = Clock(), (purchases, _) = try await ready("ending", clock), model = ShootingModel(purchases: purchases)
         model.start()
-        model.startDemo(with: camera())
+        model.startDemo(with: SimulatedCamera(photo: DemoPicture.jpeg(width: 900, phase: 0), frame: DemoPicture.jpeg(width: 480, phase: 0)))
         try await until { model.isConnected && model.hasFrame }
         clock.now += 86_400 * 0.6
         purchases.look()
         #expect(purchases.isOpen && purchases.daysLeft == nil)
         model.takePhoto(autofocus: false)
-        try await until { model.desk.items.count == 1 }
+        // Not by the number of photos: the other tests save into the same folder.
+        try await until { model.lastPhotoImage != nil }
         clock.now += 86_400
         purchases.look()
         #expect(!purchases.isOpen && model.isConnected, "What is connected stays connected")
