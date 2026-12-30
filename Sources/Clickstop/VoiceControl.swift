@@ -119,7 +119,7 @@ final class VoiceControl: ObservableObject {
     func toggle() { isOn ? stop() : start() }
 
     func start() {
-        guard !isOn else { return }
+        guard !isOn, model?.purchases.allows() != false else { return }
         guard #available(macOS 26, *) else { return state = .failed("Voice control needs macOS 26 or later.") }
         state = .starting
         (answer, count) = (nil, (0, 0, 0))

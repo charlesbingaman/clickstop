@@ -29,6 +29,11 @@ final class AutomationDesk: ScriptedApp {
         }
     }
 
+    /// - Throws: in the free version, which scripts do not control.
+    private func needPremium() throws {
+        if model.purchases.isBasic { throw ScriptProblem("Shortcuts and scripts need Clickstop Premium.") }
+    }
+
     // MARK: The camera
 
     var camera: CameraNote {
@@ -43,6 +48,7 @@ final class AutomationDesk: ScriptedApp {
     }
 
     func takePhoto(focusing: Bool?, waits: Bool) async throws -> [PhotoNote] {
+        try needPremium()
         // A script may ask for the next one while the camera is still busy with the last.
         for _ in 0..<200 where model.isShooting { try await Task.sleep(for: .milliseconds(50)) }
         if model.series.isRunning { throw ScriptProblem("A series is running. Stop it first.") }
@@ -67,6 +73,7 @@ final class AutomationDesk: ScriptedApp {
     }
 
     func focus() async throws {
+        try needPremium()
         guard model.hasFrame else { throw ScriptProblem("Focusing needs the live view.") }
         guard !model.isShooting, !model.series.isRunning else { throw ScriptProblem("The camera is busy.") }
         guard model.focus.canAim else { throw ScriptProblem("This camera cannot be focused from the computer.") }
@@ -76,6 +83,7 @@ final class AutomationDesk: ScriptedApp {
     }
 
     func startSeries(photos: Int?, every seconds: Double?) async throws {
+        try needPremium()
         guard !model.series.isRunning else { throw ScriptProblem("A series is running already.") }
         let own = model.series.plan
         if let photos {
@@ -94,6 +102,7 @@ final class AutomationDesk: ScriptedApp {
     func stopSeries() { model.series.stop() }
 
     func record(_ isOn: Bool?) async throws {
+        try needPremium()
         let isRecording = model.camera.isRecording
         guard isOn != isRecording else { return }
         guard model.canRecord else { throw ScriptProblem(model.camera.abilities.contains(.movie) ? "The camera is busy." : "This camera cannot record from the computer.") }
@@ -109,6 +118,7 @@ final class AutomationDesk: ScriptedApp {
     func values(of setting: SettingName) -> [String] { model.camera.choices[CameraSetting(setting)]?.map(\.name) ?? [] }
 
     func change(_ setting: SettingName, to text: String) async throws -> String {
+        try needPremium()
         // A color temperature counts only with the white balance on Kelvin.
         if setting == .kelvin, model.value(of: .whiteBalance)?.name != "Kelvin", model.camera.choices[.whiteBalance]?.contains(where: { $0.name == "Kelvin" }) == true {
             _ = try await change(.whiteBalance, to: "Kelvin")
@@ -127,6 +137,7 @@ final class AutomationDesk: ScriptedApp {
     }
 
     func brighten(by stops: Double, with setting: SettingName?) async throws -> String {
+        try needPremium()
         let (setting, value) = try model.brighter(setting.map(CameraSetting.init), by: stops, manually: model.voice.choices.stops)
         return "\(setting.title) \(try await send(value, to: setting))"
     }
@@ -134,6 +145,7 @@ final class AutomationDesk: ScriptedApp {
     var setups: [SetupNote] { settings.setups.map { SetupNote(id: $0.id.uuidString, name: $0.name, summary: $0.summary) } }
 
     func use(setup id: String) async throws {
+        try needPremium()
         guard let setup = settings.setups.first(where: { $0.id.uuidString == id }) else { throw ScriptProblem("This setup is not in Clickstop any more.") }
         // The next step of a shortcut finds the camera as the setup says.
         await settings.use(setup, on: model)?.value
@@ -146,6 +158,7 @@ final class AutomationDesk: ScriptedApp {
     private func note(_ shoot: Shoot) -> ShootNote { ShootNote(name: shoot.title, set: shoot.setTitle, folder: shoot.setFolder) }
 
     func startShoot(_ name: String, set: String) throws -> ShootNote {
+        try needPremium()
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw ScriptProblem("A shoot needs a name.") }
         guard !model.series.isRunning else { throw ScriptProblem("A series is running. Stop it first.") }
@@ -156,6 +169,7 @@ final class AutomationDesk: ScriptedApp {
     }
 
     func startSet(_ name: String?) throws -> ShootNote {
+        try needPremium()
         guard let current = model.shoots.current else { throw ScriptProblem("Start a shoot first.") }
         let name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         events.quietly { model.shoots.start(set: name.isEmpty ? NextSet.name(after: current.setTitle, existing: model.shoots.sets()) : name) }
@@ -217,6 +231,7 @@ final class AutomationDesk: ScriptedApp {
     }
 
     func run(command id: String) throws {
+        try needPremium()
         guard let command = KeyCommand(rawValue: id), command.isForScripts else { throw ScriptProblem("Clickstop has no such command.") }
         guard input.run(command) else { throw ScriptProblem("\u{201C}\(command.title)\u{201D} is not possible right now.") }
     }

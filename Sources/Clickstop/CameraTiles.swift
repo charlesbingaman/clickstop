@@ -202,9 +202,15 @@ private struct ChoicePopover: View {
             }
             if setting == .whiteBalance {
                 if model.value(of: .whiteBalance)?.name == "Kelvin" { SettingPicker(model: model, setting: .kelvin) }
-                Button("Pick Something Gray in Live View", systemImage: "eyedropper") {
+                Button {
+                    guard model.purchases.allows() else { return }
                     model.neutral.begin()
                     close()
+                } label: {
+                    HStack(spacing: 6) {
+                        Label("Pick Something Gray in Live View", systemImage: "eyedropper")
+                        if model.purchases.isBasic { PremiumLabel() }
+                    }
                 }
                 .disabled(!model.hasFrame || model.neutral.isWorking)
             }
@@ -317,7 +323,9 @@ struct CameraSettingsPanel: View {
                 pickers(.whiteBalance)
                 if model.value(of: .whiteBalance)?.name == "Kelvin" { pickers(.kelvin) }
                 LabeledContent("From something gray") {
+                    if model.purchases.isBasic { PremiumLabel() }
                     Button("Pick in Live View", systemImage: "eyedropper") {
+                        guard model.purchases.allows() else { return }
                         neutral.begin()
                         close()
                     }

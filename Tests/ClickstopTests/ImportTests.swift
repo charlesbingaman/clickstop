@@ -373,6 +373,8 @@ import Testing
         let second = root.appendingPathComponent("two")
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
         importer.secondRoot = second
+        // Only for this importer, and not for the models of tests that run beside it.
+        Storage.defaults.removeObject(forKey: "importSecondRoot")
         defer { importer.secondRoot = nil }
         try await until { importer.phase == .ready }
         #expect(importer.chosenCount == 5 && importer.isSecondOnSameDrive)

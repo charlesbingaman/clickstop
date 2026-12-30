@@ -42,18 +42,25 @@ struct PictureBar<Panel: View>: View {
             GridBarButton(settings: settings, place: place).tourSpot(.grid)
             button(settings.infoTool(isPhoto: place != .live))
             Divider().frame(width: 28).padding(.vertical, 4)
-            ForEach(extras) { button($0) }
-            BarButton(name: "All Assistants", symbol: ToolSymbol.assistants, command: .assistants, place: place, isOn: settings.showsAssistants) {
-                settings.showsAssistants.toggle()
+            if settings.isLocked(.assistants, in: place) {
+                // One star for all of them is enough.
+                BarButton(name: "All Assistants", symbol: ToolSymbol.assistants, isLocked: true, action: settings.offer)
+            } else {
+                ForEach(extras) { button($0) }
+                BarButton(name: "All Assistants", symbol: ToolSymbol.assistants, command: .assistants, place: place, isOn: settings.showsAssistants) {
+                    settings.showsAssistants.toggle()
+                }
+                .matchedPopover(isPresented: $settings.showsAssistants, arrowEdge: .leading, content: panel)
             }
-            .matchedPopover(isPresented: $settings.showsAssistants, arrowEdge: .leading, content: panel)
         }
         .padding(4)
         .floatingGlass(in: Capsule(), isInteractive: true)
     }
 
     private func button(_ tool: ShootingTool) -> some View {
-        BarButton(name: tool.name, symbol: tool.symbol, command: tool.command, place: place, isOn: tool.isOn, action: tool.toggle).dimmed(!tool.isAvailable)
+        let isLocked = settings.isLocked(tool.command, in: place)
+        return BarButton(name: tool.name, symbol: tool.symbol, command: tool.command, place: place, isOn: tool.isOn, isLocked: isLocked, action: isLocked ? settings.offer : tool.toggle)
+            .dimmed(!tool.isAvailable)
     }
 }
 
@@ -99,6 +106,10 @@ private struct GridBarButton: View {
 
     var body: some View {
         let isPhoto = place != .live, tool = settings.gridTool(isPhoto: isPhoto)
+        if settings.isLocked(tool.command, in: place) { BarButton(name: tool.name, symbol: tool.symbol, isLocked: true, action: settings.offer) } else { whole(tool, isPhoto) }
+    }
+
+    private func whole(_ tool: ShootingTool, _ isPhoto: Bool) -> some View {
         VStack(spacing: 0) {
             BarButton(name: tool.name, symbol: tool.symbol, command: tool.command, place: place, isOn: tool.isOn, action: tool.toggle)
             Button { isChoosing = true } label: {

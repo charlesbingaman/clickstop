@@ -1,7 +1,7 @@
 import SwiftUI
 import Trial
 
-/// Says what the trial is, or that it has ended, and sells the full version. It stands in place of the live view when a camera
+/// Says what the trial is, or that it has ended, and sells Clickstop Premium. It stands in place of the live view when a camera
 /// has to wait for it, and in a window of its own that the Clickstop menu opens.
 struct OfferView: View {
     @ObservedObject var purchases: Purchases
@@ -15,8 +15,8 @@ struct OfferView: View {
         switch purchases.stage {
         case .notStarted: "Try Clickstop Free for \(days) Days"
         case .trial, .overtime: "Your Free Trial"
-        case .ended: "Your Free Trial Has Ended"
-        case .bought: "Clickstop Is Yours"
+        case .ended: "Get Clickstop Premium"
+        case .bought: "Clickstop Premium Is Yours"
         }
     }
 
@@ -25,20 +25,22 @@ struct OfferView: View {
     private var text: String {
         switch purchases.stage {
         case .notStarted:
-            (camera.map { "\($0) is ready. " } ?? "") + "Use everything with your own camera for \(days) days. To go on after that, it is \(cost). The trial costs nothing, ends by itself, and is not a subscription."
-        case .trial: "\(purchases.timeLeft ?? ""). To go on after that, it is \(cost). It is not a subscription."
-        case .overtime: "Your trial has ended, but nobody interrupts a shoot: this one goes on until you quit Clickstop. After that, it is \(cost)."
-        case .ended: (camera.map { "\($0) is connected and waits. " } ?? "") + "To go on shooting, unlock Clickstop with \(cost). It is not a subscription."
+            (camera.map { "\($0) is ready. " } ?? "") + "Use all of Clickstop Premium with your own camera for \(days) days. To keep all of it after that, it is \(cost). The trial costs nothing, ends by itself, and is not a subscription."
+        case .trial: "\(purchases.timeLeft ?? ""). To keep everything after that, it is \(cost). It is not a subscription."
+        case .overtime: "Your trial has ended, but nobody interrupts a shoot: this one goes on until you disconnect the camera or quit Clickstop. To keep everything after that, it is \(cost)."
+        case .ended: "Your free trial has ended. Clickstop goes on for free with the live view and the camera\u{2019}s controls. Premium brings back the rest with \(cost). It is not a subscription."
         case .bought: "Thank you. Everything is unlocked, on every Mac with your Apple Account."
         }
     }
 
     private var steps: [CameraSearch.Step] {
-        let isOver = if case .ended = purchases.stage { true } else { false }
+        let isOver = purchases.isBasic
         return [
-            .init(symbol: "photo.on.rectangle.angled", title: isOver ? "Still yours" : "What stays when the trial ends",
-                  text: "Every photo you have taken, with the library, stars, adjusting, export and Lightroom. Photos from the trial can still be imported from the card, with a card reader."),
-            .init(symbol: "lock", title: isOver ? "Needs the full version" : "What then needs the full version", text: "Controlling a camera, and importing photos that were taken later."),
+            .init(symbol: "camera", title: isOver ? "Free" : "Free after the trial",
+                  text: "The live view, focus, all camera settings and the shutter. New photos stay on the camera\u{2019}s card."),
+            .init(symbol: "photo.on.rectangle.angled", title: "Always yours", text: "Every photo that is in your library, with stars, adjusting, export and Lightroom."),
+            .init(symbol: "star.fill", title: isOver ? "With Premium" : "Then only with Premium",
+                  text: "Each new photo saved on this Mac and named, import, shoots, series, assistants on the live view, voice control, client screen and phone remote."),
         ]
     }
 
@@ -82,7 +84,7 @@ struct OfferView: View {
     }
 
     private var unlock: some View {
-        Button(purchases.price.map { "Unlock for \($0)" } ?? "Unlock") { purchases.get(.unlock, in: window) }
+        Button(purchases.price.map { "Get Premium for \($0)" } ?? "Get Premium") { purchases.get(.unlock, in: window) }
     }
 }
 
@@ -92,10 +94,12 @@ struct TrialNote: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        if let left = purchases.timeLeft {
+        if purchases.isBasic {
+            PremiumNote(purchases: purchases, text: "Your trial has ended. The live view and the camera\u{2019}s controls stay free. New photos stay on the camera\u{2019}s card.", isTall: true).frame(maxWidth: 420)
+        } else if let left = purchases.timeLeft {
             HStack(spacing: 8) {
                 Text(left).foregroundStyle(.secondary)
-                Button("Unlock\u{2026}") { openWindow(id: Purchases.window) }.buttonStyle(.keyed(.link))
+                Button("Get Premium\u{2026}") { openWindow(id: Purchases.window) }.buttonStyle(.keyed(.link))
             }
             .font(.callout)
         }
@@ -109,16 +113,16 @@ struct PurchaseItem: View {
 
     var body: some View {
         if purchases.isLimited {
-            Button(title, systemImage: purchases.stage == .bought ? "checkmark.seal" : "lock.open") { openWindow(id: Purchases.window) }
+            Button(title, systemImage: purchases.stage == .bought ? "checkmark.seal" : "star") { openWindow(id: Purchases.window) }
         }
     }
 
     private var title: String {
         switch purchases.stage {
         case .notStarted: "Start Free Trial\u{2026}"
-        case .trial: "Unlock Clickstop (\(purchases.daysLeft == 1 ? "1 Day" : "\(purchases.daysLeft ?? 0) Days") Left)\u{2026}"
-        case .overtime, .ended: "Unlock Clickstop\u{2026}"
-        case .bought: "Clickstop Is Unlocked"
+        case .trial: "Get Clickstop Premium (\(purchases.daysLeft == 1 ? "1 Day" : "\(purchases.daysLeft ?? 0) Days") Left)\u{2026}"
+        case .overtime, .ended: "Get Clickstop Premium\u{2026}"
+        case .bought: "You Have Clickstop Premium"
         }
     }
 }

@@ -22,6 +22,7 @@ struct AppMenus: Commands {
     @ObservedObject private var culled: PhotoDesk
     @ObservedObject private var choice: LibraryChoice
     @ObservedObject private var client: ClientReview
+    @ObservedObject private var purchases: Purchases
     private let onSet: OnSet
     private let voice: VoiceControl
     @ObservedObject private var night: NightMode
@@ -46,7 +47,7 @@ struct AppMenus: Commands {
         place = model.library.shown
         culled = model.library.desk
         choice = model.library.choice
-        client = model.client
+        (client, purchases) = (model.client, model.purchases)
         (onSet, voice) = (model.onSet, model.voice)
         night = settings.night
         recorder = model.recorder
@@ -56,7 +57,16 @@ struct AppMenus: Commands {
 
     /// An item for a command, with its shortcut, and dim when it cannot be done now.
     private func item(_ command: KeyCommand, _ title: String, _ symbol: String? = nil, isOn: Bool? = nil) -> some View {
-        CommandItem(command: command, title: title, symbol: symbol, isOn: isOn, keys: settings.keys, action: actions.action(for: command))
+        CommandItem(command: command, title: title, symbol: symbol, isOn: isOn, isLocked: actions.isLocked(command), keys: settings.keys, action: actions.action(for: command))
+    }
+
+    /// Something without a command, which the free version does not have.
+    @ViewBuilder private func premium<Content: View>(_ title: String, _ symbol: String? = nil, isFree: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
+        if purchases.isBasic, !isFree { LockedItem(title: title, symbol: symbol, offer: purchases.offer) } else { content() }
+    }
+
+    private func tool(_ tool: ShootingTool) -> some View {
+        ToolItem(tool: tool, isLocked: actions.isLocked(tool.command), keys: settings.keys, offer: purchases.offer)
     }
 
     var body: some Commands {
@@ -64,7 +74,7 @@ struct AppMenus: Commands {
         CommandGroup(replacing: .newItem) {
             item(.newShoot, "New Shoot…", "folder.badge.plus")
             item(.newSet, "New Set…", "plus.rectangle.on.folder")
-            CodeReaderItem(codes: model.codes, keys: settings.keys, action: actions.action(for: .barcodes))
+            CodeReaderItem(codes: model.codes, isLocked: actions.isLocked(.barcodes), keys: settings.keys, action: actions.action(for: .barcodes))
             Divider()
             item(.importPhotos, "Import Photos…", "square.and.arrow.down")
             item(.importFolder, "Import from Folder…")
@@ -108,6 +118,7 @@ struct AppMenus: Commands {
     // MARK: View
 
     @ViewBuilder private var view: some View {
+        let isPhoto = actions.isLarge
         item(.shoot, "Shoot", "camera")
         item(.library, "Library", "photo.on.rectangle.angled")
         Divider()
@@ -126,20 +137,22 @@ struct AppMenus: Commands {
         item(.allControls, "All Controls", isOn: settings.choices.showsAllControls)
         item(.customizeControls, "Customize Dials and Buttons…", "switch.2")
         Divider()
-        ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }
+        ForEach(settings.exposureTools + settings.framingTools.filter { $0.command != .focusBeforeShot }) { tool($0) }
         item(.rotateLeft, "Rotate Left", "rotate.left")
         item(.rotateRight, "Rotate Right", "rotate.right")
         item(.autoRotate, "Rotate with the Camera", isOn: model.followsCamera)
-        Menu("Histogram View", systemImage: "chart.bar.fill") { ScopeItems(settings: settings, isAll: true) }
+        premium("Histogram View", "chart.bar.fill", isFree: isPhoto) { Menu("Histogram View", systemImage: "chart.bar.fill") { ScopeItems(settings: settings, isAll: true) } }
         item(.nextScope, "Next Histogram View")
-        Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: actions.shown.current != nil) }
+        premium("Grid Design", "grid", isFree: isPhoto) { Menu("Grid Design", systemImage: "grid") { GridItems(settings: settings, isPhoto: isPhoto) } }
         item(.nextGrid, "Next Grid Design")
-        Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
-            ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
+        premium("Grid Line Set", "grid", isFree: isPhoto) {
+            Picker("Grid Line Set", systemImage: "grid", selection: $settings.choices.overlayIndex) {
+                ForEach(Array(settings.choices.overlaySets.enumerated()), id: \.element.id) { index, set in Text(set.name).tag(index) }
+            }
         }
-        Menu("Add Grid Lines") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } }
+        premium("Add Grid Lines", isFree: isPhoto) { Menu("Add Grid Lines") { ForEach(Overlay.Kind.allCases, id: \.self) { kind in Button(kind.rawValue) { settings.addOverlay(kind) } } } }
         item(.ownLines, settings.isEditingLines ? "Finish Editing Lines" : "Edit Your Own Lines")
-        CropPicker(settings: settings)
+        premium("Crop Lines", isFree: isPhoto) { CropPicker(settings: settings) }
         item(.clientDisplay, client.isDisplaying ? "Hide Client Display" : "Show Client Display", "rectangle.on.rectangle")
         item(.shareWithClient, "Share with the Client…", "person.2")
         Menu("Appearance", systemImage: "circle.lefthalf.filled") { LookItems(looks: settings.looks) }
@@ -160,22 +173,22 @@ struct AppMenus: Commands {
     @ViewBuilder private var camera: some View {
         item(.takePhoto, series.isRunning ? "Stop Series" : series.plan.isJustOnePhoto ? "Take Photo" : "Start Series", "camera")
         item(.takeWithoutFocus, "Take Photo Without Focusing")
-        ForEach(settings.framingTools.filter { $0.command == .focusBeforeShot }) { ToolItem(tool: $0, keys: settings.keys) }
+        ForEach(settings.framingTools.filter { $0.command == .focusBeforeShot }) { tool($0) }
         item(.series, "Series…")
         item(.recordMovie, model.camera.isRecording ? "Stop Recording" : "Record Movie", model.camera.isRecording ? "stop.circle" : "record.circle")
-        Toggle("Copy Movies to This Mac", isOn: $model.copiesMovies)
+        premium("Copy Movies to This Mac") { Toggle("Copy Movies to This Mac", isOn: $model.copiesMovies) }
         item(.recordLiveView, recorder.since == nil ? "Record Live View" : "Stop Recording Live View", "inset.filled.rectangle.badge.record")
         item(.wireless, "Connect over Wi-Fi…", "wifi")
         item(.phoneRemote, "Control from Phone or Tablet…", "av.remote")
         Divider()
-        ToolItem(tool: model.zoomTool, keys: settings.keys).disabled(!model.isConnected)
+        tool(model.zoomTool).disabled(!model.isConnected)
         item(.depth, "Depth of Field Preview", isOn: model.showsDepth)
         item(.focusControls, focus.isOpen ? "Hide Focus Controls" : "Show Focus Controls")
         item(.focusNearer, "Focus Nearer")
         item(.focusFarther, "Focus Farther")
         item(.neutral, "White Balance from Live View", "eyedropper")
         Divider()
-        OnSetItems(onSet: onSet, voice: voice, keys: settings.keys, actions: actions)
+        premium("On Set", "binoculars") { OnSetItems(onSet: onSet, voice: voice, keys: settings.keys, actions: actions) }
         Divider()
         choice(of: .mode)
         ForEach(CameraSetting.forDials, id: \.self, content: choice)
@@ -184,7 +197,7 @@ struct AppMenus: Commands {
         ForEach(CameraSetting.forTiles, id: \.self, content: choice)
         item(.cameraSettings, "All Camera Settings…")
         Divider()
-        Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings, hasKeys: true) }
+        premium("Setups", "bookmark") { Menu("Setups", systemImage: "bookmark") { SetupItems(model: model, settings: settings, hasKeys: true) } }
         Divider()
         item(.nextCamera, "Show Next Camera", "arrow.triangle.2.circlepath.camera")
         item(.allCameras, "Take Photos with All Cameras", isOn: model.firesAll)
@@ -260,17 +273,20 @@ private struct CommandItem: View {
     var symbol: String?
     /// Nil for a command that is not switched on and off.
     var isOn: Bool?
+    /// Whether it opens the window that sells Premium.
+    var isLocked = false
     let keys: KeyMap
     let action: (() -> Void)?
 
     var body: some View {
         Group {
-            if let isOn {
+            if let isOn, !isLocked {
                 Toggle(isOn: Binding(get: { isOn }, set: { _ in action?() })) { label }
             } else {
                 Button { action?() } label: { label }
             }
         }
+        .badge(isLocked ? Text("Premium") : nil)
         .menuKey(command, keys)
         .disabled(action == nil)
     }
@@ -278,13 +294,25 @@ private struct CommandItem: View {
     @ViewBuilder private var label: some View { if let symbol { Label(title, systemImage: symbol) } else { Text(title) } }
 }
 
+/// The same for what has no command, or a menu full of it.
+private struct LockedItem: View {
+    let title: String
+    let symbol: String?
+    let offer: () -> Void
+
+    var body: some View {
+        Button(action: offer) { if let symbol { Label(title, systemImage: symbol) } else { Text(title) } }.badge(Text("Premium"))
+    }
+}
+
 private struct CodeReaderItem: View {
     @ObservedObject var codes: CodeReader
+    let isLocked: Bool
     let keys: KeyMap
     let action: (() -> Void)?
 
     var body: some View {
-        CommandItem(command: .barcodes, title: "Name Sets from Barcodes", symbol: "barcode.viewfinder", isOn: codes.isOn, keys: keys, action: action)
+        CommandItem(command: .barcodes, title: "Name Sets from Barcodes", symbol: "barcode.viewfinder", isOn: codes.isOn, isLocked: isLocked, keys: keys, action: action)
     }
 }
 
@@ -330,10 +358,19 @@ private struct OnSetItems: View {
 
 private struct ToolItem: View {
     let tool: ShootingTool
+    let isLocked: Bool
     let keys: KeyMap
+    let offer: () -> Void
 
     var body: some View {
-        Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) { Label(tool.name, systemImage: tool.symbol) }.menuKey(tool.command, keys)
+        Group {
+            if isLocked {
+                LockedItem(title: tool.name, symbol: tool.symbol, offer: offer)
+            } else {
+                Toggle(isOn: Binding(get: { tool.isOn }, set: { _ in tool.toggle() })) { Label(tool.name, systemImage: tool.symbol) }
+            }
+        }
+        .menuKey(tool.command, keys)
     }
 }
 

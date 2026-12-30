@@ -9,7 +9,6 @@ import Testing
     @Test func nothingIsOpenBeforeTheTrial() {
         let stage = Access().stage(at: start, since: start)
         #expect(stage == .notStarted && !stage.isOpen)
-        #expect(Access.importLimit(in: stage, shift: 0) == .distantPast)
     }
 
     @Test func theTrialLastsFourteenDays() {
@@ -56,11 +55,5 @@ import Testing
         #expect(access.hearing(.init(trialBegan: after(days: 30)), at: after(days: 30)).trialBegan == start)
         #expect(access.hearing(.init(), at: after(days: 30)).trialBegan == start)
         #expect(Access().hearing(.init(trialBegan: start), at: after(days: 30)).trialBegan == start)
-    }
-
-    @Test func photosFromTheTrialCanAlwaysBeImported() throws {
-        let limit = try #require(Access.importLimit(in: .ended(on: after(days: 14)), shift: 3600))
-        #expect(limit == after(days: 15).addingTimeInterval(3600))
-        #expect(Access.importLimit(in: .trial(until: start), shift: 0) == nil && Access.importLimit(in: .bought, shift: 0) == nil)
     }
 }

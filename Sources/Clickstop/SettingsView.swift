@@ -42,7 +42,7 @@ struct SettingsView: View {
                 }
                 ControlSections(settings: settings, values: model.camera.values)
             }
-            tab("Files", "folder") {
+            tab("Files", "folder", note: "Saving photos on this Mac needs Premium.") {
                 Section {
                     ShootsFolderRow(model: model, shoots: model.shoots)
                 } footer: {
@@ -60,9 +60,9 @@ struct SettingsView: View {
             }
             MarkingSettings(settings: settings).tabItem { Label("Marking", systemImage: "flag") }.tag("Marking")
             ShortcutsPane(model: model, settings: settings).tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag("Shortcuts")
-            SetupsPane(model: model, settings: settings).tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
+            SetupsPane(model: model, settings: settings).premiumNote(model.purchases, "Setups need Premium. The ones you have saved are kept.").tabItem { Label("Setups", systemImage: "bookmark") }.tag("Setups")
             SuggestionsPane(model: model, library: model.library).tabItem { Label("Suggestions", systemImage: "sparkles") }.tag("Suggestions")
-            AutomationPane(events: events, help: settings.help).tabItem { Label("Automation", systemImage: "gearshape.2") }.tag("Automation")
+            AutomationPane(events: events, help: settings.help).premiumNote(model.purchases, "Shortcuts and scripts need Premium.").tabItem { Label("Automation", systemImage: "gearshape.2") }.tag("Automation")
             tab("Lightroom", "photo.stack") {
                 Section("Lightroom Classic") { LightroomStatus(lightroom: model.lightroom) }
                 Section { SendsWords(describer: model.library.describer) }
@@ -102,9 +102,10 @@ struct SettingsView: View {
         return "\(shoot.folderTitle) / \(model.nextName(in: shoot)).\(model.rawEnding)"
     }
 
-    private func tab<Content: View>(_ name: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
+    private func tab<Content: View>(_ name: String, _ symbol: String, note: String = "", @ViewBuilder _ content: () -> Content) -> some View {
         Form(content: content)
             .formStyle(.grouped)
+            .modifier(PaneNote(purchases: model.purchases, text: note))
             // The longest one is higher than the display of a laptop.
             .atMost(height: 700)
             .tabItem { Label(name, systemImage: symbol) }
@@ -175,4 +176,12 @@ private struct LayoutPicture: View {
         case .bottom: VStack(spacing: 4) { picture; controls.frame(height: 16) }
         }
     }
+}
+
+/// Only where there is something to say.
+private struct PaneNote: ViewModifier {
+    let purchases: Purchases
+    let text: String
+
+    @ViewBuilder func body(content: Content) -> some View { if text.isEmpty { content } else { content.premiumNote(purchases, text) } }
 }

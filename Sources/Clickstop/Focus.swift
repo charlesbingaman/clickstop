@@ -285,7 +285,11 @@ struct FocusBar: View {
             if focus.canAim {
                 Button("Autofocus", systemImage: ToolSymbol.autofocus, action: focus.focusAgain).fixedSize().help("Focus where you last tapped, or in the middle")
             }
-            stackButton.fixedSize()
+            if model.purchases.isBasic {
+                Button(action: model.purchases.offer) { HStack(spacing: 6) { Text("Focus Stack"); PremiumLabel() } }.fixedSize().help("Focus stacks. \(Premium.needed)")
+            } else {
+                stackButton.fixedSize()
+            }
             Menu("More", systemImage: "ellipsis.circle") {
                 Toggle("Magnify While Focusing", isOn: Binding(get: { focus.magnifies }, set: { focus.objectWillChange.send(); focus.magnifies = $0 }))
                 SettingPicker(model: model, setting: .focusArea, isInMenu: true)

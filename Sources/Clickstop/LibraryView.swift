@@ -67,7 +67,7 @@ struct LibraryView: View {
                 FilterBar(library: library, size: $size).walksByKeys()
                 Divider()
                 if library.isMissingWords { MissingWords(library: library, describer: library.describer).walksByKeys() }
-                photos.overlay(alignment: .bottom) {
+                photos.premiumNote(model.purchases, "Every photo from your trial stays here, with all you can do with it. New ones need Premium.").overlay(alignment: .bottom) {
                     VStack(spacing: -16) {
                         MoveStatus(mover: library.mover)
                         CopyStatus(copier: library.copier)
@@ -130,9 +130,9 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("No Photos Yet", systemImage: "photo.on.rectangle.angled")
             } description: {
-                Text("Photos you take or import appear here, by shoot. You can also add any folder of photos you have already.")
+                Text(model.purchases.isBasic ? "The photos you take stay on the camera\u{2019}s card." : "Photos you take or import appear here, by shoot. You can also add any folder of photos you have already.")
             } actions: {
-                Button("Add Folder…", action: library.addFolder)
+                if !model.purchases.isBasic { Button("Add Folder…", action: library.addFolder) }
             }
         } else if let folder = library.shownFolder, !FileManager.default.fileExists(atPath: folder.path) {
             ContentUnavailableView {
@@ -150,7 +150,7 @@ struct LibraryView: View {
             } description: {
                 Text(words.advice)
             } actions: {
-                if library.source == .lastImport {
+                if library.source == .lastImport, !model.purchases.isBasic {
                     Button("Import from Camera…") { model.importer.isOpen = true }
                 } else {
                     Button("Show All Photos") { library.source = .all }
@@ -264,7 +264,9 @@ private struct LibraryTools: ViewModifier {
         MarkItem()
         ToolbarItem(placement: .navigation) { SidebarButton(.library) }
         PlaceItem(library: library)
-        ToolbarItem(placement: .navigation) { ImportButton(importer: model.importer) }
+        ToolbarItem(placement: .navigation) {
+            PremiumGate(purchases: model.purchases, title: "Import Photos", symbol: "square.and.arrow.down") { ImportButton(importer: model.importer) }
+        }
         CommandBarItem(box: box, place: .library)
         ToolbarItem(placement: .primaryAction) { OrderMenu(library: library) }
         // Or it would share its glass with the next button.
@@ -382,7 +384,12 @@ private struct LibrarySidebar: View {
         .listStyle(.sidebar)
         .disclosureGroupStyle(.automatic)
         .safeAreaInset(edge: .bottom, alignment: .leading) {
-            Button("Add Folder…", systemImage: "plus", action: library.addFolder)
+            Button { library.addFolder() } label: {
+                HStack(spacing: 6) {
+                    Label("Add Folder…", systemImage: "plus")
+                    if library.isBasic { PremiumLabel() }
+                }
+            }
                 .buttonStyle(.keyed(.borderless))
                 .padding(12)
                 .help(keys.tip("Look through, cull and rate any folder of photos", .addFolder) + ". You can also drag one here.")
@@ -423,7 +430,7 @@ private struct LibrarySidebar: View {
     @ViewBuilder private func menu(_ shoot: ShootFolder, _ parts: [ShootFolder]) -> some View {
         if parts == [shoot] {
             Button("Cull", systemImage: "rectangle.inset.filled") { library.open(shoot.folder) }
-            Button("Paste Photos", systemImage: "doc.on.clipboard") { library.paste(into: shoot.folder) }
+            Button("Paste Photos", systemImage: "doc.on.clipboard") { library.paste(into: shoot.folder) }.badge(library.isBasic ? Text("Premium") : nil)
         }
         Button("Show in Finder", systemImage: "finder") { NSWorkspace.shared.activateFileViewerSelecting([shoot.folder]) }
         if let root = library.extraRoots.first(where: { shoot.folder == $0 || shoot.folder.path.hasPrefix($0.path + "/") }) {
