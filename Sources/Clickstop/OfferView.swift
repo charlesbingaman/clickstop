@@ -68,17 +68,17 @@ struct OfferView: View {
         } else {
             HStack(spacing: 12) {
                 if purchases.stage == .notStarted {
-                    unlock.buttonStyle(.bordered)
-                    Button("Start Free Trial") { purchases.get(.trial, in: window) }.buttonStyle(.borderedProminent)
+                    unlock.buttonStyle(.keyed(.bordered))
+                    Button("Start Free Trial") { purchases.get(.trial, in: window) }.buttonStyle(.keyed(.borderedProminent))
                 } else {
-                    unlock.buttonStyle(.borderedProminent)
+                    unlock.buttonStyle(.keyed(.borderedProminent))
                 }
             }
             .controlSize(.large)
             .disabled(purchases.price == nil || purchases.isBusy)
         }
         // Apple wants a way back to what was bought before.
-        Button("Restore Purchase", action: purchases.restore).buttonStyle(.link).disabled(purchases.isBusy)
+        Button("Restore Purchase", action: purchases.restore).buttonStyle(.keyed(.link)).disabled(purchases.isBusy)
     }
 
     private var unlock: some View {
@@ -95,7 +95,7 @@ struct TrialNote: View {
         if let left = purchases.timeLeft {
             HStack(spacing: 8) {
                 Text(left).foregroundStyle(.secondary)
-                Button("Unlock\u{2026}") { openWindow(id: Purchases.window) }.buttonStyle(.link)
+                Button("Unlock\u{2026}") { openWindow(id: Purchases.window) }.buttonStyle(.keyed(.link))
             }
             .font(.callout)
         }

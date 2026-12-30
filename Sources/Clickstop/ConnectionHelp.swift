@@ -169,6 +169,7 @@ struct ConnectionHelp: View {
             whole
             ScrollView { whole }
         }
+        .walksByKeys()
         .task { await watch.run { model.isCameraAnnounced } }
     }
 

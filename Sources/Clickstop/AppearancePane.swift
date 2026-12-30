@@ -86,7 +86,9 @@ struct AppearancePane: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain, corner: 12))
+                .keyChoice("place", isChosen: isChosen)
+                .environment(\.walksByKeys, look.isPerPlace)
                 .allowsHitTesting(look.isPerPlace)
                 .accessibilityHidden(!look.isPerPlace)
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -111,7 +113,8 @@ struct AppearancePane: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.keyed(.plain, corner: 12))
+                .keyChoice("appearance", isChosen: isChosen)
                 .help(each == .auto ? "As the Mac" : each.rawValue)
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
@@ -187,6 +190,8 @@ private struct HardTopEdge: ViewModifier {
 /// A swatch with its name, and a ring if it is the one.
 private struct Swatch<Fill: View>: View {
     let name: String
+    /// The swatches among which it is one.
+    let group: String
     let isOn: Bool
     let action: () -> Void
     @ViewBuilder let fill: Fill
@@ -204,7 +209,8 @@ private struct Swatch<Fill: View>: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain, corner: 8))
+        .keyChoice(group, isChosen: isOn)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -231,6 +237,7 @@ private struct OwnColor: View {
             ColorPicker("Custom", selection: Binding(get: { Color(shade ?? start) }, set: { if let new = Shade($0) { choose(new) } }), supportsOpacity: false)
                 .labelsHidden()
                 .frame(width: 44, height: 38)
+                .colorByKeys()
             SwatchName(name: "Custom", isOn: shade != nil)
         }
     }
@@ -246,7 +253,7 @@ private struct TintRow: View {
             Text("Background")
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Look.Tint.all, id: \.self) { each in
-                    Swatch(name: each.name, isOn: tint == each) { tint = each } fill: { Color(each.swatch) }
+                    Swatch(name: each.name, group: "tint", isOn: tint == each) { tint = each } fill: { Color(each.swatch) }
                 }
                 OwnColor(shade: own, start: tint.swatch) { tint = .own($0) }
             }
@@ -277,7 +284,7 @@ private struct SurroundRow: View {
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Look.Surround.all, id: \.self) { each in
-                    Swatch(name: each.name, isOn: surround == each) { surround = each } fill: { Color(each.shade ?? tones[each == .toolbar ? .bar : .ground]) }
+                    Swatch(name: each.name, group: "surround", isOn: surround == each) { surround = each } fill: { Color(each.shade ?? tones[each == .toolbar ? .bar : .ground]) }
                 }
                 OwnColor(shade: own, start: around) { surround = .own($0) }
             }

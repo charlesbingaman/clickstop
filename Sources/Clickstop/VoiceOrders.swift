@@ -81,8 +81,7 @@ struct VoiceOrders {
 
     /// Waits without holding anything up. Throws if "stop" was said meanwhile.
     private func until(_ seconds: Double, _ isDone: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(seconds)
-        while !isDone(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
+        try await Patience.wait(.seconds(seconds), until: isDone)
     }
 
     // MARK: Settings

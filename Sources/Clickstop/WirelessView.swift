@@ -140,7 +140,7 @@ private struct WirelessRow: View {
             Spacer(minLength: 8)
             if isWorking { ProgressView().controlSize(.small) }
             switch camera.stage {
-            case .ready: Button("Connect") { wireless.connect(camera.id) }.buttonStyle(.borderedProminent)
+            case .ready: Button("Connect") { wireless.connect(camera.id) }.buttonStyle(.keyed(.borderedProminent))
             case .failed: Button("Try Again") { wireless.connect(camera.id) }
             case .calling, .asking: Button("Cancel") { wireless.disconnect(camera.id) }
             case .connected: Button("Disconnect") { wireless.disconnect(camera.id) }

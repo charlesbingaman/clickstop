@@ -127,7 +127,7 @@ struct CameraTiles: View {
             .edged(10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .tip("All Camera Settings", .cameraSettings)
         .contextMenu { customizeItem }
         .accessibilityLabel("More Camera Settings")
@@ -165,7 +165,7 @@ struct CameraTiles: View {
             .edged(10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .modifier(SettingTip(setting: setting))
         .contextMenu { customizeItem }
         .accessibilityLabel(setting.title)
@@ -221,7 +221,7 @@ private struct ChoiceGrid: View {
     var body: some View {
         LazyVGrid(columns: ChoiceButton.columns, spacing: 8) {
             ForEach(model.camera.choices[setting] ?? [], id: \.self) { value in
-                ChoiceButton(title: value.name, symbol: setting.symbol(for: value), isChosen: model.value(of: setting) == value) { model.set(setting, to: value) }
+                ChoiceButton(title: value.name, symbol: setting.symbol(for: value), group: setting.title, isChosen: model.value(of: setting) == value) { model.set(setting, to: value) }
             }
         }
     }
@@ -237,20 +237,20 @@ struct FormatGrid: View {
             let format = PhotoFormat(value)
             VStack(alignment: .leading, spacing: 8) {
                 Text("RAW").font(.subheadline).foregroundStyle(.secondary)
-                grid([nil] + PhotoFormat.raws(in: offered), now: format.raw) { format.with(raw: $0, in: offered) }
+                grid("RAW", [nil] + PhotoFormat.raws(in: offered), now: format.raw) { format.with(raw: $0, in: offered) }
                 Text("JPEG").font(.subheadline).foregroundStyle(.secondary).padding(.top, 4)
-                grid([nil] + PhotoFormat.jpegs(in: offered), now: format.jpeg) { format.with(jpeg: $0, in: offered) }
+                grid("JPEG", [nil] + PhotoFormat.jpegs(in: offered), now: format.jpeg) { format.with(jpeg: $0, in: offered) }
             }
         } else {
             Text("The camera did not say which formats it has.").foregroundStyle(.secondary)
         }
     }
 
-    private func grid(_ names: [String?], now: String?, choose: @escaping (String?) -> SettingValue?) -> some View {
+    private func grid(_ title: String, _ names: [String?], now: String?, choose: @escaping (String?) -> SettingValue?) -> some View {
         LazyVGrid(columns: ChoiceButton.columns, spacing: 8) {
             ForEach(names, id: \.self) { name in
                 let value = choose(name)
-                ChoiceButton(title: name ?? "Off", symbol: nil, isChosen: name == now) {
+                ChoiceButton(title: name ?? "Off", symbol: nil, group: title, isChosen: name == now) {
                     if let value { model.set(.quality, to: value) }
                 }
                 .dimmed(value == nil)
@@ -265,6 +265,8 @@ struct ChoiceButton: View {
 
     let title: String
     let symbol: String?
+    /// The values among which it is one.
+    let group: String
     let isChosen: Bool
     let action: () -> Void
 
@@ -280,7 +282,9 @@ struct ChoiceButton: View {
             .background(isChosen ? AnyShapeStyle(Theme.mark) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain, corner: 8))
+        // Not each value on the way goes to the camera.
+        .keyChoice(group, isChosen: isChosen, follows: false)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

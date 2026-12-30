@@ -107,7 +107,7 @@ All modules:
   menus, sheets and forms, with Liquid Glass (`floatingGlass`, `floatingButton` in `Theme.swift`)
   only on controls that float over the picture.
 
-Run the tests with `swift test`.
+Run the tests with `swift test`, and those that go through whole windows by keyboard with `WINDOWS=1 swift test --no-parallel --filter 'KeyWalkTests|GridStepsTests'`.
 
 ## Cameras
 

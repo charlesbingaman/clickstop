@@ -327,7 +327,7 @@ struct ClientPanel: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.keyed(.plain))
                     }
                 }
             }

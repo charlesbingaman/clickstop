@@ -229,7 +229,7 @@ struct MoveStatus: View {
                 if !report.places.isEmpty {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(report.places) }.modifier(StripButton())
                 }
-                Button("Close", systemImage: "xmark", action: mover.dismiss).labelStyle(.iconOnly).buttonStyle(.borderless)
+                Button("Close", systemImage: "xmark", action: mover.dismiss).labelStyle(.iconOnly).buttonStyle(.keyed(.borderless))
             }
         }
     }

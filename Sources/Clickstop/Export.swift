@@ -233,10 +233,11 @@ struct ExportSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.borderedProminent)
+                Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.keyed(.borderedProminent))
             }
         }
         .onAppear { InputMonitor.tabsBack = false }
+        .background { KeyRows(step: move) }
         .onChange(of: hasKeys) { _, isHere in
             // Shift-Tab comes from below, so it starts at the last one.
             if isHere { spot = InputMonitor.tabsBack ? spots.last ?? .target : .target }
@@ -269,9 +270,14 @@ struct ExportSheet: View {
         }
         // Shift-Tab arrives as a character of its own. Before the first and after the last, the Mac goes on.
         let isBack = press.characters == "\u{19}" || press.modifiers.contains(.shift)
-        guard press.key == .tab || press.characters == "\u{19}", let index = spots.firstIndex(of: spot), spots.indices.contains(index + (isBack ? -1 : 1)) else { return .ignored }
-        spot = spots[index + (isBack ? -1 : 1)]
-        return .handled
+        return (press.key == .tab || press.characters == "\u{19}") && move(isBack ? -1 : 1) ? .handled : .ignored
+    }
+
+    /// - Returns: false where there is no other row in this direction.
+    private func move(_ step: Int) -> Bool {
+        guard hasKeys, let index = spots.firstIndex(of: spot), spots.indices.contains(index + step) else { return false }
+        spot = spots[index + step]
+        return true
     }
 
     /// The one before or after it. It ends at the last one, as a menu does.

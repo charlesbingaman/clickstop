@@ -199,7 +199,7 @@ private struct CommandRow: View {
                 Text(title).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isChanged {
                     Button { change("Restore Shortcut") { $0.reset(command) } } label: { icon("Restore Default", "arrow.uturn.backward") }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.keyed(.borderless))
                         .help(command.standard.isEmpty ? "Back to no shortcut" : "Back to \(command.standard.map(\.shortcut.title).joined(separator: ", "))")
                 }
                 // Those that work only in some places have words behind them, and need a line each.
@@ -210,7 +210,7 @@ private struct CommandRow: View {
                     if recorder.target == .command(command, old: nil) { KeyChip(shortcut: nil, isWaiting: true, first: recorder.first, action: recorder.stop) }
                 }
                 Button { recorder.begin(.command(command, old: nil)) } label: { icon("Add Shortcut", "plus") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.keyed(.borderless))
                     .help(bindings.isEmpty ? "Give it a shortcut" : "Add another shortcut")
                     .accessibilityLabel("Add a shortcut for \(title)")
             }
@@ -266,7 +266,7 @@ private struct KeyChip: View {
             .overlay { if isWaiting { RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 2) } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .onHover { isPointedAt = $0 }
         .help(isWaiting ? "Esc leaves it as it was" : "Click to change it. Control-click to remove it.")
         .accessibilityLabel(isWaiting ? "Press the keys" : shortcut?.words ?? "")
@@ -290,7 +290,6 @@ private struct ClashLine: View {
             }
         }
         .font(.callout)
-        .controlSize(.small)
     }
 }
 

@@ -117,7 +117,7 @@ extension View {
     /// A pop-up whose words can be read over any photo. Its glass comes from the Mac and turns as dark or as bright as what
     /// is below, so a layer of the panel's color goes on it, more or less of it as chosen for the glass.
     func matchedPopover<Inside: View>(isPresented: Binding<Bool>, arrowEdge: Edge, @ViewBuilder content: @escaping () -> Inside) -> some View {
-        popover(isPresented: isPresented, arrowEdge: arrowEdge) { content().modifier(PopoverGround()) }
+        popover(isPresented: isPresented, arrowEdge: arrowEdge) { content().walksByKeys().modifier(PopoverGround()) }
     }
 
     /// A list or a form at the side of the window, which would otherwise be gray in every look. The boxes of a form

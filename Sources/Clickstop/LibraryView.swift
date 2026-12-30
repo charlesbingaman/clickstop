@@ -61,12 +61,12 @@ struct LibraryView: View {
 
     var body: some View {
         SidebarSplit(.library) {
-            LibrarySidebar(library: library)
+            LibrarySidebar(library: library).walksByKeys()
         } content: {
             VStack(spacing: 0) {
-                FilterBar(library: library, size: $size)
+                FilterBar(library: library, size: $size).walksByKeys()
                 Divider()
-                if library.isMissingWords { MissingWords(library: library, describer: library.describer) }
+                if library.isMissingWords { MissingWords(library: library, describer: library.describer).walksByKeys() }
                 photos.overlay(alignment: .bottom) {
                     VStack(spacing: -16) {
                         MoveStatus(mover: library.mover)
@@ -77,13 +77,14 @@ struct LibraryView: View {
             .background(Theme.ground)
         }
         .inspector(isPresented: $showsInfo) {
-            PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
+            PhotoInfo(library: library, choice: choice, marks: model.marks, describe: model.describe).walksByKeys().matchedPane(Theme.panel).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
         }
-        .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library) }
+        .sheet(item: $library.toMove) { MoveFolderView(moves: $0, library: library).walksByKeys() }
         .onAppear {
             library.follow(settings.choices.cull)
             // It can be built before it is shown.
-            if library.isOpen { listen() }
+            // As in ShootingView.
+            if library.isOpen, !model.importer.isOpen, settings.editedMarkSet == nil { listen() }
         }
         .onReceive(library.shown.$isOpen.dropFirst()) { if $0 { listen() } }
         .onChange(of: settings.choices.cull) { library.follow(settings.choices.cull) }
@@ -103,7 +104,7 @@ struct LibraryView: View {
 
     @ViewBuilder private var photos: some View {
         if library.shelves.isEmpty {
-            empty.frame(maxWidth: .infinity, maxHeight: .infinity)
+            empty.walksByKeys().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             PhotoGrid(library: library, marks: model.marks, settings: settings, input: input, days: library.days, version: library.version, size: size, columns: $columns)
                 .equatable()
@@ -379,9 +380,10 @@ private struct LibrarySidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .disclosureGroupStyle(.automatic)
         .safeAreaInset(edge: .bottom, alignment: .leading) {
             Button("Add Folder…", systemImage: "plus", action: library.addFolder)
-                .buttonStyle(.borderless)
+                .buttonStyle(.keyed(.borderless))
                 .padding(12)
                 .help(keys.tip("Look through, cull and rate any folder of photos", .addFolder) + ". You can also drag one here.")
         }
@@ -479,7 +481,7 @@ private struct FilterBar: View {
                     Button { library.filter.minimumStars = library.filter.minimumStars == star ? 0 : star } label: {
                         Image(systemName: library.filter.minimumStars >= star ? "star.fill" : "star").frame(width: 28, height: 32).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.keyed(.plain))
                     .help(star == 1 ? "1 star or more" : "\(star) stars or more")
                     .accessibilityLabel("At least \(MarkAction.stars(star).title)")
                     .accessibilityAddTraits(library.filter.minimumStars == star ? .isSelected : [])
@@ -493,7 +495,7 @@ private struct FilterBar: View {
                             .overlay { if isOn { Circle().strokeBorder(.primary, lineWidth: 2).padding(-3) } }
                             .frame(width: 28, height: 32).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.keyed(.plain))
                     .help(color.rawValue.capitalized)
                     .accessibilityLabel(color.rawValue.capitalized)
                     .accessibilityAddTraits(isOn ? .isSelected : [])

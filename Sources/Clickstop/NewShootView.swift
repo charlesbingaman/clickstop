@@ -49,7 +49,7 @@ struct NewShootView: View {
                     .help(shoots.current == nil ? "Photos go to a folder for today, named by the date and the camera's number." : "")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Start Shooting", action: start).buttonStyle(.borderedProminent)
+                Button("Start Shooting", action: start).buttonStyle(.keyed(.borderedProminent))
             }
         }
         .onAppear { isNaming = true }
@@ -271,7 +271,7 @@ struct ShootMenu: View {
                 HStack(spacing: 8) {
                     TextField("Next set", text: $newSet, prompt: Text("Name"))
                         .textFieldStyle(.roundedBorder).labelsHidden().focused($isNaming).onSubmit(startSet)
-                    Button("Start", action: startSet).buttonStyle(.borderedProminent).disabled(newSet.isEmpty)
+                    Button("Start", action: startSet).buttonStyle(.keyed(.borderedProminent)).disabled(newSet.isEmpty)
                 }
                 let sets = shoots.sets()
                 if !sets.isEmpty {
@@ -282,6 +282,8 @@ struct ShootMenu: View {
                     .frame(height: min(CGFloat(sets.count) * 36, 216))
                 }
                 Toggle("Name sets from barcodes", isOn: $codes.isOn)
+                    // Outside a form it is a checkbox, which the Mac leaves out of Tab.
+                    .pressedByKeys { codes.isOn.toggle() }
                     .help("Hold a barcode or QR code into the live view to start a set with its name")
                 Divider()
                 DisclosureGroup("Photo Info", isExpanded: $showsNotes) {
@@ -322,7 +324,7 @@ struct ShootMenu: View {
             .frame(minHeight: 36)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.keyed(.plain))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 

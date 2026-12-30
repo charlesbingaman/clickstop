@@ -214,7 +214,7 @@ struct GroupFaces: View {
                     }
                     .overlay { if person.best == column { RoundedRectangle(cornerRadius: Theme.control).strokeBorder(.tint, lineWidth: 3) } }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.keyed(.plain))
             .help("\(OnSet.number(item.name)): \(check.words(for: check.faces[index]))")
             .accessibilityLabel("Person \(person.place), \(OnSet.number(item.name)), \(isGood ? "good" : "not good")")
         } else {
