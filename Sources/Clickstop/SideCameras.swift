@@ -61,16 +61,20 @@ final class SideCamera: ObservableObject, Identifiable {
         await watcher?.value
         if isLost {
             isLinkLost = true
-            // Announced in the last moment, and not taken over yet.
-            for object in await session.takePendingObjects() where !object.isMovie {
-                if let place = place?(object, self) { waiting.append(Waiting(object: object, place: place, isReturning: true)) }
-            }
+            let last = await lastPhotos()
+            waiting += last
         }
         while !waiting.isEmpty, !isLinkLost { try? await Task.sleep(for: .milliseconds(50)) }
         copier?.cancel()
         await copier?.value
         defer { waiting = [] }
         return waiting
+    }
+
+    /// Announced in the last moment, and not taken over yet.
+    func lastPhotos() async -> [Waiting] {
+        guard let place else { return [] }
+        return await session.takePendingObjects().filter { !$0.isMovie }.map { Waiting(object: $0, place: place($0, self), isReturning: true) }
     }
 
     /// Photos that waited while the camera was away.

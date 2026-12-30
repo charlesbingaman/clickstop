@@ -84,6 +84,7 @@ public actor SimulatedCamera: PTPTransport {
     private var card: [StoredFile] = []
     private var readDelay = Duration.zero
     private var shutterDelay = Duration.zero
+    private var isPressedAtGoodbye = false
 
     public init(photo: Data, frame: Data, offersShutterCount: Bool = true, hasBulbCommand: Bool = true) {
         self.offersShutterCount = offersShutterCount
@@ -125,6 +126,9 @@ public actor SimulatedCamera: PTPTransport {
 
     /// A real camera needs a moment for each photo.
     public func setShutterDelay(_ delay: Duration) { shutterDelay = delay }
+
+    /// Someone presses the camera's own button just when the computer ends the live view.
+    public func pressButtonAtGoodbye() { isPressedAtGoodbye = true }
 
     public func setFrame(_ frame: Data) { self.frame = frame }
 
@@ -226,6 +230,10 @@ public actor SimulatedCamera: PTPTransport {
             }
             announce(property, values[property]!)
             if property == .exposureMode { followMode() }
+            if property == .liveViewOutput, isPressedAtGoodbye {
+                isPressedAtGoodbye = false
+                shoot()
+            }
             meter()
         case CanonOperation.reportDisplay:
             reportsDisplay = parameters[0] == 0x000E
