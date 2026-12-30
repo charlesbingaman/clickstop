@@ -37,7 +37,7 @@ windows() {
     stop
 }
 basic() {
-    start 1512 945 "$light" '{}' --trial over; sleep 1; key w "command down" 1; shot 52-basic; key , "command down" 2
+    start 1512 945 "$light" '{}' --trial over; sleep 1; shot 52-basic; key , "command down" 2
     for n in 3 6 8; do osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to click button $n of toolbar 1 of window 1" 2>> "$out/errors.txt" || true; sleep 1.5; shot "53-settings$n"; done; key w "command down" 1
     key 2 "command down" 3; shot 54-library
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to click menu bar item 2 of menu bar 1"; sleep 1; shot 55-menu; code 53; osascript -e "tell application \"System Events\" to tell (first process whose unix id is $app) to click menu bar item 6 of menu bar 1"; sleep 1; shot 56-menu; code 53
