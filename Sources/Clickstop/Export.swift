@@ -171,10 +171,12 @@ struct ExportSheet: View {
     @ViewState private var name = ""
     /// Stays while the sheet is open, so that the field does not vanish while someone types.
     @ViewState private var asksName: Bool
-    @FocusState private var spot: Spot?
+    @FocusState private var hasKeys: Bool
+    @ViewState private var spot = Spot.target
     @Environment(\.dismiss) private var dismiss
 
-    /// What the arrow keys change. Tab goes from one to the next.
+    /// What the arrow keys change. Tab goes from one to the next. For the Mac all three are one place, because its own order
+    /// of controls stops at each button and loses the size when that row goes and comes back.
     private enum Spot { case target, kind, edge }
 
     static let edges = [1500, 2048, 3000, 4096]
@@ -192,7 +194,12 @@ struct ExportSheet: View {
             Section {
                 HStack(spacing: 8) { ForEach(ExportTarget.allCases, id: \.self, content: button) }
                     .accessibilityElement(children: .contain).accessibilityLabel("Export to")
-                    .modifier(ArrowChoice(value: Binding(get: { target }, set: { saved = $0 }), all: targets, focus: $spot, spot: .target))
+                    .contentShape(Rectangle())
+                    .focusable(interactions: .edit)
+                    .focused($hasKeys)
+                    .focusEffectDisabled()
+                    .modifier(KeyRing(isOn: rings(.target)))
+                    .onKeyPress(phases: [.down, .repeat], action: press)
             } header: {
                 Text(request.photos.count == 1 ? "Export “\(request.photos[0].name)”" : "Export \(request.photos.count) Photos")
             } footer: {
@@ -204,17 +211,11 @@ struct ExportSheet: View {
                 Section {
                     Picker("Format", selection: $kind) { ForEach(ExportKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                         .focusable(false)
-                        .modifier(ArrowChoice(value: $kind, all: ExportKind.allCases, focus: $spot, spot: .kind))
-                        .onKeyPress(.tab) {
-                            // Once the size has been away and is back, the Mac's own Tab passes over it.
-                            guard kind == .small else { return .ignored }
-                            spot = .edge
-                            return .handled
-                        }
+                        .modifier(KeyRing(isOn: rings(.kind)))
                     if kind == .small {
                         Picker("Long edge", selection: $longEdge) { ForEach(Self.edges, id: \.self) { Text("\($0.formatted()) pixels").tag($0) } }
                             .focusable(false)
-                            .modifier(ArrowChoice(value: $longEdge, all: Self.edges, focus: $spot, spot: .edge))
+                            .modifier(KeyRing(isOn: rings(.edge)))
                     }
                     if kind != .original {
                         if asksName { HintField(title: "Photographer", text: $name, hint: "Your name, for the copyright") } else { LabeledContent("Copyright", value: line.isEmpty ? "None" : line) }
@@ -235,11 +236,15 @@ struct ExportSheet: View {
                 Button(target == .folder ? "Choose Folder…" : "Export", action: export).buttonStyle(.borderedProminent)
             }
         }
-        .defaultFocus($spot, .target)
+        .onChange(of: hasKeys) { _, isHere in
+            // Shift-Tab comes from below, so it starts at the last one.
+            if isHere { spot = NSApp.currentEvent.map { $0.type == .keyDown && $0.keyCode == 48 && $0.modifierFlags.contains(.shift) } == true ? spots.last ?? .target : .target }
+        }
+        .defaultFocus($hasKeys, true)
         .task {
             // The sheet takes the keyboard only once it is on screen, and would give it to the photographer's name.
             try? await Task.sleep(for: .milliseconds(50))
-            spot = .target
+            hasKeys = true
         }
         .allowsQuitting()
     }
@@ -247,9 +252,36 @@ struct ExportSheet: View {
     /// Those that can be chosen now.
     private var targets: [ExportTarget] { ExportTarget.allCases.filter { $0 != .lightroom || lightroom.isInstalled } }
 
+    /// Those that are on screen now.
+    private var spots: [Spot] { target == .lightroom ? [.target] : kind == .small ? [.target, .kind, .edge] : [.target, .kind] }
+    private func rings(_ each: Spot) -> Bool { hasKeys && spot == each }
+
+    private func press(_ press: KeyPress) -> KeyPress.Result {
+        let arrows: [KeyEquivalent: Int] = [.leftArrow: -1, .upArrow: -1, .rightArrow: 1, .downArrow: 1]
+        if let step = arrows[press.key] {
+            switch spot {
+            case .target: saved = Self.step(from: target, by: step, in: targets)
+            case .kind: kind = Self.step(from: kind, by: step, in: ExportKind.allCases)
+            case .edge: longEdge = Self.step(from: longEdge, by: step, in: Self.edges)
+            }
+            return .handled
+        }
+        // Shift-Tab arrives as a character of its own. Before the first and after the last, the Mac goes on.
+        let isBack = press.characters == "\u{19}" || press.modifiers.contains(.shift)
+        guard press.key == .tab || press.characters == "\u{19}", let index = spots.firstIndex(of: spot), spots.indices.contains(index + (isBack ? -1 : 1)) else { return .ignored }
+        spot = spots[index + (isBack ? -1 : 1)]
+        return .handled
+    }
+
+    /// The one before or after it. It ends at the last one, as a menu does.
+    nonisolated static func step<Value: Equatable>(from value: Value, by step: Int, in all: [Value]) -> Value {
+        guard let index = all.firstIndex(of: value) else { return all.first ?? value }
+        return all[min(max(index + step, 0), all.count - 1)]
+    }
+
     private func button(_ each: ExportTarget) -> some View {
         let isChosen = target == each, isMissing = each == .lightroom && !lightroom.isInstalled
-        return Button { (saved, spot) = (each, .target) } label: {
+        return Button { (saved, hasKeys, spot) = (each, true, .target) } label: {
             VStack(spacing: 6) {
                 Image(systemName: each.symbol).font(.system(size: 20)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(height: 26)
                 Text(each == .lightroom ? "Lightroom" : each.rawValue).font(.callout).lineLimit(1).minimumScaleFactor(0.8)
@@ -337,34 +369,13 @@ extension ShootingModel {
     }
 }
 
-/// Lets Tab reach a choice, and the arrow keys change it. The Mac's own menus and buttons take the keyboard only while Keyboard
-/// Navigation is on in System Settings, and this works without it.
-struct ArrowChoice<Value: Equatable, Spot: Hashable>: ViewModifier {
-    @Binding var value: Value
-    let all: [Value]
-    let focus: FocusState<Spot?>.Binding
-    let spot: Spot
-
-    /// The one before or after it. It ends at the last one, as a menu does.
-    static func step(from value: Value, by step: Int, in all: [Value]) -> Value {
-        guard let index = all.firstIndex(of: value) else { return all.first ?? value }
-        return all[min(max(index + step, 0), all.count - 1)]
-    }
+/// The Mac's ring around the row that the arrow keys change. The Mac draws its own only around a whole control.
+private struct KeyRing: ViewModifier {
+    let isOn: Bool
 
     func body(content: Content) -> some View {
-        content
-            .contentShape(Rectangle())
-            .focusable(interactions: .edit)
-            .focused(focus, equals: spot)
-            .focusEffectDisabled()
-            .overlay {
-                if focus.wrappedValue == spot {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-5).allowsHitTesting(false)
-                }
-            }
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) { press in
-                value = Self.step(from: value, by: press.key == .leftArrow || press.key == .upArrow ? -1 : 1, in: all)
-                return .handled
-            }
+        content.overlay {
+            if isOn { RoundedRectangle(cornerRadius: 12).strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-5).allowsHitTesting(false) }
+        }
     }
 }

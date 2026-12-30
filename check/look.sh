@@ -99,9 +99,10 @@ panels() {
 arrows() { # <name> <keyboard navigation: 0 or 2>
     defaults write -g AppleKeyboardUIMode -int "$2"
     fresh "$light"; code 36 "" 3; code 49 "" 5; code 125 "command down" 2; key e "command down" 2
-    code 48; shot "$1-0-tab"; code 48; shot "$1-1-tab"; code 125 "" 0.6; shot "$1-2-down"; code 48; shot "$1-3-tab"; code 48 "shift down"; shot "$1-4-back"; code 48 "shift down"; shot "$1-5-back"
-    code 125 "" 0.8; shot "$1-6-full"; code 48; shot "$1-7-tab"; code 48 "shift down"; shot "$1-8-back"; code 126 "" 0.8; code 48; shot "$1-9-tab"; code 126 "" 0.6; shot "$1-a-up"
-    code 48; shot "$1-b-tab"; code 48 "shift down"; shot "$1-c-back"; code 36 "" 3; shot "$1-d-return"; stop
+    shot "$1-0-open"; code 48; shot "$1-1-tab"; code 48; shot "$1-2-tab"; code 125 "" 0.6; shot "$1-3-down"; code 48; shot "$1-4-tab"
+    code 48 "shift down"; shot "$1-5-back"; code 48 "shift down"; code 125 "" 0.8; shot "$1-6-back-down"; code 48; shot "$1-7-tab"
+    code 48 "shift down"; code 126 "" 0.8; shot "$1-8-back-up"; code 48; shot "$1-9-tab"; code 48 "shift down"; code 48 "shift down"; code 124 "" 0.5; shot "$1-a-top-right"
+    code 48 "shift down"; shot "$1-b-back"; code 48; shot "$1-c-tab"; code 36 "" 3; shot "$1-d-return"; stop
 }
 keys() { arrows on 2; arrows off 0; }
 dark() { newuser dark "$midnight"; }

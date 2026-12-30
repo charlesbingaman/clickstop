@@ -145,11 +145,10 @@ import Testing
     }
 
     @Test func arrowsGoThroughAChoiceAndEndAtItsLast() {
-        typealias Choice = ArrowChoice<Int, Int>
         let all = ExportSheet.edges
-        #expect(Choice.step(from: 2048, by: 1, in: all) == 3000 && Choice.step(from: 2048, by: -1, in: all) == 1500)
-        #expect(Choice.step(from: 4096, by: 1, in: all) == 4096 && Choice.step(from: 1500, by: -1, in: all) == 1500)
-        #expect(Choice.step(from: 7, by: 1, in: all) == 1500, "A size from another version")
+        #expect(ExportSheet.step(from: 2048, by: 1, in: all) == 3000 && ExportSheet.step(from: 2048, by: -1, in: all) == 1500)
+        #expect(ExportSheet.step(from: 4096, by: 1, in: all) == 4096 && ExportSheet.step(from: 1500, by: -1, in: all) == 1500)
+        #expect(ExportSheet.step(from: 7, by: 1, in: all) == 1500, "A size from another version")
     }
 
     @Test func aNameIsAskedForOnceThereIsACamera() {
