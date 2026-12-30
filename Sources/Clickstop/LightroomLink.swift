@@ -38,6 +38,7 @@ final class LightroomLink: ObservableObject {
     private var marksToSend: [URL: PhotoMarks] = [:]
     private var looksToSend: [URL: LightroomLook] = [:]
     private var marking: Task<Void, Never>?
+    private var refreshing: Task<Void, Never>?, counting: Task<Void, Never>?
 
     init() { refresh() }
 
@@ -108,13 +109,13 @@ final class LightroomLink: ObservableObject {
 
     func send(_ photo: URL, to shoot: Shoot) throws {
         try inbox.add(photo: photo, to: shoot)
-        refresh()
+        refreshSoon()
     }
 
     func describe(_ photo: URL, _ words: PhotoDescription) throws {
         // A moment later than the note that adds the photo, as the plug-in goes by the time.
         try inbox.describe(photo, caption: words.caption, keywords: words.keywords, date: Date().addingTimeInterval(0.01))
-        refresh()
+        refreshSoon()
     }
 
     /// Marks can come faster than files are written, so this happens in the background. Only the newest marks of a photo count.
@@ -202,8 +203,29 @@ final class LightroomLink: ObservableObject {
         }
         // Publishing an unchanged value would redraw the screen for nothing.
         if state != now { state = now }
-        let (waiting, failed) = (inbox.waiting, inbox.failed)
-        if self.waiting != waiting { self.waiting = waiting }
-        if self.failed != failed { self.failed = failed }
+        count()
     }
+
+    /// An import sends thousands of photos in a row, and looking after each one would take ever longer.
+    private func refreshSoon() {
+        guard refreshing == nil else { return }
+        refreshing = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            refreshing = nil
+            refresh()
+        }
+    }
+
+    /// While Lightroom is closed, tens of thousands of notes can wait. They are counted in the background.
+    private func count() {
+        guard counting == nil else { return }
+        counting = Task {
+            let (waiting, failed) = await Self.count(inbox)
+            counting = nil
+            if self.waiting != waiting { self.waiting = waiting }
+            if self.failed != failed { self.failed = failed }
+        }
+    }
+
+    nonisolated private static func count(_ inbox: LightroomInbox) async -> (Int, Int) { (inbox.waiting, inbox.failed) }
 }

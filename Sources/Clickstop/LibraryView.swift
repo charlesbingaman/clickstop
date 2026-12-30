@@ -633,15 +633,11 @@ private struct PhotoGrid: View, Equatable {
             }
             .onReceive(library.choice.$active) { id in
                 guard let id else { return }
-                let place = library.place(of: id) ?? 0, isBefore = place < inSight.last
-                inSight.last = place
-                if inSight.photos.contains(id) {
-                    scroller.scrollTo(GridCell.Whole(id: id))
-                } else {
-                    scroller.scrollTo(id)
-                    // Further up it stops under the name of the shoot, and is only made with this step.
-                    if isBefore { Task { scroller.scrollTo(GridCell.Whole(id: id)) } }
-                }
+                // Asked for a photo by its name, SwiftUI goes through all of the library, which takes seconds with many thousand.
+                guard !inSight.show(id) else { return }
+                scroller.scrollTo(id)
+                // Further up it would stop under the name of the shoot, and is only made with this step.
+                Task { _ = inSight.show(id) }
             }
         }
         // Lets Select All in the Edit menu find the photos. Copy and Paste are in PhotoClipboard.
@@ -661,10 +657,23 @@ private struct PhotoGrid: View, Equatable {
     @ViewState private var width: CGFloat = 800
     @ViewState private var inSight = InSight()
 
-    /// Which photos the grid has made just now. Nothing is drawn anew when this changes.
+    /// The photos that the grid has made just now. Nothing is drawn anew when this changes.
+    @MainActor
     final class InSight {
+        private struct Seat {
+            weak var view: PhotoHandleView?
+            let roomAbove: CGFloat
+        }
+
         var photos: Set<URL> = []
-        var last = 0
+        private var seats: [URL: Seat] = [:]
+
+        func keep(_ view: PhotoHandleView, of photo: URL, roomAbove: CGFloat) { seats[photo] = Seat(view: view, roomAbove: roomAbove) }
+        /// - Returns: whether the photo was there to be shown.
+        func show(_ photo: URL) -> Bool {
+            guard photos.contains(photo), let seat = seats[photo] else { return false }
+            return seat.view?.bringIntoSight(roomAbove: seat.roomAbove) ?? false
+        }
     }
 
     /// - Parameter isFirst: whether the day stands above it.
@@ -718,13 +727,10 @@ private struct GridCell: View {
     let inSight: PhotoGrid.InSight
     let item: CullItem
     let groupCount: Int
-    /// For the headings above it.
+    /// For the headings above it, which stay at the top and would cover it.
     let roomAbove: CGFloat
     /// A click also takes the focus from the list of shoots, or Select All would go there.
     let takeFocus: () -> Void
-
-    /// The photo with room above it for the name of the shoot, which stays at the top and would cover it.
-    struct Whole: Hashable { let id: URL }
 
     private struct Look: Equatable {
         var marks = PhotoMarks()
@@ -780,6 +786,8 @@ private struct GridCell: View {
             PhotoHandle(files: { files.flatMap(\.record.files) }, picture: { library.loader.thumbnail(item.id, look.adjustment) }) { keys, count in
                 takeFocus()
                 if count == 2 { library.cull(from: item.id) } else { library.click(item.id, keys) }
+            } seat: {
+                inSight.keep($0, of: item.id, roomAbove: roomAbove)
             } menu: {
                 PhotoItems(library: library, marks: self.marks, settings: settings, item: item)
             }
@@ -789,7 +797,6 @@ private struct GridCell: View {
         .accessibilityAddTraits(isSelected ? [.isImage, .isSelected] : .isImage)
         .accessibilityAction { library.click(item.id, []) }
         .accessibilityAction(named: "Open") { library.cull(from: item.id) }
-        .background { Color.clear.id(Whole(id: item.id)).padding(.top, -roomAbove) }
         .modifier(Follow(photo: item.id, choice: library.choice, marks: self.marks, inSight: inSight, update: update))
         .id(item.id)
     }

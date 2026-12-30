@@ -119,6 +119,21 @@ import Testing
         #expect(!PhotoFile(Data("not a photo at all".utf8)).isUnderstood)
     }
 
+    /// Such a photo ended the app each time the library was opened.
+    @Test func survivesPartsThatClaimToBeEndless() {
+        let endless = SampleFiles.big(1, 4) + Data("free".utf8) + SampleFiles.big(.max - 8, 8)
+        let whole = SampleFiles.cr3()
+        let start = SampleFiles.box("ftyp", Data("crx ".utf8) + Data(count: 8))
+        _ = PhotoFile(start + endless + whole)
+        _ = PhotoFile(start + SampleFiles.box("moov", endless + Data(count: 40)))
+        for place in stride(from: 24, to: min(whole.count - 16, 3000), by: 4) {
+            var broken = whole
+            broken.replaceSubrange(place..<place + 16, with: endless)
+            _ = PhotoFile(broken, isDetailed: true)
+            _ = PhotoFile(lightOf: broken)
+        }
+    }
+
     @Test func givesTheBytesOfAPicture() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).CR3")
         defer { try? FileManager.default.removeItem(at: file) }

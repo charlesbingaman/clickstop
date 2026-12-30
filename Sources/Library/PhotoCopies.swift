@@ -75,9 +75,10 @@ public struct PhotoCopies: Sendable {
                     continue
                 }
                 for ((file, place), state) in zip(zip(wanted, places), states) where state == .free {
+                    // Notes first: if they fail, as on a full drive, the next try makes both. A RAW that is there would pass for done.
+                    let notes = PhotoKinds.isRaw(file) ? try addNotes(of: file, marks, words, beside: place) : nil
                     try Self.copy(file, to: place)
-                    result.files.append(place)
-                    if PhotoKinds.isRaw(file), let notes = try addNotes(of: file, marks, words, beside: place) { result.files.append(notes) }
+                    result.files += [place, notes].compactMap { $0 }
                     if result.newest.count < 20 { result.newest.append(place) }
                 }
                 let made = try [(drawn, "drawing"), (adjusted, "adjusted")].compactMap { make, word in try make.flatMap { try Self.add($0(), named: "\(name) \(word)", in: target) } }
@@ -150,7 +151,7 @@ public struct PhotoCopies: Sendable {
             return notes
         }
         guard writesMarks, !marks.isEmpty || words?.isEmpty == false else { return nil }
-        try Data(marks.xmp(with: words).utf8).write(to: notes, options: .withoutOverwriting)
+        try Data(marks.xmp(with: words).utf8).writeNew(to: notes)
         return notes
     }
 }
