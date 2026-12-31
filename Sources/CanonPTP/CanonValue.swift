@@ -13,7 +13,7 @@ enum CanonValue {
         case .exposureCompensation: return compensation(code)
         case .whiteBalance: return SettingValue(whiteBalance[code] ?? "White Balance \(code)")
         case .kelvin: return SettingValue("\(code) K", amount: Double(code))
-        case .exposureMode: return SettingValue(mode[code] ?? "Mode \(code)")
+        case .exposureMode, .modeDial: return SettingValue(mode[code] ?? "Mode \(code)")
         case .drive: return SettingValue(drive[code] ?? "Drive \(code)")
         case .metering: return SettingValue(metering[code] ?? "Metering \(code)")
         case .pictureStyle: return SettingValue(pictureStyle[code] ?? "Style \(code)")
@@ -144,6 +144,7 @@ enum CanonValue {
         0xD: "Landscape", 0xE: "Close-up", 0xF: "Flash Off", 0x10: "C2", 0x11: "C3", 0x13: "CA", 0x14: "Movie", 0x16: "A+", 0x19: "SCN",
         0x37: "Fv",
     ]
+    /// Eight codes are one stop. The ones above 1/16000 follow from that, for electronic shutters, and were not seen yet.
     static let shutter: [UInt32: String] = [
         0x00: "Auto",
         0x04: "Bulb", 0x0C: "Bulb", 0x10: "30\"", 0x13: "25\"", 0x14: "20\"", 0x15: "20\"",
@@ -158,7 +159,8 @@ enum CanonValue {
         0x78: "1/250", 0x7B: "1/320", 0x7C: "1/350", 0x7D: "1/400", 0x80: "1/500", 0x83: "1/640",
         0x84: "1/750", 0x85: "1/800", 0x88: "1/1000", 0x8B: "1/1250", 0x8C: "1/1500", 0x8D: "1/1600",
         0x90: "1/2000", 0x93: "1/2500", 0x94: "1/3000", 0x95: "1/3200", 0x98: "1/4000", 0x9B: "1/5000",
-        0x9C: "1/6000", 0x9D: "1/6400", 0xA0: "1/8000", 0xA8: "1/16000",
+        0x9C: "1/6000", 0x9D: "1/6400", 0xA0: "1/8000", 0xA3: "1/10000", 0xA5: "1/12800", 0xA8: "1/16000",
+        0xAB: "1/20000", 0xAD: "1/25600", 0xB0: "1/32000", 0xB3: "1/40000", 0xB5: "1/51200", 0xB8: "1/64000",
     ]
     static let aperture: [UInt32: String] = [
         0x08: "1", 0x0B: "1.1", 0x0C: "1.2", 0x0D: "1.2", 0x10: "1.4", 0x13: "1.6",

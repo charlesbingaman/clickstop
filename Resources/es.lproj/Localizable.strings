@@ -2541,12 +2541,14 @@
 "They are not on this Mac. Start your free trial to import them." = "No están en este Mac. Inicia tu prueba gratuita para importarlas.";
 "Thickness" = "Grosor";
 "Thirds" = "Tercios";
+"This camera cannot be controlled." = "Esta cámara no se puede controlar.";
 "This Mac could not describe the photo." = "Este Mac no ha podido describir la foto.";
 "This Mac describes %@ again. Your caption and keywords stay until the new ones are there." = "Este Mac vuelve a describir %@. Tu descripción y tus palabras clave se quedan hasta que estén las nuevas.";
 "This Mac has no Shortcuts." = "Este Mac no tiene la app Atajos.";
 "This Mac has no speech recognition for English yet." = "Este Mac aún no tiene reconocimiento de voz en inglés.";
 "This Mac is looking at the photo." = "Este Mac está mirando la foto.";
 "This Mac is not on a network. Join the studio Wi-Fi first." = "Este Mac no está en ninguna red. Conéctate antes al Wi-Fi del estudio.";
+"This model cannot be controlled by a computer. Its photos can still be imported from the card." = "Este modelo no se puede controlar desde un ordenador. Sus fotos se pueden importar igualmente desde la tarjeta.";
 "This Page Is Gone" = "Esta página ya no existe";
 "This RAW cannot be measured" = "Este RAW no se puede medir";
 "This browser is too old for this page. Update it, or open the page with another browser or device." = "Este navegador es demasiado antiguo para esta página. Actualízalo, o abre la página con otro navegador o dispositivo.";

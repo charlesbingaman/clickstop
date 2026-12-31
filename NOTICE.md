@@ -1,7 +1,10 @@
 Canon does not publish its USB camera protocol. The operation codes, record
 layouts and exposure value codes used here were learned by reading
 [libgphoto2](https://github.com/gphoto/libgphoto2) (LGPL-2.1-or-later). No
-libgphoto2 code is included or linked. Thank you to its contributors.
+libgphoto2 code is included or linked. Thank you to its contributors. What other models than the EOS R5 can do, and what
+some call themselves, was learned from the reports of real cameras that its users have published there, and the names of
+models in other parts of the world from [ExifTool](https://exiftool.org). How the sensors of further models see colors
+was read from the values listed in [LibRaw](https://github.com/LibRaw/LibRaw), without its code.
 
 Sony's USB protocol for cameras set to PC Remote is not published either. Its operation codes, property codes and values were
 learned from libgphoto2 in the same way, and then checked on real cameras. [docs/cameras/sony.md](docs/cameras/sony.md)
