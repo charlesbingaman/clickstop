@@ -1,0 +1,36 @@
+name: The store build, used once by hand
+on:
+  push:
+    branches: [store-look]
+permissions:
+  contents: read
+concurrency:
+  group: store-look
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/make-app.sh --store && scripts/store/check.sh && tar -czf app.tgz -C dist/store Clickstop.app && ls -la app.tgz
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.tgz, retention-days: 1 }
+  look:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [review, work] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - run: |
+          mkdir -p shots dist/store; tar -xzf app.tgz -C dist/store
+          for tool in mode window ax; do clang -fobjc-arc -framework AppKit -framework ApplicationServices check/$tool.m -o /tmp/$tool; done
+          /tmp/mode; sleep 2; check/hands.sh ${{ matrix.part }} 2>&1 | tee shots/said.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "store-${{ matrix.part }}", path: shots, retention-days: 1 }
