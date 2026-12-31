@@ -77,6 +77,10 @@ final class PhotoDesk: ObservableObject {
             if compared.isEmpty, !oldValue.isEmpty { arrange() }
         }
     }
+    /// The photo on show together with others, as one picture. It goes when another photo is shown.
+    @Published var combined: CombinedPreview? { didSet { if oldValue !== combined { oldValue?.stop() } } }
+    /// Where copies for the client go.
+    var previewFolder: (URL) -> URL = { $0.deletingLastPathComponent().appendingPathComponent(ShootFiles.previewFolder, isDirectory: true) }
     /// Which set of marking buttons is on the photo in the filmstrip.
     @Published private(set) var markSet: Int?
     /// Whether the pointer draws on the photo.
@@ -264,7 +268,10 @@ final class PhotoDesk: ObservableObject {
     func show(at place: Int) {
         guard items.indices.contains(place) else { return }
         let item = items[place]
-        if current?.id != item.id { finishAdjusting() }
+        if current?.id != item.id {
+            finishAdjusting()
+            combined = nil
+        }
         if let old = currentPlace, old != place { direction = place > old ? 1 : -1 }
         if current?.id != item.id {
             if !outlined.isEmpty { outlined = [] }
@@ -377,6 +384,7 @@ final class PhotoDesk: ObservableObject {
         opening?.cancel()
         arranging?.cancel()
         finishAdjusting()
+        combined = nil
         leaveRaw()
         light = nil
         Task { await RawRoom.shared.forget() }
@@ -401,21 +409,34 @@ final class PhotoDesk: ObservableObject {
     /// Escape leaves the drawing, the marking buttons, the photos side by side and the zoom one after the other. False when nothing was left.
     func stepBack() -> Bool {
         guard current != nil else { return false }
-        if cropping != nil { cancelCrop() } else if isPickingGray { isPickingGray = false } else if isDrawing { toggleDrawing() } else if let markSet { toggleMarking(markSet) } else if isComparing { toggleCompare() } else if zoom.isZoomed { toggleZoom() } else { return false }
+        if combined != nil { zoom.isZoomed ? toggleZoom() : toggleCombined() } else if cropping != nil { cancelCrop() } else if isPickingGray { isPickingGray = false } else if isDrawing { toggleDrawing() } else if let markSet { toggleMarking(markSet) } else if isComparing { toggleCompare() } else if zoom.isZoomed { toggleZoom() } else { return false }
         return true
     }
 
     /// Puts the photo beside the others of its group, or beside the next one if it stands alone.
     func toggleCompare() {
+        combined = nil
         if cropping != nil { finishCrop() }
         isPickingGray = false
         if isComparing { compared = [] } else if let place = currentPlace { compare(around: place) }
         prepare()
     }
 
+    /// Shows several photos as one.
+    func combine(_ photos: [CullItem], as kind: PhotoSeries.Kind) {
+        guard photos.count > 1, !isOnCard else { return }
+        finishAdjusting()
+        (compared, isDrawing, markSet, outlined) = ([], false, nil, [])
+        zoom.zoom(to: nil)
+        // It stands for the one that is on show, or the first of them.
+        if !photos.contains(where: { $0.id == current?.id }) { show(photos[0].id) }
+        combined = CombinedPreview(photos, kind: kind)
+    }
+
     func compare(_ photos: some Sequence<URL>) {
         let chosen = photos.compactMap { places[$0] }.sorted().prefix(4).map { items[$0] }
         guard chosen.count > 1 else { return }
+        combined = nil
         isDrawing = false
         compared = chosen
         if !chosen.contains(where: { $0.id == current?.id }) { show(chosen[0].id) } else { prepare() }
@@ -467,7 +488,7 @@ final class PhotoDesk: ObservableObject {
     func toggleDrawing() {
         guard current != nil else { return }
         guard !isOnCard else { return say(loc("Import the photo first, then you can draw on it"), canUndo: false) }
-        if !isDrawing { compared = [] }
+        if !isDrawing { (compared, combined) = ([], nil) }
         if cropping != nil { finishCrop() }
         isPickingGray = false
         isDrawing.toggle()
@@ -487,6 +508,11 @@ final class PhotoDesk: ObservableObject {
     /// - Parameter isExact: Whether the photo keeps a mark that it has already. Otherwise giving the same again takes it away, as with a marking button.
     func run(_ action: MarkAction, isExact: Bool = false) {
         guard let current else { return }
+        if let combined, action.marks { return mark(combined, action.title) { $0 = MarkButton.run([action], on: $0).marks } }
+        if let combined, action == .lightroom {
+            sendToLightroom(combined.items)
+            return say(loc("\(combined.items.count) photos sent to Lightroom"), canUndo: false)
+        }
         let takesAway = !isExact && MarkButton(action).takesAway(from: marks[current.id])
         var result = MarkButton.run([action], on: marks[current.id], takesAway: takesAway)
         // The photo stays when a mark is gone, or that would go unseen.
@@ -537,9 +563,20 @@ final class PhotoDesk: ObservableObject {
         run((marks[current.id], [.keepOnly, .nextGroup]), named: "")
     }
 
+    /// What is given to a combined picture is meant for all of its photos.
+    private func mark(_ combined: CombinedPreview, _ name: String, _ change: (inout PhotoMarks) -> Void) {
+        let new = combined.items.map { item in
+            var new = marks[item.id]
+            change(&new)
+            return (item.id, new)
+        }
+        if marks.set(Dictionary(new) { first, _ in first }, name: name) { say(loc("\(name), \(new.count) photos")) }
+    }
+
     /// Gives the photo exactly these marks, from a menu.
     func mark(_ name: String, _ change: (inout PhotoMarks) -> Void) {
         guard let current else { return }
+        if let combined { return mark(combined, name, change) }
         var new = marks[current.id]
         change(&new)
         if marks.set([current.id: new], name: name) { say(name) }
@@ -800,6 +837,7 @@ final class PhotoDesk: ObservableObject {
     private func change(_ name: String, isHeld: Bool = false, _ body: (inout PhotoAdjustment) -> Void) {
         guard current != nil else { return }
         guard !isOnCard else { return say(loc("Import the photo first, then you can adjust it"), canUndo: false) }
+        guard combined == nil else { return say(loc("Go back to the single photo to adjust it (Esc)"), canUndo: false) }
         if draftName != name { settle() }
         var new = adjustment
         body(&new)
@@ -977,6 +1015,7 @@ final class PhotoDesk: ObservableObject {
     func toggleCropping() {
         guard let current else { return }
         guard cropping == nil else { return finishCrop() }
+        combined = nil
         guard !isOnCard else { return say(loc("Import the photo first, then you can crop it"), canUndo: false) }
         settle()
         (isDrawing, isPickingGray, compared, markSet) = (false, false, [], nil)

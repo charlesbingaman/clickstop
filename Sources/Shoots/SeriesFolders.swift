@@ -36,6 +36,9 @@ public struct SeriesFolders: Sendable {
 
     /// Whether this folder was made for a series, and so is not a set.
     public static func isSeries(_ folder: String) -> Bool {
-        ["Stack", "Bracket"].contains { number(of: folder, kind: $0) != nil }
+        kind(of: folder) != nil
     }
+
+    /// "Stack" or "Bracket" for a folder that was made for one.
+    public static func kind(of folder: String) -> String? { ["Stack", "Bracket"].first { number(of: folder, kind: $0) != nil } }
 }

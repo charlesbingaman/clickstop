@@ -13,6 +13,8 @@ var targets: [Target] = [
     .target(name: "Wireless", dependencies: ["Cameras", "CanonPTP", "Words"]),
     // It works through every pixel. Unoptimized, that would hold up all other tests for minutes.
     .target(name: "LiveTools", dependencies: ["Cameras", "Words"], swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
+    // The same goes for joining photos.
+    .target(name: "Merging", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
     .target(name: "Looks", dependencies: ["Words"]),
     .target(name: "Trial"),
     .target(name: "Shoots", dependencies: ["Words"]),
@@ -31,6 +33,7 @@ var targets: [Target] = [
     .testTarget(name: "CamerasTests", dependencies: ["Cameras", "CanonPTP", "CameraSimulator"]),
     .testTarget(name: "WirelessTests", dependencies: ["Wireless", "CanonPTP", "CameraSimulator"]),
     .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
+    .testTarget(name: "MergingTests", dependencies: ["Merging"]),
     .testTarget(name: "LooksTests", dependencies: ["Looks"]),
     .testTarget(name: "TrialTests", dependencies: ["Trial"]),
     .testTarget(name: "ClientPageTests", dependencies: ["ClientPage"]),
@@ -51,11 +54,11 @@ products.append(.executable(name: "Clickstop", targets: ["Clickstop"]))
 targets.append(
     .executableTarget(
         name: "Clickstop",
-        dependencies: ["Words", "Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
+        dependencies: ["Words", "Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Merging", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
-targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "SonyPTP", "CameraSimulator", "Ingest", "Looks", "Shoots", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
+targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "SonyPTP", "CameraSimulator", "Ingest", "Merging", "Looks", "Shoots", "Shortcuts", "Manual", "Automation", "Wireless", "CommandBox", "Trial"],
                            swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 

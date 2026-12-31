@@ -89,6 +89,7 @@ public struct CommandName: Sendable {
         .lastPhoto: .init("Last Photo", "arrow.right.to.line", "end"),
         .nextUnrated: .init("Next Unrated Photo", "arrow.right.circle", "unjudged unmarked not rated"),
         .compare: .init("Compare Side by Side", "rectangle.split.2x1", "two photos difference versus"),
+        .combine: .init("Preview Stack or HDR", "square.3.layers.3d", "focus stack bracket combine merge blend join gaps exposure fusion"),
         .keepOnly: .init("Keep This, Reject Others", "checkmark.rectangle.stack", "best of group only"),
         .draw: .init("Draw on Photo", "pencil.tip.crop.circle", "annotate sketch note pen mark up markup retouch notes"),
         .showDrawings: .init("Drawings", "scribble", "annotations sketches show hide", isSwitch: true),

@@ -24,6 +24,8 @@ extension KeyCommand {
         case .falseColor, .mono, .peaking, .pictureOverlay, .mirror, .ownLines, .neutral: true
         // Photos stay on the card, so there is nothing to file.
         case .newShoot, .newSet, .changeSet, .barcodes, .importPhotos, .importFolder, .addFolder: true
+        // Marks, sliders and export of photos stay free. This one is about the shoot.
+        case .combine: true
         case .onSet, .watchSet, .useReference, .flipReference, .findFlaws, .voice, .saveSetup, .clientDisplay, .shareWithClient, .phoneRemote: true
         default: false
         }

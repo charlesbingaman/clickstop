@@ -49,6 +49,7 @@
 "**On Set**, {onSet}, says how many places there are. The photo also gets an orange triangle in the filmstrip if a place is new since your clean photo." = "**撮影現場**（{onSet}）に、見つかった数が表示されます。きれいな基準の写真になかった箇所があると、フィルムストリップの写真にオレンジ色の三角も付きます。";
 "**Photo > Send Description to Lightroom Classic** sends them there. A caption that is already there stays. The switch for this and for the describing itself is in **Settings > Suggestions** and **Settings > Lightroom**." = "**写真 > 説明をLightroom Classicに送る**で送信します。Lightroomにすでにあるキャプションは残ります。この設定と自動説明のオン・オフは、**設定 > 提案**と**設定 > Lightroom**にあります。";
 "**Run Command** does what any key does, such as false color or the second display." = "**Run Command**は、フォルスカラーや2台目のディスプレイなど、どのキーの操作も実行できます。";
+"**Save JPEG** puts a copy into the folder Client Previews. Your photos stay as they are." = "**JPEGを保存**を押すと、Client Previewsフォルダにコピーが入ります。元の写真は変わりません。";
 "**Second pass, picks.** Filter by unrated photos, and give {pick} to what you would show." = "**2回目は採用。**未評価の写真に絞り込み、見せたいものに{pick}を付けます。";
 "**Set the exposure.** Point at a dial and scroll, drag it, or press its key and then the arrow keys." = "**露出を設定します。** ダイヤルにポインタを合わせてスクロールするか、ドラッグするか、そのキーを押してから矢印キーを押します。";
 "**Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own. The quick ones are also in the **View** menu." = "**設定 > 外観**で、撮影画面、大きな写真、ライブラリの色を、まとめて、または個別に選べます。よく使う項目は**表示**メニューにもあります。";
@@ -372,6 +373,7 @@
 "Five views of the light" = "光を見る5つの表示";
 "Flags, stars and colors" = "フラグ、星、カラー";
 "Flags, stars and colors go along, and later changes to them too." = "フラグ、星、カラーも送られ、後からの変更も反映されます。";
+"Flags, stars and colors go to all photos of the series while the preview is open." = "プレビューを開いている間は、フラグ、星、カラーがすべての写真に付きます。";
 "Flags, stars, colors and captions in an XMP file beside each RAW, for Adobe's and other programs." = "フラグ、星、カラー、キャプションを、RAWの横のXMPファイルに入れます。Adobeなどのソフトで読めます。";
 "Focus" = "ピントを合わせる";
 "Focus mode and area" = "フォーカスモードとフォーカスエリア";
@@ -391,6 +393,7 @@
 "For printing. Of a RAW, it is the picture that the camera made of it." = "印刷用。RAWの場合は、カメラが作成した画像です。";
 "For screens and messages. The long edge has 2,048 pixels, or as many as you choose." = "画面表示やメッセージ用。長辺は2,048ピクセルか、選んだ大きさになります。";
 "For something that has to be sharp from front to back. Press {focusControls}." = "手前から奥までピントが必要なときに使います。{focusControls}を押します。";
+"For the client" = "クライアント用";
 "For the photos from now on. The word shoot or set in curly braces becomes the name of the shoot or set." = "これから撮る写真に付きます。波かっこで囲んだshootやsetは、撮影名やセット名に置き換わります。";
 "For when your hands are full of plates." = "両手が皿でふさがっているときに。";
 "Formats, automatic values and setups." = "形式、自動の値、セットアップ。";
@@ -410,6 +413,7 @@
 "Full-size JPEG" = "フルサイズのJPEG";
 "Fv" = "Fv";
 "Fv in practice" = "Fvの使い方";
+"Gaps in focus" = "ピントの途切れ";
 "Get Clickstop Premium" = "Clickstop Premiumを入手する";
 "Give a photo a first look. The file stays as the camera wrote it." = "写真の仕上がりの方向を決めます。ファイルは、カメラが書き込んだままです。";
 "Give it a name. It gets a date in front, like every shoot." = "名前を付けます。ほかの撮影と同じように、先頭に日付が付きます。";
@@ -498,6 +502,7 @@
 "Info" = "情報";
 "Interrupted" = "中断しても";
 "Is a cable in the way? [Connect over Wi-Fi](wireless) instead." = "ケーブルが邪魔なときは、代わりに[Wi-Fiで接続](wireless)できます。";
+"Is anything missing?" = "撮り残しの確認";
 "It all works from the keyboard: {=Left} and {=Right} choose where the photos go, {=Tab} goes on to the format and the size, and the arrow keys change them." = "すべてキーボードで操作できます。{=Left}と{=Right}で送り先を選び、{=Tab}で形式とサイズに移り、矢印キーで変更します。";
 "It always says what the next photo will be called." = "次の写真の名前が、いつも表示されています。";
 "It cannot focus" = "ピントが合わない";
@@ -513,6 +518,7 @@
 "It learns from you" = "好みを学習します";
 "It may be full, locked or missing. The camera button in the toolbar shows how many photos fit." = "いっぱい、ロックされている、入っていない、のどれかかもしれません。ツールバーのカメラボタンに、撮れる枚数が表示されます。";
 "It needs macOS 26, understands English, and asks once for the microphone. Sound is worked out on this Mac and not kept." = "macOS 26が必要で、英語に対応し、マイクの使用許可を一度だけ求めます。音声はこのMacで処理され、保存されません。";
+"It says how much is white, or black, in every photo of a bracket." = "ブラケットのどの写真でも白飛び、または黒つぶれしている割合が表示されます。";
 "It stays on the card, is copied to the shoot's folder, gets its name, and appears in the filmstrip. If you have [a second drive](safety), it goes there a moment later. If the cable comes out, photos taken with the camera's own button are collected when it is back." = "カードに残ったまま、撮影のフォルダにコピーされ、名前が付き、フィルムストリップに表示されます。[2台目のドライブ](safety)があれば、少し後にそこにもコピーされます。ケーブルが抜けても、カメラのボタンで撮った写真は、つなぎ直すと取り込まれます。";
 "Its own background" = "元の背景";
 "Just set up?" = "設定したばかり？";
@@ -556,6 +562,7 @@
 "Look through any folder of photos, wherever it is." = "どこにあるフォルダの写真でも見られます。";
 "Looking straight down there is no up, so the picture stays as it was. Rotate it by hand once, and it is the same the next time." = "真下に向けると上下がないため、画像の向きは変わりません。一度手動で回転すると、次回も同じ向きになります。";
 "Lost highlights" = "白とび";
+"Lost light" = "白飛びと黒つぶれ";
 "M" = "M";
 "Made from your name and the year. Type a line of your own, and it stays as you typed it." = "名前と年から作られます。自分で入力すると、そのまま使われます。";
 "Magnify" = "拡大";
@@ -656,6 +663,7 @@
 "Open **On Set** with {onSet} and turn on [Follow everyone in group shots](group-shots)." = "{onSet}で**撮影現場**を開き、[集合写真で全員を確認](group-shots)をオンにします。";
 "Open **Photo Info** in New Shoot, under **More options**, or in the set menu, {changeSet}." = "「新規撮影」の**その他のオプション**か、セットのメニュー（{changeSet}）で**写真情報**を開きます。";
 "Open **Wi-Fi/Bluetooth connection**, then **Remote control (EOS Utility)**, then **Add a device to connect to**." = "**Wi-Fi/Bluetooth connection**（Wi-Fi/Bluetooth接続）、**Remote control (EOS Utility)**（リモートコントロール）、**Add a device to connect to**（接続先の機器の登録）の順に開きます。";
+"Open a photo of the series and press {combine}. Clickstop lays the photos on each other and shows the sharp picture of a stack, or the light and dark parts of a bracket, at 2,560 pixels. It works for any photos: choose them in the library, or put them side by side." = "連続撮影した写真を1枚開いて{combine}を押します。Clickstopが写真を重ね合わせ、深度合成のシャープな画像、またはブラケットの明部と暗部を2,560ピクセルで表示します。どの写真でも使えます。ライブラリで選ぶか、並べて表示してください。";
 "Open it and choose **Photo > Lay Over Live View**." = "写真を開き、**写真 > ライブビューに重ねる**を選びます。";
 "Open the **Client** button in the toolbar." = "ツールバーの**クライアント**ボタンを開きます。";
 "Open the focus controls" = "フォーカス操作を開く";
@@ -899,6 +907,7 @@
 "The camera in detail" = "カメラを詳しく";
 "The camera's own button" = "カメラのシャッターボタン";
 "The card" = "カード";
+"The card beside the picture says whether it gets soft between two photos, and about how many it takes." = "写真の横のカードに、2枚の間でぼけるかどうかと、必要なおよその枚数が表示されます。";
 "The card is split by day and by breaks in time. {nameShoot} names a shoot, {joinDay} makes one of the whole day, and {startImport} copies them." = "カードの写真は、日付と時間の間隔で分けられています。{nameShoot}で撮影に名前を付け、{joinDay}で1日を1つにまとめ、{startImport}でコピーします。";
 "The client's web page gets the photo as it was taken, without these changes." = "クライアントのWebページには、この調整を含まない、撮ったままの写真が表示されます。";
 "The color temperature of a RAW in kelvin and its tint, on the same scale as in Lightroom. They start where the camera had them. {warmer} and {cooler} change the temperature." = "RAWの色温度（ケルビン）と色合いで、Lightroomと同じ目盛りです。カメラの設定値から始まります。{warmer}と{cooler}で色温度を変えます。";
@@ -919,6 +928,7 @@
 "The live view is black" = "ライブビューが真っ黒";
 "The live view, focus, every setting of the camera, and the shutter." = "ライブビュー、ピント合わせ、すべてのカメラ設定、シャッター。";
 "The live view, your photos, and the camera's settings around it. When you do what this card says, it goes on by itself. Drag it aside if it is in your way." = "ライブビュー、写真、そのまわりにカメラの設定があります。このカードのとおりに操作すると、自動で次へ進みます。邪魔なときはドラッグで動かせます。";
+"The map shows which photo is sharp where, or where light is lost." = "どの写真がどこでシャープか、または白飛びや黒つぶれの場所がマップに表示されます。";
 "The menu at the top right of the sliders gives the look to the photo's group or to all photos. While shooting it also has **Use for New Photos**: from then on each photo arrives with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way." = "スライダの右上のメニューで、同じ仕上がりをグループ全体やすべての写真に適用できます。撮影中は**新しい写真にも使う**も選べます。以後の写真はこの仕上がりで届き、**停止**を押すか別の撮影を始めるまで、スライダの下にその旨が表示されます。切り抜きは、同じ向きの写真にだけ適用されます。";
 "The modes stand in the middle of the toolbar. {modes} choose them in that order. On a camera with a real mode dial, such as the EOS 5DS R, the dial on the camera decides, and Clickstop shows which one is on." = "モードはツールバーの中央にあります。{modes}で、並んでいる順に選べます。EOS 5DS Rのようにモードダイヤルがあるカメラでは、カメラのダイヤルが優先され、Clickstopは現在のモードを表示します。";
 "The network" = "ネットワーク";
@@ -985,7 +995,7 @@
 "Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO." = "電源を入れ、シャッターボタンを半押しします。R5 Cでは、スイッチをPHOTOにします。";
 "Turn it on in **On Set**, {onSet}. Then take a photo that everyone agrees on and mark it with {pick}. It becomes the reference of this set, and each new photo is compared with it." = "**撮影現場**（{onSet}）でオンにします。全員が納得した写真を撮り、{pick}でマークします。それがこのセットの基準になり、新しい写真はすべてそれと比較されます。";
 "Turn off Wi-Fi on the camera" = "カメラのWi-Fiをオフにする";
-"Turn on **Each stack in its own folder** if a stacking program picks them up from there. Clickstop takes the photos and does not blend them." = "合成ソフトで取り込むときは、**深度合成ごとに別のフォルダ**をオンにします。Clickstopは撮影だけを行い、合成はしません。";
+"Turn on **Each stack in its own folder** if a stacking program picks them up from there. Clickstop previews the result, but the final picture is made there." = "合成ソフトで取り込むときは、**深度合成ごとに別のフォルダ**をオンにします。Clickstopでは結果をプレビューできますが、最終的な画像は合成ソフトで作ります。";
 "Turn on **Follow everyone in group shots** in On Set, {onSet}. Clickstop follows each face through the photos of a group. As long as there is none in which everyone looks good, with open eyes and toward the camera, the best one so far has an orange triangle, and On Set says how many people are missing." = "「撮影現場」（{onSet}）で**集合写真で全員を確認**をオンにします。Clickstopは、グループの写真を通してそれぞれの顔を追います。全員が目を開けてカメラを向いた写真がまだないうちは、いちばん良い写真にオレンジ色の三角が付き、「撮影現場」に残りの人数が表示されます。";
 "Turn on **Name sets from barcodes** and hold a barcode or QR code into the live view. The code becomes the name of the next set." = "**バーコードでセットに名前を付ける**をオンにし、バーコードかQRコードをライブビューに映します。コードが次のセットの名前になります。";
 "Turn on **Send photos as I shoot** in New Shoot, under **More options**. Each photo is then added to the open catalog where it is, in a collection for its set. A RAW and JPEG in the same folder are stacked. If Lightroom is closed, the photos wait and follow when it opens." = "「新規撮影」の**その他のオプション**で**撮影しながら写真を送る**をオンにします。写真は元の場所のまま、開いているカタログのセットごとのコレクションに追加されます。同じフォルダのRAWとJPEGはスタックになります。Lightroomが閉じているときは、開くまで待ちます。";
@@ -1056,6 +1066,7 @@
 "When the trial ends" = "トライアルが終わると";
 "When you are done, {library} opens the library. {openLarge@grid} starts choosing there, and {export} sends the picks to AirDrop, Mail, a folder or [Lightroom Classic](lightroom)." = "終わったら、{library}でライブラリを開きます。{openLarge@grid}でセレクトを始め、{export}で採用した写真をAirDrop、メール、フォルダ、[Lightroom Classic](lightroom)に送ります。";
 "When, or since when." = "いつ、またはいつ以降。";
+"Where" = "場所";
 "Where marks go" = "マークの保存先";
 "Where the panels stand, and which dials there are." = "パネルの位置と、表示するダイヤル。";
 "Where the photos are" = "写真のある場所";

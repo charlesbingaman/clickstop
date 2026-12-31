@@ -64,7 +64,7 @@ public enum KeyCommand: String, CaseIterable, Sendable {
     case neutral, cameraSettings, customizeControls, allControls
     case mode1, mode2, mode3, mode4, mode5, mode6, mode7, mode8, mode9
     // Looking at photos
-    case openLarge, nextPhoto, previousPhoto, nextGroup, previousGroup, firstPhoto, lastPhoto, nextUnrated, compare, keepOnly
+    case openLarge, nextPhoto, previousPhoto, nextGroup, previousGroup, firstPhoto, lastPhoto, nextUnrated, compare, combine, keepOnly
     case draw, showDrawings, adjust, crop, showOriginal, darker, brighter, cooler, warmer, closeUps, photoInfo, backToLibrary, layOver, sendToLightroom, sendDescription, clientPreview, editMarkingButtons
     // Flags, stars and colors
     case pick, reject, clearMarks, noStars, star1, star2, star3, star4, star5, red, yellow, green, blue, purple
@@ -216,6 +216,7 @@ extension KeyCommand {
         row(.openLarge, "Cull, or open the photo large", .photos, at: [.grid], ["Return", "Space"], menu: true),
         row(.backToLibrary, "Back to all photos", .photos, at: [.culling], menu: true),
         row(.compare, "Compare side by side", .photos, at: KeyPlace.large, ["C"], menu: true),
+        row(.combine, "Preview a focus stack or HDR bracket as one photo", .photos, at: [.photo, .grid, .culling], ["⇧M"], menu: true),
         row(.keepOnly, "Keep this one, reject the rest of its group", .photos, .marks, at: KeyPlace.large, ["K"], menu: true),
         row(.closeUps, "Close-ups of faces", .photos, at: KeyPlace.large, ["F"], menu: true),
         row(.photoInfo, "Info: what the camera is set to, or wrote into the photo", .photos, .live, at: KeyPlace.large.union([.live, .grid]),

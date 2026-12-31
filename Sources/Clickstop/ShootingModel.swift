@@ -1350,6 +1350,7 @@ final class ShootingModel: ObservableObject {
     private func connectPhotos() {
         for desk in [desk, library.desk] {
             desk.onProblem = { [weak self] in self?.problem = $0 }
+            desk.previewFolder = { [weak self] photo in self?.previewFolder(of: photo) ?? photo.deletingLastPathComponent().appendingPathComponent(ShootFiles.previewFolder, isDirectory: true) }
             desk.export = { [weak self] in self?.export($0) }
             desk.sendToLightroom = { [weak self] in self?.sendToLightroom($0.map(\.record)) }
         }

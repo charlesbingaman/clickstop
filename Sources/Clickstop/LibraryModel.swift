@@ -1073,6 +1073,15 @@ final class LibraryModel: ObservableObject {
         desk.show(chosen.contains { $0.id == start } ? start : chosen[0].id)
     }
 
+    /// Opens the selected photos large, as one picture.
+    func combine() {
+        let chosen = selectedItems
+        guard chosen.count > 1 else { return }
+        cull()
+        let values = chosen.compactMap { PhotoSeries.exposure(of: $0.record) }
+        desk.combine(chosen, as: (values.max() ?? 0) - (values.min() ?? 0) > 0.9 ? .bracket : .stack)
+    }
+
     /// Opens the library at a shoot and starts.
     func open(_ folder: URL) { cull(.folder(folder), showing: .shoot(folder)) }
 

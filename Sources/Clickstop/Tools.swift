@@ -19,6 +19,8 @@ struct ShootingTool: Identifiable {
 enum ToolSymbol {
     static let histogram = "chart.bar.fill", grid = "grid", info = "info.circle", assistants = "slider.horizontal.3"
     /// Where the camera focuses, or did. Without the point it is `autofocus`, which makes the camera focus.
+    /// Several photos as one, and the map of what is in it.
+    static let combined = "square.3.layers.3d", combinedMap = "map"
     static let focusPoint = "dot.viewfinder", autofocus = "viewfinder"
 }
 

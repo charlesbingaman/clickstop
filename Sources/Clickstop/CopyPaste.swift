@@ -44,7 +44,7 @@ extension AppActions {
     var copyPhotos: (() -> Void)? {
         guard !hasSheet else { return nil }
         let desk = shown
-        let photos = (isGrid ? library.selectedItems : desk.isComparing ? desk.compared : [desk.current].compactMap { $0 }).filter { !$0.record.files.isEmpty }
+        let photos = (desk.combined?.items ?? (isGrid ? library.selectedItems : desk.isComparing ? desk.compared : [desk.current].compactMap { $0 })).filter { !$0.record.files.isEmpty }
         return photos.isEmpty ? nil : { library.putOnClipboard(photos) }
     }
 
