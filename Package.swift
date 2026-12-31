@@ -12,7 +12,7 @@ var targets: [Target] = [
     .target(name: "SonyPTP", dependencies: ["Cameras", "PTP"]),
     .target(name: "Wireless", dependencies: ["Cameras", "CanonPTP", "Words"]),
     // It works through every pixel. Unoptimized, that would hold up all other tests for minutes.
-    .target(name: "LiveTools", dependencies: ["Words"], swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
+    .target(name: "LiveTools", dependencies: ["Cameras", "Words"], swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
     // The same goes for joining photos.
     .target(name: "Merging", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
     .target(name: "Looks", dependencies: ["Words"]),

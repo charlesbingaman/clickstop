@@ -2590,12 +2590,14 @@
 "They do not show the same thing as the others, or could not be opened." = "Sie zeigen nicht dasselbe wie die anderen oder ließen sich nicht öffnen.";
 "Thickness" = "Stärke";
 "Thirds" = "Drittel";
+"This camera cannot be controlled." = "Diese Kamera lässt sich nicht steuern.";
 "This Mac could not describe the photo." = "Dieser Mac konnte das Foto nicht beschreiben.";
 "This Mac describes %@ again. Your caption and keywords stay until the new ones are there." = "Dieser Mac beschreibt %@ neu. Dein Bildtext und deine Stichwörter bleiben, bis die neuen da sind.";
 "This Mac has no Shortcuts." = "Dieser Mac hat keine App „Kurzbefehle“.";
 "This Mac has no speech recognition for English yet." = "Dieser Mac hat noch keine Spracherkennung für Englisch.";
 "This Mac is looking at the photo." = "Dieser Mac sieht sich das Foto an.";
 "This Mac is not on a network. Join the studio Wi-Fi first." = "Dieser Mac ist in keinem Netzwerk. Verbinde ihn zuerst mit dem WLAN im Studio.";
+"This model cannot be controlled by a computer. Its photos can still be imported from the card." = "Dieses Modell lässt sich nicht vom Computer aus steuern. Seine Fotos können trotzdem von der Karte importiert werden.";
 "This Page Is Gone" = "Diese Seite gibt es nicht mehr";
 "This RAW cannot be measured" = "Dieses RAW lässt sich nicht messen";
 "This browser is too old for this page. Update it, or open the page with another browser or device." = "Dieser Browser ist zu alt für diese Seite. Aktualisiere ihn, oder öffne die Seite mit einem anderen Browser oder Gerät.";

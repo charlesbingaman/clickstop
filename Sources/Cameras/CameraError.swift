@@ -22,6 +22,8 @@ public enum CameraError: Error, Equatable, LocalizedError {
     /// Some cameras start live view only while they are set to take photos.
     case noLiveViewInMovieMode
     case notSupported
+    /// It has no command for taking photos.
+    case notControllable
     case tooLarge
 
     public var errorDescription: String? {
@@ -44,6 +46,7 @@ public enum CameraError: Error, Equatable, LocalizedError {
             return loc("The camera is not set to be controlled. On a Sony, choose USB Connection > PC Remote in its Setup menu, and plug the cable in again.")
         case .noLiveViewInMovieMode: return loc("This camera does not start live view while it is set to movies. Choose a photo mode on the camera, such as Auto or M.")
         case .tooLarge: return loc("It is over 4 GB, which this camera cannot send whole.")
+        case .notControllable: return loc("This model cannot be controlled by a computer. Its photos can still be imported from the card.")
         case .notSupported: return loc("This camera cannot do that from the computer.")
         }
     }

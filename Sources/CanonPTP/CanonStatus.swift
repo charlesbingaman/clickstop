@@ -18,7 +18,11 @@ extension CameraSession {
         for (setting, property) in Self.properties {
             status.values[setting] = state.values[property].map { CanonValue.value($0, of: property) }
             guard var offered = state.choices[property] ?? (property == .exposureMode ? [] : nil) else { continue }
-            if property == .exposureMode { offered = CanonProperty.shootingModes(offered: offered, camera: info.model) }
+            if property == .exposureMode {
+                offered = CanonProperty.shootingModes(offered: overrulesDial ? state.choices[.modeDial] ?? [] : offered, camera: info.model)
+            }
+            // Some bodies list an ISO that nobody has a name for. It still shows if the camera is set to it.
+            if [.shutterSpeed, .aperture, .iso].contains(property) { offered.removeAll { !CanonValue.isNamed($0, of: property) } }
             var choices: [SettingValue] = []
             for value in offered.map({ CanonValue.value($0, of: property) }) where !choices.contains(value) { choices.append(value) }
             status.choices[setting] = choices
@@ -46,7 +50,7 @@ extension CameraSession {
         if sensor != nil, operations.contains(CanonOperation.focus) { status.abilities.insert(.focusPoint) }
         if operations.contains(CanonOperation.moveFocus) { status.abilities.insert(.focusSteps) }
         if operations.contains(CanonOperation.reportDisplay) { status.abilities.insert(.meter) }
-        if operations.contains(CanonOperation.startBulb) || operations.contains(CanonOperation.releaseOn) { status.abilities.insert(.bulb) }
+        if operations.contains(CanonOperation.startBulb) || operations.contains(CanonOperation.releaseOn) && !isCompact { status.abilities.insert(.bulb) }
         if operations.contains(CanonOperation.movieModeOn) { status.abilities.insert(.movie) }
         if state.values[.depthPreview] != nil || operations.contains(CanonOperation.depthPreview) { status.abilities.insert(.depthPreview) }
         status.isRecording = state.values[.recording] == 4
@@ -60,10 +64,18 @@ extension CameraSession {
         guard let property = Self.properties[setting],
               let code = value.isAuto && CameraStatus.exposure.contains(setting) && status.values[.mode]?.name == "Fv"
                   ? CanonValue.autoCode(of: property, offered: state.choices[property] ?? [])
-                  : CanonValue.code(for: value, of: property, offered: state.choices[property] ?? []) else {
+                  : CanonValue.code(for: value, of: property, offered: state.choices[setting == .mode && overrulesDial ? .modeDial : property] ?? []) else {
             throw CameraError.notSupported
         }
-        try await set(property, to: code)
+        guard setting == .mode, overrulesDial else { return try await set(property, to: code) }
+        isDialOverruled = true
+        try await run(CanonOperation.overruleDial, [1], busyRetries: 5)
+        try await set(.modeDial, to: code)
+    }
+
+    /// Whether the mode is changed in place of the camera's dial. The R5 has no dial, and takes the mode itself.
+    var overrulesDial: Bool {
+        !info.model.contains("EOS R5") && info.operations.contains(CanonOperation.overruleDial) && state.choices[.modeDial]?.isEmpty == false
     }
 
     public nonisolated func shotsTaken(inPhoto data: Data) -> UInt32? { ShutterCount.total(inPhoto: data) }
@@ -107,15 +119,5 @@ extension CameraSession {
     }
 
     /// The size of a full photo, which is also what the camera counts focus places in.
-    var sensor: CGSize? {
-        // The longest name first, so that "R5" does not stand for every R5.
-        Self.sensors.filter { info.model.hasSuffix($0.0) }.max { $0.0.count < $1.0.count }.map { CGSize(width: $0.1, height: $0.2) }
-    }
-
-    private static let sensors: [(String, Double, Double)] = [
-        ("EOS R5", 8192, 5464), ("EOS R5 C", 8192, 5464), ("EOS R5m2", 8192, 5464), ("EOS R5 Mark II", 8192, 5464),
-        ("EOS 5DS R", 8688, 5792), ("EOS 5DS", 8688, 5792), ("EOS R", 6720, 4480), ("EOS RP", 6240, 4160),
-        ("EOS R3", 6000, 4000), ("EOS R6", 5472, 3648), ("EOS R6m2", 6000, 4000), ("EOS R7", 6960, 4640),
-        ("EOS R8", 6000, 4000), ("EOS R10", 6000, 4000), ("EOS R50", 6000, 4000), ("EOS 5D Mark IV", 6720, 4480),
-    ]
+    var sensor: CGSize? { CameraModel.canon(info.model).map { CGSize(width: $0.width, height: $0.height) } }
 }

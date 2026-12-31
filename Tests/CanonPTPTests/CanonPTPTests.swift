@@ -390,6 +390,8 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(CanonProperty.shootingModes(offered: [0, 1, 2, 3, 4, 0x37], camera: "Canon EOS R5") == [3, 2, 1, 0, 0x37])
         #expect(CanonProperty.shootingModes(offered: [], camera: "Canon EOS R5 C") == [3, 2, 1, 0, 0x37])
         #expect(CanonProperty.shootingModes(offered: [], camera: "Canon EOS 5DS R").isEmpty)
+        #expect(CanonProperty.shootingModes(offered: [], camera: "Canon EOS R7").isEmpty)
+        #expect(!CanonProperty.shootingModes(offered: [], camera: "Canon EOS R3").isEmpty)
 
         let session = try await openSession(makeCamera())
         try await session.set(.exposureMode, to: 2)
@@ -397,6 +399,80 @@ private func openSession(_ camera: SimulatedCamera) async throws -> CameraSessio
         #expect(await session.state.values[.exposureMode] == 2)
         #expect(await session.state.choices[.shutterSpeed] == [])
         #expect(await session.state.choices[.aperture]?.isEmpty == false)
+    }
+
+    private func camera(_ model: String, hasModeDial: Bool = false) -> SimulatedCamera {
+        SimulatedCamera(photo: Data([1, 2, 3]), frame: Data([0xFF, 0xD8, 0xFF, 0xD9]), hasBulbCommand: false, model: model, hasModeDial: hasModeDial)
+    }
+
+    @Test func choosesTheModeInPlaceOfTheDial() async throws {
+        let camera = camera("Canon EOS R6m2", hasModeDial: true), session = try await openSession(camera)
+        #expect(await session.status.choices[.mode]?.map(\.name) == ["M", "Av", "Tv", "P", "Fv", "C1"])
+        #expect(await !camera.isDialOverruled)
+        try await session.setAndWait(.mode, to: SettingValue("Av"))
+        #expect(await camera.values[.exposureMode] == 2)
+        #expect(await camera.isDialOverruled)
+        await session.close()
+        #expect(await !camera.isDialOverruled)
+    }
+
+    /// The R5 was tried on a real camera as it is, so nothing may change for it.
+    @Test func leadsTheR5AsBefore() async throws {
+        let camera = makeCamera(), session = try await openSession(camera)
+        try await session.setAndWait(.mode, to: SettingValue("Av"))
+        try await session.takePhoto(autofocus: true)
+        let calls = await camera.calls
+        #expect(calls.prefix(3).map(\.operation) == [CanonOperation.setRemoteMode, PTPOperation.getDeviceInfo, CanonOperation.setEventMode])
+        #expect(calls.first?.parameters == [1])
+        #expect(!calls.contains { [CanonOperation.overruleDial, CanonOperation.release].contains($0.operation) })
+        #expect(calls.filter { $0.operation == CanonOperation.releaseOn }.map(\.parameters) == [[1, 0], [2, 0]])
+    }
+
+    @Test(arguments: [("Canon EOS M50", UInt32(0x15), UInt32(8)), ("Canon EOS M50m2", 0x15, 2), ("Canon EOS M6 Mark II", 1, 2)])
+    func leadsAnEOSM(_ model: String, _ mode: UInt32, _ output: UInt32) async throws {
+        let camera = camera(model), session = try await openSession(camera)
+        #expect(await camera.remoteMode == mode)
+        try await session.startLiveView()
+        #expect(await camera.values[.liveViewOutput] == output)
+        #expect(try await session.liveFrame() != nil)
+        try await session.takePhoto(autofocus: false)
+        try await session.pollEvents()
+        #expect(await session.takePendingObjects().count == 1)
+        #expect(await camera.calls.last { $0.operation == CanonOperation.releaseOff }?.parameters == [3])
+        #expect(await !session.status.abilities.contains(.bulb))
+        await session.close()
+        #expect(await camera.values[.liveViewOutput] == 0)
+    }
+
+    /// One that wants its own way from the start.
+    @Test func leadsAnEOSMThatRefusesTheUsualWay() async throws {
+        let camera = camera("Canon EOS M3")
+        await camera.fail(CanonOperation.setRemoteMode, with: [0x2002])
+        _ = try await openSession(camera)
+        #expect(await camera.remoteMode == 0x15)
+        let other = makeCamera()
+        await other.fail(CanonOperation.setRemoteMode, with: [0x2002])
+        await #expect(throws: CameraError.refused(operation: CanonOperation.setRemoteMode, response: 0x2002)) { try await openSession(other) }
+    }
+
+    @Test func takesPhotosWithAnOldBody() async throws {
+        let camera = camera("Canon EOS 40D"), session = try await openSession(camera)
+        try await session.takePhoto(autofocus: true)
+        try await session.pollEvents()
+        #expect(await session.takePendingObjects().count == 1)
+        #expect(await !camera.calls.contains { [CanonOperation.releaseOn, CanonOperation.releaseOff].contains($0.operation) })
+        await camera.setReleaseAnswer(1)
+        await #expect(throws: CameraError.notFocused) { try await session.takePhoto(autofocus: true) }
+    }
+
+    @Test func saysWhenAModelCannotBeControlled() async throws {
+        await #expect(throws: CameraError.notControllable) { try await openSession(camera("Canon EOS M")) }
+    }
+
+    @Test func hidesAnISOWithoutAName() async throws {
+        let session = try await openSession(camera("Canon EOS 77D"))
+        #expect(await session.state.choices[.iso]?.contains(1) == true)
+        #expect(await session.status.choices[.iso]?.map(\.name).prefix(2) == ["Auto", "100"])
     }
 
     @Test func setsInPlainWords() async throws {

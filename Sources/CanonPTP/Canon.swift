@@ -18,10 +18,15 @@ public enum CanonOperation {
     public static let hostCapacity: UInt16 = 0x911A
     public static let keepDeviceOn: UInt16 = 0x911D
     public static let requestProperty: UInt16 = 0x9127
+    /// Takes one photo at once, on bodies from before 2009 that have no `releaseOn`. Answers with a number, 0 if it did.
+    public static let release: UInt16 = 0x910F
+    /// The button: 1 halfway, 2 the rest of the way, and 3 both together for an EOS M.
     public static let releaseOn: UInt16 = 0x9128
     public static let releaseOff: UInt16 = 0x9129
     public static let startBulb: UInt16 = 0x9125
     public static let endBulb: UInt16 = 0x9126
+    /// 1 lets the computer choose the shooting mode in place of the mode dial, which does nothing meanwhile. 0 gives it back.
+    public static let overruleDial: UInt16 = 0x9088
     /// Asks for reports of what the camera shows on its displays.
     public static let reportDisplay: UInt16 = 0x913D
     public static let movieModeOn: UInt16 = 0x9133
@@ -44,6 +49,8 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     case iso = 0xD103
     case exposureCompensation = 0xD104
     case exposureMode = 0xD105
+    /// What the mode dial stands on, on newer bodies. With `overruleDial` it can be set.
+    case modeDial = 0xD138
     case drive = 0xD106
     case metering = 0xD107
     /// 3 is manual focus.
@@ -80,7 +87,7 @@ public enum CanonProperty: UInt32, Sendable, CaseIterable {
     public static func shootingModes(offered: [UInt32], camera: String) -> [UInt32] {
         let supported: [UInt32] = [3, 2, 1, 0, 0x37, 7, 0x10, 0x11] // M, Av, Tv, P, Fv, C1 to C3
         // These bodies have no mode dial to overrule the computer, so ask even without a list.
-        let hasNoDial = camera.contains("EOS R5")
+        let hasNoDial = camera.contains("EOS R5") || ["EOS R", "EOS R1", "EOS R3"].contains(CameraModel.canon(camera)?.name)
         if offered.isEmpty { return hasNoDial ? Array(supported.prefix(5)) : [] }
         return supported.filter(offered.contains)
     }

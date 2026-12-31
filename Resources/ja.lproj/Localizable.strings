@@ -2590,12 +2590,14 @@
 "They do not show the same thing as the others, or could not be opened." = "ほかの写真と写っているものが違うか、開けませんでした。";
 "Thickness" = "太さ";
 "Thirds" = "三分割";
+"This camera cannot be controlled." = "このカメラは操作できません。";
 "This Mac could not describe the photo." = "このMacは写真の説明を作成できませんでした。";
 "This Mac describes %@ again. Your caption and keywords stay until the new ones are there." = "このMacが%@の説明を作り直します。新しいものができるまで、入力したキャプションとキーワードは残ります。";
 "This Mac has no Shortcuts." = "このMacに「ショートカット」アプリがありません。";
 "This Mac has no speech recognition for English yet." = "このMacには、英語の音声認識がまだありません。";
 "This Mac is looking at the photo." = "このMacが写真を見ています。";
 "This Mac is not on a network. Join the studio Wi-Fi first." = "このMacはネットワークに接続していません。先にスタジオのWi-Fiに接続してください。";
+"This model cannot be controlled by a computer. Its photos can still be imported from the card." = "この機種はコンピュータから操作できません。写真はカードから読み込めます。";
 "This Page Is Gone" = "このページはなくなりました";
 "This RAW cannot be measured" = "このRAWは測定できません";
 "This browser is too old for this page. Update it, or open the page with another browser or device." = "このブラウザは古いため、このページを表示できません。アップデートするか、別のブラウザまたは端末で開いてください。";
