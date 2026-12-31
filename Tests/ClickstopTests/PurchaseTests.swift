@@ -88,7 +88,7 @@ import Trial
     }
 
     @Test func whatStaysFree() {
-        for command in [KeyCommand.importPhotos, .series, .voice, .newShoot, .phoneRemote, .setup1] { #expect(command.needsPremium(isPhoto: true) && command.needsPremium(isPhoto: false)) }
+        for command in [KeyCommand.importPhotos, .series, .voice, .newShoot, .phoneRemote, .setup1, .combine] { #expect(command.needsPremium(isPhoto: true) && command.needsPremium(isPhoto: false)) }
         for command in [KeyCommand.zoom, .cameraSettings, .library, .export, .adjust] { #expect(!command.needsPremium(isPhoto: false)) }
     }
 

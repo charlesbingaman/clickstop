@@ -185,6 +185,25 @@ import Testing
         try await check("Marking Buttons", MarkEditor(model: model, settings: settings, input: input), size)
     }
 
+    /// A stack seen as one photo, with its bar and its card.
+    @Test func combinedPreview() async throws {
+        let marks = MarkBook(file: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")), desk = PhotoDesk(marks: marks, loader: PhotoLoader())
+        let picture = DemoPicture.jpeg(width: 800, phase: 0), source = try #require(CGImageSourceCreateWithData(picture as CFData, nil)), image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        desk.fill((0..<3).map { index in
+            var facts = PhotoFacts()
+            (facts.taken, facts.width, facts.height) = (Date(timeIntervalSince1970: 1_797_984_000 + Double(index)), image.width, image.height)
+            return CullItem(PhotoRecord(id: URL(fileURLWithPath: "/shoot/S\(index)"), files: [], size: 1, modified: Date(), facts: facts)) { _ in image }
+        })
+        desk.show(at: 0)
+        desk.combine(desk.items, as: .stack)
+        let preview = try #require(desk.combined)
+        for _ in 0..<500 where !preview.isDone { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(preview.isDone)
+        // HDR or stack, map, save and done.
+        try await check("Combined Preview", CombinedBar(desk: desk, preview: preview), enough: 4)
+        try await check("Combined Preview Card", CombinedCard(preview: preview).frame(width: 260), enough: 0)
+    }
+
     // MARK: Keys
 
     @Test func placesAreReadLineByLineAndColumnByColumn() {

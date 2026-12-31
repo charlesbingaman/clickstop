@@ -49,6 +49,7 @@
 "**On Set**, {onSet}, says how many places there are. The photo also gets an orange triangle in the filmstrip if a place is new since your clean photo." = "**En el plató**, {onSet}, dice cuántos puntos hay. La foto también recibe un triángulo naranja en la tira de diapositivas si un punto es nuevo desde tu foto limpia.";
 "**Photo > Send Description to Lightroom Classic** sends them there. A caption that is already there stays. The switch for this and for the describing itself is in **Settings > Suggestions** and **Settings > Lightroom**." = "**Foto > Enviar descripción a Lightroom Classic** las envía allí. Una descripción que ya esté allí se queda. Los interruptores para esto y para la propia descripción están en **Ajustes > Sugerencias** y **Ajustes > Lightroom**.";
 "**Run Command** does what any key does, such as false color or the second display." = "**Run Command** hace lo que hace cualquier tecla, como el falso color o la segunda pantalla.";
+"**Save JPEG** puts a copy into the folder Client Previews. Your photos stay as they are." = "**Guardar JPEG** pone una copia en la carpeta Client Previews. Tus fotos no cambian.";
 "**Second pass, picks.** Filter by unrated photos, and give {pick} to what you would show." = "**Segunda pasada, selección.** Filtra las fotos sin valorar y da {pick} a lo que enseñarías.";
 "**Set the exposure.** Point at a dial and scroll, drag it, or press its key and then the arrow keys." = "**Ajusta la exposición.** Apunta a un dial y desplázate, arrástralo, o pulsa su tecla y después las teclas de flecha.";
 "**Settings > Appearance** has the same choices for live shooting, the large photo and the library, together or each on its own. The quick ones are also in the **View** menu." = "**Ajustes > Aspecto** tiene las mismas opciones para el disparo en directo, la foto grande y la fototeca, juntas o cada una por separado. Las rápidas están también en el menú **Visualización**.";
@@ -372,6 +373,7 @@
 "Five views of the light" = "Cinco vistas de la luz";
 "Flags, stars and colors" = "Banderas, estrellas y colores";
 "Flags, stars and colors go along, and later changes to them too." = "Las banderas, estrellas y colores van con ellas, y también los cambios posteriores.";
+"Flags, stars and colors go to all photos of the series while the preview is open." = "Mientras la vista previa está abierta, las banderas, estrellas y colores se aplican a todas las fotos de la serie.";
 "Flags, stars, colors and captions in an XMP file beside each RAW, for Adobe's and other programs." = "Banderas, estrellas, colores y descripciones en un archivo XMP junto a cada RAW, para los programas de Adobe y otros.";
 "Focus" = "Enfoca";
 "Focus mode and area" = "Modo y zona de enfoque";
@@ -391,6 +393,7 @@
 "For printing. Of a RAW, it is the picture that the camera made of it." = "Para imprimir. De un RAW, es la imagen que la cámara hizo de él.";
 "For screens and messages. The long edge has 2,048 pixels, or as many as you choose." = "Para pantallas y mensajes. El lado largo tiene 2048 píxeles, o los que elijas.";
 "For something that has to be sharp from front to back. Press {focusControls}." = "Para algo que debe quedar nítido de delante a atrás. Pulsa {focusControls}.";
+"For the client" = "Para el cliente";
 "For the photos from now on. The word shoot or set in curly braces becomes the name of the shoot or set." = "Para las fotos desde ahora. La palabra shoot o set entre llaves se convierte en el nombre de la sesión o del set.";
 "For when your hands are full of plates." = "Para cuando tienes las manos llenas de platos.";
 "Formats, automatic values and setups." = "Formatos, valores automáticos y configuraciones.";
@@ -410,6 +413,7 @@
 "Full-size JPEG" = "JPEG a tamaño completo";
 "Fv" = "Fv";
 "Fv in practice" = "Fv en la práctica";
+"Gaps in focus" = "Huecos de enfoque";
 "Get Clickstop Premium" = "Obtener Clickstop Premium";
 "Give a photo a first look. The file stays as the camera wrote it." = "Da a una foto un primer aspecto. El archivo sigue como lo escribió la cámara.";
 "Give it a name. It gets a date in front, like every shoot." = "Ponle un nombre. Delante lleva la fecha, como todas las sesiones.";
@@ -498,6 +502,7 @@
 "Info" = "Información";
 "Interrupted" = "Interrumpido";
 "Is a cable in the way? [Connect over Wi-Fi](wireless) instead." = "¿Te estorba el cable? [Conéctate por Wi-Fi](wireless).";
+"Is anything missing?" = "¿Falta algo?";
 "It all works from the keyboard: {=Left} and {=Right} choose where the photos go, {=Tab} goes on to the format and the size, and the arrow keys change them." = "Todo funciona con el teclado: {=Left} y {=Right} eligen adónde van las fotos, {=Tab} pasa al formato y al tamaño, y las flechas los cambian.";
 "It always says what the next photo will be called." = "Siempre dice cómo se llamará la siguiente foto.";
 "It cannot focus" = "No puede enfocar";
@@ -513,6 +518,7 @@
 "It learns from you" = "Aprende de ti";
 "It may be full, locked or missing. The camera button in the toolbar shows how many photos fit." = "Puede estar llena, bloqueada o no estar. El botón de la cámara en la barra de herramientas muestra cuántas fotos caben.";
 "It needs macOS 26, understands English, and asks once for the microphone. Sound is worked out on this Mac and not kept." = "Necesita macOS 26, entiende inglés y pide una vez el micrófono. El sonido se procesa en este Mac y no se guarda.";
+"It says how much is white, or black, in every photo of a bracket." = "Dice cuánto queda blanco, o negro, en todas las fotos de un horquillado.";
 "It stays on the card, is copied to the shoot's folder, gets its name, and appears in the filmstrip. If you have [a second drive](safety), it goes there a moment later. If the cable comes out, photos taken with the camera's own button are collected when it is back." = "Se queda en la tarjeta, se copia en la carpeta de la sesión, recibe su nombre y aparece en la tira de diapositivas. Si tienes [un segundo disco](safety), va allí un momento después. Si se suelta el cable, las fotos hechas con el disparador de la cámara se recogen cuando vuelve.";
 "Its own background" = "Su propio fondo";
 "Just set up?" = "¿Recién configurado?";
@@ -556,6 +562,7 @@
 "Look through any folder of photos, wherever it is." = "Mira cualquier carpeta de fotos, esté donde esté.";
 "Looking straight down there is no up, so the picture stays as it was. Rotate it by hand once, and it is the same the next time." = "Mirando recto hacia abajo no hay arriba, así que la imagen se queda como estaba. Gírala una vez a mano y la próxima vez estará igual.";
 "Lost highlights" = "Altas luces perdidas";
+"Lost light" = "Luz perdida";
 "M" = "M";
 "Made from your name and the year. Type a line of your own, and it stays as you typed it." = "Se forma con tu nombre y el año. Si escribes una línea propia, se queda como la escribiste.";
 "Magnify" = "Ampliar";
@@ -656,6 +663,7 @@
 "Open **On Set** with {onSet} and turn on [Follow everyone in group shots](group-shots)." = "Abre **En el plató** con {onSet} y activa [Seguir a todos en las fotos de grupo](group-shots).";
 "Open **Photo Info** in New Shoot, under **More options**, or in the set menu, {changeSet}." = "Abre **Información de la foto** en Nueva sesión, dentro de **Más opciones**, o en el menú de sets, {changeSet}.";
 "Open **Wi-Fi/Bluetooth connection**, then **Remote control (EOS Utility)**, then **Add a device to connect to**." = "Abre **Wi-Fi/Bluetooth connection** (conexión Wi-Fi/Bluetooth), después **Remote control (EOS Utility)** (control remoto) y después **Add a device to connect to** (añadir dispositivo).";
+"Open a photo of the series and press {combine}. Clickstop lays the photos on each other and shows the sharp picture of a stack, or the light and dark parts of a bracket, at 2,560 pixels. It works for any photos: choose them in the library, or put them side by side." = "Abre una foto de la serie y pulsa {combine}. Clickstop superpone las fotos y muestra la imagen nítida de un apilado, o las partes claras y oscuras de un horquillado, a 2560 píxeles. Funciona con cualquier foto: elígelas en la fototeca o ponlas una junto a otra.";
 "Open it and choose **Photo > Lay Over Live View**." = "Ábrela y elige **Foto > Superponer a la visión directa**.";
 "Open the **Client** button in the toolbar." = "Abre el botón **Cliente** en la barra de herramientas.";
 "Open the focus controls" = "Abre los controles de enfoque";
@@ -899,6 +907,7 @@
 "The camera in detail" = "La cámara en detalle";
 "The camera's own button" = "El disparador de la cámara";
 "The card" = "La tarjeta";
+"The card beside the picture says whether it gets soft between two photos, and about how many it takes." = "La ficha junto a la imagen dice si se pierde nitidez entre dos fotos y cuántas hacen falta más o menos.";
 "The card is split by day and by breaks in time. {nameShoot} names a shoot, {joinDay} makes one of the whole day, and {startImport} copies them." = "La tarjeta está dividida por días y por pausas. {nameShoot} pone nombre a una sesión, {joinDay} hace una sola de todo el día y {startImport} las copia.";
 "The client's web page gets the photo as it was taken, without these changes." = "La página web del cliente recibe la foto como se hizo, sin estos cambios.";
 "The color temperature of a RAW in kelvin and its tint, on the same scale as in Lightroom. They start where the camera had them. {warmer} and {cooler} change the temperature." = "La temperatura de color de un RAW en kelvin y su matiz, en la misma escala que en Lightroom. Empiezan donde los tenía la cámara. {warmer} y {cooler} cambian la temperatura.";
@@ -919,6 +928,7 @@
 "The live view is black" = "La visión directa está en negro";
 "The live view, focus, every setting of the camera, and the shutter." = "La visión directa, el enfoque, todos los ajustes de la cámara y el disparador.";
 "The live view, your photos, and the camera's settings around it. When you do what this card says, it goes on by itself. Drag it aside if it is in your way." = "La visión directa, tus fotos y, alrededor, los ajustes de la cámara. Cuando haces lo que dice esta tarjeta, sigue sola. Arrástrala a un lado si te estorba.";
+"The map shows which photo is sharp where, or where light is lost." = "El mapa muestra qué foto es nítida en cada zona, o dónde se pierde la luz.";
 "The menu at the top right of the sliders gives the look to the photo's group or to all photos. While shooting it also has **Use for New Photos**: from then on each photo arrives with this look, and a line below the sliders says so until you press **Stop** or start another shoot. A crop only goes to photos held the same way." = "El menú de arriba a la derecha de los deslizadores da el aspecto al grupo de la foto o a todas las fotos. Mientras disparas también tiene **Usar para las fotos nuevas**: desde entonces cada foto llega con ese aspecto, y una línea bajo los deslizadores lo indica hasta que pulsas **Detener** o empiezas otra sesión. Un recorte solo va a fotos con la misma orientación.";
 "The modes stand in the middle of the toolbar. {modes} choose them in that order. On a camera with a real mode dial, such as the EOS 5DS R, the dial on the camera decides, and Clickstop shows which one is on." = "Los modos están en el centro de la barra de herramientas. {modes} los eligen en ese orden. En una cámara con un dial de modos real, como la EOS 5DS R, decide el dial de la cámara y Clickstop muestra cuál está activo.";
 "The network" = "La red";
@@ -985,7 +995,7 @@
 "Turn it on and press the shutter button halfway. On an R5 C, turn the switch to PHOTO." = "Enciéndela y pulsa el disparador hasta la mitad. En una R5 C, pon el interruptor en PHOTO.";
 "Turn it on in **On Set**, {onSet}. Then take a photo that everyone agrees on and mark it with {pick}. It becomes the reference of this set, and each new photo is compared with it." = "Actívala en **En el plató**, {onSet}. Después haz una foto con la que todos estén de acuerdo y márcala con {pick}. Será la referencia de este set, y cada foto nueva se compara con ella.";
 "Turn off Wi-Fi on the camera" = "Desactiva el Wi-Fi de la cámara";
-"Turn on **Each stack in its own folder** if a stacking program picks them up from there. Clickstop takes the photos and does not blend them." = "Activa **Cada apilado en su propia carpeta** si un programa de apilado los recoge de ahí. Clickstop hace las fotos y no las fusiona.";
+"Turn on **Each stack in its own folder** if a stacking program picks them up from there. Clickstop previews the result, but the final picture is made there." = "Activa **Cada apilado en su propia carpeta** si un programa de apilado los recoge de ahí. Clickstop muestra una vista previa del resultado, pero la imagen final se hace en ese programa.";
 "Turn on **Follow everyone in group shots** in On Set, {onSet}. Clickstop follows each face through the photos of a group. As long as there is none in which everyone looks good, with open eyes and toward the camera, the best one so far has an orange triangle, and On Set says how many people are missing." = "Activa **Seguir a todos en las fotos de grupo** en En el plató, {onSet}. Clickstop sigue cada cara por las fotos de un grupo. Mientras no haya ninguna en la que todos salgan bien, con los ojos abiertos y hacia la cámara, la mejor hasta ahora tiene un triángulo naranja, y En el plató dice cuántas personas faltan.";
 "Turn on **Name sets from barcodes** and hold a barcode or QR code into the live view. The code becomes the name of the next set." = "Activa **Nombrar sets con códigos de barras** y muestra un código de barras o QR a la visión directa. El código será el nombre del siguiente set.";
 "Turn on **Send photos as I shoot** in New Shoot, under **More options**. Each photo is then added to the open catalog where it is, in a collection for its set. A RAW and JPEG in the same folder are stacked. If Lightroom is closed, the photos wait and follow when it opens." = "Activa **Enviar las fotos mientras disparo** en Nueva sesión, dentro de **Más opciones**. Cada foto se añade entonces al catálogo abierto donde está, en una colección para su set. Un RAW y un JPEG de la misma carpeta se apilan. Si Lightroom está cerrado, las fotos esperan y llegan cuando se abre.";
@@ -1056,6 +1066,7 @@
 "When the trial ends" = "Cuando termina la prueba";
 "When you are done, {library} opens the library. {openLarge@grid} starts choosing there, and {export} sends the picks to AirDrop, Mail, a folder or [Lightroom Classic](lightroom)." = "Cuando termines, {library} abre la fototeca. {openLarge@grid} empieza ahí la selección, y {export} envía las seleccionadas a AirDrop, Mail, una carpeta o [Lightroom Classic](lightroom).";
 "When, or since when." = "Cuándo, o desde cuándo.";
+"Where" = "Dónde";
 "Where marks go" = "Adónde van las marcas";
 "Where the panels stand, and which dials there are." = "Dónde están los paneles y qué diales hay.";
 "Where the photos are" = "Dónde están las fotos";

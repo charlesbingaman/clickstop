@@ -37,6 +37,7 @@ enum Phrases {
         .firstPhoto: ["go to first photo", "jump to first photo", "to start"], .lastPhoto: ["go to last photo", "jump to end"],
         .nextUnrated: ["next unrated", "go to next unrated photo", "next unjudged photo"],
         .compare: ["compare", "compare photos", "compare two photos", "compare last two", "compare last two photos", "compare with last photo", "side by side", "split view"],
+        .combine: ["preview stack", "preview focus stack", "preview hdr", "preview bracket", "combine photos", "merge photos", "focus stack preview", "hdr preview", "check stack"],
         .keepOnly: ["keep only this", "keep only this one", "reject others", "reject rest", "best of group"],
         .draw: ["draw", "annotate", "annotate photo", "mark up", "markup", "write on photo", "draw on this"],
         .closeUps: ["faces", "check eyes", "check faces", "show faces", "face close-ups", "zoom on faces"],

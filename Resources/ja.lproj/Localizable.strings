@@ -83,6 +83,7 @@
 "%@ is %@ lighter" = "%@が%@明るくなっています";
 "%@ is almost full, with room for %@. After that, photos stay on the memory card only." = "%@の空きがほとんどありません（%@）。その後の写真はメモリーカードにだけ残ります。";
 "%@ is always used for “%@”." = "%@は常に「%@」に使われます。";
+"%@ is black in every photo" = "%@はどの写真でも黒つぶれしています";
 "%@ is copied" = "%@を";
 "%@ is copied, but has no second copy. %@" = "%@はコピーされましたが、2つ目のコピーはありません。%@";
 "%@ is copied, but its copyright and caption are not saved. %@" = "%@はコピーされましたが、著作権とキャプションは保存されていません。%@";
@@ -101,6 +102,7 @@
 "%@ is there, and waits for the free trial of Clickstop." = "%@が接続されています。使うにはClickstopの無料トライアルを開始してください。";
 "%@ is up to the camera in %@" = "%2$@では%1$@をカメラが決めます";
 "%@ is used for “%@”." = "%@は「%@」に使われています。";
+"%@ is white in every photo" = "%@はどの写真でも白飛びしています";
 "%@ kelvin" = "%@ケルビン";
 "%@ left" = "残り%@";
 "%@ left out" = "%@を除外";
@@ -135,6 +137,8 @@
 "%@ of %@ people seem to have no good photo yet" = "%2$@人中%1$@人は、まだよい写真がないようです";
 "%@ of %@ photos were taken although the camera could not focus." = "%2$@枚中%1$@枚は、ピントが合わないまま撮影されました。";
 "%@ of %@ selected" = "%2$@枚中%1$@枚を選択";
+"%@ of the detail is sharpest in the first photo" = "細部の%@は最初の写真で最もシャープです";
+"%@ of the detail is sharpest in the last photo" = "細部の%@は最後の写真で最もシャープです";
 "%@ of the frame to the %@" = "画面の%@だけ%@へ";
 "%@ on %@" = "%2$@に%1$@";
 "%@ others are new. " = "ほかの%@枚は新しい写真です。";
@@ -151,6 +155,7 @@
 "%@ photos ready to paste" = "%@枚の写真をペーストできます";
 "%@ photos sent to Lightroom" = "%@枚の写真をLightroomに送りました";
 "%@ photos taken in one go" = "続けて撮った%@枚";
+"%@ photos were left out" = "%@枚の写真を除外しました";
 "%@ photos were taken without the cable. Choose Import from Camera to sort them." = "ケーブルなしで%@枚撮影されました。「カメラから読み込む」で整理してください。";
 "%@ pixels" = "%@ピクセル";
 "%@ places to check" = "確認したい箇所が%@か所";
@@ -200,6 +205,7 @@
 "%@, %@ copied before" = "%@、%@枚はコピー済み";
 "%@, %@ is brighter" = "%@、%@の方が明るい";
 "%@, %@ left" = "%@、残り%@";
+"%@, %@ photos" = "%@、%@枚の写真";
 "%@, Auto" = "%@、オート";
 "%@, Premium" = "%@、Premium";
 "%@, about %@" = "%@、約%@";
@@ -262,6 +268,7 @@
 "1 photo left" = "残り1枚";
 "1 photo ready to paste" = "1枚の写真をペーストできます";
 "1 photo sent to Lightroom" = "1枚の写真をLightroomに送りました";
+"1 photo was left out" = "1枚の写真を除外しました";
 "1 place to check" = "確認したい箇所が1か所";
 "1 second" = "1秒";
 "1 star" = "星1つ";
@@ -423,6 +430,7 @@
 "Back to the photos (Esc)" = "写真に戻る（Esc）";
 "Back to the shoots on the card (Esc)" = "カード内の撮影一覧に戻る（Esc）";
 "Back to the shoots. Rejected photos are left out (Esc)" = "撮影一覧に戻ります。除外にした写真は読み込みません（Esc）";
+"Back to the single photo (Esc)" = "1枚の写真に戻る（Esc）";
 "Back to the whole photo (Esc)" = "写真全体に戻る（Esc）";
 "Background" = "背景";
 "Battery" = "バッテリー";
@@ -433,6 +441,7 @@
 "Best" = "おすすめ";
 "Between live view frames" = "ライブビュー画像の間隔";
 "Black" = "ブラック";
+"Black in every photo" = "どの写真でも黒つぶれ";
 "Black turns the pixels of an OLED display off, and gives any other display its deepest black." = "ブラックでは有機ELディスプレイのピクセルが消灯し、ほかのディスプレイでも最も深い黒になります。";
 "Blend" = "ブレンド";
 "Blocked Shadows" = "黒つぶれ";
@@ -631,6 +640,8 @@
 "Colors, grids, crops, pictures and limits" = "色、グリッド、切り抜き、画像、範囲";
 "Colors, thickness, sets and crops" = "色、太さ、セット、切り抜き";
 "Columns" = "列";
+"Combine as" = "合成方法";
+"Combining photos" = "写真を合成中";
 "Command" = "Command";
 "Command box" = "コマンドボックス";
 "Command-click them in the filmstrip" = "フィルムストリップでCommandキーを押しながらクリック";
@@ -994,6 +1005,8 @@
 "Focus point, at 100%" = "フォーカスポイント、100%";
 "Focus points" = "フォーカスポイント";
 "Focus stack" = "深度合成";
+"Focus stack preview of %@ photos" = "%@枚の写真の深度合成プレビュー";
+"Focus stack preview, %@ of %@ photos" = "深度合成プレビュー、%2$@枚中%1$@枚";
 "Focus stacks. %@" = "深度合成。%@";
 "Focus where you last tapped, or in the middle" = "最後にタップした場所、または中央にピントを合わせます";
 "Focusing needs the live view" = "ピント合わせにはライブビューが必要です";
@@ -1031,6 +1044,7 @@
 "Full Picture" = "画像全体";
 "Full Screen" = "フルスクリーン";
 "Full-Size JPEG" = "フルサイズのJPEG";
+"Gaps in focus between the photos" = "写真の間でピントが途切れています";
 "Get Clickstop Premium" = "Clickstop Premiumを入手";
 "Get Clickstop Premium (%@ Left)…" = "Clickstop Premiumを入手（残り%@）…";
 "Get Clickstop Premium…" = "Clickstop Premiumを入手…";
@@ -1059,6 +1073,7 @@
 "Go back to shooting (Esc)" = "撮影に戻ります（Esc）";
 "Go back to shooting while the import goes on (Esc)" = "読み込みを続けたまま撮影に戻ります（Esc）";
 "Go back to the newest pick of the set" = "セットで最後に採用した写真に戻します";
+"Go back to the single photo to adjust it (Esc)" = "調整するには1枚の写真に戻ってください（Esc）";
 "Go one step back first." = "先に1つ前のステップに戻ってください。";
 "Go round the photos side by side" = "並べた写真を順に移動";
 "Go to Library" = "「ライブラリ」へ";
@@ -1092,6 +1107,8 @@
 "Groups and teams" = "集合写真とチーム";
 "Guided Tour" = "ガイドツアー";
 "Guided tour" = "ガイドツアー";
+"HDR preview of %@ photos" = "%@枚の写真のHDRプレビュー";
+"HDR preview, %@ of %@ photos" = "HDRプレビュー、%2$@枚中%1$@枚";
 "Hair or lint" = "髪の毛または糸くず";
 "Half a Second" = "0.5秒";
 "Half of the picture is darker than this and half is brighter. 0 is middle gray." = "画像の半分がこれより暗く、半分がこれより明るくなります。0はミドルグレーです。";
@@ -1122,6 +1139,7 @@
 "Highlights" = "ハイライト";
 "Highlights from" = "ハイライトの下限";
 "Highlights from %@%% are red" = "%@%%以上のハイライトを赤で表示";
+"Highlights hold" = "ハイライトは保たれています";
 "Histogram" = "ヒストグラム";
 "Histogram View" = "ヒストグラムの表示";
 "Histogram and Color" = "ヒストグラムと色";
@@ -1146,6 +1164,7 @@
 "How much of each color is at %@%% or above. Red goes first on skin and warm food." = "各色で%@%%以上になっている割合。肌や暖色の料理では、赤が最初に飽和します。";
 "How much of the picture is in each of eleven steps from black to white. Click one to see where it is." = "黒から白までの11段階それぞれが、画像のどれだけを占めるかを示します。クリックすると場所がわかります。";
 "How often" = "回数";
+"How the photos are combined" = "写真の合成方法";
 "Hue %@°, saturation %@%%" = "色相 %@°、彩度 %@%%";
 "Hue as a direction and saturation as the distance from the middle. Skin of every tone lies near the line." = "色相を方向、彩度を中心からの距離で示します。どんな肌の色もライン付近に集まります。";
 "I answer aloud" = "声で答えます";
@@ -1181,6 +1200,7 @@
 "Import the photo first, then you can crop it" = "切り抜くには、先に写真を読み込んでください";
 "Import the photo first, then you can draw on it" = "描き込むには、先に写真を読み込んでください";
 "Import the photo first, then you can rotate it" = "回転するには、先に写真を読み込んでください";
+"Import the photos first, then you can combine them" = "合成するには、先に写真を読み込んでください";
 "Import this shoot" = "この撮影を読み込む";
 "Import, also while typing a name" = "読み込む（名前の入力中も可）";
 "Importing" = "読み込み中";
@@ -1213,6 +1233,8 @@
 "Intelligent Auto" = "おまかせオート";
 "It asks once whether to connect to Clickstop. After that, it knows this Mac." = "Clickstopに接続するか、一度だけ確認されます。その後はこのMacを記憶します。";
 "It belongs there" = "そこにあるもので正しい";
+"It does not show the same thing as the others, or could not be opened." = "ほかの写真と写っているものが違うか、開けませんでした。";
+"It gets soft halfway from one to the next. Take about %@ photos over the same distance instead of %@, with smaller steps." = "次の写真との中間でぼけています。同じ距離を%2$@枚ではなく約%1$@枚で、より細かい間隔で撮影してください。";
 "It goes to %@. Otherwise the photos stay where they are." = "%@に移動します。オフの場合、写真は今の場所に残ります。";
 "It holds “%@”, which the library shows by itself. Move that one first." = "ライブラリが別に表示している「%@」が含まれています。先にそちらを移動してください。";
 "It is a whole drive." = "ドライブ全体です。";
@@ -1270,6 +1292,7 @@
 "Large Zone Wide" = "ラージゾーン（横）";
 "Larger Photos" = "写真を大きく";
 "Larger photos" = "写真を大きく";
+"Last" = "最後";
 "Last Import" = "前回の読み込み";
 "Last Photo" = "直前の写真";
 "Last day of your free trial" = "無料トライアルの最終日";
@@ -1306,6 +1329,7 @@
 "Lens step" = "レンズのステップ";
 "Less than a minute left" = "残り1分未満";
 "Let the camera choose again" = "再びカメラに選ばせます";
+"Let the stack go on a little further if that end is still soft." = "その端がまだぼけている場合は、もう少し先まで続けてください。";
 "Lets you search for what is in a photo, such as “red dress, laughing”, and writes captions and keywords. It happens on this Mac, only on the power adapter and not while you shoot." = "「red dress, laughing」のように、写真の内容を英語で検索できます。キャプションとキーワードも英語で作成します。処理はこのMac上で、電源アダプタ接続時だけ、撮影していないときに行います。";
 "Lets you search for what is in a photo. Whole captions need macOS 27 with Apple Intelligence turned on. Until then photos get keywords." = "写真の内容を英語で検索できます。文章のキャプションには、Apple IntelligenceをオンにしたmacOS 27が必要です。それまではキーワードが付きます。";
 "Level" = "レベル";
@@ -1586,6 +1610,7 @@
 "No effect in %@" = "%@では無効";
 "No favorites yet. Tap the heart on a photo." = "お気に入りはまだありません。写真のハートをタップしてください。";
 "No flag" = "採否なし";
+"No gaps in focus" = "ピントの途切れなし";
 "No grays" = "グレーなし";
 "No key" = "キーなし";
 "No microphone is connected." = "マイクが接続されていません。";
@@ -1822,7 +1847,12 @@
 "Press the key" = "キーを押してください";
 "Press the keys" = "キーを押してください";
 "Press the shutter, or Space." = "シャッターボタンかスペースキーを押してください。";
+"Preview Stack or HDR" = "深度合成またはHDRをプレビュー";
+"Preview a focus stack or HDR bracket as one photo" = "深度合成やHDRブラケットを1枚の写真としてプレビュー";
+"Preview as Stack or HDR" = "深度合成またはHDRとしてプレビュー";
 "Preview of %@" = "%@のプレビュー";
+"Preview the bracket as HDR" = "ブラケットをHDRでプレビュー";
+"Preview the focus stack" = "深度合成をプレビュー";
 "Previous" = "前へ";
 "Previous Group" = "前のグループ";
 "Previous Photo" = "前の写真";
@@ -1976,16 +2006,19 @@
 "Save Copy" = "コピーを保存";
 "Save Current Setup" = "現在のセットアップを保存";
 "Save Current Setup…" = "現在のセットアップを保存…";
+"Save JPEG" = "JPEGを保存";
 "Save Search" = "検索条件を保存";
 "Save Search…" = "検索条件を保存…";
 "Save Setup" = "セットアップを保存";
 "Save This Search" = "この検索条件を保存";
+"Save a copy for the client, 2,560 pixels wide. Your photos stay as they are" = "クライアント用に幅2,560ピクセルのコピーを保存します。元の写真は変わりません";
 "Save setup “%@”" = "セットアップ「%@」を保存";
 "Save the current setup" = "現在のセットアップを保存";
 "Save the search" = "検索条件を保存";
 "Saved" = "保存しました";
 "Saved Search" = "保存した検索条件";
 "Saved Searches" = "保存した検索条件";
+"Saved as %@" = "%@として保存しました";
 "Saving photos on this Mac needs Premium." = "このMacに写真を保存するにはPremiumが必要です。";
 "Saving the Last %@ Photos" = "最後の%@枚を保存中";
 "Saving the Last Photo" = "最後の写真を保存中";
@@ -2086,6 +2119,7 @@
 "Shadow" = "影";
 "Shadow Warning Limit" = "シャドウ警告の範囲";
 "Shadows" = "シャドウ";
+"Shadows hold" = "シャドウは保たれています";
 "Shadows up to" = "シャドウの上限";
 "Shadows up to %@%% are blue" = "%@%%以下のシャドウを青で表示";
 "Shape" = "比率";
@@ -2096,6 +2130,7 @@
 "Share with the client" = "クライアントと共有";
 "Share…" = "共有…";
 "Sharp" = "シャープ";
+"Sharp in the first photo" = "最初の写真でシャープ";
 "Sharp photos with open eyes are suggested. Nothing is ever marked for you." = "目が開いていてシャープな写真を提案します。自動でマークが付くことはありません。";
 "Sharp, eyes open" = "シャープで目が開いている";
 "Shift" = "Shift";
@@ -2163,9 +2198,12 @@
 "Show photos on a second display, or on the client's phone or tablet" = "2台目のディスプレイや、クライアントのスマートフォン、タブレットに写真を表示します";
 "Show picture" = "画像を表示";
 "Show the Whole Photo" = "写真全体を表示";
+"Show the copy in Finder" = "コピーをFinderに表示";
 "Show the new photo large for two seconds" = "新しい写真を2秒間大きく表示";
 "Show the next camera" = "次のカメラを表示";
 "Show this button beside the photos" = "このボタンを写真の横に表示します";
+"Show where light is lost" = "白飛びや黒つぶれの場所を表示";
+"Show which photo is sharp where" = "どの写真がどこでシャープかを表示";
 "Show while culling" = "セレクト中に表示";
 "Show while shooting" = "撮影中に表示";
 "Show whole photo" = "写真全体を表示";
@@ -2226,6 +2264,8 @@
 "Something changed %@" = "%@で何かが変わりました";
 "Something changed in %@ places" = "%@か所で何かが変わりました";
 "Something in the folder changed while it was copied." = "コピー中にフォルダの内容が変わりました。";
+"Something moved" = "動きあり";
+"Something moved in %@" = "%@の範囲で動きがありました";
 "Sort" = "並べ替え";
 "Sort Library" = "ライブラリの並べ替え";
 "Sort by Name" = "名前順に並べ替える";
@@ -2261,6 +2301,7 @@
 "Start from a set that is ready to use" = "用意されたセットから始めます";
 "Start it again whenever you like, from the Help menu." = "「ヘルプ」メニューから、いつでももう一度始められます。";
 "Start recording" = "録画を開始";
+"Start the stack a little earlier if that end is still soft." = "その端がまだぼけている場合は、もう少し手前から始めてください。";
 "Start with %@ Keys" = "%@個のキーから始める";
 "Starting %@…" = "%@を開始中…";
 "Starting Live View" = "ライブビューを開始中";
@@ -2280,6 +2321,7 @@
 "Stop Importing" = "読み込みを停止";
 "Stop Marking" = "マークを終了";
 "Stop Marking Zone %@" = "ゾーン%@の表示をやめる";
+"Stop Previewing" = "プレビューを終了";
 "Stop Recording" = "録画を停止";
 "Stop Recording Live View" = "ライブビューの録画を停止";
 "Stop Second Copies" = "2つ目のコピーをやめる";
@@ -2326,7 +2368,9 @@
 "Take Photo" = "写真を撮る";
 "Take Photo Without Focusing" = "ピントを合わせずに撮る";
 "Take Photos with All Cameras" = "すべてのカメラで撮る";
+"Take a brighter one too if there should be something to see." = "見せたいものがある場合は、もっと明るい写真も撮影してください。";
 "Take a burst" = "連写する";
+"Take a darker one too, unless it is a lamp or a glint." = "照明や反射でなければ、もっと暗い写真も撮影してください。";
 "Take a photo first, with {takePhoto}." = "先に{takePhoto}で写真を撮ってください。";
 "Take a photo without focusing" = "ピントを合わせずに撮る";
 "Take a photo, or start and stop a series" = "写真を撮る、または連続撮影を開始・停止する";
@@ -2454,6 +2498,7 @@
 "The files as the camera wrote them. Their copyright and marks are in files beside them only when you export to a folder." = "カメラが記録したままのファイルです。著作権とマークが横のファイルに付くのは、フォルダに書き出すときだけです。";
 "The filmstrip moves to the side opposite the controls, for the live view and for photos." = "ライブビューでも写真でも、フィルムストリップがコントロールの反対側に移動します。";
 "The first photo appears here as soon as it is taken." = "最初の写真は、撮影されるとすぐここに表示されます。";
+"The focus cannot be judged here" = "ここではピントを判定できません";
 "The folder for second copies was not found, so there is only one copy." = "2つ目のコピー用のフォルダが見つからなかったため、コピーは1つだけです。";
 "The keys for %@" = "%@のキー";
 "The label is tilted %@° %@" = "ラベルが%2$@に%1$@°傾いています";
@@ -2494,6 +2539,7 @@
 "The picture could not be used. %@" = "画像を使用できませんでした。%@";
 "The practice window could not be opened. %@" = "練習用ウインドウを開けませんでした。%@";
 "The pretend camera opens in a window of its own. Your photos, your settings and your camera are left alone." = "練習用カメラは専用のウインドウで開きます。写真、設定、カメラには影響しません。";
+"The preview was not saved. %@" = "プレビューは保存されませんでした。%@";
 "The recording of the live view ended early. What was recorded until then is saved as %@. %@" = "ライブビューの録画が途中で終了しました。それまでの録画は%@として保存されています。%@";
 "The recording of the live view was not saved. %@" = "ライブビューの録画は保存されませんでした。%@";
 "The rest is done" = "残りは完了しました";
@@ -2533,12 +2579,15 @@
 "There is only one display" = "ディスプレイは1台だけです";
 "There is only one photo" = "写真は1枚だけです";
 "There is room for %@ buttons." = "ボタンは%@個まで置けます。";
+"There is too little fine detail that gets sharp and soft. Zoom in to see for yourself." = "ピントの変化がわかる細かい部分が足りません。拡大して確かめてください。";
+"There, the preview shows the photo with the middle exposure." = "その部分には、中間の露出の写真を表示しています。";
 "These belong to what is on the screen, or to every app on the Mac." = "画面に表示されているものや、Macのすべてのアプリに共通のキーです。";
 "These folders can’t be moved" = "これらのフォルダは移動できません";
 "These photos are not described yet. The Mac does that in the library when nothing else is going on." = "これらの写真にはまだ説明がありません。ほかの処理がないときに、ライブラリでMacが作成します。";
 "These took a second look. They come first the next time." = "これらは少し迷いました。次回は最初に出題します。";
 "These work in the main window now." = "現在メインウインドウで使えるキーです。";
 "They are not on this Mac. Start your free trial to import them." = "このMacにはありません。読み込むには無料トライアルを開始してください。";
+"They do not show the same thing as the others, or could not be opened." = "ほかの写真と写っているものが違うか、開けませんでした。";
 "Thickness" = "太さ";
 "Thirds" = "三分割";
 "This camera cannot be controlled." = "このカメラは操作できません。";
@@ -2577,6 +2626,7 @@
 "This needs a camera. Connect yours, or practice with a pretend one in a window of its own." = "これにはカメラが必要です。お使いのカメラを接続するか、専用ウインドウの練習用カメラで試してください。";
 "This one took a second look. It comes first the next time." = "これは少し迷いました。次回は最初に出題します。";
 "This photo has no group" = "この写真にはグループがありません";
+"This photo has no others taken right before or after it" = "この写真の直前や直後に撮影された写真はありません";
 "Time" = "時刻";
 "Time for the second key" = "2つ目のキーを待つ時間";
 "Timer" = "タイマー";
@@ -2752,6 +2802,7 @@
 "White balance from something gray in the live view" = "ライブビューのグレー部分からホワイトバランス";
 "White balance set" = "ホワイトバランスを設定しました";
 "White balance set to %@, tint %@" = "ホワイトバランスを%@、色かぶり補正を%@に設定しました";
+"White in every photo" = "どの写真でも白飛び";
 "Whole Area" = "全域";
 "Whole Picture" = "画像全体";
 "Whole day" = "1日";

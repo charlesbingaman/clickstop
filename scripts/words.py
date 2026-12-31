@@ -220,7 +220,7 @@ MORE = [
     *[size + fine for size in ("Large", "Medium", "Small", "Medium 1", "Medium 2", "Small 1", "Small 2", "Small 3") for fine in ("", " Normal", " Fine")],
 ]
 # The same in every language.
-NAMES = {"%@: %@", "%@: %@.", "%@", "%@ EV", "ISO %@", "ISO", "Av", "Tv", "Fv", "SCN", "CA", "A+", "RAW", "JPEG", "HSB", "Lab", "RGB", "sRGB", "Adobe RGB", "Display P3", "Clickstop", "AirDrop", "Lightroom",
+NAMES = {"HDR", "%@: %@", "%@: %@.", "%@", "%@ EV", "ISO %@", "ISO", "Av", "Tv", "Fv", "SCN", "CA", "A+", "RAW", "JPEG", "HSB", "Lab", "RGB", "sRGB", "Adobe RGB", "Display P3", "Clickstop", "AirDrop", "Lightroom",
          "Lightroom Classic", "PC 1", "PC 2", "PC 3", "PC 4", "PC 5", "AF-S", "AF-C", "DMF", "C1", "C2", "C3", " Normal", " Fine", "Tab", "Rec. 709", "DRO", "DRO+", "DRO Auto", "HDR Auto", "AF-A", "AF-D"}
 NAMES |= {f"DRO {each}" for each in range(1, 6)} | {f"HDR {each} EV" for each in range(1, 7)}
 

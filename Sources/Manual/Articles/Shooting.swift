@@ -144,7 +144,17 @@ extension Handbook {
             4. Move it until the **farthest** part is sharp, and click **Set End**. The lens goes back to the start by itself.
             5. {takePhoto} takes the stack.
 
-            Turn on **Each stack in its own folder** if a stacking program picks them up from there. Clickstop takes the photos and does not blend them.
+            Turn on **Each stack in its own folder** if a stacking program picks them up from there. Clickstop previews the result, but the final picture is made there.
+
+            ## Is anything missing?
+            Open a photo of the series and press {combine}. Clickstop lays the photos on each other and shows the sharp picture of a stack, or the light and dark parts of a bracket, at 2,560 pixels. It works for any photos: choose them in the library, or put them side by side.
+
+            @ viewfinder | Gaps in focus | The card beside the picture says whether it gets soft between two photos, and about how many it takes.
+            @ sun.max | Lost light | It says how much is white, or black, in every photo of a bracket.
+            @ map | Where | The map shows which photo is sharp where, or where light is lost.
+            @ square.and.arrow.down | For the client | **Save JPEG** puts a copy into the folder Client Previews. Your photos stay as they are.
+
+            Flags, stars and colors go to all photos of the series while the preview is open.
 
             > If the last photo is not sharp at the far end, take a few photos more in the panel. Lenses do not return to exactly the same place.
             """),

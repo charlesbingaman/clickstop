@@ -521,6 +521,7 @@ Shortcuts always show the keys as they are now. Those marked "always" stay the s
 | Last photo | End |
 | Next unrated photo | N |
 | Compare side by side | C |
+| Preview a focus stack or HDR bracket as one photo | ⇧M |
 | Keep this one, reject the rest of its group | K |
 | Draw on the photo | D |
 | Show or hide drawings | ⇧D |

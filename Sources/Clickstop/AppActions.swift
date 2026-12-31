@@ -114,6 +114,9 @@ struct AppActions {
         case .nextPhoto, .previousPhoto, .nextGroup, .previousGroup, .firstPhoto, .lastPhoto, .nextUnrated, .compare, .keepOnly, .draw:
             return when(isLarge) { shown.perform(command, settings) }
         case .adjust, .crop, .showOriginal, .darker, .brighter, .cooler, .warmer: return when(isLarge && !shown.isOnCard) { shown.perform(command, settings) }
+        case .combine:
+            if isGrid { return when(library.selection.count > 1, library.combine) }
+            return when(isLarge && !shown.isOnCard, shown.toggleCombined)
         case .openLarge: return when(isGrid && library.count > 0) { library.cull() }
         case .backToLibrary: return when(library.isOpen && !isGrid, library.stopCulling)
         case .closeUps: return when(isLarge || importer.cull.isOpen) { settings.choices.cull.showsCloseUps.toggle() }
@@ -228,7 +231,7 @@ struct AppActions {
     /// While culling, the picks are what is wanted. Otherwise it is the photo or photos on show.
     private func export() {
         let picks = library.isOpen && library.isCulling ? library.picks : []
-        let items = !picks.isEmpty ? picks : isGrid ? library.selectedItems : shown.isComparing ? shown.compared : [shown.current].compactMap { $0 }
+        let items = shown.combined?.items ?? (!picks.isEmpty ? picks : isGrid ? library.selectedItems : shown.isComparing ? shown.compared : [shown.current].compactMap { $0 })
         model.export(items)
     }
 
@@ -317,6 +320,11 @@ extension PhotoDesk {
     /// Does what a command says to the photo on show. False if the command is about something else.
     @discardableResult
     func perform(_ command: KeyCommand, _ settings: ScreenSettings) -> Bool {
+        // Keys come here straight from the photo page.
+        if settings.isLocked(command, in: .photo) {
+            settings.offer()
+            return true
+        }
         if let mark = command.mark {
             run(mark)
             return true
@@ -339,6 +347,7 @@ extension PhotoDesk {
         case .zoom: toggleZoom()
         case .compare: toggleCompare()
         case .keepOnly: keepOnly()
+        case .combine: toggleCombined()
         case .draw: toggleDrawing()
         case .showDrawings: Pen.toggleShown(self)
         case .adjust: toggle(\.showsAdjusting)

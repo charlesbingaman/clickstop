@@ -204,6 +204,8 @@ struct ClientDisplay: View {
                             if client.showsCrop { CropDrawing(crop: settings.choices.overlaySet.crop) }
                         }
                     }
+            } else if let photo = desk.current, let combined = desk.combined {
+                CombinedForClient(preview: combined, waiting: desk.picture, zoom: zoom, turn: model.marks.turn(of: photo.id))
             } else if let photo = desk.current {
                 let turn = model.marks.turn(of: photo.id)
                 PhotoCanvas(picture: desk.picture, full: nil, size: photo.record.size(cropped: desk.crop(of: photo)), zoom: zoom, turn: turn)
