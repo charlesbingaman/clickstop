@@ -23,7 +23,7 @@ struct CameraBrand {
     /// - Parameter previous: the lost connection to the same camera, if there was one.
     let connect: (any PTPTransport, _ previous: (any RemoteCamera)?) -> any RemoteCamera
 
-    static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9, tried: Set(CameraModel.canon.filter { $0.support == .tried }.map { "Canon " + $0.name }), raw: "CR3",
+    static let canon = CameraBrand(name: "Canon", vendorID: 0x04A9, tried: Set(CameraModel.canon.filter { $0.support == .tried }.flatMap { [$0.name] + $0.otherNames }.map { "Canon " + $0 }), raw: "CR3",
                                    setup: loc("If its Set-up menu has “Choose USB connection app”, choose “Photo Import/Remote Control”.")) {
         CameraSession(transport: $0, following: $1 as? CameraSession)
     }

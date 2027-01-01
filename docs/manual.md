@@ -49,11 +49,11 @@ Clickstop connects by itself as soon as it finds a camera, and again after the c
 
 #### Which cameras
 
-Clickstop has been tried with one real camera so far, the EOS R5. Support for the others below is built from what is known about them, and nobody has tried them with Clickstop yet.
+Clickstop has been tried with three real Canon cameras so far: the EOS R5, the R5 C and the 5DS R. Support for the others below is built from what is known about them, and nobody has tried them with Clickstop yet.
 
-- **Tried**: EOS R5.
-- **Mirrorless, not tried yet**: EOS R1, R3, R5 Mark II, R5 C, R6 Mark III, R6 Mark II, R6, R7, R8 Mark II, R8, R10, R50 V, R50, R100, R and RP.
-- **With a mirror, not tried yet**: EOS-1D X Mark III, 1D X Mark II, 1D X, 1D Mark IV, 5DS R, 5DS, 5D Mark IV, 5D Mark III, 5D Mark II, 6D Mark II, 6D, 7D Mark II, 7D, 90D, 80D, 77D, 70D, 60D, 50D, 850D, 800D, 760D, 750D, 700D, 650D, 600D, 550D, 500D, 250D, 200D, 100D, 2000D, 1300D, 1200D, 1100D and 4000D.
+- **Tried**: EOS R5, R5 C and 5DS R.
+- **Mirrorless, not tried yet**: EOS R1, R3, R5 Mark II, R6 Mark III, R6 Mark II, R6, R7, R8 Mark II, R8, R10, R50 V, R50, R100, R and RP.
+- **With a mirror, not tried yet**: EOS-1D X Mark III, 1D X Mark II, 1D X, 1D Mark IV, 5DS, 5D Mark IV, 5D Mark III, 5D Mark II, 6D Mark II, 6D, 7D Mark II, 7D, 90D, 80D, 77D, 70D, 60D, 50D, 850D, 800D, 760D, 750D, 700D, 650D, 600D, 550D, 500D, 250D, 200D, 100D, 2000D, 1300D, 1200D, 1100D and 4000D.
 - **EOS M, not tried yet**: EOS M6 Mark II, M50 Mark II, M50, M200, M100, M10, M6, M5, M3 and M2. They always focus before a photo, and cannot take long exposures from the Mac.
 - **Older cameras, not tried yet**: EOS 40D, 450D and 1000D. They take one photo at a time, and always focus first.
 - **Cannot be controlled**: The first EOS M. Its photos can still be imported from the card.

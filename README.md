@@ -69,7 +69,7 @@ More than 830 tests run on every change, but only a real camera proves a camera 
 | **In Chromium, Firefox and WebKit** | The encryption of the remote and the client page |
 | **Simulated camera only** | The screens that are new in 1.0, Wi-Fi with a poor connection, the meter's values, other focus control, series, movies, image quality, several cameras, reconnecting |
 | **Sample photos or recordings only** | Import, culling, adjusting, export, the library, everything under On set, voice and typed commands |
-| **Not yet** | The EOS R5 C, the 5DS R and [every other Canon](docs/cameras/canon.md) with a camera in hand |
+| **Not yet** | [Every other Canon](docs/cameras/canon.md) with a camera in hand |
 
 ## Code
 
@@ -111,7 +111,7 @@ Run the tests with `swift test`, and those that go through whole windows by keyb
 
 ## Cameras
 
-Currently supported: **Canon EOS R5, EOS R5 C and EOS 5DS R**. The R5 is the only Canon that Clickstop has been tried on with a real camera.
+Currently supported: **Canon EOS R5, EOS R5 C and EOS 5DS R**. Clickstop has been tried with a real camera of each.
 
 Sony cameras set to PC Remote are next, first the A5100, then the A7R II and ILX-LR1. Live view, settings and photos work
 on a real A5100, except that its shooting mode, zoom and focus point can only be changed on the camera. The other two have not been tried, and [this page](docs/cameras/sony.md) says what is confirmed.

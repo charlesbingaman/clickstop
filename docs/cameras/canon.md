@@ -4,7 +4,7 @@ What Clickstop knows about controlling each model over USB, and how well it is k
 [libgphoto2](https://github.com/gphoto/libgphoto2) (no code taken over), from what its users recorded with their own cameras, and
 from one real EOS R5. No file or fact comes from Canon's developer kit.
 
-- **Tried**: used with Clickstop and a real camera. That is only the **EOS R5**.
+- **Tried**: used with Clickstop and a real camera. These are the **EOS R5**, the **R5 C** and the **5DS R**.
 - **Commands seen**: someone recorded what a real camera of this model offers, and the commands that Clickstop needs are in that list.
   Clickstop itself has not been tried with it.
 - **Seen elsewhere**: libgphoto2 names it as a camera it controls, or has a record without the list of commands. Not tried with Clickstop.
@@ -20,7 +20,7 @@ The list in the code is `Sources/Cameras/CameraModel.swift`. Only a shoot with t
 | EOS R1 |  | Seen elsewhere |
 | EOS R3 |  | Seen elsewhere |
 | EOS R5 Mark II | EOS R5m2 | Seen elsewhere |
-| EOS R5 C | EOS R5C | Seen elsewhere |
+| EOS R5 C | EOS R5C | **Tried** |
 | EOS R6 Mark III | EOS R6m3 | Seen elsewhere |
 | EOS R6 Mark II | EOS R6m2 | Commands seen |
 | EOS R6 |  | Commands seen |
@@ -37,7 +37,7 @@ The list in the code is `Sources/Cameras/CameraModel.swift`. Only a shoot with t
 | EOS-1D X Mark II |  | Seen elsewhere |
 | EOS-1D X | EOS-1D C | Seen elsewhere |
 | EOS-1D Mark IV |  | Seen elsewhere |
-| EOS 5DS R |  | Commands seen |
+| EOS 5DS R |  | **Tried** |
 | EOS 5DS |  | Seen elsewhere |
 | EOS 5D Mark IV |  | Seen elsewhere |
 | EOS 5D Mark III |  | Commands seen |
