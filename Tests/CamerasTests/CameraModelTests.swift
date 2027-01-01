@@ -17,7 +17,7 @@ import Testing
     }
 
     /// Nothing may say that a model was tried when it was not. Change this only after a shoot with the real camera.
-    @Test func onlyTheR5WasTried() { #expect(CameraModel.canon.filter { $0.support == .tried }.map(\.name) == ["EOS R5"]) }
+    @Test func onlyTheseWereTried() { #expect(CameraModel.canon.filter { $0.support == .tried }.map(\.name) == ["EOS R5", "EOS R5 C", "EOS 5DS R"]) }
 
     @Test func eachNameMeansOneCamera() {
         let names = CameraModel.canon.flatMap { [$0.name] + $0.otherNames }.map { $0.lowercased() }
@@ -29,7 +29,7 @@ import Testing
     @Test func eachModelIsWrittenDown() throws {
         let docs = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../docs").standardized
         let manual = try String(contentsOf: docs.appending(path: "manual.md"), encoding: .utf8), page = try String(contentsOf: docs.appending(path: "cameras/canon.md"), encoding: .utf8)
-        let listed = try #require(manual.range(of: "one real camera so far").flatMap { from in manual[from.upperBound...].range(of: "## ").map { String(manual[from.upperBound..<$0.lowerBound]) } })
+        let listed = try #require(manual.range(of: "three real Canon cameras so far").flatMap { from in manual[from.upperBound...].range(of: "## ").map { String(manual[from.upperBound..<$0.lowerBound]) } })
         let words = Set(listed.split { ",\n".contains($0) }.flatMap { $0.components(separatedBy: " and ") }.map { part in
             var name = part.trimmingCharacters(in: .whitespaces)
             if let dot = name.firstIndex(of: ".") { name = String(name[..<dot]) }
